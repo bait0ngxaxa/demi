@@ -6,8 +6,8 @@ import { installUpNavigationTracking, navigateUp, normalizeRoute, noteRouteChang
 
 let uninstall: () => void = () => undefined;
 
-function router(): { back: ReturnType<typeof vi.fn>; push: ReturnType<typeof vi.fn> } {
-  return { back: vi.fn(), push: vi.fn() };
+function router() {
+  return { back: vi.fn<() => void>(), push: vi.fn<(href: string) => void>() };
 }
 
 /** Clicks an in-page link the way a person does, then lets the "router" land on its URL. */

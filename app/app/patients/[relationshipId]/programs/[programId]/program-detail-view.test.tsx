@@ -107,7 +107,8 @@ describe("Patient care journey and Program workspace", () => {
     }
     const patientHref = `href="/app/patients/${relationshipId}"`;
     const breadcrumbs = html.match(/<nav aria-label="ลำดับหน้า"[^>]*>[\s\S]*?<\/nav>/u)?.[0] ?? "";
-    expect(breadcrumbs).toMatch(new RegExp(`<a[^>]*lg:hidden[^>]*${patientHref}`, "u"));
+    // ADR-0036: below lg the mobile top bar carries Up to this same breadcrumb; PageHeader has no back link.
+    expect(breadcrumbs).not.toMatch(/<nav[^>]*><a/u);
     expect(breadcrumbs).toMatch(new RegExp(`<ol[^>]*lg:flex[^>]*>[\\s\\S]*?<a[^>]*${patientHref}`, "u"));
     expect(html.replace(breadcrumbs, "").match(new RegExp(patientHref, "gu"))).toHaveLength(1);
     expect(html.match(/กลับไปยังรายละเอียดผู้ป่วย/gu)).toHaveLength(1);
