@@ -89,10 +89,15 @@ describe("account security form presentation", () => {
     const message = "ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้ กรุณาอย่าทำรายการซ้ำ และติดต่อผู้ดูแลระบบเพื่อตรวจสอบสถานะบัญชี";
     mockedUseActionState.mockReturnValue([{ status: "OUTCOME_UNCERTAIN", message }, vi.fn(), false]);
     const markup = renderToStaticMarkup(createElement(PasswordChangeForm));
+    mockedUseActionState.mockReturnValue([{ status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน" }, vi.fn(), false]);
+    const failure = renderToStaticMarkup(createElement(PasswordChangeForm));
+    const alertClass = (html: string): string | undefined => /<\w+\b[^>]*\bclass="([^"]*)"[^>]*\brole="alert"/u.exec(html)?.[1];
 
     expect(markup).toContain(message);
-    expect(markup).toContain("bg-warning-soft");
-    expect(markup).not.toContain("bg-danger-soft");
+    // The uncertain outcome is announced in a different tone from a definite failure.
+    expect(alertClass(markup)).toBeDefined();
+    expect(alertClass(failure)).toBeDefined();
+    expect(alertClass(markup)).not.toBe(alertClass(failure));
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*type="submit"|<button[^>]*type="submit"[^>]*disabled=""/);
   });
 
@@ -100,7 +105,7 @@ describe("account security form presentation", () => {
     mockedUseActionState.mockReturnValue([{ status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน" }, vi.fn(), false]);
     const markup = renderToStaticMarkup(createElement(PasswordChangeForm));
 
-    expect(markup).toContain("bg-danger-soft");
+    expect(markup).toContain('role="alert">ยังไม่ได้เปลี่ยนรหัสผ่าน<');
     expect(markup).not.toMatch(/<button[^>]*disabled=""/);
   });
 

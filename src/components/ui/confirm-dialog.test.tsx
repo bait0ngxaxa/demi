@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Button } from "./button";
+import { buttonVariantOf } from "../../../tests/support/button-variant";
 import { ConfirmDialog } from "./confirm-dialog";
 
 type HarnessProps = {
@@ -141,7 +142,7 @@ describe("ConfirmDialog", () => {
     mount(onConfirm);
     openDialog();
     const confirmButton = findButton("ระงับรายการ");
-    expect(confirmButton.className).toContain("bg-danger");
+    expect(buttonVariantOf(confirmButton)).toBe("danger");
 
     act(() => {
       confirmButton.click();
@@ -198,7 +199,6 @@ describe("ConfirmDialog", () => {
     expect(document.activeElement).toBe(findButton("ยกเลิก"));
     expect(dialog.className).toContain("w-[min(32rem,calc(100vw-2rem))]");
     expect(dialog.querySelector("footer > div")?.className).toContain("flex-col");
-    expect(findButton("ยกเลิก").className).toContain("w-full sm:w-auto");
 
     const cancelEvent = new Event("cancel", { cancelable: true });
     act(() => dialog.dispatchEvent(cancelEvent));
@@ -258,5 +258,15 @@ describe("ConfirmDialog", () => {
 
     expect(onCancel).toHaveBeenCalledOnce();
     expect(container?.querySelector("dialog")).toBeNull();
+  });
+
+  describe("layout contract — DESIGN.md Responsive Layout / Mobile", () => {
+    it("stacks full-width actions below sm and sizes them to content from sm", () => {
+      mount(vi.fn());
+      openDialog();
+
+      expect(findButton("ยกเลิก").className).toContain("w-full sm:w-auto");
+      expect(findButton("ระงับรายการ").className).toContain("w-full sm:w-auto");
+    });
   });
 });

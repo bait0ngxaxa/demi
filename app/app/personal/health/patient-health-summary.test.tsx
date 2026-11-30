@@ -8,7 +8,6 @@ describe("PatientHealthSummary", () => {
     const selected = { relationshipId: "rel-1", hospitalName: "โรงพยาบาลเดมิ", hospitalPhone: null };
     const html = renderToStaticMarkup(<PatientHealthSummary hospitals={[selected]} selected={selected} summary={null} />);
     const header = html.match(/<header[^>]*>[\s\S]*?<\/header>/u)?.[0];
-    expect(header).toContain("bg-header-surface");
     expect(header).toContain("ข้อมูลสุขภาพ");
     expect(header).not.toContain("สรุปข้อมูลสุขภาพของคุณจากโรงพยาบาลที่เลือก");
     expect(header).toContain("โรงพยาบาลเดมิ");

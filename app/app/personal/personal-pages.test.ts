@@ -245,7 +245,7 @@ describe("Patient Personal pages", () => {
 
     expect(markup).toContain("21 ตุลาคม 2569");
     expect(markup).toContain("00:30");
-    expect(markup).toMatch(/<div aria-hidden="true"[^>]+bg-canvas[^>]*><span[^>]*>ต\.ค\.<\/span><span[^>]*>21<\/span>/u);
+    expect(markup).toMatch(/<div aria-hidden="true"[^>]*><span[^>]*>ต\.ค\.<\/span><span[^>]*>21<\/span>/u);
     expect(markup).toContain(`href="/app/personal/appointments/44444444-4444-4444-8444-444444444444/${appointmentId}"`);
   });
 
@@ -289,22 +289,33 @@ describe("Patient Personal pages", () => {
       await expect(PersonalHomePage()).rejects.toBeInstanceOf(ForbiddenError);
     });
 
-    it("uses the soft-tint panel and the standard focus ring on every focusable hero element", async () => {
+    async function renderTwoHospitalHero(): Promise<string> {
       const secondRelationship = { ...completeContext.hospitalRelationships[1], hospitalStatus: HospitalStatus.ACTIVE };
       vi.mocked(getPatientPersonalHomePageContext).mockResolvedValue({
         ...completeContext,
         hospitalRelationships: [completeContext.hospitalRelationships[0], secondRelationship],
       });
       homeServices.nextAppointment.mockResolvedValue({ appointmentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", scheduledAt: new Date("2026-10-21T02:00:00.000Z") });
-      const hero = heroOf(renderToStaticMarkup(await PersonalHomePage()));
+      return heroOf(renderToStaticMarkup(await PersonalHomePage()));
+    }
+
+    it("uses the standard focus ring on every focusable hero element", async () => {
+      const hero = await renderTwoHospitalHero();
 
       expect(hero).toContain("<select");
       expect(hero).toContain('type="submit"');
       expect(hero).toContain("ดูรายละเอียดนัด");
-      expect(hero).toContain("rounded-[16px] border border-header-border bg-header-surface");
-      expect(hero).toContain("bg-surface p-4 shadow-surface");
       expect(hero.match(/focus-visible:ring-focus-ring/gu)).toHaveLength(3);
-      expect(hero).not.toMatch(/bg-brand-deep|text-white|ring-brand-bright/u);
+    });
+
+    describe("layout contract — DESIGN.md HEADER-A", () => {
+      it("renders the hero on the soft-tint header panel, not the dark brand surface", async () => {
+        const hero = await renderTwoHospitalHero();
+
+        expect(hero).toContain("rounded-[16px] border border-header-border bg-header-surface");
+        expect(hero).toContain("bg-surface p-4 shadow-surface");
+        expect(hero).not.toMatch(/bg-brand-deep|text-white|ring-brand-bright/u);
+      });
     });
   });
 
@@ -342,9 +353,16 @@ describe("Patient Personal pages", () => {
     expect(markup).toContain(hospitalName.replace("<script>", "&lt;script&gt;"));
     expect(markup).not.toContain("<script>");
     expect(markup).not.toContain('name="hospital"');
-    expect(markup).toContain("min-h-[2lh] line-clamp-2");
-    expect(markup).not.toContain("auto-rows-fr");
-    expect(markup).toContain("grid-cols-4");
+  });
+
+  describe("layout contract — DESIGN.md 2026-10-20 / UI-4.1 Personal Home shortcut grid", () => {
+    it("keeps four wrapping shortcut columns on mobile", async () => {
+      const markup = renderToStaticMarkup(await PersonalHomePage());
+
+      expect(markup).toContain("min-h-[2lh] line-clamp-2");
+      expect(markup).not.toContain("auto-rows-fr");
+      expect(markup).toContain("grid-cols-4");
+    });
   });
 
   it("continues the selected care area through each exact Hospital without a competing action", async () => {

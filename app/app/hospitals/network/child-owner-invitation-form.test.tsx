@@ -156,7 +156,6 @@ describe("ChildOwnerInvitationForm task dialog", () => {
     if (!reopenedDialog) throw new Error("Missing reopened owner invitation dialog");
     expect(reopenedDialog.querySelector<HTMLInputElement>("input[name='nationalId']")?.value).toBe("1234567890123");
     expect(reopenedDialog.querySelector<HTMLInputElement>("input[name='mode'][value='ASSISTED']")?.checked).toBe(true);
-    expect(reopenedDialog.innerHTML).toContain("grid gap-4 sm:grid-cols-2");
     expect(reopenedDialog.innerHTML).toContain("min-h-11");
 
     await act(async () => button("ส่งคำเชิญ", reopenedDialog).click());

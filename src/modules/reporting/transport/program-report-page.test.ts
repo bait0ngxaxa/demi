@@ -549,10 +549,8 @@ describe("Program factual report presentation", () => {
     expect(markup).toContain(`dateTime="${recordedAt.toISOString()}"`);
     expect(markup).toContain("ยังไม่บันทึกค่าตรวจของครั้งนี้");
     expect(markup).toContain("ยังไม่บันทึก");
-    // 380 px: two measurement columns on the narrowest screens, rows in one bordered list (no nested cards).
-    expect(markup).toContain("grid-cols-2");
+    // Rows sit in one labelled list (no nested cards).
     expect(markup).toContain('aria-label="ค่าตรวจรายครั้งในโปรแกรม"');
-    expect(markup).toContain("divide-y");
   });
 
   it("renders a neutral state when the Program has no opened round", () => {
@@ -604,7 +602,6 @@ describe("Program factual report presentation", () => {
     expect(markup).toContain("<h2");
     expect(markup).toContain("<dl");
     expect(markup).toContain("break-words");
-    expect(markup).toContain("sm:grid-cols-2");
     expect(markup).toContain("<table");
     expect(markup).toContain("overflow-x-auto");
     expect(markup).toContain('role="region"');

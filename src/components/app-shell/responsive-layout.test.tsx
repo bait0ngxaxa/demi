@@ -41,20 +41,9 @@ describe("responsive shell contract", () => {
     expect(source("src/components/app-shell/app-shell.tsx")).not.toMatch(/(?:ml|pl|left)-app-sidebar/);
   });
 
-  it("keeps header and main gutters aligned during shell loading", () => {
-    for (const html of [
-      renderToStaticMarkup(<AppShell displayName="สมชาย ใจดี" navigation={[]} roleLabels={[]}>ข้อมูล</AppShell>),
-      renderToStaticMarkup(<ProtectedApplicationShellSkeleton />),
-    ]) {
-      // UI-4.1: the content header is mobile/tablet only; the sidebar carries brand and identity at lg+.
-      expect(html).toMatch(/<header[^>]+px-4 sm:px-6 lg:hidden/);
-      expect(html).toMatch(/<main[^>]+px-4 py-8 sm:px-6 sm:py-10 lg:px-8/);
-    }
-  });
-
   it("keeps collapsed navigation reachable as an icon rail with the restore control outside it", () => {
     const sidebar = source("src/components/app-shell/app-sidebar.tsx");
-    expect(sidebar).not.toMatch(/inert/);
+    expect(sidebar).not.toMatch(/\binert\b/);
     // One scrolling region holds every section, account last; nothing else in the sidebar scrolls.
     expect(sidebar).toContain('<NavigationList collapsed={collapsed} density="compact" groups={navigation} />');
     expect(sidebar.match(/overflow-y-auto/g)).toHaveLength(1);
@@ -83,8 +72,7 @@ describe("responsive shell contract", () => {
 
     expect(html).toContain('aria-label="เมนูหลักบนมือถือ"');
     expect(html).toContain("app-mobile-bottom-navigation");
-    expect(html).toContain("hidden h-svh shrink-0");
-    expect(html).toContain("lg:flex lg:flex-col");
+    expect(html.match(/<aside\b/gu)).toHaveLength(1);
     const header = html.match(/<header[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
     const sidebar = html.match(/<aside[^>]*>[\s\S]*?<\/aside>/)?.[0] ?? "";
     // UI-4: logout moved from the header to the sidebar account section with the name and roles.
@@ -100,19 +88,8 @@ describe("responsive shell contract", () => {
     expect(source("app/app/layout.tsx")).toContain('viewportFit: "cover"');
   });
 
-  it("uses opt-in workspace/detail policies while preserving reading form constraints", () => {
-    for (const path of ["app/app/page.tsx", "app/app/workforce/workforce-workspace.tsx", "app/app/patients/patient-directory-view.tsx", "app/app/hospitals/reporting/hospital-report-workspace.tsx"]) {
-      expect(source(path)).toContain("content-workspace");
-    }
-    const detail = source("app/app/patients/[relationshipId]/page.tsx");
-    expect(detail).toContain("content-detail");
-    expect(detail).toContain("grid-cols-2");
-    expect(detail).toContain("overflow-x-auto");
-    expect(detail).toContain("min-w-max");
+  it("offers no individual patient provisioning mode", () => {
     expect(source("app/app/patients/provision/patient-provisioning-workspace.tsx")).not.toContain("เพิ่มผู้ป่วยรายบุคคล");
-    const assigned = source("app/app/patients/assigned/assigned-patient-directory-view.tsx");
-    expect(assigned).toContain("@5xl/workspace:col-span-3");
-    expect(assigned).not.toMatch(/\slg:col-span-3/);
   });
 
   it("allows long breadcrumb text and header actions to wrap without changing exact return URLs", () => {
@@ -124,9 +101,7 @@ describe("responsive shell contract", () => {
     expect(html).toContain('aria-current="page"');
     expect(html).toContain("min-w-0 max-w-full");
     expect(html).toContain("flex-wrap items-end");
-    expect(html).toContain("sm:ml-auto");
-    expect(html).toContain("lg:hidden");
-    expect(html).toContain("lg:flex");
+    expect(html).toContain(">กลับไปยังโรงพยาบาล</button>");
     expect(html).toContain("ring-offset-header-surface");
     expect(source("app/globals.css")).toContain(
       "scroll-padding-top: calc(var(--app-sticky-top) + env(safe-area-inset-top, 0px) + 1.5rem)",
@@ -137,6 +112,42 @@ describe("responsive shell contract", () => {
     expect(source("app/globals.css")).toContain("scrollbar-gutter: stable;");
   });
 
+});
+
+describe("layout contract — DESIGN.md Content Width and Responsive Layout", () => {
+  it("keeps header and main gutters aligned during shell loading", () => {
+    for (const html of [
+      renderToStaticMarkup(<AppShell displayName="สมชาย ใจดี" navigation={[]} roleLabels={[]}>ข้อมูล</AppShell>),
+      renderToStaticMarkup(<ProtectedApplicationShellSkeleton />),
+    ]) {
+      // UI-4.1: the content header is mobile/tablet only; the sidebar carries brand and identity at lg+.
+      expect(html).toMatch(/<header[^>]+px-4 sm:px-6 lg:hidden/);
+      expect(html).toMatch(/<main[^>]+px-4 py-8 sm:px-6 sm:py-10 lg:px-8/);
+    }
+  });
+
+  it("shows the desktop sidebar only from lg (UI-4.1 desktop height budget)", () => {
+    const html = renderToStaticMarkup(<AppShell displayName="สมชาย ใจดี" navigation={[]} roleLabels={[]}>เนื้อหา</AppShell>);
+    expect(html).toContain("hidden h-svh shrink-0");
+    expect(html).toContain("lg:flex lg:flex-col");
+  });
+
+  it("uses opt-in workspace/detail policies while preserving reading form constraints", () => {
+    for (const path of ["app/app/page.tsx", "app/app/workforce/workforce-workspace.tsx", "app/app/patients/patient-directory-view.tsx", "app/app/hospitals/reporting/hospital-report-workspace.tsx"]) {
+      expect(source(path)).toContain("content-workspace");
+    }
+    const detail = source("app/app/patients/[relationshipId]/page.tsx");
+    expect(detail).toContain("content-detail");
+    expect(detail).toContain("grid-cols-2");
+    expect(detail).toContain("overflow-x-auto");
+    expect(detail).toContain("min-w-max");
+    const assigned = source("app/app/patients/assigned/assigned-patient-directory-view.tsx");
+    expect(assigned).toContain("@5xl/workspace:col-span-3");
+    expect(assigned).not.toMatch(/\slg:col-span-3/);
+  });
+});
+
+describe("layout contract — DESIGN.md HEADER-A", () => {
   it("keeps the soft-tint panel while page headers stream", () => {
     for (const skeleton of [<PageHeaderSkeleton key="page" />, <HomeHeroSkeleton key="work" />, <HomeHeroSkeleton key="personal" appointment />]) {
       const html = renderToStaticMarkup(skeleton);

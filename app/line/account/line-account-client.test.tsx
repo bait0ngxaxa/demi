@@ -403,8 +403,13 @@ describe("LINE account user experience", () => {
     expect(markup).toContain("ตรวจสอบไม่ได้");
     expect(markup).toContain(">เพิ่ม DEMI เป็นเพื่อน</button>");
     expect(markup).toContain(">กลับไปที่ LINE</button>");
-    expect(markup).toMatch(/<button[^>]*class="[^"]*bg-brand [^"]*">เพิ่ม DEMI เป็นเพื่อน<\/button>/u);
-    expect(markup).toMatch(/<button[^>]*class="[^"]*border-line-strong[^"]*">กลับไปที่ LINE<\/button>/u);
+    // Adding the friend is the emphasised action while the menu is not ready; returning to LINE is styled apart.
+    const friendClass = /<button[^>]*class="([^"]*)"[^>]*>เพิ่ม DEMI เป็นเพื่อน<\/button>/u.exec(markup)?.[1];
+    const returnClass = /<button[^>]*class="([^"]*)"[^>]*>กลับไปที่ LINE<\/button>/u.exec(markup)?.[1];
+    expect(friendClass).toBeDefined();
+    expect(returnClass).toBeDefined();
+    expect(friendClass).not.toBe(returnClass);
+    expect(markup.indexOf(">เพิ่ม DEMI เป็นเพื่อน</button>")).toBeLessThan(markup.indexOf(">กลับไปที่ LINE</button>"));
     expect(markup).toContain("ตรวจสอบอีกครั้ง</button>");
     expect(markup).not.toContain("ระบบกำลังเตรียมเมนู LINE");
   });

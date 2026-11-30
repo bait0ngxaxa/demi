@@ -150,6 +150,16 @@ afterEach(async () => {
 });
 
 describe("ModalDialog", () => {
+  describe("layout contract — DESIGN.md Responsive Layout / Mobile", () => {
+    it("fills the phone viewport and keeps clear of the bottom safe area in the full-screen variant", () => {
+      mount({ open: true });
+      const dialog = requiredElement<HTMLDialogElement>("dialog");
+
+      expect(dialog.className).toContain("max-sm:h-[100dvh]");
+      expect(dialog.className).toContain("env(safe-area-inset-bottom,0px)");
+    });
+  });
+
   it("opens natively, focuses its heading, and restores trigger and document scroll styles", () => {
     document.body.style.overflow = "auto";
     document.documentElement.style.overflow = "scroll";
@@ -168,8 +178,6 @@ describe("ModalDialog", () => {
     expect(dialog.getAttribute("aria-describedby")).toBe(dialog.querySelector("header div div")?.id);
     expect(document.body.style.overflow).toBe("hidden");
     expect(document.documentElement.style.overflow).toBe("hidden");
-    expect(dialog.className).toContain("max-sm:h-[100dvh]");
-    expect(dialog.className).toContain("env(safe-area-inset-bottom,0px)");
 
     render({ open: false });
 

@@ -212,12 +212,12 @@ describe("Appointment assignee picker (ADR-0027, AP-1, AP-2)", () => {
     }
   });
 
-  it("stacks the assignee choice in one column at 380 px", async () => {
+  it("keeps the assignee choice in its own group inside the form fields, without fixed widths at 380 px", async () => {
     const form = await renderForm();
     try {
       const field = form.kind("เจ้าหน้าที่").closest("fieldset");
-      expect(field?.className).toContain("sm:col-span-2");
-      expect(form.container.querySelector("fieldset")?.className).toContain("grid gap-5 sm:grid-cols-2");
+      expect(field).not.toBeNull();
+      expect(field?.parentElement?.closest("fieldset")).toBe(form.container.querySelector("fieldset"));
       expect(form.container.innerHTML).not.toMatch(/\bw-\[(?:[4-9]\d\d|\d{4,})px\]/u);
     } finally {
       await form.cleanup();

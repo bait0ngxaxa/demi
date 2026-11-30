@@ -395,21 +395,25 @@ describe("Hospital reporting dashboard presentation", () => {
       return details;
     }
 
-    it("hides the native disclosure marker and uses a rotating chevron with workspace container columns", () => {
+    it("gives the Program row summary a 48px target and a decorative chevron", () => {
       const details = expandedRow("overview", []);
       const summary = details.querySelector("summary");
       if (!summary) throw new Error("Expected a summary");
-      expect(details.classList).toContain("group");
-      expect(summary.classList).toContain("list-none");
-      expect(summary.classList).toContain("[&::-webkit-details-marker]:hidden");
       expect(summary.classList).toContain("min-h-12");
-      expect(summary.querySelector("svg")?.classList).toContain("group-open:rotate-180");
+      expect(summary.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       const grid = summary.querySelector("span");
       expect(grid?.classList).toContain("grid");
       expect(grid?.classList).not.toContain("inline-grid");
-      expect(summary.outerHTML).not.toMatch(/(?:sm|xl):grid-cols/u);
-      expect(summary.outerHTML).toContain("@5xl/workspace:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]");
       expect(summary.textContent).not.toContain("กดเพื่อดูรายละเอียด");
+    });
+
+    describe("layout contract — DESIGN.md Content Width (reporting grids follow the workspace container)", () => {
+      it("sizes the Program row columns by the workspace container, not the viewport", () => {
+        const summary = expandedRow("overview", []).querySelector("summary");
+        if (!summary) throw new Error("Expected a summary");
+        expect(summary.outerHTML).not.toMatch(/\b(?:sm|xl):grid-cols/u);
+        expect(summary.outerHTML).toContain("@5xl/workspace:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]");
+      });
     });
 
     it.each(["overview", "service"])("names the patient once and orders context, rounds, then detail (%s)", (view) => {

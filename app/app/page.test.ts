@@ -146,7 +146,7 @@ describe("application home workspace routing", () => {
     return { ...patientActor, roles, hospitalMemberships: [{ hospitalId, membershipType, profession: Profession.NURSE, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] };
   }
 
-  it("renders desktop work sections and the mobile menu with one copy of each shared section", async () => {
+  async function renderOwnerHomeWithQueue(): Promise<string> {
     vi.mocked(getPendingActions).mockResolvedValueOnce({
       status: "READY",
       checkedAt: 1,
@@ -158,7 +158,7 @@ describe("application home workspace routing", () => {
       }],
     });
     const actor = staff(MembershipType.OWNER);
-    const html = await renderHome({
+    return renderHome({
       ...actor,
       hospitalMemberships: [...actor.hospitalMemberships, {
         hospitalId: "55555555-5555-4555-8555-555555555555",
@@ -168,17 +168,17 @@ describe("application home workspace routing", () => {
         hospitalStatus: HospitalStatus.ACTIVE,
       }],
     });
+  }
+
+  it("renders desktop work sections and the mobile menu with one copy of each shared section", async () => {
+    const html = await renderOwnerHomeWithQueue();
 
     expect(getPendingActions).toHaveBeenCalledExactlyOnceWith();
-    expect(html).toContain('<div class="hidden lg:block"><section aria-labelledby="work-home-pending-heading"');
-    expect(html).toContain('<div class="mt-8 hidden lg:block"><section aria-labelledby="work-home-tools-heading"');
-    expect(html).toContain('class="contents lg:block lg:min-w-0 lg:@container/home-main"');
-    const tools = section(html, "work-home-tools-heading");
-    expect(tools).toContain("@2xl/home-main:grid-cols-2");
-    expect(tools).not.toMatch(/\/workspace:grid-cols-|grid-cols-3/);
-    expect(html).toContain("lg:@4xl/workspace:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]");
-    expect(section(html, "work-home-news-heading")).toContain("lg:@4xl/workspace:col-start-2");
-    expect(html).toContain('<div class="lg:hidden"><section aria-labelledby="work-home-menu-heading"');
+    const pendingAt = html.indexOf('<section aria-labelledby="work-home-pending-heading"');
+    const toolsAt = html.indexOf('<section aria-labelledby="work-home-tools-heading"');
+    expect(pendingAt).toBeGreaterThan(-1);
+    expect(toolsAt).toBeGreaterThan(pendingAt);
+    expect(section(html, "work-home-menu-heading")).not.toBe("");
     expect(section(html, "work-home-pending-heading")).toContain('href="/app/patients/service-requests?group=PENDING"');
     expect(section(html, "work-home-heading")).not.toContain("รายการ</span>");
     expect(html.match(/<h1\b/g)).toHaveLength(1);
@@ -187,6 +187,22 @@ describe("application home workspace routing", () => {
     }
     expect(html.match(/<details\b/g)).toHaveLength(1);
     expect(html.match(/เครื่องมือแสดงตามสิทธิ์ของคุณในโรงพยาบาลนี้/g)).toHaveLength(1);
+  });
+
+  describe("layout contract — DESIGN.md UI-3 / WORK-HOME-A Work Home breakpoints", () => {
+    it("shows the queue and tools from lg, the icon menu below lg, and news in the right column", async () => {
+      const html = await renderOwnerHomeWithQueue();
+
+      expect(html).toContain('<div class="hidden lg:block"><section aria-labelledby="work-home-pending-heading"');
+      expect(html).toContain('<div class="mt-8 hidden lg:block"><section aria-labelledby="work-home-tools-heading"');
+      expect(html).toContain('class="contents lg:block lg:min-w-0 lg:@container/home-main"');
+      const tools = section(html, "work-home-tools-heading");
+      expect(tools).toContain("@2xl/home-main:grid-cols-2");
+      expect(tools).not.toMatch(/\/workspace:grid-cols-|grid-cols-3/);
+      expect(html).toContain("lg:@4xl/workspace:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]");
+      expect(section(html, "work-home-news-heading")).toContain("lg:@4xl/workspace:col-start-2");
+      expect(html).toContain('<div class="lg:hidden"><section aria-labelledby="work-home-menu-heading"');
+    });
   });
 
   it("shows the unavailable queue without reporting an empty queue or blocking the other sections", async () => {
@@ -468,16 +484,25 @@ describe("application home workspace routing", () => {
       expect(section(html, "work-home-heading")).toContain(`href="/app/appointments?hospitalId=${hospitalId}"`);
     });
 
-    it("stays usable at 320px: labelled controls, four-column wrapping grid and no fixed widths", async () => {
+    it("stays usable at 320px: the Hospital select is labelled", async () => {
       const actor = staff(MembershipType.OWNER);
       const html = await renderHome({ ...actor, hospitalMemberships: [...actor.hospitalMemberships, { ...actor.hospitalMemberships[0]!, hospitalId: secondId }] });
 
-      expect(html).toContain('<label class="mb-1 block text-xs font-medium text-header-muted" for="work-home-hospital">');
-      expect(section(html, "work-home-menu-heading")).toContain("grid min-w-0 grid-cols-4");
-      expect(section(html, "work-home-menu-heading")).toContain("min-h-[2lh] line-clamp-2");
-      expect(section(html, "work-home-menu-heading")).not.toContain("auto-rows-fr");
-      expect(html).toContain('class="content-workspace min-w-0 break-words"');
-      expect(html).not.toMatch(/\bw-\[\d+px\]|min-w-\[\d+px\]/u);
+      expect(html).toMatch(/<label[^>]*for="work-home-hospital"[^>]*>/u);
+      expect(html).toMatch(/<select[^>]*id="work-home-hospital"/u);
+    });
+
+    describe("layout contract — DESIGN.md UI-4.1 mobile shortcut grid", () => {
+      it("keeps a four-column wrapping grid and no fixed widths at 320px", async () => {
+        const actor = staff(MembershipType.OWNER);
+        const html = await renderHome({ ...actor, hospitalMemberships: [...actor.hospitalMemberships, { ...actor.hospitalMemberships[0]!, hospitalId: secondId }] });
+
+        expect(section(html, "work-home-menu-heading")).toContain("grid min-w-0 grid-cols-4");
+        expect(section(html, "work-home-menu-heading")).toContain("min-h-[2lh] line-clamp-2");
+        expect(section(html, "work-home-menu-heading")).not.toContain("auto-rows-fr");
+        expect(html).toContain('class="content-workspace min-w-0 break-words"');
+        expect(html).not.toMatch(/\bw-\[\d+px\]|min-w-\[\d+px\]/u);
+      });
     });
   });
 
@@ -496,16 +521,23 @@ describe("application home workspace routing", () => {
       expect(grid).not.toContain(hospitalId);
     });
 
-    it("uses the soft-tint panel and the standard focus ring on every focusable hero element", async () => {
+    it("uses the standard focus ring on every focusable hero element", async () => {
       const hero = section(await renderHome(osmAt(hospitalId, secondId)), "work-home-heading");
 
       expect(hero).toContain("<select");
       expect(hero).toContain('type="submit"');
       expect(hero).toContain('href="/app/personal"');
-      expect(hero).toContain("rounded-[16px] border border-header-border bg-header-surface");
-      expect(hero).toContain("bg-surface p-4 shadow-surface");
       expect(hero.match(/focus-visible:ring-focus-ring/gu)).toHaveLength(4);
-      expect(hero).not.toMatch(/bg-brand-deep|text-white|ring-brand-bright/u);
+    });
+
+    describe("layout contract — DESIGN.md HEADER-A", () => {
+      it("renders the hero on the soft-tint header panel, not the dark brand surface", async () => {
+        const hero = section(await renderHome(osmAt(hospitalId, secondId)), "work-home-heading");
+
+        expect(hero).toContain("rounded-[16px] border border-header-border bg-header-surface");
+        expect(hero).toContain("bg-surface p-4 shadow-surface");
+        expect(hero).not.toMatch(/bg-brand-deep|text-white|ring-brand-bright/u);
+      });
     });
 
     it("keeps the hero and grid when the team news feed fails, with a retry link to the same Hospital", async () => {
