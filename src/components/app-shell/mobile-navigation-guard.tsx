@@ -10,8 +10,9 @@ type LinkNavigationEvent = {
 };
 
 type PendingNavigation = {
-  href: string;
   message: string;
+  /** Runs once the person confirms leaving the page. */
+  run: () => void;
 };
 
 function getSafeInternalHref(href: string): string | null {
@@ -54,6 +55,8 @@ function getMobileNavigationWarning(): string | null {
 
 export function useMobileNavigationGuard(): {
   onNavigate: (href: string, event: LinkNavigationEvent) => void;
+  /** Runs `navigate` now, or after confirmation while an action is pending or its outcome is unknown. */
+  onNavigateAction: (navigate: () => void) => void;
   dialog: React.JSX.Element;
 } {
   const router = useRouter();
@@ -66,7 +69,25 @@ export function useMobileNavigationGuard(): {
     }
 
     event.preventDefault();
-    setPendingNavigation({ href, message });
+    setPendingNavigation({
+      message,
+      run: () => {
+        const safeHref = getSafeInternalHref(href);
+        if (safeHref) {
+          router.push(safeHref);
+        }
+      },
+    });
+  }
+
+  function onNavigateAction(navigate: () => void): void {
+    const message = getMobileNavigationWarning();
+    if (!message) {
+      navigate();
+      return;
+    }
+
+    setPendingNavigation({ message, run: navigate });
   }
 
   function confirmNavigation(): void {
@@ -74,15 +95,13 @@ export function useMobileNavigationGuard(): {
       return;
     }
 
-    const href = getSafeInternalHref(pendingNavigation.href);
     setPendingNavigation(null);
-    if (href) {
-      router.push(href);
-    }
+    pendingNavigation.run();
   }
 
   return {
     onNavigate,
+    onNavigateAction,
     dialog: (
       <ConfirmDialog
         cancelLabel="อยู่หน้านี้"

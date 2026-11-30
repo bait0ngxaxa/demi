@@ -1,19 +1,16 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { LoadingSpinner } from "@/components/ui/button";
 import { ActionRequiredDot, pendingActionLabel } from "@/components/ui/action-required-dot";
 
 import { classNames } from "@/components/ui/class-names";
 
-import {
-  getWorkspaceContextForPathname,
-  resolveSelectedWorkspaceContext,
-} from "./navigation-state";
-import { useNavigationWorkspaceContext } from "./navigation-workspace-provider";
 import { useMobileNavigationGuard } from "./mobile-navigation-guard";
+import { useMobileScreen } from "./mobile-screen-provider";
+import { useMobileNavigationTabs } from "./use-mobile-navigation-tabs";
 import { MobileNavigationGlyph } from "./mobile-navigation-glyph";
 import { resolveActiveMobileTabId } from "./mobile-navigation-state";
 import type { MobileNavigationProjection, MobileNavigationTab } from "./mobile-tab-projection";
@@ -47,21 +44,13 @@ function MobileTabLinkContent({ tab }: { tab: MobileNavigationTab }): React.JSX.
 export function MobileBottomNavigation({
   projection,
 }: MobileBottomNavigationProps): React.JSX.Element | null {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const navigationWorkspace = useNavigationWorkspaceContext();
-  const selectedWorkspace = resolveSelectedWorkspaceContext(
-    projection.availableWorkspaces,
-    navigationWorkspace ?? getWorkspaceContextForPathname(pathname, searchParams.toString()),
-  );
+  const pathname = usePathname() ?? "";
+  const { selectedWorkspace, tabs } = useMobileNavigationTabs(projection);
+  const { kind } = useMobileScreen();
   const navigationGuard = useMobileNavigationGuard();
 
-  if (!selectedWorkspace) {
-    return null;
-  }
-
-  const tabs = projection.tabsByWorkspace[selectedWorkspace];
-  if (tabs.length === 0) {
+  // ADR-0036: a flow screen is finished or closed from its top bar, so it shows no tabs.
+  if (!selectedWorkspace || tabs.length === 0 || kind === "flow") {
     return null;
   }
 
