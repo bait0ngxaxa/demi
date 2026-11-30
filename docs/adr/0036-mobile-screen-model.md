@@ -31,9 +31,15 @@ The flow list has one owner, that constant. `mobile-screen-kind-classification.t
 | stack | `MobileTopBar`: Up ("ย้อนกลับ", chevron) and the title, which appears when the page heading scrolls under the bar | yes |
 | flow | `MobileTopBar`: Close ("ปิด", the existing `CloseGlyph`) and the title, always visible | no; content and sticky bars keep only the safe-area inset |
 
-`MobileTopBar` is the first element of `PageHeader`'s output, sticky at the top edge, full-bleed across the main gutter (`--app-main-gutter`). Main drops its top padding below `lg` on stack and flow screens. `--app-sticky-top` follows the 56px bar. `--app-header-height` (72px) keeps sizing the desktop sidebar brand row. `PageHeaderSkeleton` streams a matching bar placeholder. `PageHeader` stays a server component and passes its last linked breadcrumb to the bar.
+`MobileTopBar` is the first element of `PageHeader`'s output, sticky at the top edge, full-bleed across the main gutter (`--app-main-gutter`). Below `lg`, main drops its top padding on stack and flow screens that render the bar (`:has(.app-mobile-top-bar)`); a stack or flow screen without one keeps its padding plus the status-bar inset, because no root header covers it. These rules do not apply at `lg`+. `--app-sticky-top` follows the 56px bar. `--app-header-height` (72px) keeps sizing the desktop sidebar brand row. `PageHeaderSkeleton` streams a matching bar placeholder. `PageHeader` stays a server component and passes its last linked breadcrumb to the bar.
 
-Known limitation: when a shell notice (password reset, legal re-acceptance, unavailable pending actions) is shown, it sits above the page, and the bar starts below it until it pins on scroll.
+Screens that replace a page bring the bar too: every `app/app/**/error.tsx` renders `MobileTopBar` (title "ยังไม่สามารถแสดงหน้านี้ได้", no breadcrumb, so Up falls back to the screen's tab or Close to the workspace home) before its existing recovery links, and every `loading.tsx` renders `PageHeaderSkeleton`, `MobileTopBarSkeleton` or a shared skeleton that includes one (root screens use the hero skeleton under the DEMI header). `app/app/mobile-top-bar-coverage.test.tsx` guards both. With no page heading below it, the bar shows its title at once.
+
+Known limitations:
+
+- When a shell notice (password reset, legal re-acceptance, unavailable pending actions) is shown, it sits above the page, and the bar starts below it until it pins on scroll.
+- The bar bleeds across the main gutter, but it cannot be wider than `PageHeader`'s parent. Several pages wrap `PageHeader` in a left-aligned `max-w-3xl` (or `max-w-4xl`/`max-w-5xl`) column. On tablets from 768px to 1023px that column is narrower than main, so the bar ends before the right edge. Phones are unaffected, and these wrappers are kept, because widening them would also widen the form content on tablets.
+- Browsers without `:has()` (iOS Safari before 15.4, Chromium before 105) keep main's ordinary top padding, so the bar sits below that padding instead of at the top edge. It still pins on scroll.
 
 ### Up is not system back
 

@@ -148,8 +148,10 @@ body {
 }
 
 /*
- * ADR-0036 stack/flow top bar: full-bleed across the main gutter and at the top edge, so main drops its top padding
- * below lg on those screens. Shell notices keep the padding and sit above the bar until it pins on scroll.
+ * ADR-0036 stack/flow top bar: full-bleed across the main gutter and at the top edge. Below lg, main drops its top
+ * padding only when a page renders the bar; shell notices then keep the padding and sit above the bar until it pins
+ * on scroll. A stack/flow screen without a bar (a boundary or loading state without one) keeps its padding plus the
+ * status-bar inset, since no root header covers it. Desktop is not affected by these rules.
  */
 .app-mobile-top-bar {
   min-height: calc(var(--app-mobile-bar-height) + env(safe-area-inset-top, 0px));
@@ -159,12 +161,18 @@ body {
   padding-inline: max(0.25rem, env(safe-area-inset-left, 0px)) max(var(--app-main-gutter), env(safe-area-inset-right, 0px));
 }
 
-:is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-main-content {
-  padding-top: 0;
-}
+@media not all and (min-width: 64rem) {
+  :is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-main-content:has(.app-mobile-top-bar) {
+    padding-top: 0;
+  }
 
-:is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-notices:not(:empty) {
-  padding-top: 2rem;
+  :is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-main-content:not(:has(.app-mobile-top-bar)) {
+    padding-top: calc(2rem + env(safe-area-inset-top, 0px));
+  }
+
+  :is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-main-content:has(.app-mobile-top-bar) .app-shell-notices:not(:empty) {
+    padding-top: calc(2rem + env(safe-area-inset-top, 0px));
+  }
 }
 
 /* Flow screens show no bottom tabs, so content and sticky bars keep only the safe area. */
@@ -236,14 +244,6 @@ body {
   :root {
     --app-sticky-top: 0px;
     --app-main-gutter: 2rem;
-  }
-
-  :is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-main-content {
-    padding-top: 3rem;
-  }
-
-  :is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-notices:not(:empty) {
-    padding-top: 0;
   }
 
   .app-shell-main-content {

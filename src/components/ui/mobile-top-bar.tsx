@@ -24,12 +24,18 @@ function useHeadingCovered(bar: React.RefObject<HTMLDivElement | null>, observe:
 
   useEffect(() => {
     const element = bar.current;
-    const heading = element?.nextElementSibling?.querySelector("h1");
-    if (!observe || !element || !heading) return undefined;
-    if (typeof IntersectionObserver === "undefined") {
-      // Without the observer the title simply stays visible.
-      const frame = requestAnimationFrame(() => setCovered(true));
-      return () => cancelAnimationFrame(frame);
+    if (!observe || !element) return undefined;
+    const next = element.nextElementSibling;
+    const heading = next?.matches("h1") ? next : next?.querySelector("h1");
+    if (!heading || typeof IntersectionObserver === "undefined") {
+      // No page heading to hand over to (e.g. an error boundary), or no observer: the bar shows the title.
+      let active = true;
+      queueMicrotask(() => {
+        if (active) setCovered(true);
+      });
+      return () => {
+        active = false;
+      };
     }
     const barHeight = Math.round(element.getBoundingClientRect().height);
     const observer = new IntersectionObserver(

@@ -1,7 +1,10 @@
+import { MobileTopBarSkeleton } from "@/components/ui/mobile-top-bar-skeleton";
 import { Panel } from "@/components/ui/panel";
 
 export default function HospitalWorkContactsLoading(): React.JSX.Element {
   return (
+    <>
+    <MobileTopBarSkeleton />
     <div aria-busy="true" aria-label="กำลังโหลดข้อมูลติดต่อโรงพยาบาล" className="max-w-5xl">
       <div className="border-b border-border pb-8">
         <div className="h-9 w-64 max-w-full animate-pulse rounded-control bg-surface-muted" />
@@ -13,5 +16,6 @@ export default function HospitalWorkContactsLoading(): React.JSX.Element {
         <div className="mt-6 h-12 w-full animate-pulse rounded-control bg-surface-muted" />
       </Panel>
     </div>
+    </>
   );
 }
