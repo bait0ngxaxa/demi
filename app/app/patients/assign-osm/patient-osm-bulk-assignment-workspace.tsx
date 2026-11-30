@@ -16,6 +16,7 @@ import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -500,27 +501,29 @@ export function PatientOsmBulkAssignmentWorkspace({
                   />
                 </Panel>
 
-                <div className="sticky bottom-[var(--app-mobile-bottom-navigation-content-inset)] z-20 rounded-panel border border-border bg-surface px-4 py-3 shadow-surface lg:static lg:px-5 lg:py-5 lg:shadow-none">
-                  <div className="flex flex-wrap items-center justify-between gap-3 lg:block">
-                    <div className="min-w-0 text-sm">
+                <StickyActionBar
+                  className="lg:rounded-panel lg:border lg:border-border lg:bg-surface lg:px-5 lg:py-5"
+                  summary={(
+                    <>
                       <p className="font-semibold text-text">เลือกแล้ว {selectedCount} คน</p>
                       <p className="truncate text-text-muted">
                         {selectedOsm ? `อสม. ${selectedOsm.displayName}` : "ยังไม่ได้เลือก อสม."}
                       </p>
-                    </div>
-                    <Button
-                      className="shrink-0 lg:mt-4 lg:w-full"
-                      disabled={!canConfirm || pending || unknownOutcome}
-                      onClick={startConfirmation}
-                      ref={reviewTrigger}
-                      type="button"
-                    >
-                      {selectedPatients.length > 0
-                        ? `ตรวจสอบก่อนมอบหมาย (${selectedPatients.length} คน)`
-                        : "ตรวจสอบก่อนมอบหมาย"}
-                    </Button>
-                  </div>
-                </div>
+                    </>
+                  )}
+                >
+                  <Button
+                    className="shrink-0 lg:mt-4 lg:w-full"
+                    disabled={!canConfirm || pending || unknownOutcome}
+                    onClick={startConfirmation}
+                    ref={reviewTrigger}
+                    type="button"
+                  >
+                    {selectedPatients.length > 0
+                      ? `ตรวจสอบก่อนมอบหมาย (${selectedPatients.length} คน)`
+                      : "ตรวจสอบก่อนมอบหมาย"}
+                  </Button>
+                </StickyActionBar>
               </div>
             </div>
 

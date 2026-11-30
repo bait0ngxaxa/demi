@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Form ↔ server contract: the appointment form posts exactly what CREATE_FORM_FIELDS /
 // RESCHEDULE_FORM_FIELDS, their parsers and the request schemas accept.
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appointmentCreateRequestSchema, appointmentRescheduleRequestSchema } from "@/modules/appointments/schemas/appointment-schemas";
@@ -148,5 +149,28 @@ describe("Appointment form ↔ appointment server actions", () => {
 
     expect(expectFormContract(payload, { fields: RESCHEDULE_FORM_FIELDS, parse: buildRescheduleInput, schema: appointmentRescheduleRequestSchema }))
       .toMatchObject({ rescheduleRequestId: ids.rescheduleRequest });
+  });
+});
+
+describe("Appointment form actions (StickyActionBar)", () => {
+  function renderForm(element: React.JSX.Element): Document {
+    return new DOMParser().parseFromString(renderToStaticMarkup(element), "text/html");
+  }
+
+  it.each([
+    ["create", <AppointmentForm {...common} key="create" mode="create" submissionNonce={ids.nonce} />, `/app/patients/${ids.relationship}/appointments`],
+    ["reschedule", <AppointmentForm {...common} appointment={existing} key="reschedule" mode="reschedule" />, `/app/patients/${ids.relationship}/appointments/${ids.appointment}`],
+  ])("%s keeps the submit button inside the form, after the review panel, with the cancel link", (_mode, element, cancelHref) => {
+    const document = renderForm(element);
+    const form = document.querySelector("form");
+    const bar = form?.lastElementChild;
+    const submit = bar?.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+    expect(bar?.classList.contains("app-sticky-action-bar")).toBe(true);
+    expect(submit).not.toBeNull();
+    expect(submit?.hasAttribute("form")).toBe(false);
+    expect(form?.querySelectorAll('button[type="submit"]')).toHaveLength(1);
+    expect([...(bar?.querySelectorAll("a") ?? [])].map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["ยกเลิก", cancelHref]]);
+    expect(bar?.previousElementSibling?.textContent).toContain("ตรวจสอบก่อนบันทึก");
   });
 });

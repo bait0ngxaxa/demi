@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, createElement, StrictMode, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -17,6 +19,7 @@ type HarnessProps = {
   returnFocusTarget?: () => HTMLElement | null;
   onRequestClose?: () => void;
   onClosed?: () => void;
+  size?: "default" | "compact" | "fullscreen";
 };
 
 function Harness({
@@ -30,6 +33,7 @@ function Harness({
   returnFocusTarget,
   onRequestClose = () => undefined,
   onClosed,
+  size = "fullscreen",
 }: HarnessProps): React.JSX.Element {
   const preferredFocusRef = useRef<HTMLButtonElement>(null);
 
@@ -45,7 +49,7 @@ function Harness({
           onClosed={onClosed}
           onRequestClose={onRequestClose}
           returnFocusTarget={returnFocusTarget}
-          size="fullscreen"
+          size={size}
           stepKey={stepKey}
           title="แก้ไขข้อมูล"
           description="ตรวจสอบข้อมูลที่ต้องการแก้ไข"
@@ -276,5 +280,169 @@ describe("ModalDialog", () => {
 
     expect(onRequestClose).toHaveBeenCalledOnce();
     expect(busyDialog.open).toBe(true);
+  });
+});
+
+describe("ModalDialog compact (bottom sheet below sm)", () => {
+  function mockSheetViewport(matches: boolean): void {
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string): MediaQueryList => ({
+      matches: matches && query === "(max-width: 39.999rem)",
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }) });
+  }
+
+  function mockKeyboard(height: number): void {
+    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight - height, offsetTop: 0 });
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(window, "visualViewport");
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  it("shows a decorative grabber and keeps the close button, Escape, focus and dismissal unchanged", () => {
+    const onRequestClose = vi.fn();
+    mount({ open: true, onRequestClose, size: "compact" });
+    const dialog = requiredElement<HTMLDialogElement>("dialog");
+    const grabber = dialog.querySelector("[data-sheet-grabber]");
+
+    expect(grabber?.getAttribute("aria-hidden")).toBe("true");
+    expect(grabber?.textContent).toBe("");
+    expect(document.activeElement).toBe(dialog.querySelector("h2"));
+
+    act(() => dialog.querySelector<HTMLButtonElement>("button[aria-label='ปิดหน้าต่าง']")?.click());
+    act(() => {
+      dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    });
+    expect(onRequestClose).toHaveBeenCalledTimes(2);
+
+    render({ open: true, onRequestClose, size: "compact", dismissible: false });
+    const cancel = new Event("cancel", { cancelable: true });
+    act(() => {
+      dialog.dispatchEvent(cancel);
+    });
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(dialog.querySelector<HTMLButtonElement>("button[aria-label='ปิดหน้าต่าง']")?.disabled).toBe(true);
+    expect(onRequestClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not close on a click outside the dialog content", () => {
+    const onRequestClose = vi.fn();
+    mount({ open: true, onRequestClose, size: "compact" });
+    const dialog = requiredElement<HTMLDialogElement>("dialog");
+
+    act(() => dialog.click());
+
+    expect(onRequestClose).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+  });
+
+  it("renders no grabber for the default and full-screen sizes", () => {
+    mount({ open: true, size: "default" });
+    expect(requiredElement<HTMLDialogElement>("dialog").querySelector("[data-sheet-grabber]")).toBeNull();
+
+    render({ open: false, size: "default" });
+    render({ open: true, size: "fullscreen" });
+    expect(requiredElement<HTMLDialogElement>("dialog").querySelector("[data-sheet-grabber]")).toBeNull();
+  });
+
+  it("lifts a compact dialog above the on-screen keyboard only below sm", () => {
+    mockSheetViewport(true);
+    mockKeyboard(320);
+    mount({ open: true, size: "compact" });
+
+    expect(requiredElement<HTMLDialogElement>("dialog").style.getPropertyValue("--sheet-keyboard-inset")).toBe("320px");
+  });
+
+  it("sets no keyboard inset from sm up or for other sizes", () => {
+    mockSheetViewport(false);
+    mockKeyboard(320);
+    mount({ open: true, size: "compact" });
+    expect(requiredElement<HTMLDialogElement>("dialog").style.getPropertyValue("--sheet-keyboard-inset")).toBe("");
+
+    render({ open: false, size: "compact" });
+    vi.restoreAllMocks();
+    mockSheetViewport(true);
+    mockKeyboard(320);
+    render({ open: true, size: "fullscreen" });
+    expect(requiredElement<HTMLDialogElement>("dialog").style.getPropertyValue("--sheet-keyboard-inset")).toBe("");
+  });
+
+  describe("layout contract — DESIGN.md Dialog (compact sheet below sm)", () => {
+    it("anchors the compact dialog to the bottom edge below sm and keeps the centred 32rem dialog from sm", () => {
+      mount({ open: true, size: "compact" });
+      const dialog = requiredElement<HTMLDialogElement>("dialog");
+      const classes = dialog.className.split(" ");
+
+      expect(classes).toEqual(expect.arrayContaining([
+        "m-auto",
+        "w-[min(32rem,calc(100vw-2rem))]",
+        "rounded-dialog",
+        "app-sheet-dialog",
+        "max-sm:mx-0",
+        "max-sm:mt-auto",
+        "max-sm:mb-[var(--sheet-keyboard-inset,0px)]",
+        "max-sm:w-screen",
+        "max-sm:max-w-none",
+        "max-sm:max-h-[calc(min(85dvh,calc(100dvh-env(safe-area-inset-top,0px)-1rem))-var(--sheet-keyboard-inset,0px))]",
+        "max-sm:rounded-b-none",
+        "max-sm:border-x-0",
+        "max-sm:border-b-0",
+      ]));
+      expect(classes.filter((name) => name.startsWith("sm:"))).toEqual([]);
+      expect(dialog.querySelector("[data-sheet-grabber]")?.className).toContain("sm:hidden");
+      expect(dialog.querySelector("header")?.className).toContain("max-sm:pl-[max(1.25rem,env(safe-area-inset-left,0px))]");
+      expect(dialog.querySelector("header")?.className).toContain("max-sm:pr-[max(1.25rem,env(safe-area-inset-right,0px))]");
+      expect(dialog.querySelector("header + div")?.className).toContain("max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]");
+    });
+
+    it("pads the footer, not the body, for the bottom safe area when there is a footer", () => {
+      container = document.createElement("div");
+      document.body.append(container);
+      root = createRoot(container);
+      act(() => {
+        root?.render(
+          <ModalDialog footer={<button type="button">ยืนยัน</button>} onRequestClose={() => undefined} size="compact" title="ยืนยัน">
+            เนื้อหา
+          </ModalDialog>,
+        );
+      });
+      const dialog = requiredElement<HTMLDialogElement>("dialog");
+
+      expect(dialog.querySelector("footer")?.className).toContain("max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]");
+      expect(dialog.querySelector("header + div")?.className).not.toContain("safe-area-inset-bottom");
+    });
+
+    it("leaves the default and full-screen sizes without the sheet classes", () => {
+      mount({ open: true, size: "default" });
+      expect(requiredElement<HTMLDialogElement>("dialog").className).not.toContain("app-sheet-dialog");
+      expect(requiredElement<HTMLDialogElement>("dialog").className).toContain("w-[min(64rem,calc(100vw-2rem))]");
+
+      render({ open: false, size: "default" });
+      render({ open: true, size: "fullscreen" });
+      expect(requiredElement<HTMLDialogElement>("dialog").className).not.toContain("app-sheet-dialog");
+      expect(requiredElement<HTMLDialogElement>("dialog").className).not.toContain("max-sm:mt-auto");
+    });
+
+    it("slides the sheet in below sm only, without motion when reduced motion is requested", () => {
+      const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+
+      expect(css).toMatch(/@keyframes demi-sheet-enter \{\s*from \{\s*transform: translateY\(100%\);/u);
+      expect(css).toMatch(
+        /@media \(max-width: 39\.999rem\) and \(prefers-reduced-motion: no-preference\) \{\s*dialog\.app-sheet-dialog\[open\] \{\s*animation: demi-sheet-enter 200ms/u,
+      );
+    });
   });
 });

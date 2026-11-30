@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import {
@@ -515,18 +516,20 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
           {state.status === "SUCCESS" ? (
             <Alert className="mt-5" variant="success">บันทึกแล้ว กำลังเปิดรายการที่บันทึก...</Alert>
           ) : null}
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button disabled={pending || unknownOutcome || state.status === "SUCCESS" || !scheduledAtLocal} loading={pending} type="submit">
-              {pending ? "กำลังตรวจสอบและบันทึก..." : props.mode === "create" ? "บันทึกนัดหมาย" : "บันทึกการเลื่อนนัดหมาย"}
-            </Button>
-            <Link
-              className="inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={detailHref ?? appointmentHubHref ?? `/app/patients/${encodeURIComponent(props.relationshipId)}/appointments`}
-            >
-              ยกเลิก
-            </Link>
-          </div>
         </Panel>
+
+        {/* The form's last child, so below lg the actions stick across every panel above. */}
+        <StickyActionBar className="lg:mt-6 lg:flex lg:items-center lg:gap-3">
+          <Button disabled={pending || unknownOutcome || state.status === "SUCCESS" || !scheduledAtLocal} loading={pending} type="submit">
+            {pending ? "กำลังตรวจสอบและบันทึก..." : props.mode === "create" ? "บันทึกนัดหมาย" : "บันทึกการเลื่อนนัดหมาย"}
+          </Button>
+          <Link
+            className="inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 max-lg:order-first"
+            href={detailHref ?? appointmentHubHref ?? `/app/patients/${encodeURIComponent(props.relationshipId)}/appointments`}
+          >
+            ยกเลิก
+          </Link>
+        </StickyActionBar>
       </form>
     </div>
   );

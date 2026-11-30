@@ -21,7 +21,7 @@ It is not part of CI. It follows the model of the Workspace LIFF browser test ([
 | --- | --- |
 | PATIENT | `/app/personal`, `/app/personal/appointments`, `…/appointments/[rel]`, the appointment detail, `/app/personal/care`, `…/care/[rel]`, `…/care/[rel]/programs/[pid]`, `/app/personal/health`, `/medications`, `/measurements`, `/services`, `/profile`, `/password`, `/app/more` |
 | OSM | `/app`, `/app/patients/assigned`, `/app/patients/[rel]`, `…/appointments`, `…/programs/[pid]`, `…/programs/[pid]/rounds/1`, `/app/services`, `/app/more` |
-| OWNER | `/app`, `/app/patients`, `/app/appointments`, `/app/appointments/new`, `/app/patients/service-requests`, `/app/users`, `/app/workforce`, `/app/hospitals/reporting`, `/app/more` |
+| OWNER | `/app`, `/app/patients`, `…/patients/[rel]/appointments/new`, `/app/appointments`, `/app/appointments/new`, `/app/patients/service-requests`, `/app/users`, `/app/workforce`, `/app/hospitals/reporting`, `/app/more` |
 | Public | `/login`, `/register`, `/recover` |
 
 Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch`), and `1280x800`. The route list lives in the `ROUTES` constant of the script. `EXPECTED_REDIRECTS` lists routes that redirect by design (today: the per-Hospital appointment history opens the appointment hub while care is ongoing, AF-4); their screenshot shows where they land.
