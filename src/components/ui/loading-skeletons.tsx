@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { classNames } from "./class-names";
+import { MobileTopBarSkeleton } from "./mobile-top-bar-skeleton";
 import { Panel } from "./panel";
 import { Skeleton } from "./skeleton";
 
@@ -31,24 +32,24 @@ export function PageHeaderSkeleton({
   context,
 }: { actions?: boolean; breadcrumbs?: boolean; context?: ReactNode }): React.JSX.Element {
   return (
-    <header aria-hidden="true" className={classNames(
-      "rounded-[16px] border border-header-border bg-header-surface px-5 pb-5 sm:px-6 lg:px-7 lg:pb-6 lg:pt-5",
-      breadcrumbs ? "pt-3" : "pt-5",
-    )}>
-      {breadcrumbs ? (
-        <div className="mb-2 flex h-11 items-center lg:mb-4">
-          <Skeleton className="h-4 w-36" />
+    <>
+      <MobileTopBarSkeleton />
+      <header aria-hidden="true" className="rounded-[16px] border border-header-border bg-header-surface px-5 pb-5 pt-5 sm:px-6 lg:px-7 lg:pb-6 lg:pt-5">
+        {breadcrumbs ? (
+          <div className="mb-4 hidden h-11 items-center lg:flex">
+            <Skeleton className="h-4 w-36" />
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0 basis-80 flex-1">
+            <Skeleton className="h-8 w-full max-w-sm sm:h-9" />
+            <Skeleton className="mt-1.5 h-6 w-full max-w-2xl sm:h-7" />
+            {context != null ? <div className="mt-3">{context}</div> : null}
+          </div>
+          {actions ? <Skeleton className="h-11 w-32 shrink-0 sm:ml-auto" /> : null}
         </div>
-      ) : null}
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-5">
-        <div className="min-w-0 basis-80 flex-1">
-          <Skeleton className="h-8 w-full max-w-sm sm:h-9" />
-          <Skeleton className="mt-1.5 h-6 w-full max-w-2xl sm:h-7" />
-          {context != null ? <div className="mt-3">{context}</div> : null}
-        </div>
-        {actions ? <Skeleton className="h-11 w-32 shrink-0 sm:ml-auto" /> : null}
-      </div>
-    </header>
+      </header>
+    </>
   );
 }
 

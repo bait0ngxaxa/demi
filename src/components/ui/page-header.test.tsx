@@ -19,7 +19,7 @@ describe("PageHeader", () => {
       context: <span>โรงพยาบาลเดมิ</span>,
     });
     const header = root.querySelector("header");
-    expect(header?.querySelectorAll("h1")).toHaveLength(1);
+    expect(root.querySelectorAll("h1")).toHaveLength(1);
     expect(header?.querySelector("h1")?.textContent).toBe("ข้อมูลสุขภาพ");
     expect(header?.querySelector("p")?.textContent).toBe("สรุปข้อมูลจากโรงพยาบาลที่เลือก");
     expect(header?.querySelector("p + div")?.textContent).toBe("โรงพยาบาลเดมิ");
@@ -32,17 +32,14 @@ describe("PageHeader", () => {
     { label: "รายละเอียดผู้ป่วย" },
   ];
 
-  it("links back to the last linked breadcrumb and renders the full ordered trail", () => {
+  it("renders the full ordered trail and no in-content back link (ADR-0036: Up lives in the mobile top bar)", () => {
     const root = renderHeader({ title: "รายละเอียดผู้ป่วย", breadcrumbs });
     const nav = root.querySelector('nav[aria-label="ลำดับหน้า"]');
-    const back = nav?.querySelector(":scope > a");
-    expect(back?.classList).toContain("min-h-11");
-    expect(back?.textContent).toBe(breadcrumbs[1].label);
-    expect(back?.getAttribute("href")).toBe(breadcrumbs[1].href);
-    expect(back?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(nav?.querySelector(":scope > a")).toBeNull();
     const trail = nav?.querySelector("ol");
     expect(Array.from(trail?.querySelectorAll("li") ?? [], (item) => item.textContent?.replace(/^\//u, "")))
       .toEqual(breadcrumbs.map(({ label }) => label));
+    expect(trail?.querySelector('a[href="/app/patients?hospitalId=H"]')?.classList).toContain("min-h-11");
     expect(trail?.querySelector('[aria-current="page"]')?.textContent).toBe(breadcrumbs[2].label);
   });
 
@@ -57,17 +54,20 @@ describe("PageHeader", () => {
     expect(root.querySelector("nav a[aria-current]")).toBeNull();
   });
 
-  describe("layout contract — DESIGN.md HEADER-A", () => {
+  it("renders no mobile top bar outside the shell (a root screen by default)", () => {
+    expect(renderHeader({ title: "รายละเอียดผู้ป่วย", breadcrumbs }).querySelector("[data-mobile-top-bar]")).toBeNull();
+  });
+
+  describe("layout contract — DESIGN.md HEADER-A / ADR-0036", () => {
     it("renders the soft-tint panel", () => {
       expect(renderHeader({ title: "ข้อมูลสุขภาพ" }).querySelector("header")?.classList).toContain("bg-header-surface");
     });
 
-    it("collapses the breadcrumb to one back link below lg and shows the full trail from lg", () => {
+    it("shows the breadcrumb trail from lg only", () => {
       const nav = renderHeader({ title: "รายละเอียดผู้ป่วย", breadcrumbs }).querySelector('nav[aria-label="ลำดับหน้า"]');
-      expect(nav?.querySelector(":scope > a")?.classList).toContain("lg:hidden");
-      const trail = nav?.querySelector("ol");
-      expect(trail?.classList).toContain("hidden");
-      expect(trail?.classList).toContain("lg:flex");
+      expect(nav?.classList).toContain("hidden");
+      expect(nav?.classList).toContain("lg:block");
+      expect(nav?.querySelector("ol")?.classList).toContain("lg:flex");
     });
   });
 });

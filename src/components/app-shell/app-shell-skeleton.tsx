@@ -51,7 +51,7 @@ export function ProtectedApplicationShellSkeleton(): React.JSX.Element {
       <div className="min-w-0 flex-1">
         <header
           aria-hidden="true"
-          className="app-shell-header app-shell-horizontal-gutter flex min-h-app-header items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6 lg:hidden"
+          className="app-shell-header app-shell-horizontal-gutter flex min-h-app-mobile-bar items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6 lg:hidden"
         >
           <div className="min-w-0">
             <p className="text-lg font-bold tracking-[-0.03em] text-text">DEMI</p>

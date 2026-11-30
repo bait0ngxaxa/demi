@@ -1,0 +1,54 @@
+# ADR-0036: Mobile screen model — root, stack and flow screens
+
+- Status: Accepted (Product Owner decisions MOB-Q1..Q5, 2026-11-29; mobile redesign phase M2)
+- Date: 2026-11-30
+- Amends: DESIGN.md Navigation "Header (UI-4.1)", "Mobile" and HEADER-A (the mobile breadcrumb back link).
+- Does not change: desktop (`lg` and wider), routes, who can open them, data, Server Actions, browser/system back, iOS swipe-back, the Workspace LIFF history handling (`WorkspaceLiffHistory`, `workspace-liff-document`).
+
+## Context
+
+Below `lg`, every app page showed the same chrome: a 72px header with "DEMI" and the workspace, the bottom tabs, and, inside `PageHeader`, the last linked breadcrumb as a back link that scrolled away with the page. Phones lose height to chrome that does not depend on where the person is, the way back disappears on long pages, and forms keep tabs that invite leaving half way.
+
+## Decision
+
+### Screen kinds
+
+`resolveMobileScreenKind(pathname, tabs)` (`src/components/app-shell/mobile-screen-kind.ts`) classifies the current page:
+
+- **root**: `/app`, `/app/personal`, `/app/more`, or a page whose pathname equals the pathname of one of the current workspace's tab hrefs (query ignored).
+- **flow**: a pathname whose last segment is `new` or `edit`, or one of `MOBILE_FLOW_ROUTE_PATTERNS` (`/app/personal/password`, `/app/personal/profile/[relationshipId]`, `/app/patients/[relationshipId]/baseline`). Matching is per segment.
+- **stack**: every other page.
+
+The flow list has one owner, that constant. `mobile-screen-kind-classification.test.ts` lists every `page.tsx` under `app/app` with its expected kind, resolving roots with the tabs that representative actors really get, so a new page fails until it is classified on purpose; it also fails on a flow pattern that no longer matches a page.
+
+`MobileScreenProvider` (client, in `AppShell`) computes the kind from `usePathname` and the selected workspace's tabs, through the same `useMobileNavigationTabs` hook as the bottom tabs, so SSR and hydration agree. It sets `data-mobile-screen` on the shell root and exposes `useMobileScreen()`.
+
+### Chrome per kind (below `lg`)
+
+| Kind | Top | Bottom tabs |
+| --- | --- | --- |
+| root | `AppHeader`: "DEMI" and the workspace, 56px (`--app-mobile-bar-height`) | yes |
+| stack | `MobileTopBar`: Up ("ย้อนกลับ", chevron) and the title, which appears when the page heading scrolls under the bar | yes |
+| flow | `MobileTopBar`: Close ("ปิด", the existing `CloseGlyph`) and the title, always visible | no; content and sticky bars keep only the safe-area inset |
+
+`MobileTopBar` is the first element of `PageHeader`'s output, sticky at the top edge, full-bleed across the main gutter (`--app-main-gutter`). Main drops its top padding below `lg` on stack and flow screens. `--app-sticky-top` follows the 56px bar. `--app-header-height` (72px) keeps sizing the desktop sidebar brand row. `PageHeaderSkeleton` streams a matching bar placeholder. `PageHeader` stays a server component and passes its last linked breadcrumb to the bar.
+
+Known limitation: when a shell notice (password reset, legal re-acceptance, unavailable pending actions) is shown, it sits above the page, and the bar starts below it until it pins on scroll.
+
+### Up is not system back
+
+The Up target is `PageHeader`'s last linked breadcrumb; otherwise the screen's tab when that is not the current page; otherwise, for a flow, `/app/personal` or `/app` by workspace; otherwise there is no button.
+
+Up must never leave the app, for example after a deep link opened from LINE, and should return to a list with its query, page and scroll. History depth would answer "is there an in-app page behind me", but Next 16 drops custom `history.state` on its own push and replace (it keeps it only when `pushRef.preserveCustomHistoryState` is set), so it cannot be tracked reliably, and this ADR neither reads nor writes `history.state`.
+
+Instead `up-navigation.ts` keeps one per-document record of the last in-app link click (`fromHref`, `toHref`), filled by a capture-phase `click` listener for same-origin `<a href>` under `/app` (primary button, no modifier, no `target`, no `download`). It is confirmed when the route becomes `toHref` and forgotten on `popstate` or any other route change. `navigateUp` calls `router.back()` only when the confirmed click produced the current URL and came from the Up target's pathname; in every other case it calls `router.push(target)`.
+
+Up goes through `useMobileNavigationGuard` (`onNavigateAction`), so it confirms first while an action is pending or its outcome is unknown, and it lets a page's `onBreadcrumbClick` exit guard (unsaved content) handle the click first. The control is a link, so the guard receives an anchor and Up works without JavaScript.
+
+Device back and iOS swipe-back stay browser history.
+
+## Consequences
+
+- Phones gain 16px on every page and 72px plus the tab bar on flows; the way back stays on screen.
+- Classifying a new page is a deliberate, tested step.
+- Later phases (M3+) build sticky action bars, steppers, sheets and patient-detail tabs on these kinds.

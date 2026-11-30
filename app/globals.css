@@ -48,12 +48,16 @@
   --app-sidebar-width: 17rem;
   --app-sidebar-collapsed-width: 4.5rem;
   --app-header-height: 4.5rem;
+  /* ADR-0036: the mobile root header and the stack/flow top bar (below lg). */
+  --app-mobile-bar-height: 3.5rem;
+  /* Horizontal gutter of the shell header and main; the top bar bleeds across it. */
+  --app-main-gutter: 1rem;
   --app-mobile-bottom-navigation-height: 4rem;
   --app-mobile-bottom-navigation-content-inset: calc(
     var(--app-mobile-bottom-navigation-height) + env(safe-area-inset-bottom, 0px)
   );
-  /* Height covered by sticky chrome at the top of the page: the mobile header, none at lg+ (UI-4.1). */
-  --app-sticky-top: var(--app-header-height);
+  /* Height covered by sticky chrome at the top of the page: the mobile bar, none at lg+ (UI-4.1, ADR-0036). */
+  --app-sticky-top: var(--app-mobile-bar-height);
   --content-workspace-width: 90rem;
   --content-detail-width: 72rem;
 }
@@ -107,6 +111,7 @@
   --spacing-app-sidebar: var(--app-sidebar-width);
   --spacing-app-sidebar-collapsed: var(--app-sidebar-collapsed-width);
   --spacing-app-header: var(--app-header-height);
+  --spacing-app-mobile-bar: var(--app-mobile-bar-height);
   --font-sans: var(--font-noto-sans-thai);
   --font-mono: var(--font-geist-mono);
   --font-weight-medium: var(--font-weight-label);
@@ -133,13 +138,38 @@ body {
 }
 
 .app-shell-horizontal-gutter {
-  padding-inline: max(1rem, env(safe-area-inset-left, 0px))
-    max(1rem, env(safe-area-inset-right, 0px));
+  padding-inline: max(var(--app-main-gutter), env(safe-area-inset-left, 0px))
+    max(var(--app-main-gutter), env(safe-area-inset-right, 0px));
 }
 
 .app-shell-header {
-  min-height: calc(var(--app-header-height) + env(safe-area-inset-top, 0px));
+  min-height: calc(var(--app-mobile-bar-height) + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+/*
+ * ADR-0036 stack/flow top bar: full-bleed across the main gutter and at the top edge, so main drops its top padding
+ * below lg on those screens. Shell notices keep the padding and sit above the bar until it pins on scroll.
+ */
+.app-mobile-top-bar {
+  min-height: calc(var(--app-mobile-bar-height) + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  margin-inline: calc(-1 * max(var(--app-main-gutter), env(safe-area-inset-left, 0px)))
+    calc(-1 * max(var(--app-main-gutter), env(safe-area-inset-right, 0px)));
+  padding-inline: max(0.25rem, env(safe-area-inset-left, 0px)) max(var(--app-main-gutter), env(safe-area-inset-right, 0px));
+}
+
+:is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-main-content {
+  padding-top: 0;
+}
+
+:is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-notices:not(:empty) {
+  padding-top: 2rem;
+}
+
+/* Flow screens show no bottom tabs, so content and sticky bars keep only the safe area. */
+[data-mobile-screen="flow"] {
+  --app-mobile-bottom-navigation-content-inset: env(safe-area-inset-bottom, 0px);
 }
 
 .app-shell-main-content {
@@ -193,9 +223,8 @@ body {
 }
 
 @media (min-width: 40rem) {
-  .app-shell-horizontal-gutter {
-    padding-inline: max(1.5rem, env(safe-area-inset-left, 0px))
-      max(1.5rem, env(safe-area-inset-right, 0px));
+  :root {
+    --app-main-gutter: 1.5rem;
   }
 
   .app-shell-main-content {
@@ -206,11 +235,15 @@ body {
 @media (min-width: 64rem) {
   :root {
     --app-sticky-top: 0px;
+    --app-main-gutter: 2rem;
   }
 
-  .app-shell-horizontal-gutter {
-    padding-inline: max(2rem, env(safe-area-inset-left, 0px))
-      max(2rem, env(safe-area-inset-right, 0px));
+  :is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-main-content {
+    padding-top: 3rem;
+  }
+
+  :is([data-mobile-screen="stack"], [data-mobile-screen="flow"]) .app-shell-notices:not(:empty) {
+    padding-top: 0;
   }
 
   .app-shell-main-content {
