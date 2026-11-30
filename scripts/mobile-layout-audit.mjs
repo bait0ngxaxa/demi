@@ -42,7 +42,7 @@ const ROUTES = {
     "/app/patients/[rel]/programs/[pid]/rounds/1", "/app/services", "/app/more",
   ],
   OWNER: [
-    "/app", "/app/patients", "/app/appointments", "/app/appointments/new", "/app/patients/service-requests", "/app/users",
+    "/app", "/app/patients", "/app/patients/[rel]/appointments/new", "/app/appointments", "/app/appointments/new", "/app/patients/service-requests", "/app/users",
     "/app/workforce", "/app/hospitals/reporting", "/app/more",
   ],
   PUBLIC: ["/login", "/register", "/recover"],

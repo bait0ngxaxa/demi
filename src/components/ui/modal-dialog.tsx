@@ -1,10 +1,42 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useId, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { Button } from "./button";
 import { classNames } from "./class-names";
 import { decideModalDialogNativeClose, setupModalDialogLifecycle } from "./modal-dialog-lifecycle";
+import { useVisualViewportInset } from "./use-visual-viewport-inset";
+
+/** Below `sm` (40rem) a compact dialog presents as a bottom sheet (DESIGN.md Dialog). */
+const SHEET_VIEWPORT_QUERY = "(max-width: 39.999rem)";
+
+function subscribeToSheetViewport(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const mediaQuery = window.matchMedia(SHEET_VIEWPORT_QUERY);
+  mediaQuery.addEventListener("change", onChange);
+  return () => mediaQuery.removeEventListener("change", onChange);
+}
+
+function getSheetViewportSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia(SHEET_VIEWPORT_QUERY).matches;
+}
+
+function getServerSheetViewportSnapshot(): boolean {
+  return false;
+}
+
+/**
+ * Compact below `sm`: a bottom sheet anchored to the bottom edge, full width, top corners only, clear of the
+ * top safe area and of the on-screen keyboard (`--sheet-keyboard-inset`, set by ModalDialog). `sm` and up keep
+ * the centred 32rem dialog. The entry animation lives in app/globals.css (`.app-sheet-dialog`).
+ */
+const compactDialogClassName = [
+  "app-sheet-dialog w-[min(32rem,calc(100vw-2rem))]",
+  "max-sm:mx-0 max-sm:mt-auto max-sm:mb-[var(--sheet-keyboard-inset,0px)] max-sm:w-screen max-sm:max-w-none",
+  "max-sm:max-h-[calc(min(85dvh,calc(100dvh-env(safe-area-inset-top,0px)-1rem))-var(--sheet-keyboard-inset,0px))]",
+  "max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0",
+].join(" ");
 
 export type ModalDialogProps = {
   title: string;
@@ -61,6 +93,9 @@ export function ModalDialog({
   const previousStepKeyRef = useRef(stepKey);
   const titleId = useId();
   const descriptionId = useId();
+  const sheetViewport = useSyncExternalStore(subscribeToSheetViewport, getSheetViewportSnapshot, getServerSheetViewportSnapshot);
+  const sheet = size === "compact" && sheetViewport;
+  const keyboardInset = useVisualViewportInset(sheet);
 
   useLayoutEffect(() => {
     dismissibleRef.current = dismissible;
@@ -163,7 +198,7 @@ export function ModalDialog({
       className={classNames(
         "m-auto max-h-[calc(100svh-2rem)] max-w-none flex-col overflow-hidden open:flex rounded-dialog border border-border bg-surface p-0 text-text shadow-floating backdrop:bg-brand-deep/45",
         size === "compact"
-          ? "w-[min(32rem,calc(100vw-2rem))]"
+          ? compactDialogClassName
           : size === "fullscreen"
             ? "w-[min(64rem,calc(100vw-2rem))] max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top,0px)] max-sm:pb-[env(safe-area-inset-bottom,0px)] max-sm:pl-[env(safe-area-inset-left,0px)] max-sm:pr-[env(safe-area-inset-right,0px)]"
             : "w-[min(64rem,calc(100vw-2rem))]",
@@ -177,8 +212,17 @@ export function ModalDialog({
       }}
       onClose={handleNativeClose}
       ref={dialogRef}
+      style={sheet ? ({ "--sheet-keyboard-inset": `${keyboardInset}px` } as CSSProperties) : undefined}
     >
-      <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+      {size === "compact" ? (
+        <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-pill bg-border sm:hidden" data-sheet-grabber="" />
+      ) : null}
+      <header
+        className={classNames(
+          "flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6",
+          size === "compact" && "max-sm:pl-[max(1.25rem,env(safe-area-inset-left,0px))] max-sm:pr-[max(1.25rem,env(safe-area-inset-right,0px))]",
+        )}
+      >
         <div className="min-w-0">
           <h2
             className="text-lg font-semibold tracking-[-0.02em] text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
@@ -208,12 +252,23 @@ export function ModalDialog({
         </Button>
       </header>
       {children !== null && children !== undefined ? (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6" ref={bodyRef}>
+        <div
+          className={classNames(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6",
+            size === "compact" && !footer && "max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]",
+          )}
+          ref={bodyRef}
+        >
           {children}
         </div>
       ) : null}
       {footer ? (
-        <footer className="shrink-0 border-t border-border bg-surface-muted px-5 py-4 sm:px-6">
+        <footer
+          className={classNames(
+            "shrink-0 border-t border-border bg-surface-muted px-5 py-4 sm:px-6",
+            size === "compact" && "max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]",
+          )}
+        >
           {footer}
         </footer>
       ) : null}

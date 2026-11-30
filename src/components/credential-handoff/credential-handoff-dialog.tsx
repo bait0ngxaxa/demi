@@ -9,8 +9,9 @@ import { CredentialLinkActions } from "./credential-link-actions";
 import { CredentialQrActions } from "./credential-qr-actions";
 
 /** Fits small phones and the LINE in-app browser: the body scrolls inside the dialog and the footer stays visible. */
+/** From `sm` up the centred dialog keeps clear of every safe area; below `sm` it is a bottom sheet (ModalDialog). */
 export const credentialHandoffDialogClassName =
-  "[max-height:calc(100svh-2*max(1rem,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))]! [max-width:calc(100dvw-2*max(1rem,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)))]!";
+  "sm:[max-height:calc(100svh-2*max(1rem,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))]! sm:[max-width:calc(100dvw-2*max(1rem,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)))]!";
 
 const LeaveContext = createContext<((href: string) => void) | null>(null);
 

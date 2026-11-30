@@ -53,8 +53,15 @@ Up goes through `useMobileNavigationGuard` (`onNavigateAction`), so it confirms 
 
 Device back and iOS swipe-back stay browser history.
 
+### Sheets and action bars (M3, MOB-KIT)
+
+Both build on the screen kinds and on `--app-mobile-bottom-navigation-content-inset`, which this ADR sets per kind:
+
+- **Sheet** (DESIGN.md Dialog): below `sm` a `compact` `ModalDialog` is a bottom sheet in the top layer, so it covers the bar and the tabs on every kind. It clears the bottom safe area and the on-screen keyboard (`--sheet-keyboard-inset` from `visualViewport`). It closes as before (×, Esc, Android back through the native `cancel` event) and never on a backdrop tap. Device back still closes it through `cancel`; the sheet does not touch `history`, in line with "Up is not system back".
+- **StickyActionBar** (DESIGN.md Responsive Layout): below `lg` it floats 0.5rem above the content inset, which is above the tabs on stack screens and above the bottom safe area on flow screens, where there are no tabs. `html:has(.app-sticky-action-bar)` adds a matching `scroll-padding-bottom`, so a focused field is not hidden behind the bar; the flow rule restates the safe-area inset because the per-kind inset is set on the shell root, below `<html>`.
+
 ## Consequences
 
 - Phones gain 16px on every page and 72px plus the tab bar on flows; the way back stays on screen.
 - Classifying a new page is a deliberate, tested step.
-- Later phases (M3+) build sticky action bars, steppers, sheets and patient-detail tabs on these kinds.
+- Later phases build on these kinds: M3 adds sheets and sticky action bars (above); steppers and patient-detail tabs follow in M4+.
