@@ -189,7 +189,7 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it("moves focus into the dialog and restores it after Escape", () => {
+  it("moves focus into the dialog, restores it after Escape, and fits narrow screens", () => {
     const onConfirm = vi.fn();
     mount(onConfirm);
     const trigger = findButton("เปิดหน้าต่าง");
@@ -197,6 +197,8 @@ describe("ConfirmDialog", () => {
     const dialog = openDialog();
 
     expect(document.activeElement).toBe(findButton("ยกเลิก"));
+    expect(dialog.className).toContain("w-[min(32rem,calc(100vw-2rem))]");
+    expect(dialog.querySelector("footer > div")?.className).toContain("flex-col");
 
     const cancelEvent = new Event("cancel", { cancelable: true });
     act(() => dialog.dispatchEvent(cancelEvent));
@@ -256,5 +258,15 @@ describe("ConfirmDialog", () => {
 
     expect(onCancel).toHaveBeenCalledOnce();
     expect(container?.querySelector("dialog")).toBeNull();
+  });
+
+  describe("layout contract — DESIGN.md Responsive Layout / Mobile", () => {
+    it("stacks full-width actions below sm and sizes them to content from sm", () => {
+      mount(vi.fn());
+      openDialog();
+
+      expect(findButton("ยกเลิก").className).toContain("w-full sm:w-auto");
+      expect(findButton("ระงับรายการ").className).toContain("w-full sm:w-auto");
+    });
   });
 });

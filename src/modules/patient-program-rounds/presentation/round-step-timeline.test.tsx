@@ -41,6 +41,13 @@ describe("RoundStepTimeline", () => {
     expect(nodes[2].textContent).toContain("ต้องจบครั้งที่ 2 ก่อน");
     expect(nodes[3].textContent).toContain("ยังไม่ได้บันทึก");
     for (const node of [...nodes].slice(0, 4)) expect(node.querySelector("li > span")?.getAttribute("aria-hidden")).toBe("true");
+    // The connectors of the two resolved steps match each other and differ from those of the two open steps.
+    const connector = (index: number): string | undefined => nodes[index]?.querySelector("li > span")?.getAttribute("class") ?? undefined;
+    expect(connector(0)).toBeDefined();
+    expect(connector(2)).toBeDefined();
+    expect(connector(1)).toBe(connector(0));
+    expect(connector(3)).toBe(connector(2));
+    expect(connector(0)).not.toBe(connector(2));
     expect(nodes[4].querySelector("li > span")).toBeNull();
   });
 

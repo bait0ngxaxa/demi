@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 // expressed otherwise lives in a `describe("layout contract — <section / ID>")` block, which a redesign PR updates on
 // purpose. Accessibility utilities (touch targets, focus rings, sr-only, motion-reduce) stay assertable anywhere.
 const LAYOUT_CONTRACT_PREFIX = "layout contract";
-const ASSERTION_MATCHERS = new Set(["toContain", "toMatch"]);
+const ASSERTION_MATCHERS = new Set(["toContain", "toMatch", "toHaveClass", "toBe", "toEqual", "toStrictEqual"]);
+/** Asymmetric matchers whose string arguments are asserted text too, e.g. `expect.arrayContaining(["lg:flex"])`. */
+const ASYMMETRIC_MATCHERS = new Set(["arrayContaining", "stringContaining", "stringMatching"]);
 /** Breakpoint variants (including `max-sm:`), grid columns, and surface/spacing/shape utilities. */
 const LAYOUT_UTILITY = /(?<!\w)(?:sm|md|lg|xl):|grid-cols-|(?<![\w-])(?:bg|px|py|mx|my|gap|rounded)-/u;
 /** Accessibility contract utilities, with optional variant prefixes such as `lg:` or `focus-visible:`. */
@@ -21,11 +23,26 @@ function testFiles(directory: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-function assertedText(node: ts.Expression): string | null {
-  if (ts.isStringLiteralLike(node)) return node.text;
-  if (ts.isRegularExpressionLiteral(node)) return node.text;
-  if (ts.isTemplateExpression(node)) return [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(" ");
-  return null;
+function isAsymmetricMatcher(node: ts.Expression): node is ts.CallExpression {
+  return ts.isCallExpression(node)
+    && ts.isPropertyAccessExpression(node.expression)
+    && ts.isIdentifier(node.expression.expression)
+    && node.expression.expression.text === "expect"
+    && ASYMMETRIC_MATCHERS.has(node.expression.name.text);
+}
+
+/**
+ * Every string a matcher argument asserts: string, template and regex literals, the elements of array literals and
+ * the arguments of `expect.arrayContaining/stringContaining/stringMatching`. Object literals are not searched.
+ */
+function assertedTexts(node: ts.Expression): string[] {
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (ts.isRegularExpressionLiteral(node)) return [node.text];
+  if (ts.isTemplateExpression(node)) return [[node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(" ")];
+  if (ts.isArrayLiteralExpression(node)) return node.elements.flatMap((element) => assertedTexts(element));
+  if (isAsymmetricMatcher(node)) return node.arguments.flatMap((argument) => assertedTexts(argument));
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) return assertedTexts(node.expression);
+  return [];
 }
 
 /** True when the asserted text still contains a layout utility after accessibility utilities are removed. */
@@ -49,7 +66,8 @@ function isLayoutContractBlock(node: ts.Node): boolean {
   return name === "describe" && title !== undefined && ts.isStringLiteralLike(title) && title.text.startsWith(LAYOUT_CONTRACT_PREFIX);
 }
 
-/** `expect(...).toContain/toMatch(<layout utility>)` calls outside a layout-contract describe block. */
+/** Matcher calls (`toContain`, `toMatch`, `toHaveClass`, `toBe`, `toEqual`, `toStrictEqual`) asserting a layout
+ * utility outside a layout-contract describe block. */
 function layoutClassAssertions(source: string, filename: string): string[] {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: string[] = [];
@@ -64,9 +82,7 @@ function layoutClassAssertions(source: string, filename: string): string[] {
       ts.isPropertyAccessExpression(node.expression) &&
       ASSERTION_MATCHERS.has(node.expression.name.text)
     ) {
-      const [argument] = node.arguments;
-      const text = argument === undefined ? null : assertedText(argument);
-      if (text !== null && assertsLayoutUtility(text)) {
+      if (node.arguments.flatMap((argument) => assertedTexts(argument)).some(assertsLayoutUtility)) {
         found.push(`${filename}:${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`);
       }
     }
@@ -88,6 +104,16 @@ describe("class-string assertion guard", () => {
       'expect(dialog.className).toContain("max-sm:h-[100dvh]");',
       'describe("layout contract — UI-4.1", () => { it("x", () => { expect(html).toContain("lg:w-72"); }); });',
       'describe("rendering", () => { it("y", () => { expect(html).toContain("px-4"); }); });',
+      'expect(element).toHaveClass("hidden", "lg:flex");',
+      'expect(element.className).toBe("rounded-control bg-surface");',
+      'expect(classes).toEqual(["grid-cols-4", "text-sm"]);',
+      'expect(classes).toStrictEqual(["py-3"]);',
+      'expect(classes).toEqual(expect.arrayContaining(["lg:gap-3"]));',
+      'expect(element.className).toEqual(expect.stringContaining("mx-auto"));',
+      'expect(element).toHaveClass("min-h-11", "focus-visible:ring-4");',
+      'expect(classes).toEqual(expect.arrayContaining(["size-15", "motion-reduce:group-active:translate-y-0"]));',
+      'expect(link.getAttribute("href")).toBe("/app/patients");',
+      'expect(rows).toEqual([{ className: "px-4" }]);',
     ].join("\n");
     expect(layoutClassAssertions(fixture, "fixture.test.tsx")).toEqual([
       "fixture.test.tsx:1",
@@ -95,6 +121,12 @@ describe("class-string assertion guard", () => {
       "fixture.test.tsx:3",
       "fixture.test.tsx:7",
       "fixture.test.tsx:9",
+      "fixture.test.tsx:10",
+      "fixture.test.tsx:11",
+      "fixture.test.tsx:12",
+      "fixture.test.tsx:13",
+      "fixture.test.tsx:14",
+      "fixture.test.tsx:15",
     ]);
   });
 

@@ -37,6 +37,7 @@ describe("responsive shell contract", () => {
     expect(html).toContain('href="#application-main-content"');
     expect(html).toMatch(/<main[^>]+id="application-main-content"[^>]+tabindex="-1"/);
     expect(html).toContain("@container/workspace");
+    expect(html).toContain("min-w-0 flex-1");
     expect(source("src/components/app-shell/app-shell.tsx")).not.toMatch(/(?:ml|pl|left)-app-sidebar/);
   });
 
@@ -98,6 +99,8 @@ describe("responsive shell contract", () => {
     ]} actions={<button>กลับไปยังโรงพยาบาล</button>} />);
     expect(html).toContain('href="/app?hospitalId=H"');
     expect(html).toContain('aria-current="page"');
+    expect(html).toContain("min-w-0 max-w-full");
+    expect(html).toContain("flex-wrap items-end");
     expect(html).toContain(">กลับไปยังโรงพยาบาล</button>");
     expect(html).toContain("ring-offset-header-surface");
     expect(source("app/globals.css")).toContain(
