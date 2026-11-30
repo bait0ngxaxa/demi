@@ -21,6 +21,19 @@ const actor: ActorContext = {
 const asOf = new Date("2026-10-15T02:00:00.000Z");
 const relationshipId = "44444444-4444-4444-8444-444444444444";
 const appointmentId = "55555555-5555-4555-8555-555555555555";
+const appointmentVersion = new Date("2026-10-10T03:00:00.000Z");
+const rescheduledVersion = new Date("2026-10-12T03:00:00.000Z");
+function nextAppointmentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: appointmentId,
+    scheduledAt: asOf,
+    status: "SCHEDULED",
+    updatedAt: appointmentVersion,
+    acknowledgements: [],
+    cancellationRequests: [],
+    ...overrides,
+  };
+}
 const appointment = {
   scheduledAt: asOf,
   type: "FOLLOW_UP",
@@ -51,7 +64,7 @@ function ownRelationshipRecord(overrides: Record<string, unknown> = {}) {
 function createDatabase(
   personResult: unknown = { patientProfile: { hospitalRelationships: [{ id: "internal" }] } },
   appointmentResult: unknown[] = [appointment],
-  nextAppointmentResult: unknown = { id: appointmentId, scheduledAt: asOf },
+  nextAppointmentResult: unknown = nextAppointmentRow(),
 ) {
   const personFindFirst = vi.fn().mockResolvedValue(personResult);
   const appointmentFindMany = vi.fn().mockResolvedValue(appointmentResult);
@@ -174,7 +187,7 @@ describe("Patient SELF next appointment query", () => {
 
     await expect(
       getOwnNextAppointmentForRelationship(actor, relationshipId, { database, now: asOf }),
-    ).resolves.toEqual({ appointmentId, scheduledAt: asOf });
+    ).resolves.toEqual({ appointmentId, scheduledAt: asOf, needsAcknowledgement: true });
 
     expect(personFindFirst).toHaveBeenCalledWith({
       where: {
@@ -206,8 +219,40 @@ describe("Patient SELF next appointment query", () => {
       },
       orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
       take: 1,
-      select: { id: true, scheduledAt: true },
+      select: {
+        id: true,
+        scheduledAt: true,
+        status: true,
+        updatedAt: true,
+        acknowledgements: {
+          orderBy: [{ sourceAppointmentUpdatedAt: "desc" }, { id: "desc" }],
+          take: 1,
+          select: { sourceAppointmentUpdatedAt: true },
+        },
+        cancellationRequests: {
+          where: { status: "PENDING" },
+          take: 1,
+          select: { id: true, status: true },
+        },
+      },
     });
+  });
+
+  it.each([
+    ["no acknowledgement", {}, true],
+    ["an acknowledgement for the current version", { acknowledgements: [{ sourceAppointmentUpdatedAt: appointmentVersion }] }, false],
+    [
+      "only a stale acknowledgement after a reschedule",
+      { updatedAt: rescheduledVersion, acknowledgements: [{ sourceAppointmentUpdatedAt: appointmentVersion }] },
+      true,
+    ],
+    ["a pending cancellation request", { cancellationRequests: [{ id: "cancel-1", status: "PENDING" }] }, false],
+  ])("derives needsAcknowledgement with %s", async (_label, overrides, expected) => {
+    const { database } = createDatabase(ownRelationshipRecord(), [appointment], nextAppointmentRow(overrides));
+
+    await expect(
+      getOwnNextAppointmentForRelationship(actor, relationshipId, { database, now: asOf }),
+    ).resolves.toEqual({ appointmentId, scheduledAt: asOf, needsAcknowledgement: expected });
   });
 
   it.each([
@@ -265,11 +310,11 @@ describe("Patient SELF next appointment query", () => {
         ? row.status === where.status
         : row.status !== (where.status as { not: string }).not)
       .sort((left, right) => left.scheduledAt.getTime() - right.scheduledAt.getTime())
-      .map(({ id, scheduledAt }) => ({ id, scheduledAt }))[0] ?? null);
+      .map(({ id, scheduledAt, status }) => nextAppointmentRow({ id, scheduledAt, status }))[0] ?? null);
 
     await expect(
       getOwnNextAppointmentForRelationship(actor, relationshipId, { database, now: asOf }),
-    ).resolves.toEqual({ appointmentId, scheduledAt: rows[4]?.scheduledAt });
+    ).resolves.toEqual({ appointmentId, scheduledAt: rows[4]?.scheduledAt, needsAcknowledgement: true });
   });
 
   it("returns empty when no upcoming appointment matches the selected relationship", async () => {

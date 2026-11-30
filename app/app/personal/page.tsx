@@ -13,6 +13,8 @@ import { scheduleCurrentLineAccountReconciliation } from "@/modules/line/transpo
 import { LINE_WEB_NAVIGATION_PATHS } from "@/modules/line/domain/line-navigation-intents";
 import { isPatientAccessUnavailable } from "@/modules/patient-self/transport/patient-access-unavailable";
 import { canSubmitSupportReport } from "@/modules/support/domain/support-report";
+import { listOwnActiveMedicationSummaries } from "@/modules/medications/services/personal-medication-query-service";
+import { nextMedicationDoseToday } from "@/modules/medications/domain/medication-next-dose";
 
 import { PatientAccessUnavailableState } from "./patient-access-unavailable-state";
 import { PatientPersonalHome } from "./patient-personal-home";
@@ -42,8 +44,15 @@ export default async function PatientPersonalPage(
   }
 
   const activeHospitals = getActivePatientHospitals(patient);
-  const serviceProgress = await loadHomeSection(() => getOwnServiceProgress(patient.actor));
+  const [serviceProgress, medications] = await Promise.all([
+    loadHomeSection(() => getOwnServiceProgress(patient.actor)),
+    loadHomeSection(() => listOwnActiveMedicationSummaries(patient.actor)),
+  ]);
   const selectedHospital = selectPatientPersonalHomeHospital(patient, params.hospital);
+  const progressEntries = serviceProgress.status === "LOADED" ? serviceProgress.value : [];
+  // The home follows the selected Hospital; only a home without one falls back to the first ongoing program.
+  const selectedServiceProgress = progressEntries.find(({ relationshipId, programId }) => programId !== null
+    && (selectedHospital === null || relationshipId === selectedHospital.relationshipId)) ?? null;
   // Each section fails on its own: an infrastructure error renders that section's fallback only.
   const [nextAppointment, newsPage, knowledgePage] = selectedHospital
     ? await Promise.all([
@@ -77,8 +86,9 @@ export default async function PatientPersonalPage(
 
   return (
     <PatientPersonalHome
-      serviceProgress={serviceProgress.status === "LOADED" ? serviceProgress.value.find(({ programId }) => programId !== null) ?? null : null}
+      serviceProgress={selectedServiceProgress}
       serviceProgressFailed={serviceProgress.status === "FAILED"}
+      nextMedicationDose={medications.status === "LOADED" ? nextMedicationDoseToday(medications.value.items, new Date()) : "UNAVAILABLE"}
       activeHospitals={activeHospitalOptions}
       // Hospital workspaces only gate the Work areas entry; the Personal top menu never reads them.
       menu={projectHomeTopMenu(projectApplicationNavigation(patient.actor, []), "personal")}
@@ -95,6 +105,7 @@ export default async function PatientPersonalPage(
           ? {
               href: `/app/personal/appointments/${encodeURIComponent(selectedHospital.relationshipId)}/${encodeURIComponent(nextAppointmentValue.appointmentId)}`,
               scheduledAt: nextAppointmentValue.scheduledAt,
+              needsAcknowledgement: nextAppointmentValue.needsAcknowledgement,
             }
           : null}
     />

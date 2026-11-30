@@ -10,8 +10,9 @@ import type { HospitalContentPatientListItem } from "@/modules/hospital-content/
 import type { PatientHospitalContactProjection } from "@/modules/hospital-contact/types/hospital-contact-projections";
 
 import { personalAppointmentHubHref } from "./appointments/personal-appointment-hub-href";
+import type { NextMedicationDoseToday } from "@/modules/medications/domain/medication-next-dose";
 import type { ServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
-import { PatientCurrentServiceCard } from "./patient-current-service-card";
+import { PatientTodaySection, type PatientTodayAppointment } from "./patient-today-section";
 
 type PatientPresentation = {
   person: { givenName: string | null; familyName: string | null };
@@ -49,6 +50,7 @@ function withSelectedHospital(shortcut: HomeShortcut, relationshipId: string | n
 export function PatientPersonalHome({
   serviceProgress = null,
   serviceProgressFailed = false,
+  nextMedicationDose = null,
   activeHospitals,
   knowledgeFailed = false,
   knowledgeItems,
@@ -60,8 +62,11 @@ export function PatientPersonalHome({
   selectedHospital,
   showSupportLink = false,
 }: {
+  /** The selected Hospital's ongoing program, if any. */
   serviceProgress?: ServiceProgress | null;
   serviceProgressFailed?: boolean;
+  /** `"UNAVAILABLE"` when the medications could not be loaded. */
+  nextMedicationDose?: NextMedicationDoseToday | null | "UNAVAILABLE";
   activeHospitals?: readonly HomeHospitalOption[];
   knowledgeFailed?: boolean;
   knowledgeItems?: readonly HospitalContentPatientListItem[];
@@ -69,7 +74,7 @@ export function PatientPersonalHome({
   menu?: readonly HomeShortcut[];
   newsFailed?: boolean;
   newsItems?: readonly HospitalContentPatientListItem[];
-  nextAppointment?: { href: string; scheduledAt: Date } | null | "UNAVAILABLE";
+  nextAppointment?: PatientTodayAppointment | null | "UNAVAILABLE";
   patient: PatientPresentation | null;
   selectedHospital?: PatientHomeRelationship | null;
   /** WB-DF-14 (2026-10-26): hidden for an account holding ADMIN, which receives reports instead of sending them. */
@@ -112,7 +117,11 @@ export function PatientPersonalHome({
       >
         <HomeNextAppointment nextAppointment={nextAppointment ?? null} />
       </HomeHero>
-      {serviceProgressFailed ? <Alert className="mt-6" variant="warning">โหลดความคืบหน้าบริการไม่สำเร็จ กรุณาลองเปิดหน้าติดตามอีกครั้ง</Alert> : <PatientCurrentServiceCard progress={serviceProgress} />}
+      <PatientTodaySection
+        nextAppointment={nextAppointment ?? null}
+        nextMedicationDose={nextMedicationDose}
+        serviceProgress={serviceProgressFailed ? "UNAVAILABLE" : serviceProgress}
+      />
       <HomeShortcutGrid shortcuts={menu.map((shortcut) => withSelectedHospital(shortcut, currentHospital?.relationshipId ?? null))} />
       {/* Two columns once the workspace is at least 64rem wide; one column below (UI-4.1). */}
       <div className="grid min-w-0 gap-x-8 @5xl/workspace:grid-cols-2">

@@ -88,7 +88,7 @@ export function RescheduleRequestForm({ relationshipId, appointmentId, appointme
 
   return <div className="space-y-3">
     {state.status === "SUCCESS" ? <p className="text-sm text-text" ref={resultRef} role="status" tabIndex={-1}>{state.message}</p> : (
-      <Button className={patient ? "w-full sm:w-auto" : undefined} onClick={() => setDialogOpen(true)} ref={triggerRef} type="button" variant={rejecting ? "danger" : patient ? "secondary" : "primary"}>
+      <Button className={patient ? "w-full lg:w-auto" : undefined} onClick={() => setDialogOpen(true)} ref={triggerRef} type="button" variant={rejecting ? "danger" : patient ? "secondary" : "primary"}>
         {rejecting ? "ปฏิเสธคำขอพร้อมเหตุผล" : "ขอเลื่อนนัด"}
       </Button>
     )}

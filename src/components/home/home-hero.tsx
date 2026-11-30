@@ -19,6 +19,11 @@ const appointmentDate = new Intl.DateTimeFormat("th-TH", {
   timeZone: "Asia/Bangkok",
 });
 
+/** The short Thai date of the hero's date tile, e.g. "3 ธ.ค.". */
+export function formatHomeAppointmentShortDate(scheduledAt: Date): string {
+  return appointmentDate.format(scheduledAt);
+}
+
 export function HomeHero({
   children,
   chip,
