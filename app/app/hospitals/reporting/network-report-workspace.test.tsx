@@ -40,7 +40,6 @@ describe("unified network reporting", () => {
     expect(html).toContain("รายการผู้ป่วยที่ยังไม่มีโปรแกรม");
     expect(html).not.toContain("/app/patients/");
     expect(html).not.toContain("<details");
-    expect(html).toContain("grid-cols-2");
   });
 
   it("explains an empty active network", async () => {

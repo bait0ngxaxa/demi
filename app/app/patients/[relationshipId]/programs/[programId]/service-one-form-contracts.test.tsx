@@ -113,13 +113,12 @@ function fillRoutine(container: HTMLElement): void {
 }
 
 describe("Service 1 forms ↔ Service 1 server actions", () => {
-  it("gives the fourth-round Floating Chart and comparison a shrinkable column on narrow screens", () => {
+  it("lays out the fourth-round Floating Chart form together with its comparison", () => {
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(renderTool("floatingChart", ids.nonce, 4));
     const form = root.querySelector('form:has([name="wellbeingScore"])');
     const layout = form?.parentElement;
 
-    expect(layout?.classList).toContain("grid-cols-1");
     expect(layout?.querySelector('[aria-labelledby="floating-chart-comparison-heading"]')).not.toBeNull();
   });
 

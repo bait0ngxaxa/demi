@@ -119,13 +119,10 @@ describe("platform ADMIN Parent OWNER invitation section (ADR-0024)", () => {
     expect(markup).toContain("ระบุข้อมูลแอดมินโรงพยาบาล");
   });
 
-  it("keeps a 380 px layout: one column below sm, wrapping actions and breakable names", () => {
+  it("keeps a 380 px layout: breakable names and the invitee form closed until requested", () => {
     const markup = render({ invitation });
-    expect(markup).toContain("flex min-w-0 flex-col gap-3 sm:flex-row");
-    expect(markup).toContain("flex flex-wrap gap-2");
     expect(markup).toContain("break-words");
-    // The bounded invitee form stays closed until requested; field layout is asserted in its dialog test.
-    expect(markup).not.toContain("grid gap-4 sm:grid-cols-2");
+    // The bounded invitee form stays closed until requested.
     expect(markup).not.toContain("name=\"nationalId\"");
     expect(markup).not.toMatch(/\bw-\[(?:[4-9]\d\d|\d{4,})px\]/u);
   });

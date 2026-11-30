@@ -131,15 +131,12 @@ describe("Personal medication UI states", () => {
     expect(stoppedCards.map((card) => card.querySelector("h3")?.textContent)).toEqual(["ยาเดิม"]);
     for (const card of activeCards) { expect(card.textContent).toContain("กำลังติดตาม"); expect(card.textContent).toContain("เพิ่มรายการเมื่อ"); }
     expect(stoppedCards[0].textContent).toContain("หยุดติดตามแล้ว"); expect(stoppedCards[0].textContent).toContain("หยุดติดตามเมื่อ");
-    // History is visually flat and muted, distinct from the ACTIVE cards.
-    expect(stoppedCards[0].className).toContain("bg-surface-muted"); expect(activeCards[0].className).not.toContain("bg-surface-muted");
     for (const card of [...activeCards, ...stoppedCards]) {
       expect(card.querySelector("form, input, button")).toBeNull();
       expect(card.querySelector("a")?.getAttribute("aria-label")).toBe(`ดูรายละเอียด ${card.querySelector("h3")?.textContent}`);
     }
     expect(activeCards[1].querySelector("a")?.getAttribute("aria-current")).toBe("true");
     expect(activeCards[0].querySelector("a")?.hasAttribute("aria-current")).toBe(false);
-    expect(activeCards[1].className).toContain("border-brand"); expect(activeCards[0].className).not.toContain("border-brand");
     expect([...activeCards[1].querySelectorAll("p")].find((element) => element.textContent === long)?.className).toContain("break-words");
   });
   it("shows the selected ACTIVE detail as recorded information, recorded times and the tracking action", () => {

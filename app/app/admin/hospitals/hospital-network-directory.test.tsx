@@ -159,7 +159,7 @@ describe("Hospital governance directory views", () => {
     expect(markup).toContain('href="/app/admin/hospitals?value=%E0%B8%81"');
     expect(markup).toContain('href="/app/admin/hospitals?placement=parent&amp;value=%E0%B8%81"');
     expect(markup).toContain('href="/app/admin/hospitals?placement=unclassified&amp;value=%E0%B8%81"');
-    expect(markup).toContain('aria-current="page" class="inline-flex min-h-11 items-center rounded-control border');
+    expect(markup).toMatch(/<a [^>]*aria-current="page" class="[^"]*\bmin-h-11\b/u);
     expect(markup).toContain('href="/app/admin/hospitals?placement=child_unplaced&amp;value=%E0%B8%81&amp;page=3"');
     expect(markup).toContain('href="/app/admin/hospitals?placement=child_unplaced&amp;value=%E0%B8%81"');
     expect(markup).toContain('<input type="hidden" name="placement" value="child_unplaced"/>');

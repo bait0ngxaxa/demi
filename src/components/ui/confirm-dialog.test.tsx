@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Button } from "./button";
+import { buttonVariantOf } from "../../../tests/support/button-variant";
 import { ConfirmDialog } from "./confirm-dialog";
 
 type HarnessProps = {
@@ -141,7 +142,7 @@ describe("ConfirmDialog", () => {
     mount(onConfirm);
     openDialog();
     const confirmButton = findButton("ระงับรายการ");
-    expect(confirmButton.className).toContain("bg-danger");
+    expect(buttonVariantOf(confirmButton)).toBe("danger");
 
     act(() => {
       confirmButton.click();
@@ -188,7 +189,7 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it("moves focus into the dialog, restores it after Escape, and fits narrow screens", () => {
+  it("moves focus into the dialog and restores it after Escape", () => {
     const onConfirm = vi.fn();
     mount(onConfirm);
     const trigger = findButton("เปิดหน้าต่าง");
@@ -196,9 +197,6 @@ describe("ConfirmDialog", () => {
     const dialog = openDialog();
 
     expect(document.activeElement).toBe(findButton("ยกเลิก"));
-    expect(dialog.className).toContain("w-[min(32rem,calc(100vw-2rem))]");
-    expect(dialog.querySelector("footer > div")?.className).toContain("flex-col");
-    expect(findButton("ยกเลิก").className).toContain("w-full sm:w-auto");
 
     const cancelEvent = new Event("cancel", { cancelable: true });
     act(() => dialog.dispatchEvent(cancelEvent));

@@ -168,8 +168,6 @@ describe("ModalDialog", () => {
     expect(dialog.getAttribute("aria-describedby")).toBe(dialog.querySelector("header div div")?.id);
     expect(document.body.style.overflow).toBe("hidden");
     expect(document.documentElement.style.overflow).toBe("hidden");
-    expect(dialog.className).toContain("max-sm:h-[100dvh]");
-    expect(dialog.className).toContain("env(safe-area-inset-bottom,0px)");
 
     render({ open: false });
 

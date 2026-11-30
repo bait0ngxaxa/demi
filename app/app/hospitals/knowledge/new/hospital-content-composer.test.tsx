@@ -29,6 +29,7 @@ vi.mock("@/modules/patient-evidence/client/patient-evidence-image-optimizer", ()
 }));
 
 import type { HospitalContentDetailProjection, HospitalContentOwnerHospital } from "@/modules/hospital-content/types/hospital-content-projections";
+import { buttonVariantOf } from "../../../../../tests/support/button-variant";
 import { HospitalContentCreateForm } from "./hospital-content-create-form";
 
 const hospital: HospitalContentOwnerHospital = { id: "11111111-1111-4111-8111-111111111111", hospitalCode: "H-001", name: "โรงพยาบาลทดสอบ" };
@@ -182,8 +183,8 @@ describe("Hospital content composer", () => {
   it("offers one primary 'เผยแพร่' with a secondary draft button and asks for required fields first", async () => {
     await mountComposer();
 
-    expect(button("เผยแพร่").className).toContain("bg-action-primary");
-    expect(button("บันทึกฉบับร่าง").className).not.toContain("bg-action-primary");
+    expect(buttonVariantOf(button("เผยแพร่"))).toBe("primary");
+    expect(buttonVariantOf(button("บันทึกฉบับร่าง"))).not.toBe("primary");
     await act(async () => button("เผยแพร่").click());
 
     expect(mocks.create).not.toHaveBeenCalled();

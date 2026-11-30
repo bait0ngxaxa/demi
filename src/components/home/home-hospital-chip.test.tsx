@@ -9,11 +9,26 @@ import { HomeHospitalChip } from "./home-hospital-chip";
 function renderChip(props: React.ComponentProps<typeof HomeHospitalChip>): HTMLElement {
   const root = document.createElement("div");
   root.innerHTML = renderToStaticMarkup(<HomeHospitalChip {...props} />);
-  expect(root.innerHTML).not.toMatch(/bg-brand-deep|text-white|ring-brand-bright/u);
   return root;
 }
 
 const context = { action: "/app", fieldName: "hospitalId", selectId: "work-home-hospital" };
+
+describe("layout contract — DESIGN.md HEADER-A hospital pill", () => {
+  it("shows one Hospital as a pill and several as a pill-shaped select, never on the dark brand surface", () => {
+    const single = renderChip({ ...context, groups: [{ label: null, options: [{ value: "h1", label: "โรงพยาบาลเดมิทดสอบ" }] }], selectedValue: "h1", selectedLabel: "โรงพยาบาลเดมิทดสอบ" });
+    const several = renderChip({
+      ...context,
+      groups: [{ label: null, options: [{ value: "h1", label: "โรงพยาบาลเดมิทดสอบ" }, { value: "h2", label: "รพ.สต. บ้านใหม่" }] }],
+      selectedValue: "h1",
+      selectedLabel: "โรงพยาบาลเดมิทดสอบ",
+    });
+
+    expect(single.querySelector("p")?.classList).toContain("rounded-pill");
+    expect(several.querySelector("select")?.classList).toContain("rounded-pill");
+    for (const root of [single, several]) expect(root.innerHTML).not.toMatch(/bg-brand-deep|text-white|ring-brand-bright/u);
+  });
+});
 
 describe("HomeHospitalChip", () => {
   it.each(["โรงพยาบาลเดมิทดสอบ", "รพ.สต. บ้านใหม่", "ศูนย์สุขภาพชุมชน"])("renders %s verbatim as text with a decorative hospital glyph", (name) => {
@@ -21,7 +36,6 @@ describe("HomeHospitalChip", () => {
 
     expect(root.textContent).toBe(name);
     expect(root.querySelector("p")?.hasAttribute("aria-label")).toBe(false);
-    expect(root.querySelector("p")?.classList).toContain("rounded-pill");
     expect(root.querySelector("form, select, button")).toBeNull();
     expect(root.querySelector("svg")?.outerHTML).toBe(renderToStaticMarkup(<MobileNavigationGlyph icon="hospital" />));
     expect(root.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
@@ -48,7 +62,6 @@ describe("HomeHospitalChip", () => {
     expect(form.getAttribute("action")).toBe(selector.action);
     expect(form.method).toBe("get");
     expect(select.labels?.[0]?.textContent).toBe("โรงพยาบาลปัจจุบัน");
-    expect(select.classList).toContain("rounded-pill");
     expect(select.classList).toContain("min-h-11");
     expect(select.classList).toContain("focus-visible:ring-offset-header-surface");
     expect(select.querySelector("optgroup")?.label).toBe("เครือข่ายเดมิ");
