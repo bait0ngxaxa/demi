@@ -26,6 +26,17 @@ function outcomeText(item: PatientSelfFollowupSummary): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/**
+ * Below lg, a thin bar for the success rate the achievement line already prints. Decorative (the line carries the
+ * number), so it is hidden from assistive technology.
+ */
+function AchievementBar({ ratePercent }: { ratePercent: number }): React.JSX.Element {
+  const width = Math.min(100, Math.max(0, ratePercent));
+  return <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-muted lg:hidden" data-followup-achievement-bar="">
+    <div className="h-full rounded-full bg-brand" style={{ width: `${width}%` }} />
+  </div>;
+}
+
 /** Tab "การติดตาม": how each behaviour-practice Follow-up went against the health plan. */
 export function PatientFollowupSummaries({ relationshipId, followups, plan }: {
   relationshipId: string;
@@ -50,10 +61,10 @@ export function PatientFollowupSummaries({ relationshipId, followups, plan }: {
     </div> : null}
 
     {followups.length === 0 ? <div className="mt-4"><SavedRecordEmpty>การติดตามผลเริ่มตั้งแต่ครั้งที่ 3</SavedRecordEmpty></div>
-      : <ul className="mt-4 divide-y divide-border border-y border-border">
+      : <ul className="mt-4 divide-y divide-border border-y border-border max-lg:space-y-3 max-lg:divide-y-0 max-lg:border-y-0">
         {followups.map((item) => {
           const outcome = outcomeText(item);
-          return <li className="min-w-0 py-3" key={item.followupId}>
+          return <li className="min-w-0 py-3 max-lg:rounded-panel max-lg:border max-lg:border-border max-lg:bg-surface max-lg:px-4" key={item.followupId}>
             <Link className={`${linkClassName} inline-flex min-h-11 items-center break-words`} href={`${careHref}/followups/${encodeURIComponent(item.followupId)}`}>
               {patientFollowupRoundLabel(item.roundNumber)} · {patientFollowupDateText(item.serviceDate, item.recordedAt)}
             </Link>
@@ -61,6 +72,7 @@ export function PatientFollowupSummaries({ relationshipId, followups, plan }: {
               <span className="tabular-nums">{followupAchievementLine(item.achievement)}</span>
               {item.achievement.aboveThreshold ? <StatusBadge variant="success">{followupAchievementThresholdLabel(item.achievement)}</StatusBadge> : null}
             </p> : null}
+            {item.achievement ? <AchievementBar ratePercent={item.achievement.ratePercent} /> : null}
             {outcome ? <p className="mt-1 text-sm text-text-muted">{outcome}</p> : null}
           </li>;
         })}

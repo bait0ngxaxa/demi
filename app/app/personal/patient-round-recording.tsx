@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { classNames } from "@/components/ui/class-names";
 import { CURRENT_INSTRUMENT_QUESTION_SETS } from "@/modules/screening/domain/question-sets";
 import { ROUND_ITEM_CATALOG, type RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
 import type { ProgramRoundDetail } from "@/modules/patient-program-rounds/services/round-query-service";
@@ -134,10 +135,19 @@ export function PatientRoundRecording({
     return null;
   }
 
+  // On the services hub (returnHref), below lg the summary is a compact secondary button at the end of the item
+  // row (ServiceProgressCard positions the row); the step label stays in its accessible name.
+  const hubSummary = returnHref !== undefined;
+
   return (
-    <details className="mt-3">
-      <summary className="min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2">
-        {returnHref ? "บันทึก" : "บันทึกด้วยตนเอง"} · {step.label}
+    <details className={hubSummary ? "group/record mt-3 max-lg:mt-0" : "mt-3"}>
+      <summary
+        className={classNames(
+          "min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2",
+          hubSummary && "max-lg:absolute max-lg:end-0 max-lg:top-0.5 max-lg:flex max-lg:list-none max-lg:items-center max-lg:justify-center max-lg:border max-lg:border-border-strong max-lg:bg-surface max-lg:px-3.5 max-lg:py-2 max-lg:font-medium max-lg:text-text max-lg:transition-colors max-lg:hover:border-action-primary max-lg:hover:bg-brand-soft max-lg:hover:text-brand-strong max-lg:group-open/record:border-action-primary max-lg:group-open/record:bg-brand-soft max-lg:group-open/record:text-brand-strong max-lg:[&::-webkit-details-marker]:hidden",
+        )}
+      >
+        {hubSummary ? <>บันทึก<span className="max-lg:sr-only"> · {step.label}</span></> : <>บันทึกด้วยตนเอง · {step.label}</>}
       </summary>
       <div className="pt-3" key={nonce}>
         {form}

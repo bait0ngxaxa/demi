@@ -177,7 +177,9 @@ describe("Patient service request interactions", () => {
     }));
 
     expect(host.querySelectorAll('section[aria-labelledby$="-history"]')).toHaveLength(3);
-    expect(host.querySelectorAll('select[name="serviceCode"]')).toHaveLength(1);
+    // Only the active Hospital offers the form; its service choice is one radio group.
+    expect(host.querySelectorAll('input[name="preferredDate"]')).toHaveLength(1);
+    expect(host.querySelectorAll('input[type="radio"][name="serviceCode"]')).toHaveLength(3);
     const activeHistory = host.querySelector<HTMLElement>('[aria-labelledby="patient-service-0-history"]');
     const activeRows = Array.from(activeHistory?.querySelectorAll("ul > li") ?? []);
     expect(activeRows.map((row) => row.querySelector("h4")?.textContent)).toEqual(["ติดตาม", "คัดกรอง", "เสริมพลังใจ", "คัดกรอง"]);
@@ -237,13 +239,87 @@ describe("Patient service request interactions", () => {
       preferredDateBounds: { min: "2026-11-03", max: "2027-01-02" },
     }));
 
-    expect(markup).toContain('name="serviceCode"');
     expect(markup).not.toContain("offeringId");
-    expect(markup).toContain('<option value="SCREENING">คัดกรอง</option>');
-    expect(markup).toContain('<option disabled="" value="FOLLOW_UP">ติดตาม (มีคำขอที่รอดำเนินการอยู่แล้ว)</option>');
-    expect(markup).toContain('<option value="EMPOWERMENT">เสริมพลังใจ</option>');
-    expect(markup.indexOf("คัดกรอง")).toBeLessThan(markup.indexOf("ติดตาม"));
-    expect(markup.indexOf("ติดตาม")).toBeLessThan(markup.indexOf("เสริมพลังใจ"));
+    const host = document.createElement("div");
+    host.innerHTML = markup;
+    const options = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="radio"][name="serviceCode"]'));
+    expect(options.map((option) => ({
+      value: option.value,
+      required: option.required,
+      disabled: option.disabled,
+      label: option.closest("label")?.textContent,
+    }))).toEqual([
+      { value: "SCREENING", required: true, disabled: false, label: "คัดกรอง" },
+      { value: "FOLLOW_UP", required: true, disabled: true, label: "ติดตามมีคำขอที่รอดำเนินการอยู่แล้ว" },
+      { value: "EMPOWERMENT", required: true, disabled: false, label: "เสริมพลังใจ" },
+    ]);
+    expect(host.querySelector("fieldset legend")?.textContent).toBe("บริการที่ต้องการ");
+  });
+
+  it("submits exactly one service, slot and date, cannot choose a service that is already open, and keeps the submit inside the form", async () => {
+    serverActions.create.mockResolvedValue({ status: "SUCCESS", message: "ส่งคำขอแล้ว" });
+    mount(createElement(PatientServiceRequestForm, {
+      relationshipId: pendingRequest.relationshipId,
+      services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"],
+      openServiceCodes: ["FOLLOW_UP"],
+      assignedOsm: null,
+      preferredDateBounds: { min: "2026-11-03", max: "2027-01-02" },
+    }));
+    const form = container?.querySelector<HTMLFormElement>("form");
+    if (!form) throw new Error("Missing patient service request form");
+    const radio = (name: string, value: string): HTMLInputElement => {
+      const found = form.querySelector<HTMLInputElement>(`input[type="radio"][name="${name}"][value="${value}"]`);
+      if (!found) throw new Error(`Missing ${name}=${value}`);
+      return found;
+    };
+
+    // A disabled radio ignores clicks, so the open service can never become the chosen one.
+    act(() => radio("serviceCode", "FOLLOW_UP").click());
+    expect(radio("serviceCode", "FOLLOW_UP").checked).toBe(false);
+    act(() => radio("serviceCode", "EMPOWERMENT").click());
+    act(() => radio("preferredSlot", "AFTERNOON").click());
+    const date = form.querySelector<HTMLInputElement>('input[name="preferredDate"]');
+    if (!date) throw new Error("Missing preferred date");
+    date.value = "2026-11-10";
+
+    const submit = button("ส่งคำขอรับบริการ");
+    expect(submit.type).toBe("submit");
+    expect(submit.form).toBe(form);
+    expect(submit.closest(".app-sticky-action-bar")?.parentElement).toBe(form);
+    expect(form.lastElementChild).toBe(submit.closest(".app-sticky-action-bar"));
+
+    await act(async () => {
+      form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: submit }));
+    });
+    await settle();
+
+    expect(serverActions.create).toHaveBeenCalledOnce();
+    const formData = serverActions.create.mock.calls[0]?.[1];
+    if (!formData) throw new Error("Missing submitted form data");
+    expect(formData.getAll("serviceCode")).toEqual(["EMPOWERMENT"]);
+    expect(formData.getAll("preferredSlot")).toEqual(["AFTERNOON"]);
+    expect(formData.getAll("preferredDate")).toEqual(["2026-11-10"]);
+    expect(formData.getAll("relationshipId")).toEqual([pendingRequest.relationshipId]);
+  });
+
+  it("puts the request form before the request history below lg without changing the DOM order", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(createElement(PatientServicesWorkspace, {
+      relationships: [{
+        relationshipId: "active-hospital-relationship",
+        hospitalName: "โรงพยาบาลที่รับคำขอได้",
+        hospitalActive: true,
+        careEnded: false,
+        services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"],
+        assignedOsm: null,
+        requests: [serviceRequest({ requestId: "pending", status: "PENDING" })],
+      }],
+      preferredDateBounds: { min: "2026-11-03", max: "2027-01-02" },
+    }));
+    const history = host.querySelector('[aria-labelledby="patient-service-0-history"]');
+    const services = host.querySelector('[aria-labelledby="patient-service-0-services"]');
+    expect(history?.parentElement).toBe(services?.parentElement);
+    expect(history?.nextElementSibling).toBe(services);
   });
 
   it.each(["PENDING", "APPROVED"] as const)("requires explicit confirmation before withdrawing a %s request", async (status) => {
@@ -367,5 +443,26 @@ describe("Patient service request interactions", () => {
     expect(button("ตรวจสอบรายการคำขอล่าสุด").type).toBe("button");
     expect(button("ส่งคำขอรับบริการ").disabled).toBe(true);
     expect(container?.textContent).not.toContain("ส่งคำขอเดิมซ้ำ");
+  });
+});
+
+describe("layout contract — M4b-1 service request page (DESIGN.md StickyActionBar)", () => {
+  it("orders the request form before the history only below lg", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(createElement(PatientServicesWorkspace, {
+      relationships: [{
+        relationshipId: "active-hospital-relationship",
+        hospitalName: "โรงพยาบาลที่รับคำขอได้",
+        hospitalActive: true,
+        careEnded: false,
+        services: ["SCREENING"],
+        assignedOsm: null,
+        requests: [],
+      }],
+      preferredDateBounds: { min: "2026-11-03", max: "2027-01-02" },
+    }));
+    const services = host.querySelector('[aria-labelledby="patient-service-0-services"]');
+    expect(services?.classList.contains("max-lg:order-first")).toBe(true);
+    expect(services?.parentElement?.classList.contains("flex")).toBe(true);
   });
 });

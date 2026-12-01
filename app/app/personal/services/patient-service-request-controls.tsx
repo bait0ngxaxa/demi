@@ -7,7 +7,7 @@ import { AssigneeSearchPicker, type AssigneeOption } from "@/components/assignee
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm, type ConfirmableActionOutcome } from "@/components/ui/confirmable-action-form";
-import { Select } from "@/components/ui/select";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -44,6 +44,12 @@ const SLOT_OPTIONS: readonly PatientServiceRequestSlot[] = ["MORNING", "AFTERNOO
 
 const inputClassName =
   "min-h-12 w-full rounded-control border border-border bg-surface px-4 py-2.5 text-base text-text outline-none focus:border-action-primary focus:ring-4 focus:ring-focus-ring disabled:cursor-not-allowed disabled:bg-surface-muted";
+
+const serviceOptionClassName =
+  "flex min-h-12 cursor-pointer items-center gap-3 rounded-control border border-border bg-surface px-4 py-3 text-base text-text transition-colors hover:not-has-[:disabled]:border-action-primary has-[:checked]:border-action-primary has-[:checked]:bg-brand-soft has-[:checked]:text-brand-strong has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-focus-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:border-border has-[:disabled]:bg-surface-muted has-[:disabled]:text-text-muted motion-reduce:transition-none";
+
+const slotOptionClassName =
+  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-control px-2 py-2 text-center text-sm font-semibold text-text-muted transition-colors hover:bg-surface/70 hover:text-text has-[:checked]:bg-surface has-[:checked]:text-brand-strong has-[:checked]:shadow-surface has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-focus-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:text-text-subtle has-[:disabled]:hover:bg-transparent motion-reduce:transition-none";
 
 /** Shown beside a service that already has an open request; the server's duplicate check stays authoritative. */
 export const OPEN_SERVICE_REQUEST_OPTION_NOTE = "มีคำขอที่รอดำเนินการอยู่แล้ว";
@@ -93,19 +99,31 @@ export function PatientServiceRequestForm({
   return (
     <form action={action} className="mt-5 space-y-4" onSubmit={submitPreservingInput(action)} ref={formRef}>
       <input name="relationshipId" type="hidden" value={relationshipId} />
-      <div className="space-y-2">
-        <label className="block text-sm font-semibold text-text" htmlFor={`service-${relationshipId}`}>
-          บริการที่ต้องการ
-        </label>
-        <Select defaultValue="" disabled={pending || unknownOutcome} id={`service-${relationshipId}`} name="serviceCode" required>
-          <option disabled value="">เลือกบริการ</option>
-          {services.map((code) => (
-            <option disabled={open.has(code)} key={code} value={code}>
-              {open.has(code) ? `${patientServiceLabel(code)} (${OPEN_SERVICE_REQUEST_OPTION_NOTE})` : patientServiceLabel(code)}
-            </option>
-          ))}
-        </Select>
-      </div>
+      {/* One native radio group on every viewport (M4b-1): a single `serviceCode` field, no hidden duplicate. */}
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="mb-2 block text-sm font-semibold text-text">บริการที่ต้องการ</legend>
+        <div className="grid gap-2 lg:grid-cols-3">
+          {services.map((code) => {
+            const alreadyOpen = open.has(code);
+            return (
+              <label className={serviceOptionClassName} key={code}>
+                <input
+                  className="size-5 shrink-0 accent-brand-strong"
+                  disabled={alreadyOpen || pending || unknownOutcome}
+                  name="serviceCode"
+                  required
+                  type="radio"
+                  value={code}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-semibold">{patientServiceLabel(code)}</span>
+                  {alreadyOpen ? <span className="mt-0.5 block break-words text-sm font-normal">{OPEN_SERVICE_REQUEST_OPTION_NOTE}</span> : null}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -124,17 +142,25 @@ export function PatientServiceRequestForm({
           />
           <p className="text-sm leading-6 text-text-muted">เลือกได้ตั้งแต่พรุ่งนี้ถึง 60 วันข้างหน้า</p>
         </div>
-        <div className="space-y-2">
-          <label className="block text-sm font-semibold text-text" htmlFor={`preferred-slot-${relationshipId}`}>
-            ช่วงเวลาที่สะดวก
-          </label>
-          <Select defaultValue="" disabled={pending || unknownOutcome} id={`preferred-slot-${relationshipId}`} name="preferredSlot" required>
-            <option disabled value="">เลือกช่วงเวลา</option>
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="mb-2 block text-sm font-semibold text-text">ช่วงเวลาที่สะดวก</legend>
+          {/* A three-segment control built from native radios: one `preferredSlot` field on every viewport. */}
+          <div className="grid grid-cols-3 gap-1 rounded-panel bg-surface-muted p-1">
             {SLOT_OPTIONS.map((slot) => (
-              <option key={slot} value={slot}>{patientServiceRequestSlotLabel(slot)}</option>
+              <label className={slotOptionClassName} key={slot}>
+                <input
+                  className="sr-only"
+                  disabled={pending || unknownOutcome}
+                  name="preferredSlot"
+                  required
+                  type="radio"
+                  value={slot}
+                />
+                <span className="break-words">{patientServiceRequestSlotLabel(slot)}</span>
+              </label>
             ))}
-          </Select>
-        </div>
+          </div>
+        </fieldset>
       </div>
 
       <div className="space-y-2">
@@ -181,9 +207,12 @@ export function PatientServiceRequestForm({
       {state.status === "ERROR" ? <Alert variant="danger">{state.message}</Alert> : null}
       <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "review", label: "ตรวจสอบรายการคำขอล่าสุด" }} />
 
-      <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
-        {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอรับบริการ"}
-      </Button>
+      {/* Last descendant of the form, so below lg the submit stays on screen while the form is (DESIGN.md). */}
+      <StickyActionBar>
+        <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
+          {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอรับบริการ"}
+        </Button>
+      </StickyActionBar>
     </form>
   );
 }

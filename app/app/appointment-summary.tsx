@@ -137,8 +137,28 @@ function Chevron(): React.JSX.Element {
   );
 }
 
+const dayFormat = new Intl.DateTimeFormat("th-TH", { day: "numeric", timeZone: BANGKOK });
+const shortMonthFormat = new Intl.DateTimeFormat("th-TH", { month: "short", timeZone: BANGKOK });
+
+/**
+ * Below `lg`, a 48px day/month tile for scanning a patient list by date. Decorative: the row's `<time>` keeps
+ * the full date and time.
+ */
+function AppointmentDateTile({ scheduledAt }: { scheduledAt: Date }): React.JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-12 shrink-0 flex-col items-center justify-center rounded-control bg-brand-soft text-brand-strong lg:hidden"
+      data-appointment-date-tile=""
+    >
+      <span className="text-lg font-bold leading-6 tabular-nums">{dayFormat.format(scheduledAt)}</span>
+      <span className="text-xs font-medium leading-4">{shortMonthFormat.format(scheduledAt)}</span>
+    </span>
+  );
+}
+
 /** One appointment as a single link: when, what · where, status and at most one state chip. */
-export function AppointmentListRow({ href, scheduledAt, hospitalName, service, place, status, chip }: {
+export function AppointmentListRow({ href, scheduledAt, hospitalName, service, place, status, chip, leadingDate = false }: {
   href: string;
   scheduledAt: Date;
   /** Shown only when the list spans several Hospitals. */
@@ -147,14 +167,17 @@ export function AppointmentListRow({ href, scheduledAt, hospitalName, service, p
   place: string | null;
   status: AppointmentStatusValue;
   chip?: AppointmentRowChip | null;
+  /** Patient lists: a date tile before the text and tighter padding, below `lg` only. */
+  leadingDate?: boolean;
 }): React.JSX.Element {
   return (
     <li>
       <Link
-        className="group flex min-h-11 min-w-0 items-center gap-3 px-5 py-4 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-7"
+        className={`group flex min-h-11 min-w-0 items-center gap-3 px-5 py-4 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-7${leadingDate ? " max-sm:px-4 max-sm:py-3" : ""}`}
         href={href}
         prefetch={false}
       >
+        {leadingDate ? <AppointmentDateTile scheduledAt={scheduledAt} /> : null}
         <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0">
             <p className="break-words font-semibold text-text group-hover:text-brand-strong">

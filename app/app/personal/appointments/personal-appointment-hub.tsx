@@ -30,6 +30,13 @@ const pillClassName = (selected: boolean): string =>
       : "border-border bg-surface text-text hover:border-action-primary"
   }`;
 
+/**
+ * Below lg a chip list is one horizontally scrollable row; the padding keeps focus rings inside the scroll box.
+ * From lg it wraps as before.
+ */
+const chipRowClassName = "flex flex-wrap gap-2 max-lg:-mx-1 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:p-1";
+const chipItemClassName = "min-w-0 max-w-full max-lg:max-w-[16rem] max-lg:shrink-0";
+
 function subjectLabel(subject: PersonalAppointmentHubSubject): string {
   return subject.kind === "SELF" ? "ฉัน" : formatFamilyParticipantName(subject.patient, "ไม่ระบุชื่อผู้ป่วย");
 }
@@ -42,11 +49,11 @@ function SubjectSwitcher({ context }: { context: PersonalAppointmentHubPageConte
   return (
     <nav aria-label="เลือกผู้รับบริการ">
       <p className="mb-2 text-sm font-semibold text-text-muted">นัดหมายของ</p>
-      <ul className="flex flex-wrap gap-2">
+      <ul className={chipRowClassName}>
         {context.subjects.map((subject) => {
           const selected = context.selected?.key === subject.key;
           return (
-            <li className="min-w-0 max-w-full" key={subject.key}>
+            <li className={chipItemClassName} key={subject.key}>
               <Link
                 aria-current={selected ? "page" : undefined}
                 className={pillClassName(selected)}
@@ -55,7 +62,7 @@ function SubjectSwitcher({ context }: { context: PersonalAppointmentHubPageConte
               >
                 <span className="break-words">{subjectLabel(subject)}</span>
                 {subject.kind === "FAMILY" ? (
-                  <span className="break-words text-xs font-medium text-text-muted">สมาชิกครอบครัว · {subject.hospitalName}</span>
+                  <span className="break-words text-xs font-medium text-text-muted max-lg:truncate">สมาชิกครอบครัว · {subject.hospitalName}</span>
                 ) : null}
               </Link>
             </li>
@@ -68,13 +75,14 @@ function SubjectSwitcher({ context }: { context: PersonalAppointmentHubPageConte
 
 function HubTabs({ context }: { context: PersonalAppointmentHubPageContext }): React.JSX.Element {
   return (
-    <nav aria-label="ส่วนของรายการนัดหมาย" className="overflow-x-auto border-b border-border">
-      <ul className="flex min-w-max gap-2">
+    <nav aria-label="ส่วนของรายการนัดหมาย" className="overflow-x-auto border-b border-border max-lg:border-b-0">
+      {/* Below lg a two-segment control filling the width (LocalNavigation look); from lg underlined tabs. */}
+      <ul className="flex min-w-max gap-2 max-lg:min-w-0 max-lg:gap-1 max-lg:rounded-panel max-lg:bg-surface-muted max-lg:p-1">
         {tabs.map(({ id, label }) => (
-          <li key={id}>
+          <li className="max-lg:flex-1" key={id}>
             <Link
               aria-current={context.tab === id ? "page" : undefined}
-              className={`inline-flex min-h-12 items-center border-b-2 px-4 text-sm font-semibold ${context.tab === id ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
+              className={`inline-flex min-h-12 items-center border-b-2 px-4 text-sm font-semibold max-lg:min-h-11 max-lg:w-full max-lg:justify-center max-lg:rounded-control max-lg:border-b-0 max-lg:focus-visible:outline-none max-lg:focus-visible:ring-4 max-lg:focus-visible:ring-focus-ring ${context.tab === id ? "border-action-primary text-brand-strong max-lg:bg-surface max-lg:shadow-surface" : "border-transparent text-text-muted hover:text-text"}`}
               href={personalAppointmentHubHref({
                 subject: context.selected?.key,
                 tab: id,
@@ -105,18 +113,18 @@ function SelfAppointments({
     <div className="space-y-6">
       {self.relationships.length > 1 ? (
         <nav aria-label="กรองตามโรงพยาบาล">
-          <ul className="flex flex-wrap gap-2">
+          <ul className={chipRowClassName}>
             {[{ relationshipId: null, hospitalName: "ทุกโรงพยาบาล" }, ...self.relationships].map((relationship) => {
               const selected = self.selectedRelationshipId === relationship.relationshipId;
               return (
-                <li className="min-w-0 max-w-full" key={relationship.relationshipId ?? "all"}>
+                <li className={chipItemClassName} key={relationship.relationshipId ?? "all"}>
                   <Link
                     aria-current={selected ? "page" : undefined}
                     className={pillClassName(selected)}
                     href={hrefFor(relationship.relationshipId)}
                     prefetch={false}
                   >
-                    <span className="break-words">{relationship.hospitalName}</span>
+                    <span className="break-words max-lg:truncate">{relationship.hospitalName}</span>
                   </Link>
                 </li>
               );
@@ -195,7 +203,14 @@ function FamilyAppointments({
     return (
       <div className="space-y-4">
         {intro}
-        <Alert variant="info">ผู้ป่วยแชร์เฉพาะนัดที่จะถึงใน 90 วัน</Alert>
+        {/* Below lg a single muted caption line instead of a boxed notice; the same element and text. */}
+        <Alert
+          className="max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:p-0 max-lg:text-text-muted"
+          data-family-consent-caption=""
+          variant="info"
+        >
+          ผู้ป่วยแชร์เฉพาะนัดที่จะถึงใน 90 วัน
+        </Alert>
       </div>
     );
   }
@@ -247,7 +262,19 @@ export function PersonalAppointmentHub({ context }: { context: PersonalAppointme
     <div className="max-w-5xl">
       {selected?.kind === "FAMILY" ? <RefreshDelegatedRead /> : null}
       <PageHeader
-        actions={selected?.kind === "SELF" ? <Link className={buttonClassName({ variant: "primary" })} href="/app/personal/services" prefetch={false}>ขอรับบริการ</Link> : null}
+        actions={selected?.kind === "SELF" ? (
+          // Below lg a secondary button under the heading (the list's own controls lead); primary from lg as before.
+          <Link
+            className={buttonClassName({
+              variant: "primary",
+              className: "max-lg:border max-lg:border-border-strong max-lg:bg-surface max-lg:text-text max-lg:hover:border-action-primary max-lg:hover:bg-brand-soft max-lg:hover:text-brand-strong",
+            })}
+            href="/app/personal/services"
+            prefetch={false}
+          >
+            ขอรับบริการ
+          </Link>
+        ) : null}
         breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "นัดหมาย" }]}
         description="นัดหมายที่จะถึงและประวัติการนัดหมายของคุณและสมาชิกครอบครัวที่แชร์ให้คุณ"
         title="นัดหมาย"

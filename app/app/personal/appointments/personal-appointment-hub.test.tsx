@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { AppointmentLocationType, AppointmentStatus, AppointmentType, HospitalStatus } from "@prisma/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -146,4 +148,63 @@ it.each(["upcoming", "history"] as const)("SR-C shows service/source and request
   expect(markup).toContain("ขอรับบริการ");
   expect(markup).toContain('href="/app/personal/services"');
   expect(markup).not.toContain("เยี่ยมครั้งนี้เท่านั้น");
+});
+
+describe("M4b-1 mobile appointment hub", () => {
+  it("adds a decorative date tile to patient rows and keeps the full date and time in the row", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PersonalAppointmentHub context={selfContext} />);
+    const row = root.querySelector(`a[href="/app/personal/appointments/${ownB}/${appointmentId}"]`);
+    const tile = row?.querySelector("[data-appointment-date-tile]");
+    expect(tile?.getAttribute("aria-hidden")).toBe("true");
+    expect(tile?.textContent).toBe("1พ.ย.");
+    expect(row?.querySelector(`time[datetime="${scheduledAt.toISOString()}"]`)?.textContent).toContain("2569");
+  });
+
+  it("keeps a date tile on a family member's rows too", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PersonalAppointmentHub context={{
+      ...selfContext, selected: family, self: null,
+      family: { appointments: [{ appointmentId, hospitalName: family.hospitalName, type: AppointmentType.FOLLOW_UP, scheduledAt, durationMinutes: null, locationType: null, status: AppointmentStatus.SCHEDULED, extension: null }], nextCursor: null, contractVersion: "family-appointment-read-v1" },
+    }} />);
+    expect(root.querySelectorAll('[data-appointment-date-tile][aria-hidden="true"]')).toHaveLength(1);
+  });
+
+  it("keeps the subject chips, tabs and Hospital filter as links with their current state", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PersonalAppointmentHub context={selfContext} />);
+    const current = (label: string) => Array.from(root.querySelectorAll(`nav[aria-label="${label}"] a`))
+      .map((link) => ({ text: link.textContent, href: link.getAttribute("href"), current: link.getAttribute("aria-current") }));
+    expect(current("เลือกผู้รับบริการ")).toEqual([
+      { text: "ฉัน", href: "/app/personal/appointments?subject=me&tab=upcoming", current: "page" },
+      { text: "แม่ ใจดีสมาชิกครอบครัว · รพ.สต. บ้านใหม่", href: `/app/personal/appointments?subject=${grantId}&tab=upcoming`, current: null },
+    ]);
+    expect(current("ส่วนของรายการนัดหมาย").map(({ text, current: state }) => ({ text, state }))).toEqual([
+      { text: "ที่จะถึง", state: "page" },
+      { text: "ประวัติ", state: null },
+    ]);
+    expect(current("กรองตามโรงพยาบาล").filter(({ current: state }) => state === "page").map(({ text }) => text)).toEqual(["รพ.สต. ข"]);
+  });
+
+  it("renders the 90-day consent notice once", () => {
+    const markup = renderToStaticMarkup(<PersonalAppointmentHub context={{ ...selfContext, selected: family, tab: "history", self: null }} />);
+    expect(markup.split("ผู้ป่วยแชร์เฉพาะนัดที่จะถึงใน 90 วัน")).toHaveLength(2);
+  });
+});
+
+describe("layout contract — M4b-1 appointment hub (DESIGN.md PATIENT-APPT-DISTILL)", () => {
+  it("scrolls chip rows, fills the tab control and shows the date tile below lg only", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PersonalAppointmentHub context={selfContext} />);
+    for (const label of ["เลือกผู้รับบริการ", "กรองตามโรงพยาบาล"]) {
+      const row = root.querySelector(`nav[aria-label="${label}"] ul`);
+      expect(row?.classList.contains("max-lg:flex-nowrap")).toBe(true);
+      expect(row?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
+      expect(row?.querySelector("li")?.classList.contains("max-lg:shrink-0")).toBe(true);
+    }
+    for (const item of root.querySelectorAll('nav[aria-label="ส่วนของรายการนัดหมาย"] li')) {
+      expect(item.classList.contains("max-lg:flex-1")).toBe(true);
+    }
+    expect(root.querySelector("[data-appointment-date-tile]")?.classList.contains("lg:hidden")).toBe(true);
+  });
 });

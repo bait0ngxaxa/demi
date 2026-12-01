@@ -45,6 +45,7 @@ export function FamilyAppointmentRow({ appointment, href }: { appointment: Deleg
   return (
     <AppointmentListRow
       href={href}
+      leadingDate
       place={appointment.locationType === null ? null : APPOINTMENT_LOCATION_LABELS[appointment.locationType]}
       scheduledAt={appointment.scheduledAt}
       service={serviceText(appointment)}

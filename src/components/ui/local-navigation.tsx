@@ -11,6 +11,8 @@ type LocalNavigationProps<TValue extends string> = {
   value: TValue;
   onChange: (value: TValue) => void;
   disabled?: boolean;
+  /** Below `lg`, stretch to the full width with equal segments (mobile two-view switches). */
+  fillBelowLg?: boolean;
 };
 
 export function LocalNavigation<TValue extends string>({
@@ -19,9 +21,10 @@ export function LocalNavigation<TValue extends string>({
   value,
   onChange,
   disabled = false,
+  fillBelowLg = false,
 }: LocalNavigationProps<TValue>): React.JSX.Element {
   return (
-    <div aria-label={ariaLabel} className="flex w-fit gap-1 rounded-panel bg-surface-muted p-1" role="group">
+    <div aria-label={ariaLabel} className={classNames("flex w-fit gap-1 rounded-panel bg-surface-muted p-1", fillBelowLg && "max-lg:w-full")} role="group">
       {items.map((item) => {
         const selected = value === item.value;
 
@@ -30,6 +33,7 @@ export function LocalNavigation<TValue extends string>({
             aria-pressed={selected}
             className={classNames(
               "min-h-11 rounded-control px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring",
+              fillBelowLg && "max-lg:flex-1",
               selected
                 ? "bg-surface text-brand-strong shadow-surface"
                 : "text-text-muted hover:bg-surface/70 hover:text-text",
