@@ -111,4 +111,79 @@ describe("medication creation disclosure interactions", () => {
   });
 });
 
+describe("M4b-2 sticky add bar (below lg) and LINE reminder row", () => {
+  const saved = { id: "11111111-1111-4111-8111-111111111111", medicationName: "ยาที่จดไว้", instructionText: null, status: "ACTIVE" as const, stoppedAt: null, createdAt: "2026-10-03T00:00:00Z", updatedAt: "2026-10-03T00:00:00Z", schedules: [] };
+  function addBarButton(): HTMLButtonElement | undefined {
+    return [...host.querySelectorAll<HTMLButtonElement>(".app-sticky-action-bar button")].find((button) => button.textContent === "เพิ่มรายการยา");
+  }
+
+  it("opens the collapsed disclosure, scrolls to it, focuses its summary and then hides itself", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
+    try {
+      await act(() => root.render(<PersonalMedicationWorkspace key="with-item" active={{ items: [saved], nextCursor: null }} stopped={empty} selected={null} />));
+      expect(disclosure().open).toBe(false);
+      const button = addBarButton();
+      expect(button?.type).toBe("button");
+      // The bar is the page container's last child, so it sticks across the whole page.
+      expect(button?.closest(".app-sticky-action-bar")?.nextElementSibling).toBeNull();
+
+      await act(() => button?.click());
+
+      expect(disclosure().open).toBe(true);
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(disclosure().querySelector("summary"));
+      await act(async () => { disclosure().dispatchEvent(new Event("toggle")); });
+      expect(addBarButton()).toBeUndefined();
+      expect(mocks.create).not.toHaveBeenCalled();
+
+      // Collapsing the disclosure brings the bar back.
+      await toggle();
+      await act(async () => { disclosure().dispatchEvent(new Event("toggle")); });
+      expect(addBarButton()).toBeDefined();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+
+  it("comes back when a closed disclosure remounts after an item was open", async () => {
+    const list = (selected: typeof saved | null) => <PersonalMedicationWorkspace key="list" active={{ items: [saved], nextCursor: null }} stopped={empty} selected={selected} />;
+    await act(() => root.render(list(null)));
+    await act(() => disclosure().querySelector("summary")?.click());
+    await act(async () => { disclosure().dispatchEvent(new Event("toggle")); });
+    expect(addBarButton()).toBeUndefined();
+    await act(() => root.render(list(saved)));
+    await act(() => root.render(list(null)));
+    expect(disclosure().open).toBe(false);
+    expect(addBarButton()).toBeDefined();
+  });
+
+  it("is not rendered while an item is selected or while the disclosure starts open", async () => {
+    await act(() => root.render(<PersonalMedicationWorkspace active={{ items: [saved], nextCursor: null }} stopped={empty} selected={saved} />));
+    expect(host.querySelector("details")).toBeNull();
+    expect(addBarButton()).toBeUndefined();
+    // beforeEach rendered the empty page, whose disclosure starts open.
+    await act(() => root.render(<PersonalMedicationWorkspace key="empty" active={empty} stopped={empty} selected={null} />));
+    expect(disclosure().open).toBe(true);
+    expect(addBarButton()).toBeUndefined();
+  });
+
+  it.each([
+    { reminder: { enabled: true, canEnable: true }, state: "เปิด", needsLine: false },
+    { reminder: { enabled: false, canEnable: true }, state: "ปิด", needsLine: false },
+    { reminder: { enabled: false, canEnable: false }, state: "ปิด", needsLine: true },
+  ])("reads the reminder ($state) as one read-only row linking to Settings", async ({ reminder, state, needsLine }) => {
+    await act(() => root.render(<PersonalMedicationWorkspace active={empty} stopped={empty} selected={null} reminder={reminder} />));
+    const section = host.querySelector('section[aria-labelledby="medication-reminder-status-heading"]');
+    const links = [...(section?.querySelectorAll("a") ?? [])];
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toBe("/app/settings");
+    expect(links[0].hasAttribute("aria-label")).toBe(false);
+    // The below-lg row content; its text alternative names the state and the destination.
+    const row = [...links[0].children].filter((child) => child.classList.contains("lg:hidden")).map((child) => child.textContent).join("");
+    expect(row).toBe(`แจ้งเตือนทาง LINE: ${state}${needsLine ? "ต้องเชื่อม LINE ก่อน" : ""} · ตั้งค่า`);
+    expect(section?.querySelector("button, input")).toBeNull();
+  });
+});
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));

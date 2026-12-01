@@ -409,3 +409,74 @@ describe("Caregiver invitation lost-response recovery", () => {
     },
   );
 });
+
+describe("M4b-2 caregiver invitation form (StickyActionBar)", () => {
+  it("keeps the submit button inside its form, last, and submits the same FormData", async () => {
+    vi.stubGlobal("location", { ...window.location, reload: vi.fn() });
+    act(() => root.render(createElement(FamilyManagementWorkspace, {
+      overview: emptyOverview,
+      sharingOptions: { hospitals: [{ relationshipId: "hospital-relationship-1", hospitalName: "โรงพยาบาลทดสอบ" }], resources: ["MEDICATION"] },
+    })));
+
+    const submit = buttonByText("สร้างลิงก์คำเชิญ");
+    const form = submit.closest("form");
+    expect(form).not.toBeNull();
+    expect(submit.type).toBe("submit");
+    expect(submit.closest(".app-sticky-action-bar")?.parentElement).toBe(form);
+    expect(form?.lastElementChild?.contains(submit)).toBe(true);
+
+    container.querySelector<HTMLInputElement>('input[name="nationalId"]')!.value = "1000000000009";
+    const label = container.querySelector<HTMLSelectElement>('select[name="relationshipLabel"]')!;
+    await act(async () => {
+      label.value = "CHILD";
+      label.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    container.querySelector<HTMLInputElement>('input[name="appointmentRelationshipIds"]')!.checked = true;
+    container.querySelector<HTMLInputElement>('input[name="resources"]')!.checked = true;
+    await act(async () => submit.click());
+
+    expect(mocks.createInvitation).toHaveBeenCalledOnce();
+    const formData = mocks.createInvitation.mock.calls[0][1];
+    expect([...formData.entries()]).toEqual([
+      ["nationalId", "1000000000009"],
+      ["relationshipLabel", "CHILD"],
+      ["appointmentRelationshipIds", "hospital-relationship-1"],
+      ["resources", "MEDICATION"],
+    ]);
+  });
+});
+
+describe("layout contract — M4b-2 family records (DESIGN.md StickyActionBar / SavedRecordCard, below lg only)", () => {
+  it("pins only the invitation submit, tightens record cards below lg and keeps 44px actions", () => {
+    const at = new Date("2026-10-01T00:00:00.000Z");
+    const overview: FamilyManagementOverview = {
+      ...emptyOverview,
+      patient: {
+        ...emptyOverview.patient!,
+        relationships: [{
+          participant: { givenName: "สมหญิง", familyName: "ใจดี", nameIsSelfAsserted: false },
+          relationshipId: "22222222-2222-4222-8222-222222222222",
+          status: "ACTIVE",
+          activatedAt: at,
+          revokedAt: null,
+          withdrawnAt: null,
+          relationshipLabel: "CHILD",
+          relationshipLabelOther: null,
+          relationshipLabelVersion: 1,
+        }],
+      },
+    };
+    act(() => root.render(createElement(FamilyManagementWorkspace, { overview })));
+
+    expect(container.querySelectorAll(".app-sticky-action-bar")).toHaveLength(1);
+    const card = container.querySelector('[aria-labelledby="patient-relationships-heading"] li > *');
+    expect(card?.className).toContain("p-3");
+    expect(card?.className).toContain("lg:p-5");
+    // Dates read as one wrapping muted line below lg; from lg they stay the two-column grid.
+    expect(card?.querySelector("dl")?.className).toContain("max-lg:flex-wrap");
+    expect(card?.querySelector("dl")?.className).toContain("sm:grid-cols-2");
+    for (const button of card?.querySelectorAll("button") ?? []) expect(button.className).toContain("min-h-11");
+    // No CSS `order` utility: visual order equals DOM order (WCAG 1.3.2 / 2.4.3).
+    expect([...container.querySelectorAll("[class]")].some((element) => [...element.classList].some((token) => /(^|:)order-/u.test(token)))).toBe(false);
+  });
+});

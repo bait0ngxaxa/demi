@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { SavedRecordActions, SavedRecordCard } from "../personal/saved-record-card";
@@ -115,6 +116,17 @@ function SharingScopeFields({ options, disabled }: { options: CaregiverSharingOp
   );
 }
 
+/*
+ * M4b-2, below lg only: family records are tighter cards. Name and status share one wrapping row, the dates read as
+ * one muted line that may wrap, and the actions (each 44px) wrap in one row. From lg every class below resolves to
+ * the earlier layout.
+ */
+const recordHeaderClassName = "flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between max-lg:flex-row max-lg:flex-wrap max-lg:items-start max-lg:justify-between max-lg:gap-x-3 max-lg:gap-y-1";
+const recordFactsClassName = "mt-4 grid min-w-0 gap-3 sm:grid-cols-2 max-lg:mt-2 max-lg:flex max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-0.5 max-lg:text-sm max-lg:text-text-muted";
+const recordFactClassName = "min-w-0 max-lg:flex max-lg:gap-1";
+const recordFactLabelClassName = "text-sm font-semibold text-text-muted max-lg:font-normal";
+const recordFactValueClassName = "mt-1 text-text max-lg:mt-0 max-lg:text-text-muted";
+
 function PaginationLink({ href }: { href: string }): React.JSX.Element {
   return (
     <Link
@@ -212,9 +224,12 @@ function CreateCaregiverInvitationForm({ sharingOptions }: { sharingOptions: Car
               "ระบบอาจสร้างคำเชิญแล้ว แต่ลิงก์เดิมแสดงซ้ำไม่ได้ โหลดรายการคำเชิญล่าสุดด้านล่าง หากพบคำเชิญที่รอตอบรับของคู่เดิม ให้ยกเลิกก่อนแล้วจึงสร้างใหม่",
           }}
         />
-        <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
-          {pending ? "กำลังสร้างคำเชิญ..." : "สร้างลิงก์คำเชิญ"}
-        </Button>
+        {/* Last descendant of the form, so below lg it stays pinned only while the form is on screen. */}
+        <StickyActionBar>
+          <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
+            {pending ? "กำลังสร้างคำเชิญ..." : "สร้างลิงก์คำเชิญ"}
+          </Button>
+        </StickyActionBar>
       </form>
       {state.status === "SUCCESS" ? (
         <InvitationLinkHandoff
@@ -518,7 +533,7 @@ function EditRelationshipLabel({
 
 function RelationshipLabelText({ relationship }: { relationship: FamilyRelationshipManagementItem }): React.JSX.Element | null {
   const label = formatCaregiverRelationshipLabel(relationship.relationshipLabel, relationship.relationshipLabelOther);
-  return label ? <p className="mb-2 text-sm text-text">ความสัมพันธ์: {label}</p> : null;
+  return label ? <p className="mb-2 text-sm text-text max-lg:mb-0 max-lg:mt-1">ความสัมพันธ์: {label}</p> : null;
 }
 
 function WithdrawCaregiverRelationship({
@@ -588,24 +603,24 @@ function PatientPerspective({
             <ul className="mt-3 space-y-3">
               {overview.invitations.map((invitation) => (
                 <li className="min-w-0" key={invitation.invitationId}>
-                  <SavedRecordCard>
-                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <SavedRecordCard density="compact">
+                    <div className={recordHeaderClassName}>
                       <h4 className="break-words font-semibold text-text">{formatFamilyParticipantName(invitation.participant, "ไม่ระบุชื่อผู้ดูแล")}</h4>
                       <StatusBadge variant={caregiverInvitationStatusVariant(invitation.status)}>
                         {caregiverInvitationStatusLabel(invitation.status)}
                       </StatusBadge>
                     </div>
-                    <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-                      <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">สร้างเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={invitation.issuedAt.toISOString()}>{formatFamilyManagementDate(invitation.issuedAt)}</time></dd>
+                    <dl className={recordFactsClassName}>
+                      <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>สร้างเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={invitation.issuedAt.toISOString()}>{formatFamilyManagementDate(invitation.issuedAt)}</time></dd>
                       </div>
-                      <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">หมดอายุ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={invitation.expiresAt.toISOString()}>{formatFamilyManagementDate(invitation.expiresAt)}</time></dd>
+                      <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>หมดอายุ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={invitation.expiresAt.toISOString()}>{formatFamilyManagementDate(invitation.expiresAt)}</time></dd>
                       </div>
                     </dl>
-                    <SavedRecordActions separated={invitation.status === "PENDING"}>
+                    <SavedRecordActions density="compact" separated={invitation.status === "PENDING"}>
                       <ShowPendingInvitationQr invitation={invitation} />
                       <RevokePendingInvitation invitation={invitation} />
                     </SavedRecordActions>
@@ -629,8 +644,8 @@ function PatientPerspective({
             <ul className="space-y-3">
               {overview.relationships.map((relationship) => (
                 <li className="min-w-0" key={relationship.relationshipId}>
-                  <SavedRecordCard>
-                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <SavedRecordCard density="compact">
+                    <div className={recordHeaderClassName}>
                       <h3 className="break-words font-semibold text-text">{formatFamilyParticipantName(relationship.participant, "ไม่ระบุชื่อผู้ดูแล")}</h3>
                       <StatusBadge variant={caregiverRelationshipStatusVariant(relationship.status)}>
                         {caregiverRelationshipStatusLabel(relationship.status)}
@@ -640,21 +655,21 @@ function PatientPerspective({
                       <p className="mt-2 text-sm text-text-muted">ชื่อที่ผู้ดูแลแจ้งเอง</p>
                     ) : null}
                     <RelationshipLabelText relationship={relationship} />
-                    <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-                      <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">เริ่มเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={relationship.activatedAt.toISOString()}>{formatFamilyManagementDate(relationship.activatedAt)}</time></dd>
+                    <dl className={recordFactsClassName}>
+                      <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>เริ่มเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={relationship.activatedAt.toISOString()}>{formatFamilyManagementDate(relationship.activatedAt)}</time></dd>
                       </div>
-                      {relationship.revokedAt ? <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">ยุติการเชื่อมต่อเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={relationship.revokedAt.toISOString()}>{formatFamilyManagementDate(relationship.revokedAt)}</time></dd>
+                      {relationship.revokedAt ? <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>ยุติการเชื่อมต่อเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={relationship.revokedAt.toISOString()}>{formatFamilyManagementDate(relationship.revokedAt)}</time></dd>
                       </div> : null}
-                      {relationship.withdrawnAt ? <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">ผู้ดูแลหยุดเชื่อมต่อเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={relationship.withdrawnAt.toISOString()}>{formatFamilyManagementDate(relationship.withdrawnAt)}</time></dd>
+                      {relationship.withdrawnAt ? <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>ผู้ดูแลหยุดเชื่อมต่อเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={relationship.withdrawnAt.toISOString()}>{formatFamilyManagementDate(relationship.withdrawnAt)}</time></dd>
                       </div> : null}
                     </dl>
-                    <SavedRecordActions separated={relationship.status === "ACTIVE"}>
+                    <SavedRecordActions density="compact" separated={relationship.status === "ACTIVE"}>
                       <EditRelationshipLabel relationship={relationship} />
                       <RevokeRelationship relationship={relationship} />
                     </SavedRecordActions>
@@ -689,21 +704,21 @@ function CaregiverPerspective({
             <ul className="mt-3 space-y-3">
               {overview.invitations.map((invitation) => (
                 <li className="min-w-0" key={invitation.invitationId}>
-                  <SavedRecordCard>
-                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <SavedRecordCard density="compact">
+                    <div className={recordHeaderClassName}>
                       <h4 className="break-words font-semibold text-text">{formatFamilyParticipantName(invitation.participant, "ไม่ระบุชื่อผู้ป่วย")}</h4>
                       <StatusBadge variant={caregiverInvitationStatusVariant(invitation.status)}>
                         {caregiverInvitationStatusLabel(invitation.status)}
                       </StatusBadge>
                     </div>
-                    <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-                      <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">สร้างเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={invitation.issuedAt.toISOString()}>{formatFamilyManagementDate(invitation.issuedAt)}</time></dd>
+                    <dl className={recordFactsClassName}>
+                      <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>สร้างเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={invitation.issuedAt.toISOString()}>{formatFamilyManagementDate(invitation.issuedAt)}</time></dd>
                       </div>
-                      <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">หมดอายุ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={invitation.expiresAt.toISOString()}>{formatFamilyManagementDate(invitation.expiresAt)}</time></dd>
+                      <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>หมดอายุ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={invitation.expiresAt.toISOString()}>{formatFamilyManagementDate(invitation.expiresAt)}</time></dd>
                       </div>
                     </dl>
                     {invitation.status === "PENDING" ? (
@@ -729,8 +744,8 @@ function CaregiverPerspective({
             <ul className="mt-3 space-y-3">
               {overview.relationships.map((relationship) => (
                 <li className="min-w-0" key={relationship.relationshipId}>
-                  <SavedRecordCard>
-                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <SavedRecordCard density="compact">
+                    <div className={recordHeaderClassName}>
                       <h4 className="break-words font-semibold text-text">{formatFamilyParticipantName(relationship.participant, "ไม่ระบุชื่อผู้ป่วย")}</h4>
                       <StatusBadge variant={caregiverRelationshipStatusVariant(relationship.status)}>
                         {caregiverRelationshipStatusLabel(relationship.status)}
@@ -740,21 +755,21 @@ function CaregiverPerspective({
                       <p className="mt-2 text-sm text-text-muted">ชื่อที่ผู้ป่วยแจ้งเอง</p>
                     ) : null}
                     <RelationshipLabelText relationship={relationship} />
-                    <dl className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-                      <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">เริ่มเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={relationship.activatedAt.toISOString()}>{formatFamilyManagementDate(relationship.activatedAt)}</time></dd>
+                    <dl className={recordFactsClassName}>
+                      <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>เริ่มเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={relationship.activatedAt.toISOString()}>{formatFamilyManagementDate(relationship.activatedAt)}</time></dd>
                       </div>
-                      {relationship.revokedAt ? <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">ยุติการเชื่อมต่อเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={relationship.revokedAt.toISOString()}>{formatFamilyManagementDate(relationship.revokedAt)}</time></dd>
+                      {relationship.revokedAt ? <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>ยุติการเชื่อมต่อเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={relationship.revokedAt.toISOString()}>{formatFamilyManagementDate(relationship.revokedAt)}</time></dd>
                       </div> : null}
-                      {relationship.withdrawnAt ? <div className="min-w-0">
-                        <dt className="text-sm font-semibold text-text-muted">ผู้ดูแลหยุดเชื่อมต่อเมื่อ</dt>
-                        <dd className="mt-1 text-text"><time dateTime={relationship.withdrawnAt.toISOString()}>{formatFamilyManagementDate(relationship.withdrawnAt)}</time></dd>
+                      {relationship.withdrawnAt ? <div className={recordFactClassName}>
+                        <dt className={recordFactLabelClassName}>ผู้ดูแลหยุดเชื่อมต่อเมื่อ</dt>
+                        <dd className={recordFactValueClassName}><time dateTime={relationship.withdrawnAt.toISOString()}>{formatFamilyManagementDate(relationship.withdrawnAt)}</time></dd>
                       </div> : null}
                     </dl>
-                    <SavedRecordActions separated={relationship.status === "ACTIVE"}>
+                    <SavedRecordActions density="compact" separated={relationship.status === "ACTIVE"}>
                       {relationship.status === "ACTIVE" ? <Link className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong px-4 text-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href={familyHealthSummaryHref(relationship.relationshipId)} prefetch={false}>
                         ดูสรุปสุขภาพที่ได้รับแชร์
                       </Link> : null}

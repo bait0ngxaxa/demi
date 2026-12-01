@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { ChevronGlyph } from "@/components/ui/glyphs";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useRetainedDraft } from "@/components/ui/use-retained-draft";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { SavedRecordActions, SavedRecordCard, SavedRecordEmpty } from "../saved-record-card";
 import type { PersonalMedicationDetailDto, PersonalMedicationDto, PersonalMedicationPage } from "@/modules/medications/domain/personal-medication-definitions";
 import type { PersonalMedicationActionState } from "@/modules/medications/transport/action-state";
@@ -148,25 +150,34 @@ function SelectedMedicationForms({ item, onFeedback }: { item: PersonalMedicatio
   </>;
 }
 
+/**
+ * Below lg the secondary button becomes a right-aligned text link whose ::after covers its card (the card is
+ * `max-lg:relative`), so the whole row is one target; from lg it is the plain secondary button.
+ */
+const detailRowLinkClass = "max-lg:min-h-11 max-lg:justify-end max-lg:gap-1 max-lg:border-0 max-lg:bg-transparent max-lg:px-0 max-lg:py-0 max-lg:font-semibold max-lg:text-brand-strong max-lg:hover:bg-transparent max-lg:after:absolute max-lg:after:inset-0 max-lg:after:rounded-panel";
+
 function MedicationList({ page, status, selectedId }: { page: PersonalMedicationPage; status: "ACTIVE" | "STOPPED"; selectedId?: string }): React.JSX.Element {
   const label = TRACKING_LABEL[status];
   const cursorParam = status === "ACTIVE" ? "activeCursor" : "stoppedCursor";
-  return <section aria-label={label} className="space-y-4">
-    <h2 className="text-xl font-semibold text-text">{label}</h2>
+  return <section aria-label={label} className="space-y-4 max-lg:space-y-3">
+    <h2 className="text-xl font-semibold text-text max-lg:text-lg">{label}</h2>
     {page.items.length === 0 ? <SavedRecordEmpty>{status === "ACTIVE" ? "ยังไม่มีรายการที่กำลังติดตาม" : "ยังไม่มีประวัติหยุดติดตาม"}</SavedRecordEmpty> :
-      <ul aria-label={`รายการยา${label}`} className="space-y-3">{page.items.map((item) => {
+      <ul aria-label={`รายการยา${label}`} className="space-y-3 max-lg:space-y-2">{page.items.map((item) => {
         const selected = item.id === selectedId;
         const recordedOn = new Date(status === "ACTIVE" ? item.createdAt : item.stoppedAt ?? item.updatedAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" });
-        // Stopped records are history: flat and muted, never styled like the ACTIVE list.
-        return <SavedRecordCard as="li" key={item.id} tone={status === "STOPPED" ? "history" : "current"} selected={selected}>
+        // Stopped records are history: flat and muted, never styled like the ACTIVE list. Below lg each card is a
+        // compact row whose "ดูรายละเอียด" link covers the whole card (no time chips: the list DTO has no schedules).
+        return <SavedRecordCard as="li" className="max-lg:relative" density="compact" key={item.id} tone={status === "STOPPED" ? "history" : "current"} selected={selected}>
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <h3 className="min-w-0 break-words text-base font-semibold text-text">{item.medicationName}</h3>
             <TrackingBadge status={status} />
           </div>
           <p className="mt-1 text-sm text-text-muted">{status === "ACTIVE" ? "เพิ่มรายการเมื่อ" : "หยุดติดตามเมื่อ"} {recordedOn}</p>
-          {item.instructionText ? <p className="mt-3 line-clamp-3 max-w-prose whitespace-pre-wrap break-words leading-relaxed text-text">{item.instructionText}</p> : null}
-          <SavedRecordActions>
-            <Link className={buttonClassName({ variant: "secondary" })} aria-current={selected ? "true" : undefined} aria-label={`ดูรายละเอียด ${item.medicationName}`} href={`?item=${item.id}#medication-detail`}>{selected ? "กำลังแสดงรายละเอียด" : "ดูรายละเอียด"}</Link>
+          {item.instructionText ? <p className="mt-3 line-clamp-3 max-w-prose whitespace-pre-wrap break-words leading-relaxed text-text max-lg:mt-2 max-lg:line-clamp-2">{item.instructionText}</p> : null}
+          <SavedRecordActions density="row">
+            <Link className={buttonClassName({ variant: "secondary", className: detailRowLinkClass })} aria-current={selected ? "true" : undefined} aria-label={`ดูรายละเอียด ${item.medicationName}`} href={`?item=${item.id}#medication-detail`}>
+              {selected ? "กำลังแสดงรายละเอียด" : "ดูรายละเอียด"}<ChevronGlyph className="size-4 shrink-0 lg:hidden" direction="right" />
+            </Link>
           </SavedRecordActions>
         </SavedRecordCard>;
       })}</ul>}
@@ -174,15 +185,23 @@ function MedicationList({ page, status, selectedId }: { page: PersonalMedication
   </section>;
 }
 
+const MEDICATION_CREATE_DISCLOSURE_ID = "medication-create";
+
 /**
  * Create entry behind an explicit disclosure. The form stays mounted while collapsed, so a draft,
  * a pending request or an unconfirmed result is never discarded by closing it.
  */
-function MedicationCreateDisclosure({ initiallyOpen }: { initiallyOpen: boolean }): React.JSX.Element {
+function MedicationCreateDisclosure({ initiallyOpen, onOpenChange }: {
+  initiallyOpen: boolean;
+  /** Reports the disclosure's final open state after every toggle, so the page can hide its sticky add bar. */
+  onOpenChange: (open: boolean) => void;
+}): React.JSX.Element {
   const details = useRef<HTMLDetailsElement>(null);
   // Covers the native submit event before React commits the pending render.
   const critical = useRef(false);
   const [locked, setLocked] = useState(false);
+  // The disclosure remounts when the selected item closes; report its actual state so the page's add bar matches.
+  useEffect(() => { onOpenChange(details.current?.open ?? initiallyOpen); }, [initiallyOpen, onOpenChange]);
   const onSubmit = useCallback(() => {
     critical.current = true;
     setLocked(true);
@@ -195,9 +214,10 @@ function MedicationCreateDisclosure({ initiallyOpen }: { initiallyOpen: boolean 
     if (details.current) details.current.open = true;
   }, []);
   return <section aria-labelledby="medication-create-heading">
-    <details ref={details} open={initiallyOpen} onToggle={(event) => {
+    <details ref={details} id={MEDICATION_CREATE_DISCLOSURE_ID} open={initiallyOpen} onToggle={(event) => {
       // Toggle is not cancellable; restore visibility after other native interactions too.
       if (critical.current && !event.currentTarget.open) event.currentTarget.open = true;
+      onOpenChange(event.currentTarget.open);
     }} className="group rounded-panel border border-border bg-surface">
       <summary aria-disabled={locked || undefined} onClick={(event) => { if (critical.current) event.preventDefault(); }} className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-panel px-5 py-3 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring sm:px-7 [&::-webkit-details-marker]:hidden">
         <span id="medication-create-heading" className="text-lg font-semibold text-brand-strong">เพิ่มรายการยา</span>
@@ -212,10 +232,32 @@ function MedicationCreateDisclosure({ initiallyOpen }: { initiallyOpen: boolean 
 
 /** Read-only readback of the LINE reminder preference; changes stay in Settings. */
 function MedicationReminderStatus({ reminder }: { reminder: OwnMedicationLineReminderPreference }): React.JSX.Element {
-  return <section aria-labelledby="medication-reminder-status-heading" className="space-y-2 rounded-panel border border-border bg-surface px-5 py-4">
-    <h2 id="medication-reminder-status-heading" className="text-base font-semibold text-text">แจ้งเตือนทาง LINE: {reminder.enabled ? "เปิด" : "ปิด"}{!reminder.enabled && !reminder.canEnable ? <span className="font-normal text-text-muted"> (ต้องเชื่อม LINE ก่อน)</span> : null}</h2>
-    <Link className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href="/app/settings">ตั้งค่าการแจ้งเตือนยา</Link>
+  const state = reminder.enabled ? "เปิด" : "ปิด";
+  const needsLine = !reminder.enabled && !reminder.canEnable;
+  // Below lg the section is one ListRow-like link to Settings (title left, state right); its name comes from its
+  // content: "แจ้งเตือนทาง LINE: เปิด · ตั้งค่า". From lg it is the heading plus the inline link, as before.
+  return <section aria-labelledby="medication-reminder-status-heading" className="space-y-2 rounded-panel border border-border bg-surface px-5 py-4 max-lg:space-y-0 max-lg:p-0">
+    <h2 id="medication-reminder-status-heading" className="text-base font-semibold text-text max-lg:hidden">แจ้งเตือนทาง LINE: {state}{needsLine ? <span className="font-normal text-text-muted"> (ต้องเชื่อม LINE ก่อน)</span> : null}</h2>
+    <Link className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring max-lg:flex max-lg:min-h-14 max-lg:w-full max-lg:gap-3 max-lg:rounded-panel max-lg:px-4 max-lg:py-3 max-lg:text-text max-lg:no-underline max-lg:hover:bg-surface-muted max-lg:focus-visible:ring-inset" href="/app/settings">
+      <span className="max-lg:hidden">ตั้งค่าการแจ้งเตือนยา</span>
+      <span className="min-w-0 flex-1 text-[15px] lg:hidden">แจ้งเตือนทาง LINE<span className="sr-only">: </span></span>
+      <span className="text-right text-sm lg:hidden">
+        <span className="block">{state}</span>
+        {needsLine ? <span className="block font-normal text-text-muted">ต้องเชื่อม LINE ก่อน</span> : null}
+        <span className="sr-only"> · ตั้งค่า</span>
+      </span>
+      <span aria-hidden="true" className="shrink-0 text-text-muted lg:hidden"><ChevronGlyph direction="right" /></span>
+    </Link>
   </section>;
+}
+
+/** Opens the create disclosure from the sticky bar: expand it, bring it into view and focus its summary. */
+function openCreateDisclosure(): void {
+  const details = document.getElementById(MEDICATION_CREATE_DISCLOSURE_ID);
+  if (!(details instanceof HTMLDetailsElement)) return;
+  details.open = true;
+  details.scrollIntoView({ block: "start" });
+  details.querySelector("summary")?.focus({ preventScroll: true });
 }
 
 export function PersonalMedicationWorkspace({ active, stopped, selected, safeError, reminder = null }: {
@@ -225,6 +267,7 @@ export function PersonalMedicationWorkspace({ active, stopped, selected, safeErr
   const [feedback, setFeedback] = useState<PersonalMedicationActionState>({ status: "IDLE" });
   // Captured once: a refreshed list after a confirmed create must not collapse the form showing its result.
   const [createInitiallyOpen] = useState(active.items.length === 0);
+  const [createOpen, setCreateOpen] = useState(createInitiallyOpen);
   return <div className="max-w-4xl space-y-6">
     <PageHeader breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "ยาของฉัน" }]} title="ยาของฉัน" />
     {reminder ? <MedicationReminderStatus reminder={reminder} /> : null}
@@ -248,9 +291,14 @@ export function PersonalMedicationWorkspace({ active, stopped, selected, safeErr
           </section>
           <p className="rounded-control bg-surface-muted px-4 py-3 text-sm text-text-muted">หากต้องการติดตามอีกครั้ง ให้เพิ่มรายการใหม่</p></>}
       <Link className={buttonClassName({ variant: "ghost" })} href="/app/personal/medications">กลับไปที่รายการ</Link>
-    </div></Panel></section> : <MedicationCreateDisclosure initiallyOpen={createInitiallyOpen} />}
+    </div></Panel></section> : <MedicationCreateDisclosure initiallyOpen={createInitiallyOpen} onOpenChange={setCreateOpen} />}
     <MedicationList page={active} status="ACTIVE" selectedId={selected?.id} />
     <MedicationList page={stopped} status="STOPPED" selectedId={selected?.id} />
     <Link className={buttonClassName({ variant: "ghost" })} href="/app/personal/medications">รายการล่าสุด</Link>
+    {/* Below lg only, while no item is selected and the disclosure is closed; last child of the page container so
+        it sticks across the whole page. */}
+    {!selected && !createOpen ? <StickyActionBar className="lg:hidden">
+      <Button onClick={openCreateDisclosure}>เพิ่มรายการยา</Button>
+    </StickyActionBar> : null}
   </div>;
 }
