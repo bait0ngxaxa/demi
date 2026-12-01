@@ -109,7 +109,7 @@ export function PatientAppointmentInteractionControls({
   // A request button left on its own takes the whole row.
   const singleRequest = (reschedule ? 1 : 0) + (showCancellation ? 1 : 0) === 1;
   const acknowledgedStatus = acknowledged ? (
-    // `flex` and `text-base`: from lg this sits inside the bar's summary wrapper and must render as the former row item.
+    // Below lg the bar's first full-width row (wraps if needed); from lg a plain row item, as before.
     <p className="flex min-h-11 items-center gap-2 text-base font-semibold text-success" role="status">
       <CheckGlyph />
       {appointment.acknowledgement
@@ -117,10 +117,11 @@ export function PatientAppointmentInteractionControls({
         : "รับทราบนัดหมายแล้ว"}
     </p>
   ) : null;
-  // Below lg: รับทราบ takes the first full-width row, the request buttons share the next one. From lg the
+  // Below lg: รับทราบ (or its status) takes the first full-width row, the request buttons share the next one. From lg the
   // wrappers are `contents` and the bar lays the controls out in one wrapping row, as before.
   const actions = (
     <div className="grid grid-cols-2 gap-3 lg:contents">
+      {acknowledgedStatus ? <div className="col-span-2 min-w-0 lg:contents">{acknowledgedStatus}</div> : null}
       {acknowledged ? null : (
         <form action={acknowledgeAction} className="col-span-2 lg:contents">
           <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
@@ -179,7 +180,7 @@ export function PatientAppointmentInteractionControls({
           // Nothing left to do: the status alone needs no sticky bar.
           <div className="mt-4">{acknowledgedStatus}</div>
         ) : (
-          <StickyActionBar className="mt-4 lg:flex lg:flex-row lg:flex-wrap lg:items-start lg:gap-3" summary={acknowledgedStatus}>
+          <StickyActionBar className="mt-4 lg:flex lg:flex-row lg:flex-wrap lg:items-start lg:gap-3">
             {actions}
           </StickyActionBar>
         )}

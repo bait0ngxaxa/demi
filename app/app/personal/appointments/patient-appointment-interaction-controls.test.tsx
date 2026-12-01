@@ -41,6 +41,7 @@ function renderControls({
   return new DOMParser().parseFromString(markup, "text/html");
 }
 
+const renderAcknowledged = () => renderControls({ acknowledgement: { source: "PATIENT_SELF", acknowledgedAt: new Date("2026-11-11T02:00:00.000Z") } });
 const barOf = (document: Document) => document.querySelector(".app-sticky-action-bar");
 const buttonTexts = (root: Element | null | undefined) => [...(root?.querySelectorAll("button") ?? [])].map((button) => button.textContent?.trim());
 
@@ -57,11 +58,20 @@ describe("Patient appointment actions in the StickyActionBar (MOB-M4A)", () => {
     expect(bar?.querySelector("[data-sticky-action-bar-summary]")).toBeNull();
   });
 
-  it("shows the acknowledged status as the bar summary with the request buttons as its actions", () => {
-    const bar = barOf(renderControls({ acknowledgement: { source: "PATIENT_SELF", acknowledgedAt: new Date("2026-11-11T02:00:00.000Z") } }));
+  it("shows the acknowledged status as the bar's first row, before the request buttons, without a summary", () => {
+    const bar = barOf(renderAcknowledged());
+    const actions = bar?.querySelector("[data-sticky-action-bar-actions]");
+    const rows = [...(actions?.firstElementChild?.children ?? [])];
+    const statusRow = rows.find((row) => row.querySelector("[role=status]") !== null);
+    const buttons = [...(actions?.querySelectorAll("button") ?? [])];
 
-    expect(bar?.querySelector("[data-sticky-action-bar-summary] [role=status]")?.textContent).toContain("รับทราบแล้ว · ");
-    expect(buttonTexts(bar?.querySelector("[data-sticky-action-bar-actions]"))).toEqual(["ขอเลื่อนนัด", "ขอยกเลิกนัด"]);
+    expect(bar?.querySelector("[data-sticky-action-bar-summary]")).toBeNull();
+    expect(rows[0]).toBe(statusRow);
+    expect(statusRow?.textContent).toContain("รับทราบแล้ว · ");
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(["ขอเลื่อนนัด", "ขอยกเลิกนัด"]);
+    for (const button of buttons) {
+      expect(statusRow?.compareDocumentPosition(button) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
     expect(bar?.querySelector("form")).toBeNull();
   });
 
@@ -104,6 +114,12 @@ describe("Patient appointment actions in the StickyActionBar (MOB-M4A)", () => {
       expect(section?.className.split(" ")).toContain("max-lg:contents");
       expect(barOf(document)?.className.split(" ")).toEqual(expect.arrayContaining(["lg:flex", "lg:flex-row", "lg:flex-wrap", "lg:items-start", "lg:gap-3"]));
       expect(document.querySelector("form")?.className.split(" ")).toEqual(expect.arrayContaining(["col-span-2", "lg:contents"]));
+    });
+
+    it("spans the acknowledged status across the bar below lg and adds no box from lg", () => {
+      const statusWrapper = barOf(renderAcknowledged())?.querySelector("[role=status]")?.parentElement;
+
+      expect(statusWrapper?.className.split(" ")).toEqual(expect.arrayContaining(["col-span-2", "lg:contents"]));
     });
   });
 });

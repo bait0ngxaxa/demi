@@ -95,7 +95,7 @@ export type PatientSelfNextAppointmentProjection = {
 export type PatientSelfHomeNextAppointment = {
   appointmentId: string;
   scheduledAt: Date;
-  /** The patient appointment detail still offers "รับทราบนัดหมาย" here; see patientAppointmentNeedsAcknowledgement. */
+  /** True when the home should ask the Patient to acknowledge: SCHEDULED, no acknowledgement for the current version, and no PENDING cancellation request (the detail page still shows the button in that last case). */
   needsAcknowledgement: boolean;
 };
 
