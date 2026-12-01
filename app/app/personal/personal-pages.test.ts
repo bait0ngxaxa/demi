@@ -21,8 +21,9 @@ import { PATIENT_ACCESS_UNAVAILABLE } from "@/modules/patient-self/transport/pat
 import { ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
 
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
-const homeServices = vi.hoisted(() => ({ nextAppointment: vi.fn(), content: vi.fn(), serviceProgress: vi.fn() }));
+const homeServices = vi.hoisted(() => ({ nextAppointment: vi.fn(), content: vi.fn(), serviceProgress: vi.fn(), medications: vi.fn() }));
 vi.mock("@/modules/patient-self/services/patient-service-progress-query-service", () => ({ getOwnServiceProgress: homeServices.serviceProgress }));
+vi.mock("@/modules/medications/services/personal-medication-query-service", () => ({ listOwnActiveMedicationSummaries: homeServices.medications }));
 vi.mock("@/modules/patient-self/services/patient-self-care-query-service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/patient-self/services/patient-self-care-query-service")>()),
   getOwnNextAppointmentForRelationship: homeServices.nextAppointment,
@@ -138,6 +139,7 @@ describe("Patient Personal pages", () => {
     vi.mocked(getPatientPersonalHomePageContext).mockResolvedValue(completeContext);
     homeServices.nextAppointment.mockResolvedValue(null);
     homeServices.serviceProgress.mockResolvedValue([]);
+    homeServices.medications.mockResolvedValue({ items: [], hasMore: false });
     vi.mocked(getPatientServiceProgressPageContext).mockResolvedValue([]);
     homeServices.content.mockResolvedValue({ category: null, items: [], nextCursor: null, emptyState: "EMPTY_B" });
     vi.mocked(getPatientSelfPageContext).mockResolvedValue(profileOnlyContext);
@@ -247,6 +249,98 @@ describe("Patient Personal pages", () => {
     expect(markup).toContain("00:30");
     expect(markup).toMatch(/<div aria-hidden="true"[^>]*><span[^>]*>ต\.ค\.<\/span><span[^>]*>21<\/span>/u);
     expect(markup).toContain(`href="/app/personal/appointments/44444444-4444-4444-8444-444444444444/${appointmentId}"`);
+  });
+
+  describe("สิ่งที่ต้องทำวันนี้ (MOB-M4A)", () => {
+    const first = "44444444-4444-4444-8444-444444444444";
+    const second = "55555555-5555-4555-8555-555555555555";
+    const progressFor = (relationshipId: string, roundNumber: number, programId: string | null = `program-${roundNumber}`) => ({
+      relationshipId,
+      programId,
+      stageLabel: `กำลังรับบริการครั้งที่ ${roundNumber}`,
+      currentRound: {
+        number: roundNumber,
+        title: `ครั้งที่ ${roundNumber}`,
+        selfRecordable: [{ planItemId: "plan", label: "รายการ", byPatient: false }],
+      },
+    });
+    const todayRows = (markup: string): string[] => {
+      const start = markup.indexOf('id="personal-home-today-heading"');
+      if (start < 0) return [];
+      const section = markup.slice(start, markup.indexOf("</section>", start));
+      return [...section.matchAll(/<li>(?:<a[^>]*href="([^"]*)")?/gu)].map((match) => match[1] ?? "");
+    };
+    function twoActiveHospitals(): void {
+      vi.mocked(getPatientPersonalHomePageContext).mockResolvedValue({
+        ...completeContext,
+        hospitalRelationships: [
+          completeContext.hospitalRelationships[0],
+          { ...completeContext.hospitalRelationships[1], hospitalStatus: HospitalStatus.ACTIVE },
+        ],
+      });
+    }
+
+    it("follows the selected Hospital's program instead of the first program of any Hospital", async () => {
+      twoActiveHospitals();
+      homeServices.serviceProgress.mockResolvedValue([progressFor(first, 2), progressFor(second, 5)]);
+
+      const selected = renderToStaticMarkup(await PersonalHomePage({ searchParams: Promise.resolve({ hospital: second }) }));
+      expect(selected).toContain("บันทึกรายการของครั้งที่ 5");
+      expect(selected).not.toContain("บันทึกรายการของครั้งที่ 2");
+      expect(todayRows(selected)).toEqual([`/app/personal/care?tab=rounds&amp;relationshipId=${second}`]);
+
+      const defaultHospital = renderToStaticMarkup(await PersonalHomePage());
+      expect(todayRows(defaultHospital)).toEqual([`/app/personal/care?tab=rounds&amp;relationshipId=${first}`]);
+    });
+
+    it("shows no service row when only another Hospital has a program", async () => {
+      twoActiveHospitals();
+      homeServices.serviceProgress.mockResolvedValue([progressFor(first, 2), progressFor(second, 1, null)]);
+
+      const markup = renderToStaticMarkup(await PersonalHomePage({ searchParams: Promise.resolve({ hospital: second }) }));
+      expect(markup).not.toContain("สิ่งที่ต้องทำวันนี้");
+    });
+
+    it("lists the acknowledgement, service and medication rows for the selected Hospital", async () => {
+      const appointmentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      homeServices.nextAppointment.mockResolvedValue({ appointmentId, scheduledAt: new Date("2099-12-03T02:30:00.000Z"), needsAcknowledgement: true });
+      homeServices.serviceProgress.mockResolvedValue([progressFor(first, 2)]);
+      homeServices.medications.mockResolvedValue({ items: [{ schedules: [{ localTime: "23:59" }] }], hasMore: false });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-01T01:00:00.000Z"));
+      try {
+        const markup = renderToStaticMarkup(await PersonalHomePage());
+        expect(markup).toContain("รับทราบนัดหมาย 3 ธ.ค.");
+        expect(markup).toContain("ยามื้อถัดไป 23:59");
+        expect(todayRows(markup)).toEqual([
+          `/app/personal/appointments/${first}/${appointmentId}`,
+          `/app/personal/care?tab=rounds&amp;relationshipId=${first}`,
+          "/app/personal/medications",
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([
+      ["medications", () => homeServices.medications.mockRejectedValue(new InfrastructureError("medications down")), "รับทราบนัดหมาย"],
+      ["next appointment", () => homeServices.nextAppointment.mockRejectedValue(new InfrastructureError("appointments down")), "บันทึกรายการของครั้งที่ 2"],
+      ["service progress", () => homeServices.serviceProgress.mockRejectedValue(new InfrastructureError("progress down")), "รับทราบนัดหมาย"],
+    ])("keeps the other rows and one muted line when %s fail", async (_label, arrange, kept) => {
+      homeServices.nextAppointment.mockResolvedValue({ appointmentId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", scheduledAt: new Date("2099-12-03T02:30:00.000Z"), needsAcknowledgement: true });
+      homeServices.serviceProgress.mockResolvedValue([progressFor(first, 2)]);
+      arrange();
+      const markup = renderToStaticMarkup(await PersonalHomePage());
+
+      expect(markup).toContain(kept);
+      expect(markup.match(/บางรายการยังโหลดไม่ได้/gu)).toHaveLength(1);
+      expect(markup).not.toContain("โหลดความคืบหน้าบริการไม่สำเร็จ");
+    });
+
+    it("does not swallow an authorization error from the medications", async () => {
+      homeServices.medications.mockRejectedValue(new ForbiddenError());
+      await expect(PersonalHomePage()).rejects.toBeInstanceOf(ForbiddenError);
+    });
   });
 
   describe("section-level failure and hero focus (UI-3.1)", () => {

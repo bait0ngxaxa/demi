@@ -77,7 +77,7 @@ describe("PH-1 patient health page", () => {
     vi.mocked(getOwnCurrentAssignedOsm).mockResolvedValue({ displayName: "สมศรี อสม.", contactPhone: "0812345678" });
     vi.mocked(listOwnActiveMedicationSummaries).mockResolvedValue({ items: [{ id: "med", medicationName: "ยาทดสอบ", instructionText: "ครั้งละ 1 เม็ด หลังอาหาร",
       status: "ACTIVE", stoppedAt: null, createdAt: date.toISOString(), updatedAt: date.toISOString(), schedules: [{ localTime: "08:00" }] }], hasMore: false });
-    vi.mocked(getOwnNextAppointmentForRelationship).mockResolvedValue({ appointmentId: "appt", scheduledAt: date });
+    vi.mocked(getOwnNextAppointmentForRelationship).mockResolvedValue({ appointmentId: "appt", scheduledAt: date, needsAcknowledgement: false });
     vi.mocked(getOwnLatestPatientGoalPlan).mockResolvedValue({ relationship: { relationshipId: id, hospitalName: "โรงพยาบาล ก", hospitalCode: "H", hospitalNumber: null, hospitalStatus: "ACTIVE", careEndedAt: null },
       goalPlanId: "plan", roundNumber: 1, createdAt: date, primaryGoalLabel: "เคลื่อนไหว", program: null, primaryGoalNote: null, weeklyNote: null,
       items: [{ activityLabel: "เดิน", targetDays: 3, targetValue: null, targetUnit: null }] });
@@ -153,7 +153,7 @@ describe("PH-1 patient health page", () => {
     const html = renderToStaticMarkup(<ErrorPage error={new Error("private data")} retry={() => undefined} />);
     expect(html).toContain("ลองอีกครั้ง"); expect(html).not.toContain("private data");
     vi.mocked(getOwnLatestStaffMeasurements).mockRejectedValue(new InfrastructureError());
-    vi.mocked(getOwnNextAppointmentForRelationship).mockResolvedValue({ appointmentId: "appt", scheduledAt: date });
+    vi.mocked(getOwnNextAppointmentForRelationship).mockResolvedValue({ appointmentId: "appt", scheduledAt: date, needsAcknowledgement: false });
     const partial = renderToStaticMarkup(await Page());
     expect(partial).toContain("โหลดข้อมูลส่วนนี้ไม่สำเร็จ");
     expect(partial).toContain("ข้อมูลไม่พร้อมแสดง");

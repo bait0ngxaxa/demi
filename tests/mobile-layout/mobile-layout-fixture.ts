@@ -13,6 +13,7 @@ import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/ide
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { acceptCurrentLegalTerms } from "@/modules/legal/services/legal-service";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
+import { createPersonalMedication } from "@/modules/medications/services/personal-medication-service";
 import { createPatientBaseline } from "@/modules/patient-baseline/services/patient-baseline-service";
 import { openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 
@@ -115,7 +116,7 @@ async function createStaffAccount(input: {
 
 /**
  * One ACTIVE Hospital, its OWNER, one OSM assigned to one ACTIVE Patient with a Baseline, a Program whose round 1 is
- * open, and one upcoming appointment. Every account has accepted the current legal terms, so no notice covers pages.
+ * open, one upcoming appointment and one personal medication. Every account has accepted the current legal terms, so no notice covers pages.
  */
 export async function seedMobileLayoutFixture(): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
@@ -186,6 +187,8 @@ export async function seedMobileLayoutFixture(): Promise<MobileLayoutFixture> {
     type: "FOLLOW_UP",
     assignedOsmUserId: osm.actor.userId,
   });
+  // A late last dose so the home's "ยามื้อถัดไป" row is present for almost every run time (MOB-M4A).
+  await createPersonalMedication(patientActor, { medicationName: "ยาลดความดัน", instructionText: "หลังอาหาร", times: ["08:00", "18:00", "23:59"] });
 
   const legal = await currentLegalAcceptance(prisma);
   for (const actor of [owner.actor, osm.actor, patientActor]) {

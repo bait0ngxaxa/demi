@@ -71,18 +71,28 @@ describe("patient current service", () => {
     expect(markup).not.toContain("<form");
   });
 
-  it("shows the real home CTA, changes to progress at zero available items and hides without an active program", () => {
+  it("links the home today row to own progress, as a recording task or as the current round, and hides it without an active program", () => {
     const patient = { person: { givenName: "ผู้ป่วย", familyName: null } };
     const service = ownService();
-    const markup = renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={service} />);
-    expect(markup).toContain("บริการครั้งปัจจุบัน");
-    expect(markup).toContain("บันทึกเลย");
-    expect(markup).toContain(`href="/app/personal/care?tab=rounds&amp;relationshipId=${service.relationshipId}"`);
-    const noItems = { ...service, currentRound: service.currentRound ? { ...service.currentRound, selfRecordable: [] } : null };
-    const zero = renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={noItems} />);
-    expect(zero).toContain("ดูความคืบหน้า");
-    expect(zero).not.toContain("บันทึกเลย");
-    expect(renderToStaticMarkup(<PatientPersonalHome patient={patient} />)).not.toContain("บริการครั้งปัจจุบัน");
-    expect(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={{ ...service, programId: null }} />)).not.toContain("บริการครั้งปัจจุบัน");
+    const round = service.currentRound;
+    if (!round) throw new Error("fixture needs a current round");
+    const rowOf = (markup: string) => {
+      const link = new DOMParser().parseFromString(markup, "text/html").querySelector("#personal-home-today-heading + ul a");
+      return link ? { href: link.getAttribute("href"), text: link.textContent } : null;
+    };
+    const href = `/app/personal/care?tab=rounds&relationshipId=${service.relationshipId}`;
+
+    expect(round.selfRecordable.length).toBeGreaterThan(0);
+    expect(rowOf(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={service} />))).toEqual({
+      href,
+      text: `บันทึกรายการของครั้งที่ ${round.number} เหลือ ${round.selfRecordable.length} รายการที่บันทึกเองได้`,
+    });
+    const noItems = { ...service, currentRound: { ...round, selfRecordable: [] } };
+    expect(rowOf(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={noItems} />))).toEqual({
+      href,
+      text: `บริการครั้งที่ ${round.number} · ${round.title} ${service.stageLabel}`,
+    });
+    expect(renderToStaticMarkup(<PatientPersonalHome patient={patient} />)).not.toContain("สิ่งที่ต้องทำวันนี้");
+    expect(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={{ ...service, programId: null }} />)).not.toContain("สิ่งที่ต้องทำวันนี้");
   });
 });

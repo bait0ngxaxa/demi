@@ -12,7 +12,7 @@ import {
   Prisma,
   HospitalStatus,
   type AppointmentLocationType,
-  type AppointmentStatus,
+  AppointmentStatus,
   type AppointmentType,
   type FollowupActivityProgressStatus,
   type PatientProgramStatus,
@@ -95,6 +95,8 @@ export type PatientSelfNextAppointmentProjection = {
 export type PatientSelfHomeNextAppointment = {
   appointmentId: string;
   scheduledAt: Date;
+  /** True when the home should ask the Patient to acknowledge: SCHEDULED, no acknowledgement for the current version, and no PENDING cancellation request (the detail page still shows the button in that last case). */
+  needsAcknowledgement: boolean;
 };
 
 export type PatientSelfNextAppointmentResult =
@@ -665,10 +667,33 @@ type AppointmentItemSource = Omit<AppointmentRecord, "createdByUser"> & {
   };
 };
 
-function toAppointmentItem(record: AppointmentItemSource): PatientSelfAppointmentItem {
-  const acknowledgement = record.acknowledgements.find(
+/** An acknowledgement counts only for the appointment version it was given for (its updatedAt). */
+export function findCurrentAppointmentAcknowledgement<T extends { sourceAppointmentUpdatedAt: Date }>(record: {
+  updatedAt: Date;
+  acknowledgements: readonly T[];
+}): T | null {
+  return record.acknowledgements.find(
     (item) => item.sourceAppointmentUpdatedAt.getTime() === record.updatedAt.getTime(),
-  );
+  ) ?? null;
+}
+
+/**
+ * A SCHEDULED appointment with no acknowledgement for its current version and no PENDING cancellation
+ * request. A pending reschedule request does not change this (the detail page keeps the button then).
+ */
+export function patientAppointmentNeedsAcknowledgement(record: {
+  status: AppointmentStatus;
+  updatedAt: Date;
+  acknowledgements: readonly { sourceAppointmentUpdatedAt: Date }[];
+  cancellationRequests: readonly { status: AppointmentCancellationRequestStatus }[];
+}): boolean {
+  return record.status === AppointmentStatus.SCHEDULED
+    && findCurrentAppointmentAcknowledgement(record) === null
+    && !record.cancellationRequests.some(({ status }) => status === AppointmentCancellationRequestStatus.PENDING);
+}
+
+function toAppointmentItem(record: AppointmentItemSource): PatientSelfAppointmentItem {
+  const acknowledgement = findCurrentAppointmentAcknowledgement(record);
 
   return {
     appointmentId: record.id,
@@ -1329,6 +1354,24 @@ export async function getOwnNextAppointment(
   }
 }
 
+/** Only what the home row needs: the latest acknowledgement's version and any PENDING cancellation request. */
+const patientSelfHomeNextAppointmentSelect = {
+  id: true,
+  scheduledAt: true,
+  status: true,
+  updatedAt: true,
+  acknowledgements: {
+    orderBy: [{ sourceAppointmentUpdatedAt: "desc" }, { id: "desc" }],
+    take: 1,
+    select: { sourceAppointmentUpdatedAt: true },
+  },
+  cancellationRequests: {
+    where: { status: AppointmentCancellationRequestStatus.PENDING },
+    take: 1,
+    select: { id: true, status: true },
+  },
+} satisfies Prisma.PatientAppointmentSelect;
+
 export async function getOwnNextAppointmentForRelationship(
   actor: ActorContext | null | undefined,
   relationshipId: unknown,
@@ -1361,11 +1404,15 @@ export async function getOwnNextAppointmentForRelationship(
       },
       orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
       take: 1,
-      select: { id: true, scheduledAt: true },
+      select: patientSelfHomeNextAppointmentSelect,
     });
 
     return appointment
-      ? { appointmentId: appointment.id, scheduledAt: appointment.scheduledAt }
+      ? {
+          appointmentId: appointment.id,
+          scheduledAt: appointment.scheduledAt,
+          needsAcknowledgement: patientAppointmentNeedsAcknowledgement(appointment),
+        }
       : null;
   } catch (error: unknown) {
     if (error instanceof ApplicationError) {
