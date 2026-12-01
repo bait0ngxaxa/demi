@@ -55,12 +55,15 @@ const slotOptionClassName =
 export const OPEN_SERVICE_REQUEST_OPTION_NOTE = "มีคำขอที่รอดำเนินการอยู่แล้ว";
 
 export function PatientServiceRequestForm({
+  hospitalName,
   relationshipId,
   services,
   openServiceCodes = [],
   assignedOsm,
   preferredDateBounds,
 }: {
+  /** Named in the pinned submit bar below lg, where a page with several Hospitals repeats this form. */
+  hospitalName: string;
   relationshipId: string;
   /** ADR-0029: the native DEMI services, in display order. */
   services: readonly PatientServiceCode[];
@@ -208,7 +211,7 @@ export function PatientServiceRequestForm({
       <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "review", label: "ตรวจสอบรายการคำขอล่าสุด" }} />
 
       {/* Last descendant of the form, so below lg the submit stays on screen while the form is (DESIGN.md). */}
-      <StickyActionBar>
+      <StickyActionBar summary={<span className="lg:hidden">{hospitalName}</span>}>
         <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
           {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอรับบริการ"}
         </Button>

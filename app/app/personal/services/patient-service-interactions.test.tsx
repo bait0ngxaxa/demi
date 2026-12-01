@@ -213,6 +213,7 @@ describe("Patient service request interactions", () => {
 
   it("keeps request creation on the page with the existing Bangkok date bounds and optional preferences", () => {
     const markup = renderToStaticMarkup(createElement(PatientServiceRequestForm, {
+      hospitalName: "โรงพยาบาล ก",
       relationshipId: pendingRequest.relationshipId,
       services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"],
       assignedOsm: { relationshipId: "osm-1", displayName: "สมชาย อสม." },
@@ -232,6 +233,7 @@ describe("Patient service request interactions", () => {
 
   it("offers the three native services by code and marks one that already has an open request (ADR-0029)", () => {
     const markup = renderToStaticMarkup(createElement(PatientServiceRequestForm, {
+      hospitalName: "โรงพยาบาล ก",
       relationshipId: pendingRequest.relationshipId,
       services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"],
       openServiceCodes: ["FOLLOW_UP"],
@@ -259,6 +261,7 @@ describe("Patient service request interactions", () => {
   it("submits exactly one service, slot and date, cannot choose a service that is already open, and keeps the submit inside the form", async () => {
     serverActions.create.mockResolvedValue({ status: "SUCCESS", message: "ส่งคำขอแล้ว" });
     mount(createElement(PatientServiceRequestForm, {
+      hospitalName: "โรงพยาบาล ก",
       relationshipId: pendingRequest.relationshipId,
       services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"],
       openServiceCodes: ["FOLLOW_UP"],
@@ -302,7 +305,7 @@ describe("Patient service request interactions", () => {
     expect(formData.getAll("relationshipId")).toEqual([pendingRequest.relationshipId]);
   });
 
-  it("puts the request form before the request history below lg without changing the DOM order", () => {
+  it("puts the request form before the request history in the DOM on every screen size", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(createElement(PatientServicesWorkspace, {
       relationships: [{
@@ -316,10 +319,40 @@ describe("Patient service request interactions", () => {
       }],
       preferredDateBounds: { min: "2026-11-03", max: "2027-01-02" },
     }));
-    const history = host.querySelector('[aria-labelledby="patient-service-0-history"]');
     const services = host.querySelector('[aria-labelledby="patient-service-0-services"]');
-    expect(history?.parentElement).toBe(services?.parentElement);
-    expect(history?.nextElementSibling).toBe(services);
+    const history = host.querySelector('[aria-labelledby="patient-service-0-history"]');
+    if (!services || !history) throw new Error("Missing request sections");
+    expect(services.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("names each Hospital in its own form's pinned submit bar when the page repeats the form", () => {
+    const hospital = (index: number): PatientServiceRelationshipView => ({
+      relationshipId: `hospital-${index}`,
+      hospitalName: `โรงพยาบาลที่ ${index}`,
+      hospitalActive: true,
+      careEnded: false,
+      services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"],
+      assignedOsm: null,
+      requests: [],
+    });
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(createElement(PatientServicesWorkspace, {
+      relationships: [hospital(1), hospital(2)],
+      preferredDateBounds: { min: "2026-11-03", max: "2027-01-02" },
+    }));
+    const forms = Array.from(host.querySelectorAll('form:has(input[name="preferredDate"])'));
+    expect(forms).toHaveLength(2);
+    expect(forms.map((form) => {
+      const bar = form.lastElementChild;
+      return {
+        barIsLastChild: bar?.classList.contains("app-sticky-action-bar") ?? false,
+        summary: bar?.querySelector("[data-sticky-action-bar-summary]")?.textContent,
+        submit: bar?.querySelector('button[type="submit"]')?.textContent,
+      };
+    })).toEqual([
+      { barIsLastChild: true, summary: "โรงพยาบาลที่ 1", submit: "ส่งคำขอรับบริการ" },
+      { barIsLastChild: true, summary: "โรงพยาบาลที่ 2", submit: "ส่งคำขอรับบริการ" },
+    ]);
   });
 
   it.each(["PENDING", "APPROVED"] as const)("requires explicit confirmation before withdrawing a %s request", async (status) => {
@@ -425,6 +458,7 @@ describe("Patient service request interactions", () => {
   it("uses review recovery for an uncertain service-request creation without resending", async () => {
     serverActions.create.mockRejectedValue(new TypeError("Failed to fetch"));
     mount(createElement(PatientServiceRequestForm, {
+      hospitalName: "โรงพยาบาล ก",
       relationshipId: pendingRequest.relationshipId,
       services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"],
       assignedOsm: null,
@@ -447,7 +481,7 @@ describe("Patient service request interactions", () => {
 });
 
 describe("layout contract — M4b-1 service request page (DESIGN.md StickyActionBar)", () => {
-  it("orders the request form before the history only below lg", () => {
+  it("orders sections by DOM only and shows the bar's Hospital name below lg only", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(createElement(PatientServicesWorkspace, {
       relationships: [{
@@ -461,8 +495,7 @@ describe("layout contract — M4b-1 service request page (DESIGN.md StickyAction
       }],
       preferredDateBounds: { min: "2026-11-03", max: "2027-01-02" },
     }));
-    const services = host.querySelector('[aria-labelledby="patient-service-0-services"]');
-    expect(services?.classList.contains("max-lg:order-first")).toBe(true);
-    expect(services?.parentElement?.classList.contains("flex")).toBe(true);
+    expect(host.querySelector('[class*="order-first"]')).toBeNull();
+    expect(host.querySelector("[data-sticky-action-bar-summary] > span")?.classList.contains("lg:hidden")).toBe(true);
   });
 });

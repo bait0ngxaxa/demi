@@ -108,7 +108,6 @@ describe("M4b-1 mobile services hub", () => {
       const label = summary.querySelector("span")?.textContent;
       expect(summary.textContent).toBe(`บันทึก${label}`);
       expect(label).toMatch(/^ · \S/u);
-      expect(summary.className).toContain("min-h-11");
       // The form still opens inline under the row.
       expect(summary.parentElement?.tagName).toBe("DETAILS");
       expect(summary.closest("li")).not.toBeNull();
@@ -141,5 +140,8 @@ describe("layout contract — M4b-1 services hub (patient view only)", () => {
     expect(rounds?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
     expect(root.querySelector("[data-service-done-disclosure]")?.classList.contains("lg:hidden")).toBe(true);
     expect(root.querySelector("[data-service-done-disclosure]")?.previousElementSibling?.classList.contains("max-lg:hidden")).toBe(true);
+    for (const summary of root.querySelectorAll("li details > summary")) {
+      expect(summary.className).toContain("min-h-11");
+    }
   });
 });

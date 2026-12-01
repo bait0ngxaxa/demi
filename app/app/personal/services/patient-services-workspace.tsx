@@ -49,48 +49,46 @@ export function PatientServicesWorkspace({
                 </StatusBadge>
               </div>
 
-              {/* Below lg "ขอเพิ่มบริการ" comes first (CSS order only; DOM and focus order stay history → form). */}
-              <div className="flex flex-col">
-                <section aria-labelledby={`${sectionId}-history`} className="mt-6 border-t border-border pt-5">
-                  <h3 className="text-base font-semibold text-text" id={`${sectionId}-history`}>
-                    คำขอของคุณ
-                  </h3>
-                  {relationship.requests.length > 0 ? (
-                    <ul className="mt-4 space-y-3">
-                      {[...relationship.requests].sort((left, right) => Number(right.status === "PENDING" || right.status === "APPROVED") - Number(left.status === "PENDING" || left.status === "APPROVED")).map((request) => (
-                        <PatientServiceRequestHistoryItem hospitalName={relationship.hospitalName} key={request.requestId} request={request} />
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-2 text-sm leading-6 text-text-muted">ยังไม่มีคำขอบริการสำหรับโรงพยาบาลนี้</p>
-                  )}
-                </section>
+              <section aria-labelledby={`${sectionId}-services`} className="mt-6 border-t border-border pt-5">
+                <h3 className="text-base font-semibold text-text" id={`${sectionId}-services`}>
+                  ขอเพิ่มบริการ
+                </h3>
+                {relationship.hospitalActive && !relationship.careEnded ? (
+                  <>
+                    <PatientServiceRequestForm
+                      hospitalName={relationship.hospitalName}
+                      relationshipId={relationship.relationshipId}
+                      services={relationship.services}
+                      openServiceCodes={relationship.requests
+                        .filter(({ status }) => status === "PENDING" || status === "APPROVED")
+                        .map(({ serviceCode }) => serviceCode)}
+                      assignedOsm={relationship.assignedOsm}
+                      preferredDateBounds={preferredDateBounds}
+                    />
+                  </>
+                ) : (
+                  <Alert className="mt-4" variant={relationship.careEnded ? "neutral" : "warning"}>
+                    {relationship.careEnded
+                      ? "โรงพยาบาลนี้สิ้นสุดการดูแลแล้ว"
+                      : "ขณะนี้ยังส่งคำขอเพิ่มบริการที่โรงพยาบาลนี้ไม่ได้"}
+                  </Alert>
+                )}
+              </section>
 
-                <section aria-labelledby={`${sectionId}-services`} className="mt-6 border-t border-border pt-5 max-lg:order-first">
-                  <h3 className="text-base font-semibold text-text" id={`${sectionId}-services`}>
-                    ขอเพิ่มบริการ
-                  </h3>
-                  {relationship.hospitalActive && !relationship.careEnded ? (
-                    <>
-                      <PatientServiceRequestForm
-                        relationshipId={relationship.relationshipId}
-                        services={relationship.services}
-                        openServiceCodes={relationship.requests
-                          .filter(({ status }) => status === "PENDING" || status === "APPROVED")
-                          .map(({ serviceCode }) => serviceCode)}
-                        assignedOsm={relationship.assignedOsm}
-                        preferredDateBounds={preferredDateBounds}
-                      />
-                    </>
-                  ) : (
-                    <Alert className="mt-4" variant={relationship.careEnded ? "neutral" : "warning"}>
-                      {relationship.careEnded
-                        ? "โรงพยาบาลนี้สิ้นสุดการดูแลแล้ว"
-                        : "ขณะนี้ยังส่งคำขอเพิ่มบริการที่โรงพยาบาลนี้ไม่ได้"}
-                    </Alert>
-                  )}
-                </section>
-              </div>
+              <section aria-labelledby={`${sectionId}-history`} className="mt-6 border-t border-border pt-5">
+                <h3 className="text-base font-semibold text-text" id={`${sectionId}-history`}>
+                  คำขอของคุณ
+                </h3>
+                {relationship.requests.length > 0 ? (
+                  <ul className="mt-4 space-y-3">
+                    {[...relationship.requests].sort((left, right) => Number(right.status === "PENDING" || right.status === "APPROVED") - Number(left.status === "PENDING" || left.status === "APPROVED")).map((request) => (
+                      <PatientServiceRequestHistoryItem hospitalName={relationship.hospitalName} key={request.requestId} request={request} />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm leading-6 text-text-muted">ยังไม่มีคำขอบริการสำหรับโรงพยาบาลนี้</p>
+                )}
+              </section>
             </Panel>
             );
           })}

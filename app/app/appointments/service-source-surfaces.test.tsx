@@ -100,7 +100,7 @@ describe("SR-C appointment surfaces", () => {
     }
   });
 
-  it("puts open requests before history and the form; shows Thai statuses, rejection reason and STARTED appointment link", () => {
+  it("puts the form before the requests and open requests before history (M4b-1 F2); shows Thai statuses, rejection reason and STARTED appointment link", () => {
     const request = (status: PatientServiceRequestStatusView["status"]): PatientServiceRequestStatusView => ({
       requestId: status, relationshipId: "relationship", appointmentId: status === "STARTED" ? "booked" : null,
       serviceCode: "SCREENING", status, preferredOsmName: null, preferredDate: "2026-11-02", preferredSlot: "MORNING",
@@ -113,7 +113,9 @@ describe("SR-C appointment surfaces", () => {
     }]} />);
     for (const text of ["รอโรงพยาบาลยืนยัน", "ยืนยันนัดแล้ว", "ไม่อนุมัติ", "ไม่มีเจ้าหน้าที่ว่าง", "ถอนคำขอแล้ว"]) expect(markup).toContain(text);
     expect(markup.indexOf("รอโรงพยาบาลยืนยัน")).toBeLessThan(markup.indexOf("ไม่มีเจ้าหน้าที่ว่าง"));
-    expect(markup.indexOf("รอโรงพยาบาลยืนยัน")).toBeLessThan(markup.indexOf('<form'));
+    // M4b-1 F2 (owner, option A): "ขอเพิ่มบริการ" precedes "คำขอของคุณ" in the DOM on every screen size.
+    expect(markup.indexOf('name="serviceCode"')).toBeGreaterThan(-1);
+    expect(markup.indexOf('name="serviceCode"')).toBeLessThan(markup.indexOf("รอโรงพยาบาลยืนยัน"));
     expect(markup).toContain('href="/app/personal/appointments/relationship/booked"');
   });
 });

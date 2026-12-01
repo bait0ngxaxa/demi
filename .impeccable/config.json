@@ -5,5 +5,20 @@
       "maxFindings": 5,
       "maxChars": 8000
     }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "app/app/personal/appointments/personal-appointment-hub.tsx"
+        ],
+        "createdAt": "2026-12-01T05:13:53.112Z",
+        "reason": "model triage: L85 hub tab link uses border-b-2 only from lg and max-lg:rounded-control with max-lg:border-b-0 below lg; the border and radius never apply at the same breakpoint"
+      }
+    ]
   }
 }
