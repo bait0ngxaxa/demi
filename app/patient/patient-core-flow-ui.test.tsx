@@ -77,9 +77,19 @@ describe("Patient service request presentation", () => {
     expect(markup).not.toContain("การส่งคำขอยังไม่ใช่การลงทะเบียนในโปรแกรม");
     // ADR-0029: all three native services are offered; the one with an open request is marked and disabled.
     expect(markup).toContain('name="serviceCode"');
-    expect(markup).toContain('<option disabled="" value="SCREENING">คัดกรอง (มีคำขอที่รอดำเนินการอยู่แล้ว)</option>');
-    expect(markup).toContain('<option value="FOLLOW_UP">ติดตาม</option>');
-    expect(markup).toContain('<option value="EMPOWERMENT">เสริมพลังใจ</option>');
+    const serviceOptions = [...markup.matchAll(/<input[^>]*name="serviceCode"[^>]*>/gu)].map(([input]) => ({
+      value: /value="([A-Z_]+)"/u.exec(input)?.[1],
+      disabled: input.includes('disabled=""'),
+      radio: input.includes('type="radio"'),
+    }));
+    expect(serviceOptions).toEqual([
+      { value: "SCREENING", disabled: true, radio: true },
+      { value: "FOLLOW_UP", disabled: false, radio: true },
+      { value: "EMPOWERMENT", disabled: false, radio: true },
+    ]);
+    expect(markup).toMatch(/value="SCREENING"\/><span[^>]*><span[^>]*>คัดกรอง<\/span><span[^>]*>มีคำขอที่รอดำเนินการอยู่แล้ว<\/span>/u);
+    expect(markup).toMatch(/value="FOLLOW_UP"\/><span[^>]*><span[^>]*>ติดตาม<\/span><\/span>/u);
+    expect(markup).toMatch(/value="EMPOWERMENT"\/><span[^>]*><span[^>]*>เสริมพลังใจ<\/span><\/span>/u);
     expect(markup).not.toContain("ยังไม่ได้เปิดบริการ");
     expect(markup).not.toContain("อสม.ที่ได้รับมอบหมาย");
     expect(markup).not.toContain(osmUserId);

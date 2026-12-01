@@ -96,3 +96,52 @@ describe("patient current service", () => {
     expect(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={{ ...service, programId: null }} />)).not.toContain("สิ่งที่ต้องทำวันนี้");
   });
 });
+
+describe("M4b-1 mobile services hub", () => {
+  it("offers each self-recordable item through a compact บันทึก summary named with its label", () => {
+    const service = ownService();
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
+    const summaries = Array.from(root.querySelectorAll("summary")).filter((summary) => summary.closest("[data-service-done-disclosure]") === null);
+    expect(summaries.length).toBeGreaterThan(0);
+    for (const summary of summaries) {
+      const label = summary.querySelector("span")?.textContent;
+      expect(summary.textContent).toBe(`บันทึก${label}`);
+      expect(label).toMatch(/^ · \S/u);
+      // The form still opens inline under the row.
+      expect(summary.parentElement?.tagName).toBe("DETAILS");
+      expect(summary.closest("li")).not.toBeNull();
+    }
+  });
+
+  it("collapses a non-empty ทำแล้ว list behind its count and keeps the empty text otherwise", () => {
+    const service = ownService();
+    const round = service.currentRound;
+    if (!round) throw new Error("fixture needs a current round");
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
+    const done = root.querySelector("[data-service-done-disclosure]");
+    expect(round.done.length).toBeGreaterThan(0);
+    expect(done?.hasAttribute("open")).toBe(false);
+    expect(done?.querySelector("summary")?.textContent).toBe(`ทำแล้ว ${round.done.length} รายการ`);
+
+    const empty = renderToStaticMarkup(<PatientServiceProgress service={{ ...service, currentRound: { ...round, done: [] } }} />);
+    expect(empty).not.toContain("data-service-done-disclosure");
+    expect(empty).toContain("ยังไม่มีรายการที่ทำแล้วในครั้งนี้");
+  });
+});
+
+describe("layout contract — M4b-1 services hub (patient view only)", () => {
+  it("keeps round chips as links on one scrollable row and the done disclosure below lg only", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={ownService()} />);
+    const rounds = root.querySelector('ol[aria-label="ความคืบหน้ารายครั้ง"]');
+    expect(rounds?.classList.contains("max-lg:flex-nowrap")).toBe(true);
+    expect(rounds?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
+    expect(root.querySelector("[data-service-done-disclosure]")?.classList.contains("lg:hidden")).toBe(true);
+    expect(root.querySelector("[data-service-done-disclosure]")?.previousElementSibling?.classList.contains("max-lg:hidden")).toBe(true);
+    for (const summary of root.querySelectorAll("li details > summary")) {
+      expect(summary.className).toContain("min-h-11");
+    }
+  });
+});

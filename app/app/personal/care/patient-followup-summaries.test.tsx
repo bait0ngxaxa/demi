@@ -112,3 +112,19 @@ describe("patient copy guard", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("M4b-1 follow-up achievement bar", () => {
+  it("draws the printed success rate as a decorative bar, clamped to 0–100", () => {
+    if (!above || !below) throw new Error("fixture needs achievements");
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<PatientFollowupSummaries followups={[
+      summary({ followupId: "a", achievement: above }),
+      summary({ followupId: "b", achievement: { ...below, ratePercent: 140 } }),
+      summary({ followupId: "c" }),
+    ]} plan={null} relationshipId={relationshipId} />);
+    const bars = Array.from(root.querySelectorAll<HTMLElement>("[data-followup-achievement-bar]"));
+    expect(bars.map((bar) => bar.getAttribute("aria-hidden"))).toEqual(["true", "true"]);
+    expect(bars.map((bar) => bar.querySelector<HTMLElement>("div")?.style.width)).toEqual([`${above.ratePercent}%`, "100%"]);
+    expect(root.textContent).toContain(`อัตราความสำเร็จ ${above.ratePercent}%`);
+  });
+});

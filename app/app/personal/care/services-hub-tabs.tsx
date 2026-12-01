@@ -29,7 +29,7 @@ export function ServicesHubTabs({ initialTab, rounds, followups }: {
   }
 
   return <div className="mt-6">
-    <LocalNavigation ariaLabel="มุมมองบริการ" items={TABS} onChange={changeTab} value={tab} />
+    <LocalNavigation ariaLabel="มุมมองบริการ" fillBelowLg items={TABS} onChange={changeTab} value={tab} />
     <div className="mt-5" data-services-tab="rounds" hidden={tab !== "rounds"}>{rounds}</div>
     <div className="mt-5" data-services-tab="followups" hidden={tab !== "followups"}>{followups}</div>
   </div>;

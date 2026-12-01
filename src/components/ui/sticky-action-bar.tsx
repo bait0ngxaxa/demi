@@ -14,7 +14,8 @@ export type StickyActionBarProps = {
 /**
  * DESIGN.md StickyActionBar: keeps a long form's or selection's primary action on screen below `lg`, floating
  * 0.5rem above the bottom tabs (stack screens) or the bottom safe area (flow screens), as
- * `--app-mobile-bottom-navigation-content-inset` resolves per ADR-0036. One per page.
+ * `--app-mobile-bottom-navigation-content-inset` resolves per ADR-0036. One pinned at a time: one per
+ * page, or one per form when a page repeats a form (each bar is contained by its own <form>).
  *
  * Sticky positioning is contained by the nearest block ancestor: render the bar as the last descendant of the
  * element whose whole height it should stick across (for a form, the `<form>`). Wrappers between that element

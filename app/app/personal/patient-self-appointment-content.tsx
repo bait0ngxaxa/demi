@@ -80,6 +80,7 @@ export function PatientSelfAppointmentRow({
       chip={patientAppointmentRowChip(appointment)}
       hospitalName={hospitalName}
       href={href}
+      leadingDate
       place={appointmentLocationLabel(appointment.locationType as AppointmentLocationValue | null)}
       scheduledAt={appointment.scheduledAt}
       service={appointmentServiceText(appointment.type as AppointmentTypeValue, appointment.serviceCode)}
