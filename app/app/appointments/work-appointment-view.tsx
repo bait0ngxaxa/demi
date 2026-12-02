@@ -6,8 +6,11 @@ import { appointerLabel, appointmentAssigneePresentation, staffProfessionLabel }
 import { ActionRequiredDot, type PendingAction } from "@/components/ui/action-required-dot";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { CollapsibleBelowLg } from "@/components/ui/collapsible-below-lg";
+import { ChevronGlyph } from "@/components/ui/glyphs";
+import { HorizontalTabNav } from "@/components/ui/horizontal-tab-nav";
 import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import {
@@ -20,7 +23,7 @@ import type {
   WorkAppointmentPage,
   WorkAppointmentListItem,
 } from "@/modules/appointments/services/work-appointment-query-service";
-import type { WorkAppointmentTab } from "@/modules/appointments/schemas/work-appointment-schemas";
+import type { WorkAppointmentFilters, WorkAppointmentTab } from "@/modules/appointments/schemas/work-appointment-schemas";
 import {
   APPOINTMENT_REQUEST_KIND_EMPTY_COPY,
   APPOINTMENT_REQUEST_KIND_LABELS,
@@ -66,6 +69,28 @@ function buildHref(
   return `/app/appointments?${params.toString()}`;
 }
 
+/** The filters a person sets in the filter form; the Hospital and the tab say where they are, not what is filtered. */
+const COUNTED_FILTERS = [
+  "status",
+  "type",
+  "locationType",
+  "responsibleUserId",
+  "awaitingOsmAcceptance",
+  "unassignedOsm",
+  "unassigned",
+  "requestType",
+  "dateFrom",
+  "dateTo",
+] as const satisfies readonly (keyof WorkAppointmentFilters)[];
+
+/** How many filters differ from their empty default, shown on the collapsed filter toggle below lg. */
+export function activeWorkAppointmentFilterCount(filters: WorkAppointmentFilters): number {
+  return COUNTED_FILTERS.filter((key) => {
+    const value: unknown = filters[key];
+    return value !== undefined && value !== null && value !== "";
+  }).length;
+}
+
 function rowPendingAction(item: WorkAppointmentListItem, page: WorkAppointmentPage): PendingAction | undefined {
   const requestLabel = page.canResolveRequests ? pendingAppointmentRequestLabel(item.pendingRequestBadges) : null;
   if (requestLabel) return { count: 1, label: requestLabel };
@@ -78,17 +103,18 @@ function AppointmentRow({ item, page }: { item: WorkAppointmentListItem; page: W
   return (
     <li>
       <Link
-        className="group block min-h-11 px-5 py-5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-7"
+        className="group block min-h-11 px-4 py-4 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring lg:px-7 lg:py-5"
         href={`/app/patients/${encodeURIComponent(item.relationshipId)}/appointments/${encodeURIComponent(item.appointmentId)}`}
         prefetch={false}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
-            <p className="text-base font-semibold text-text group-hover:text-brand-strong">
-              {item.patientDisplayName}
+            <p className="text-base font-semibold text-text group-hover:text-brand-strong max-lg:flex max-lg:items-start max-lg:justify-between max-lg:gap-3">
+              <span className="min-w-0 break-words">{item.patientDisplayName}</span>
+              <ChevronGlyph className="mt-0.5 size-5 shrink-0 text-text-muted lg:hidden" direction="right" />
             </p>
             <p className="mt-1 text-sm leading-6 text-text-muted">{item.hospitalName}</p>
-            <p className="mt-2 text-sm font-semibold text-text">{formatDate(item.scheduledAt)}</p>
+            <p className="mt-2 text-sm font-semibold text-text max-lg:text-brand-deep">{formatDate(item.scheduledAt)}</p>
             <p className="mt-1 text-sm leading-6 text-text-muted">
               <AppointmentServiceSource type={item.type} serviceCode={item.serviceCode} source={item.source} /> · {item.locationType ? APPOINTMENT_LOCATION_LABELS[item.locationType] : "ไม่ระบุสถานที่"}
               {item.durationMinutes ? ` · ${item.durationMinutes} นาที` : ""}
@@ -115,7 +141,7 @@ function AppointmentRow({ item, page }: { item: WorkAppointmentListItem; page: W
             {item.osmAcceptanceStatus === "ACCEPTED" ? <StatusBadge variant="success">อสม. ตอบรับแล้ว</StatusBadge> : null}
           </div>
         </div>
-        <p className="mt-4 border-t border-border pt-3 text-sm font-semibold text-brand-strong">
+        <p className="mt-4 border-t border-border pt-3 text-sm font-semibold text-brand-strong max-lg:hidden">
           เปิดรายละเอียดนัดหมาย
         </p>
       </Link>
@@ -139,7 +165,7 @@ export type WorkAppointmentPendingScope = {
 function PendingScopeSummary({ page, scope }: { page: WorkAppointmentPage; scope: WorkAppointmentPendingScope }): React.JSX.Element | null {
   if (scope.tab !== page.tab || !scope.hospitals.some(({ hospitalId }) => hospitalId !== page.hospital.hospitalId)) return null;
   return (
-    <section aria-labelledby="pending-scope-heading" className="rounded-panel border border-border bg-surface px-5 py-4 sm:px-7">
+    <section aria-labelledby="pending-scope-heading" className="rounded-panel border border-border bg-surface px-4 py-3 lg:px-7 lg:py-4">
       <h2 className="text-sm font-semibold text-text" id="pending-scope-heading">
         {scope.label} รวม {scope.totalCount} รายการ จาก {scope.hospitals.length} โรงพยาบาล
       </h2>
@@ -214,114 +240,122 @@ export function WorkAppointmentView({
 
       {queryError ? <Alert role="alert" variant="warning">{queryError}</Alert> : null}
 
-      <Panel>
-        <Form action="/app/appointments" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <input name="tab" type="hidden" value={page.tab} />
-          <label className="block space-y-2 text-sm font-semibold text-text">
-            โรงพยาบาล
-            <Select defaultValue={page.hospital.hospitalId} name="hospitalId">
-              {page.hospitals.map((hospital) => (
-                <option key={hospital.hospitalId} value={hospital.hospitalId}>{hospital.hospitalName}</option>
-              ))}
-            </Select>
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-text">
-            วันที่นัดตั้งแต่
-            <input className="min-h-12 w-full rounded-control border border-border bg-surface px-4 text-base text-text focus:border-action-primary focus:ring-4 focus:ring-focus-ring" defaultValue={page.filters.dateFrom ?? ""} name="dateFrom" type="date" />
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-text">
-            ถึงวันที่
-            <input className="min-h-12 w-full rounded-control border border-border bg-surface px-4 text-base text-text focus:border-action-primary focus:ring-4 focus:ring-focus-ring" defaultValue={page.filters.dateTo ?? ""} name="dateTo" type="date" />
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-text">
-            สถานะ
-            <Select defaultValue={page.filters.status ?? ""} name="status">
-              <option value="">ทุกสถานะ</option>
-              {Object.entries(APPOINTMENT_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </Select>
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-text">
-            ประเภทนัด
-            <Select defaultValue={page.filters.type ?? ""} name="type">
-              <option value="">ทุกประเภท</option>
-              {Object.entries(APPOINTMENT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </Select>
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-text">
-            สถานที่
-            <Select defaultValue={page.filters.locationType ?? ""} name="locationType">
-              <option value="">ทุกสถานที่</option>
-              {Object.entries(APPOINTMENT_LOCATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </Select>
-          </label>
-          {page.responsibleFilter.mode === "VISIBLE" ? (
+      <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
+        <CollapsibleBelowLg
+          activeCount={activeWorkAppointmentFilterCount(page.filters)}
+          // A filter error must never be folded away.
+          defaultOpen={queryError !== null}
+          id="work-appointment-filters"
+          regionClassName="max-lg:mt-4"
+        >
+          <Form action="/app/appointments" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <input name="tab" type="hidden" value={page.tab} />
             <label className="block space-y-2 text-sm font-semibold text-text">
-              ผู้รับผิดชอบ
-              <Select defaultValue={page.filters.responsibleUserId ?? ""} name="responsibleUserId">
-                <option value="">ทุกคน</option>
-                {page.responsibleFilter.options.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}
+              โรงพยาบาล
+              <Select defaultValue={page.hospital.hospitalId} name="hospitalId">
+                {page.hospitals.map((hospital) => (
+                  <option key={hospital.hospitalId} value={hospital.hospitalId}>{hospital.hospitalName}</option>
+                ))}
               </Select>
             </label>
-          ) : null}
-          {page.canResolveRequests && page.tab === "UPCOMING" ? (
-            <>
-              <label className="block space-y-2 text-sm font-semibold text-text">
-                การตอบรับของ อสม.
-                <Select defaultValue={page.filters.awaitingOsmAcceptance ?? ""} name="awaitingOsmAcceptance">
-                  <option value="">ทุกนัดหมาย</option>
-                  <option value="true">รอ อสม. ตอบรับ</option>
-                </Select>
-              </label>
-              <label className="block space-y-2 text-sm font-semibold text-text">
-                การมอบหมาย อสม.
-                <Select defaultValue={page.filters.unassignedOsm ?? ""} name="unassignedOsm">
-                  <option value="">ทุกนัดหมาย</option>
-                  <option value="true">ไม่มี อสม. รับผิดชอบ</option>
-                </Select>
-              </label>
-              <label className="block space-y-2 text-sm font-semibold text-text">
-                การมอบหมายผู้รับผิดชอบ
-                <Select defaultValue={page.filters.unassigned ?? ""} name="unassigned">
-                  <option value="">ทุกนัดหมาย</option>
-                  <option value="true">ไม่มีผู้รับผิดชอบ</option>
-                </Select>
-              </label>
-            </>
-          ) : null}
-          {page.canResolveRequests && page.tab === "PENDING_REQUESTS" ? (
             <label className="block space-y-2 text-sm font-semibold text-text">
-              ประเภทคำขอ
-              <Select defaultValue={page.filters.requestType ?? ""} name="requestType">
+              วันที่นัดตั้งแต่
+              <input className="min-h-12 w-full rounded-control border border-border bg-surface px-4 text-base text-text focus:border-action-primary focus:ring-4 focus:ring-focus-ring" defaultValue={page.filters.dateFrom ?? ""} name="dateFrom" type="date" />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-text">
+              ถึงวันที่
+              <input className="min-h-12 w-full rounded-control border border-border bg-surface px-4 text-base text-text focus:border-action-primary focus:ring-4 focus:ring-focus-ring" defaultValue={page.filters.dateTo ?? ""} name="dateTo" type="date" />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-text">
+              สถานะ
+              <Select defaultValue={page.filters.status ?? ""} name="status">
+                <option value="">ทุกสถานะ</option>
+                {Object.entries(APPOINTMENT_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-text">
+              ประเภทนัด
+              <Select defaultValue={page.filters.type ?? ""} name="type">
                 <option value="">ทุกประเภท</option>
-                {APPOINTMENT_REQUEST_KINDS.map((kind) => <option key={kind} value={kind}>{APPOINTMENT_REQUEST_KIND_LABELS[kind]}</option>)}
+                {Object.entries(APPOINTMENT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </label>
-          ) : null}
-          {page.responsibleFilter.mode === "SEARCH" ? (
-            <ResponsibleFilterPicker
-              hospitalId={page.hospital.hospitalId}
-              key={`${page.hospital.hospitalId}\n${page.filters.responsibleUserId ?? ""}`}
-              selected={page.responsibleFilter.selected ? {
-                id: page.responsibleFilter.selected.userId,
-                displayName: page.responsibleFilter.selected.displayName,
-                detail: staffProfessionLabel(page.responsibleFilter.selected.profession),
-              } : null}
-            />
-          ) : null}
-          <div className="flex flex-wrap items-end gap-3">
-            <Button type="submit">ค้นหา</Button>
-            <Link className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-strong underline" href={buildHref(page, page.tab)}>ล้างตัวกรอง</Link>
-          </div>
-        </Form>
+            <label className="block space-y-2 text-sm font-semibold text-text">
+              สถานที่
+              <Select defaultValue={page.filters.locationType ?? ""} name="locationType">
+                <option value="">ทุกสถานที่</option>
+                {Object.entries(APPOINTMENT_LOCATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </label>
+            {page.responsibleFilter.mode === "VISIBLE" ? (
+              <label className="block space-y-2 text-sm font-semibold text-text">
+                ผู้รับผิดชอบ
+                <Select defaultValue={page.filters.responsibleUserId ?? ""} name="responsibleUserId">
+                  <option value="">ทุกคน</option>
+                  {page.responsibleFilter.options.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}
+                </Select>
+              </label>
+            ) : null}
+            {page.canResolveRequests && page.tab === "UPCOMING" ? (
+              <>
+                <label className="block space-y-2 text-sm font-semibold text-text">
+                  การตอบรับของ อสม.
+                  <Select defaultValue={page.filters.awaitingOsmAcceptance ?? ""} name="awaitingOsmAcceptance">
+                    <option value="">ทุกนัดหมาย</option>
+                    <option value="true">รอ อสม. ตอบรับ</option>
+                  </Select>
+                </label>
+                <label className="block space-y-2 text-sm font-semibold text-text">
+                  การมอบหมาย อสม.
+                  <Select defaultValue={page.filters.unassignedOsm ?? ""} name="unassignedOsm">
+                    <option value="">ทุกนัดหมาย</option>
+                    <option value="true">ไม่มี อสม. รับผิดชอบ</option>
+                  </Select>
+                </label>
+                <label className="block space-y-2 text-sm font-semibold text-text">
+                  การมอบหมายผู้รับผิดชอบ
+                  <Select defaultValue={page.filters.unassigned ?? ""} name="unassigned">
+                    <option value="">ทุกนัดหมาย</option>
+                    <option value="true">ไม่มีผู้รับผิดชอบ</option>
+                  </Select>
+                </label>
+              </>
+            ) : null}
+            {page.canResolveRequests && page.tab === "PENDING_REQUESTS" ? (
+              <label className="block space-y-2 text-sm font-semibold text-text">
+                ประเภทคำขอ
+                <Select defaultValue={page.filters.requestType ?? ""} name="requestType">
+                  <option value="">ทุกประเภท</option>
+                  {APPOINTMENT_REQUEST_KINDS.map((kind) => <option key={kind} value={kind}>{APPOINTMENT_REQUEST_KIND_LABELS[kind]}</option>)}
+                </Select>
+              </label>
+            ) : null}
+            {page.responsibleFilter.mode === "SEARCH" ? (
+              <ResponsibleFilterPicker
+                hospitalId={page.hospital.hospitalId}
+                key={`${page.hospital.hospitalId}\n${page.filters.responsibleUserId ?? ""}`}
+                selected={page.responsibleFilter.selected ? {
+                  id: page.responsibleFilter.selected.userId,
+                  displayName: page.responsibleFilter.selected.displayName,
+                  detail: staffProfessionLabel(page.responsibleFilter.selected.profession),
+                } : null}
+              />
+            ) : null}
+            <div className="flex flex-wrap items-end gap-3">
+              <Button className="max-lg:w-full" type="submit">ค้นหา</Button>
+              <Link className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-strong underline" href={buildHref(page, page.tab)}>ล้างตัวกรอง</Link>
+            </div>
+          </Form>
+        </CollapsibleBelowLg>
       </Panel>
 
-      <nav aria-label="ส่วนของรายการนัดหมาย" className="overflow-x-auto border-b border-border">
+      <HorizontalTabNav className="overflow-x-auto border-b border-border" label="ส่วนของรายการนัดหมาย">
         <ul className="flex min-w-max gap-2">
           {visibleTabs.map(({ id, label }) => (
             <li key={id}>
               <Link
                 aria-current={page.tab === id ? "page" : undefined}
-                className={`inline-flex min-h-12 items-center border-b-2 px-4 text-sm font-semibold ${page.tab === id ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
+                className={`inline-flex min-h-12 items-center border-b-2 px-3 text-sm font-semibold lg:px-4 ${page.tab === id ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
                 href={buildHref(page, id)}
                 prefetch={false}
               >
@@ -330,7 +364,7 @@ export function WorkAppointmentView({
             </li>
           ))}
         </ul>
-      </nav>
+      </HorizontalTabNav>
 
       {pendingScope ? <PendingScopeSummary page={page} scope={pendingScope} /> : null}
 
@@ -340,7 +374,7 @@ export function WorkAppointmentView({
             {page.items.map((item) => <AppointmentRow page={page} item={item} key={item.appointmentId} />)}
           </ul>
         ) : (
-          <div className="rounded-panel border border-dashed border-border bg-surface px-5 py-9 text-center sm:px-7">
+          <div className="rounded-panel border border-dashed border-border bg-surface px-4 py-6 text-center lg:px-7 lg:py-9">
             <p className="font-semibold text-text">{emptyCopy}</p>
             <p className="mt-2 text-sm leading-6 text-text-muted">ลองปรับตัวกรอง หรือเลือกโรงพยาบาลที่ต้องการดู</p>
           </div>
@@ -349,7 +383,7 @@ export function WorkAppointmentView({
 
       {page.hasNextPage && page.nextCursor ? (
         <div className="flex justify-center">
-          <Link className={buttonClassName({ variant: "secondary" })} href={buildHref(page, page.tab, { cursor: page.nextCursor })} prefetch={false}>
+          <Link className={buttonClassName({ variant: "secondary", className: "max-lg:w-full" })} href={buildHref(page, page.tab, { cursor: page.nextCursor })} prefetch={false}>
             ดูรายการถัดไป
           </Link>
         </div>

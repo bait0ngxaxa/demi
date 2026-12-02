@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { appointerLabel, appointmentAssigneePresentation } from "@/modules/appointments/domain/appointment-people";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import {
   APPOINTMENT_LOCATION_LABELS,
@@ -143,7 +143,7 @@ function AppointmentDetailView({
           </Alert>
         ) : null}
 
-        <Panel>
+        <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <h2 className="break-words text-2xl font-semibold tracking-[-0.03em] text-text">
@@ -159,7 +159,7 @@ function AppointmentDetailView({
           </div>
         </Panel>
 
-        <Panel>
+        <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-xl font-semibold tracking-[-0.02em]">ข้อมูลนัดหมาย</h2>
@@ -260,7 +260,7 @@ function AppointmentDetailView({
         />
 
         {detail.canManage ? (
-          <Panel>
+          <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
             <h2 className="text-xl font-semibold tracking-[-0.02em]">จัดการนัดหมาย</h2>
             <p className="mt-2 text-sm leading-6 text-text-muted">
               การเลื่อนนัดเปลี่ยนกำหนดการ ส่วนการยกเลิก เสร็จสิ้น และไม่มาตามนัดเป็นผลของนัด ไม่สร้างบันทึกการติดตามผลหรือจบโปรแกรมอัตโนมัติ

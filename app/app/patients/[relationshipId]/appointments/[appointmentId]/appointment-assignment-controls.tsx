@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
-import { Panel } from "@/components/ui/panel";
+import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { acceptAppointmentAssignmentAction } from "@/modules/appointments/transport/server-actions";
@@ -65,7 +65,7 @@ export function AppointmentAssignmentControls({
         : "idle";
 
   return (
-    <Panel>
+    <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
       <section aria-labelledby="appointment-assignment-heading" className="space-y-3">
         <h2 className="text-lg font-semibold" id="appointment-assignment-heading">การตอบรับงานของ อสม.</h2>
         <p className="text-sm leading-6 text-text-muted">อสม. ผู้รับผิดชอบนัดนี้: {assignedOsmDisplayName}</p>
