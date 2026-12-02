@@ -153,14 +153,15 @@ Production builds remain expensive. Framework/bundler/configuration changes, rou
 
 ### CI authority and failure handling
 
-Before classifying the current PR HEAD as READY FOR REVIEW for merge review, verify directly on GitHub that all four jobs in [the existing workflow](.github/workflows/full-integration.yml) completed successfully for that HEAD:
+Before classifying the current PR HEAD as READY FOR REVIEW for merge review, verify directly on GitHub that all five jobs in [the existing workflow](.github/workflows/full-integration.yml) completed successfully for that HEAD:
 
 * Code Quality
 * Unit Tests
 * Full PostgreSQL integration
 * Production Build
+* Mobile layout audit
 
-After every new commit, verify the checks applicable to the new HEAD; this pipeline requires all four. A local pass alone, older successful SHA, in-progress/failed/cancelled workflow, skipped required job, unsupported success claim or green badge without individual job conclusions does not satisfy this gate. Preserve command failure propagation; never use `continue-on-error`, test skipping or other bypasses to force a passing result. CI unavailability permits additional local evidence, not READY FOR REVIEW without the required hosted results.
+After every new commit, verify the checks applicable to the new HEAD; this pipeline requires all five. The Mobile layout audit job uploads phone and desktop screenshots of the audited routes as the `mobile-layout-<PR number>` artifact ([the mobile layout audit](docs/engineering/MOBILE_LAYOUT_AUDIT.md)); UI pull requests no longer attach screenshots by hand, and reviewers use that artifact. A local pass alone, older successful SHA, in-progress/failed/cancelled workflow, skipped required job, unsupported success claim or green badge without individual job conclusions does not satisfy this gate. Preserve command failure propagation; never use `continue-on-error`, test skipping or other bypasses to force a passing result. CI unavailability permits additional local evidence, not READY FOR REVIEW without the required hosted results.
 
 When CI fails:
 
@@ -177,7 +178,7 @@ A local resource-sensitive timeout, worker termination or broad-run failure is n
 * Use unit tests for business rules/pure logic, integration tests for database interactions, authorization and critical/security-sensitive mutations, and E2E tests for critical user flows, including happy paths and realistic failure paths.
 * Preserve authentication, authorization, privacy and data-integrity assertions. Do not weaken tests, add unjustified retries, raise deadlines to hide defects, add arbitrary exclusions, or change unverified production behavior merely to obtain a pass.
 * If a check cannot run, report the command, reason and remaining verification gap. Keep known failures visible.
-* CI is a technical verification gate, not security review, business acceptance, UAT or production release approval. These four jobs do not establish E2E/UAT coverage; claim such coverage only from actual corresponding execution evidence.
+* CI is a technical verification gate, not security review, business acceptance, UAT or production release approval. These five jobs do not establish E2E/UAT coverage; claim such coverage only from actual corresponding execution evidence.
 
 ## 10. Git and Delivery
 
@@ -210,7 +211,7 @@ Implement → Focused Local Verification → Commit on Task Branch
 → Owner Review and Approval → Merge Through PR
 ```
 
-Every step is required, in order. The four required technical checks defined in Section 9 (Code Quality, Unit Tests, Full PostgreSQL integration, Production Build) must succeed for the latest PR HEAD; results from an older SHA do not count. Keep pending CI and failures visible in the PR and in reports.
+Every step is required, in order. The five required technical checks defined in Section 9 (Code Quality, Unit Tests, Full PostgreSQL integration, Production Build, Mobile layout audit) must succeed for the latest PR HEAD; results from an older SHA do not count. Keep pending CI and failures visible in the PR and in reports.
 
 * Inspect `git status` and `git diff` before and after changes, and review the complete diff before each commit. Keep diffs small, readable and separated by concern; preserve unrelated user work.
 * Do not modify lockfiles/generated files or format the entire repository unless the task requires it.
@@ -225,7 +226,7 @@ For every completed implementation, report:
 * Branch name, commit SHA and PR URL.
 * Files changed, implemented behavior and important security/architecture decisions.
 * Focused local checks actually executed and results; local checks intentionally delegated to CI.
-* GitHub Actions run URL, tested SHA, all four job conclusions and relevant test totals.
+* GitHub Actions run URL, tested SHA, all five job conclusions and relevant test totals.
 * Code review readiness, using a classification below.
 * Unresolved risks, remaining limitations and known failures.
 
@@ -233,7 +234,7 @@ A task without a pushed task branch and PR URL is not delivered; report it as **
 
 Use only these readiness classifications:
 
-* **READY FOR REVIEW**: current HEAD's four checks verified successful, no known blocking failure; engineering review/owner approval still required.
+* **READY FOR REVIEW**: current HEAD's five checks verified successful, no known blocking failure; engineering review/owner approval still required.
 * **REQUEST CHANGES**: known blocking defects or failed checks require correction.
 * **BLOCKED**: a stated dependency or unavailable capability prevents completion; disclose verification gaps.
 * **CI PENDING**: latest commit's required checks have not completed, including a run not yet started. Never substitute an older successful SHA. Identify any additional blocker explicitly.

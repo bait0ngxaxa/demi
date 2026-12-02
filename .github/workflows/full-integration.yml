@@ -167,6 +167,95 @@ jobs:
           df -h .
           echo "Integration step outcome: $TEST_OUTCOME" >> "$GITHUB_STEP_SUMMARY"
 
+  # docs/engineering/MOBILE_LAYOUT_AUDIT.md: real routes in Chromium at phone viewports against the disposable
+  # PostgreSQL with synthetic, run-scoped values only. Fails on unlisted page-level horizontal overflow, stale
+  # allowlist entries, 4xx/5xx and unexpected redirects; the screenshots are uploaded for review.
+  mobile-layout:
+    name: Mobile layout audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_VERSION: '1.58.2'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.1'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Runner diagnostics
+        run: |
+          node --version
+          npm --version
+          nproc
+          free -h
+          df -h .
+          docker version --format 'Docker Engine: {{.Server.Version}}'
+          docker compose version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+
+      - name: Start disposable PostgreSQL
+        run: npm run test:db:up
+
+      - name: Apply migrations to disposable PostgreSQL
+        run: npm run prisma:migrate:test
+
+      # Playwright stays outside the workspace: no application dependency or lockfile change.
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: Install Playwright and Chromium outside the workspace
+        run: |
+          tools="$RUNNER_TEMP/demi-mobile-layout-tools"
+          npm install --prefix "$tools" --no-package-lock --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "DEMI_PLAYWRIGHT_MODULE=$tools/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+
+      - name: Run mobile layout audit
+        id: audit
+        run: npm run test:mobile:layout
+
+      - name: Mobile layout step summary
+        if: ${{ always() }}
+        run: node scripts/mobile-layout-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload mobile layout screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-layout-${{ github.event.pull_request.number || github.run_id }}
+          path: .artifacts/mobile-layout/
+          retention-days: 14
+          if-no-files-found: warn
+          # A re-run attempt replaces the earlier attempt's screenshots instead of failing on the same name.
+          overwrite: true
+
+      # Before the container is removed: lock waits and slow statements logged by PostgreSQL explain a stall.
+      - name: PostgreSQL server log on failure
+        if: ${{ failure() && steps.audit.outcome == 'failure' }}
+        run: npm run test:db:logs
+
+      - name: Stop disposable PostgreSQL
+        if: ${{ always() }}
+        run: npm run test:db:down
+
   build:
     name: Production Build
     runs-on: ubuntu-24.04

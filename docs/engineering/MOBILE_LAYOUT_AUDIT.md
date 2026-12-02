@@ -5,7 +5,24 @@
 1. Saves a full-page screenshot of every route × viewport to `.artifacts/mobile-layout/<viewport>/<role>/<route>.png` (ignored by git) for human before/after review in redesign PRs. Screenshots are **not** compared pixel by pixel.
 2. On the phone viewports, checks for horizontal page overflow (`document.documentElement.scrollWidth > window.innerWidth + 1`). When a page overflows, it reports the deepest visible elements that extend past the viewport and are not inside a clipping scroller (tag, id, the start of the class attribute, up to 40 characters of text). Text comes from the synthetic fixture only.
 
-It is not part of CI. It follows the model of the Workspace LIFF browser test ([WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md](WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md)).
+It follows the model of the Workspace LIFF browser test ([WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md](WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md)).
+
+## In CI
+
+The `Mobile layout audit` job of the DEMI CI workflow (`.github/workflows/full-integration.yml`) runs on every pull request to `main` and on manual dispatch, next to the other four jobs. It:
+
+1. installs dependencies, generates Prisma Client, starts the disposable PostgreSQL (`npm run test:db:up`) and applies migrations (`npm run prisma:migrate:test`);
+2. installs Playwright 1.58.2 in `$RUNNER_TEMP/demi-mobile-layout-tools` (outside the workspace, no lockfile change) with its Chromium and system dependencies, and points `DEMI_PLAYWRIGHT_MODULE` at it; the browser download is cached per Playwright version;
+3. runs `npm run test:mobile:layout` in the default mode (development server, not `--production`);
+4. always writes a table built from `summary.json` (`scripts/mobile-layout-summary.mjs`, failures first) to the job's step summary, uploads `.artifacts/mobile-layout/`, and stops PostgreSQL (printing its log first when the audit failed).
+
+The job uses no repository secrets: every value is synthetic and run-scoped, as described below.
+
+**What fails the job:** the same rules as the default local mode (next section): unlisted overflow at a phone viewport, a stale allowlist entry, a 4xx/5xx response, an unexpected redirect or a route that does not load. A harness failure before any route is checked (database, Next startup, sign-in) fails it too; the step summary then says no `summary.json` was written.
+
+**Screenshots:** open the workflow run from the PR's checks → **Summary** → **Artifacts** → `mobile-layout-<PR number>` (`mobile-layout-<run id>` for a manual run). The zip holds `360x740/`, `390x844/` and `1280x800/` with one folder per role, plus `summary.json`. Artifacts are kept for 14 days; a re-run attempt replaces them. UI pull requests no longer attach screenshots by hand: reviewers use this artifact.
+
+Local runs still work exactly as described in [Running it](#running-it).
 
 ## What runs
 
