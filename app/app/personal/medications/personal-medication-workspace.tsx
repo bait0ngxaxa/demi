@@ -240,8 +240,8 @@ function MedicationReminderStatus({ reminder }: { reminder: OwnMedicationLineRem
     <h2 id="medication-reminder-status-heading" className="text-base font-semibold text-text max-lg:hidden">แจ้งเตือนทาง LINE: {state}{needsLine ? <span className="font-normal text-text-muted"> (ต้องเชื่อม LINE ก่อน)</span> : null}</h2>
     <Link className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring max-lg:flex max-lg:min-h-14 max-lg:w-full max-lg:gap-3 max-lg:rounded-panel max-lg:px-4 max-lg:py-3 max-lg:text-text max-lg:no-underline max-lg:hover:bg-surface-muted max-lg:focus-visible:ring-inset" href="/app/settings">
       <span className="max-lg:hidden">ตั้งค่าการแจ้งเตือนยา</span>
-      <span className="min-w-0 flex-1 text-[15px] lg:hidden">แจ้งเตือนทาง LINE<span className="sr-only">: </span></span>
-      <span className="text-right text-sm lg:hidden">
+      <span className="min-w-0 flex-1 text-[15px] lg:hidden" data-reminder-row-text>แจ้งเตือนทาง LINE<span className="sr-only">: </span></span>
+      <span className="text-right text-sm lg:hidden" data-reminder-row-text>
         <span className="block">{state}</span>
         {needsLine ? <span className="block font-normal text-text-muted">ต้องเชื่อม LINE ก่อน</span> : null}
         <span className="sr-only"> · ตั้งค่า</span>

@@ -46,4 +46,42 @@ describe("layout contract — M4b-2 health summary (below lg only, DOM order 1�
     expect(host.querySelector('a[href="tel:0812345678"]')?.className).toContain("min-h-11");
     expect(host.querySelector("#health-general")?.classList.contains("max-lg:sr-only")).toBe(true);
   });
+
+  const medicationSummary = (count: number, hasMore = false) => {
+    const date = new Date("2026-10-20T00:00:00Z");
+    const selected = { relationshipId: "rel-1", hospitalName: "โรงพยาบาลเดมิ", hospitalPhone: null };
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(<PatientHealthSummary hospitals={[selected]} selected={selected} summary={{
+      person: null, dateOfBirth: null, history: null, emergencyContactName: null, emergencyContactPhone: null,
+      measurements: { weight: null, heightCm: null, waistCircumference: null, bmi: null }, selfMeasurement: null,
+      medications: { items: Array.from({ length: count }, (_, index) => ({ id: String(index + 1), medicationName: `ยา ${index + 1}`, instructionText: null,
+        status: "ACTIVE" as const, stoppedAt: null, createdAt: date.toISOString(), updatedAt: date.toISOString(), schedules: [] })), hasMore },
+      appointment: null, osm: null, plan: null,
+      readFailures: { profile: false, health: false, measurements: false, selfMeasurement: false, medications: false, appointment: false, osm: false, plan: false },
+    }} />);
+    const item = host.querySelector('[data-health-item="10"]');
+    const link = item?.querySelector('a[href="/app/personal/medications"]');
+    const textAt = (hiddenClass: string) => [...(link?.childNodes ?? [])]
+      .filter((node) => !(node instanceof Element) || (!node.classList.contains(hiddenClass) && node.getAttribute("aria-hidden") !== "true"))
+      .map((node) => node.textContent).join("");
+    return { item, link, mobileLabel: textAt("max-lg:hidden"), desktopLabel: textAt("lg:hidden") };
+  };
+
+  it("says how many medications the three-row cap hides below lg and labels the link for all of them", () => {
+    const { item, mobileLabel, desktopLabel } = medicationSummary(5);
+    const remaining = [...(item?.querySelectorAll("p") ?? [])].find((element) => element.textContent === "และอีก 2 รายการ");
+    expect(remaining?.classList.contains("lg:hidden")).toBe(true);
+    expect(mobileLabel).toBe("ดูยาทั้งหมด");
+    expect(desktopLabel).toBe("ไปที่ยา");
+  });
+
+  it("keeps one label when nothing is capped, and when the query has more pages", () => {
+    const three = medicationSummary(3);
+    expect(three.item?.textContent).not.toContain("และอีก");
+    expect(three.mobileLabel).toBe("ไปที่ยา");
+    expect(three.desktopLabel).toBe("ไปที่ยา");
+    const more = medicationSummary(5, true);
+    expect(more.mobileLabel).toBe("ดูยาทั้งหมด");
+    expect(more.desktopLabel).toBe("ดูยาทั้งหมด");
+  });
 });

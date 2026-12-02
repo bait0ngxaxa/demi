@@ -180,7 +180,7 @@ describe("M4b-2 sticky add bar (below lg) and LINE reminder row", () => {
     expect(links[0].getAttribute("href")).toBe("/app/settings");
     expect(links[0].hasAttribute("aria-label")).toBe(false);
     // The below-lg row content; its text alternative names the state and the destination.
-    const row = [...links[0].children].filter((child) => child.classList.contains("lg:hidden")).map((child) => child.textContent).join("");
+    const row = [...links[0].querySelectorAll("[data-reminder-row-text]")].map((child) => child.textContent).join("");
     expect(row).toBe(`แจ้งเตือนทาง LINE: ${state}${needsLine ? "ต้องเชื่อม LINE ก่อน" : ""} · ตั้งค่า`);
     expect(section?.querySelector("button, input")).toBeNull();
   });

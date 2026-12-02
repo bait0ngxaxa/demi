@@ -120,6 +120,7 @@ export function PatientHealthSummary({ hospitals, selected, summary }: {
   const history = summary?.history;
   const age = summary?.dateOfBirth ? ageInBangkok(summary.dateOfBirth, new Date()) : null;
   const fullName = [summary?.person?.givenName, summary?.person?.familyName].filter(Boolean).join(" ");
+  const hiddenMobileMedicationCount = Math.max(0, (summary?.medications?.items.length ?? 0) - 3);
   const retryHref = id ? `/app/personal/health?relationshipId=${encodeURIComponent(id)}` : "/app/personal/health";
   return <div className="min-w-0 max-w-4xl">
     <PageHeader
@@ -190,7 +191,9 @@ export function PatientHealthSummary({ hospitals, selected, summary }: {
             medicationName={medication.medicationName}
             times={medication.schedules.map(({ localTime }) => localTime)}
           />)}</ul> : <p>ยังไม่มีรายการยาที่คุณบันทึกไว้และกำลังติดตาม</p>}
-          {!summary.readFailures.medications ? <Link className={classNames(rowLinkClass, "max-lg:mt-3")} href="/app/personal/medications">{summary.medications?.hasMore ? "ดูยาทั้งหมด" : "ไปที่ยา"}<RowChevron /></Link> : null}
+          {/* Below lg only the first three rows show (CSS above), so say how many more there are and point to all of them. */}
+          {!summary.readFailures.medications && hiddenMobileMedicationCount > 0 ? <p className="mt-2 text-sm text-text-muted lg:hidden">และอีก {hiddenMobileMedicationCount} รายการ</p> : null}
+          {!summary.readFailures.medications ? <Link className={classNames(rowLinkClass, "max-lg:mt-3")} href="/app/personal/medications">{hiddenMobileMedicationCount > 0 && !summary.medications?.hasMore ? <><span className="lg:hidden">ดูยาทั้งหมด</span><span className="max-lg:hidden">ไปที่ยา</span></> : summary.medications?.hasMore ? "ดูยาทั้งหมด" : "ไปที่ยา"}<RowChevron /></Link> : null}
         </HealthItem>
         <HealthItem number={11} title="การนัดหมาย">
           {summary.readFailures.appointment ? <HealthReadFailure retryHref={retryHref} /> : summary.appointment ? <Link className={classNames(rowLinkClass, "max-lg:text-text max-lg:tabular-nums")} href={`/app/personal/appointments/${id}/${summary.appointment.appointmentId}`}>{formatPatientDateTime(summary.appointment.scheduledAt)}<RowChevron /></Link> : <p>ยังไม่มีนัดหมายถัดไป</p>}
