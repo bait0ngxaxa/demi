@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -176,5 +178,52 @@ describe("assigned patient operational directory", () => {
     expect(html).toContain("ไม่พบโรงพยาบาลที่เลือก");
     expect(html).toContain('href="/app/patients/assigned?lookupType=NAME"');
     expect(html).not.toContain("relationship-1");
+  });
+});
+
+function firstItem(): PatientAssignedDirectoryPage["items"][number] {
+  const first = result.items[0];
+  if (!first) throw new Error("Missing fixture");
+  return first;
+}
+
+describe("M5-1 assigned patient rows (below lg)", () => {
+  it("keeps each row one link to the Patient whose text names the Patient, Hospital, HN and status", () => {
+    const host = document.createElement("div");
+    host.innerHTML = render({ ...result, items: [{ ...firstItem(), classification: "DIABETES" }] });
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('ul[aria-label="รายชื่อผู้ป่วยที่รับผิดชอบ"] > li a')];
+
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/app/patients/relationship-1"]);
+    expect(links[0].querySelector("[data-assigned-patient-meta]")?.textContent).toBe("โรงพยาบาล ก · HN HN-001 · เบาหวาน");
+    expect(links[0].textContent).toContain("สมชาย ผู้ป่วย");
+    const unknown = document.createElement("div");
+    unknown.innerHTML = render({ ...result, items: [{ ...firstItem(), hospitalNumber: null }] });
+    expect(unknown.querySelector("[data-assigned-patient-meta]")?.textContent).toContain("HN ไม่ระบุ");
+  });
+});
+
+describe("layout contract — M5-1 assigned patients (below lg only)", () => {
+  it("shows a 64px row with a chevron and one meta line, hiding the desktop details and the header badge", () => {
+    const host = document.createElement("div");
+    host.innerHTML = render();
+    const link = host.querySelector('ul[aria-label="รายชื่อผู้ป่วยที่รับผิดชอบ"] a') as HTMLAnchorElement;
+
+    expect(link.className).toContain("min-h-16");
+    expect(link.querySelector("[data-assigned-patient-meta]")?.classList.contains("lg:hidden")).toBe(true);
+    expect(link.querySelector('span[aria-hidden="true"].lg\\:hidden svg')).not.toBeNull();
+    const desktopOnly = [...link.querySelectorAll(".max-lg\\:hidden")].map((element) => element.textContent ?? "");
+    expect(desktopOnly.some((text) => text.includes("เปิดผู้ป่วยเพื่อดูแลต่อ") && text.includes("สถานะผู้ป่วย"))).toBe(true);
+    const badge = [...host.querySelectorAll("header span")].find((element) => element.textContent === "ผู้ป่วยที่คุณดูแล");
+    expect(badge?.closest(".max-lg\\:hidden")).not.toBeNull();
+  });
+
+  it("puts the lookup type beside the value and the status on the next row", () => {
+    const host = document.createElement("div");
+    host.innerHTML = render();
+    const form = host.querySelector('form[action="/app/patients/assigned"]') as HTMLFormElement;
+
+    expect(form.className).toContain("max-lg:grid-cols-[minmax(0,8rem)_minmax(0,1fr)]");
+    expect(form.querySelector('select[name="classification"]')?.closest("label")?.className).toContain("max-lg:col-span-full");
+    expect(form.closest("section")?.className).toContain("sm:max-lg:p-4");
   });
 });

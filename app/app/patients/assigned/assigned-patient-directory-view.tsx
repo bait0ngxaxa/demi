@@ -3,10 +3,11 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
+import { ChevronGlyph } from "@/components/ui/glyphs";
 import { SearchInput } from "@/components/ui/search-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
-import { Panel } from "@/components/ui/panel";
+import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
@@ -61,36 +62,51 @@ function directoryUrl(input: {
   return `/app/patients/assigned?${params.toString()}`;
 }
 
+/**
+ * One link per row. Below lg it reads like a DESIGN.md ListRow (64px, name, one muted meta line, chevron); the
+ * meta line is read-only text shown only below lg, and the desktop details and badge column only from lg, so
+ * each width exposes one copy (MOB-D2).
+ */
 function PatientRow({ item }: { item: PatientAssignedDirectoryItem }): React.JSX.Element {
   const href = `/app/patients/${encodeURIComponent(item.patientHospitalRelationshipId)}`;
+  const hospitalNumber = item.hospitalNumber ?? "ไม่ระบุ";
+  const classificationLabel = getPatientClassificationLabel(item.classification);
 
   return (
     <li>
       <Link
-        className="group block px-5 py-5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-7"
+        className="group flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring lg:block lg:min-h-0 lg:px-7 lg:py-5"
         href={href}
       >
-        <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4">
           <div className="min-w-0">
-            <h3 className="break-words text-lg font-semibold text-text group-hover:text-brand-strong">
+            <h3 className="break-words text-lg font-semibold text-text group-hover:text-brand-strong max-lg:text-[15px] max-lg:leading-6">
               {item.displayName}
             </h3>
-            <p className="mt-1 break-words text-sm leading-6 text-text-muted">โรงพยาบาล: {item.hospital.name}</p>
-            <dl className="mt-2 text-sm leading-6">
+            {/* The space keeps the name and the meta line apart in the link's text alternative. */}
+            {" "}
+            <p className="break-words text-sm leading-5 text-text-muted lg:hidden" data-assigned-patient-meta="">
+              {item.hospital.name} · HN {hospitalNumber} · {classificationLabel}
+            </p>
+            <p className="mt-1 break-words text-sm leading-6 text-text-muted max-lg:hidden">โรงพยาบาล: {item.hospital.name}</p>
+            <dl className="mt-2 text-sm leading-6 max-lg:hidden">
               <dt className="inline text-text-muted">HN ของโรงพยาบาลนี้: </dt>
-              <dd className="inline break-words font-semibold text-text">{item.hospitalNumber ?? "ไม่ระบุ"}</dd>
+              <dd className="inline break-words font-semibold text-text">{hospitalNumber}</dd>
             </dl>
           </div>
-          <div className="min-w-0 sm:text-right">
+          <div className="min-w-0 max-lg:hidden lg:text-right">
             <p className="text-xs text-text-muted">สถานะผู้ป่วย</p>
             <StatusBadge variant={item.classification ? "info" : "neutral"}>
-              {getPatientClassificationLabel(item.classification)}
+              {classificationLabel}
             </StatusBadge>
             <p className="mt-3 text-sm font-semibold text-brand-strong">
               เปิดผู้ป่วยเพื่อดูแลต่อ
             </p>
           </div>
         </div>
+        <span aria-hidden="true" className="shrink-0 text-text-muted lg:hidden">
+          <ChevronGlyph direction="right" />
+        </span>
       </Link>
     </li>
   );
@@ -136,16 +152,19 @@ export function AssignedPatientDirectoryView({
       <PageHeader
         actions={<StatusBadge variant="info">ผู้ป่วยที่คุณดูแล</StatusBadge>}
         breadcrumbs={[{ href: "/app", label: "พื้นที่ทำงาน" }, { label: "ผู้ป่วยที่รับผิดชอบ" }]}
+        // Below lg the ผู้ป่วย tab already says whose patients these are.
+        hideActionsBelowLg
         title="ผู้ป่วยที่รับผิดชอบ"
       />
 
       <div className="space-y-6 pt-8">
-        <Panel>
+        <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
           <h2 className="text-xl font-semibold tracking-[-0.02em]">ค้นหาผู้ป่วย</h2>
           <p className="mt-2 text-sm leading-6 text-text-muted">
             ชื่อพิมพ์บางส่วนได้ HN ต้องตรงทั้งหมด
           </p>
-          <Form action="/app/patients/assigned" className="mt-5 grid gap-4 @5xl/workspace:grid-cols-[13rem_minmax(0,1fr)_13rem] @5xl/workspace:items-end">
+          {/* Below lg: "ค้นหาด้วย" and the value share a row, then the status, then the buttons. */}
+          <Form action="/app/patients/assigned" className="mt-5 grid gap-4 max-lg:mt-4 max-lg:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] max-lg:items-end max-lg:gap-3 @5xl/workspace:grid-cols-[13rem_minmax(0,1fr)_13rem] @5xl/workspace:items-end">
             {hospitalFilter ? <input name="hospitalId" type="hidden" value={hospitalFilter.hospitalId} /> : null}
             <label className="block space-y-2 text-sm font-semibold">
               <span>ค้นหาด้วย</span>
@@ -164,7 +183,7 @@ export function AssignedPatientDirectoryView({
                 placeholder={lookupType === "HOSPITAL_NUMBER" ? "เช่น HN-001" : "เช่น สมชาย"}
               />
             </label>
-            <label className="block space-y-2 text-sm font-semibold">
+            <label className="block space-y-2 text-sm font-semibold max-lg:col-span-full">
               <span>สถานะผู้ป่วย</span>
               <Select defaultValue={classificationFilter} key={classificationFilter} name="classification">
                 <option value="ALL">ทั้งหมด</option>
@@ -172,7 +191,7 @@ export function AssignedPatientDirectoryView({
                 <option value="DIABETES">เบาหวาน</option>
               </Select>
             </label>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap @5xl/workspace:col-span-3">
+            <div className="flex flex-col gap-3 max-lg:col-span-full sm:flex-row sm:flex-wrap @5xl/workspace:col-span-3">
               <PendingSubmitButton pendingLabel="กำลังค้นหา...">ค้นหา</PendingSubmitButton>
               {hasFilters || errorMessage ? (
                 <Link
@@ -193,7 +212,7 @@ export function AssignedPatientDirectoryView({
         </Panel>
 
         {result && hospitalFilter ? (
-          <div className="flex min-w-0 flex-col gap-2 rounded-panel border border-border bg-surface-muted px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <div className="flex min-w-0 flex-col gap-2 rounded-panel border border-border bg-surface-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between lg:px-7 lg:py-4">
             <p className="text-sm leading-6 text-text">
               {hospitalFilter.hospitalName
                 ? <>แสดงเฉพาะผู้ป่วยของ<span className="font-semibold">{hospitalFilter.hospitalName}</span></>
@@ -237,7 +256,7 @@ export function AssignedPatientDirectoryView({
                 <Pagination result={result} />
               </div>
             ) : (
-              <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
+              <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-4 py-6 text-center lg:px-7 lg:py-8">
                 <p className="font-semibold text-text">
                   {hasFilters ? "ไม่พบผู้ป่วยตามการค้นหาและตัวกรอง" : "ยังไม่มีผู้ป่วยที่ได้รับมอบหมายในขอบเขตที่ใช้งานได้"}
                 </p>

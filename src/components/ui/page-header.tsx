@@ -14,6 +14,8 @@ type PageHeaderProps = {
   description?: string;
   breadcrumbs?: readonly PageHeaderBreadcrumb[];
   actions?: ReactNode;
+  /** Hides `actions` below lg, for a badge that only repeats what the mobile tab already says. */
+  hideActionsBelowLg?: boolean;
   context?: ReactNode;
   onBreadcrumbClick?: MouseEventHandler<HTMLAnchorElement>;
 };
@@ -23,6 +25,7 @@ export function PageHeader({
   description,
   breadcrumbs,
   actions,
+  hideActionsBelowLg = false,
   context,
   onBreadcrumbClick,
 }: PageHeaderProps): React.JSX.Element {
@@ -63,7 +66,7 @@ export function PageHeader({
             {description ? <p className="type-readable mt-1.5 break-words text-[15px] leading-6 text-header-muted sm:text-base sm:leading-7">{description}</p> : null}
             {context != null ? <div className="mt-3 min-w-0">{context}</div> : null}
           </div>
-          {actions ? <div className="max-w-full shrink-0 sm:ml-auto">{actions}</div> : null}
+          {actions ? <div className={classNames("max-w-full shrink-0 sm:ml-auto", hideActionsBelowLg ? "max-lg:hidden" : undefined)}>{actions}</div> : null}
         </div>
       </header>
     </>

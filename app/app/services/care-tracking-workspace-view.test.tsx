@@ -406,3 +406,57 @@ describe("CT-2 จัดบริการ workspace view", () => {
       .toEqual(["เกินนัด", "ไม่มีนัดถัดไป", "ไม่มีความเคลื่อนไหว"]);
   });
 });
+
+describe("M5-1 care tracking list (below lg)", () => {
+  it("says once, above the list, that Patients with something to follow are listed first", () => {
+    const view = render({ result: page({ items: [item(), item({ relationshipId: "66666666-6666-4666-8666-666666666666", signals: { overdueAppointment: false, noUpcomingAppointment: false, stale: false } })] }) });
+    const captions = [...view.querySelectorAll("p")].filter((paragraph) => paragraph.textContent === "ผู้ที่มีสิ่งที่ต้องติดตามอยู่ด้านบน");
+
+    expect(captions).toHaveLength(1);
+    const list = view.querySelector('ul[aria-label="รายชื่อผู้ป่วยสำหรับจัดบริการ"]') as HTMLUListElement;
+    expect(captions[0].compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(render({ result: page({ items: [], total: 0, totalPages: 1, page: 1 }) }).textContent).not.toContain("ผู้ที่มีสิ่งที่ต้องติดตามอยู่ด้านบน");
+  });
+
+  it("keeps the row's links, labels and signal list, and a row without signals has no signal list", () => {
+    const quiet = item({ relationshipId: "66666666-6666-4666-8666-666666666666", displayName: "สมหญิง สงบ", signals: { overdueAppointment: false, noUpcomingAppointment: false, stale: false } });
+    const rows = [...render({ result: page({ items: [item(), quiet] }) }).querySelectorAll<HTMLLIElement>('ul[aria-label="รายชื่อผู้ป่วยสำหรับจัดบริการ"] > li')];
+
+    expect(rows[0].querySelector('ul[aria-label="สิ่งที่ต้องติดตาม"]')).not.toBeNull();
+    expect(rows[1].querySelector('ul[aria-label="สิ่งที่ต้องติดตาม"]')).toBeNull();
+    expect([...rows[0].querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.getAttribute("aria-label")])).toEqual([
+      [`${programPath}/rounds/2`, "ทำต่อครั้งที่ 2 สำหรับสมชาย ใจดี"],
+      [patientPath, "ข้อมูลผู้ป่วย สมชาย ใจดี"],
+    ]);
+    // Term and value stay a description list; the round strip and the disclosure keep their places.
+    expect([...rows[0].querySelectorAll("dt")].map((term) => term.textContent)).toEqual(["ความเคลื่อนไหวล่าสุด", "นัดถัดไป"]);
+    expect(rows[0].lastElementChild?.tagName).toBe("DETAILS");
+  });
+});
+
+describe("layout contract — M5-1 care tracking (below lg only)", () => {
+  it("tightens the row, keeps the strip on one scrollable row and widens the primary action, without CSS order", () => {
+    const view = render({ scopes: [scope, networkScope] });
+    const row = view.querySelector('ul[aria-label="รายชื่อผู้ป่วยสำหรับจัดบริการ"] > li') as HTMLLIElement;
+
+    expect(row.className).toContain("px-4 py-4");
+    expect(row.className).toContain("lg:px-7 lg:py-5");
+    expect(row.querySelector('ol[aria-label="ความคืบหน้าแต่ละครั้ง"]')?.className).toContain("max-lg:relative max-lg:flex-nowrap max-lg:overflow-x-auto");
+    expect(row.querySelector(`a[href="${programPath}/rounds/2"]`)?.className).toContain("max-lg:w-full");
+    expect(row.querySelector('ul[aria-label="สิ่งที่ต้องติดตาม"]')?.parentElement?.className).toContain("max-lg:flex-wrap");
+    // No CSS `order` in the rows: visual order equals DOM order (the shared pagination is outside this change).
+    expect([...(row.parentElement as HTMLUListElement).querySelectorAll("[class]")].some((element) => [...element.classList].some((token) => /(^|:)order-/u.test(token)))).toBe(false);
+  });
+
+  it("puts the search input beside its button and the Hospital select beside its button, and pads the panels 16px", () => {
+    const view = render({ scopes: [scope, networkScope] });
+    const searchForm = view.querySelector('input[name="search"]')?.closest("form") as HTMLFormElement;
+    const scopeForm = view.querySelector('select[name="scope"]')?.closest("form") as HTMLFormElement;
+
+    expect(searchForm.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
+    expect(view.querySelector('input[name="includeEnded"]')?.closest("label")?.className).toContain("col-span-full");
+    expect(scopeForm.className).toContain("flex-row");
+    expect(scopeForm.querySelector("label")?.className).toContain("flex-1");
+    for (const form of [searchForm, scopeForm]) expect(form.closest("section")?.className).toContain("sm:max-lg:p-4");
+  });
+});

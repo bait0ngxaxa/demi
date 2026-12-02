@@ -6,7 +6,7 @@ import { buttonClassName } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
-import { Panel } from "@/components/ui/panel";
+import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
@@ -168,7 +168,9 @@ function RoundStrip({ entries }: { entries: readonly CareTrackingRoundStripEntry
   if (entries.length === 0) return null;
 
   return (
-    <ol aria-label="ความคืบหน้าแต่ละครั้ง" className="flex flex-wrap gap-1.5">
+    // Below lg the strip stays one row and scrolls sideways instead of wrapping under the round line. It is the
+    // containing block (relative) so the sr-only labels of hidden rounds are clipped with it, not widening the page.
+    <ol aria-label="ความคืบหน้าแต่ละครั้ง" className="flex flex-wrap gap-1.5 max-lg:relative max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:[&>li]:shrink-0">
       {entries.map(({ roundNumber, state }) => (
         <li data-round-state={state} key={roundNumber}>
           <span
@@ -275,23 +277,25 @@ function CareTrackingRow({ item, readOnly }: { item: CareTrackingItem; readOnly:
   const action = readOnly ? null : careNextStepAction(item.relationshipId, item.nextStep);
 
   return (
-    <li className="grid gap-4 px-5 py-5 sm:px-7 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,11rem)] lg:gap-6">
-      <div className="min-w-0">
-        <h3 className="break-words text-lg font-semibold text-text">{item.displayName}</h3>
-        <p className="mt-1 text-sm text-text-muted">HN {item.hospitalNumber ?? "ไม่ระบุ"}</p>
+    <li className="grid gap-3 px-4 py-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,11rem)] lg:gap-6 lg:px-7 lg:py-5">
+      {/* Below lg: name and HN share a line when they fit; the OSM line stays its own. */}
+      <div className="min-w-0 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:gap-x-2">
+        <h3 className="break-words text-lg font-semibold text-text max-lg:text-base">{item.displayName}</h3>
+        <p className="mt-1 text-sm text-text-muted max-lg:mt-0">HN {item.hospitalNumber ?? "ไม่ระบุ"}</p>
         {item.assignedOsmDisplayName && !readOnly ? (
-          <p className="mt-1 break-words text-sm text-text-muted">อสม. {item.assignedOsmDisplayName}</p>
+          <p className="mt-1 break-words text-sm text-text-muted max-lg:mt-0 max-lg:basis-full">อสม. {item.assignedOsmDisplayName}</p>
         ) : null}
       </div>
 
-      <div className="min-w-0 space-y-2">
-        <p className="text-xs text-text-muted lg:sr-only">สถานะการดูแล</p>
+      {/* Below lg: the stage badge and the signal badges wrap in one row. */}
+      <div className="min-w-0 space-y-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-2 max-lg:space-y-0">
+        <p className="sr-only">สถานะการดูแล</p>
         <StatusBadge variant={ENDED_CARE_STAGES.has(item.stage) ? "neutral" : "info"}>{item.stageLabel}</StatusBadge>
         <SignalBadges item={item} />
       </div>
 
-      <div className="min-w-0 space-y-2">
-        <p className="text-xs text-text-muted lg:sr-only">ความคืบหน้า</p>
+      <div className="min-w-0 space-y-2 max-lg:space-y-1.5">
+        <p className="sr-only">ความคืบหน้า</p>
         {item.currentRound ? (
           <p className="text-sm font-semibold text-text">
             ครั้งที่ {item.currentRound.roundNumber} · ทำแล้ว {item.currentRound.doneItems}/{item.currentRound.plannedItems} รายการ
@@ -302,14 +306,15 @@ function CareTrackingRow({ item, readOnly }: { item: CareTrackingItem; readOnly:
         <RoundStrip entries={item.roundStrip} />
       </div>
 
-      <dl className="min-w-0 space-y-2 text-sm">
-        <div>
-          <dt className="text-xs text-text-muted">ความเคลื่อนไหวล่าสุด</dt>
-          <dd className="text-text">{item.lastActivityAt ? formatDate(item.lastActivityAt) : "ยังไม่มีการบันทึก"}</dd>
+      {/* Below lg each term sits beside its value as one short muted line. */}
+      <dl className="min-w-0 space-y-2 text-sm max-lg:space-y-0.5">
+        <div className="max-lg:flex max-lg:flex-wrap max-lg:gap-x-1.5">
+          <dt className="text-xs text-text-muted max-lg:text-sm">ความเคลื่อนไหวล่าสุด</dt>
+          <dd className="text-text max-lg:text-text-muted">{item.lastActivityAt ? formatDate(item.lastActivityAt) : "ยังไม่มีการบันทึก"}</dd>
         </div>
-        <div>
-          <dt className="text-xs text-text-muted">นัดถัดไป</dt>
-          <dd className="text-text">
+        <div className="max-lg:flex max-lg:flex-wrap max-lg:gap-x-1.5">
+          <dt className="text-xs text-text-muted max-lg:text-sm">นัดถัดไป</dt>
+          <dd className="text-text max-lg:text-text-muted">
             {item.nextAppointment
               ? `${formatDate(item.nextAppointment.scheduledAt)} · ${APPOINTMENT_TYPE_LABELS[item.nextAppointment.type]}`
               : "ยังไม่มีนัด"}
@@ -321,7 +326,7 @@ function CareTrackingRow({ item, readOnly }: { item: CareTrackingItem; readOnly:
         {action ? (
           <Link
             aria-label={`${action.label} สำหรับ${item.displayName}`}
-            className={buttonClassName({ size: "compact", variant: "primary" })}
+            className={buttonClassName({ size: "compact", variant: "primary", className: "max-lg:w-full" })}
             href={action.href}
             prefetch={false}
           >
@@ -422,10 +427,10 @@ export function CareTrackingWorkspaceView({
       />
 
       <div className="space-y-6 pt-8">
-        <Panel>
+        <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
           <p className="text-sm font-semibold text-text-muted">โรงพยาบาลที่ดำเนินการ</p>
           {scopes.length > 1 ? (
-            <Form action={SERVICES_PATH} className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Form action={SERVICES_PATH} className="mt-2 flex flex-row items-end gap-3">
               <label className="block min-w-0 flex-1 space-y-2 text-sm font-semibold sm:max-w-md">
                 <span className="sr-only">เลือกโรงพยาบาล</span>
                 <Select defaultValue={scopeKey(selectedScope)} key={scopeKey(selectedScope)} name="scope">
@@ -434,7 +439,7 @@ export function CareTrackingWorkspaceView({
                   ))}
                 </Select>
               </label>
-              <PendingSubmitButton pendingLabel="กำลังเปลี่ยนโรงพยาบาล..." size="compact" variant="secondary">
+              <PendingSubmitButton className="max-lg:shrink-0" pendingLabel="กำลังเปลี่ยนโรงพยาบาล..." size="compact" variant="secondary">
                 เลือกโรงพยาบาล
               </PendingSubmitButton>
             </Form>
@@ -449,9 +454,10 @@ export function CareTrackingWorkspaceView({
           ) : null}
         </Panel>
 
-        <Panel>
+        <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
           <h2 className="text-xl font-semibold tracking-[-0.02em]">ค้นหาผู้ป่วย</h2>
-          <Form action={SERVICES_PATH} className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+          {/* The search input and its button share one row on every width; the checkbox spans the row below. */}
+          <Form action={SERVICES_PATH} className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 lg:gap-4">
             <input name="hospitalId" type="hidden" value={state.hospitalId} />
             {state.childHospitalId ? <input name="childHospitalId" type="hidden" value={state.childHospitalId} /> : null}
             {state.stages.map((stage) => <input key={stage} name="stage" type="hidden" value={stage} />)}
@@ -467,7 +473,7 @@ export function CareTrackingWorkspaceView({
               />
             </label>
             <PendingSubmitButton pendingLabel="กำลังค้นหา...">ค้นหา</PendingSubmitButton>
-            <label className="flex min-h-11 items-center gap-3 text-sm text-text lg:col-span-full">
+            <label className="col-span-full flex min-h-11 items-center gap-3 text-sm text-text">
               <input
                 className="size-5 shrink-0 accent-action-primary"
                 defaultChecked={state.includeEnded}
@@ -493,9 +499,15 @@ export function CareTrackingWorkspaceView({
         {result ? (
           <section aria-labelledby="services-results-heading" aria-live="polite" className="space-y-5">
             <FilterChips result={result} state={state} />
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h2 className="text-xl font-semibold tracking-[-0.02em]" id="services-results-heading">ผู้ป่วยที่ติดตาม</h2>
-              <p className="text-sm text-text-muted">พบ {result.total} คน จากทั้งหมด {result.summary.total} คน</p>
+            <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 className="text-xl font-semibold tracking-[-0.02em]" id="services-results-heading">ผู้ป่วยที่ติดตาม</h2>
+                <p className="text-sm text-text-muted">พบ {result.total} คน จากทั้งหมด {result.summary.total} คน</p>
+              </div>
+              {/* True by construction: the query lists Patients with any CT-D1 signal first. */}
+              {result.items.length > 0 ? (
+                <p className="mt-1 text-sm text-text-muted" data-care-tracking-sort-caption="">ผู้ที่มีสิ่งที่ต้องติดตามอยู่ด้านบน</p>
+              ) : null}
             </div>
 
             {result.items.length > 0 ? (
