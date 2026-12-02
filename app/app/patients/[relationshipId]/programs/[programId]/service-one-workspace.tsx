@@ -9,6 +9,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { getEvidenceImageOptimizationErrorMessage } from "@/modules/patient-evidence/client/patient-evidence-image-optimizer";
 import { replacePatientEvidenceFile } from "@/modules/patient-evidence/client/patient-evidence-upload-payload";
@@ -411,6 +412,14 @@ export function EvidenceAttachmentControl({
   );
 }
 
+/**
+ * M5-3 (R3/R4): on the round step page the tool's submit is pinned below lg as the form's last child. Off (the
+ * services hub, patientMode) it renders the button alone, exactly as before; from lg the bar adds nothing.
+ */
+function ToolSubmitRow({ children, sticky }: { children: React.ReactNode; sticky: boolean }): React.JSX.Element {
+  return sticky ? <StickyActionBar>{children}</StickyActionBar> : <>{children}</>;
+}
+
 function ActivityCard({
   activity,
   children,
@@ -463,7 +472,22 @@ function RoutineEntriesView({ activity }: { activity: PatientProgramServiceOnePr
     <div className="mt-4 border-t border-border pt-4">
       <p className="text-sm text-text-muted">วัน เดือน ปี: <span className="font-semibold text-text">{formatServiceDate(activity.routineDate)}</span></p>
       {activity.entries.length > 0 ? (
-        <div className="mt-3 overflow-x-auto">
+        <>
+        <ul aria-label="รายการตารางชีวิต" className="mt-3 space-y-2 sm:hidden">
+          {activity.entries.map((entry, index) => (
+            <li className="rounded-control border border-border px-3 py-2" key={`${index}-${entry.activity}`}>
+              <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                <dt className="text-text-muted">เวลา</dt>
+                <dd className="text-text">{entry.timeText ?? "–"}</dd>
+                <dt className="text-text-muted">กิจวัตรประจำวัน</dt>
+                <dd className="break-words text-text">{entry.activity}</dd>
+                <dt className="text-text-muted">การปรับพฤติกรรม</dt>
+                <dd className="break-words text-text">{entry.adjustment ?? "–"}</dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 overflow-x-auto max-sm:hidden">
           <table className="w-full min-w-[28rem] text-left text-sm">
             <thead className="text-text-muted">
               <tr>
@@ -483,6 +507,7 @@ function RoutineEntriesView({ activity }: { activity: PatientProgramServiceOnePr
             </tbody>
           </table>
         </div>
+        </>
       ) : null}
     </div>
   );
@@ -492,6 +517,7 @@ function RoutineCard({
   activity,
   canManage,
   patientMode = false,
+  stickySubmit = false,
   submissionNonce,
   nextHref,
   programId,
@@ -501,6 +527,7 @@ function RoutineCard({
   activity: PatientProgramServiceOneProjection["routine"];
   canManage: boolean;
   patientMode?: boolean;
+  stickySubmit?: boolean;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -626,9 +653,11 @@ function RoutineCard({
           <p className="text-sm leading-6 text-text-muted">
             {patientMode ? "กรอกกิจวัตรประจำวันอย่างน้อย 1 แถว แถวที่ไม่มีกิจวัตรจะไม่ถูกบันทึก" : "กรอก “กิจวัตรประจำวัน” อย่างน้อย 1 แถว หรือบันทึกเฉพาะวันที่แล้วแนบรูปหน้ากระดาษ แถวที่ไม่มีกิจวัตรจะไม่ถูกบันทึก"}
           </p>
-          <Button disabled={locked || routineDate === "" || (patientMode && filledEntries.length === 0)} loading={pending} size="compact" type="submit">
-            {pending ? "กำลังบันทึก…" : patientMode || filledEntries.length > 0 ? "บันทึกตารางชีวิต" : "บันทึกวันที่ แล้วแนบรูป"}
-          </Button>
+          <ToolSubmitRow sticky={stickySubmit}>
+            <Button disabled={locked || routineDate === "" || (patientMode && filledEntries.length === 0)} loading={pending} size="compact" type="submit">
+              {pending ? "กำลังบันทึก…" : patientMode || filledEntries.length > 0 ? "บันทึกตารางชีวิต" : "บันทึกวันที่ แล้วแนบรูป"}
+            </Button>
+          </ToolSubmitRow>
         </form>
       ) : (
         <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
@@ -656,6 +685,7 @@ function FloatingChartCard({
   activity,
   canManage,
   patientMode = false,
+  stickySubmit = false,
   submissionNonce,
   nextHref,
   programId,
@@ -665,6 +695,7 @@ function FloatingChartCard({
   activity: PatientProgramServiceOneProjection["floatingChart"];
   canManage: boolean;
   patientMode?: boolean;
+  stickySubmit?: boolean;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -804,9 +835,11 @@ function FloatingChartCard({
               />
               <span className="text-xs font-normal leading-5 text-text-muted">ไม่เกิน 2,000 ตัวอักษร</span>
             </label>
-            <Button disabled={pending || unknownOutcome} loading={pending} size="compact" type="submit">
-              {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
-            </Button>
+            <ToolSubmitRow sticky={stickySubmit}>
+              <Button disabled={pending || unknownOutcome} loading={pending} size="compact" type="submit">
+                {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+              </Button>
+            </ToolSubmitRow>
           </form>
           {roundNumber === 4 ? (
             <FloatingChartComparison currentScores={scores} roundOneScores={activity.roundOneScores} />
@@ -903,6 +936,7 @@ function DreamCard({
   activity,
   canManage,
   patientMode = false,
+  stickySubmit = false,
   submissionNonce,
   nextHref,
   programId,
@@ -912,6 +946,7 @@ function DreamCard({
   activity: PatientProgramServiceOneProjection["dreamCard"];
   canManage: boolean;
   patientMode?: boolean;
+  stickySubmit?: boolean;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -961,9 +996,11 @@ function DreamCard({
               />
             </label>
           ))}
-          <Button disabled={pending || unknownOutcome} loading={pending} size="compact" type="submit">
-            {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
-          </Button>
+          <ToolSubmitRow sticky={stickySubmit}>
+            <Button disabled={pending || unknownOutcome} loading={pending} size="compact" type="submit">
+              {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+            </Button>
+          </ToolSubmitRow>
         </form>
       ) : (
         <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
@@ -1007,6 +1044,7 @@ function ConfidenceCard({
   activity,
   canManage,
   patientMode = false,
+  stickySubmit = false,
   submissionNonce,
   nextHref,
   programId,
@@ -1015,6 +1053,7 @@ function ConfidenceCard({
   activity: PatientProgramServiceOneProjection["confidence"];
   canManage: boolean;
   patientMode?: boolean;
+  stickySubmit?: boolean;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -1072,9 +1111,11 @@ function ConfidenceCard({
             />
             <span className="text-xs font-normal leading-5 text-text-muted">ไม่เกิน 2,000 ตัวอักษร</span>
           </label>
-          <Button disabled={pending || unknownOutcome} loading={pending} size="compact" type="submit">
-            {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
-          </Button>
+          <ToolSubmitRow sticky={stickySubmit}>
+            <Button disabled={pending || unknownOutcome} loading={pending} size="compact" type="submit">
+              {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+            </Button>
+          </ToolSubmitRow>
         </form>
       ) : (
         <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
@@ -1109,10 +1150,13 @@ export function ServiceOneToolStep({
   relationshipId,
   roundNumber,
   serviceOne,
+  stickySubmit = false,
   tool,
 }: {
   canManage: boolean;
   patientMode?: boolean;
+  /** M5-3 (R4): set by the round step page only; the services hub (patientMode) never passes it. */
+  stickySubmit?: boolean;
   submissionNonce?: string;
   nextHref: string | null;
   programId: string;
@@ -1122,7 +1166,7 @@ export function ServiceOneToolStep({
   tool: ServiceOneToolKey;
 }): React.JSX.Element {
   const [editing, setEditing] = useState(false);
-  const shared = { canManage, nextHref, programId, roundNumber, patientMode, submissionNonce };
+  const shared = { canManage, nextHref, programId, roundNumber, patientMode, stickySubmit, submissionNonce };
   const display: PatientProgramServiceOneProjection = (editing || patientMode) && canManage ? { ...serviceOne, [tool]: { ...serviceOne[tool], recorded: false } } : serviceOne;
   let form: React.JSX.Element;
 

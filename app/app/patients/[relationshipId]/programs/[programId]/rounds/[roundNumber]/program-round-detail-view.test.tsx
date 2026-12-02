@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { PatientProgramStatus } from "@prisma/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -15,8 +17,14 @@ vi.mock("./round-vitals-form", () => ({ RoundVitalsForm: () => null }));
 vi.mock("./round-review-button", () => ({ RoundReviewButton: () => null }));
 vi.mock("./round-achieve-score-form", () => ({ RoundAchieveScoreForm: () => null }));
 vi.mock("../../service-one-workspace", () => ({ ServiceOneToolStep: () => null }));
+// The bar needs the shell's screen context; exposing the href PageHeader hands it is enough to check Close.
+vi.mock("@/components/ui/mobile-top-bar", () => ({
+  MobileTopBar: ({ breadcrumbHref }: { breadcrumbHref: string | null }) => <span data-close-target={breadcrumbHref ?? ""} />,
+}));
 
-import { roundGuideline } from "@/modules/patient-program-rounds/domain/round-steps";
+import { resolveMobileScreenKind } from "@/components/app-shell/mobile-screen-kind";
+import { resolveUpTarget } from "@/components/app-shell/up-navigation";
+import { roundGuideline, roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
 import {
   buildProgramRoundDetail,
   type ProgramRoundRecord,
@@ -160,5 +168,60 @@ describe("round page follow-up card (rounds 3+)", () => {
   it("leaves rounds 1 and 2 without the card", () => {
     expect(render(program([]), 1)).not.toContain(CARD_HEADING);
     expect(render(program([1]), 2)).not.toContain(CARD_HEADING);
+  });
+});
+
+function renderStep(record: ProgramRoundRecord, roundNumber: number, stepIndex: number): HTMLElement {
+  const detail = buildProgramRoundDetail(record, roundNumber, { displayName: "สมชาย ผู้ป่วย" }, { canManage: true });
+  const step = detail.status.steps[stepIndex];
+  if (!step) throw new Error("Missing step fixture");
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(
+    <ProgramRoundDetailView currentStep={roundStepKey(step)} detail={detail} nonces={nonces} todayServiceDate="2026-10-21" />,
+  );
+  return host;
+}
+
+describe("M5-3 round step page as a mobile flow (R2)", () => {
+  const roundsPath = `/app/patients/${relationshipId}/programs/${programId}/rounds`;
+
+  it("is a flow whose Close returns to the rounds list; the rounds list stays a stack", () => {
+    const host = document.createElement("div");
+    host.innerHTML = render(program([]), 1);
+    const breadcrumbHref = host.querySelector("[data-close-target]")?.getAttribute("data-close-target") ?? null;
+    const kind = resolveMobileScreenKind(`${roundsPath}/1`, []);
+
+    expect(kind).toBe("flow");
+    expect(resolveMobileScreenKind(roundsPath, [])).toBe("stack");
+    expect(breadcrumbHref).toBe(roundsPath);
+    expect(resolveUpTarget({ kind, breadcrumbHref, activeTabHref: "/app/patients/assigned", pathname: `${roundsPath}/1`, workspace: null })).toBe(roundsPath);
+  });
+
+  it("keeps the footer's next-step link and href", () => {
+    const host = renderStep(program([]), 1, 0);
+    const next = [...host.querySelectorAll("a")].find((link) => link.textContent === "ขั้นตอนถัดไป");
+
+    expect(next?.getAttribute("href")).toContain(`${roundsPath}/1?after=`);
+  });
+
+  describe("layout contract — M5-3 round step page (below lg only)", () => {
+    it("stacks the footer below lg with a full-width next link, and keeps the row from lg", () => {
+      const host = renderStep(program([]), 1, 0);
+      const next = [...host.querySelectorAll("a")].find((link) => link.textContent === "ขั้นตอนถัดไป");
+      const footer = next?.parentElement;
+
+      expect(next?.className).toContain("max-lg:w-full");
+      expect(footer?.className).toContain("flex-col");
+      expect(footer?.className).toContain("lg:flex-row lg:items-center lg:justify-between");
+      expect(footer?.className).not.toContain("sm:flex-row");
+    });
+
+    it("pads the step Panel 16px below lg and tightens the top gap", () => {
+      const host = renderStep(program([]), 1, 0);
+      const heading = host.querySelector("#program-round-current-step-heading");
+
+      expect(heading?.closest("section")?.className).toContain("sm:max-lg:p-4");
+      expect(host.querySelector(".space-y-6")?.className).toContain("max-lg:pt-4");
+    });
   });
 });

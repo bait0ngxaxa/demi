@@ -8,7 +8,7 @@ import { RoundPlanEditor, PlanItemControl } from "./round-plan-editor";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
   VITALS_MEASUREMENT_LABELS,
@@ -66,6 +66,9 @@ const TOOL_KEYS: Partial<Record<RoundStepState["code"], ServiceOneToolKey>> = {
 };
 
 const linkClassName = "font-semibold text-brand-strong underline decoration-brand-muted underline-offset-4";
+
+/** A step's primary link-out (to /new pages): full width below lg, the plain primary button from lg. */
+const stepCtaClassName = buttonClassName({ variant: "primary", className: "max-lg:w-full" });
 
 function stepBadgeVariant(step: RoundStepState): "success" | "warning" | "neutral" {
   return step.status === "DONE" ? "success" : step.status === "SKIPPED" ? "warning" : "neutral";
@@ -157,7 +160,7 @@ function FollowupEntry({ context }: { context: StepContext }): React.JSX.Element
       <p className="text-sm leading-6 text-text-muted">
         สัญญาณชีพ ความคืบหน้าตามแผน และคำตอบ “ปรับแผนหรือไม่” ของครั้งนี้บันทึกในแบบบันทึกการติดตามผลชุดเดียว
       </p>
-      <Link className={buttonClassName({ variant: "primary" })} href={newFollowupHref(context, context.nextHref)}>
+      <Link className={stepCtaClassName} href={newFollowupHref(context, context.nextHref)}>
         บันทึกการติดตามผลของครั้งนี้
       </Link>
     </div>
@@ -195,7 +198,7 @@ function FollowupSummaryCard({ context }: { context: StepContext }): React.JSX.E
   const summary = detail.followupSummary;
 
   return (
-    <Panel>
+    <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
       <h2 className="text-lg font-semibold text-text">การติดตาม</h2>
       {summary ? (
         <>
@@ -266,6 +269,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
         relationshipId={detail.patientHospitalRelationshipId}
         roundNumber={detail.roundNumber}
         serviceOne={detail.serviceOne}
+        stickySubmit
         tool={toolKey}
       />
     );
@@ -280,7 +284,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
         return (
           <div className="space-y-4">
             <RoundVitalsValues recorder vitals={detail.vitals} />
-            {editable && detail.vitals.source === "ROUND_VITALS" && detail.vitals.byPatient ? <details className="mt-4"><summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring">บันทึกใหม่แทนค่าที่ผู้ป่วยบันทึก</summary><RoundVitalsForm heightEditable={detail.vitalsForm.heightEditable} initialValues={detail.vitals} defaultServiceDate={vitalsServiceDate ?? context.todayServiceDate} latestHeightCm={detail.vitalsForm.latestHeightCm} nextHref={nextHref} occupation={detail.patient.occupation} patientDisplayName={detail.patient.displayName} patientHospitalRelationshipId={detail.patientHospitalRelationshipId} patientProgramId={detail.patientProgramId} profile={null} roundNumber={detail.roundNumber} submissionNonce={context.nonces.vitals} todayServiceDate={context.todayServiceDate} /></details> : null}
+            {editable && detail.vitals.source === "ROUND_VITALS" && detail.vitals.byPatient ? <details className="mt-4"><summary className="min-h-11 cursor-pointer rounded-control py-3 font-semibold text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring">บันทึกใหม่แทนค่าที่ผู้ป่วยบันทึก</summary><RoundVitalsForm heightEditable={detail.vitalsForm.heightEditable} initialValues={detail.vitals} defaultServiceDate={vitalsServiceDate ?? context.todayServiceDate} latestHeightCm={detail.vitalsForm.latestHeightCm} nextHref={nextHref} occupation={detail.patient.occupation} patientDisplayName={detail.patient.displayName} patientHospitalRelationshipId={detail.patientHospitalRelationshipId} patientProgramId={detail.patientProgramId} profile={null} roundNumber={detail.roundNumber} stickySubmit submissionNonce={context.nonces.vitals} todayServiceDate={context.todayServiceDate} /></details> : null}
             {missing.length > 0 ? (
               <Alert variant="warning">
                 ยังขาด: {missing.map((measurement) => VITALS_MEASUREMENT_LABELS[measurement]).join(" · ")}
@@ -300,6 +304,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
                 patientProgramId={detail.patientProgramId}
                 profile={null}
                 roundNumber={detail.roundNumber}
+                stickySubmit
                 submissionNonce={context.nonces.vitals}
                 supplement={{ serviceDate: vitalsServiceDate, missing }}
                 todayServiceDate={context.todayServiceDate}
@@ -333,6 +338,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
               : null
           }
           roundNumber={detail.roundNumber}
+          stickySubmit
           submissionNonce={context.nonces.vitals}
           todayServiceDate={context.todayServiceDate}
         />
@@ -351,6 +357,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
               nextHref={nextHref}
               occupation={detail.patient.occupation}
               preferredName={detail.patient.preferredName}
+              stickySubmit
               submissionNonce={context.nonces.vitals}
               profileVersion={detail.patient.profileVersion}
               target={target}
@@ -381,7 +388,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
             บันทึกแบบประเมิน {instrumentLabel}
           </p>
           <Link
-            className={buttonClassName({ variant: "primary" })}
+            className={stepCtaClassName}
             href={`/app/patients/${encodeURIComponent(detail.patientHospitalRelationshipId)}/screenings/new?programId=${encodeURIComponent(detail.patientProgramId)}&instrument=${step.code}`}
           >
             ทำแบบประเมิน {instrumentLabel}
@@ -430,7 +437,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
           </Link>
         ) : editable ? (
           <div className="space-y-2">
-            <Link className={buttonClassName({ variant: "primary" })} href={`${programPath}/goals/new?${buildRoundReturnQuery(nextHref)}`}>
+            <Link className={stepCtaClassName} href={`${programPath}/goals/new?${buildRoundReturnQuery(nextHref)}`}>
               สร้างแผนสุขภาพ
             </Link>
           </div>
@@ -502,7 +509,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
         <div className="space-y-2">
           <p className="text-sm text-text-muted">การติดตามผลของครั้งนี้เลือก “ปรับแผน” สร้างแผนฉบับใหม่</p>
           <Link
-            className={buttonClassName({ variant: "primary" })}
+            className={stepCtaClassName}
             href={`${programPath}/goals/new?sourceFollowupId=${encodeURIComponent(detail.followupId)}&${buildRoundReturnQuery(nextHref)}`}
           >
             สร้างแผนสุขภาพดีของฉัน
@@ -585,7 +592,7 @@ function ExtraActivities({ context }: { context: StepContext }): React.JSX.Eleme
   }
 
   return (
-    <Panel>
+    <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
       <h2 className="text-lg font-semibold text-text">การจัดบริการเพิ่ม</h2>
       <p className="mt-1 text-sm leading-6 text-text-muted">
         บันทึกว่าได้ทบทวนผลแบบประเมิน PAM/PROMs เดิมกับผู้ป่วยในครั้งนี้ (ไม่สร้างผลใหม่ และไม่นับในรายการของครั้งนี้)
@@ -681,7 +688,7 @@ export function ProgramRoundDetailView({
         title={detail.title}
       />
 
-      <div className="space-y-6 pt-6">
+      <div className="space-y-6 pt-6 max-lg:pt-4">
         {detail.programStatus === "COMPLETED" ? (
           <Alert variant="neutral">โปรแกรมนี้จบแล้ว</Alert>
         ) : status.state === "COMPLETED" ? (
@@ -697,7 +704,7 @@ export function ProgramRoundDetailView({
 
         {isFollowupRound(detail.roundNumber) ? <FollowupSummaryCard context={context} /> : null}
         {editable ? <RoundPlanEditor choices={detail.planChoices ?? []} submissionNonce={randomUUID()} target={target} /> : null}
-        {total === 0 ? <Panel><p className="text-sm text-text-muted">ยังไม่มีรายการ เพิ่มรายการที่จะทำในครั้งนี้</p></Panel> : null}
+        {total === 0 ? <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}><p className="text-sm text-text-muted">ยังไม่มีรายการ เพิ่มรายการที่จะทำในครั้งนี้</p></Panel> : null}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3 text-sm">
             <span className="font-semibold text-text">
@@ -728,7 +735,7 @@ export function ProgramRoundDetailView({
               </summary>
               {timeline}
             </details>
-            <Panel>
+            <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
               <p className="text-sm text-text-muted">
                 ขั้นตอนที่ {step ? stepIndex + 1 : stepCount}/{stepCount}
               </p>
@@ -749,7 +756,7 @@ export function ProgramRoundDetailView({
               </div>
 
               {step ? (
-                <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5 lg:flex-row lg:items-center lg:justify-between">
                   <div className="space-y-2">
                     {step.status === "SKIPPED" ? (
                       <p className="break-words text-sm text-text-muted">ข้ามแล้ว · เหตุผล: {roundSkipDescription(step)}</p>
@@ -761,13 +768,14 @@ export function ProgramRoundDetailView({
                         planItemId={step.planItemId}
                         stepLabel={step.label}
                         target={target}
+                        triggerClassName="max-lg:w-full"
                       />
                     ) : null}
                     {editable && step.planItemId && step.status === "SKIPPED" ? (
                       <UnskipStepControl planItemId={step.planItemId} target={target} />
                     ) : null}
                   </div>
-                  <Link className={buttonClassName({ variant: "secondary" })} href={nextHref}>
+                  <Link className={buttonClassName({ variant: "secondary", className: "max-lg:w-full" })} href={nextHref}>
                     ขั้นตอนถัดไป
                   </Link>
                 </div>
