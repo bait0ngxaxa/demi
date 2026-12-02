@@ -9,9 +9,10 @@ import { hasPatientActivationHospitalScope } from "@/modules/patient-activation/
 import { getPatientActivationCandidateForRelationship } from "@/modules/patient-activation/services/patient-activation-query-service";
 import type { PatientActivationCandidate } from "@/modules/patient-activation/services/patient-activation-query-service";
 import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
+import { ChevronGlyph } from "@/components/ui/glyphs";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { getPatientClassificationLabel } from "@/modules/patient-classification/presentation/patient-classification-labels";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
@@ -44,6 +45,7 @@ import { CompletedPatientPrograms, PatientProgramView } from "./programs/patient
 import { PatientProgramOpenControl } from "./programs/program-mutation-controls";
 import { resolvePatientCareNextStep } from "@/modules/care-tracking/domain/care-next-step";
 import { PatientResponsibleOsmSection, type PatientResponsibleOsmSectionState } from "./patient-responsible-osm-section";
+import { PatientDetailTabsNav } from "./patient-detail-tabs-nav";
 
 export const metadata: Metadata = {
   title: "รายละเอียดผู้ป่วย",
@@ -149,26 +151,27 @@ function PatientSummary({
   roundsOverview: ProgramRoundsOverview | null;
 }): React.JSX.Element {
   return (
-    <Panel aria-label="ข้อมูลสรุปผู้ป่วย" className="mt-6">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-5">
+    // Below lg: 2 columns with HN and โรงพยาบาล first; each status badge keeps its <dt> label.
+    <Panel aria-label="ข้อมูลสรุปผู้ป่วย" className={`mt-6 max-lg:mt-4 ${PANEL_COMPACT_BELOW_LG_CLASS_NAME}`}>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-x-4 lg:gap-y-4 xl:grid-cols-5">
         <div className="min-w-0">
-          <dt className="text-xs font-semibold text-text-muted sm:text-sm">HN</dt>
+          <dt className="text-xs font-semibold text-text-muted lg:text-sm">HN</dt>
           <dd className="mt-1 break-words font-semibold text-text">{patient.hospitalNumber ?? "ไม่ระบุ"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs font-semibold text-text-muted sm:text-sm">โรงพยาบาล</dt>
+          <dt className="text-xs font-semibold text-text-muted lg:text-sm">โรงพยาบาล</dt>
           <dd className="mt-1 break-words font-semibold text-text">{patient.hospital.name}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs font-semibold text-text-muted sm:text-sm">สถานะผู้ป่วย</dt>
+          <dt className="text-xs font-semibold text-text-muted lg:text-sm">สถานะผู้ป่วย</dt>
           <dd className="mt-1"><StatusBadge variant={classification ? "info" : "neutral"}>{getPatientClassificationLabel(classification?.classification)}</StatusBadge></dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs font-semibold text-text-muted sm:text-sm">สถานะโปรแกรม</dt>
+          <dt className="text-xs font-semibold text-text-muted lg:text-sm">สถานะโปรแกรม</dt>
           <dd className="mt-1"><StatusBadge variant={programStatusVariant(latestProgram)}>{programStatusLabel(latestProgram)}</StatusBadge></dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs font-semibold text-text-muted sm:text-sm">ความคืบหน้ารอบ</dt>
+          <dt className="text-xs font-semibold text-text-muted lg:text-sm">ความคืบหน้ารอบ</dt>
           <dd className="mt-1"><StatusBadge variant={roundProgressVariant(latestProgram, roundsOverview, roundsError)}>{roundProgressLabel(latestProgram, roundsOverview, roundsError)}</StatusBadge></dd>
         </div>
       </dl>
@@ -231,7 +234,7 @@ function PatientActivationStatusPanel({
   const activationHref = `/app/patients/activation?hospitalId=${encodeURIComponent(hospitalId)}&relationshipId=${encodeURIComponent(relationshipId)}`;
 
   return (
-    <Panel aria-labelledby="patient-activation-status-heading">
+    <Panel aria-labelledby="patient-activation-status-heading" className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h3 className="text-lg font-semibold text-text" id="patient-activation-status-heading">บัญชีผู้ป่วย</h3>
@@ -317,13 +320,15 @@ function PatientNextStepPanel({
     : null;
 
   return (
-    <Panel aria-labelledby="patient-next-step-heading" className="mt-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <Panel aria-labelledby="patient-next-step-heading" className={`mt-5 ${PANEL_COMPACT_BELOW_LG_CLASS_NAME}`}>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-text" id="patient-next-step-heading">ขั้นตอนถัดไป</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-text-muted">{description}</p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-3">
+        {/* Below lg every action is full width, the BASELINE secondary control under the primary one. The open
+            control is a form, so it is widened from here (its button) rather than rendered again. */}
+        <div className="flex shrink-0 flex-col items-stretch gap-3 lg:flex-row lg:flex-wrap lg:items-center max-lg:[&_form_button]:w-full">
           {nextStep.type === "BASELINE" ? (
             <>
               <Link
@@ -377,6 +382,23 @@ function PatientNextStepPanel({
   );
 }
 
+/**
+ * Below lg a history destination is one row: the <li> is the positioning box and the link's ::after covers it
+ * (the M4b-2 medications pattern), title left, link text and chevron right.
+ */
+const HISTORY_ROW_CLASS_NAME =
+  "max-lg:relative max-lg:flex max-lg:min-h-14 max-lg:flex-row max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:py-2";
+const HISTORY_LINK_CLASS_NAME =
+  "inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring max-lg:gap-1 max-lg:text-right max-lg:text-sm max-lg:no-underline max-lg:after:absolute max-lg:after:inset-0";
+
+function HistoryRowChevron(): React.JSX.Element {
+  return (
+    <span aria-hidden="true" className="shrink-0 text-text-muted lg:hidden">
+      <ChevronGlyph direction="right" />
+    </span>
+  );
+}
+
 function HistoryTab({
   baseline,
   programs,
@@ -398,14 +420,15 @@ function HistoryTab({
 
   return (
     <section aria-labelledby="patient-history-heading" className="scroll-mt-24" id="patient-history" tabIndex={-1}>
-      <Panel>
+      <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
         <h2 className="text-xl font-semibold text-text" id="patient-history-heading">ประวัติและรายการที่เกี่ยวข้อง</h2>
         <ol className="mt-4 divide-y divide-border border-y border-border">
-          <li className="py-4">
-            <h3 className="font-semibold text-text">การจัดบริการ</h3>
+          <li className={active ? `py-4 ${HISTORY_ROW_CLASS_NAME}` : "py-4"}>
+            <h3 className="font-semibold text-text max-lg:shrink-0">การจัดบริการ</h3>
             {active ? (
-              <Link className="mt-1 inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href={`${patientPath}/programs/${encodeURIComponent(active.programId)}/rounds`} prefetch={false}>
+              <Link className={`mt-1 ${HISTORY_LINK_CLASS_NAME} max-lg:mt-0`} href={`${patientPath}/programs/${encodeURIComponent(active.programId)}/rounds`} prefetch={false}>
                 ดูการจัดบริการของโปรแกรมปัจจุบัน
+                <HistoryRowChevron />
               </Link>
             ) : (
               <p className="mt-1 text-sm leading-6 text-text-muted">ไม่มีโปรแกรมที่กำลังดำเนินการ</p>
@@ -416,21 +439,23 @@ function HistoryTab({
             <CompletedPatientPrograms programs={programs} relationshipId={relationshipId} />
           </li>
           {simpleDestinations.map((destination) => (
-            <li className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between" key={destination.label}>
-              <h3 className="font-semibold text-text">{destination.label}</h3>
-              <Link className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href={destination.href} prefetch={false}>
+            <li className={`flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between ${HISTORY_ROW_CLASS_NAME}`} key={destination.label}>
+              <h3 className="font-semibold text-text max-lg:shrink-0">{destination.label}</h3>
+              <Link className={HISTORY_LINK_CLASS_NAME} href={destination.href} prefetch={false}>
                 {destination.action}
+                <HistoryRowChevron />
               </Link>
             </li>
           ))}
           {baseline.baseline ? (
-            <li className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <li className={`flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between ${HISTORY_ROW_CLASS_NAME}`}>
               <div>
                 <h3 className="font-semibold text-text">ข้อมูลตั้งต้น</h3>
                 <p className="text-sm text-text-muted">บันทึกเมื่อ {formatDateOnly(baseline.baseline.recordedOn)}</p>
               </div>
-              <Link className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href={`${patientPath}/baseline`} prefetch={false}>
+              <Link className={HISTORY_LINK_CLASS_NAME} href={`${patientPath}/baseline`} prefetch={false}>
                 ดูข้อมูลตั้งต้น
+                <HistoryRowChevron />
               </Link>
             </li>
           ) : null}
@@ -615,13 +640,13 @@ export default async function PatientDetailPage({
         />
       )}
 
-      <nav aria-label="แท็บรายละเอียดผู้ป่วย" className="mt-6 overflow-x-auto border-b border-border">
+      <PatientDetailTabsNav className="mt-6 overflow-x-auto border-b border-border" label="แท็บรายละเอียดผู้ป่วย">
         <ul className="flex min-w-max gap-2">
           {visibleTabs.map(({ id, label }) => (
             <li key={id}>
               <Link
                 aria-current={tab === id ? "page" : undefined}
-                className={`inline-flex min-h-12 items-center border-b-2 px-4 text-sm font-semibold ${tab === id ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
+                className={`inline-flex min-h-12 items-center border-b-2 px-4 text-sm font-semibold max-lg:px-3 ${tab === id ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
                 href={patientTabHref(patient.patientHospitalRelationshipId, id)}
                 prefetch={false}
               >
@@ -630,7 +655,7 @@ export default async function PatientDetailPage({
             </li>
           ))}
         </ul>
-      </nav>
+      </PatientDetailTabsNav>
 
       <div className="pt-6">
         {tab === "overview" ? (
@@ -674,7 +699,7 @@ export default async function PatientDetailPage({
             <PatientSelfMeasurementSection actor={actor} cursor={selfMeasurementCursor} relationshipId={relationshipId} />
             {hasHospitalDirectoryAccess ? (
               <Link
-                className={buttonClassName({ variant: "secondary" })}
+                className={buttonClassName({ variant: "secondary", className: "max-lg:w-full" })}
                 href={`/app/patients/${encodeURIComponent(patient.patientHospitalRelationshipId)}/profile`}
                 prefetch={false}
               >
@@ -688,7 +713,7 @@ export default async function PatientDetailPage({
           <section aria-labelledby="patient-management-heading" className="space-y-6">
             <h2 className="text-xl font-semibold text-text" id="patient-management-heading">จัดการผู้ป่วย</h2>
             {canManageAssignment ? (
-              <Panel>
+              <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
                 <h3 className="font-semibold text-text">ผู้รับผิดชอบ</h3>
                 <Link
                   className={`${buttonClassName({ variant: "secondary" })} mt-4`}
