@@ -234,6 +234,26 @@ function expectActiveTab(page: React.JSX.Element, label: string): void {
   expect(activeTab).toBeDefined();
 }
 
+/** Text a screen reader hears from an element tree: aria-hidden subtrees are skipped, local components rendered. */
+function accessibleText(node: ReactNode): string {
+  return Children.toArray(node).map((child): string => {
+    if (typeof child === "string" || typeof child === "number") return String(child);
+    if (!isValidElement<PageElementProps & { "aria-hidden"?: string | boolean }>(child)) return "";
+    const hidden = child.props["aria-hidden"];
+    if (hidden === true || hidden === "true") return "";
+    if (typeof child.type === "function" && child.type !== Link) {
+      return accessibleText((child.type as (props: PageElementProps) => ReactNode)(child.props));
+    }
+    return accessibleText(child.props.children);
+  }).join("");
+}
+
+function historyItems(page: React.JSX.Element): ReactElement<PageElementProps>[] {
+  const section = elements(page).find((element) => element.props.id === "patient-history");
+  expect(section).toBeDefined();
+  return elements(section?.props.children).filter((element) => element.type === "li");
+}
+
 describe("Patient detail page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -727,5 +747,76 @@ describe("Patient detail page", () => {
 
     await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT");
     expect(mockedRedirect).toHaveBeenCalledWith("/app");
+  });
+  it("keeps each history destination one link with the same href and accessible text (M5-2)", async () => {
+    const active = programProjection();
+    mockedGetPatientBaselineNavigationState.mockResolvedValue({ baseline: { recordedOn: new Date("2026-08-01T00:00:00.000Z") }, canCreate: true });
+    mockedGetPatientProgramPageContext.mockResolvedValue(programContext({ active, latest: active, history: [active], canOpen: false }));
+
+    const items = historyItems(await renderPage("history"));
+    const patientPath = `/app/patients/${patient.patientHospitalRelationshipId}`;
+    const linksOf = (item: ReactElement<PageElementProps>): ReactElement<PageElementProps>[] =>
+      elements(item.props.children).filter((element) => element.type === Link);
+    const destinations = items
+      .filter((item) => !containsString(item.props.children, "โปรแกรมที่จบแล้ว"))
+      .map((item) => linksOf(item).map((link) => [link.props.href, accessibleText(link.props.children)]));
+
+    expect(destinations).toEqual([
+      [[`${patientPath}/programs/current-program/rounds`, "ดูการจัดบริการของโปรแกรมปัจจุบัน"]],
+      [[`${patientPath}/appointments`, "ดูนัดหมาย"]],
+      [[`${patientPath}/screenings`, "ดูประวัติการประเมิน"]],
+      [[`${patientPath}/goals`, "ดูแผนสุขภาพ"]],
+      [[`${patientPath}/followups`, "ดูการติดตามผล"]],
+      [[`${patientPath}/evidence`, "ดูหลักฐาน"]],
+      [[`${patientPath}/baseline`, "ดูข้อมูลตั้งต้น"]],
+    ]);
+  });
+
+  it("keeps the item without an active Program plain, with no link (M5-2)", async () => {
+    const items = historyItems(await renderPage("history"));
+    const services = items.find((item) => containsString(item.props.children, "การจัดบริการ"));
+
+    expect(containsString(services?.props.children, "ไม่มีโปรแกรมที่กำลังดำเนินการ")).toBe(true);
+    expect(elements(services?.props.children).some((element) => element.type === Link)).toBe(false);
+  });
+
+  describe("layout contract — M5-2 patient detail (below lg only)", () => {
+    it("compacts the summary into two columns and keeps each status label", async () => {
+      const page = await renderPage();
+      const summary = elements(page).find((element) => element.type === "dl" && element.props.className?.includes("xl:grid-cols-5"));
+
+      expect(summary?.props.className).toContain("grid-cols-2 gap-3 lg:grid-cols-3");
+      expect(summary?.props.className).not.toContain("sm:grid-cols-3");
+      const labels = elements(summary?.props.children).filter((element) => element.type === "dt");
+      expect(labels.map((label) => accessibleText(label.props.children))).toEqual(["HN", "โรงพยาบาล", "สถานะผู้ป่วย", "สถานะโปรแกรม", "ความคืบหน้ารอบ"]);
+      for (const label of labels) expect(label.props.className).toContain("text-xs");
+    });
+
+    it("stacks the BASELINE actions full width under the description, without rendering the open control twice", async () => {
+      const page = await renderPage();
+      const actions = elements(page).find((element) => element.props.className?.includes("max-lg:[&_form_button]:w-full"));
+
+      expect(actions?.props.className).toContain("flex-col items-stretch");
+      expect(actions?.props.className).toContain("lg:flex-row");
+      expect(elements(page).filter((element) => element.type === PatientProgramOpenControl)).toHaveLength(1);
+    });
+
+    it("tightens the tab links and turns history destinations into covering-link rows", async () => {
+      const page = await renderPage("history");
+      const tabLinks = elements(page).filter((element) => element.type === Link && element.props.href?.includes("?tab="));
+
+      expect(tabLinks).toHaveLength(4);
+      for (const link of tabLinks) {
+        expect(link.props.className).toContain("max-lg:px-3");
+        expect(link.props.className).toContain("min-h-12");
+      }
+      const appointments = historyItems(page).find((item) => containsString(item.props.children, "/appointments"));
+      expect(appointments?.props.className).toContain("max-lg:relative");
+      const link = elements(appointments?.props.children).find((element) => element.type === Link);
+      expect(link?.props.className).toContain("max-lg:after:absolute max-lg:after:inset-0");
+      // Without an active Program the การจัดบริการ item has no link, so it is not a covering-link row.
+      const services = historyItems(page).find((item) => containsString(item.props.children, "ไม่มีโปรแกรมที่กำลังดำเนินการ"));
+      expect(services?.props.className).not.toContain("max-lg:relative");
+    });
   });
 });

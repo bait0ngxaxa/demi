@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
-import { Panel } from "@/components/ui/panel";
+import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { buttonClassName } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { PatientResponsibleOsmProjection } from "@/modules/patient-directory/services/patient-directory-query-service";
@@ -23,8 +23,8 @@ export function PatientResponsibleOsmSection({
 
   return (
     <section aria-labelledby="patient-responsible-osm-heading" className="mt-6">
-      <Panel>
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-text" id="patient-responsible-osm-heading">
               อสม. ผู้รับผิดชอบ
@@ -34,7 +34,7 @@ export function PatientResponsibleOsmSection({
           <div className="flex flex-wrap items-center gap-2">
             {state.status === "ASSIGNED" ? <StatusBadge variant="success">รับผิดชอบอยู่</StatusBadge> : null}
             {canManageAssignment ? (
-              <Link className={buttonClassName({ variant: "secondary" })} href={assignmentHref} prefetch={false}>
+              <Link className={buttonClassName({ variant: "secondary", className: "max-lg:w-full" })} href={assignmentHref} prefetch={false}>
                 จัดการผู้รับผิดชอบ
               </Link>
             ) : null}
