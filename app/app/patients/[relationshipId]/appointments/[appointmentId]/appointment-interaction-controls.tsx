@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
-import { Panel } from "@/components/ui/panel";
+import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import {
@@ -139,7 +139,7 @@ export function AppointmentInteractionControls({
     (rejectionState.status === "SUCCESS" && rejectionState.operation === "CANCELLATION_SUPERSEDED");
 
   return (
-    <Panel>
+    <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
       <div className="space-y-6">
         <UnknownOutcomeAlert active={acknowledgementUnknown} recovery={{ kind: "resend", onResend: resendAcknowledgement, resending: acknowledgementPending }} />
         <UnknownOutcomeAlert active={cancellationUnknown} recovery={{ kind: "resend", onResend: resendCancellation, resending: cancellationPending }} />

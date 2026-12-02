@@ -8,6 +8,7 @@ import { decideAccountRecoveryIssuePolicy } from "@/modules/account-security/pol
 import { hasPatientActivationHospitalScope } from "@/modules/patient-activation/policies/patient-activation-policy";
 import { getPatientActivationCandidateForRelationship } from "@/modules/patient-activation/services/patient-activation-query-service";
 import type { PatientActivationCandidate } from "@/modules/patient-activation/services/patient-activation-query-service";
+import { HorizontalTabNav } from "@/components/ui/horizontal-tab-nav";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { Alert } from "@/components/ui/alert";
@@ -45,7 +46,6 @@ import { CompletedPatientPrograms, PatientProgramView } from "./programs/patient
 import { PatientProgramOpenControl } from "./programs/program-mutation-controls";
 import { resolvePatientCareNextStep } from "@/modules/care-tracking/domain/care-next-step";
 import { PatientResponsibleOsmSection, type PatientResponsibleOsmSectionState } from "./patient-responsible-osm-section";
-import { PatientDetailTabsNav } from "./patient-detail-tabs-nav";
 
 export const metadata: Metadata = {
   title: "รายละเอียดผู้ป่วย",
@@ -640,7 +640,7 @@ export default async function PatientDetailPage({
         />
       )}
 
-      <PatientDetailTabsNav className="mt-6 overflow-x-auto border-b border-border" label="แท็บรายละเอียดผู้ป่วย">
+      <HorizontalTabNav className="mt-6 overflow-x-auto border-b border-border" label="แท็บรายละเอียดผู้ป่วย">
         <ul className="flex min-w-max gap-2">
           {visibleTabs.map(({ id, label }) => (
             <li key={id}>
@@ -655,7 +655,7 @@ export default async function PatientDetailPage({
             </li>
           ))}
         </ul>
-      </PatientDetailTabsNav>
+      </HorizontalTabNav>
 
       <div className="pt-6">
         {tab === "overview" ? (

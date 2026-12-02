@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+// M5-4: the appointments work list below lg. Presentation only: the form, tabs, rows and links keep what they post
+// and where they go; the layout checks live in the "layout contract" describes.
+import type { ComponentProps, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import type { WorkAppointmentPage } from "@/modules/appointments/services/work-appointment-query-service";
+
+import { activeWorkAppointmentFilterCount, WorkAppointmentView, type WorkAppointmentPendingScope } from "./work-appointment-view";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/form", () => ({ default: ({ children, ...props }: ComponentProps<"form">) => <form {...props}>{children}</form> }));
+vi.mock("next/link", () => ({
+  default: ({ href, children, prefetch, ...props }: { href: string; children: ReactNode; prefetch?: boolean }) => {
+    void prefetch;
+    return <a {...props} href={href}>{children}</a>;
+  },
+}));
+// Marks the shared tab nav so the test can tell the work list uses it.
+vi.mock("@/components/ui/horizontal-tab-nav", () => ({
+  HorizontalTabNav: ({ children, className, label }: { children: ReactNode; className?: string; label: string }) => (
+    <nav aria-label={label} className={className} data-horizontal-tab-nav="">{children}</nav>
+  ),
+}));
+
+const item: WorkAppointmentPage["items"][number] = {
+  appointmentId: "appointment-1", relationshipId: "relationship-1", scheduledAt: new Date("2026-11-03T03:00:00Z"), durationMinutes: 30,
+  type: "FOLLOW_UP", locationType: "HOME_VISIT", status: "SCHEDULED", patientDisplayName: "สมชาย ใจดี", hospitalName: "โรงพยาบาล ก",
+  responsibleDisplayName: null, responsibleProfession: null, osmAtCreationDisplayName: "อสม. สมศรี",
+  assignedOsmDisplayName: "อสม. สมศรี", appointer: { displayName: "หมอ ก", role: "DOCTOR" },
+  pendingRequestBadges: { reschedule: false, staleReschedule: false, cancellation: false }, hasUnassignedOsm: false,
+  osmAcceptanceStatus: "WAITING", serviceCode: null, source: "HOSPITAL", isOneOffVisit: false, canAcceptAssignment: true,
+};
+
+function workPage(overrides: Partial<WorkAppointmentPage> = {}): WorkAppointmentPage {
+  return {
+    hospital: { hospitalId: "hospital-a", hospitalName: "โรงพยาบาล ก", access: "OSM", canCreate: false, canResolveRequests: false, canAcceptAssignments: true },
+    hospitals: [{ hospitalId: "hospital-a", hospitalName: "โรงพยาบาล ก" }, { hospitalId: "hospital-b", hospitalName: "โรงพยาบาล ข" }],
+    tab: "AWAITING_MY_ACCEPTANCE",
+    filters: {},
+    items: [item],
+    nextCursor: "next",
+    hasNextPage: true,
+    responsibleFilter: { mode: "VISIBLE", options: [] },
+    canCreate: false,
+    canResolveRequests: false,
+    canAcceptAssignments: true,
+    ...overrides,
+  } as unknown as WorkAppointmentPage;
+}
+
+function render(page: WorkAppointmentPage, queryError: string | null = null, pendingScope: WorkAppointmentPendingScope | null = null): HTMLElement {
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(<WorkAppointmentView page={page} pendingScope={pendingScope} queryError={queryError} />);
+  return host;
+}
+
+const filterToggle = (host: HTMLElement): HTMLButtonElement | null => host.querySelector('button[aria-controls="work-appointment-filters"]');
+const rowLink = (host: HTMLElement): HTMLAnchorElement | null => host.querySelector('a[href^="/app/patients/"]');
+
+describe("M5-4 appointments work list", () => {
+  describe("active filter count (A1)", () => {
+    it("counts only the listed filters that differ from their empty default", () => {
+      expect(activeWorkAppointmentFilterCount({})).toBe(0);
+      expect(activeWorkAppointmentFilterCount({ status: "SCHEDULED", dateFrom: "2026-11-01" })).toBe(2);
+      expect(activeWorkAppointmentFilterCount({
+        status: "SCHEDULED", type: "FOLLOW_UP", locationType: "CLINIC", responsibleUserId: "11111111-1111-4111-8111-111111111111",
+        awaitingOsmAcceptance: "true", unassignedOsm: "true", unassigned: "true", requestType: "RESCHEDULE", dateFrom: "2026-11-01", dateTo: "2026-11-30",
+      })).toBe(10);
+    });
+
+    it("ignores the Hospital and the tab, which are not in the counted set", () => {
+      const host = render(workPage({ filters: {}, tab: "HISTORY" }));
+      expect(filterToggle(host)?.textContent).toBe("ตัวกรอง");
+    });
+  });
+
+  it("folds the filter form behind one toggle, rendering the form once, and labels the toggle with the active count", () => {
+    const host = render(workPage({ filters: { status: "SCHEDULED", dateFrom: "2026-11-01" } }));
+    const toggle = filterToggle(host);
+
+    expect(host.querySelectorAll('form[action="/app/appointments"]')).toHaveLength(1);
+    expect(host.querySelectorAll('[name="hospitalId"]')).toHaveLength(1);
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle?.textContent).toBe("ตัวกรอง (2)");
+    expect(host.querySelector("#work-appointment-filters form")).not.toBeNull();
+    // The toggle is outside the form, so it adds nothing to the submitted fields.
+    expect(toggle?.closest("form")).toBeNull();
+  });
+
+  it("starts open when there is a filter error, so the error's form is never folded away", () => {
+    const host = render(workPage(), "กรุณาตรวจสอบช่วงวันที่ แล้วลองค้นหาอีกครั้ง");
+
+    expect(filterToggle(host)?.getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelector("#work-appointment-filters")?.classList.contains("max-lg:hidden")).toBe(false);
+  });
+
+  it("uses the shared tab nav for the list tabs, keeping aria-current and hrefs", () => {
+    const host = render(workPage({ canResolveRequests: true, filters: { status: "SCHEDULED" } }));
+    const nav = host.querySelector('nav[aria-label="ส่วนของรายการนัดหมาย"]');
+    const links = [...(nav?.querySelectorAll("a") ?? [])];
+
+    expect(nav?.hasAttribute("data-horizontal-tab-nav")).toBe(true);
+    expect(links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
+      ["นัดหมาย", "/app/appointments?hospitalId=hospital-a&tab=UPCOMING&status=SCHEDULED", null],
+      ["ประวัติการนัดหมาย", "/app/appointments?hospitalId=hospital-a&tab=HISTORY&status=SCHEDULED", null],
+      ["คำขอที่รอดำเนินการ", "/app/appointments?hospitalId=hospital-a&tab=PENDING_REQUESTS&status=SCHEDULED", null],
+      ["รอฉันตอบรับ", "/app/appointments?hospitalId=hospital-a&tab=AWAITING_MY_ACCEPTANCE&status=SCHEDULED", "page"],
+    ]);
+  });
+
+  it("keeps each row's href, every line in order, and the patient name, date and status in the link's text", () => {
+    const host = render(workPage());
+    const link = rowLink(host);
+    const text = link?.textContent ?? "";
+    const date = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }).format(item.scheduledAt);
+
+    expect(link?.getAttribute("href")).toBe("/app/patients/relationship-1/appointments/appointment-1");
+    for (const part of ["สมชาย ใจดี", date, "นัดหมายแล้ว", "รอ อสม. ตอบรับ"]) expect(text).toContain(part);
+    const order = ["สมชาย ใจดี", "โรงพยาบาล ก", date, "ผู้นัดหมาย:", "OSM ณ เวลาสร้างนัด:", "เปิดรายละเอียดนัดหมาย"].map((part) => text.indexOf(part));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(link?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  describe("layout contract — M5-4 work list (below lg only)", () => {
+    it("pads rows 16px below lg, keeps px-7 py-5 from lg, hides the footer below lg and shows a chevron only below lg", () => {
+      const link = rowLink(render(workPage()));
+      const footer = [...(link?.querySelectorAll("p") ?? [])].find((line) => line.textContent === "เปิดรายละเอียดนัดหมาย");
+      const row = link?.firstElementChild;
+
+      expect(link?.className).toContain("px-4 py-4");
+      expect(link?.className).toContain("lg:px-7 lg:py-5");
+      expect(link?.className).not.toContain("sm:px-7");
+      expect(row?.className).toContain("lg:flex-row lg:items-start lg:justify-between");
+      expect(row?.className).not.toContain("sm:flex-row");
+      expect(footer?.classList.contains("max-lg:hidden")).toBe(true);
+      expect(link?.querySelector("svg")?.getAttribute("class")).toContain("lg:hidden");
+    });
+
+    it("compacts the filter Panel, widens the search and next-page buttons, and narrows tab padding below lg", () => {
+      const host = render(workPage({ canResolveRequests: true }));
+      const search = [...host.querySelectorAll("button")].find((button) => button.textContent === "ค้นหา");
+      const next = [...host.querySelectorAll("a")].find((link) => link.textContent?.trim() === "ดูรายการถัดไป");
+      const tab = host.querySelector('nav[aria-label="ส่วนของรายการนัดหมาย"] a');
+      const clear = [...host.querySelectorAll("a")].find((link) => link.textContent === "ล้างตัวกรอง");
+
+      expect(host.querySelector("form")?.closest("section")?.className).toContain("sm:max-lg:p-4");
+      expect(search?.className).toContain("max-lg:w-full");
+      expect(clear?.className).not.toContain("w-full");
+      expect(next?.className).toContain("max-lg:w-full");
+      expect(tab?.className).toContain("px-3");
+      expect(tab?.className).toContain("lg:px-4");
+      expect(tab?.className).toContain("min-h-12");
+    });
+
+    it("tightens the pending-scope summary and the empty state below lg, keeping the hospital links", () => {
+      const scope: WorkAppointmentPendingScope = {
+        tab: "PENDING_REQUESTS", label: "คำขอนัดหมายรอพิจารณา", totalCount: 3,
+        hospitals: [{ hospitalId: "hospital-a", hospitalName: "โรงพยาบาล ก", count: 1 }, { hospitalId: "hospital-b", hospitalName: "โรงพยาบาล ข", count: 2 }],
+      };
+      const host = render(workPage({ tab: "PENDING_REQUESTS", canResolveRequests: true, items: [], hasNextPage: false }), null, scope);
+      const summary = host.querySelector('section[aria-labelledby="pending-scope-heading"]');
+      const empty = [...host.querySelectorAll("div")].find((box) => box.className.includes("border-dashed"));
+
+      expect(summary?.className).toContain("px-4 py-3 lg:px-7 lg:py-4");
+      expect(summary?.querySelectorAll("a")).toHaveLength(2);
+      for (const token of ["px-4", "py-6", "lg:px-7", "lg:py-9"]) expect(empty?.classList.contains(token)).toBe(true);
+    });
+  });
+});

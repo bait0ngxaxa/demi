@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { PatientDetailTabsNav, revealActiveTab } from "./patient-detail-tabs-nav";
+import { HorizontalTabNav, revealActiveTab } from "./horizontal-tab-nav";
 
 type Box = { left: number; width: number };
 
@@ -75,7 +75,7 @@ describe("revealActiveTab", () => {
   });
 });
 
-describe("PatientDetailTabsNav", () => {
+describe("HorizontalTabNav", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -105,13 +105,13 @@ describe("PatientDetailTabsNav", () => {
     });
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
     const render = (): void => root.render(
-      <PatientDetailTabsNav className="overflow-x-auto" label="แท็บรายละเอียดผู้ป่วย">
+      <HorizontalTabNav className="overflow-x-auto" label="แท็บรายละเอียดผู้ป่วย">
         <ul>
           {Object.keys(phoneBoxes).map((label) => (
             <li key={label}><a aria-current={label === "จัดการ" ? "page" : undefined} href={`/app/patients/r?tab=${label}`}>{label}</a></li>
           ))}
         </ul>
-      </PatientDetailTabsNav>,
+      </HorizontalTabNav>,
     );
 
     act(render);

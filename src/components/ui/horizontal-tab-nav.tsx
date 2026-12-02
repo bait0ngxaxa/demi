@@ -20,10 +20,11 @@ export function revealActiveTab(nav: HTMLElement): void {
 }
 
 /**
- * The Patient detail tab bar. Below lg the tabs scroll sideways, and on a narrow phone the active tab (for example
- * "จัดการ") could start off-screen; this reveals it once, on mount. The tab links stay server-rendered children.
+ * A tab bar of links that scrolls sideways below lg (Patient detail, the appointments work list). On a narrow phone the
+ * active tab could start off-screen; this reveals it once, on mount. The tab links stay server-rendered children, and
+ * the caller keeps their `aria-current`, hrefs and classes.
  */
-export function PatientDetailTabsNav({
+export function HorizontalTabNav({
   children,
   className,
   label,
