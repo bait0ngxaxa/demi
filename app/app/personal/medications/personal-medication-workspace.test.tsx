@@ -170,3 +170,17 @@ describe("Personal medication UI states", () => {
 });
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+describe("layout contract — M4b-2 medications (DESIGN.md StickyActionBar / ListRow, below lg only)", () => {
+  it("shows the add bar below lg only and makes each record's detail link cover its compact card", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(<PersonalMedicationWorkspace active={{ items: [item], nextCursor: null }} stopped={empty} selected={null} reminder={{ enabled: true, canEnable: true }} />);
+    expect(host.querySelector(".app-sticky-action-bar")?.classList.contains("lg:hidden")).toBe(true);
+    const card = host.querySelector('[aria-label="รายการยากำลังติดตาม"] > li');
+    expect(card?.className).toContain("max-lg:relative");
+    expect(card?.querySelector("a")?.className).toContain("max-lg:after:absolute");
+    expect(card?.querySelector("p.whitespace-pre-wrap")?.className).toContain("max-lg:line-clamp-2");
+    // Desktop keeps the reminder heading; below lg the row link carries the state.
+    expect(host.querySelector("#medication-reminder-status-heading")?.classList.contains("max-lg:hidden")).toBe(true);
+  });
+});
