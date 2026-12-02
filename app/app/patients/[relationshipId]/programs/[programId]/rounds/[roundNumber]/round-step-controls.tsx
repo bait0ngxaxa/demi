@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm, type ConfirmableActionOutcome } from "@/components/ui/confirmable-action-form";
 import { inputClassName } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { ROUND_SKIP_REASON_LABELS, type RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
@@ -71,6 +72,7 @@ export function RoundProfileForm({
   preferredName,
   profileVersion,
   patientMode = false,
+  stickySubmit = false,
   submissionNonce,
   target,
 }: {
@@ -79,6 +81,8 @@ export function RoundProfileForm({
   preferredName: string | null;
   profileVersion: number | null;
   patientMode?: boolean;
+  /** M5-3 (R3/R4): the round step page pins the submit below lg; the services hub leaves it off. */
+  stickySubmit?: boolean;
   submissionNonce?: string;
   target: RoundTarget;
 }): React.JSX.Element {
@@ -87,6 +91,11 @@ export function RoundProfileForm({
     initialPatientProgramRoundActionState,
   );
   useAfterWrite(state, nextHref);
+  const submit = (
+    <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
+      {pending ? "กำลังบันทึก…" : patientMode ? "บันทึกชื่อที่อยากให้เรียก" : "บันทึกและไปขั้นตอนถัดไป"}
+    </Button>
+  );
 
   return (
     <form action={action} className="space-y-5" onSubmit={submitPreservingInput(action)}>
@@ -115,9 +124,7 @@ export function RoundProfileForm({
       </fieldset>
       <ActionError state={state} />
       <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
-      <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
-        {pending ? "กำลังบันทึก…" : patientMode ? "บันทึกชื่อที่อยากให้เรียก" : "บันทึกและไปขั้นตอนถัดไป"}
-      </Button>
+      {stickySubmit ? <StickyActionBar>{submit}</StickyActionBar> : submit}
     </form>
   );
 }
@@ -130,12 +137,15 @@ export function SkipStepControl({
   planItemId,
   stepLabel,
   target,
+  triggerClassName,
 }: {
   nextHref: string;
   /** ADR-0022 (FR-1b): the skip belongs to this plan item. */
   planItemId: string;
   stepLabel: string;
   target: RoundTarget;
+  /** Lays out the trigger only (M5-3: full width below lg); the dialog's own buttons are unaffected. */
+  triggerClassName?: string;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -173,7 +183,7 @@ export function SkipStepControl({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} size="compact" type="button" variant="ghost">
+      <Button className={triggerClassName} onClick={() => setOpen(true)} size="compact" type="button" variant="ghost">
         ข้ามรายการนี้
       </Button>
       {open ? (
@@ -264,7 +274,7 @@ export function UnskipStepControl({ planItemId, target }: { planItemId: string; 
     <form action={action} aria-busy={busy} className="space-y-2" onSubmit={handleSubmit}>
       <RoundTargetInputs target={target} />
       <input name="planItemId" type="hidden" value={planItemId} />
-      <Button disabled={busy} loading={pending} size="compact" type="submit" variant="secondary">
+      <Button className="max-lg:w-full" disabled={busy} loading={pending} size="compact" type="submit" variant="secondary">
         {busy ? "กำลังยกเลิก…" : "ยกเลิกการข้าม"}
       </Button>
       <ActionError state={state} />

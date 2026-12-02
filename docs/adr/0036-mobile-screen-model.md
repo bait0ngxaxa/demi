@@ -16,7 +16,7 @@ Below `lg`, every app page showed the same chrome: a 72px header with "DEMI" and
 `resolveMobileScreenKind(pathname, tabs)` (`src/components/app-shell/mobile-screen-kind.ts`) classifies the current page:
 
 - **root**: `/app`, `/app/personal`, `/app/more`, or a page whose pathname equals the pathname of one of the current workspace's tab hrefs (query ignored).
-- **flow**: a pathname whose last segment is `new` or `edit`, or one of `MOBILE_FLOW_ROUTE_PATTERNS` (`/app/personal/password`, `/app/personal/profile/[relationshipId]`, `/app/patients/[relationshipId]/baseline`). Matching is per segment.
+- **flow**: a pathname whose last segment is `new` or `edit`, or one of `MOBILE_FLOW_ROUTE_PATTERNS` (`/app/personal/password`, `/app/personal/profile/[relationshipId]`, `/app/patients/[relationshipId]/baseline`, and since M5-3 one round's step page `/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]`, whose Close returns to the rounds list through its last linked breadcrumb). Matching is per segment.
 - **stack**: every other page.
 
 The flow list has one owner, that constant. `mobile-screen-kind-classification.test.ts` lists every `page.tsx` under `app/app` with its expected kind, resolving roots with the tabs that representative actors really get, so a new page fails until it is classified on purpose; it also fails on a flow pattern that no longer matches a page.

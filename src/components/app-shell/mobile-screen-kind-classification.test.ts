@@ -74,7 +74,7 @@ const EXPECTED_KINDS: Readonly<Record<string, MobileScreenKind>> = {
   "/app/patients/[relationshipId]/programs/[programId]/goals/new": "flow",
   "/app/patients/[relationshipId]/programs/[programId]/report": "stack",
   "/app/patients/[relationshipId]/programs/[programId]/rounds": "stack",
-  "/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]": "stack",
+  "/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]": "flow",
   "/app/patients/[relationshipId]/screenings": "stack",
   "/app/patients/[relationshipId]/screenings/[screeningId]": "stack",
   "/app/patients/[relationshipId]/screenings/new": "flow",

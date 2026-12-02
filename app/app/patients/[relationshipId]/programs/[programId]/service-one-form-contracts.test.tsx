@@ -247,3 +247,136 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     }
   });
 });
+
+/** The submit row of a rendered form: its sticky bar (when pinned) and every submit button in the form. */
+function submitRow(form: HTMLFormElement): { bar: Element | null; submits: HTMLButtonElement[] } {
+  return {
+    bar: form.querySelector("[data-sticky-action-bar-actions]")?.closest(".app-sticky-action-bar") ?? null,
+    submits: [...form.querySelectorAll<HTMLButtonElement>('button[type="submit"]')],
+  };
+}
+
+function renderStatic(element: React.JSX.Element): HTMLFormElement {
+  const root = document.createElement("div");
+  root.innerHTML = renderToStaticMarkup(element);
+  const form = root.querySelector("form");
+  expect(form).not.toBeNull();
+  return form as HTMLFormElement;
+}
+
+const TOOL_INTERACTIONS: Record<ServiceOneToolKey, { action: ReturnType<typeof vi.fn>; interact: (container: HTMLElement) => void }> = {
+  routine: { action: actions.routine, interact: fillRoutine },
+  floatingChart: { action: actions.floating, interact: submit },
+  dreamCard: {
+    action: actions.dream,
+    interact: (container) => {
+      setFieldValue(container.querySelector('[name="dream"]'), "อยากไปเที่ยวกับหลาน");
+      setFieldValue(container.querySelector('[name="weeklyGoal"]'), "เดินวันละ 20 นาที");
+      submit(container);
+    },
+  },
+  confidence: {
+    action: actions.confidence,
+    interact: (container) => {
+      clickElement(container.querySelector('input[name="score"][value="7"]'));
+      submit(container);
+    },
+  },
+};
+
+describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
+  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence"];
+  const withSticky = (tool: ServiceOneToolKey): React.JSX.Element => (
+    <ServiceOneToolStep
+      canManage
+      nextHref={null}
+      programId={ids.program}
+      relationshipId={ids.relationship}
+      roundNumber={1}
+      serviceOne={serviceOne}
+      stickySubmit
+      submissionNonce={ids.nonce}
+      tool={tool}
+    />
+  );
+
+  it.each(tools)("%s: pins its only submit button as the form's last child", (tool) => {
+    const { bar, submits } = submitRow(renderStatic(withSticky(tool)));
+
+    expect(submits).toHaveLength(1);
+    expect(bar).not.toBeNull();
+    expect(bar?.parentElement?.lastElementChild).toBe(bar);
+    expect(bar?.parentElement?.tagName).toBe("FORM");
+    expect(bar?.contains(submits[0] ?? null)).toBe(true);
+  });
+
+  it.each(tools)("%s: without the prop (and in patientMode) renders no bar and the same markup as before", (tool) => {
+    for (const element of [renderTool(tool), (
+      <ServiceOneToolStep canManage key="patient" nextHref="/next" patientMode programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={serviceOne} submissionNonce={ids.nonce} tool={tool} />
+    )]) {
+      const form = renderStatic(element);
+      const { bar, submits } = submitRow(form);
+      expect(bar).toBeNull();
+      expect(submits).toHaveLength(1);
+      // The button stays a direct child of the form, as before M5-3.
+      expect(submits[0]?.parentElement).toBe(form);
+    }
+    expect(renderToStaticMarkup(renderTool(tool))).toBe(renderToStaticMarkup(
+      <ServiceOneToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={serviceOne} stickySubmit={false} submissionNonce={ids.nonce} tool={tool} />,
+    ));
+  });
+
+  it.each(tools)("%s: posts the same FormData with the pinned submit", async (tool) => {
+    const { action, interact } = TOOL_INTERACTIONS[tool];
+    const plain = await captureSubmittedFormData({ render: () => renderTool(tool), action, interact });
+    const pinned = await captureSubmittedFormData({ render: () => withSticky(tool), action, interact });
+
+    expect([...pinned.entries()]).toEqual([...plain.entries()]);
+  });
+});
+
+describe("M5-3 routine entries (R5: cards below sm, table from sm)", () => {
+  const recordedRoutine: PatientProgramServiceOneProjection = {
+    ...serviceOne,
+    routine: {
+      recorded: true,
+      recordedAt: new Date("2026-10-20T03:00:00.000Z"),
+      recordedBy: { displayName: "สมศรี อสม." },
+      routineDate: new Date("2026-10-20T00:00:00.000Z"),
+      entries: [
+        { timeText: "06:00", activity: "เดินรอบหมู่บ้าน", adjustment: "เพิ่มเป็น 30 นาที" },
+        { timeText: null, activity: "ทานข้าวเช้า", adjustment: null },
+      ],
+      evidence: null,
+    },
+  };
+  const readOnly = (): HTMLElement => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(
+      <ServiceOneToolStep canManage={false} nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={recordedRoutine} tool="routine" />,
+    );
+    return root;
+  };
+  const cardRows = (root: HTMLElement): string[][] =>
+    [...root.querySelectorAll('ul[aria-label="รายการตารางชีวิต"] > li')].map((card) => [...card.querySelectorAll("dd")].map((value) => value.textContent ?? ""));
+  const tableRows = (root: HTMLElement): string[][] =>
+    [...root.querySelectorAll("table tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""));
+
+  it("shows the same entries, in the same order, as cards and as the table", () => {
+    const root = readOnly();
+
+    expect(cardRows(root)).toEqual([["06:00", "เดินรอบหมู่บ้าน", "เพิ่มเป็น 30 นาที"], ["–", "ทานข้าวเช้า", "–"]]);
+    expect(tableRows(root)).toEqual(cardRows(root));
+    expect([...root.querySelectorAll('ul[aria-label="รายการตารางชีวิต"] dt')].slice(0, 3).map((term) => term.textContent)).toEqual(["เวลา", "กิจวัตรประจำวัน", "การปรับพฤติกรรม"]);
+    expect(root.querySelectorAll("[id]")).toHaveLength([...new Set([...root.querySelectorAll("[id]")].map((element) => element.id))].length);
+  });
+
+  describe("layout contract — M5-3 routine entries (R5)", () => {
+    it("hides the cards from sm and the table below sm", () => {
+      const root = readOnly();
+
+      expect(root.querySelector('ul[aria-label="รายการตารางชีวิต"]')?.classList.contains("sm:hidden")).toBe(true);
+      expect(root.querySelector("table")?.parentElement?.classList.contains("max-sm:hidden")).toBe(true);
+    });
+  });
+});

@@ -18,6 +18,8 @@ export const MOBILE_FLOW_ROUTE_PATTERNS: readonly string[] = [
   "/app/personal/password",
   "/app/personal/profile/[relationshipId]",
   "/app/patients/[relationshipId]/baseline",
+  // M5-3 (R2): one round's step page is a flow; Close returns to the rounds list (its last linked breadcrumb).
+  "/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]",
 ];
 
 const FLOW_LAST_SEGMENTS: ReadonlySet<string> = new Set(["new", "edit"]);

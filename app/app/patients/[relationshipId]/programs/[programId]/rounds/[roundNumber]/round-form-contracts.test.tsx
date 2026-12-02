@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Form ↔ server contract: every round form posts exactly what its server-side allow-list,
 // build*Input parser and request schema accept (see tests/support/form-contract.ts).
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -361,5 +362,59 @@ describe("Round review and Achieve score ↔ round server actions", () => {
 
     expect(expectFormContract(payload, { fields: ACHIEVE_SCORE_FORM_FIELDS, parse: buildAchieveScoreInput, schema: roundAchieveScoreRequestSchema }))
       .toMatchObject({ score: null });
+  });
+});
+
+describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
+  async function entries(render: () => React.JSX.Element, action: ReturnType<typeof vi.fn>, interact: (container: HTMLElement) => void): Promise<[string, FormDataEntryValue][]> {
+    return [...(await captureSubmittedFormData({ render, action, interact })).entries()];
+  }
+
+  function pinnedBar(container: HTMLElement): Element | null {
+    return container.querySelector("form > :last-child [data-sticky-action-bar-actions]");
+  }
+
+  it("vitals: the pinned submit posts the same FormData and is the form's last child", async () => {
+    const fill = (container: HTMLElement): void => {
+      setFieldValue(field(container, "weight"), "68.5");
+      submitFirstForm(container);
+    };
+
+    expect(await entries(() => <RoundVitalsForm {...vitalsProps} stickySubmit />, actions.vitals, fill))
+      .toEqual(await entries(() => <RoundVitalsForm {...vitalsProps} />, actions.vitals, fill));
+
+    const pinned = document.createElement("div");
+    pinned.innerHTML = renderToStaticMarkup(<RoundVitalsForm {...vitalsProps} stickySubmit />);
+    expect(pinnedBar(pinned)?.querySelector('button[type="submit"]')?.textContent).toBe("บันทึกสัญญาณชีพ");
+    const plain = document.createElement("div");
+    plain.innerHTML = renderToStaticMarkup(<RoundVitalsForm {...vitalsProps} patientMode />);
+    expect(pinnedBar(plain)).toBeNull();
+    expect(renderToStaticMarkup(<RoundVitalsForm {...vitalsProps} />)).toBe(renderToStaticMarkup(<RoundVitalsForm {...vitalsProps} stickySubmit={false} />));
+  });
+
+  it("profile: the pinned submit posts the same FormData and is the form's last child", async () => {
+    const props = { nextHref: "/next", occupation: null, preferredName: "ป้าแดง", profileVersion: 4, submissionNonce: ids.nonce, target: { ...target, roundNumber: 1 } };
+
+    expect(await entries(() => <RoundProfileForm {...props} stickySubmit />, actions.profile, submitFirstForm))
+      .toEqual(await entries(() => <RoundProfileForm {...props} />, actions.profile, submitFirstForm));
+
+    const pinned = document.createElement("div");
+    pinned.innerHTML = renderToStaticMarkup(<RoundProfileForm {...props} stickySubmit />);
+    expect(pinnedBar(pinned)?.querySelector('button[type="submit"]')?.textContent).toBe("บันทึกและไปขั้นตอนถัดไป");
+    const plain = document.createElement("div");
+    plain.innerHTML = renderToStaticMarkup(<RoundProfileForm {...props} patientMode />);
+    expect(pinnedBar(plain)).toBeNull();
+    expect(plain.querySelector("form")?.lastElementChild?.matches('button[type="submit"]')).toBe(true);
+  });
+
+  it("skip: the trigger takes its own class; the dialog buttons do not", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <SkipStepControl nextHref="/next" planItemId={ids.planItem} stepLabel="สัญญาณชีพ" target={target} triggerClassName="m53-trigger" />,
+    );
+
+    expect(host.querySelectorAll("button")).toHaveLength(1);
+    expect(host.querySelector("button")?.classList.contains("m53-trigger")).toBe(true);
+    expect(host.querySelector("button")?.textContent).toBe("ข้ามรายการนี้");
   });
 });

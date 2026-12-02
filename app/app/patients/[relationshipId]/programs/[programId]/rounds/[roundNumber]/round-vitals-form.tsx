@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/body-mass-index";
 import type { VitalsMeasurement } from "@/modules/patient-program-rounds/domain/round-steps";
@@ -71,6 +72,7 @@ export function RoundVitalsForm({
   patientProgramId,
   profile,
   roundNumber,
+  stickySubmit = false,
   submissionNonce,
   supplement = null,
   todayServiceDate,
@@ -89,6 +91,8 @@ export function RoundVitalsForm({
   /** Round 1 only. */
   profile: RoundVitalsProfileFields | null;
   roundNumber: number;
+  /** M5-3 (R3/R4): the round step page pins the submit below lg; the services hub leaves it off. */
+  stickySubmit?: boolean;
   submissionNonce: string;
   supplement?: RoundVitalsSupplement | null;
   todayServiceDate: string;
@@ -119,6 +123,12 @@ export function RoundVitalsForm({
       router.refresh();
     }
   }, [nextHref, router, state]);
+
+  const submit = (
+    <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
+      {pending ? "กำลังบันทึก…" : supplement ? "บันทึกค่าที่ยังขาด" : "บันทึกสัญญาณชีพ"}
+    </Button>
+  );
 
   return (
     <form action={action} onSubmit={submitPreservingInput(action)} ref={formRef}>
@@ -245,11 +255,8 @@ export function RoundVitalsForm({
       ) : null}
 
       <UnknownOutcomeAlert active={unknownOutcome} className="mt-5" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
-      <div className="mt-6">
-        <Button disabled={pending || unknownOutcome} loading={pending} type="submit">
-          {pending ? "กำลังบันทึก…" : supplement ? "บันทึกค่าที่ยังขาด" : "บันทึกสัญญาณชีพ"}
-        </Button>
-      </div>
+      {/* The form's last child either way; StickyActionBar adds nothing from lg, so desktop is the plain row. */}
+      {stickySubmit ? <StickyActionBar className="mt-6">{submit}</StickyActionBar> : <div className="mt-6">{submit}</div>}
     </form>
   );
 }
