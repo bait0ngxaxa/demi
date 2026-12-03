@@ -1,7 +1,10 @@
+// @vitest-environment jsdom
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { withOverflowingScrollRegions } from "../../../../tests/support/mock-scroll-region-layout";
 import { FLOATING_CHART_DIMENSIONS } from "../schemas/patient-program-service-one-schemas";
 import {
   FloatingChartComparison,
@@ -30,6 +33,19 @@ function pointsFor(scores: readonly number[]) {
 }
 
 describe("floating chart display", () => {
+  it("labels the overflowing chart and comparison table as keyboard-reachable regions", () => {
+    withOverflowingScrollRegions(
+      <>
+        <FloatingChartVisualization scores={scoreFields} />
+        <FloatingChartComparison currentScores={scoreFields} roundOneScores={scoreFields} />
+      </>,
+      (host) => {
+        expect(host.querySelector('[role="region"][aria-label="กราฟวัดลอยจม เลื่อนเพื่อดูกราฟ"]')?.getAttribute("tabindex")).toBe("0");
+        expect(host.querySelector('[role="region"][aria-label="ตารางเปรียบเทียบคะแนน เลื่อนดูได้"] table')).not.toBeNull();
+      },
+    );
+  });
+
   it.each([
     { name: "all −5", scores: [-5, -5, -5, -5, -5, -5, -5], shaded: "below" },
     { name: "all 0", scores: [0, 0, 0, 0, 0, 0, 0], shaded: "none" },

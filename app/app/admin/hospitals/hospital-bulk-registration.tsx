@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import {
@@ -116,7 +117,7 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
           <input name="csvText" type="hidden" value={current.csvText} />
           <input name="submissionNonce" type="hidden" value={current.submissionNonce} />
           {current.message ? <Alert className="mb-3" role="alert" variant="warning">{current.message}</Alert> : null}
-          <div className="relative overflow-x-auto">
+          <ScrollRegion label="ตารางผลตรวจสอบไฟล์ เลื่อนดูได้" className="overflow-x-auto">
             <table className="w-full min-w-[28rem] text-left text-sm">
               <caption className="sr-only">ผลตรวจสอบไฟล์ก่อนนำเข้า</caption>
               <thead className="border-b border-border text-text-muted">
@@ -144,7 +145,7 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           {blocked ? (
             <p className="mt-3 text-sm text-danger">แก้ไขรายการที่ไม่ถูกต้องในไฟล์แล้วตรวจสอบใหม่ ระบบจะไม่เพิ่มรายการใดจนกว่าไฟล์จะถูกต้องทั้งหมด</p>
           ) : null}

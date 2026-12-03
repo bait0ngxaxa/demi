@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { APPOINTMENT_TYPE_LABELS } from "@/modules/appointments/domain/appointment-definitions";
@@ -164,27 +165,32 @@ function RoundStateGlyph({ state }: { state: RoundState }): React.JSX.Element | 
   return status === null ? null : <RoundStateIcon status={status} />;
 }
 
-function RoundStrip({ entries }: { entries: readonly CareTrackingRoundStripEntry[] }): React.JSX.Element | null {
+function RoundStrip({ displayName, entries }: {
+  displayName: string;
+  entries: readonly CareTrackingRoundStripEntry[];
+}): React.JSX.Element | null {
   if (entries.length === 0) return null;
 
   return (
-    // Below lg the strip stays one row and scrolls sideways instead of wrapping under the round line. It is the
-    // containing block (relative) so the sr-only labels of hidden rounds are clipped with it, not widening the page.
-    <ol aria-label="ความคืบหน้าแต่ละครั้ง" className="flex flex-wrap gap-1.5 max-lg:relative max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:[&>li]:shrink-0">
-      {entries.map(({ roundNumber, state }) => (
-        <li data-round-state={state} key={roundNumber}>
-          <span
-            aria-hidden="true"
-            className={`flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-full border px-1.5 text-xs font-semibold leading-none [&>svg]:size-3 ${ROUND_STRIP_STATE_CLASSES[state]}`}
-            title={`ครั้งที่ ${roundNumber} ${ROUND_STRIP_STATE_LABELS[state]}`}
-          >
-            {roundNumber}
-            <RoundStateGlyph state={state} />
-          </span>
-          <span className="sr-only">ครั้งที่ {roundNumber} {ROUND_STRIP_STATE_LABELS[state]}</span>
-        </li>
-      ))}
-    </ol>
+    // Below lg the strip stays in one row. ScrollRegion contains the sr-only labels of clipped rounds
+    // so their absolute positioning cannot widen the page.
+    <ScrollRegion className="max-lg:overflow-x-auto" label={`ความคืบหน้าแต่ละครั้งของ ${displayName}`}>
+      <ol aria-label="ความคืบหน้าแต่ละครั้ง" className="flex flex-wrap gap-1.5 max-lg:flex-nowrap max-lg:[&>li]:shrink-0">
+        {entries.map(({ roundNumber, state }) => (
+          <li data-round-state={state} key={roundNumber}>
+            <span
+              aria-hidden="true"
+              className={`flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-full border px-1.5 text-xs font-semibold leading-none [&>svg]:size-3 ${ROUND_STRIP_STATE_CLASSES[state]}`}
+              title={`ครั้งที่ ${roundNumber} ${ROUND_STRIP_STATE_LABELS[state]}`}
+            >
+              {roundNumber}
+              <RoundStateGlyph state={state} />
+            </span>
+            <span className="sr-only">ครั้งที่ {roundNumber} {ROUND_STRIP_STATE_LABELS[state]}</span>
+          </li>
+        ))}
+      </ol>
+    </ScrollRegion>
   );
 }
 
@@ -303,7 +309,7 @@ function CareTrackingRow({ item, readOnly }: { item: CareTrackingItem; readOnly:
         ) : item.roundStrip.length === 0 ? (
           <p className="text-sm text-text-muted">ยังไม่มีครั้งบริการ</p>
         ) : null}
-        <RoundStrip entries={item.roundStrip} />
+        <RoundStrip displayName={item.displayName} entries={item.roundStrip} />
       </div>
 
       {/* Below lg each term sits beside its value as one short muted line. */}

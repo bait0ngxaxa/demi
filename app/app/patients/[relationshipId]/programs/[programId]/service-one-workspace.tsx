@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
@@ -487,7 +488,7 @@ function RoutineEntriesView({ activity }: { activity: PatientProgramServiceOnePr
             </li>
           ))}
         </ul>
-        <div className="mt-3 overflow-x-auto max-sm:hidden">
+        <ScrollRegion label="ตารางกิจวัตรประจำวัน เลื่อนดูได้" className="mt-3 overflow-x-auto max-sm:hidden">
           <table className="w-full min-w-[28rem] text-left text-sm">
             <thead className="text-text-muted">
               <tr>
@@ -506,7 +507,7 @@ function RoutineEntriesView({ activity }: { activity: PatientProgramServiceOnePr
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
         </>
       ) : null}
     </div>

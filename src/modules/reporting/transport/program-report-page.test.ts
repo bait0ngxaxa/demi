@@ -604,8 +604,8 @@ describe("Program factual report presentation", () => {
     expect(markup).toContain("break-words");
     expect(markup).toContain("<table");
     expect(markup).toContain("overflow-x-auto");
-    expect(markup).toContain('role="region"');
-    expect(markup).toContain('tabindex="0"');
+    expect(markup).not.toContain('role="region"');
+    expect(markup).not.toContain('tabindex="0"');
   });
 
   it("titles the round section and never renders a header-only round table", () => {

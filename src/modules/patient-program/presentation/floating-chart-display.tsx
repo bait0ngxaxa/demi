@@ -1,3 +1,4 @@
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import {
   FLOATING_CHART_DIMENSIONS,
   type PatientProgramServiceOneFloatingChartScores,
@@ -127,7 +128,7 @@ export function FloatingChartComparison({
     <section aria-labelledby="floating-chart-comparison-heading" className="space-y-3 border-t border-border pt-4">
       <h4 className="font-semibold text-text" id="floating-chart-comparison-heading">เปรียบเทียบกับครั้งที่ 1</h4>
       {roundOneScores ? (
-        <div className="relative overflow-x-auto">
+        <ScrollRegion label="ตารางเปรียบเทียบคะแนน เลื่อนดูได้" className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">คะแนนครั้งที่ 1 เทียบครั้งที่ 4 และผลต่าง</caption>
             <thead>
@@ -154,7 +155,7 @@ export function FloatingChartComparison({
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       ) : (
         <p className="text-sm leading-6 text-text-muted">ครั้งที่ 1 ยังไม่มีคะแนนจากแบบฟอร์มนี้</p>
       )}
@@ -191,7 +192,7 @@ export function FloatingChartVisualization({
   return (
     <div className="space-y-3">
       <figure aria-label="กราฟวัดลอยจม">
-        <div aria-label="กราฟวัดลอยจม เลื่อนเพื่อดูกราฟ" className="overflow-x-auto rounded-control border border-border bg-surface-muted" role="region" tabIndex={0}>
+        <ScrollRegion label="กราฟวัดลอยจม เลื่อนเพื่อดูกราฟ" className="overflow-x-auto rounded-control border border-border bg-surface-muted">
           <svg
             aria-label={`กราฟวัดลอยจม: ${accessibleValues}`}
             className="block h-auto w-[780px] max-w-none"
@@ -228,7 +229,7 @@ export function FloatingChartVisualization({
             <text fill="var(--success)" fontSize="15" fontWeight="600" x={CHART.right - 36} y="35">ลอย</text>
             <text fill="var(--warning)" fontSize="15" fontWeight="600" x={CHART.right - 36} y="221">จม</text>
           </svg>
-        </div>
+        </ScrollRegion>
         <figcaption className="sr-only">{`กราฟวัดลอยจม คะแนนอารมณ์: ${accessibleValues}`}</figcaption>
       </figure>
       <FloatingChartScoreTable scores={scores} />

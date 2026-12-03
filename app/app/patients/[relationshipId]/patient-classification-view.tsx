@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
 import { Panel } from "@/components/ui/panel";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -224,7 +225,7 @@ export function PatientClassificationView({
         <div className="mt-6 border-t border-border pt-5">
           <h3 className="text-base font-semibold text-text">ประวัติการเปลี่ยนสถานะ</h3>
           {context.history.length > 0 ? (
-            <div className="mt-3 overflow-x-auto">
+            <ScrollRegion label="ตารางประวัติการเปลี่ยนสถานะ เลื่อนดูได้" className="mt-3 overflow-x-auto">
               <table className="min-w-full divide-y divide-border text-left text-sm">
                 <thead className="bg-canvas text-xs font-semibold text-text-muted">
                   <tr>
@@ -253,7 +254,7 @@ export function PatientClassificationView({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           ) : (
             <p className="mt-2 text-sm leading-6 text-text-muted">ยังไม่มีประวัติการจัดประเภทผู้ป่วย</p>
           )}

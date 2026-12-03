@@ -241,6 +241,11 @@ export function WorkAppointmentView({
       {queryError ? <Alert role="alert" variant="warning">{queryError}</Alert> : null}
 
       <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
+        {page.hospitals.length > 1 ? (
+          <p className="mb-2 text-sm text-text-muted lg:hidden">
+            โรงพยาบาล: <span className="font-semibold text-text">{page.hospital.hospitalName}</span>
+          </p>
+        ) : null}
         <CollapsibleBelowLg
           activeCount={activeWorkAppointmentFilterCount(page.filters)}
           // A filter error must never be folded away.

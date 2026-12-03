@@ -59,7 +59,7 @@ function render(states: readonly RoundSummary["state"][] = ["COMPLETED", "IN_PRO
 }
 
 describe("M5-2 rounds (P3: one list, vertical below lg)", () => {
-  it("renders the rounds once; openable rounds stay links with the same label and href, locked ones stay disabled with the hint", () => {
+  it("renders the rounds once, with the original links and an explanation on locked rounds", () => {
     const host = render();
     const lists = host.querySelectorAll('ol[aria-label="การจัดบริการตามลำดับ"]');
     expect(lists).toHaveLength(1);
@@ -73,10 +73,20 @@ describe("M5-2 rounds (P3: one list, vertical below lg)", () => {
     for (const item of items.slice(2)) {
       expect(item.querySelector("a")).toBeNull();
       const locked = item.firstElementChild as HTMLElement;
-      expect(locked.getAttribute("aria-disabled")).toBe("true");
-      expect(locked.getAttribute("aria-label")).toMatch(/^ครั้งที่ \d: รอครั้งก่อน ยังเปิดไม่ได้$/u);
+      expect(locked.tagName).toBe("SPAN");
+      expect(locked.hasAttribute("aria-disabled")).toBe(false);
+      expect(locked.hasAttribute("aria-label")).toBe(false);
       expect(locked.textContent).toContain("จบครั้งก่อนหน้าเพื่อเปิดครั้งนี้");
+      expect(locked.textContent).not.toContain("ยังเปิดไม่ได้");
     }
+  });
+
+  it("provides screen-reader text for a later not-started round", () => {
+    const host = render(["IN_PROGRESS", "NOT_STARTED"]);
+    const round = host.querySelector('ol[aria-label="การจัดบริการตามลำดับ"] > li:nth-child(2) > span');
+    expect(round?.hasAttribute("aria-disabled")).toBe(false);
+    expect(round?.hasAttribute("aria-label")).toBe(false);
+    expect(round?.querySelector(":scope > .sr-only")?.textContent).toBe("ยังเปิดไม่ได้");
   });
 
   it("shows the round title and, for the round in progress, its item count; the chevron is decoration", () => {
