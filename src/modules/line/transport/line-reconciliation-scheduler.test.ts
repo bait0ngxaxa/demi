@@ -25,7 +25,7 @@ import {
 
 describe("LINE post-response reconciliation scheduling", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     mocks.callbacks.length = 0;
     mocks.resolveTarget.mockResolvedValue(null);
     mocks.reconcile.mockResolvedValue(undefined);

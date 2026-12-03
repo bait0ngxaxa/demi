@@ -74,16 +74,17 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
           : expected[action.intent];
         expect(visual.illustration, `${menu.key}: ${action.label}`).toBe(expectedIllustration);
         seenIllustrations.add(visual.illustration);
-
-        const image = await getLineRichMenuIllustrationBuffer(visual.illustration);
-        const metadata = await sharp(image).metadata();
-        expect(metadata.format).toBe("png");
-        expect(metadata.hasAlpha).toBe(true);
-        expect(metadata.width).toBeGreaterThan(0);
-        expect(metadata.height).toBeGreaterThan(0);
       }
     }
     expect(seenIllustrations.size).toBe(11);
+    for (const illustration of seenIllustrations) {
+      const image = await getLineRichMenuIllustrationBuffer(illustration);
+      const metadata = await sharp(image).metadata();
+      expect(metadata.format).toBe("png");
+      expect(metadata.hasAlpha).toBe(true);
+      expect(metadata.width).toBeGreaterThan(0);
+      expect(metadata.height).toBeGreaterThan(0);
+    }
   });
 
   it("renders Manage Account only as a settings utility and keeps the ineligible status non-interactive", () => {

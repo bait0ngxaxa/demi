@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+
+import { listRepoSourceFiles, readRepoSource } from "../tests/support/repo-source-index";
 
 // Mobile redesign M1 (2026-11-30): unit tests assert behaviour and structure, not raw Tailwind layout strings, so a
 // visual redesign only breaks tests whose behaviour changed. An explicit DESIGN.md layout rule that cannot be
@@ -18,8 +19,8 @@ const ACCESSIBILITY_UTILITY =
   /^(?:[\w-]+:)*(?:min-h-(?:11|12|\[\d+px\])|min-w-(?:11|12)|size-(?:11|12|15|\[60px\])|h-(?:11|12)|w-(?:11|12)|sr-only|not-sr-only)$|^focus-visible:\S+$|^(?:[\w-]+:)*motion-reduce:\S+$/u;
 
 function testFiles(directory: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.test\.tsx?$/u.test(entry.name))
+  return listRepoSourceFiles(directory)
+    .filter((entry) => /\.test\.tsx?$/u.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
@@ -133,7 +134,7 @@ describe("class-string assertion guard", () => {
   it("keeps layout class assertions inside layout-contract blocks", () => {
     const found = ["app", "src"].flatMap((directory) => testFiles(directory)).flatMap((path) => {
       const filename = relative(process.cwd(), path).replaceAll("\\", "/");
-      const source = readFileSync(path, "utf8");
+      const source = readRepoSource(path);
       // Parsing every test file is slow; only files that mention a layout utility at all can violate the rule.
       if (!LAYOUT_UTILITY.test(source)) return [];
       return layoutClassAssertions(source, filename);

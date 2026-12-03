@@ -1,13 +1,14 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { listRepoSourceFiles, readRepoSource } from "../tests/support/repo-source-index";
+
 const appRoot = join(process.cwd(), "app");
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(ts|tsx)$/.test(entry.name) && !/\.test\./.test(entry.name))
+  return listRepoSourceFiles(directory)
+    .filter((entry) => !/\.test\./.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
@@ -49,7 +50,7 @@ type Found = { file: string; expression: string };
 function notifyArguments(): Found[] {
   const found: Found[] = [];
   for (const file of sourceFiles(appRoot)) {
-    const source = readFileSync(file, "utf8");
+    const source = readRepoSource(file);
     for (const match of source.matchAll(/notify(?:\.(?:success|warning|error|info)|\[notice\.level\])\(/g)) {
       found.push({ file: relative(appRoot, file), expression: balanced(source, match.index + match[0].length - 1) });
     }
@@ -61,7 +62,7 @@ function notifyArguments(): Found[] {
 function noticeTables(): Found[] {
   const found: Found[] = [];
   for (const file of sourceFiles(appRoot)) {
-    const source = readFileSync(file, "utf8");
+    const source = readRepoSource(file);
     const openers = [
       ...[...source.matchAll(/\{\s*level:/g)].map((match) => match.index),
       ...[...source.matchAll(/standardNotice\(/g)].map((match) => match.index + match[0].length - 1),

@@ -1,5 +1,5 @@
 import { ensureServerEntryExports } from "next/dist/build/webpack/loaders/next-flight-loader/action-validate";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConflictError } from "@/shared/errors/application-error";
 
@@ -46,6 +46,10 @@ function validFormData(): FormData {
 }
 
 describe("Patient Program Service 1 evidence server actions", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
   it("exports only values accepted by the Next.js Server Action runtime", () => {
     expect(() => ensureServerEntryExports(Object.values(patientProgramServiceOneServerActions))).not.toThrow();
   });

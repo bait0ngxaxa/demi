@@ -12,6 +12,8 @@ import { randomUUID } from "node:crypto";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { stringifyWithoutUuidValues } from "../support/stringify-without-uuid-values";
+
 import { getPatientDirectoryDetail } from "@/modules/patient-directory/services/patient-directory-query-service";
 import { getOwnPatientHospitalProfile, updateOwnPatientHospitalProfile } from "@/modules/patient-hospital-profile/services/patient-hospital-profile-service";
 import { PatientProfileView } from "../../app/app/patients/[relationshipId]/patient-profile-view";
@@ -476,7 +478,7 @@ describe("Patient roster import (template v2, new patients only) PostgreSQL work
     expect(await prisma.patientHospitalProfile.findUniqueOrThrow({ where: { patientHospitalRelationshipId: stored.id } })).toMatchObject({ houseNumber: null, villageNumber: null, villageName: null, soi: null, road: null, province: null, district: null, subdistrict: null, postalCode: null, addressText: "ที่อยู่ใหม่ของผู้ป่วย", version: 3, emergencyContactRelationship: "พี่สาว" });
     expect((await getPatientDirectoryDetail(actor, stored.id)).profile.addressText).toBe("ที่อยู่ใหม่ของผู้ป่วย");
     expect((await getOwnPatientHospitalProfile(patientActor, storedB.id)).profile.phoneNumber).toBe("0822222222");
-    const audits = JSON.stringify(await prisma.auditEvent.findMany({ select: { metadata: true } }));
+    const audits = stringifyWithoutUuidValues(await prisma.auditEvent.findMany({ select: { metadata: true } }));
     for (const privateValue of [nationalIds.allFields, "0812345678", "สมใจ ทดสอบ", "99/1"]) expect(audits).not.toContain(privateValue);
   }, 20000);
 
@@ -565,6 +567,8 @@ describe("Patient roster import (template v2, new patients only) PostgreSQL work
 
     const baseline = await prisma.patientBaseline.findFirstOrThrow({
       select: {
+        id: true,
+        patientHospitalRelationshipId: true,
         recordedOn: true,
         weight: true,
         heightCm: true,
@@ -593,9 +597,11 @@ describe("Patient roster import (template v2, new patients only) PostgreSQL work
       where: { action: "patient_baseline.created" },
       select: { metadata: true },
     });
-    expect(baselineAudit.metadata).toMatchObject({ source: "ROSTER_IMPORT" });
-    expect(JSON.stringify(baselineAudit.metadata)).not.toContain("72.5");
-    expect(JSON.stringify(baselineAudit.metadata)).not.toContain("126");
+    expect(baselineAudit.metadata).toStrictEqual({
+      source: "ROSTER_IMPORT",
+      patientBaselineId: baseline.id,
+      patientHospitalRelationshipId: baseline.patientHospitalRelationshipId,
+    });
   });
 
   it("creates a partial Baseline only when at least one approved value exists", async () => {

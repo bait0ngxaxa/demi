@@ -1,15 +1,16 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+
+import { listRepoSourceFiles, readRepoSource } from "../tests/support/repo-source-index";
 
 // DESIGN.md SEARCH-INPUT (2026-11-21): every search field is SearchInput, which hides the native cancel
 // pseudo-element and renders its own 48px clear button. A raw `type="search"` would show no clear control.
 const SEARCH_INPUT_FILE = "src/components/ui/search-input.tsx";
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".tsx") && !/\.(?:test|spec)\./u.test(entry.name))
+  return listRepoSourceFiles(directory)
+    .filter((entry) => entry.name.endsWith(".tsx") && !/\.(?:test|spec)\./u.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
@@ -47,7 +48,7 @@ describe("SEARCH-INPUT guard", () => {
     const found = ["app", "src"].flatMap((directory) => sourceFiles(directory)).flatMap((path) => {
       const filename = relative(process.cwd(), path).replaceAll("\\", "/");
       if (filename === SEARCH_INPUT_FILE) return [];
-      const source = readFileSync(path, "utf8");
+      const source = readRepoSource(path);
       if (!source.includes("search")) return [];
       return rawSearchFields(source, filename);
     });
