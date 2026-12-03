@@ -1,36 +1,4 @@
 [
   { "page": "/", "category": "requires-external", "reason": "Lays out only as the Workspace LIFF entry, which needs a LINE LIFF ID and LIFF credentials in the URL; in an ordinary browser it immediately replaces itself with /login (audited)", "removedBy": null },
-  { "page": "/workspace-liff-document", "category": "requires-external", "reason": "Workspace LIFF transport shell that needs LINE LIFF; opened directly in a browser it immediately replaces itself with /login (audited)", "removedBy": null },
-
-  { "page": "/app/admin/hospital-onboarding", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/hospital-onboarding/[id]", "category": "pending-fixture", "reason": "needs a platform ADMIN account and a hospital onboarding application id", "removedBy": "M6-2b" },
-  { "page": "/app/admin/hospitals", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/hospitals/[hospitalId]", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/legal", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/legal/[versionId]", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/recovery", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/reporting", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/reporting/hospitals/[hospitalId]", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/support", "category": "pending-fixture", "reason": "needs a platform ADMIN account", "removedBy": "M6-2b" },
-  { "page": "/app/admin/support/[reportId]", "category": "pending-fixture", "reason": "needs a platform ADMIN account and a support report id", "removedBy": "M6-2b" },
-
-  { "page": "/app/family/grants/[grantId]/appointments", "category": "pending-fixture", "reason": "needs a CAREGIVER account and a CaregiverAppointmentGrant id", "removedBy": "M6-2b" },
-  { "page": "/app/family/grants/[grantId]/appointments/[appointmentId]", "category": "pending-fixture", "reason": "needs a CAREGIVER account and a CaregiverAppointmentGrant id covering the appointment", "removedBy": "M6-2b" },
-  { "page": "/app/family/members/[relationshipId]", "category": "pending-fixture", "reason": "needs a CAREGIVER account and an ACTIVE caregiver relationship id", "removedBy": "M6-2b" },
-
-  { "page": "/app/hospitals/areas", "category": "pending-fixture", "reason": "needs an OWNER of a network parent Hospital with a Child: it opens the network report, which sends an OWNER without a network back to /app", "removedBy": "M6-2b" },
-  { "page": "/app/hospitals/content/[contentId]", "category": "pending-fixture", "reason": "needs a published hospital content id", "removedBy": "M6-2b" },
-  { "page": "/app/hospitals/knowledge/[contentId]", "category": "pending-fixture", "reason": "needs a hospital content id", "removedBy": "M6-2b" },
-  { "page": "/app/personal/knowledge/[contentId]", "category": "pending-fixture", "reason": "needs a published hospital content id", "removedBy": "M6-2b" },
-
-  { "page": "/app/patients/[relationshipId]/followups/[followupId]", "category": "pending-fixture", "reason": "needs a Follow-up record id", "removedBy": "M6-2b" },
-  { "page": "/app/patients/[relationshipId]/goals/[goalPlanId]", "category": "pending-fixture", "reason": "needs a Goal Plan record id", "removedBy": "M6-2b" },
-  { "page": "/app/patients/[relationshipId]/screenings/[screeningId]", "category": "pending-fixture", "reason": "needs a submitted screening assessment id", "removedBy": "M6-2b" },
-  { "page": "/app/patients/[relationshipId]/programs/[programId]/followups/[followupId]", "category": "pending-fixture", "reason": "needs a Program Follow-up record id", "removedBy": "M6-2b" },
-  { "page": "/app/patients/[relationshipId]/programs/[programId]/goals/[goalPlanId]", "category": "pending-fixture", "reason": "needs a Program Goal Plan record id", "removedBy": "M6-2b" },
-  { "page": "/app/personal/care/[relationshipId]/followups/[followupId]", "category": "pending-fixture", "reason": "needs a Follow-up record id", "removedBy": "M6-2b" },
-  { "page": "/app/personal/care/[relationshipId]/goal-plans/[goalPlanId]", "category": "pending-fixture", "reason": "needs a Goal Plan record id", "removedBy": "M6-2b" },
-
-  { "page": "/app/support/reports/[reportId]", "category": "pending-fixture", "reason": "needs a support report id submitted by the PATIENT", "removedBy": "M6-2b" },
-  { "page": "/app/workforce/[kind]/[relationshipId]", "category": "pending-fixture", "reason": "needs the OSM's OsmHospitalRelationship id (or a hospital MEMBER membership id), which the fixture does not return", "removedBy": "M6-2b" }
+  { "page": "/workspace-liff-document", "category": "requires-external", "reason": "Workspace LIFF transport shell that needs LINE LIFF; opened directly in a browser it immediately replaces itself with /login (audited)", "removedBy": null }
 ]

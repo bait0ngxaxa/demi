@@ -173,10 +173,17 @@ try {
   for (const account of fixture.accounts) syntheticSession(authUrl, account);
   // The Terms version the fixture accepted (the same query as tests/integration/support/legal.ts).
   const terms = await database.legalDocumentVersion.findFirst({
-    where: { kind: "TERMS", status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, select: { versionLabel: true },
+    where: { kind: "TERMS", status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, select: { id: true, versionLabel: true },
   });
   assert(terms, "No published TERMS version in the disposable database");
-  const placeholderValues = { "[rel]": fixture.relationshipId, "[pid]": fixture.programId, "[aid]": fixture.appointmentId, "[terms-label]": terms.versionLabel };
+  const placeholderValues = {
+    "[rel]": fixture.relationshipId, "[pid]": fixture.programId, "[aid]": fixture.appointmentId, "[terms-label]": terms.versionLabel,
+    "[terms-id]": terms.id, "[hid]": fixture.hospitalId, "[followup]": fixture.followupId, "[goal]": fixture.goalPlanId,
+    "[screening]": fixture.screeningId, "[report]": fixture.supportReportId, "[content]": fixture.contentId, "[onboarding]": fixture.onboardingId,
+    "[osm-rel]": fixture.osmRelationshipId, "[member-rel]": fixture.memberRelationshipId, "[caregiver-rel]": fixture.caregiverRelationshipId,
+    "[grant]": fixture.grantId, "[net-rel]": fixture.networkRelationshipId, "[net-pid]": fixture.networkProgramId,
+    "[net-goal]": fixture.networkGoalPlanId, "[net-followup]": fixture.networkFollowupId,
+  };
   assert.deepEqual(Object.keys(placeholderValues).sort(), [...PLACEHOLDERS].sort(), "Every route placeholder needs a value");
   const resolveRoute = (pattern) => Object.entries(placeholderValues).reduce((path, [placeholder, value]) => path.replace(placeholder, encodeURIComponent(value)), pattern);
   const unresolve = (path) => Object.entries(placeholderValues).reduce((result, [placeholder, value]) => result.replace(encodeURIComponent(value), placeholder), path);
@@ -259,7 +266,11 @@ try {
   }
 
   const states = { PUBLIC: undefined };
-  for (const account of fixture.accounts) states[account.role] = await signIn(account);
+  for (const account of fixture.accounts) {
+    assert(!(account.role in states), `Two fixture accounts share the role key ${account.role}`);
+    states[account.role] = await signIn(account);
+  }
+  assert.deepEqual(Object.keys(states).sort(), [...ROLES].sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
   for (const viewport of VIEWPORTS) {
     for (const [role, patterns] of Object.entries(ROUTES)) {
