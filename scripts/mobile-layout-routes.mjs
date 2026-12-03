@@ -94,7 +94,6 @@ export const ROUTES = [
   { role: "OWNER", page: "/app/workforce/import", path: "/app/workforce/import" },
   { role: "OWNER", page: "/app/hospitals/reporting", path: "/app/hospitals/reporting" },
   { role: "OWNER", page: "/app/hospitals/reporting/export", path: "/app/hospitals/reporting/export" },
-  { role: "OWNER", page: "/app/hospitals/areas", path: "/app/hospitals/areas" },
   // The fixture Hospital is not a network parent: the page shows its no-network state.
   { role: "OWNER", page: "/app/hospitals/network", path: "/app/hospitals/network" },
   { role: "OWNER", page: "/app/hospitals/contact", path: "/app/hospitals/contact" },
@@ -123,8 +122,6 @@ export const ROUTES = [
 export const EXPECTED_REDIRECTS = {
   // AF-4: while care is ongoing, the per-Hospital history opens the appointment hub instead.
   "/app/personal/appointments/[rel]": "/app/personal/appointments",
-  // The former service-area page now lives in the network view of hospital reporting.
-  "/app/hospitals/areas": "/app/hospitals/reporting",
 };
 
 /** Exclusion categories (scripts/mobile-layout-route-exclusions.json). */

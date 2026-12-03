@@ -44,7 +44,7 @@ Placeholders: `[rel]`, `[pid]` and `[aid]` resolve to the fixture's Patient rela
 
 Pick the role that legitimately opens a page. A page that answers 403/404 or redirects away for the chosen role is a wrong role choice, not a finding. Some routes show a fallback state on purpose: the LINE pages show their not-configured state (no LINE variables are set), `/app/family/invitations` shows its invalid-link state (no invitation token), and `/app/hospitals/network` shows its no-network state (the fixture Hospital is not a network parent).
 
-Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch`), and `1280x800`. `EXPECTED_REDIRECTS` in the same module lists routes that redirect by design (the per-Hospital appointment history opens the appointment hub while care is ongoing, AF-4; `/app/hospitals/areas` opens the network view of hospital reporting); their screenshot shows where they land.
+Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch`), and `1280x800`. `EXPECTED_REDIRECTS` in the same module lists routes that redirect by design (today: the per-Hospital appointment history opens the appointment hub while care is ongoing, AF-4); their screenshot shows where they land.
 
 ### Coverage guard and exclusions
 

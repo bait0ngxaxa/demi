@@ -18,6 +18,7 @@
   { "page": "/app/family/grants/[grantId]/appointments/[appointmentId]", "category": "pending-fixture", "reason": "needs a CAREGIVER account and a CaregiverAppointmentGrant id covering the appointment", "removedBy": "M6-2b" },
   { "page": "/app/family/members/[relationshipId]", "category": "pending-fixture", "reason": "needs a CAREGIVER account and an ACTIVE caregiver relationship id", "removedBy": "M6-2b" },
 
+  { "page": "/app/hospitals/areas", "category": "pending-fixture", "reason": "needs an OWNER of a network parent Hospital with a Child: it opens the network report, which sends an OWNER without a network back to /app", "removedBy": "M6-2b" },
   { "page": "/app/hospitals/content/[contentId]", "category": "pending-fixture", "reason": "needs a published hospital content id", "removedBy": "M6-2b" },
   { "page": "/app/hospitals/knowledge/[contentId]", "category": "pending-fixture", "reason": "needs a hospital content id", "removedBy": "M6-2b" },
   { "page": "/app/personal/knowledge/[contentId]", "category": "pending-fixture", "reason": "needs a published hospital content id", "removedBy": "M6-2b" },
