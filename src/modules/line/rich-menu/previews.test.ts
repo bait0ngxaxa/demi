@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import "../../../../tests/support/sharp-test-settings";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
