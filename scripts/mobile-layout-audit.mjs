@@ -16,6 +16,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
+import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
@@ -29,29 +30,8 @@ const VIEWPORTS = [
   { name: "390x844", width: 390, height: 844, phone: true },
   { name: "1280x800", width: 1280, height: 800, phone: false },
 ];
-/** Route patterns; `[rel]`, `[pid]` and `[aid]` resolve from the fixture. */
-const ROUTES = {
-  PATIENT: [
-    "/app/personal", "/app/personal/appointments", "/app/personal/appointments/[rel]", "/app/personal/appointments/[rel]/[aid]",
-    "/app/personal/care", "/app/personal/care/[rel]", "/app/personal/care/[rel]/programs/[pid]", "/app/personal/health",
-    "/app/personal/medications", "/app/personal/measurements", "/app/personal/services", "/app/personal/profile",
-    "/app/personal/password", "/app/more",
-  ],
-  OSM: [
-    "/app", "/app/patients/assigned", "/app/patients/[rel]", "/app/patients/[rel]/appointments", "/app/patients/[rel]/programs/[pid]",
-    "/app/patients/[rel]/programs/[pid]/rounds/1", "/app/services", "/app/more",
-  ],
-  OWNER: [
-    "/app", "/app/patients", "/app/patients/[rel]/appointments/new", "/app/appointments", "/app/appointments/new", "/app/patients/service-requests", "/app/users",
-    "/app/workforce", "/app/hospitals/reporting", "/app/more",
-  ],
-  PUBLIC: ["/login", "/register", "/recover"],
-};
-/** Routes that redirect by design; the screenshot shows where they land. */
-const EXPECTED_REDIRECTS = {
-  // AF-4: while care is ongoing, the per-Hospital history opens the appointment hub instead.
-  "/app/personal/appointments/[rel]": "/app/personal/appointments",
-};
+/** Route paths by role, in run order (scripts/mobile-layout-routes.mjs). */
+const ROUTES = Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
 
 function listen(server) {
   return new Promise((done, reject) => {
@@ -80,7 +60,7 @@ function readAllowlist() {
     assert(routes.has(entry.route), `Allowlisted route is not audited: ${entry.route}`);
     assert(phones.has(entry.viewport), `Allowlisted viewport is not a phone viewport: ${entry.viewport}`);
     assert(typeof entry.reason === "string" && entry.reason.trim().length > 0, `Allowlist entry needs a reason: ${entry.route}`);
-    assert(/^M\d+$/u.test(entry.removedBy), `removedBy must name the redesign phase that removes it (e.g. M5): ${entry.route}`);
+    assert(/^M\d+(?:-\d+[a-z]?)?$/u.test(entry.removedBy), `removedBy must name the redesign phase that removes it (e.g. M5 or M6-3): ${entry.route}`);
     const key = `${entry.viewport} ${entry.route}`;
     assert(!keys.has(key), `Duplicate allowlist entry: ${key}`);
     keys.add(key);
@@ -191,7 +171,15 @@ try {
   fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
   const fixture = await seedMobileLayoutFixture();
   for (const account of fixture.accounts) syntheticSession(authUrl, account);
-  const resolveRoute = (pattern) => pattern.replace("[rel]", fixture.relationshipId).replace("[pid]", fixture.programId).replace("[aid]", fixture.appointmentId);
+  // The Terms version the fixture accepted (the same query as tests/integration/support/legal.ts).
+  const terms = await database.legalDocumentVersion.findFirst({
+    where: { kind: "TERMS", status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, select: { versionLabel: true },
+  });
+  assert(terms, "No published TERMS version in the disposable database");
+  const placeholderValues = { "[rel]": fixture.relationshipId, "[pid]": fixture.programId, "[aid]": fixture.appointmentId, "[terms-label]": terms.versionLabel };
+  assert.deepEqual(Object.keys(placeholderValues).sort(), [...PLACEHOLDERS].sort(), "Every route placeholder needs a value");
+  const resolveRoute = (pattern) => Object.entries(placeholderValues).reduce((path, [placeholder, value]) => path.replace(placeholder, encodeURIComponent(value)), pattern);
+  const unresolve = (path) => Object.entries(placeholderValues).reduce((result, [placeholder, value]) => result.replace(encodeURIComponent(value), placeholder), path);
 
   // A disposable copy keeps the developer's .env files and .next cache out of the run.
   temporary = mkdtempSync(resolve(tmpdir(), "demi-mobile-layout-"));
@@ -298,7 +286,7 @@ try {
             console.error(output.slice(-3000));
           } else if (landed !== resolveRoute(EXPECTED_REDIRECTS[pattern] ?? pattern)) {
             result.status = "error";
-            result.detail = `redirected to ${landed.replace(fixture.relationshipId, "[rel]").replace(fixture.programId, "[pid]").replace(fixture.appointmentId, "[aid]")}`;
+            result.detail = `redirected to ${unresolve(landed)}`;
           }
           const file = resolve(artifacts, viewport.name, role.toLowerCase(), `${slug(pattern)}.png`);
           mkdirSync(dirname(file), { recursive: true });

@@ -1,6 +1,6 @@
 # Mobile layout audit
 
-`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders the main signed-in and public routes in real Chromium at two phone viewports and one desktop viewport. It does two things:
+`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It does two things:
 
 1. Saves a full-page screenshot of every route × viewport to `.artifacts/mobile-layout/<viewport>/<role>/<route>.png` (ignored by git) for human before/after review in redesign PRs. Screenshots are **not** compared pixel by pixel.
 2. On the phone viewports, checks for horizontal page overflow (`document.documentElement.scrollWidth > window.innerWidth + 1`). When a page overflows, it reports the deepest visible elements that extend past the viewport and are not inside a clipping scroller (tag, id, the start of the class attribute, up to 40 characters of text). Text comes from the synthetic fixture only.
@@ -30,24 +30,47 @@ Local runs still work exactly as described in [Running it](#running-it).
 - **Server environment:** the CORE deployment variables get synthetic, run-scoped values (identity hash secret, reporting cursor secret, a service-role key that only reaches the synthetic provider, an evidence bucket name, the public origin). No LINE variables are set, so LINE features render as unconfigured.
 - **Sign-in:** the real `/login` page and server action. Only Supabase Auth is synthetic: a local provider with signed JWTs answers password sign-in and `/auth/v1/user` for the fixture accounts.
 - **Database:** the disposable integration database only. The script checks `assertDisposableIntegrationEnvironment` and `assertDisposableIntegrationDatabase`, then **resets it** with the integration global setup (`tests/integration/database-isolation.global-setup.ts`) before seeding. The fixture stays in the database until the next reset.
-- **Fixture** (`tests/mobile-layout/mobile-layout-fixture.ts`): one ACTIVE Hospital, its OWNER, one OSM assigned to one ACTIVE Patient with a Baseline, a Program with round 1 open, one upcoming appointment and one personal medication with doses at 08:00, 18:00 and 23:59. All three accounts have accepted the current legal terms. Accounts, roles and memberships are inserted the way the integration tests insert them. The Patient (`provisionPatientFixture`), OSM assignment, Baseline, Program, appointment and medication go through the application services. The Patient account is made ACTIVE directly instead of through interactive activation. No caregiver is seeded because none of the audited routes is a family route.
+- **Fixture** (`tests/mobile-layout/mobile-layout-fixture.ts`): one ACTIVE Hospital, its OWNER, one OSM assigned to one ACTIVE Patient with a Baseline, a Program with round 1 open, one upcoming appointment and one personal medication with doses at 08:00, 18:00 and 23:59. All three accounts have accepted the current legal terms. Accounts, roles and memberships are inserted the way the integration tests insert them. The Patient (`provisionPatientFixture`), OSM assignment, Baseline, Program, appointment and medication go through the application services. The Patient account is made ACTIVE directly instead of through interactive activation. No caregiver or ADMIN is seeded yet: their routes are excluded as `pending-fixture` until M6-2b (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)).
 
 ## Routes and viewports
 
-| Role | Routes |
-| --- | --- |
-| PATIENT | `/app/personal`, `/app/personal/appointments`, `…/appointments/[rel]`, the appointment detail, `/app/personal/care`, `…/care/[rel]`, `…/care/[rel]/programs/[pid]`, `/app/personal/health`, `/medications`, `/measurements`, `/services`, `/profile`, `/password`, `/app/more` |
-| OSM | `/app`, `/app/patients/assigned`, `/app/patients/[rel]`, `…/appointments`, `…/programs/[pid]`, `…/programs/[pid]/rounds/1`, `/app/services`, `/app/more` |
-| OWNER | `/app`, `/app/patients`, `…/patients/[rel]/appointments/new`, `/app/appointments`, `/app/appointments/new`, `/app/patients/service-requests`, `/app/users`, `/app/workforce`, `/app/hospitals/reporting`, `/app/more` |
-| Public | `/login`, `/register`, `/recover` |
+The routes live in `scripts/mobile-layout-routes.mjs`, shared by the audit and the coverage guard. Each entry names:
 
-Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch`), and `1280x800`. The route list lives in the `ROUTES` constant of the script. `EXPECTED_REDIRECTS` lists routes that redirect by design (today: the per-Hospital appointment history opens the appointment hub while care is ongoing, AF-4); their screenshot shows where they land.
+- `page`: the file route, the path of the `page.tsx` directory under `app/` with bracket segments exactly as on disk (for example `/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]`);
+- `path`: what the audit visits, the same segments with each bracket segment replaced by a placeholder or a literal value (for example `/app/patients/[rel]/programs/[pid]/rounds/1`). `path` is also the route name in `summary.json`, the screenshot file name and the allowlist key;
+- `role`: `PATIENT`, `OSM`, `OWNER` or `PUBLIC` (no session).
+
+Placeholders: `[rel]`, `[pid]` and `[aid]` resolve to the fixture's Patient relationship, Program and appointment; `[terms-label]` resolves to the label of the published Terms version the fixture accepted, read from the database after seeding. Add a placeholder only for an id the fixture already provides.
+
+Pick the role that legitimately opens a page. A page that answers 403/404 or redirects away for the chosen role is a wrong role choice, not a finding. Some routes show a fallback state on purpose: the LINE pages show their not-configured state (no LINE variables are set), `/app/family/invitations` shows its invalid-link state (no invitation token), and `/app/hospitals/network` shows its no-network state (the fixture Hospital is not a network parent).
+
+Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch`), and `1280x800`. `EXPECTED_REDIRECTS` in the same module lists routes that redirect by design (the per-Hospital appointment history opens the appointment hub while care is ongoing, AF-4; `/app/hospitals/areas` opens the network view of hospital reporting); their screenshot shows where they land.
+
+### Coverage guard and exclusions
+
+`scripts/mobile-layout-route-coverage.test.mjs` runs in `npm run test` (no database). It enumerates every `app/**/page.tsx` (route groups `(...)` drop out of the path, private folders `_...` are skipped) and fails when:
+
+- a page is neither audited nor excluded (the failure lists the missing pages);
+- a page is both audited and excluded;
+- a route or exclusion names a page that no longer exists;
+- an exclusion is malformed: unknown category, a vague reason, `pending-fixture` without `removedBy`, or `removedBy` on another category;
+- a route's `path` does not match its `page` segment by segment, or a route, expected redirect or allowlist entry is duplicated or not audited.
+
+A new page therefore has to be added to `ROUTES` (preferred) or excluded in `scripts/mobile-layout-route-exclusions.json`, an array of `{ "page", "category", "reason", "removedBy" }`. Categories (closed list):
+
+| Category | Meaning | `removedBy` |
+| --- | --- | --- |
+| `pending-fixture` | Needs accounts or records the fixture does not have yet (ADMIN, CAREGIVER, record detail pages) | the phase that adds them, e.g. `M6-2b` |
+| `requires-external` | Cannot render without an external system the harness deliberately does not configure (LINE Login/LIFF, a third-party callback) | `null` |
+| `non-page` | Returns a file or stream, or only performs an action, with nothing to lay out | `null` |
+
+`reason` says concretely what is missing (for example "needs a CaregiverAppointmentGrant id"). Before excluding a public or token page, audit its real fallback: if it answers 200 without redirecting (an invalid-link message, a not-configured state, an empty state), audit that state. Exclude only a route that cannot render at all in the harness.
 
 Full-page screenshots draw fixed elements (the bottom tabs) once, at the position they had in the first viewport, so the tab bar can appear partway down a long image. That is how full-page capture works, not a layout defect.
 
 ## Known overflow allowlist
 
-`scripts/mobile-layout-known-overflow.json` lists overflow that is already known, as `{ "route", "viewport", "reason", "removedBy" }`. `route` is the pattern from `ROUTES` (for example `/app/patients/[rel]/programs/[pid]/rounds/1`), `viewport` is a phone viewport name, and `removedBy` is the redesign phase that removes it (for example `M5`).
+`scripts/mobile-layout-known-overflow.json` lists overflow that is already known, as `{ "route", "viewport", "reason", "removedBy" }`. `route` is a route `path` from `scripts/mobile-layout-routes.mjs` (for example `/app/patients/[rel]/programs/[pid]/rounds/1`), `viewport` is a phone viewport name, and `removedBy` is the redesign phase that removes it (for example `M5`). A newly audited route that overflows is allowlisted with the overflowing element the audit printed as its reason and fixed in a later phase, not in the PR that adds the route.
 
 The default mode fails when:
 
