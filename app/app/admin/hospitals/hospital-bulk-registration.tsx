@@ -116,7 +116,7 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
           <input name="csvText" type="hidden" value={current.csvText} />
           <input name="submissionNonce" type="hidden" value={current.submissionNonce} />
           {current.message ? <Alert className="mb-3" role="alert" variant="warning">{current.message}</Alert> : null}
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[28rem] text-left text-sm">
               <caption className="sr-only">ผลตรวจสอบไฟล์ก่อนนำเข้า</caption>
               <thead className="border-b border-border text-text-muted">

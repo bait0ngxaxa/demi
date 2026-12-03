@@ -1,9 +1,10 @@
 # Mobile layout audit
 
-`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It covers 111 of the 113 app pages; the other two are Workspace LIFF entries that cannot render without LINE (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)). It does two things:
+`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It covers 111 of the 113 app pages; the other two are Workspace LIFF entries that cannot render without LINE (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)).
 
 1. Saves a full-page screenshot of every route × viewport to `.artifacts/mobile-layout/<viewport>/<role>/<route>.png` (ignored by git) for human before/after review in redesign PRs. Screenshots are **not** compared pixel by pixel.
 2. On the phone viewports, checks for horizontal page overflow (`document.documentElement.scrollWidth > window.innerWidth + 1`). When a page overflows, it reports the deepest visible elements that extend past the viewport and are not inside a clipping scroller (tag, id, the start of the class attribute, up to 40 characters of text). Text comes from the synthetic fixture only.
+3. At both phone viewports, checks rendered absolutely positioned descendants of elements with computed `overflow-x: auto` or `scroll`. An `escape` means the descendant's `offsetParent` is outside its scroller, even if all content currently fits. The detail identifies the descendant and its scroller. Make the scroller `relative` at the breakpoint where it scrolls, or position an ancestor of the descendant inside it. Fixed descendants and `hidden`/`clip` truncation containers are outside this check.
 
 It follows the model of the Workspace LIFF browser test ([WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md](WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md)).
 
@@ -18,7 +19,7 @@ The `Mobile layout audit` job of the DEMI CI workflow (`.github/workflows/full-i
 
 The job uses no repository secrets: every value is synthetic and run-scoped, as described below.
 
-**What fails the job:** the same rules as the default local mode (next section): unlisted overflow at a phone viewport, a stale allowlist entry, a 4xx/5xx response, an unexpected redirect or a route that does not load. A harness failure before any route is checked (database, Next startup, sign-in) fails it too; the step summary then says no `summary.json` was written.
+**What fails the job:** unlisted overflow at a phone viewport, a containment escape, a stale allowlist entry, a 4xx/5xx response, an unexpected redirect or a route that does not load. A harness failure before any route is checked (database, Next startup, sign-in) fails it too; the step summary then says no `summary.json` was written.
 
 **Screenshots:** open the workflow run from the PR's checks → **Summary** → **Artifacts** → `mobile-layout-<PR number>` (`mobile-layout-<run id>` for a manual run). The zip holds `360x740/`, `390x844/` and `1280x800/` with one folder per role, plus `summary.json`. Artifacts are kept for 14 days; a re-run attempt replaces them. UI pull requests no longer attach screenshots by hand: reviewers use this artifact.
 
@@ -81,10 +82,13 @@ Full-page screenshots draw fixed elements (the bottom tabs) once, at the positio
 The default mode fails when:
 
 - a phone viewport overflows and the route/viewport is not in the allowlist;
+- an absolute descendant escapes a scroller, with no allowlist for escapes;
 - an allowlisted route/viewport no longer overflows (stale entry: delete it in the PR that fixed it);
 - a route answers 4xx/5xx, redirects away from the requested path, or fails to load.
 
 `--report-only` collects screenshots and the summary and never fails. Results are also written to `.artifacts/mobile-layout/summary.json`.
+
+Each route/viewport has one status, in precedence order: `error`, `overflow`, `escape`, `stale-allowlist`, `known-overflow`, `ok`. Escape details are included even when another failure takes precedence.
 
 ## Running it
 

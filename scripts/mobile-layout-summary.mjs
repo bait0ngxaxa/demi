@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 export const MOBILE_LAYOUT_SUMMARY_PATH = resolve(import.meta.dirname, "../.artifacts/mobile-layout/summary.json");
 
 /** Failures first, in the order a reviewer acts on them; passing results last. */
-const STATUS_ORDER = ["error", "overflow", "stale-allowlist", "known-overflow", "ok"];
+const STATUS_ORDER = ["error", "overflow", "escape", "stale-allowlist", "known-overflow", "ok"];
 
 /** @param {string} value */
 function cell(value) {

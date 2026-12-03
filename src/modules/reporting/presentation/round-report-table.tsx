@@ -91,7 +91,7 @@ export function RoundReportTable({
       <Heading className="font-semibold text-text" id={headingId}>ผลการจัดบริการรายครั้ง</Heading>
       {showsScrollRegion ? (
         <div
-          className="space-y-4 overflow-x-auto rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
+          className="relative space-y-4 overflow-x-auto rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
           tabIndex={0}
           role="region"
           aria-label="ตารางผลการจัดบริการรายครั้ง"
