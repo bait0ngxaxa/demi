@@ -6,12 +6,12 @@ import { listRepoSourceFiles, readRepoSource, REPO_SCAN_TEST_TIMEOUT_MS } from "
 
 const EXEMPT: Readonly<Record<string, string>> = {
   "app/app/appointments/work-appointment-view.tsx": "The tabs are links in HorizontalTabNav.",
-  "app/app/hospitals/reporting/hospital-report-workspace.tsx": "LocalNavigation items are links.",
+  "app/app/hospitals/reporting/hospital-report-workspace.tsx": "LocalNavigation items are buttons.",
   "app/app/patients/[relationshipId]/page.tsx": "The patient detail tabs are links in HorizontalTabNav.",
   "app/app/personal/appointments/personal-appointment-hub.tsx": "The scrollable tab and filter rows contain links.",
   "app/app/services/care-tracking-workspace-view.tsx": "The two filter rows contain submit buttons. RoundStrip uses ScrollRegion.",
   "src/components/hospital-content/hospital-content-image-carousel.tsx": "The carousel scroller already has a tab stop and handles arrow keys.",
-  "src/modules/patient-self/presentation/service-progress-card.tsx": "Every round in the scrolling strip is a link.",
+  "src/modules/patient-self/presentation/service-progress-card.tsx": "The patient-facing round strip is excluded from M6-4 by scope. Open rounds are links; locked rounds are text.",
 };
 
 const OVERFLOW_UTILITY = /(?:^|[\s:])!?overflow-x-(?:auto|scroll)!?(?=\s|$)/u;
