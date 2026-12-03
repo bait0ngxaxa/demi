@@ -84,6 +84,17 @@ describe("ScrollRegion", () => {
     root = undefined;
     expect(observer.disconnect).toHaveBeenCalledOnce();
   });
+
+  it("measures on mount and resize when ResizeObserver is unavailable", () => {
+    const { layout } = mockScrollRegionLayout();
+    vi.stubGlobal("ResizeObserver", undefined);
+    const region = hydrate();
+    expect(region?.getAttribute("aria-label")).toBe(label);
+
+    layout.scrollWidth = layout.clientWidth;
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expectNoRegion(region);
+  });
 });
 
 describe("layout contract — MOB-M6-4 scroll containment and focus", () => {

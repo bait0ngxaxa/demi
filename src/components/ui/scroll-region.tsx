@@ -30,14 +30,16 @@ export function ScrollRegion({
     };
 
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(region);
-    for (const child of region.children) observer.observe(child);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    if (observer) {
+      observer.observe(region);
+      for (const child of region.children) observer.observe(child);
+    }
     // Breakpoint styles can change even when the observed boxes keep their dimensions.
     window.addEventListener("resize", measure);
 
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [children, className]);

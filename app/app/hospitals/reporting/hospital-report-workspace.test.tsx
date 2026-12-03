@@ -442,8 +442,9 @@ describe("Hospital reporting dashboard presentation", () => {
       expect(cells[1]?.textContent).not.toContain("ผู้ป่วยบันทึกเอง");
       expect(cells[2]?.querySelector('[aria-hidden="true"]')?.textContent).toBe("—");
       expect(cells[2]?.querySelector(".sr-only")?.textContent).toBe("ยังไม่เปิดครั้งบริการ");
-      const region = details.querySelector('[role="region"]');
-      expect(region?.getAttribute("tabindex")).toBe("0");
+      const scroller = tables[0]?.parentElement;
+      expect(scroller?.hasAttribute("role")).toBe(false);
+      expect(scroller?.hasAttribute("tabindex")).toBe(false);
     });
 
     it("adds the extra-rounds table only when round 7 exists", () => {
