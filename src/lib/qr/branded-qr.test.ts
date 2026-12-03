@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import "../../../tests/support/sharp-test-settings";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
 import sharp from "sharp";

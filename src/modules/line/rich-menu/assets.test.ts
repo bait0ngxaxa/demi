@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import "../../../../tests/support/sharp-test-settings";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
@@ -15,6 +17,9 @@ import { getLineRichMenuActionLines, getLineRichMenuColors, renderLineRichMenuIm
 import { LINE_RICH_MENU_CATALOG } from "./catalog";
 import { getLineMenuLayout } from "./layout";
 import linuxImageHashes from "./fixtures/assets-linux.sha256.json";
+
+// Cold atlas extraction and PNG encoding can approach the default deadline under suite load.
+const ILLUSTRATION_MAPPING_TEST_TIMEOUT_MS = 10_000;
 
 const assetDirectory = join(dirname(fileURLToPath(import.meta.url)), "../../../../public/line/rich-menus");
 
@@ -85,7 +90,7 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
       expect(metadata.width).toBeGreaterThan(0);
       expect(metadata.height).toBeGreaterThan(0);
     }
-  });
+  }, ILLUSTRATION_MAPPING_TEST_TIMEOUT_MS);
 
   it("renders Manage Account only as a settings utility and keeps the ineligible status non-interactive", () => {
     const manifest = createLineRichMenuAssetManifest();

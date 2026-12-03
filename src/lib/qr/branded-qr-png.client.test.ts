@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import "../../../tests/support/sharp-test-settings";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
 import sharp from "sharp";
