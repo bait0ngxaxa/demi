@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
+import { availableParallelism, freemem } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createLineRichMenuAssetManifest } from "../../../../scripts/line-rich-menu-asset-manifest";
 import {
@@ -15,6 +16,14 @@ import { getLineRichMenuActionLines, getLineRichMenuColors, renderLineRichMenuIm
 import { LINE_RICH_MENU_CATALOG } from "./catalog";
 import { getLineMenuLayout } from "./layout";
 import linuxImageHashes from "./fixtures/assets-linux.sha256.json";
+
+function trace(event: string, details: object = {}): void {
+  console.log("[rich-menu-probe]", JSON.stringify({ event, pid: process.pid, rss: process.memoryUsage.rss(), maxRssKiB: process.resourceUsage().maxRSS, freeMemory: freemem(), ...details }));
+}
+
+trace("environment", { platform: process.platform, availableParallelism: availableParallelism(), concurrency: sharp.concurrency(), versions: sharp.versions, UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE ?? null, pool: process.env.VITEST_POOL_ID ?? null });
+beforeEach(({ task }) => { trace("start", { name: task.name }); });
+afterAll(() => { trace("end"); });
 
 const assetDirectory = join(dirname(fileURLToPath(import.meta.url)), "../../../../public/line/rich-menus");
 
@@ -51,6 +60,7 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
   });
 
   it("maps catalog actions to bundled, role-aware editorial illustrations independent of labels", async () => {
+    const catalogStart = performance.now();
     const expected: Record<string, LineRichMenuIllustration> = {
       LINK_ACCOUNT: "account-linking",
       OPEN_PATIENT_APPOINTMENTS: "patient-appointment-history", OPEN_PATIENT_WELLNESS: "patient-wellness-recording",
@@ -77,13 +87,17 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
       }
     }
     expect(seenIllustrations.size).toBe(11);
+    trace("catalog", { ms: performance.now() - catalogStart });
     for (const illustration of seenIllustrations) {
+      const started = performance.now();
       const image = await getLineRichMenuIllustrationBuffer(illustration);
+      const buffered = performance.now();
       const metadata = await sharp(image).metadata();
       expect(metadata.format).toBe("png");
       expect(metadata.hasAlpha).toBe(true);
       expect(metadata.width).toBeGreaterThan(0);
       expect(metadata.height).toBeGreaterThan(0);
+      trace("illustration", { illustration, bufferMs: buffered - started, metadataMs: performance.now() - buffered });
     }
   });
 
