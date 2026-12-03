@@ -75,9 +75,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** A documentation address (RFC 5737) for the public caregiver claim's rate limit key. */
 const CLAIM_IP_ADDRESS = "198.51.100.10";
 
-/** A checksum-valid synthetic Thai national ID, so no test-ID bypass is needed. */
-function syntheticNationalId(seed: number): string {
-  const body = `9${String(seed).padStart(11, "0")}`.slice(0, 12);
+/**
+ * A checksum-valid synthetic Thai national ID, so no test-ID bypass is needed. The first three accounts keep the
+ * leading 9 they have always used (their rows are inserted directly); identities that go through a service's
+ * thaiNationalIdSchema need a category digit 1-8.
+ */
+function syntheticNationalId(seed: number, category: "8" | "9" = "9"): string {
+  const body = `${category}${String(seed).padStart(11, "0")}`.slice(0, 12);
   const sum = [...body].reduce((total, digit, index) => total + Number(digit) * (13 - index), 0);
   return `${body}${(11 - (sum % 11)) % 10}`;
 }
@@ -197,7 +201,8 @@ function followupPayload(): Record<string, unknown> {
   return {
     submissionNonce: randomUUID(),
     appointmentId: null,
-    serviceDate: serviceDate(1),
+    // Today (UTC), which is never after today in Bangkok, the service-date reference.
+    serviceDate: serviceDate(0),
     planAdjusted: false,
     hasObstacle: false,
     weight: 72,
@@ -296,8 +301,8 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
 export async function seedMobileLayoutFixture(): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
   const seed = Date.now() % 100_000_000;
-  /** Identities for the accounts added in M6-2b, disjoint from the first three. */
-  const extraIdentity = (n: number): string => syntheticNationalId(2_000_000_000 + seed * 10 + n);
+  /** Identities for the accounts added in M6-2b, disjoint from the first three by their category digit. */
+  const extraIdentity = (n: number): string => syntheticNationalId(seed * 10 + n, "8");
   const hospital = await prisma.hospital.create({
     data: { hospitalCode: `MOBILE-${seed}`, name: "โรงพยาบาลตรวจหน้าจอมือถือ", status: HospitalStatus.ACTIVE },
     select: { id: true },
