@@ -417,7 +417,7 @@ function PreviewRowsTable({
   showDetails: boolean;
 }): React.JSX.Element {
   return (
-    <div className="overflow-x-auto rounded-panel border border-border">
+    <div className="relative overflow-x-auto rounded-panel border border-border">
       <table className="min-w-[760px] divide-y divide-line bg-surface text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-canvas text-xs font-semibold text-muted">
@@ -671,7 +671,7 @@ export function ImportSummary({
       {hasAttentionRows ? (
         <div>
           <h3 className="font-semibold">แถวที่ไม่ผ่าน</h3>
-          <div className="mt-3 overflow-x-auto rounded-panel border border-border bg-surface">
+          <div className="relative mt-3 overflow-x-auto rounded-panel border border-border bg-surface">
             <table className="min-w-[820px] divide-y divide-line text-left text-sm">
               <caption className="sr-only">รายการที่ไม่ผ่านหลังนำเข้า</caption>
               <thead className="bg-canvas text-xs font-semibold text-muted">

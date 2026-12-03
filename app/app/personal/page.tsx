@@ -18,7 +18,6 @@ import { nextMedicationDoseToday } from "@/modules/medications/domain/medication
 
 import { PatientAccessUnavailableState } from "./patient-access-unavailable-state";
 import { PatientPersonalHome } from "./patient-personal-home";
-import { getOwnServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
 
 export const metadata: Metadata = {
   title: "พื้นที่ส่วนตัว",
@@ -44,15 +43,8 @@ export default async function PatientPersonalPage(
   }
 
   const activeHospitals = getActivePatientHospitals(patient);
-  const [serviceProgress, medications] = await Promise.all([
-    loadHomeSection(() => getOwnServiceProgress(patient.actor)),
-    loadHomeSection(() => listOwnActiveMedicationSummaries(patient.actor)),
-  ]);
+  const medications = await loadHomeSection(() => listOwnActiveMedicationSummaries(patient.actor));
   const selectedHospital = selectPatientPersonalHomeHospital(patient, params.hospital);
-  const progressEntries = serviceProgress.status === "LOADED" ? serviceProgress.value : [];
-  // The home follows the selected Hospital; only a home without one falls back to the first ongoing program.
-  const selectedServiceProgress = progressEntries.find(({ relationshipId, programId }) => programId !== null
-    && (selectedHospital === null || relationshipId === selectedHospital.relationshipId)) ?? null;
   // Each section fails on its own: an infrastructure error renders that section's fallback only.
   const [nextAppointment, newsPage, knowledgePage] = selectedHospital
     ? await Promise.all([
@@ -86,8 +78,6 @@ export default async function PatientPersonalPage(
 
   return (
     <PatientPersonalHome
-      serviceProgress={selectedServiceProgress}
-      serviceProgressFailed={serviceProgress.status === "FAILED"}
       nextMedicationDose={medications.status === "LOADED" ? nextMedicationDoseToday(medications.value.items, new Date()) : "UNAVAILABLE"}
       activeHospitals={activeHospitalOptions}
       // Hospital workspaces only gate the Work areas entry; the Personal top menu never reads them.

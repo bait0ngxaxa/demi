@@ -2,7 +2,7 @@
 // cookies, the real /login server action, PostgreSQL and Chromium. Only the Supabase Auth responses are synthetic.
 // For each route x viewport it saves a full-page screenshot for human before/after review and, on phone viewports,
 // fails on horizontal overflow that scripts/mobile-layout-known-overflow.json does not list (or lists but no longer
-// sees). Screenshots are not compared pixel by pixel.
+// sees) or on absolute descendants that escape a horizontal scroller. Screenshots are not compared pixel by pixel.
 // Requires the disposable DB (test:db:up + prisma:migrate:test) and Playwright installed outside the repo.
 // The fixture resets the disposable DB exactly like the integration global setup.
 import assert from "node:assert/strict";
@@ -16,6 +16,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
+import { measureContainment } from "./mobile-layout-containment.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -304,9 +305,19 @@ try {
           await page.screenshot({ path: file, fullPage: true });
           if (viewport.phone) {
             result.overflow = await page.evaluate(measureOverflow);
+            const escapes = await page.evaluate(measureContainment);
             const allowed = knownOverflow.has(`${viewport.name} ${pattern}`);
-            if (result.status === "ok" && result.overflow) result.status = allowed ? "known-overflow" : "overflow";
-            else if (result.status === "ok" && allowed) result.status = "stale-allowlist";
+            if (escapes.length > 0) {
+              const detail = escapes.map(({ tag, id, classPrefix, text, scroller }) =>
+                `${tag}${id ? `#${id}` : ""} class="${classPrefix ?? ""}" text="${text ?? ""}" escapes ${scroller.tag} class="${scroller.classPrefix ?? ""}"`,
+              ).join(" | ");
+              result.detail = [result.detail, detail].filter(Boolean).join(" | ");
+            }
+            if (result.status !== "error") {
+              if (result.overflow && !allowed) result.status = "overflow";
+              else if (escapes.length > 0) result.status = "escape";
+              else if (allowed) result.status = result.overflow ? "known-overflow" : "stale-allowlist";
+            }
           }
         } catch (error) {
           result.status = "error";
@@ -342,14 +353,14 @@ mkdirSync(artifacts, { recursive: true });
 writeFileSync(resolve(artifacts, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
 const count = (status) => results.filter((result) => result.status === status).length;
 console.log(`\nMobile layout audit (${production ? "production" : "development"}): ${results.length} screenshots in .artifacts/mobile-layout`);
-console.log(`ok ${count("ok")} · known overflow ${count("known-overflow")} · new overflow ${count("overflow")} · stale allowlist ${count("stale-allowlist")} · errors ${count("error")}`);
+console.log(`ok ${count("ok")} · known overflow ${count("known-overflow")} · new overflow ${count("overflow")} · escape ${count("escape")} · stale allowlist ${count("stale-allowlist")} · errors ${count("error")}`);
 for (const result of results.filter(({ overflow }) => overflow)) {
   console.log(`\n${result.viewport} ${result.role} ${result.route}: scrollWidth ${result.overflow.scrollWidth} > ${result.overflow.innerWidth}${result.status === "known-overflow" ? " (allowlisted)" : ""}`);
   for (const element of result.overflow.elements) {
     console.log(`  <${element.tag}${element.id ? `#${element.id}` : ""}> right=${element.right} class="${element.classPrefix ?? ""}" text="${element.text ?? ""}"`);
   }
 }
-const failed = results.filter(({ status }) => ["overflow", "stale-allowlist", "error"].includes(status));
+const failed = results.filter(({ status }) => ["overflow", "escape", "stale-allowlist", "error"].includes(status));
 if (failed.length > 0 && !reportOnly) {
   console.error(`\nMobile layout audit failed: ${failed.length} route/viewport result(s) need attention (see above). Use --report-only to only collect.`);
   process.exitCode = 1;

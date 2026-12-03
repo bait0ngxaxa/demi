@@ -127,7 +127,7 @@ export function FloatingChartComparison({
     <section aria-labelledby="floating-chart-comparison-heading" className="space-y-3 border-t border-border pt-4">
       <h4 className="font-semibold text-text" id="floating-chart-comparison-heading">เปรียบเทียบกับครั้งที่ 1</h4>
       {roundOneScores ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">คะแนนครั้งที่ 1 เทียบครั้งที่ 4 และผลต่าง</caption>
             <thead>

@@ -11,7 +11,6 @@ import type { PatientHospitalContactProjection } from "@/modules/hospital-contac
 
 import { personalAppointmentHubHref } from "./appointments/personal-appointment-hub-href";
 import type { NextMedicationDoseToday } from "@/modules/medications/domain/medication-next-dose";
-import type { ServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
 import { PatientTodaySection, type PatientTodayAppointment } from "./patient-today-section";
 
 type PatientPresentation = {
@@ -48,8 +47,6 @@ function withSelectedHospital(shortcut: HomeShortcut, relationshipId: string | n
 }
 
 export function PatientPersonalHome({
-  serviceProgress = null,
-  serviceProgressFailed = false,
   nextMedicationDose = null,
   activeHospitals,
   knowledgeFailed = false,
@@ -62,9 +59,6 @@ export function PatientPersonalHome({
   selectedHospital,
   showSupportLink = false,
 }: {
-  /** The selected Hospital's ongoing program, if any. */
-  serviceProgress?: ServiceProgress | null;
-  serviceProgressFailed?: boolean;
   /** `"UNAVAILABLE"` when the medications could not be loaded. */
   nextMedicationDose?: NextMedicationDoseToday | null | "UNAVAILABLE";
   activeHospitals?: readonly HomeHospitalOption[];
@@ -120,7 +114,6 @@ export function PatientPersonalHome({
       <PatientTodaySection
         nextAppointment={nextAppointment ?? null}
         nextMedicationDose={nextMedicationDose}
-        serviceProgress={serviceProgressFailed ? "UNAVAILABLE" : serviceProgress}
       />
       <HomeShortcutGrid shortcuts={menu.map((shortcut) => withSelectedHospital(shortcut, currentHospital?.relationshipId ?? null))} />
       {/* Two columns once the workspace is at least 64rem wide; one column below (UI-4.1). */}

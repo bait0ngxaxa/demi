@@ -112,7 +112,8 @@ export function ServiceProgressCard({ progress, renderRecording, links }: {
           className={classNames(
             "mt-4 flex flex-wrap gap-2",
             // One scrollable row below lg; the padding keeps the chips' focus rings inside the scroll box.
-            patientView && "max-lg:-mx-1 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:p-1",
+            // Keep offscreen sr-only labels inside the mobile scroller's clipping area.
+            patientView && "max-lg:relative max-lg:-mx-1 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:p-1",
           )}
         >
           {progress.rounds.map((item) => {

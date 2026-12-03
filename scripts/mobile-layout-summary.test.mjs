@@ -12,6 +12,7 @@ const overflow = {
   overflow: { scrollWidth: 412, innerWidth: 360, elements: [] }, detail: null,
 };
 const error = { viewport: "1280x800", role: "OWNER", route: "/app/users", status: "error", overflow: null, detail: "HTTP 500 | upstream" };
+const escape = { ...ok, route: "/app/personal/care", status: "escape", detail: 'span class="sr-only" escapes ol' };
 
 function tableRows(markdown) {
   return markdown.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| Status") && !line.startsWith("| ---"));
@@ -20,18 +21,19 @@ function tableRows(markdown) {
 describe("renderMobileLayoutSummary", () => {
   it("lists failures before passing results and keeps audit order within a status", () => {
     const second = { ...ok, route: "/app/more" };
-    const rows = tableRows(renderMobileLayoutSummary([ok, overflow, second, error]));
+    const rows = tableRows(renderMobileLayoutSummary([ok, escape, overflow, second, error]));
     expect(rows).toEqual([
       "| error | OWNER | `/app/users` | 1280x800 | no | HTTP 500 \\| upstream |",
       "| overflow | OSM | `/app/patients/[rel]` | 360x740 | yes (412 > 360) |  |",
+      '| escape | PATIENT | `/app/personal/care` | 390x844 | no | span class="sr-only" escapes ol |',
       "| ok | PATIENT | `/app/personal` | 390x844 | no |  |",
       "| ok | PATIENT | `/app/more` | 390x844 | no |  |",
     ]);
   });
 
   it("counts every status in the heading line", () => {
-    expect(renderMobileLayoutSummary([ok, overflow, error])).toContain(
-      "3 route/viewport results: error 1 · overflow 1 · stale-allowlist 0 · known-overflow 0 · ok 1",
+    expect(renderMobileLayoutSummary([ok, escape, overflow, error])).toContain(
+      "4 route/viewport results: error 1 · overflow 1 · escape 1 · stale-allowlist 0 · known-overflow 0 · ok 1",
     );
   });
 

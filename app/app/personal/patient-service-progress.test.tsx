@@ -13,7 +13,6 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
 vi.mock("@/modules/screening/transport/server-actions", () => ({ submitScreeningAction: vi.fn() }));
 
 import { PatientServiceProgress } from "./patient-service-progress";
-import { PatientPersonalHome } from "./patient-personal-home";
 
 function ownService(): OwnServiceProgress {
   const record = progressRelationship();
@@ -71,30 +70,6 @@ describe("patient current service", () => {
     expect(markup).not.toContain("<form");
   });
 
-  it("links the home today row to own progress, as a recording task or as the current round, and hides it without an active program", () => {
-    const patient = { person: { givenName: "ผู้ป่วย", familyName: null } };
-    const service = ownService();
-    const round = service.currentRound;
-    if (!round) throw new Error("fixture needs a current round");
-    const rowOf = (markup: string) => {
-      const link = new DOMParser().parseFromString(markup, "text/html").querySelector("#personal-home-today-heading + ul a");
-      return link ? { href: link.getAttribute("href"), text: link.textContent } : null;
-    };
-    const href = `/app/personal/care?tab=rounds&relationshipId=${service.relationshipId}`;
-
-    expect(round.selfRecordable.length).toBeGreaterThan(0);
-    expect(rowOf(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={service} />))).toEqual({
-      href,
-      text: `บันทึกรายการของครั้งที่ ${round.number} เหลือ ${round.selfRecordable.length} รายการที่บันทึกเองได้`,
-    });
-    const noItems = { ...service, currentRound: { ...round, selfRecordable: [] } };
-    expect(rowOf(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={noItems} />))).toEqual({
-      href,
-      text: `บริการครั้งที่ ${round.number} · ${round.title} ${service.stageLabel}`,
-    });
-    expect(renderToStaticMarkup(<PatientPersonalHome patient={patient} />)).not.toContain("สิ่งที่ต้องทำวันนี้");
-    expect(renderToStaticMarkup(<PatientPersonalHome patient={patient} serviceProgress={{ ...service, programId: null }} />)).not.toContain("สิ่งที่ต้องทำวันนี้");
-  });
 });
 
 describe("M4b-1 mobile services hub", () => {
@@ -138,6 +113,7 @@ describe("layout contract — M4b-1 services hub (patient view only)", () => {
     const rounds = root.querySelector('ol[aria-label="ความคืบหน้ารายครั้ง"]');
     expect(rounds?.classList.contains("max-lg:flex-nowrap")).toBe(true);
     expect(rounds?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
+    expect(rounds?.classList.contains("max-lg:relative")).toBe(true);
     expect(root.querySelector("[data-service-done-disclosure]")?.classList.contains("lg:hidden")).toBe(true);
     expect(root.querySelector("[data-service-done-disclosure]")?.previousElementSibling?.classList.contains("max-lg:hidden")).toBe(true);
     for (const summary of root.querySelectorAll("li details > summary")) {
