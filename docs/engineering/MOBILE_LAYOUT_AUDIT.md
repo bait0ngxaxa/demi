@@ -1,6 +1,6 @@
 # Mobile layout audit
 
-`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It does two things:
+`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It covers 111 of the 113 app pages; the other two are Workspace LIFF entries that cannot render without LINE (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)). It does two things:
 
 1. Saves a full-page screenshot of every route × viewport to `.artifacts/mobile-layout/<viewport>/<role>/<route>.png` (ignored by git) for human before/after review in redesign PRs. Screenshots are **not** compared pixel by pixel.
 2. On the phone viewports, checks for horizontal page overflow (`document.documentElement.scrollWidth > window.innerWidth + 1`). When a page overflows, it reports the deepest visible elements that extend past the viewport and are not inside a clipping scroller (tag, id, the start of the class attribute, up to 40 characters of text). Text comes from the synthetic fixture only.
@@ -30,7 +30,12 @@ Local runs still work exactly as described in [Running it](#running-it).
 - **Server environment:** the CORE deployment variables get synthetic, run-scoped values (identity hash secret, reporting cursor secret, a service-role key that only reaches the synthetic provider, an evidence bucket name, the public origin). No LINE variables are set, so LINE features render as unconfigured.
 - **Sign-in:** the real `/login` page and server action. Only Supabase Auth is synthetic: a local provider with signed JWTs answers password sign-in and `/auth/v1/user` for the fixture accounts.
 - **Database:** the disposable integration database only. The script checks `assertDisposableIntegrationEnvironment` and `assertDisposableIntegrationDatabase`, then **resets it** with the integration global setup (`tests/integration/database-isolation.global-setup.ts`) before seeding. The fixture stays in the database until the next reset.
-- **Fixture** (`tests/mobile-layout/mobile-layout-fixture.ts`): one ACTIVE Hospital, its OWNER, one OSM assigned to one ACTIVE Patient with a Baseline, a Program with round 1 open, one upcoming appointment and one personal medication with doses at 08:00, 18:00 and 23:59. All three accounts have accepted the current legal terms. Accounts, roles and memberships are inserted the way the integration tests insert them. The Patient (`provisionPatientFixture`), OSM assignment, Baseline, Program, appointment and medication go through the application services. The Patient account is made ACTIVE directly instead of through interactive activation. No caregiver or ADMIN is seeded yet: their routes are excluded as `pending-fixture` until M6-2b (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)).
+- **Fixture** (`tests/mobile-layout/mobile-layout-fixture.ts`), with synthetic, run-scoped values only. One account per role key; every account has accepted the current legal terms.
+  - **Fixture Hospital** (ACTIVE, outside any network): its OWNER (`OWNER`), one MEMBER (`MEMBER`) and one OSM (`OSM`) assigned to one ACTIVE Patient (`PATIENT`). The Patient has a Baseline, a Program with round 1 open, one upcoming FOLLOW_UP appointment assigned to the OSM, one personal medication with doses at 08:00, 18:00 and 23:59, one screening (PAM), one Goal Plan and one Follow-up outside the Program (so round 1 stays as it was), and one support report. The Hospital has one published knowledge item (FOOD), which the Patient's knowledge list shows.
+  - **CAREGIVER** (`CAREGIVER`): a new account claimed from the Patient's invitation (`createCaregiverInvitation`, `createCaregiverAccountFromInvitation`), with an appointment grant the Patient proposed and the caregiver accepted.
+  - **Platform ADMIN** (`ADMIN`): created by the trusted bootstrap (`bootstrapPlatformAdmin`). One pending hospital onboarding application (`submitHospitalOnboarding`) gives the ADMIN onboarding pages a record.
+  - **Network** (`NETWORK_OWNER`): a separate network Parent Hospital with its own OWNER and one ACTIVE Child facility (`createChildFacility`, then `completeWorkforceActivation` for the Child OWNER). The Parent has its own Patient whose Program was taken to round 3 through the round services (round 1 closed with a done CUSTOM item, the round 2 Program Goal Plan, round 2 closed, then the round 3 Program Follow-up). The fixture Hospital stays outside the network, so the `OWNER` route `/app/hospitals/network` keeps its no-network state.
+  - **Raw inserts:** Hospital registry rows (the fixture Hospital, the network Parent and the pending onboarding Hospital) and the OWNER, OSM and MEMBER account rows are inserted the way the integration tests insert them, because no service creates them outside the platform ADMIN registry or an interactive activation. The Patient account is made ACTIVE directly instead of through interactive activation. Everything else goes through the application services.
 
 ## Routes and viewports
 
@@ -38,13 +43,13 @@ The routes live in `scripts/mobile-layout-routes.mjs`, shared by the audit and t
 
 - `page`: the file route, the path of the `page.tsx` directory under `app/` with bracket segments exactly as on disk (for example `/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]`);
 - `path`: what the audit visits, the same segments with each bracket segment replaced by a placeholder or a literal value (for example `/app/patients/[rel]/programs/[pid]/rounds/1`). `path` is also the route name in `summary.json`, the screenshot file name and the allowlist key;
-- `role`: `PATIENT`, `OSM`, `OWNER` or `PUBLIC` (no session).
+- `role`: `PATIENT`, `OSM`, `OWNER`, `PUBLIC` (no session), `ADMIN`, `MEMBER`, `CAREGIVER` or `NETWORK_OWNER`, each a fixture account (`ROLES`, in run order). The audit fails if a role has no fixture account or two accounts share a role key.
 
-Placeholders: `[rel]`, `[pid]` and `[aid]` resolve to the fixture's Patient relationship, Program and appointment; `[terms-label]` resolves to the label of the published Terms version the fixture accepted, read from the database after seeding. Add a placeholder only for an id the fixture already provides.
+Placeholders (`PLACEHOLDERS`) resolve after seeding, and the audit fails if one has no value. `[rel]`, `[pid]` and `[aid]` are the fixture Patient's relationship, Program and appointment. `[hid]` is the fixture Hospital. `[followup]`, `[goal]`, `[screening]`, `[report]` and `[content]` are that Patient's records and the knowledge item. `[onboarding]` is the onboarding application. `[osm-rel]` and `[member-rel]` are the OSM and MEMBER relationship ids used by the workforce detail. `[caregiver-rel]` and `[grant]` are the caregiver relationship and appointment grant. `[net-rel]`, `[net-pid]`, `[net-goal]` and `[net-followup]` are the network Parent's Patient, Program, Program Goal Plan and Program Follow-up. `[terms-label]` and `[terms-id]` are the label and id of the published Terms version the fixture accepted, read from the database. Add a placeholder only for an id the fixture returns.
 
 Pick the role that legitimately opens a page. A page that answers 403/404 or redirects away for the chosen role is a wrong role choice, not a finding. Some routes show a fallback state on purpose: the LINE pages show their not-configured state (no LINE variables are set), `/app/family/invitations` shows its invalid-link state (no invitation token), and `/app/hospitals/network` shows its no-network state (the fixture Hospital is not a network parent).
 
-Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch`), and `1280x800`. `EXPECTED_REDIRECTS` in the same module lists routes that redirect by design (today: the per-Hospital appointment history opens the appointment hub while care is ongoing, AF-4); their screenshot shows where they land.
+Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch`), and `1280x800`. `EXPECTED_REDIRECTS` in the same module lists routes that redirect by design; their screenshot shows where they land. Today: the per-Hospital appointment history opens the appointment hub while care is ongoing (AF-4); the caregiver's grant appointment list only redirects to the appointment hub for that grant; `/app/hospitals/areas` only redirects to the network view of hospital reporting.
 
 ### Coverage guard and exclusions
 
@@ -54,13 +59,14 @@ Viewports: `360x740` and `390x844` (device scale factor 3, `isMobile`, `hasTouch
 - a page is both audited and excluded;
 - a route or exclusion names a page that no longer exists;
 - an exclusion is malformed: unknown category, a vague reason, `pending-fixture` without `removedBy`, or `removedBy` on another category;
+- any `pending-fixture` exclusion remains: M6-2b added every account and record the earlier ones named, so extend the fixture instead;
 - a route's `path` does not match its `page` segment by segment, or a route, expected redirect or allowlist entry is duplicated or not audited.
 
 A new page therefore has to be added to `ROUTES` (preferred) or excluded in `scripts/mobile-layout-route-exclusions.json`, an array of `{ "page", "category", "reason", "removedBy" }`. Categories (closed list):
 
 | Category | Meaning | `removedBy` |
 | --- | --- | --- |
-| `pending-fixture` | Needs accounts or records the fixture does not have yet (ADMIN, CAREGIVER, record detail pages) | the phase that adds them, e.g. `M6-2b` |
+| `pending-fixture` | Needs accounts or records the fixture does not have yet | the phase that adds them |
 | `requires-external` | Cannot render without an external system the harness deliberately does not configure (LINE Login/LIFF, a third-party callback) | `null` |
 | `non-page` | Returns a file or stream, or only performs an action, with nothing to lay out | `null` |
 

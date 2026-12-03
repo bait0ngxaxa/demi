@@ -80,6 +80,12 @@ describe("mobile layout audit route coverage", () => {
     expect(problems, `Invalid exclusions:\n${list(problems)}`).toEqual([]);
   });
 
+  it("has no pending-fixture exclusion left (M6-2b added every account and record they named)", () => {
+    const pending = exclusions.filter((entry) => entry?.category === "pending-fixture").map(({ page, removedBy }) => `${page} (removedBy ${removedBy})`);
+    expect(pending, `Extend the fixture and audit these pages instead of excluding them:
+${list(pending)}`).toEqual([]);
+  });
+
   it("visits each page by a path that matches its file route", () => {
     const problems = [];
     const seen = new Set();
