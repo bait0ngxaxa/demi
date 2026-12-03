@@ -1,5 +1,7 @@
 import { useId } from "react";
 
+import { ScrollRegion } from "@/components/ui/scroll-region";
+
 import { roundAchieveScore, roundAchieveScoreText, type RoundReport } from "../projections/round-report-projection";
 
 const GUIDELINE_COLUMNS = 6;
@@ -90,11 +92,9 @@ export function RoundReportTable({
     <section className="space-y-3" aria-labelledby={headingId}>
       <Heading className="font-semibold text-text" id={headingId}>ผลการจัดบริการรายครั้ง</Heading>
       {showsScrollRegion ? (
-        <div
-          className="relative space-y-4 overflow-x-auto rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
-          tabIndex={0}
-          role="region"
-          aria-label="ตารางผลการจัดบริการรายครั้ง"
+        <ScrollRegion
+          className="space-y-4 overflow-x-auto rounded-control"
+          label="ตารางผลการจัดบริการรายครั้ง"
         >
           {fixedColumns ? (
             <table className="w-full min-w-[44rem] text-left text-sm">
@@ -121,7 +121,7 @@ export function RoundReportTable({
             </table>
           ) : null}
           {rowRounds.length > 0 ? <RoundRowsTable rounds={rowRounds} /> : null}
-        </div>
+        </ScrollRegion>
       ) : (
         <p className="text-sm text-text-muted">ยังไม่มีครั้งบริการที่เปิดไว้</p>
       )}

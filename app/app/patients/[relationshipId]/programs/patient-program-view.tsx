@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import {
   buildPatientRoundPath,
@@ -130,12 +131,11 @@ function RoundStep({
         </Link>
       ) : (
         <span
-          aria-disabled="true"
-          aria-label={`${roundAriaLabel(round)} ยังเปิดไม่ได้`}
           // pr-12 below lg reserves the chevron column (20px + gap) so every badge lines up.
           className={`block min-h-24 rounded-control border border-border bg-surface-muted p-3 ${ROUND_BOX_BELOW_LG_CLASS_NAME} max-lg:pr-12`}
         >
           {content}
+          {round.state !== "LOCKED" ? <span className="sr-only">ยังเปิดไม่ได้</span> : null}
         </span>
       )}
     </li>
@@ -196,7 +196,7 @@ export function PatientProgramView({
           <>
             <div className="mt-5">
               <h3 className="font-semibold text-text">ความคืบหน้าการจัดบริการ</h3>
-              <div className="mt-3 lg:overflow-x-auto lg:pb-2">
+              <ScrollRegion label="ความคืบหน้าการจัดบริการ เลื่อนดูได้" className="mt-3 lg:overflow-x-auto lg:pb-2">
                 <ol aria-label="การจัดบริการตามลำดับ" className="flex gap-2 lg:min-w-max max-lg:flex-col max-lg:gap-0 max-lg:divide-y max-lg:divide-border max-lg:overflow-hidden max-lg:rounded-control max-lg:border max-lg:border-border">
                   {overview.rounds.map((round) => (
                     <RoundStep
@@ -208,7 +208,7 @@ export function PatientProgramView({
                     />
                   ))}
                 </ol>
-              </div>
+              </ScrollRegion>
             </div>
 
             <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 lg:flex-row lg:items-start lg:justify-between">

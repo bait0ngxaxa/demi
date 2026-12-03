@@ -13,6 +13,7 @@ import type {
 } from "@/modules/care-tracking/services/care-tracking-query-service";
 import { roundGuideline, type RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
 
+import { withOverflowingScrollRegions } from "../../../tests/support/mock-scroll-region-layout";
 import { careNextStepAction, CareTrackingWorkspaceView } from "./care-tracking-workspace-view";
 import { servicesHref, type ServicesUrlState } from "./services-url";
 
@@ -408,6 +409,19 @@ describe("CT-2 จัดบริการ workspace view", () => {
 });
 
 describe("M5-1 care tracking list (below lg)", () => {
+  it("names each overflowing round strip for the patient and keeps the list label", () => {
+    const items = [item(), item({ relationshipId: "second-patient", displayName: "สมหญิง ใจดี" })];
+    withOverflowingScrollRegions(
+      <CareTrackingWorkspaceView scopes={[scope]} selectedScope={scope} state={baseState} result={page({ items })} errorMessage={null} />,
+      (host) => {
+        for (const { displayName } of items) {
+          const region = host.querySelector(`[role="region"][aria-label="ความคืบหน้าแต่ละครั้งของ ${displayName}"]`);
+          expect(region?.querySelector('ol[aria-label="ความคืบหน้าแต่ละครั้ง"]')).not.toBeNull();
+        }
+      },
+    );
+  });
+
   it("says once, above the list, that Patients with something to follow are listed first", () => {
     const view = render({ result: page({ items: [item(), item({ relationshipId: "66666666-6666-4666-8666-666666666666", signals: { overdueAppointment: false, noUpcomingAppointment: false, stale: false } })] }) });
     const captions = [...view.querySelectorAll("p")].filter((paragraph) => paragraph.textContent === "ผู้ที่มีสิ่งที่ต้องติดตามอยู่ด้านบน");
@@ -441,7 +455,10 @@ describe("layout contract — M5-1 care tracking (below lg only)", () => {
 
     expect(row.className).toContain("px-4 py-4");
     expect(row.className).toContain("lg:px-7 lg:py-5");
-    expect(row.querySelector('ol[aria-label="ความคืบหน้าแต่ละครั้ง"]')?.className).toContain("max-lg:relative max-lg:flex-nowrap max-lg:overflow-x-auto");
+    const strip = row.querySelector('ol[aria-label="ความคืบหน้าแต่ละครั้ง"]');
+    expect(strip?.classList.contains("max-lg:flex-nowrap")).toBe(true);
+    expect(strip?.classList.contains("max-lg:overflow-x-auto")).toBe(false);
+    expect(strip?.parentElement?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
     expect(row.querySelector(`a[href="${programPath}/rounds/2"]`)?.className).toContain("max-lg:w-full");
     expect(row.querySelector('ul[aria-label="สิ่งที่ต้องติดตาม"]')?.parentElement?.className).toContain("max-lg:flex-wrap");
     // No CSS `order` in the rows: visual order equals DOM order (the shared pagination is outside this change).

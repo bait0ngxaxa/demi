@@ -57,6 +57,7 @@ function render(page: WorkAppointmentPage, queryError: string | null = null, pen
 }
 
 const filterToggle = (host: HTMLElement): HTMLButtonElement | null => host.querySelector('button[aria-controls="work-appointment-filters"]');
+const hospitalLine = (host: HTMLElement): Element | null => filterToggle(host)?.previousElementSibling ?? null;
 const rowLink = (host: HTMLElement): HTMLAnchorElement | null => host.querySelector('a[href^="/app/patients/"]');
 
 describe("M5-4 appointments work list", () => {
@@ -96,6 +97,23 @@ describe("M5-4 appointments work list", () => {
     expect(host.querySelector("#work-appointment-filters")?.classList.contains("max-lg:hidden")).toBe(false);
   });
 
+  it("shows the selected hospital above the folded toggle and keeps one hospital picker", () => {
+    const page = workPage();
+    const hospital = { ...page.hospital, ...page.hospitals[1] };
+    const host = render({ ...page, hospital });
+    expect(filterToggle(host)?.getAttribute("aria-expanded")).toBe("false");
+    expect(hospitalLine(host)?.textContent).toBe(`โรงพยาบาล: ${hospital.hospitalName}`);
+    expect(host.querySelectorAll('select[name="hospitalId"]')).toHaveLength(1);
+    expect(host.querySelector<HTMLSelectElement>('select[name="hospitalId"]')?.value).toBe(hospital.hospitalId);
+  });
+
+  it("omits the hospital line when there is only one hospital", () => {
+    const page = workPage();
+    const host = render({ ...page, hospitals: page.hospitals.slice(0, 1) });
+    expect(hospitalLine(host)).toBeNull();
+    expect(host.querySelectorAll('select[name="hospitalId"]')).toHaveLength(1);
+  });
+
   it("uses the shared tab nav for the list tabs, keeping aria-current and hrefs", () => {
     const host = render(workPage({ canResolveRequests: true, filters: { status: "SCHEDULED" } }));
     const nav = host.querySelector('nav[aria-label="ส่วนของรายการนัดหมาย"]');
@@ -125,6 +143,10 @@ describe("M5-4 appointments work list", () => {
   });
 
   describe("layout contract — M5-4 work list (below lg only)", () => {
+    it("only displays the selected hospital line below lg", () => {
+      expect(hospitalLine(render(workPage()))?.classList.contains("lg:hidden")).toBe(true);
+    });
+
     it("pads rows 16px below lg, keeps px-7 py-5 from lg, hides the footer below lg and shows a chevron only below lg", () => {
       const link = rowLink(render(workPage()));
       const footer = [...(link?.querySelectorAll("p") ?? [])].find((line) => line.textContent === "เปิดรายละเอียดนัดหมาย");

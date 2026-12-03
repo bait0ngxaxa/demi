@@ -12,6 +12,7 @@ import { connectionFailureMessage } from "@/components/ui/mutation-action-state"
 import { notify } from "@/components/ui/notify";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { getPatientClassificationLabel } from "@/modules/patient-classification/presentation/patient-classification-labels";
@@ -417,7 +418,7 @@ function PreviewRowsTable({
   showDetails: boolean;
 }): React.JSX.Element {
   return (
-    <div className="relative overflow-x-auto rounded-panel border border-border">
+    <ScrollRegion label={`${caption} เลื่อนดูได้`} className="overflow-x-auto rounded-panel border border-border">
       <table className="min-w-[760px] divide-y divide-line bg-surface text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-canvas text-xs font-semibold text-muted">
@@ -457,7 +458,7 @@ function PreviewRowsTable({
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }
 
@@ -671,7 +672,7 @@ export function ImportSummary({
       {hasAttentionRows ? (
         <div>
           <h3 className="font-semibold">แถวที่ไม่ผ่าน</h3>
-          <div className="relative mt-3 overflow-x-auto rounded-panel border border-border bg-surface">
+          <ScrollRegion label="ตารางรายการที่ไม่ผ่าน เลื่อนดูได้" className="mt-3 overflow-x-auto rounded-panel border border-border bg-surface">
             <table className="min-w-[820px] divide-y divide-line text-left text-sm">
               <caption className="sr-only">รายการที่ไม่ผ่านหลังนำเข้า</caption>
               <thead className="bg-canvas text-xs font-semibold text-muted">
@@ -714,7 +715,7 @@ export function ImportSummary({
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </div>
       ) : null}
 
