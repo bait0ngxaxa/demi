@@ -55,9 +55,9 @@ describe("PatientTodaySection", () => {
   });
 
   it.each([
-    ["appointment", { nextAppointment: "UNAVAILABLE" as const }],
-    ["medication", { nextMedicationDose: "UNAVAILABLE" as const }],
-  ])("keeps the loaded rows and adds one muted line when the %s source failed", (_label, failure) => {
+    ["appointment", { nextAppointment: "UNAVAILABLE" as const }, "/app/personal/medications"],
+    ["medication", { nextMedicationDose: "UNAVAILABLE" as const }, appointmentHref],
+  ])("keeps the loaded row and adds one muted line when the %s source failed", (_label, failure, expectedHref) => {
     const markup = renderToStaticMarkup(
       <PatientTodaySection
         nextAppointment={{ href: appointmentHref, scheduledAt, needsAcknowledgement: true }}
@@ -68,9 +68,7 @@ describe("PatientTodaySection", () => {
     const listed = rows(markup);
 
     expect(listed.at(-1)).toEqual({ text: "บางรายการยังโหลดไม่ได้", href: null });
-    expect(listed.slice(0, -1).map(({ href }) => href)).toEqual([
-      failure.nextAppointment ? "/app/personal/medications" : appointmentHref,
-    ]);
+    expect(listed.slice(0, -1).map(({ href }) => href)).toEqual([expectedHref]);
   });
 
   it("still says so when the only rows that could apply failed", () => {
