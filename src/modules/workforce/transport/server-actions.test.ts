@@ -135,16 +135,14 @@ function createOwnerGovernanceFormData(): FormData {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("workforce Server Actions", () => {
-  beforeEach(() => {
-    vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example");
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it("rejects malformed staff transport input before resolving the actor", async () => {
     const result = await provisionHospitalMemberAction(
       initialWorkforceProvisionActionState,
