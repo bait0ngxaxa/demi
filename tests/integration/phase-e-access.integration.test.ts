@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { HospitalStatus, LineReachability, MembershipStatus, MembershipType, Role, UserStatus } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stringifyWithoutUuidValues } from "../support/stringify-without-uuid-values";
+
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import type { LineFlexMessage } from "@/modules/line/adapters/line-messaging-client";
@@ -260,7 +262,7 @@ describe("Phase E access decisions (PostgreSQL)", () => {
     expect((await getOwnPatientAppointmentDetail(f.patient, f.relationshipId, appointment.appointmentId)).contactPhones).toEqual(hospitalOnly);
     const delegated = await getDelegatedAppointment(caregiver, grantId, appointment.appointmentId, familyDeps);
     expect(delegated.contactPhones).toEqual(hospitalOnly);
-    expect(JSON.stringify(delegated)).not.toContain("0812345678");
+    expect(stringifyWithoutUuidValues(delegated)).not.toContain("0812345678");
 
     const unassigned = await osm(f.hospitalId);
     await expect(getAppointmentDetail(unassigned, f.relationshipId, appointment.appointmentId)).rejects.toBeInstanceOf(ForbiddenError);
@@ -275,14 +277,14 @@ describe("Phase E access decisions (PostgreSQL)", () => {
     for (const actor of [f.owner, f.member]) {
       const detail = await getAppointmentDetail(actor, f.relationshipId, appointment.appointmentId);
       expect(detail.contactPhones.assignedOsmPhone).toBe("0899999999");
-      expect(JSON.stringify(detail)).not.toContain("021234567");
+      expect(stringifyWithoutUuidValues(detail)).not.toContain("021234567");
     }
     expect((await getOwnPatientAppointmentDetail(f.patient, f.relationshipId, appointment.appointmentId)).contactPhones.assignedOsmPhone).toBe("0899999999");
     expect((await getAppointmentDetail(f.osm, f.relationshipId, appointment.appointmentId)).contactPhones.assignedOsmPhone).toBeNull();
     const delegated = await getDelegatedAppointment(caregiver, grantId, appointment.appointmentId, familyDeps);
     expect(delegated.contactPhones.assignedOsmPhone).toBeNull();
-    expect(JSON.stringify(delegated)).not.toContain("0899999999");
-    expect(JSON.stringify(delegated)).not.toContain("021234567");
+    expect(stringifyWithoutUuidValues(delegated)).not.toContain("0899999999");
+    expect(stringifyWithoutUuidValues(delegated)).not.toContain("021234567");
     expect(await getPatientSelfAssignedOsmPhone(f.patient, f.relationshipId)).toBe("0899999999");
     const other = await account([Role.PATIENT]);
     await expect(getPatientSelfAssignedOsmPhone(other, f.relationshipId)).rejects.toThrow();

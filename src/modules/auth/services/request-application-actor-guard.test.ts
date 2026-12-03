@@ -1,7 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+
+import { listRepoSourceFiles, readRepoSource, REPO_SCAN_TEST_TIMEOUT_MS } from "../../../../tests/support/repo-source-index";
 
 // The request-scoped actor is for server component renders only. Server actions and route handlers mutate state or
 // change authentication, so they must resolve the actor fresh through getProtectedApplicationActor; this guard rejects
@@ -16,10 +18,14 @@ function toRepoPath(path: string): string {
 }
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(join(ROOT, directory), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension)))
+  return listRepoSourceFiles(directory)
     .filter((entry) => !/\.(?:test|spec)\./u.test(entry.name) && !entry.name.endsWith(".d.ts"))
-    .map((entry) => toRepoPath(join(entry.parentPath, entry.name)));
+    .map((entry) => {
+      const path = join(entry.parentPath, entry.name);
+      // The directory walk already found this file. Other candidates still use the same existence check.
+      existingFiles.set(path, true);
+      return toRepoPath(path);
+    });
 }
 
 /** Module specifiers of static imports, re-exports and dynamic `import()` calls, from TypeScript's import scanner. */
@@ -182,18 +188,10 @@ describe("request-scoped actor import guard", () => {
     ]);
   });
 
+  // The 5-second default catches hung async work. This synchronous repository scan has finite input and slows under load.
   it("rejects the cached actor module from every server action and route handler", () => {
     const files = ["app", "src"].flatMap(sourceFiles);
     expect(files).toContain(CACHED_ACTOR_MODULE);
-    const sources = new Map<string, string>();
-    const readSource = (filename: string): string => {
-      const cached = sources.get(filename);
-      if (cached !== undefined) return cached;
-      const source = readFileSync(join(ROOT, filename), "utf8");
-      sources.set(filename, source);
-      return source;
-    };
-
-    expect(cachedActorImportChains(files, readSource)).toEqual([]);
-  });
+    expect(cachedActorImportChains(files, readRepoSource)).toEqual([]);
+  }, REPO_SCAN_TEST_TIMEOUT_MS);
 });

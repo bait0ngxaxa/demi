@@ -1,5 +1,5 @@
 import { MembershipStatus, MembershipType, UserStatus } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { legalAcceptanceFixture, setLegalAcceptanceFields } from "../../../../tests/support/legal-fixtures";
 
@@ -133,12 +133,16 @@ function createOwnerGovernanceFormData(): FormData {
   return formData;
 }
 
-describe("workforce Server Actions", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example");
-  });
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example");
+});
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("workforce Server Actions", () => {
   it("rejects malformed staff transport input before resolving the actor", async () => {
     const result = await provisionHospitalMemberAction(
       initialWorkforceProvisionActionState,

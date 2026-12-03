@@ -17,7 +17,14 @@ type MutationAction = (
 const serverActions = vi.hoisted(() => ({
   create: vi.fn<MutationAction>(),
   withdraw: vi.fn<MutationAction>(),
-  search: vi.fn<(relationshipId: string, value: string, page: number) => Promise<AssigneeSearchResult>>(),
+  search: vi.fn<(relationshipId: string, value: string, page: number) => Promise<AssigneeSearchResult>>(async () => ({
+    status: "OK",
+    items: [],
+    page: 1,
+    totalPages: 1,
+    hasPreviousPage: false,
+    hasNextPage: false,
+  })),
 }));
 
 vi.mock("@/modules/patient-service-requests/transport/server-actions", () => ({
@@ -125,14 +132,7 @@ afterEach(() => {
   container = null;
   serverActions.create.mockReset();
   serverActions.withdraw.mockReset();
-  serverActions.search.mockReset().mockResolvedValue({
-    status: "OK",
-    items: [],
-    page: 1,
-    totalPages: 1,
-    hasPreviousPage: false,
-    hasNextPage: false,
-  });
+  serverActions.search.mockReset();
 });
 
 describe("Patient service request interactions", () => {

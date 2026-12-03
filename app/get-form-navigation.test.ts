@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
+
+import { listRepoSourceFiles, readRepoSource } from "../tests/support/repo-source-index";
 
 // A native GET <form> makes the browser load a new document. Inside LINE every document request goes through the
 // Workspace LIFF bootstrap ("กำลังเปิด DEMI"), so search and filter forms must use `Form` from next/form, which
@@ -10,8 +11,8 @@ import { describe, expect, it } from "vitest";
 const roots = ["app", "src"].map((directory) => join(process.cwd(), directory));
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".tsx") && !/\.test\./.test(entry.name))
+  return listRepoSourceFiles(directory)
+    .filter((entry) => entry.name.endsWith(".tsx") && !/\.test\./.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
@@ -60,7 +61,7 @@ describe("GET forms navigate client-side", () => {
 
   it("has no native GET <form> in app/ or src/", () => {
     const offenders = roots.flatMap((root) => sourceFiles(root).flatMap((file) =>
-      nativeGetForms(readFileSync(file, "utf8")).map((line) => `${relative(process.cwd(), file)}:${line}`)));
+      nativeGetForms(readRepoSource(file)).map((line) => `${relative(process.cwd(), file)}:${line}`)));
 
     expect(offenders, "Native GET <form> loads a new document (the Workspace LIFF \"กำลังเปิด DEMI\" screen inside LINE). "
       + "Use `import Form from \"next/form\"` with a string action instead; it navigates client-side.").toEqual([]);

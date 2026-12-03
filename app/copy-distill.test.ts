@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+
+import { listRepoSourceFiles, readRepoSource } from "../tests/support/repo-source-index";
 
 // DESIGN.md COPY-DISTILL (2026-11-19): user copy on patient, family and LINE surfaces never explains
 // system guarantees (R1), implementation details (R2) or inline medical/legal disclaimers (R7).
@@ -54,8 +55,8 @@ const BANNED: readonly BannedPhrase[] = [
 const ALLOWED: readonly { file: string; phrase: string; reason: string }[] = [];
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.tsx?$/u.test(entry.name) && !/\.(?:test|spec)\./u.test(entry.name))
+  return listRepoSourceFiles(directory)
+    .filter((entry) => !/\.(?:test|spec)\./u.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
@@ -132,7 +133,7 @@ describe("COPY-DISTILL copy guard", () => {
   it("keeps the patient, family and LINE folders free of policy and implementation copy", () => {
     const found = GUARDED_DIRECTORIES.flatMap((directory) => sourceFiles(directory)).flatMap((path) => {
       const filename = relative(process.cwd(), path).replaceAll("\\", "/");
-      return violations(readFileSync(path, "utf8"), filename);
+      return violations(readRepoSource(path), filename);
     });
     expect(found).toEqual([]);
   });
@@ -145,7 +146,7 @@ describe("COPY-DISTILL copy guard", () => {
     ];
     const found = paths.flatMap((path) => {
       const filename = relative(process.cwd(), path).replaceAll("\\", "/");
-      return violations(readFileSync(path, "utf8"), filename, BANNED.filter(isImplementationRule));
+      return violations(readRepoSource(path), filename, BANNED.filter(isImplementationRule));
     });
     expect(found).toEqual([]);
   });
@@ -163,7 +164,7 @@ describe("COPY-DISTILL copy guard", () => {
   it("never names or renders a Hospital code anywhere under app/", () => {
     const found = sourceFiles("app").flatMap((path) => {
       const filename = relative(process.cwd(), path).replaceAll("\\", "/");
-      const source = readFileSync(path, "utf8");
+      const source = readRepoSource(path);
       // Only a file containing one of these strings can violate the rule, so the rest are not parsed.
       if (!/hospitalCode|รหัสโรงพยาบาล|รหัสหน่วยบริการ|ชื่อหรือรหัส/u.test(source)) return [];
       return [...violations(source, filename, HOSPITAL_CODE_PHRASES), ...renderedHospitalCodes(source, filename)];

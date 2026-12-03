@@ -13,6 +13,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { stringifyWithoutUuidValues } from "../support/stringify-without-uuid-values";
+
 import { getPrisma } from "@/lib/db/prisma";
 import { createActorContextStore } from "@/modules/auth/services/actor-context-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -336,8 +338,14 @@ describe("workforce onboarding v2 PostgreSQL workflow", () => {
       expect(relationship.contactPhone).toBe("0812345678");
       expect(await provisionWorkforceBulk(owner.actor, input)).toEqual(result);
       await expect(provisionWorkforceBulk(owner.actor, { ...input, rows: [{ ...row, contactPhone: "0899999999" }] })).rejects.toMatchObject({ code: "CONFLICT" });
-      const slips = await issueWorkforceActivationSlips(owner.actor, { targetHospitalId: hospital.id, kind, userIds: [saved.userId] });
-      expect(JSON.stringify(slips)).not.toContain("0812345678");
+      const plaintextToken = "A".repeat(43);
+      const slips = await issueWorkforceActivationSlips(
+        owner.actor,
+        { targetHospitalId: hospital.id, kind, userIds: [saved.userId] },
+        { generateCredential: () => ({ plaintextToken, tokenHash: hashWorkforceActivationToken(plaintextToken) }) },
+      );
+      expect(slips).toMatchObject({ slips: [{ userId: saved.userId, activationToken: plaintextToken }], failures: [] });
+      expect(stringifyWithoutUuidValues(slips)).not.toContain("0812345678");
     });
 
     it.each(["staff", "osm"] as const)("lets OWNER add a legacy %s phone, rejects stale edits, and audits without a phone", async (kind) => {
@@ -355,7 +363,7 @@ describe("workforce onboarding v2 PostgreSQL workflow", () => {
       const events = await prisma.auditEvent.findMany({ where: { action: "workforce.contact_phone_updated" } });
       expect(events).toHaveLength(1);
       expect(events[0].metadata).toEqual({ hospitalId: hospital.id });
-      expect(JSON.stringify(events)).not.toContain("021234567");
+      expect(stringifyWithoutUuidValues(events)).not.toContain("021234567");
     });
 
     it("keeps a reused ACTIVE User's phones local to each new relationship", async () => {

@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+
+import { listRepoSourceFiles, readRepoSource } from "../tests/support/repo-source-index";
 
 // DESIGN.md: explicit credential/LIFF handoffs, never a blanket exception for ordinary app UI.
 const allowedFiles = new Map([
@@ -16,9 +17,8 @@ const allowedFiles = new Map([
 ]);
 
 function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.tsx?$/u.test(entry.name)
-      && !/\.(?:test|spec)\./u.test(entry.name)
+  return listRepoSourceFiles(directory)
+    .filter((entry) => !/\.(?:test|spec)\./u.test(entry.name)
       && !/(?:^|[/\\])(?:__tests__|tests)(?:[/\\]|$)/u.test(entry.parentPath))
     .map((entry) => join(entry.parentPath, entry.name));
 }
@@ -92,7 +92,7 @@ describe("document navigation to app routes", () => {
     const offenders = files.flatMap((file) => {
       const path = relative(process.cwd(), file).replaceAll("\\", "/");
       if (allowedFiles.has(path)) return [];
-      return documentNavigations(readFileSync(file, "utf8"), file).map((line) => `${path}:${line}`);
+      return documentNavigations(readRepoSource(file), file).map((line) => `${path}:${line}`);
     });
     expect(offenders, "Document navigation restarts the Workspace LIFF document (กำลังเปิด DEMI). "
       + "Follow DESIGN.md: use Link, next/form or router.push/replace/refresh; keep only explicit LIFF/credential handoffs.").toEqual([]);
