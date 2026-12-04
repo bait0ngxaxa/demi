@@ -11,7 +11,6 @@ const EXEMPT: Readonly<Record<string, string>> = {
   "app/app/personal/appointments/personal-appointment-hub.tsx": "The scrollable tab and filter rows contain links.",
   "app/app/services/care-tracking-workspace-view.tsx": "The two filter rows contain submit buttons. RoundStrip uses ScrollRegion.",
   "src/components/hospital-content/hospital-content-image-carousel.tsx": "The carousel scroller already has a tab stop and handles arrow keys.",
-  "src/modules/patient-self/presentation/service-progress-card.tsx": "The patient-facing round strip is excluded from M6-4 by scope. Open rounds are links; locked rounds are text.",
 };
 
 const OVERFLOW_UTILITY = /(?:^|[\s:])!?overflow-x-(?:auto|scroll)!?(?=\s|$)/u;

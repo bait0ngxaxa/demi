@@ -43,23 +43,27 @@ export default async function PatientPersonalPage(
   }
 
   const activeHospitals = getActivePatientHospitals(patient);
-  const medications = await loadHomeSection(() => listOwnActiveMedicationSummaries(patient.actor));
   const selectedHospital = selectPatientPersonalHomeHospital(patient, params.hospital);
   // Each section fails on its own: an infrastructure error renders that section's fallback only.
-  const [nextAppointment, newsPage, knowledgePage] = selectedHospital
-    ? await Promise.all([
-        loadHomeSection(() => getOwnNextAppointmentForRelationship(patient.actor, selectedHospital.relationshipId)),
-        loadHomeSection(() => listPatientHospitalContent(patient.actor, {
+  const [medications, nextAppointment, newsPage, knowledgePage] = await Promise.all([
+    loadHomeSection(() => listOwnActiveMedicationSummaries(patient.actor)),
+    selectedHospital
+      ? loadHomeSection(() => getOwnNextAppointmentForRelationship(patient.actor, selectedHospital.relationshipId))
+      : null,
+    selectedHospital
+      ? loadHomeSection(() => listPatientHospitalContent(patient.actor, {
           category: HospitalContentCategory.NEWS,
           hospitalId: selectedHospital.hospitalId,
           limit: 3,
-        })),
-        loadHomeSection(() => listPatientHospitalContent(patient.actor, {
+        }))
+      : null,
+    selectedHospital
+      ? loadHomeSection(() => listPatientHospitalContent(patient.actor, {
           hospitalId: selectedHospital.hospitalId,
           limit: 3,
-        })),
-      ])
-    : [null, null, null];
+        }))
+      : null,
+  ]);
   const nextAppointmentValue = nextAppointment?.status === "LOADED" ? nextAppointment.value : null;
   const patientPresentation = {
     person: patient.person,

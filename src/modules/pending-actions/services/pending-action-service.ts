@@ -197,7 +197,7 @@ async function requestActor(): Promise<ActorContext> {
     return await getRequestApplicationActor();
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    throw toInfrastructureError("pending-actions.calculate", error, "Pending actions could not be loaded");
+    throw toInfrastructureError("pending-actions.request-actor", error, "Pending actions could not be loaded");
   }
 }
 

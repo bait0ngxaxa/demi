@@ -1,12 +1,14 @@
-/**
- * One map point per Hospital, set by its OWNER. The bounds are Thailand's bounding box; the same
- * numbers back the "HospitalContact_location_bounds" CHECK constraint in PostgreSQL.
- */
+/** One map point per Hospital, set by its OWNER. */
 export type HospitalLocation = {
   latitude: number;
   longitude: number;
 };
 
+/**
+ * Thailand's bounding box checks for swapped or clearly invalid coordinates. The rectangle includes parts
+ * of Myanmar, Laos, Cambodia and Malaysia, so it does not check national borders.
+ * The same numbers back the "HospitalContact_location_bounds" CHECK constraint in PostgreSQL.
+ */
 export const HOSPITAL_LOCATION_BOUNDS = {
   minLatitude: 5.5,
   maxLatitude: 20.5,
@@ -20,8 +22,11 @@ const COORDINATE_DECIMALS = 6;
 
 export type HospitalLocationParseFailure = "SHORT_LINK" | "OUT_OF_BOUNDS" | "UNRECOGNIZED";
 
+export type HospitalLocationSource = "COORDINATES" | "QUERY" | "PLACE_PIN" | "VIEWPORT";
+
 export type HospitalLocationParseResult =
-  | { ok: true; location: HospitalLocation | null }
+  | { ok: true; location: null }
+  | { ok: true; location: HospitalLocation; source: HospitalLocationSource }
   | { ok: false; reason: HospitalLocationParseFailure };
 
 const DECIMAL = String.raw`[+-]?\d{1,3}(?:\.\d+)?`;
@@ -53,7 +58,11 @@ export function isWithinHospitalLocationBounds(location: HospitalLocation): bool
   );
 }
 
-function toLocation(latitudeText: string, longitudeText: string): HospitalLocationParseResult {
+function toLocation(
+  latitudeText: string,
+  longitudeText: string,
+  source: HospitalLocationSource,
+): HospitalLocationParseResult {
   const latitude = Number(latitudeText);
   const longitude = Number(longitudeText);
 
@@ -64,16 +73,20 @@ function toLocation(latitudeText: string, longitudeText: string): HospitalLocati
   const location = { latitude: roundCoordinate(latitude), longitude: roundCoordinate(longitude) };
 
   return isWithinHospitalLocationBounds(location)
-    ? { ok: true, location }
+    ? { ok: true, location, source }
     : { ok: false, reason: "OUT_OF_BOUNDS" };
 }
 
-function matchPair(pattern: RegExp, value: string): HospitalLocationParseResult | null {
+function matchPair(
+  pattern: RegExp,
+  value: string,
+  source: HospitalLocationSource,
+): HospitalLocationParseResult | null {
   const match = pattern.exec(value);
   const latitude = match?.[1];
   const longitude = match?.[2];
 
-  return latitude !== undefined && longitude !== undefined ? toLocation(latitude, longitude) : null;
+  return latitude !== undefined && longitude !== undefined ? toLocation(latitude, longitude, source) : null;
 }
 
 function isShortLink(url: URL): boolean {
@@ -111,7 +124,7 @@ function parseGoogleMapsUrl(url: URL): HospitalLocationParseResult {
     const query = url.searchParams.get(name);
 
     if (query !== null) {
-      const fromQuery = matchPair(PLAIN_PAIR, query.trim());
+      const fromQuery = matchPair(PLAIN_PAIR, query.trim(), "QUERY");
 
       if (fromQuery !== null) {
         return fromQuery;
@@ -125,7 +138,9 @@ function parseGoogleMapsUrl(url: URL): HospitalLocationParseResult {
     return { ok: false, reason: "UNRECOGNIZED" };
   }
 
-  return matchPair(PLACE_PIN, path) ?? matchPair(VIEWPORT_CENTER, path) ?? { ok: false, reason: "UNRECOGNIZED" };
+  return matchPair(PLACE_PIN, path, "PLACE_PIN")
+    ?? matchPair(VIEWPORT_CENTER, path, "VIEWPORT")
+    ?? { ok: false, reason: "UNRECOGNIZED" };
 }
 
 /**
@@ -144,7 +159,7 @@ export function parseHospitalLocationInput(value: string | null): HospitalLocati
     return { ok: false, reason: "UNRECOGNIZED" };
   }
 
-  const plain = matchPair(PLAIN_PAIR, trimmed);
+  const plain = matchPair(PLAIN_PAIR, trimmed, "COORDINATES");
 
   if (plain !== null) {
     return plain;

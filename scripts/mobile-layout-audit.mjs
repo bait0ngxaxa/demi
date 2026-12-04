@@ -303,6 +303,20 @@ try {
           const file = resolve(artifacts, viewport.name, role.toLowerCase(), `${slug(pattern)}.png`);
           mkdirSync(dirname(file), { recursive: true });
           await page.screenshot({ path: file, fullPage: true });
+          if (result.status === "ok" && role === "OWNER" && pattern === "/app/hospitals/contact") {
+            await page.locator("#hospital-contact-location").fill("https://www.google.com/maps/@13.756331,100.501765,17z");
+            const warning = page.locator("#hospital-contact-location-viewport-warning");
+            await warning.waitFor({ state: "visible" });
+            if (viewport.name !== "360x740") {
+              await warning.evaluate((element) => element.scrollIntoView({ block: "center" }));
+              await page.screenshot({ path: file.replace(/\.png$/u, "-viewport-warning.png"), scale: "css" });
+            }
+          }
+          if (result.status === "ok" && role === "PATIENT" && pattern === "/app/personal/care" && viewport.name === "390x844") {
+            const rounds = page.locator('ol[aria-label="ความคืบหน้ารายครั้ง"]');
+            await rounds.evaluate((element) => element.scrollIntoView({ block: "center" }));
+            await page.screenshot({ path: file.replace(/\.png$/u, "-round-strip.png"), scale: "css" });
+          }
           if (viewport.phone) {
             result.overflow = await page.evaluate(measureOverflow);
             const escapes = await page.evaluate(measureContainment);

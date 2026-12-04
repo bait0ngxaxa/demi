@@ -11,7 +11,7 @@ import { notify } from "@/components/ui/notify";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { formatHospitalLocation } from "@/modules/hospital-contact/domain/hospital-location";
+import { formatHospitalLocation, parseHospitalLocationInput } from "@/modules/hospital-contact/domain/hospital-location";
 import type {
   HospitalContactEditorProjection,
   HospitalContactOwnerHospital,
@@ -297,6 +297,11 @@ export function HospitalContactWorkspace({
     );
   }
 
+  const parsedLocation = parseHospitalLocationInput(draft.locationText);
+  const viewportWarningId = parsedLocation.ok && parsedLocation.location !== null && parsedLocation.source === "VIEWPORT"
+    ? "hospital-contact-location-viewport-warning"
+    : null;
+
   return (
     <div className="max-w-3xl">
       <PageHeader
@@ -520,7 +525,11 @@ export function HospitalContactWorkspace({
                 ตำแหน่งบนแผนที่
               </label>
               <input
-                aria-describedby="hospital-contact-location-description hospital-contact-location-error"
+                aria-describedby={[
+                  "hospital-contact-location-description",
+                  viewportWarningId,
+                  "hospital-contact-location-error",
+                ].filter(Boolean).join(" ")}
                 aria-invalid={Boolean(mutationState.status === "ERROR" && mutationState.fieldErrors?.locationText)}
                 autoComplete="off"
                 className="type-control min-h-12 w-full max-w-full rounded-control border border-border-strong bg-surface px-4 py-2 text-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 aria-invalid:border-danger"
@@ -539,6 +548,11 @@ export function HospitalContactWorkspace({
               <p className="mt-2 text-sm leading-6 text-text-muted" id="hospital-contact-location-description">
                 ใน Google Maps แตะค้างที่ตำแหน่งโรงพยาบาลจนขึ้นหมุด แล้วคัดลอกพิกัดมาวาง หรือวางลิงก์แบบเต็ม
               </p>
+              {viewportWarningId ? (
+                <p className="mt-1 text-sm leading-6 text-warning" id={viewportWarningId}>
+                  ลิงก์นี้มีแค่ตำแหน่งกึ่งกลางของแผนที่ อาจไม่ตรงกับโรงพยาบาล แตะค้างที่โรงพยาบาลจนขึ้นหมุดแล้วคัดลอกพิกัดมาแทน
+                </p>
+              ) : null}
               <p className="mt-1 min-h-6 text-sm leading-6 text-danger" id="hospital-contact-location-error">
                 {mutationState.status === "ERROR" ? mutationState.fieldErrors?.locationText ?? "" : ""}
               </p>

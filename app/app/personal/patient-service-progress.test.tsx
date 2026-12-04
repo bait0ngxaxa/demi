@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildServiceProgress, type OwnServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
+import { ServiceProgressCard } from "@/modules/patient-self/presentation/service-progress-card";
+import { withOverflowingScrollRegions } from "../../../tests/support/mock-scroll-region-layout";
 import { progressRelationship, progressPatient } from "../../../tests/support/service-progress";
 
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(), useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false] }));
@@ -106,14 +108,39 @@ describe("M4b-1 mobile services hub", () => {
   });
 });
 
+describe("round strip keyboard access", () => {
+  const listSelector = 'ol[aria-label="ความคืบหน้ารายครั้ง"]';
+
+  it("exposes a named focusable region only while the patient strip overflows", () => {
+    const service = ownService();
+    const fits = document.createElement("div");
+    fits.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
+    expect(fits.querySelector(listSelector)?.parentElement?.hasAttribute("tabindex")).toBe(false);
+
+    withOverflowingScrollRegions(<PatientServiceProgress service={service} />, (host) => {
+      const wrapper = host.querySelector(listSelector)?.parentElement;
+      expect(wrapper?.getAttribute("role")).toBe("region");
+      expect(wrapper?.getAttribute("aria-label")).toBe("ความคืบหน้ารายครั้ง เลื่อนดูได้");
+      expect(wrapper?.getAttribute("tabindex")).toBe("0");
+    });
+  });
+
+  it("renders the staff strip directly in the same panel as its heading", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<ServiceProgressCard progress={ownService()} />);
+    expect(root.querySelector(listSelector)?.parentElement).toBe(root.querySelector("h3")?.parentElement);
+  });
+});
+
 describe("layout contract — M4b-1 services hub (patient view only)", () => {
   it("keeps round chips as links on one scrollable row and the done disclosure below lg only", () => {
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={ownService()} />);
     const rounds = root.querySelector('ol[aria-label="ความคืบหน้ารายครั้ง"]');
     expect(rounds?.classList.contains("max-lg:flex-nowrap")).toBe(true);
-    expect(rounds?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
-    expect(rounds?.classList.contains("max-lg:relative")).toBe(true);
+    expect(rounds?.classList.contains("max-lg:overflow-x-auto")).toBe(false);
+    expect(rounds?.parentElement?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
+    expect(rounds?.parentElement?.classList.contains("relative")).toBe(true);
     expect(root.querySelector("[data-service-done-disclosure]")?.classList.contains("lg:hidden")).toBe(true);
     expect(root.querySelector("[data-service-done-disclosure]")?.previousElementSibling?.classList.contains("max-lg:hidden")).toBe(true);
     for (const summary of root.querySelectorAll("li details > summary")) {
