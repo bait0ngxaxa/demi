@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="patient-workspace-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#e3f4fa"/>
+      <stop offset="1" stop-color="#9dd4e9"/>
+    </linearGradient>
+  </defs>
+  <rect x="22" y="36" width="93" height="69" rx="16" fill="#286b86"/>
+  <rect x="14" y="29" width="93" height="69" rx="16" fill="url(#patient-workspace-face)"/>
+  <rect x="47" y="21" width="28" height="14" rx="6" fill="#207990"/>
+  <rect x="24" y="44" width="34" height="41" rx="9" fill="#dff3fb"/>
+  <circle cx="41" cy="56" r="7" fill="#287f99"/>
+  <path d="M30 76a11 11 0 0 1 22 0v3H30Z" fill="#287f99"/>
+  <path d="M68 51h27M68 61h19" stroke="#267b92" stroke-width="4.5" stroke-linecap="round"/>
+  <rect x="69" y="69" width="26" height="18" rx="5" fill="#276d88"/>
+  <path d="M77 78h10m-5-5v10" stroke="#e7f7ff" stroke-width="3" stroke-linecap="round"/>
+</svg>

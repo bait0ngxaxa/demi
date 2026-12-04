@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="account-link-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#f0eafa"/>
+      <stop offset="1" stop-color="#c6ace9"/>
+    </linearGradient>
+  </defs>
+  <rect x="23" y="29" width="87" height="74" rx="16" fill="#62418d"/>
+  <rect x="14" y="22" width="87" height="74" rx="16" fill="url(#account-link-face)"/>
+  <rect x="24" y="36" width="37" height="45" rx="9" fill="#eee5fa"/>
+  <circle cx="42.5" cy="50" r="7" fill="#7953a6"/>
+  <path d="M31 72v-2a11.5 11.5 0 0 1 23 0v2Z" fill="#7953a6"/>
+  <path d="M69 40h19M69 51h14" stroke="#7953a6" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="93" cy="87" r="23" fill="#50317c" stroke="#dacaef" stroke-width="3"/>
+  <path d="m91 81 5-5a6 6 0 0 1 8 8l-5 5m-4 4-5 5a6 6 0 0 1-8-8l5-5m2 7 8-9" fill="none" stroke="#faf4ff" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
