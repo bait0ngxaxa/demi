@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="appointment-check-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#e4f0fc"/>
+      <stop offset="1" stop-color="#9cbef1"/>
+    </linearGradient>
+  </defs>
+  <rect x="22" y="29" width="87" height="78" rx="18" fill="#234681"/>
+  <rect x="14" y="22" width="87" height="78" rx="17" fill="url(#appointment-check-face)"/>
+  <path d="M14 39a17 17 0 0 1 17-17h53a17 17 0 0 1 17 17v10H14Z" fill="#3269b0"/>
+  <path d="M36 15v19m42-19v19" stroke="#add0fc" stroke-width="9" stroke-linecap="round"/>
+  <path d="M31 63h9m14 0h9m14 0h7M31 78h9m14 0h9" stroke="#3165ae" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="94" cy="89" r="21" fill="#18396d" stroke="#b9d6fe" stroke-width="3"/>
+  <path d="m84 89 7 7 13-14" fill="none" stroke="#f0f7ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="osm-service-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#edf5dd"/>
+      <stop offset="1" stop-color="#a6cd90"/>
+    </linearGradient>
+  </defs>
+  <path d="m25 61 41-36 44 33v41a13 13 0 0 1-13 13H38a13 13 0 0 1-13-13Z" fill="#426b37"/>
+  <path d="m17 54 41-35 44 35v38a13 13 0 0 1-13 13H30a13 13 0 0 1-13-13Z" fill="url(#osm-service-face)"/>
+  <path d="m13 57 42-36a6 6 0 0 1 8 0l43 36" fill="none" stroke="#54834b" stroke-width="10" stroke-linecap="round"/>
+  <path d="M44 104V80a6 6 0 0 1 6-6h14a6 6 0 0 1 6 6v24" fill="#64965a"/>
+  <rect x="74" y="63" width="40" height="47" rx="10" fill="#315e3f" stroke="#c4dfad" stroke-width="3"/>
+  <path d="M86 63h16v9H86Z" fill="#a6c591"/>
+  <path d="M86 81h16m-16 9h16m-16 9h10" stroke="#eff7e7" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

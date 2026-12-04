@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="patient-care-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#e4f6e9"/>
+      <stop offset="1" stop-color="#9dd5a9"/>
+    </linearGradient>
+  </defs>
+  <path d="M44 36V23a10 10 0 0 1 10-10h18a10 10 0 0 1 10 10v13" fill="none" stroke="#27765b" stroke-width="7"/>
+  <rect x="22" y="37" width="91" height="69" rx="17" fill="#1d674f"/>
+  <rect x="14" y="31" width="91" height="69" rx="17" fill="url(#patient-care-face)"/>
+  <path d="M14 50h91v8H14Z" fill="#7ebc8e"/>
+  <rect x="45" y="43" width="29" height="28" rx="8" fill="#20664e"/>
+  <path d="M51 57h17m-8.5-8.5v17M30 83h47" fill="none" stroke="#ebfbef" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="94" cy="92" r="20" fill="#1a6048" stroke="#9dd5a9" stroke-width="3"/>
+  <path d="M94 87c-7-8-16 0-10 7l10 9 10-9c6-7-3-15-10-7Z" fill="#effaf0"/>
+</svg>

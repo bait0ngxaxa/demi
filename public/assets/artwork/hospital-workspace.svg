@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="hospital-workspace-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#e7f0fb"/>
+      <stop offset="1" stop-color="#a3bfe4"/>
+    </linearGradient>
+  </defs>
+  <path d="M25 49h22V29a10 10 0 0 1 10-10h31a10 10 0 0 1 10 10v20h11a8 8 0 0 1 8 8v44a9 9 0 0 1-9 9H25a8 8 0 0 1-8-8V57a8 8 0 0 1 8-8Z" fill="#2b517a"/>
+  <path d="M22 44h20V25a10 10 0 0 1 10-10h28a10 10 0 0 1 10 10v19h10a9 9 0 0 1 9 9v42a8 8 0 0 1-8 8H21a8 8 0 0 1-8-8V53a9 9 0 0 1 9-9Z" fill="url(#hospital-workspace-face)"/>
+  <rect x="52" y="24" width="28" height="28" rx="8" fill="#326599"/>
+  <path d="M59 38h14m-7-7v14" stroke="#f0f7ff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M26 59h9m-9 14h9m-9 14h9m57-28h8m-8 14h8m-8 14h8" stroke="#4877a8" stroke-width="4" stroke-linecap="round"/>
+  <path d="M49 103V80a7 7 0 0 1 7-7h19a7 7 0 0 1 7 7v23Z" fill="#386b9d"/>
+  <path d="M66 83v20" stroke="#91b6df" stroke-width="2"/>
+</svg>

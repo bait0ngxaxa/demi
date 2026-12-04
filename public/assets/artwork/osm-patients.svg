@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="osm-patients-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#e3f3ef"/>
+      <stop offset="1" stop-color="#96cfc0"/>
+    </linearGradient>
+  </defs>
+  <rect x="30" y="24" width="84" height="74" rx="15" fill="#1b6a63"/>
+  <rect x="22" y="31" width="86" height="76" rx="15" fill="#42978b"/>
+  <rect x="14" y="38" width="86" height="74" rx="15" fill="url(#osm-patients-face)"/>
+  <path d="M15 58h84" stroke="#b1ddd1" stroke-width="5"/>
+  <circle cx="42" cy="69" r="10" fill="#1e6c65"/>
+  <circle cx="73" cy="72" r="8" fill="#398f82"/>
+  <path d="M60 88a13 13 0 0 1 26 0v7H60Z" fill="#398f82"/>
+  <path d="M25 94a17 17 0 0 1 34 0v6H25Z" fill="#1e6c65"/>
+  <path d="M41 24v-5h26v5" fill="none" stroke="#1b6a63" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

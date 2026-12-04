@@ -158,7 +158,43 @@ describe("LINE Rich Menu provisioning", () => {
       if (!id) throw new Error("expected catalog alias to be provisioned");
       const image = provider.images.get(id);
       if (!image) throw new Error("expected shared Rich Menu image to be uploaded");
-      expect(createHash("sha256").update(image).digest("hex")).toHaveLength(64);
+      const expectedImage = await readFile(join(assetDirectory, menu.assetFile));
+      expect(createHash("sha256").update(image).digest("hex"))
+        .toBe(createHash("sha256").update(expectedImage).digest("hex"));
     }
+  });
+
+  it("recovers an interrupted upload for an image-only version and reuses the stable alias", async () => {
+    const provider = createFakeProvider();
+    const menu = LINE_RICH_MENU_CATALOG.find(({ key }) => key === "UNLINKED");
+    if (!menu) throw new Error("Expected the Unlinked Rich Menu");
+    const image = await readFile(join(assetDirectory, menu.assetFile));
+    const otherImage = await readFile(join(assetDirectory, "linked_ineligible.png"));
+    const payload = createLineRichMenuPayload(menu);
+    const oldName = lineMenuProvisioningInternals.providerManifestName(menu.key, payload, otherImage);
+    const newName = lineMenuProvisioningInternals.providerManifestName(menu.key, payload, image);
+    expect(oldName).not.toBe(newName);
+
+    const oldId = await provider.createRichMenu({ ...payload, name: oldName });
+    await provider.uploadRichMenuImage(oldId, otherImage);
+    await provider.createAlias(menu.alias, oldId);
+    await provider.setDefaultMenu(oldId);
+    const interruptedId = await provider.createRichMenu({ ...payload, name: newName });
+    const apply = { client: provider, assetDirectory, apply: true };
+
+    const upload = vi.spyOn(provider, "uploadRichMenuImage").mockImplementationOnce(
+      async (id) => { provider.images.set(id, otherImage); },
+    );
+    await expect(reconcileLineRichMenuCatalog(apply)).rejects.toMatchObject({ code: "RICH_MENU_MISMATCH" });
+    expect(upload).toHaveBeenCalledWith(interruptedId, expect.any(Uint8Array));
+    expect(provider.aliases.get(menu.alias)).toBe(oldId);
+    expect(provider.defaultMenu).toBe(oldId);
+
+    provider.images.delete(interruptedId);
+    expect(await reconcileLineRichMenuCatalog(apply)).toMatchObject({ reusedMenus: 1, updatedAliases: 1 });
+    expect(provider.aliases.get(menu.alias)).toBe(interruptedId);
+    expect(provider.defaultMenu).toBe(interruptedId);
+    expect(Buffer.from(provider.images.get(interruptedId) ?? [])).toEqual(image);
+    expect(provider.images.get(oldId)).toEqual(new Uint8Array(otherImage));
   });
 });

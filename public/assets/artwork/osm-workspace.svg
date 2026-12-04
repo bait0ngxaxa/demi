@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="osm-workspace-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#faf0dc"/>
+      <stop offset="1" stop-color="#e8bd79"/>
+    </linearGradient>
+  </defs>
+  <rect x="25" y="26" width="87" height="83" rx="17" fill="#8c5c2e"/>
+  <rect x="16" y="19" width="87" height="83" rx="17" fill="url(#osm-workspace-face)"/>
+  <rect x="41" y="13" width="37" height="15" rx="7" fill="#88552b"/>
+  <rect x="27" y="42" width="65" height="47" rx="9" fill="#f9ebd0"/>
+  <path d="M60 49v33" stroke="#ddb77f" stroke-width="3"/>
+  <path d="M45 55h7m-7 13h7m17-13h15m-15 13h15m-15 12h10" stroke="#9b632d" stroke-width="4" stroke-linecap="round"/>
+  <path d="m32 54 3 3 5-6m-8 16 3 3 5-6" fill="none" stroke="#88552b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

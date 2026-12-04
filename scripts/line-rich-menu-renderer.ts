@@ -1,9 +1,9 @@
 import sharp from "sharp";
 
+import type { ArtworkKey } from "../src/lib/artwork/registry";
 import { assertBundledLineRichMenuFont } from "./line-rich-menu-font";
 import {
   getLineRichMenuIllustrationBuffer,
-  type LineRichMenuIllustration,
   type LineRichMenuIllustrationTone,
 } from "./line-rich-menu-illustrations";
 import type { LineMenuBounds } from "../src/modules/line/rich-menu/layout";
@@ -16,18 +16,18 @@ const colors = {
   brand: "#0E3C35",
   brandSoft: "#DCEEE9",
   surface: "#FFFFFF",
-  patientPrimary: "#F5E8E1",
-  patientSecondary: "#FBF5F1",
-  osmPrimary: "#DCEEE9",
-  osmSecondary: "#EFF5F2",
-  hospitalPrimary: "#E1EDF1",
-  hospitalSecondary: "#F2F6F7",
-  accountPrimary: "#F2E8D0",
-  accountSecondary: "#F8F4E9",
+  patientPrimary: "#FFFCFA",
+  patientSecondary: "#FCF7F5",
+  osmPrimary: "#F7FCF9",
+  osmSecondary: "#EDF5F0",
+  hospitalPrimary: "#F8FBFE",
+  hospitalSecondary: "#EEF4F9",
+  accountPrimary: "#FAF7FD",
+  accountSecondary: "#F6F2FA",
+  tileBorder: "#BED0C8",
   headerContext: "#DCEEE9",
   utilitySurface: "#EEF3F1",
   utilityBorder: "#C8D6D1",
-  statusBorder: "#D5E0DC",
   separator: "#AEBFBA",
   utilityInk: "#536B64",
 } as const;
@@ -42,7 +42,7 @@ const toneColors: Record<LineRichMenuIllustrationTone, { primary: string; second
 const thaiLabelLines: Readonly<Record<string, readonly string[]>> = {
   "เชื่อมบัญชี DEMI": ["เชื่อมบัญชี", "DEMI"],
   "ข้อมูลของฉัน": ["ข้อมูล", "ของฉัน"],
-  "งานโรงพยาบาล": ["งานโรง", "พยาบาล"],
+  "งานโรงพยาบาล": ["งาน", "โรงพยาบาล"],
   "ตรวจสอบนัดหมาย": ["ตรวจสอบ", "นัดหมาย"],
   "นัดหมายทั้งหมด": ["นัดหมาย", "ทั้งหมด"],
   "บันทึกสุขภาพ": ["บันทึก", "สุขภาพ"],
@@ -50,7 +50,6 @@ const thaiLabelLines: Readonly<Record<string, readonly string[]>> = {
   "ผู้ป่วยที่ดูแล": ["ผู้ป่วย", "ที่ดูแล"],
   "จัดบริการ": ["จัด", "บริการ"],
   "งานทั้งหมด": ["งาน", "ทั้งหมด"],
-  "จัดการบัญชี": ["จัดการ", "บัญชี"],
 };
 
 const PATIENT_TASK_INTENTS = new Set([
@@ -75,7 +74,7 @@ type MenuActionManifestBase = {
 };
 
 export type LineRichMenuMenuAction = MenuActionManifestBase & (
-  | { region: "primary"; illustration: LineRichMenuIllustration; tone: LineRichMenuIllustrationTone }
+  | { region: "primary"; illustration: ArtworkKey; tone: LineRichMenuIllustrationTone }
   | { region: "utility"; icon: "settings" }
 );
 
@@ -176,10 +175,6 @@ function getActionFontSize(action: LineRichMenuMenuAction): number {
   return 144;
 }
 
-function getIllustrationSize(bounds: LineMenuBounds): number {
-  return Math.round(Math.min(bounds.width * 0.76, bounds.height * 0.4));
-}
-
 export function getLineRichMenuActionLines(label: string): readonly string[] {
   return thaiLabelLines[label] ?? [label];
 }
@@ -188,8 +183,8 @@ function buildBaseSvg(menu: LineRichMenuAssetManifestEntry): string {
   const areas = menu.actions.filter((action) => action.region === "primary").map((action, index) => {
     const background = toneColors[action.tone][isPrimaryAction(menu, action, index) ? "primary" : "secondary"];
     const { x, y, width, height } = action.bounds;
-    // The flat rectangular field aligns with LINE's tappable area; gutters remain visible between actions.
-    return `<rect x="${x + 1}" y="${y + 1}" width="${width - 2}" height="${height - 2}" fill="${background}"/>`;
+    // Keep the outline inside the LINE rectangle and retain its gutters.
+    return `<rect x="${x + 2}" y="${y + 2}" width="${width - 4}" height="${height - 4}" rx="28" fill="${background}" stroke="${colors.tileBorder}" stroke-width="4"/>`;
   }).join("");
   const utility = menu.actions.find(
     (action): action is Extract<LineRichMenuMenuAction, { region: "utility" }> => action.region === "utility",
@@ -200,11 +195,7 @@ function buildBaseSvg(menu: LineRichMenuAssetManifestEntry): string {
   const separator = utility
     ? `<path d="M${utility.bounds.x} ${utility.bounds.y - 20}H${utility.bounds.x + utility.bounds.width}" stroke="${colors.separator}" stroke-width="2"/>`
     : "";
-  const status = menu.status
-    ? `<rect x="${menu.status.bounds.x + 1}" y="${menu.status.bounds.y + 1}" width="${menu.status.bounds.width - 2}" height="${menu.status.bounds.height - 2}" fill="${colors.utilitySurface}" stroke="${colors.statusBorder}" stroke-width="2"/>`
-    : "";
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${LINE_RICH_MENU_CANVAS.width}" height="${LINE_RICH_MENU_CANVAS.height}" viewBox="0 0 2500 1686"><rect width="2500" height="1686" fill="${colors.canvas}"/><rect width="2500" height="204" fill="${colors.brand}"/>${areas}${status}${separator}${utilitySurface}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${LINE_RICH_MENU_CANVAS.width}" height="${LINE_RICH_MENU_CANVAS.height}" viewBox="0 0 2500 1686"><rect width="2500" height="1686" fill="${colors.canvas}"/><rect width="2500" height="204" fill="${colors.brand}"/>${areas}${separator}${utilitySurface}</svg>`;
 }
 
 function createSettingsGearBuffer(): Buffer {
@@ -256,25 +247,6 @@ export async function renderLineRichMenuImage(menu: LineRichMenuAssetManifestEnt
   const illustrationOverlays: ImageOverlay[] = [];
   const textOverlays: ImageOverlay[] = [];
 
-  for (const action of menu.actions) {
-    if (action.region !== "primary") continue;
-    const illustrationSize = getIllustrationSize(action.bounds);
-    const illustration = await getLineRichMenuIllustrationBuffer(action.illustration);
-    const image = await sharp(illustration)
-      .resize(illustrationSize, illustrationSize, {
-        fit: "contain",
-        kernel: "lanczos3",
-        background: { r: 0, g: 0, b: 0, alpha: 0 },
-      })
-      .png({ compressionLevel: 9, adaptiveFiltering: true })
-      .toBuffer();
-    illustrationOverlays.push({
-      input: image,
-      left: Math.round(action.bounds.x + (action.bounds.width - illustrationSize) / 2),
-      top: action.bounds.y + Math.round(action.bounds.height * 0.025),
-    });
-  }
-
   textOverlays.push(await createTextOverlay(
     "DEMI",
     { x: 64, y: 22, width: 320, height: 110 },
@@ -299,16 +271,26 @@ export async function renderLineRichMenuImage(menu: LineRichMenuAssetManifestEnt
 
   for (const action of menu.actions) {
     if (action.region !== "primary") continue;
-    const fontSize = getActionFontSize(action);
+    const { x, y, width, height } = action.bounds;
+    const wideTile = width >= 1000;
+    const illustrationSize = Math.floor(Math.min(width * 0.63, height * 0.42));
+    const illustrationTop = Math.floor(height * (wideTile ? 0.105 : 0.025));
+    illustrationOverlays.push({
+      input: await getLineRichMenuIllustrationBuffer(action.illustration, illustrationSize),
+      left: x + Math.round((width - illustrationSize) / 2),
+      top: y + illustrationTop,
+    });
+    // Artwork and text have separate vertical slots, with space reserved for Thai marks.
+    const textTop = Math.ceil(height * (wideTile ? 0.54 : 0.45));
     textOverlays.push(await createTextOverlay(
-      getLineRichMenuActionLines(action.label).join("\n"),
+      wideTile ? action.label : getLineRichMenuActionLines(action.label).join("\n"),
       {
-        x: action.bounds.x,
-        y: action.bounds.y + Math.round(action.bounds.height * 0.45),
-        width: action.bounds.width,
-        height: Math.floor(action.bounds.height * 0.53),
+        x,
+        y: y + textTop,
+        width,
+        height: Math.floor(height * 0.98) - textTop,
       },
-      { fontSize, weight: "Semi-Bold", color: colors.ink },
+      { fontSize: getActionFontSize(action), weight: "Semi-Bold", color: colors.ink },
       { horizontal: 24, vertical: 4 },
       `${menu.key} action “${action.label}”`,
     ));

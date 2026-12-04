@@ -7,18 +7,18 @@ import "../../../../tests/support/sharp-test-settings";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
+import type { ArtworkKey } from "../../../lib/artwork/registry";
 import { createLineRichMenuAssetManifest } from "../../../../scripts/line-rich-menu-asset-manifest";
 import {
   getLineRichMenuActionVisual,
   getLineRichMenuIllustrationBuffer,
-  type LineRichMenuIllustration,
 } from "../../../../scripts/line-rich-menu-illustrations";
 import { getLineRichMenuActionLines, getLineRichMenuColors, renderLineRichMenuImage } from "../../../../scripts/line-rich-menu-renderer";
 import { LINE_RICH_MENU_CATALOG } from "./catalog";
 import { getLineMenuLayout } from "./layout";
 import linuxImageHashes from "./fixtures/assets-linux.sha256.json";
 
-// Cold atlas extraction and PNG encoding can approach the default deadline under suite load.
+// Native image rendering can approach the default deadline under suite load.
 const ILLUSTRATION_MAPPING_TEST_TIMEOUT_MS = 10_000;
 
 const assetDirectory = join(dirname(fileURLToPath(import.meta.url)), "../../../../public/line/rich-menus");
@@ -55,8 +55,8 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
     }
   });
 
-  it("maps catalog actions to bundled, role-aware editorial illustrations independent of labels", async () => {
-    const expected: Record<string, LineRichMenuIllustration> = {
+  it("maps catalog actions to canonical, role-aware artwork independent of labels", async () => {
+    const expected: Record<string, ArtworkKey> = {
       LINK_ACCOUNT: "account-linking",
       OPEN_PATIENT_APPOINTMENTS: "patient-appointment-history", OPEN_PATIENT_WELLNESS: "patient-wellness-recording",
       OPEN_PATIENT_MEDICATIONS: "patient-medication-review", OPEN_PATIENT_CARE: "patient-care-guidance",
@@ -65,7 +65,7 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
       OPEN_WORK_WORKSPACE: "osm-workflow-coordination",
     };
     const roles = { PATIENT: "patient-workspace", OSM: "osm-workflow-coordination", HOSPITAL: "hospital-operations" } as const;
-    const seenIllustrations = new Set<LineRichMenuIllustration>();
+    const seenIllustrations = new Set<ArtworkKey>();
     for (const menu of LINE_RICH_MENU_CATALOG) {
       for (const action of menu.actions) {
         if (action.type === "uri" && action.intent === "MANAGE_ACCOUNT") {
@@ -83,14 +83,24 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
     }
     expect(seenIllustrations.size).toBe(11);
     for (const illustration of seenIllustrations) {
-      const image = await getLineRichMenuIllustrationBuffer(illustration);
+      const image = await getLineRichMenuIllustrationBuffer(illustration, 243);
       const metadata = await sharp(image).metadata();
       expect(metadata.format).toBe("png");
       expect(metadata.hasAlpha).toBe(true);
-      expect(metadata.width).toBeGreaterThan(0);
-      expect(metadata.height).toBeGreaterThan(0);
+      expect(metadata.width).toBe(243);
+      expect(metadata.height).toBe(243);
     }
   }, ILLUSTRATION_MAPPING_TEST_TIMEOUT_MS);
+
+  it("rejects artwork requests for an unknown key or Work workspace context", async () => {
+    const menu = LINE_RICH_MENU_CATALOG.find(({ key }) => key === "PATIENT_DIRECT");
+    if (!menu) throw new Error("Missing Patient menu");
+    expect(() => getLineRichMenuActionVisual(menu, {
+      type: "uri", intent: "OPEN_WORK_WORKSPACE", label: "งานทั้งหมด",
+    })).toThrow("No Work workspace illustration is defined for PATIENT_DIRECT");
+    await expect(getLineRichMenuIllustrationBuffer("unknown-artwork" as ArtworkKey, 243))
+      .rejects.toThrow("Unknown DEMI artwork");
+  });
 
   it("renders Manage Account only as a settings utility and keeps the ineligible status non-interactive", () => {
     const manifest = createLineRichMenuAssetManifest();
@@ -160,19 +170,22 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
     })).rejects.toThrow("refusing to shrink or truncate");
   });
 
-  it("keeps the flat illustrated fields inside LINE's rectangular hitboxes", async () => {
+  it("decodes opaque PNGs with separate artwork and label content inside the tappable fields", async () => {
     const colors = getLineRichMenuColors();
     const rgb = (hex: string): number[] => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
     const tones = {
-      patient: { primary: "#F5E8E1", secondary: "#FBF5F1" },
-      osm: { primary: "#DCEEE9", secondary: "#EFF5F2" },
-      hospital: { primary: "#E1EDF1", secondary: "#F2F6F7" },
-      account: { primary: "#F2E8D0", secondary: "#F8F4E9" },
+      patient: { primary: "#FFFCFA", secondary: "#FCF7F5" },
+      osm: { primary: "#F7FCF9", secondary: "#EDF5F0" },
+      hospital: { primary: "#F8FBFE", secondary: "#EEF4F9" },
+      account: { primary: "#FAF7FD", secondary: "#F6F2FA" },
     } as const;
 
     for (const menu of createLineRichMenuAssetManifest()) {
       const { data, info } = await sharp(await readFile(join(assetDirectory, menu.assetFile)))
-        .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      for (let offset = 3; offset < data.length; offset += info.channels) {
+        if (data[offset] !== 255) throw new Error(`${menu.key} contains a non-opaque pixel`);
+      }
       const pixel = (x: number, y: number): number[] => {
         const offset = (y * info.width + x) * info.channels;
         return [...data.subarray(offset, offset + 3)];
@@ -199,10 +212,28 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
 
         expect(pixel(x, y), menu.key).toEqual(rgb(colors.canvas));
         expect(pixel(x - 1, y + Math.floor(height / 2)), menu.key).toEqual(rgb(colors.canvas));
-        expect(pixel(x + Math.floor(width / 2), y + 5), menu.key).toEqual(
-          rgb(tones[action.tone][primary ? "primary" : "secondary"]),
-        );
+        const [red, green, blue] = rgb(tones[action.tone][primary ? "primary" : "secondary"]);
+        expect(pixel(x + Math.floor(width / 2), y + 5), menu.key).toEqual([red, green, blue]);
         expect(pixel(x + Math.floor(width / 2), y + height), menu.key).toEqual(rgb(colors.canvas));
+        // Sample a horizontal seam between the visible artwork and the shaped text.
+        const seam = Math.round(height * (width >= 1000 ? 0.533 : 0.447));
+        let artworkPixels = 0;
+        let labelPixels = 0;
+        for (let row = 32; row < height - 32; row += 1) {
+          for (let column = 32; column < width - 32; column += 1) {
+            const offset = ((y + row) * info.width + x + column) * info.channels;
+            if (data[offset] === red && data[offset + 1] === green && data[offset + 2] === blue) continue;
+            if (row < seam - 2) artworkPixels += 1;
+            else if (row > seam + 2) labelPixels += 1;
+            else throw new Error(`${menu.key} action “${action.label}” paints across its artwork/text seam`);
+          }
+        }
+        expect(artworkPixels, `${menu.key}: ${action.label} artwork`).toBeGreaterThan(1000);
+        expect(labelPixels, `${menu.key}: ${action.label} label`).toBeGreaterThan(1000);
+      }
+      if (menu.status) {
+        const { x, y, width } = menu.status.bounds;
+        expect(pixel(x + Math.floor(width / 2), y + 5), menu.key).toEqual(rgb(colors.canvas));
       }
     }
   });
