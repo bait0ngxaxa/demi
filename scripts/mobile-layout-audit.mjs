@@ -23,8 +23,9 @@ const root = resolve(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
 const production = process.argv.includes("--production");
 const reportOnly = process.argv.includes("--report-only");
+const homeOnly = process.argv.includes("--home");
 const allowlistPath = resolve(root, "scripts/mobile-layout-known-overflow.json");
-const artifacts = resolve(root, ".artifacts/mobile-layout");
+const artifacts = resolve(root, homeOnly ? ".artifacts/home-visual-identity" : ".artifacts/mobile-layout");
 
 const VIEWPORTS = [
   { name: "360x740", width: 360, height: 740, phone: true },
@@ -32,7 +33,14 @@ const VIEWPORTS = [
   { name: "1280x800", width: 1280, height: 800, phone: false },
 ];
 /** Route paths by role, in run order (scripts/mobile-layout-routes.mjs). */
-const ROUTES = Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
+const ROUTES = homeOnly ? {
+  PATIENT: ["/app/personal"], OSM: ["/app"], MEMBER: ["/app"], OWNER: ["/app"], NETWORK_OWNER: ["/app"], ADMIN: ["/app"],
+  PATIENT_ADMIN: ["/app", "/app/personal"], PATIENT_MEMBER: ["/app", "/app/personal"],
+  PATIENT_OSM: ["/app", "/app/personal"], RESTRICTED_MEMBER: ["/app"],
+} : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
+const homeViewports = [320, 360, 390, 430, 1024, 1440, 1920].map((width) => ({
+  name: String(width), width, height: width < 1024 ? 844 : 1000, phone: width < 1024,
+}));
 
 function listen(server) {
   return new Promise((done, reject) => {
@@ -52,7 +60,7 @@ function slug(route) {
 function readAllowlist() {
   const entries = JSON.parse(readFileSync(allowlistPath, "utf8"));
   assert(Array.isArray(entries), "mobile-layout-known-overflow.json must be an array");
-  const routes = new Set(Object.values(ROUTES).flat());
+  const routes = new Set(ROUTE_LIST.map(({ path }) => path));
   const phones = new Set(VIEWPORTS.filter(({ phone }) => phone).map(({ name }) => name));
   const keys = new Set();
   for (const entry of entries) {
@@ -170,7 +178,7 @@ try {
   await resetDisposableDatabase();
   const { seedMobileLayoutFixture } = await jiti.import(resolve(root, "tests/mobile-layout/mobile-layout-fixture.ts"));
   fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
-  const fixture = await seedMobileLayoutFixture();
+  const fixture = await seedMobileLayoutFixture({ homeOnly });
   for (const account of fixture.accounts) syntheticSession(authUrl, account);
   // The Terms version the fixture accepted (the same query as tests/integration/support/legal.ts).
   const terms = await database.legalDocumentVersion.findFirst({
@@ -187,7 +195,8 @@ try {
   };
   assert.deepEqual(Object.keys(placeholderValues).sort(), [...PLACEHOLDERS].sort(), "Every route placeholder needs a value");
   const resolveRoute = (pattern) => Object.entries(placeholderValues).reduce((path, [placeholder, value]) => path.replace(placeholder, encodeURIComponent(value)), pattern);
-  const unresolve = (path) => Object.entries(placeholderValues).reduce((result, [placeholder, value]) => result.replace(encodeURIComponent(value), placeholder), path);
+  const evidenceLocators = { ...placeholderValues, "[network-hid]": fixture.networkHospitalId, ...fixture.homeLocators };
+  const unresolve = (path) => Object.entries(evidenceLocators).reduce((result, [placeholder, value]) => result.replaceAll(encodeURIComponent(value), placeholder), path);
 
   // A disposable copy keeps the developer's .env files and .next cache out of the run.
   temporary = mkdtempSync(resolve(tmpdir(), "demi-mobile-layout-"));
@@ -269,16 +278,17 @@ try {
   const states = { PUBLIC: undefined };
   for (const account of fixture.accounts) {
     assert(!(account.role in states), `Two fixture accounts share the role key ${account.role}`);
-    states[account.role] = await signIn(account);
+    states[account.role] = !homeOnly || account.role in ROUTES ? await signIn(account) : undefined;
   }
-  assert.deepEqual(Object.keys(states).sort(), [...ROLES].sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
+  const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES)])];
+  assert.deepEqual(Object.keys(states).sort(), expectedRoles.sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
-  for (const viewport of VIEWPORTS) {
+  for (const viewport of homeOnly ? homeViewports : VIEWPORTS) {
     for (const [role, patterns] of Object.entries(ROUTES)) {
       const context = await browser.newContext({
         ...(states[role] ? { storageState: states[role] } : {}),
         viewport: { width: viewport.width, height: viewport.height },
-        deviceScaleFactor: viewport.phone ? 3 : 1,
+        deviceScaleFactor: viewport.phone && !homeOnly ? 3 : 1,
         isMobile: viewport.phone,
         hasTouch: viewport.phone,
       });
@@ -289,6 +299,9 @@ try {
         try {
           const requested = resolveRoute(pattern);
           const response = await page.goto(`${base}${requested}`, { waitUntil: "networkidle" });
+          if (homeOnly && response?.ok()) {
+            await page.locator(pattern === "/app/personal" ? "#personal-home-heading" : "#work-home-heading").waitFor();
+          }
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
           const landed = new URL(page.url()).pathname;
           if (!response || response.status() >= 400) {
@@ -303,9 +316,59 @@ try {
           const file = resolve(artifacts, viewport.name, role.toLowerCase(), `${slug(pattern)}.png`);
           mkdirSync(dirname(file), { recursive: true });
           await page.screenshot({ path: file, fullPage: true });
-          if (viewport.phone) {
+          if (homeOnly && result.status === "ok") {
+            const homeLinks = page.locator("main section").filter({
+              has: page.locator("h2:is(#personal-shortcuts-heading, #work-home-menu-heading, #work-home-tools-heading)"),
+            }).locator("a:visible");
+            result.homeLinks = (await homeLinks.evaluateAll((links) => links.map((link) => ({
+              href: link.getAttribute("href"),
+              text: link.innerText,
+              group: link.closest("ul")?.parentElement?.querySelector(":scope > h3")?.textContent ?? null,
+              touchHeight: link.getBoundingClientRect().height,
+              touchWidth: link.getBoundingClientRect().width,
+              artwork: link.querySelector("img")?.getAttribute("src") ?? null,
+            })))).map(({ href, ...link }) => ({ href: unresolve(href), ...link }));
+            for (const link of result.homeLinks) {
+              assert(link.touchHeight >= 44 && link.touchWidth >= 44, `Home link is smaller than 44 by 44 px: ${link.href}`);
+            }
+            assert.equal(await homeLinks.evaluateAll((links) => links.flatMap((link) => [...link.querySelectorAll("img")])
+              .filter((img) => !img.complete || img.naturalWidth !== 128 || img.alt !== "" || img.getAttribute("aria-hidden") !== "true").length), 0,
+            "Every canonical image loads at its intrinsic size and is decorative");
+            if (await homeLinks.count() > 0) {
+              if (viewport.phone) {
+                assert.equal(await homeLinks.first().evaluate((link) => getComputedStyle(link.closest("ul")).gridTemplateColumns.split(" ").length), 4);
+              }
+              assert(await homeLinks.evaluateAll((links) => links.every((link) => {
+                const image = link.querySelector("img");
+                if (!image) return true;
+                const imageBox = image.getBoundingClientRect();
+                const linkBox = link.getBoundingClientRect();
+                const textBox = image.parentElement.nextElementSibling?.getBoundingClientRect()
+                  ?? image.nextElementSibling?.getBoundingClientRect();
+                return imageBox.width === imageBox.height && imageBox.left >= linkBox.left && imageBox.right <= linkBox.right &&
+                  imageBox.top >= linkBox.top && imageBox.bottom <= linkBox.bottom &&
+                  (!textBox || imageBox.right <= textBox.left || imageBox.bottom <= textBox.top);
+              })), "Artwork stays inside each link and clear of its text");
+              await homeLinks.first().focus();
+              await page.keyboard.press("Shift+Tab");
+              await page.keyboard.press("Tab");
+              assert(await homeLinks.first().evaluate((link) =>
+                document.activeElement === link && link.matches(":focus-visible") && getComputedStyle(link).boxShadow !== "none"),
+              "The first Home link is tabbable and shows a visible focus ring");
+              await homeLinks.first().blur();
+            }
+            const sidebarToggle = page.getByRole("button", { name: "ย่อเมนู" });
+            if (viewport.width === 1440 && await sidebarToggle.isVisible()) {
+              await sidebarToggle.click();
+              await page.locator('html[data-desktop-sidebar="collapsed"]').waitFor();
+              await page.screenshot({ path: file.replace(/\.png$/u, "-collapsed.png"), fullPage: true });
+              assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves Home inside the viewport");
+              await page.getByRole("button", { name: "ขยายเมนู" }).click();
+            }
+          }
+          if (viewport.phone || homeOnly) {
             result.overflow = await page.evaluate(measureOverflow);
-            const escapes = await page.evaluate(measureContainment);
+            const escapes = await page.evaluate(measureContainment, homeOnly ? "main" : undefined);
             const allowed = knownOverflow.has(`${viewport.name} ${pattern}`);
             if (escapes.length > 0) {
               const detail = escapes.map(({ tag, id, classPrefix, text, scroller }) =>
@@ -318,6 +381,10 @@ try {
               else if (escapes.length > 0) result.status = "escape";
               else if (allowed) result.status = result.overflow ? "known-overflow" : "stale-allowlist";
             }
+          }
+          if (homeOnly && viewport.width === 390 && pattern === "/app" && ["PATIENT_MEMBER", "PATIENT_OSM"].includes(role)) {
+            await page.getByRole("link", { name: "ไปพื้นที่ส่วนตัว", exact: true }).click();
+            await page.waitForURL((url) => url.pathname === "/app/personal");
           }
         } catch (error) {
           result.status = "error";
@@ -352,7 +419,7 @@ try {
 mkdirSync(artifacts, { recursive: true });
 writeFileSync(resolve(artifacts, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
 const count = (status) => results.filter((result) => result.status === status).length;
-console.log(`\nMobile layout audit (${production ? "production" : "development"}): ${results.length} screenshots in .artifacts/mobile-layout`);
+console.log(`\nMobile layout audit (${production ? "production" : "development"}): ${results.length} route and viewport results in ${relative(root, artifacts)}`);
 console.log(`ok ${count("ok")} · known overflow ${count("known-overflow")} · new overflow ${count("overflow")} · escape ${count("escape")} · stale allowlist ${count("stale-allowlist")} · errors ${count("error")}`);
 for (const result of results.filter(({ overflow }) => overflow)) {
   console.log(`\n${result.viewport} ${result.role} ${result.route}: scrollWidth ${result.overflow.scrollWidth} > ${result.overflow.innerWidth}${result.status === "known-overflow" ? " (allowlisted)" : ""}`);

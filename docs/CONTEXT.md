@@ -1,8 +1,12 @@
 # DEMI Project Context
 
+## CURRENT-status addendum — Home artwork (Phase VI.5)
+
+Patient Home shortcuts and operational Work Home shortcuts and tool rows use the shared Concept D artwork. The mobile four-column grid, desktop cards and grouped lists continue to use the existing projections and layout. Home uses 56 px mobile drawings, 40 px Patient desktop drawings and 32 px Work desktop drawings. System governance tools, shared actions, pending work and navigation keep their existing presentation. See the [destination inventory](design/visual-identity.md#phase-vi5-home-destination-inventory) and [browser verification](verification/home-visual-identity/README.md).
+
 ## CURRENT-status addendum — LINE Rich Menu artwork (Phase VI.1–VI.3)
 
-The 18 LINE Rich Menu variants use Concept D canonical SVG artwork, composed offline with Sharp and the pinned Noto Sans Thai font. The existing catalog, action bounds, message and switch payloads, aliases, LIFF routing, and authorization stay unchanged. See the [shared artwork system](design/visual-identity.md) and [visual verification and rollout notes](verification/rich-menu-visual-identity/README.md). Web and LIFF artwork adoption and Phase VI.4 provider rollout are deferred.
+The 18 LINE Rich Menu variants use Concept D canonical SVG artwork, composed offline with Sharp and the pinned Noto Sans Thai font. The existing catalog, action bounds, message and switch payloads, aliases, LIFF routing, and authorization stay unchanged. See the [shared artwork system](design/visual-identity.md) and [visual verification and rollout notes](verification/rich-menu-visual-identity/README.md). Phase VI.4 provider rollout and LIFF artwork adoption are deferred.
 
 > **Current amendment — 2026-10-27:** [Hospital/OSM compatibility](requirements/HOSPITAL_OSM_COMPATIBILITY.md) supersedes older examples permitting simultaneous Hospital OWNER/MEMBER + OSM. All professions/null and all Hospitals are covered; non-ended includes ACTIVE, PROVISIONED, INVITED and SUSPENDED. ENDED history alone does not block onboarding. PATIENT combinations and unrelated authorization remain. Existing conflicting data needs explicit reconciliation, without automatic repair.
 

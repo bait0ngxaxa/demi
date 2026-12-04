@@ -37,7 +37,8 @@ import { BOOKLET_GOAL_ITEMS, bookletGoalPayload } from "../integration/support/b
 import { accountCreationLegalFields, currentLegalAcceptance } from "../integration/support/legal";
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
 
-export type MobileLayoutRole = "PATIENT" | "OSM" | "OWNER" | "ADMIN" | "MEMBER" | "CAREGIVER" | "NETWORK_OWNER";
+export type MobileLayoutRole = "PATIENT" | "OSM" | "OWNER" | "ADMIN" | "MEMBER" | "CAREGIVER" | "NETWORK_OWNER"
+  | "PATIENT_ADMIN" | "PATIENT_MEMBER" | "PATIENT_OSM" | "RESTRICTED_MEMBER";
 
 export type MobileLayoutAccount = {
   role: MobileLayoutRole;
@@ -68,6 +69,8 @@ export type MobileLayoutFixture = {
   networkProgramId: string;
   networkGoalPlanId: string;
   networkFollowupId: string;
+  networkHospitalId: string;
+  homeLocators: Readonly<Record<string, string>>;
   accounts: readonly MobileLayoutAccount[];
 };
 
@@ -298,7 +301,7 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
  * Patient with an accepted appointment grant; a platform ADMIN; one pending hospital onboarding application; and the
  * separate network (seedNetwork). Every account has accepted the current legal terms, so no notice covers pages.
  */
-export async function seedMobileLayoutFixture(): Promise<MobileLayoutFixture> {
+export async function seedMobileLayoutFixture({ homeOnly = false } = {}): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
   const seed = Date.now() % 100_000_000;
   /** Identities for the accounts added in M6-2b, disjoint from the first three by their category digit. */
@@ -443,9 +446,64 @@ export async function seedMobileLayoutFixture(): Promise<MobileLayoutFixture> {
   }, { provisionIdentity: provisionInto(syntheticAccount("OWNER", applicantIdentity)), deleteProviderIdentity: async () => undefined });
 
   const network = await seedNetwork(seed, extraIdentity);
+  const [networkMembership] = network.owner.actor.hospitalMemberships;
+  if (!networkMembership) throw new Error("Missing network owner membership");
 
   for (const actor of [owner.actor, osm.actor, member.actor, network.owner.actor, patientActor]) {
     await acceptCurrentLegalTerms(actor, { ...legal, channel: "WEB" });
+  }
+
+  const homeAccounts: MobileLayoutAccount[] = [];
+  const homeLocators: Record<string, string> = {};
+  if (homeOnly) {
+    const longHospital = await prisma.hospital.create({
+      data: {
+        hospitalCode: `HOME-LONG-${seed}`,
+        name: "โรงพยาบาลส่งเสริมสุขภาพชุมชนเพื่อการดูแลต่อเนื่องและฟื้นฟูสุขภาพประชาชนในพื้นที่ตัวอย่าง",
+        status: HospitalStatus.ACTIVE,
+      },
+    });
+    homeLocators["[long-hid]"] = longHospital.id;
+    for (const [index, accountRole] of (["PATIENT_ADMIN", "PATIENT_MEMBER", "PATIENT_OSM"] as const).entries()) {
+      const identity = syntheticNationalId(seed * 10 + index + 30, "8");
+      const account = syntheticAccount(accountRole, identity);
+      const record = await provisionPatientFixture(owner.actor, {
+        identity: { namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: identity },
+        targetHospitalId: hospital.id,
+        givenName: "ผู้ทดสอบ",
+        familyName: "หลายบทบาท",
+        hospitalNumber: `HN-HOME-${seed}-${index}`,
+      });
+      const otherRole = accountRole === "PATIENT_ADMIN" ? Role.ADMIN : accountRole === "PATIENT_MEMBER" ? Role.HOSPITAL : Role.OSM;
+      await prisma.user.update({
+        where: { id: record.userId },
+        data: {
+          status: UserStatus.ACTIVE, authSubject: account.authSubject, providerLoginAlias: account.providerLoginAlias,
+          roles: { create: { role: otherRole } },
+        },
+      });
+      if (accountRole === "PATIENT_MEMBER") {
+        await prisma.hospitalMembership.create({
+          data: { userId: record.userId, hospitalId: longHospital.id, membershipType: MembershipType.MEMBER, status: MembershipStatus.ACTIVE },
+        });
+      }
+      if (accountRole === "PATIENT_OSM") {
+        await prisma.osmHospitalRelationship.create({
+          data: { userId: record.userId, hospitalId: longHospital.id, status: MembershipStatus.ACTIVE },
+        });
+      }
+      await acceptCurrentLegalTerms({ userId: record.userId, personId: record.personId, roles: [Role.PATIENT, otherRole],
+        hospitalMemberships: [], osmHospitalRelationships: [] }, { ...legal, channel: "WEB" });
+      homeLocators[`[${accountRole.toLowerCase()}-rel]`] = record.relationshipId;
+      homeAccounts.push(account);
+    }
+    const restricted = await createStaffAccount({
+      role: "MEMBER", accountRole: "RESTRICTED_MEMBER", hospitalId: longHospital.id,
+      identity: syntheticNationalId(seed * 10 + 33, "8"), givenName: "ผู้ทดสอบ", familyName: "จำกัดสิทธิ์",
+    });
+    await prisma.hospitalMembership.update({ where: { id: restricted.relationshipId }, data: { status: MembershipStatus.SUSPENDED } });
+    await acceptCurrentLegalTerms(restricted.actor, { ...legal, channel: "WEB" });
+    homeAccounts.push(restricted.account);
   }
 
   return {
@@ -467,6 +525,8 @@ export async function seedMobileLayoutFixture(): Promise<MobileLayoutFixture> {
     networkProgramId: network.programId,
     networkGoalPlanId: network.goalPlanId,
     networkFollowupId: network.followupId,
-    accounts: [patient, osm.account, owner.account, admin, member.account, caregiver, network.owner.account],
+    networkHospitalId: networkMembership.hospitalId,
+    homeLocators,
+    accounts: [patient, osm.account, owner.account, admin, member.account, caregiver, network.owner.account, ...homeAccounts],
   };
 }
