@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), onboarding: vi.fn(), support: vi.fn(), services: vi.fn(), appointments: vi.fn(), acceptances: vi.fn() }));
+import { UNEXPECTED_ERROR_EVENT } from "@/shared/errors/unexpected-error-report";
+
+const mocks = vi.hoisted(() => ({ actor: vi.fn(), requestActor: vi.fn(), onboarding: vi.fn(), support: vi.fn(), services: vi.fn(), appointments: vi.fn(), acceptances: vi.fn() }));
+vi.mock("@/modules/auth/services/request-application-actor", () => ({ getRequestApplicationActor: mocks.requestActor }));
 vi.mock("@/modules/auth/services/actor-context-service", () => ({ createActorContextStore: vi.fn(), resolveActorAccessByUserId: mocks.actor }));
 vi.mock("@/modules/appointments/services/work-appointment-query-service", () => ({
   countWorkAppointmentRequestsByHospital: mocks.appointments, countWorkAppointmentAcceptanceByHospital: mocks.acceptances,
@@ -11,7 +14,7 @@ vi.mock("@/lib/db/prisma", () => ({ getPrisma: () => ({
   hospitalOnboardingApplication: { count: mocks.onboarding }, supportReport: { count: mocks.support },
   patientServiceRequest: { count: mocks.services },
 }) }));
-import { calculatePendingActions, calculatePendingActionsForActor, loadPendingActions } from "./pending-action-service";
+import { calculatePendingActions, calculatePendingActionsForActor, getPendingActions, loadPendingActions } from "./pending-action-service";
 
 const actor: ActorContext = { userId: "user", personId: "person", roles: ["PATIENT"], hospitalMemberships: [], osmHospitalRelationships: [] };
 let authorizedActor: ActorContext = actor;
@@ -129,11 +132,36 @@ describe.each(entryPoints)("pending action sources via %s", (_entryPoint, calcul
   it("reports infrastructure failure explicitly", async () => {
     authorize({ roles: ["ADMIN"] });
     mocks.support.mockRejectedValue(new Error("database offline"));
+    using report = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(calculate()).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      UNEXPECTED_ERROR_EVENT,
+      expect.objectContaining({ scope: "pending-actions.calculate" }),
+    );
   });
 });
 
 describe("pending action actor resolution", () => {
+  it("reports request actor infrastructure failures under their own operation", async () => {
+    using report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.requestActor.mockRejectedValueOnce(new Error("actor unavailable"));
+
+    await expect(getPendingActions()).resolves.toMatchObject({ status: "UNAVAILABLE" });
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      UNEXPECTED_ERROR_EVENT,
+      expect.objectContaining({ scope: "pending-actions.request-actor" }),
+    );
+  });
+
+  it("propagates a request actor ApplicationError unchanged", async () => {
+    using report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failure = new UnauthenticatedError();
+    mocks.requestActor.mockRejectedValueOnce(failure);
+
+    await expect(getPendingActions()).rejects.toBe(failure);
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it("propagates authorization failures rather than returning an empty queue", async () => {
     mocks.actor.mockResolvedValue({ status: "ACCOUNT_NOT_ACTIVE", accountStatus: "SUSPENDED" });
     await expect(calculatePendingActions(actor.userId)).rejects.toBeInstanceOf(ForbiddenError);
@@ -166,9 +194,14 @@ describe("indicator fault isolation", () => {
     expect(result).not.toHaveProperty("indicators");
   });
 
-  it("degrades an actor-store infrastructure failure, which grants nothing", async () => {
+  it("degrades an actor-store infrastructure failure under the calculation operation", async () => {
+    using report = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.actor.mockRejectedValue(new Error("pool exhausted"));
     expect(await loadPendingActions(actor.userId, undefined, now)).toEqual({ status: "UNAVAILABLE", checkedAt: now.getTime() });
+    expect(report).toHaveBeenCalledExactlyOnceWith(
+      UNEXPECTED_ERROR_EVENT,
+      expect.objectContaining({ scope: "pending-actions.calculate" }),
+    );
   });
 
   it.each([

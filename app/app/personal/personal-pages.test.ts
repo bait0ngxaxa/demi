@@ -192,6 +192,29 @@ describe("Patient Personal pages", () => {
     expect(scheduleCurrentLineAccountReconciliation).toHaveBeenCalledOnce();
   });
 
+  it("starts medications and Hospital sections together before any of them settle", async () => {
+    const medication = Promise.withResolvers<{ items: []; hasMore: boolean }>();
+    const appointment = Promise.withResolvers<null>();
+    const content = Promise.withResolvers<{ category: null; items: []; nextCursor: null; emptyState: string }>();
+    homeServices.medications.mockReturnValueOnce(medication.promise);
+    homeServices.nextAppointment.mockReturnValueOnce(appointment.promise);
+    homeServices.content.mockReturnValue(content.promise);
+
+    const page = PersonalHomePage();
+    try {
+      await vi.waitFor(() => {
+        expect(homeServices.medications).toHaveBeenCalledExactlyOnceWith(completeContext.actor);
+        expect(homeServices.nextAppointment).toHaveBeenCalledOnce();
+        expect(homeServices.content).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      medication.resolve({ items: [], hasMore: false });
+      appointment.resolve(null);
+      content.resolve({ category: null, items: [], nextCursor: null, emptyState: "EMPTY_B" });
+      await page;
+    }
+  });
+
   it("switches appointment, deep links and both content queries with an eligible Hospital", async () => {
     const secondRelationship = {
       ...completeContext.hospitalRelationships[1],
@@ -309,6 +332,8 @@ describe("Patient Personal pages", () => {
       try {
         const markup = renderToStaticMarkup(await PersonalHomePage());
         expect(markup).toContain(kept);
+        expect(markup).toContain('id="personal-home-news-heading"');
+        expect(markup).toContain('id="personal-home-knowledge-heading"');
         expect(todayRows(markup)).toHaveLength(1);
         expect(markup.match(/บางรายการยังโหลดไม่ได้/gu)).toHaveLength(1);
         expect(homeServices.serviceProgress).not.toHaveBeenCalled();
@@ -411,6 +436,7 @@ describe("Patient Personal pages", () => {
     expect(markup).toContain('href="/app/personal#personal-hospital-contact"');
     expect(markup).not.toContain('href="/app/personal/appointments/');
     expect(markup).not.toContain('id="personal-hospital-contact"');
+    expect(homeServices.medications).toHaveBeenCalledExactlyOnceWith(completeContext.actor);
     expect(homeServices.nextAppointment).not.toHaveBeenCalled();
     expect(homeServices.content).not.toHaveBeenCalled();
   });

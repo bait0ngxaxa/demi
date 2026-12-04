@@ -3,6 +3,7 @@ import Link from "next/link";
 import { classNames } from "@/components/ui/class-names";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { Panel } from "@/components/ui/panel";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { RoundStateIcon } from "@/modules/patient-program-rounds/presentation/round-state-icon";
 import type { ServiceProgress, ServiceProgressItem } from "../services/patient-service-progress-query-service";
 
@@ -101,41 +102,45 @@ export function ServiceProgressCard({ progress, renderRecording, links }: {
   const round = progress.currentRound;
   const pastRounds = progress.rounds.filter((item) => item.state === "COMPLETED");
   const patientView = renderRecording !== undefined;
+  const roundList = (
+    <ol
+      aria-label="ความคืบหน้ารายครั้ง"
+      className={classNames(!patientView && "mt-4", "flex flex-wrap gap-2", patientView && "max-lg:flex-nowrap")}
+    >
+      {progress.rounds.map((item) => {
+        const content = <>
+          <span aria-hidden="true" className="inline-flex items-center gap-1">
+            <RoundStateIcon status={item.state === "COMPLETED" ? "DONE" : item.state === "CURRENT" ? "TODO" : "LOCKED"} />
+            {item.number}
+          </span>
+          <span className="sr-only">ครั้งที่ {item.number} · {item.state === "COMPLETED" ? "เสร็จแล้ว" : item.state === "CURRENT" ? "ครั้งปัจจุบัน" : "ยังไม่เปิดให้บันทึก"}</span>
+        </>;
+        const current = item.state === "CURRENT" ? "step" : undefined;
+        return <li className={patientView ? "max-lg:shrink-0" : undefined} key={item.number} aria-current={current}>
+          {links && item.state !== "LOCKED" ? (
+            <Link className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-border-strong px-3 text-sm font-semibold text-text hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href={links.roundHref(item.number)}>
+              {content}
+            </Link>
+          ) : (
+            <span className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-border px-3 text-sm text-text">{content}</span>
+          )}
+        </li>;
+      })}
+    </ol>
+  );
+
   return <article className="min-w-0 scroll-mt-6" id={`service-${progress.relationshipId}`} aria-labelledby={`service-heading-${progress.relationshipId}`}>
     <Panel>
       <h3 className="break-words text-lg font-semibold text-text" id={`service-heading-${progress.relationshipId}`}>{progress.hospitalName}</h3>
       <p className="mt-1 text-sm text-text-muted">{progress.stageLabel}</p>
       {progress.programId ? <>
         {round ? <ServiceRoundLine progress={progress} /> : null}
-        <ol
-          aria-label="ความคืบหน้ารายครั้ง"
-          className={classNames(
-            "mt-4 flex flex-wrap gap-2",
-            // One scrollable row below lg; the padding keeps the chips' focus rings inside the scroll box.
-            // Keep offscreen sr-only labels inside the mobile scroller's clipping area.
-            patientView && "max-lg:relative max-lg:-mx-1 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:p-1",
-          )}
-        >
-          {progress.rounds.map((item) => {
-            const content = <>
-              <span aria-hidden="true" className="inline-flex items-center gap-1">
-                <RoundStateIcon status={item.state === "COMPLETED" ? "DONE" : item.state === "CURRENT" ? "TODO" : "LOCKED"} />
-                {item.number}
-              </span>
-              <span className="sr-only">ครั้งที่ {item.number} · {item.state === "COMPLETED" ? "เสร็จแล้ว" : item.state === "CURRENT" ? "ครั้งปัจจุบัน" : "ยังไม่เปิดให้บันทึก"}</span>
-            </>;
-            const current = item.state === "CURRENT" ? "step" : undefined;
-            return <li className={patientView ? "max-lg:shrink-0" : undefined} key={item.number} aria-current={current}>
-              {links && item.state !== "LOCKED" ? (
-                <Link className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-border-strong px-3 text-sm font-semibold text-text hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href={links.roundHref(item.number)}>
-                  {content}
-                </Link>
-              ) : (
-                <span className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-border px-3 text-sm text-text">{content}</span>
-              )}
-            </li>;
-          })}
-        </ol>
+        {patientView ? (
+          // The relative wrapper contains sr-only labels and pads the scroll box to keep chip focus rings visible.
+          <ScrollRegion label="ความคืบหน้ารายครั้ง เลื่อนดูได้" className="mt-4 max-lg:-mx-1 max-lg:overflow-x-auto max-lg:p-1">
+            {roundList}
+          </ScrollRegion>
+        ) : roundList}
         {round ? <>
           <ItemList title={patientView ? "บันทึกด้วยตนเอง" : "ผู้ป่วยบันทึกเองได้"} items={round.selfRecordable} empty="ไม่มีรายการที่บันทึกเองได้ในขณะนี้" renderRecording={renderRecording} patientView={patientView} />
           <ItemList title="เจ้าหน้าที่/อสม. จะทำให้" items={round.staffWillDo} empty="ไม่มีรายการที่รอเจ้าหน้าที่/อสม." patientView={patientView} />

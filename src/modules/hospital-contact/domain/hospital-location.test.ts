@@ -17,20 +17,21 @@ describe("parseHospitalLocationInput", () => {
   });
 
   it.each([
-    ["plain pair", "13.756331, 100.501765"],
-    ["plain pair without a space", "13.756331,100.501765"],
-    ["plain pair with surrounding space", "  13.756331 ,  100.501765  "],
-    ["?query=", "https://www.google.com/maps/search/?api=1&query=13.756331%2C100.501765"],
-    ["?q=", "https://maps.google.com/?q=13.756331,100.501765"],
-    ["?q= with a space", "https://www.google.co.th/maps?q=13.756331,%20100.501765"],
-    ["/@lat,lng,zoom", "https://www.google.com/maps/@13.756331,100.501765,17z"],
+    ["plain pair", "13.756331, 100.501765", "COORDINATES"],
+    ["plain pair without a space", "13.756331,100.501765", "COORDINATES"],
+    ["plain pair with surrounding space", "  13.756331 ,  100.501765  ", "COORDINATES"],
+    ["?query=", "https://www.google.com/maps/search/?api=1&query=13.756331%2C100.501765", "QUERY"],
+    ["?q=", "https://maps.google.com/?q=13.756331,100.501765", "QUERY"],
+    ["?q= with a space", "https://www.google.co.th/maps?q=13.756331,%20100.501765", "QUERY"],
+    ["/@lat,lng,zoom", "https://www.google.com/maps/@13.756331,100.501765,17z", "VIEWPORT"],
     [
       "!3d!4d place pin",
       "https://www.google.com/maps/place/Some+Hospital/data=!4m6!3m5!1s0x0:0x0!8m2!3d13.756331!4d100.501765!16s",
+      "PLACE_PIN",
     ],
-    ["a URL pasted without its scheme", "www.google.com/maps/@13.756331,100.501765,15z"],
-  ])("accepts a %s", (_form, value) => {
-    expect(parseHospitalLocationInput(value)).toEqual({ ok: true, location: bangkok });
+    ["a URL pasted without its scheme", "www.google.com/maps/@13.756331,100.501765,15z", "VIEWPORT"],
+  ])("accepts a %s", (_form, value, source) => {
+    expect(parseHospitalLocationInput(value)).toEqual({ ok: true, location: bangkok, source });
   });
 
   it("prefers the place pin over the viewport centre of the same link", () => {
@@ -38,22 +39,24 @@ describe("parseHospitalLocationInput", () => {
       parseHospitalLocationInput(
         "https://www.google.com/maps/place/X/@14.000000,101.000000,15z/data=!3m1!4b1!4m6!3m5!8m2!3d13.756331!4d100.501765",
       ),
-    ).toEqual({ ok: true, location: bangkok });
+    ).toEqual({ ok: true, location: bangkok, source: "PLACE_PIN" });
   });
 
   it("prefers an explicit query over the viewport centre", () => {
     expect(
       parseHospitalLocationInput("https://www.google.com/maps/@14.0,101.0,15z?q=13.756331,100.501765"),
-    ).toEqual({ ok: true, location: bangkok });
+    ).toEqual({ ok: true, location: bangkok, source: "QUERY" });
   });
 
   it("rounds to 6 decimal places", () => {
     expect(parseHospitalLocationInput("13.7563314, 100.5017649")).toEqual({
       ok: true,
+      source: "COORDINATES",
       location: { latitude: 13.756331, longitude: 100.501765 },
     });
     expect(parseHospitalLocationInput("13.75, 100.5")).toEqual({
       ok: true,
+      source: "COORDINATES",
       location: { latitude: 13.75, longitude: 100.5 },
     });
   });
@@ -92,8 +95,8 @@ describe("parseHospitalLocationInput", () => {
   });
 
   it("accepts the bounding box edges and rejects just outside them", () => {
-    expect(parseHospitalLocationInput("5.5, 97.3")).toMatchObject({ ok: true });
-    expect(parseHospitalLocationInput("20.5, 105.7")).toMatchObject({ ok: true });
+    expect(parseHospitalLocationInput("5.5, 97.3")).toMatchObject({ ok: true, source: "COORDINATES" });
+    expect(parseHospitalLocationInput("20.5, 105.7")).toMatchObject({ ok: true, source: "COORDINATES" });
     expect(parseHospitalLocationInput("5.499999, 100")).toEqual({ ok: false, reason: "OUT_OF_BOUNDS" });
     expect(parseHospitalLocationInput("13, 105.700001")).toEqual({ ok: false, reason: "OUT_OF_BOUNDS" });
   });
@@ -110,8 +113,8 @@ describe("Hospital location helpers", () => {
   });
 
   it("round-trips the URL it builds and the text it formats through the parser", () => {
-    expect(parseHospitalLocationInput(buildHospitalMapsUrl(bangkok))).toEqual({ ok: true, location: bangkok });
-    expect(parseHospitalLocationInput(formatHospitalLocation(bangkok))).toEqual({ ok: true, location: bangkok });
+    expect(parseHospitalLocationInput(buildHospitalMapsUrl(bangkok))).toEqual({ ok: true, location: bangkok, source: "QUERY" });
+    expect(parseHospitalLocationInput(formatHospitalLocation(bangkok))).toEqual({ ok: true, location: bangkok, source: "COORDINATES" });
   });
 
   it("formats coordinates with 6 decimals", () => {

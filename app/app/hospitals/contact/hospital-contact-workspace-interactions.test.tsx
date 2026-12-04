@@ -82,6 +82,8 @@ type InteractionProps = {
   title?: string;
   value?: string;
   disabled?: boolean;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
   ref?: { current: { disabled: boolean; focus: () => void } | null };
   onChange?: (event: { currentTarget: { value: string } }) => void;
   onClick?: () => void;
@@ -301,6 +303,30 @@ describe("Hospital Contact Owner form interactions", () => {
     expect(markup(loaded)).toContain(message);
     // CREATED/UPDATED are announced by their Toast; NOOP has none, so its Alert is the live status.
     expect(markup(loaded)).toContain(outcome === "NOOP" ? 'role="status"' : 'role="none"');
+  });
+
+  it("warns about a viewport-only map link while keeping it valid and saveable", () => {
+    const locationId = "hospital-contact-location";
+    const warningId = "hospital-contact-location-viewport-warning";
+    field(renderWorkspace(), locationId).props.onChange?.({
+      currentTarget: { value: "https://www.google.com/maps/@13.756331,100.501765,17z" },
+    });
+    const viewport = renderWorkspace();
+    expect(field(viewport, warningId).props.children).toContain("ลิงก์นี้มีแค่ตำแหน่งกึ่งกลางของแผนที่");
+    expect(field(viewport, locationId).props["aria-describedby"]?.split(" ")).toContain(warningId);
+    expect(field(viewport, locationId).props["aria-invalid"]).toBe(false);
+    expect(button(viewport, "บันทึกข้อมูลติดต่อ").props.disabled).toBe(false);
+
+    for (const value of [
+      "13.756331, 100.501765",
+      "https://www.google.com/maps/place/X/@14,101,15z/data=!3d13.756331!4d100.501765",
+      "",
+    ]) {
+      field(renderWorkspace(), locationId).props.onChange?.({ currentTarget: { value } });
+      const tree = renderWorkspace();
+      expect(elements(tree).some((element) => element.props.id === warningId)).toBe(false);
+      expect(field(tree, locationId).props["aria-describedby"]?.split(" ")).not.toContain(warningId);
+    }
   });
 
   it("submits the pasted map location and shows the saved point with a map link", async () => {
