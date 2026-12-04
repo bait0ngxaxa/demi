@@ -1,9 +1,9 @@
 import sharp from "sharp";
 
-import type { ArtworkKey } from "../src/lib/artwork/registry";
 import { assertBundledLineRichMenuFont } from "./line-rich-menu-font";
 import {
   getLineRichMenuIllustrationBuffer,
+  type LineRichMenuArtworkKey,
   type LineRichMenuIllustrationTone,
 } from "./line-rich-menu-illustrations";
 import type { LineMenuBounds } from "../src/modules/line/rich-menu/layout";
@@ -74,7 +74,7 @@ type MenuActionManifestBase = {
 };
 
 export type LineRichMenuMenuAction = MenuActionManifestBase & (
-  | { region: "primary"; illustration: ArtworkKey; tone: LineRichMenuIllustrationTone }
+  | { region: "primary"; illustration: LineRichMenuArtworkKey; tone: LineRichMenuIllustrationTone }
   | { region: "utility"; icon: "settings" }
 );
 

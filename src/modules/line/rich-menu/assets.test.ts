@@ -7,11 +7,11 @@ import "../../../../tests/support/sharp-test-settings";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import type { ArtworkKey } from "../../../lib/artwork/registry";
 import { createLineRichMenuAssetManifest } from "../../../../scripts/line-rich-menu-asset-manifest";
 import {
   getLineRichMenuActionVisual,
   getLineRichMenuIllustrationBuffer,
+  type LineRichMenuArtworkKey,
 } from "../../../../scripts/line-rich-menu-illustrations";
 import { getLineRichMenuActionLines, getLineRichMenuColors, renderLineRichMenuImage } from "../../../../scripts/line-rich-menu-renderer";
 import { LINE_RICH_MENU_CATALOG } from "./catalog";
@@ -56,7 +56,7 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
   });
 
   it("maps catalog actions to canonical, role-aware artwork independent of labels", async () => {
-    const expected: Record<string, ArtworkKey> = {
+    const expected: Record<string, LineRichMenuArtworkKey> = {
       LINK_ACCOUNT: "account-linking",
       OPEN_PATIENT_APPOINTMENTS: "patient-appointment-history", OPEN_PATIENT_WELLNESS: "patient-wellness-recording",
       OPEN_PATIENT_MEDICATIONS: "patient-medication-review", OPEN_PATIENT_CARE: "patient-care-guidance",
@@ -65,7 +65,7 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
       OPEN_WORK_WORKSPACE: "osm-workflow-coordination",
     };
     const roles = { PATIENT: "patient-workspace", OSM: "osm-workflow-coordination", HOSPITAL: "hospital-operations" } as const;
-    const seenIllustrations = new Set<ArtworkKey>();
+    const seenIllustrations = new Set<LineRichMenuArtworkKey>();
     for (const menu of LINE_RICH_MENU_CATALOG) {
       for (const action of menu.actions) {
         if (action.type === "uri" && action.intent === "MANAGE_ACCOUNT") {
@@ -98,8 +98,10 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
     expect(() => getLineRichMenuActionVisual(menu, {
       type: "uri", intent: "OPEN_WORK_WORKSPACE", label: "งานทั้งหมด",
     })).toThrow("No Work workspace illustration is defined for PATIENT_DIRECT");
-    await expect(getLineRichMenuIllustrationBuffer("unknown-artwork" as ArtworkKey, 243))
+    await expect(getLineRichMenuIllustrationBuffer("unknown-artwork" as LineRichMenuArtworkKey, 243))
       .rejects.toThrow("Unknown DEMI artwork");
+    await expect(getLineRichMenuIllustrationBuffer("family-care" as LineRichMenuArtworkKey, 243))
+      .rejects.toThrow("No Rich Menu illustration is defined for family-care");
   });
 
   it("renders Manage Account only as a settings utility and keeps the ineligible status non-interactive", () => {

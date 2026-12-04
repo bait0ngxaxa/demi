@@ -10,6 +10,17 @@ const artworkFiles = {
   "osm-workflow-coordination": "osm-workspace.svg",
   "hospital-operations": "hospital-workspace.svg",
   "account-linking": "account-link.svg",
+  "family-care": "family-care.svg",
+  "hospital-contact": "hospital-contact.svg",
+  "appointment-create": "appointment-create.svg",
+  "hospital-patient-directory": "hospital-patient-directory.svg",
+  "hospital-reporting": "hospital-reporting.svg",
+  "hospital-network-reporting": "hospital-network-reporting.svg",
+  "hospital-user-permissions": "hospital-user-permissions.svg",
+  "hospital-publishing": "hospital-publishing.svg",
+  "hospital-patient-import": "hospital-patient-import.svg",
+  "hospital-network-management": "hospital-network-management.svg",
+  "hospital-reading": "hospital-reading.svg",
 } as const;
 
 export type ArtworkKey = keyof typeof artworkFiles;

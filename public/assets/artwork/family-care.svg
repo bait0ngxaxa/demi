@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="family-care-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#faecdb"/>
+      <stop offset="1" stop-color="#e9ba8a"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="32" width="92" height="74" rx="18" fill="#8a512c"/>
+  <rect x="14" y="24" width="93" height="74" rx="18" fill="url(#family-care-face)"/>
+  <circle cx="39" cy="47" r="10" fill="#985f36"/>
+  <circle cx="76" cy="47" r="10" fill="#985f36"/>
+  <path d="M22 78v-5a17 17 0 0 1 34 0v9H26a4 4 0 0 1-4-4Zm37 4v-9a17 17 0 0 1 34 0v5a4 4 0 0 1-4 4Z" fill="#985f36"/>
+  <circle cx="58" cy="67" r="8" fill="#fff6e9"/>
+  <path d="M44 90v-3a14 14 0 0 1 28 0v3a4 4 0 0 1-4 4H48a4 4 0 0 1-4-4Z" fill="#fff6e9"/>
+</svg>

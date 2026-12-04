@@ -24,7 +24,7 @@ The palette belongs to the artwork. LINE button fields use lighter flat tints, a
 
 ## Shared asset boundary
 
-Store lowercase kebab-case SVGs in `public/assets/artwork/`. Give each SVG a stable semantic key in [the registry](../../src/lib/artwork/registry.ts). The registry returns local public paths and intrinsic size as plain data, so web and LIFF can later use the same files via image URLs. Those integrations are deferred. Keep semantic keys independent of displayed copy and permissions.
+Store lowercase kebab-case SVGs in `public/assets/artwork/`. Give each SVG a stable semantic key in [the registry](../../src/lib/artwork/registry.ts). The registry returns local public paths and intrinsic size as plain data. Keep semantic keys independent of displayed copy and permissions.
 
 Use local geometry and filename-prefixed IDs for definitions such as gradients. Consume the assets as separate SVG image documents so repeated uses are isolated. If a future consumer inlines the same file more than once, it must scope IDs per instance. Reject scripts, event attributes, external references, foreign objects, embedded rasters, and text. Keep accessible labels in the consuming surface. To extend the collection, add the SVG and registry entry together, run `npm run test -- src/lib/artwork/registry.test.ts`, and inspect a small raster alongside the existing contact sheet.
 
@@ -33,3 +33,34 @@ Use local geometry and filename-prefixed IDs for definitions such as gradients. 
 [The illustration loader](../../scripts/line-rich-menu-illustrations.ts) selects artwork by action semantics. Appointment messages use the confirmation calendar. URI actions use intent, with the Hospital or OSM menu context disambiguating `OPEN_WORK_WORKSPACE`. Native switches use the target role's workspace artwork. The manifest uses the catalog and shared layout for action ordering and bounds. The loader rasterizes the local SVG at the requested placement size. The renderer composites flat role surfaces, artwork and measured Pango/HarfBuzz text with the pinned Noto Sans Thai font. The separate footer keeps its original gear, and the informational account status is set in plain text on the canvas.
 
 See the [preview, fixture and rollout instructions](../verification/rich-menu-visual-identity/README.md).
+
+## Phase VI.5 Home destination inventory
+
+The approved Home previews retain the four-column mobile grid, horizontal Patient cards and grouped Work tool lists. Color and depth are confined to the artwork. The [Home mapping](../../src/components/home/home-artwork.ts) reads destination semantics from already-projected links. Hospital and relationship locators stay in the link, while a report scope, appointment tab or contact fragment can select a distinct drawing. Legacy service-task redirects share the service coordination drawing. LINE's type is derived from its original tone table and covers its original eleven keys.
+
+| Projected destination | Visible label | Audience when available | Canonical key |
+| --- | --- | --- | --- |
+| `/app/personal/appointments?tab=history` | ประวัติการนัดหมาย | Patient | `patient-appointment-history` |
+| `/app/family` | ครอบครัวของฉัน | Patient with an eligible family entry | `family-care` |
+| `/app/personal/medications` | ยา | Patient | `patient-medication-review` |
+| `/app/personal/wellness` | Food & Finess | Patient | `patient-wellness-recording` |
+| `/app/personal#personal-hospital-contact` | ติดต่อเรา | Patient | `hospital-contact` |
+| `/app/appointments` | รายการนัดหมาย | OSM, Member, Owner | `patient-appointment-history` |
+| `/app/patients` | รายชื่อผู้ป่วย | Member, Owner | `hospital-patient-directory` |
+| `/app/services` | จัดบริการ | OSM, Member, Owner | `osm-workflow-coordination` |
+| `/app/appointments/new` | นัดหมายใหม่ | Member, Owner | `appointment-create` |
+| `/app/users` | ผู้ใช้และสิทธิ์ | Owner | `hospital-user-permissions` |
+| `/app/hospitals/settings` | ตั้งค่าโรงพยาบาล | Owner | `hospital-operations` |
+| `/app/hospitals/content` | ข่าวสารและความรู้ | Member, Owner | `hospital-reading` |
+| `/app/hospitals/contacts` | ติดต่อโรงพยาบาล | Member, Owner with contact access | `hospital-contact` |
+| `/app/patients/provision` | นำเข้าผู้ป่วย | Owner | `hospital-patient-import` |
+| `/app/hospitals/knowledge` | เผยแพร่ข่าวสาร | Owner | `hospital-publishing` |
+| `/app/hospitals/reporting` | รายงานโรงพยาบาล | Member, Owner | `hospital-reporting` |
+| `/app/hospitals/reporting?scope=network` | รายงานลูกข่าย | Parent Member or Owner with active Children | `hospital-network-reporting` |
+| `/app/hospitals/network` | จัดการลูกข่าย | Parent Owner | `hospital-network-management` |
+
+Home reuses five existing identities and adds eleven. The new drawings use a warm family portrait, blue hospital telephone, plus-marked calendar, teal patient folder, indigo report and report stack, staff card with a shield, amber megaphone and open book, and green spreadsheet import and facility network. The mobile overflow tile `/app/more` keeps its existing ellipsis. Unknown links retain their prior presentation: glyph for mobile/Patient cards and text-only for Work tool rows. Platform system tools retain their existing presentation. Patient + Work accounts see the same artwork for the links already available within each workspace. Restricted workspaces display only projected destinations. The assigned-patient directory can appear in the Work hero or shell, OSM assignment appears in navigation and care flows, and service requests appear in Shared Actions. Those entries sit outside the approved shortcut surfaces.
+
+Run `npm run artwork:contact-sheet` to create the [current artwork sheet](../verification/home-visual-identity/artwork-contact.png) straight from the shared registry. It shows all 22 SVGs at 128, 32, 40, 48 and 56 px. Repeat on the same native renderer and font environment for exact comparison.
+
+The [shared Home grid](../../src/components/home/home-shortcut-grid.tsx) reserves the existing 60 px mobile icon surface for the 56 px drawing and uses 40 px artwork within horizontal desktop Patient cards. The [Work tool list](../../src/components/home/work-home-tool-groups.tsx) uses 32 px artwork inside the existing full-row link. [CanonicalArtwork](../../src/components/artwork/canonical-artwork.tsx) renders the registry's local SVG with explicit square dimensions and decorative alternative text. The visible label names the link. Work Home uses its existing system scope to preserve governance presentation. Keep LIFF, workspace headers, sidebar and bottom navigation changes for their respective phases.

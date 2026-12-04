@@ -1,11 +1,12 @@
 /** Runs in the page. Check positioning even when all the scroller's content fits. */
-export function measureContainment() {
+export function measureContainment(scopeSelector) {
   const describe = (element) => ({
     tag: element.localName,
     classPrefix: (element.getAttribute("class") ?? "").slice(0, 60) || null,
   });
   const escapes = [];
-  for (const scroller of document.querySelectorAll("*")) {
+  const scope = scopeSelector ? document.querySelector(scopeSelector) : document;
+  for (const scroller of scope?.querySelectorAll("*") ?? []) {
     const { overflowX } = getComputedStyle(scroller);
     if (overflowX !== "auto" && overflowX !== "scroll") continue;
 

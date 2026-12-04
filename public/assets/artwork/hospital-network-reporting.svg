@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="hospital-network-reporting-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#eceafa"/>
+      <stop offset="1" stop-color="#b6b7e4"/>
+    </linearGradient>
+  </defs>
+  <rect x="44" y="21" width="68" height="85" rx="14" fill="#3d3e78"/>
+  <rect x="15" y="26" width="79" height="85" rx="14" fill="url(#hospital-network-reporting-face)"/>
+  <path d="M29 46h34m-34 10h24" stroke="#545794" stroke-width="4" stroke-linecap="round"/>
+  <path d="M33 94V69m0 25h45" stroke="#3d3e78" stroke-width="4" stroke-linecap="round"/>
+  <rect x="42" y="80" width="8" height="10" rx="3" fill="#545794"/>
+  <rect x="55" y="73" width="8" height="17" rx="3" fill="#545794"/>
+  <rect x="68" y="66" width="8" height="24" rx="3" fill="#545794"/>
+  <rect x="69" y="12" width="42" height="45" rx="12" fill="#3d3e78"/>
+  <path d="M90 27v9m-11 6v-6h22v6" stroke="#f7f5ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="90" cy="24" r="4" fill="#f7f5ff"/>
+</svg>

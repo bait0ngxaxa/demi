@@ -247,14 +247,14 @@ export default async function ApplicationPage(
           </div>
           {home.toolGroups.length > 0 ? (
             <div className="mt-8 hidden lg:block">
-              <WorkHomeToolGroups groups={home.toolGroups} />
+              <WorkHomeToolGroups groups={home.toolGroups} showArtwork={home.scope.kind !== "system"} />
             </div>
           ) : null}
 
           {home.tiles.length > 0 ? (
             <>
               <div className="lg:hidden">
-                <HomeShortcutGrid heading="เมนูงาน" headingId="work-home-menu-heading" shortcuts={home.tiles} />
+                <HomeShortcutGrid heading="เมนูงาน" headingId="work-home-menu-heading" shortcuts={home.tiles} showArtwork={home.scope.kind !== "system"} />
               </div>
               {/* ADR-0019: only a direct OWNER has administration actions. */}
               {selectedHospital?.actions.some(({ category }) => category === "administration") ? (
