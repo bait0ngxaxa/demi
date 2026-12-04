@@ -170,7 +170,7 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
     })).rejects.toThrow("refusing to shrink or truncate");
   });
 
-  it("keeps the flat illustrated fields inside LINE's rectangular hitboxes", async () => {
+  it("decodes opaque PNGs with separate artwork and label content inside the tappable fields", async () => {
     const colors = getLineRichMenuColors();
     const rgb = (hex: string): number[] => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
     const tones = {
@@ -182,7 +182,10 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
 
     for (const menu of createLineRichMenuAssetManifest()) {
       const { data, info } = await sharp(await readFile(join(assetDirectory, menu.assetFile)))
-        .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      for (let offset = 3; offset < data.length; offset += info.channels) {
+        if (data[offset] !== 255) throw new Error(`${menu.key} contains a non-opaque pixel`);
+      }
       const pixel = (x: number, y: number): number[] => {
         const offset = (y * info.width + x) * info.channels;
         return [...data.subarray(offset, offset + 3)];
@@ -209,10 +212,28 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
 
         expect(pixel(x, y), menu.key).toEqual(rgb(colors.canvas));
         expect(pixel(x - 1, y + Math.floor(height / 2)), menu.key).toEqual(rgb(colors.canvas));
-        expect(pixel(x + Math.floor(width / 2), y + 5), menu.key).toEqual(
-          rgb(tones[action.tone][primary ? "primary" : "secondary"]),
-        );
+        const [red, green, blue] = rgb(tones[action.tone][primary ? "primary" : "secondary"]);
+        expect(pixel(x + Math.floor(width / 2), y + 5), menu.key).toEqual([red, green, blue]);
         expect(pixel(x + Math.floor(width / 2), y + height), menu.key).toEqual(rgb(colors.canvas));
+        // Sample a horizontal seam between the visible artwork and the shaped text.
+        const seam = Math.round(height * (width >= 1000 ? 0.533 : 0.447));
+        let artworkPixels = 0;
+        let labelPixels = 0;
+        for (let row = 32; row < height - 32; row += 1) {
+          for (let column = 32; column < width - 32; column += 1) {
+            const offset = ((y + row) * info.width + x + column) * info.channels;
+            if (data[offset] === red && data[offset + 1] === green && data[offset + 2] === blue) continue;
+            if (row < seam - 2) artworkPixels += 1;
+            else if (row > seam + 2) labelPixels += 1;
+            else throw new Error(`${menu.key} action “${action.label}” paints across its artwork/text seam`);
+          }
+        }
+        expect(artworkPixels, `${menu.key}: ${action.label} artwork`).toBeGreaterThan(1000);
+        expect(labelPixels, `${menu.key}: ${action.label} label`).toBeGreaterThan(1000);
+      }
+      if (menu.status) {
+        const { x, y, width } = menu.status.bounds;
+        expect(pixel(x + Math.floor(width / 2), y + 5), menu.key).toEqual(rgb(colors.canvas));
       }
     }
   });

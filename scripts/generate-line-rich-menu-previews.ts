@@ -6,28 +6,38 @@ import sharp from "sharp";
 import { createLineRichMenuAssetManifest } from "./line-rich-menu-asset-manifest";
 import { assertBundledLineRichMenuFont } from "./line-rich-menu-font";
 import {
+  LINE_RICH_MENU_CANVAS,
   getLineRichMenuActionLines,
   getLineRichMenuColors,
   renderThaiTextBuffer,
+  type LineRichMenuAssetManifestEntry,
 } from "./line-rich-menu-renderer";
 
 const REPOSITORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DEFAULT_OUTPUT_DIRECTORY = "docs/line/rich-menu-previews";
+const DEFAULT_OUTPUT_DIRECTORY = "docs/verification/rich-menu-visual-identity";
 const DEFAULT_INPUT_DIRECTORY = "public/line/rich-menus";
-const CONTACT_WIDTHS = [360, 390, 430] as const;
-const CONTACT_COLUMNS = 3;
+const CONTACT_WIDTHS = [320, 360, 390, 430] as const;
 const CONTACT_GUTTER = 14;
 const CONTACT_LABEL_HEIGHT = 24;
 type ImageOverlay = { input: Buffer; left: number; top: number };
 
-function parseArguments(args: readonly string[]): { outputDirectory: string; inputDirectory: string } {
+function parseArguments(args: readonly string[]): {
+  outputDirectory: string;
+  inputDirectory: string;
+  beforeDirectory: string | null;
+} {
   const outputIndex = args.indexOf("--output");
   const inputIndex = args.indexOf("--input");
+  const beforeIndex = args.indexOf("--before");
   const outputDirectory = outputIndex === -1 ? DEFAULT_OUTPUT_DIRECTORY : args[outputIndex + 1];
   const inputDirectory = inputIndex === -1 ? DEFAULT_INPUT_DIRECTORY : args[inputIndex + 1];
   if (!outputDirectory) throw new Error("--output requires a directory path.");
   if (!inputDirectory) throw new Error("--input requires a directory path.");
-  return { outputDirectory, inputDirectory };
+  const beforeDirectory = beforeIndex === -1 ? null : args[beforeIndex + 1];
+  if (beforeDirectory === undefined || beforeDirectory === "") {
+    throw new Error("--before requires a baseline PNG directory path.");
+  }
+  return { outputDirectory, inputDirectory, beforeDirectory };
 }
 
 function svgLabel(text: string, width: number, height: number): Buffer {
@@ -36,31 +46,57 @@ function svgLabel(text: string, width: number, height: number): Buffer {
   );
 }
 
-async function writeContactSheet(inputDirectory: string, outputDirectory: string, width: number): Promise<void> {
-  const manifest = createLineRichMenuAssetManifest();
-  const imageHeight = Math.round(width * 1686 / 2500);
+async function addTapAreaOverlay(input: Buffer, menu: LineRichMenuAssetManifestEntry): Promise<Buffer> {
+  const { width, height } = LINE_RICH_MENU_CANVAS;
+  const outline = menu.actions.map(({ bounds, region }) => {
+    const stroke = region === "utility" ? "#4253A4" : "#16755E";
+    // The outer edge of the diagnostic stroke coincides with the LINE rectangle.
+    return `<rect x="${bounds.x + 5}" y="${bounds.y + 5}" width="${bounds.width - 10}" height="${bounds.height - 10}" fill="none" stroke="${stroke}" stroke-width="10"/>`;
+  }).join("");
+  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${outline}</svg>`);
+  return sharp(input).composite([{ input: svg }]).png().toBuffer();
+}
+
+async function writeContactSheet(
+  manifest: readonly LineRichMenuAssetManifestEntry[],
+  inputDirectory: string,
+  outputDirectory: string,
+  width: number,
+  options: { beforeDirectory?: string; markTapAreas?: boolean } = {},
+): Promise<void> {
+  const { beforeDirectory, markTapAreas = false } = options;
+  const columns = beforeDirectory ? 4 : 3;
+  const variantsPerRow = beforeDirectory ? 2 : columns;
+  const imageHeight = Math.round(width * LINE_RICH_MENU_CANVAS.height / LINE_RICH_MENU_CANVAS.width);
   const tileHeight = CONTACT_LABEL_HEIGHT + imageHeight;
-  const rows = Math.ceil(manifest.length / CONTACT_COLUMNS);
+  const rows = Math.ceil(manifest.length / variantsPerRow);
   const composites: ImageOverlay[] = [];
 
   for (const [index, menu] of manifest.entries()) {
-    const x = CONTACT_GUTTER + (index % CONTACT_COLUMNS) * (width + CONTACT_GUTTER);
-    const y = CONTACT_GUTTER + Math.floor(index / CONTACT_COLUMNS) * (tileHeight + CONTACT_GUTTER);
-    const input = await readFile(resolve(inputDirectory, menu.assetFile));
-    const preview = await sharp(input)
-      .resize({ width, kernel: "lanczos3" })
-      .png()
-      .toBuffer();
-    const previewMetadata = await sharp(preview).metadata();
-    if (previewMetadata.width !== width || previewMetadata.height !== imageHeight) {
-      throw new Error(`${menu.assetFile} did not resize to the expected ${width}px mobile preview.`);
+    const column = (index % variantsPerRow) * (beforeDirectory ? 2 : 1);
+    const y = CONTACT_GUTTER + Math.floor(index / variantsPerRow) * (tileHeight + CONTACT_GUTTER);
+    const panels = beforeDirectory
+      ? [{ directory: beforeDirectory, label: menu.key }, { directory: inputDirectory, label: "CONCEPT D" }]
+      : [{ directory: inputDirectory, label: menu.key }];
+    for (const [panelIndex, panel] of panels.entries()) {
+      const x = CONTACT_GUTTER + (column + panelIndex) * (width + CONTACT_GUTTER);
+      const input = await readFile(resolve(panel.directory, menu.assetFile));
+      const annotated = markTapAreas ? await addTapAreaOverlay(input, menu) : input;
+      const { data, info } = await sharp(annotated)
+        .resize({ width, kernel: "lanczos3" })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      if (info.width !== width || info.height !== imageHeight) {
+        throw new Error(`${menu.assetFile} did not resize to the expected ${width}px mobile preview.`);
+      }
+      composites.push({ input: svgLabel(panel.label, width, CONTACT_LABEL_HEIGHT), left: x, top: y });
+      composites.push({ input: data, left: x, top: y + CONTACT_LABEL_HEIGHT });
     }
-    composites.push({ input: svgLabel(menu.key, width, CONTACT_LABEL_HEIGHT), left: x, top: y });
-    composites.push({ input: preview, left: x, top: y + CONTACT_LABEL_HEIGHT });
   }
 
-  const sheetWidth = CONTACT_COLUMNS * width + (CONTACT_COLUMNS + 1) * CONTACT_GUTTER;
+  const sheetWidth = columns * width + (columns + 1) * CONTACT_GUTTER;
   const sheetHeight = rows * tileHeight + (rows + 1) * CONTACT_GUTTER;
+  const suffix = beforeDirectory ? "before-after" : markTapAreas ? "tap-areas" : "contact";
   await sharp({
     create: {
       width: sheetWidth,
@@ -71,25 +107,17 @@ async function writeContactSheet(inputDirectory: string, outputDirectory: string
   })
     .composite(composites)
     .png({ compressionLevel: 9, adaptiveFiltering: true })
-    .toFile(resolve(outputDirectory, `rich-menu-contact-${width}.png`));
+    .toFile(resolve(outputDirectory, `rich-menu-${suffix}-${width}.png`));
 }
 
-async function writeThaiGlyphProof(outputDirectory: string): Promise<void> {
-  const samples = [
-    "เชื่อมบัญชี DEMI",
-    "ตรวจสอบนัดหมาย",
-    "นัดหมายทั้งหมด",
-    "บันทึกสุขภาพ",
-    "ยาของฉัน",
-    "บริการ",
-    "ผู้ป่วยที่ดูแล",
-    "จัดบริการ",
-    "เพิ่มผู้ป่วย",
-    "เพิ่มเติม",
-    "งานทั้งหมด",
-    "จัดการบัญชี",
-    "เลือกเมนูที่ต้องการใช้",
-  ];
+async function writeThaiGlyphProof(
+  manifest: readonly LineRichMenuAssetManifestEntry[],
+  outputDirectory: string,
+): Promise<void> {
+  const samples = [...new Set(manifest.flatMap((menu) => [
+    ...menu.actions.map(({ label }) => label),
+    ...(menu.status ? [menu.status.label] : []),
+  ]))];
   const proofWidth = 1800;
   const headerHeight = 80;
   const rowHeight = 440;
@@ -98,9 +126,7 @@ async function writeThaiGlyphProof(outputDirectory: string): Promise<void> {
   const composites: ImageOverlay[] = [];
 
   for (const [index, label] of samples.entries()) {
-    const lines = label === "เลือกเมนูที่ต้องการใช้"
-      ? [label]
-      : getLineRichMenuActionLines(label);
+    const lines = getLineRichMenuActionLines(label);
     const image = await renderThaiTextBuffer(lines.join("\n"), {
       fontSize: 140,
       weight: "Bold",
@@ -147,9 +173,24 @@ async function main(): Promise<void> {
   }
 
   await mkdir(outputDirectory, { recursive: true });
-  for (const width of CONTACT_WIDTHS) await writeContactSheet(inputDirectory, outputDirectory, width);
-  await writeThaiGlyphProof(outputDirectory);
-  process.stdout.write(`Generated 18-menu contact sheets at 360px, 390px, and 430px plus Thai glyph samples in ${outputDirectory}.\n`);
+  for (const width of CONTACT_WIDTHS) await writeContactSheet(manifest, inputDirectory, outputDirectory, width);
+  await writeContactSheet(manifest, inputDirectory, outputDirectory, 390, { markTapAreas: true });
+  for (const key of ["LINKED_INELIGIBLE", "PATIENT_PATIENT_OSM_HOSPITAL"]) {
+    const menu = manifest.find((entry) => entry.key === key);
+    if (!menu) throw new Error(`Expected a Rich Menu variant for overlay: ${key}`);
+    const input = await readFile(resolve(inputDirectory, menu.assetFile));
+    await sharp(await addTapAreaOverlay(input, menu))
+      .png({ compressionLevel: 9, adaptiveFiltering: true })
+      .toFile(resolve(outputDirectory, `tap-areas-${menu.assetFile}`));
+  }
+  if (options.beforeDirectory) {
+    const beforeDirectory = resolve(REPOSITORY_ROOT, options.beforeDirectory);
+    for (const width of [320, 430]) {
+      await writeContactSheet(manifest, inputDirectory, outputDirectory, width, { beforeDirectory });
+    }
+  }
+  await writeThaiGlyphProof(manifest, outputDirectory);
+  process.stdout.write(`Generated 18-menu contact sheets at ${CONTACT_WIDTHS.join(", ")}px, tap overlays and Thai glyph samples in ${outputDirectory}.\n`);
 }
 
 void main().catch((error: unknown) => {

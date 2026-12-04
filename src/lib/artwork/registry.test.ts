@@ -1,17 +1,18 @@
 import { readdir, readFile } from "node:fs/promises";
 
 import "../../../tests/support/sharp-test-settings";
+import { SaxesParser } from "saxes";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { ARTWORK_DIRECTORY, ARTWORK_KEYS, ARTWORK_SIZE, getArtwork, type ArtworkKey } from "./registry";
 
 const artworkDirectory = new URL(`../../../public${ARTWORK_DIRECTORY}/`, import.meta.url);
-const allowedElements = new Set(["svg", "defs", "linearGradient", "stop", "rect", "path", "circle", "g"]);
+const allowedElements = new Set(["svg", "defs", "linearGradient", "stop", "clipPath", "rect", "path", "circle", "g"]);
 const allowedAttributes = new Set([
   "xmlns", "viewBox", "width", "height", "id", "x1", "y1", "x2", "y2", "offset", "stop-color",
   "x", "y", "rx", "cx", "cy", "r", "d", "fill", "stroke", "stroke-width", "stroke-linecap",
-  "stroke-linejoin", "transform",
+  "stroke-linejoin", "transform", "clip-path",
 ]);
 
 describe("canonical DEMI artwork", () => {
@@ -39,14 +40,24 @@ describe("canonical DEMI artwork", () => {
     const file = path.slice(ARTWORK_DIRECTORY.length + 1);
     const stem = file.slice(0, -4);
     const source = await readFile(new URL(file, artworkDirectory), "utf8");
-    expect(source).toContain('viewBox="0 0 128 128"');
     const ids: string[] = [];
     const references: string[] = [];
-
-    const remaining = source.replace(/<(\/?)(\w+)([^<>]*?)\/?>/gu, (_, closing: string, name: string, attributes: string) => {
+    const parser = new SaxesParser({ xmlns: false, fileName: file });
+    parser.on("doctype", () => { throw new Error(`Unexpected XML document type in ${file}`); });
+    parser.on("processinginstruction", () => { throw new Error(`Unexpected XML instruction in ${file}`); });
+    parser.on("cdata", () => { throw new Error(`Unexpected CDATA in ${file}`); });
+    parser.on("text", (value) => expect(value.trim()).toBe(""));
+    let firstTag = true;
+    parser.on("opentag", ({ name, attributes }) => {
+      if (firstTag) {
+        expect(name).toBe("svg");
+        expect(attributes).toMatchObject({
+          xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 128 128", width: "128", height: "128",
+        });
+        firstTag = false;
+      }
       expect(allowedElements.has(name), name).toBe(true);
-      const unused = attributes.replace(/\s+([\w-]+)="([^"]*)"/gu, (_, attribute: string, value: string) => {
-        expect(closing).toBe("");
+      for (const [attribute, value] of Object.entries(attributes)) {
         expect(allowedAttributes.has(attribute), attribute).toBe(true);
         if (attribute === "xmlns") {
           expect(value).toBe("http://www.w3.org/2000/svg");
@@ -57,17 +68,15 @@ describe("canonical DEMI artwork", () => {
           expect(value.startsWith(`${stem}-`)).toBe(true);
           ids.push(value);
         }
-        if (value.includes("url")) {
+        if (attribute === "fill" || attribute === "stroke" || attribute === "clip-path") {
+          if (/^(?:#[a-f0-9]{6}|none)$/iu.test(value)) continue;
           const match = /^url\(#([a-z-]+)\)$/u.exec(value);
           if (!match?.[1]) throw new Error(`Expected local SVG reference in ${file}`);
           references.push(match[1]);
         }
-        return "";
-      });
-      expect(unused.trim()).toBe("");
-      return "";
+      }
     });
-    expect(remaining.trim()).toBe("");
+    parser.write(source).close();
     expect(new Set(ids).size).toBe(ids.length);
     expect(references.every((id) => ids.includes(id))).toBe(true);
 

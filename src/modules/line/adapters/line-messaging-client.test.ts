@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LINE_WEB_NAVIGATION_PATHS } from "../domain/line-navigation-intents";
 import { LINE_RICH_MENU_BY_KEY, LINE_RICH_MENU_CATALOG, LINE_WORKSPACE_SWITCH_MARKER } from "../rich-menu/catalog";
+import { getLineMenuLayout } from "../rich-menu/layout";
 import { createLineRichMenuPayload, LineMessagingClient } from "./line-messaging-client";
 
 describe("DEMI LINE Messaging API boundary", () => {
@@ -15,6 +17,18 @@ describe("DEMI LINE Messaging API boundary", () => {
     vi.stubEnv("IDENTITY_HASH_SECRET", "line-test-identity-hash-secret-at-least-32");
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("matches the complete pre-artwork catalog, layout and provider payload", () => {
+    vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID", "1234567890-WorkSpace");
+    const contract = LINE_RICH_MENU_CATALOG.map((menu) => ({
+      menu,
+      layout: getLineMenuLayout(menu),
+      payload: createLineRichMenuPayload(menu),
+    }));
+    // Captured from a59ec1dd before renderer integration with the same synthetic LIFF configuration.
+    expect(createHash("sha256").update(JSON.stringify(contract)).digest("hex"))
+      .toBe("74cf6929083d6febf38f357de53f2a4e78143b586bca43c8ef66a878d7b7144f");
+  });
 
   it("routes every operational Rich Menu URI through the Workspace LIFF and keeps LINE-native and Account actions", () => {
     vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID", "1234567890-WorkSpace");

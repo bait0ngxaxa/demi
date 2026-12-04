@@ -27,3 +27,9 @@ The palette belongs to the artwork. LINE button fields use lighter flat tints, a
 Store lowercase kebab-case SVGs in `public/assets/artwork/`. Give each SVG a stable semantic key in [the registry](../../src/lib/artwork/registry.ts). The registry returns local public paths and intrinsic size as plain data, so web and LIFF can later use the same files via image URLs. Those integrations are deferred. Keep semantic keys independent of displayed copy and permissions.
 
 Use local geometry and filename-prefixed IDs for definitions such as gradients. Consume the assets as separate SVG image documents so repeated uses are isolated. If a future consumer inlines the same file more than once, it must scope IDs per instance. Reject scripts, event attributes, external references, foreign objects, embedded rasters, and text. Keep accessible labels in the consuming surface. To extend the collection, add the SVG and registry entry together, run `npm run test -- src/lib/artwork/registry.test.ts`, and inspect a small raster alongside the existing contact sheet.
+
+## LINE integration
+
+[The illustration loader](../../scripts/line-rich-menu-illustrations.ts) selects artwork by action semantics. Appointment messages use the confirmation calendar. URI actions use intent, with the Hospital or OSM menu context disambiguating `OPEN_WORK_WORKSPACE`. Native switches use the target role's workspace artwork. The manifest uses the catalog and shared layout for action ordering and bounds. The loader rasterizes the local SVG at the requested placement size. The renderer composites flat role surfaces, artwork and measured Pango/HarfBuzz text with the pinned Noto Sans Thai font. The separate footer keeps its original gear, and the informational account status is set in plain text on the canvas.
+
+See the [preview, fixture and rollout instructions](../verification/rich-menu-visual-identity/README.md).
