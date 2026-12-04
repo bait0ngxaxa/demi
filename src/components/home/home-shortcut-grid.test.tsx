@@ -157,6 +157,17 @@ describe("HomeShortcutGrid", () => {
       expect(links[1].content).toContain('class="hidden truncate');
       expect(links[1].content).toContain("lg:block");
     });
+
+    it("sizes artwork responsively and preserves the fallback glyph surface", () => {
+      const [directory, appointments, ...fallback] = getRenderedLinks(renderShortcutGrid());
+      for (const link of [directory, appointments]) {
+        expect(link.content).toContain('class="size-14 max-w-none lg:size-10"');
+      }
+      for (const link of [...fallback, ...getRenderedLinks(renderShortcutGrid(false))]) {
+        expect(link.content).toContain("group-active:bg-brand-pale");
+        expect(link.content).toContain("lg:bg-surface-muted");
+      }
+    });
   });
 
   it("renders decorative local SVGs for mapped destinations and preserves the existing glyph otherwise", () => {
@@ -164,12 +175,9 @@ describe("HomeShortcutGrid", () => {
     for (const [link, file] of [[directory, "hospital-patient-directory"], [appointments, "appointment-history"]] as const) {
       expect(link.content).toContain('<img alt="" aria-hidden="true"');
       expect(link.content).toContain(`src="/assets/artwork/${file}.svg" width="56" height="56"`);
-      expect(link.content).toContain('class="size-14 max-w-none lg:size-10"');
     }
     for (const link of [...fallback, ...getRenderedLinks(renderShortcutGrid(false))]) {
       expect(link.content).toContain('<svg aria-hidden="true"');
-      expect(link.content).toContain("group-active:bg-brand-pale");
-      expect(link.content).toContain("lg:bg-surface-muted");
       expect(link.content).not.toContain("<img");
     }
   });

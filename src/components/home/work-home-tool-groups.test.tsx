@@ -19,10 +19,16 @@ const groups = [{
 }];
 
 describe("Work Home tool groups", () => {
+  describe("layout contract — Work Home tool group columns", () => {
+    it("keeps the existing home-main container query", () => {
+      const markup = renderToStaticMarkup(<WorkHomeToolGroups groups={groups} showArtwork />);
+      expect(markup).toContain("@2xl/home-main:grid-cols-2");
+    });
+  });
+
   it("adds decorative art inside the existing row and leaves the labels, grouping and link options intact", () => {
     const markup = renderToStaticMarkup(<WorkHomeToolGroups groups={groups} showArtwork />);
     expect(markup).toMatch(/<h3[^>]*>รายงานและข้อมูล<\/h3><ul/u);
-    expect(markup).toContain("@2xl/home-main:grid-cols-2");
     const links = markup.match(/<a\b[^>]*>.*?<\/a>/gu);
     expect(links).toHaveLength(2);
     expect(links?.[0]).toContain('href="/app/hospitals/reporting?scope=network&amp;hospitalId=h"');
