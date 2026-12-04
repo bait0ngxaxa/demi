@@ -27,6 +27,25 @@ export function ChevronGlyph({
   );
 }
 
+/** Decorative attention mark; the adjacent status text carries the meaning. */
+export function AttentionGlyph({ className = "size-5" }: { className?: string }): React.JSX.Element {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.7"
+      viewBox="0 0 24 24"
+    >
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5v5.25M12 16.25v.25" />
+    </svg>
+  );
+}
+
 export function CloseGlyph({ className = "size-5" }: { className?: string }): React.JSX.Element {
   return (
     <svg
