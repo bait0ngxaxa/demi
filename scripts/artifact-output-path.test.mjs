@@ -1,0 +1,134 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { assertSeparateDirectories, OUTPUT_MANIFEST, prepareOutputDirectory, resolveArtifactDirectory, writeOutputManifest } from "./artifact-output-path.mjs";
+
+let sandbox;
+let root;
+let outside;
+const link = (target, path) => symlinkSync(target, path, process.platform === "win32" ? "junction" : "dir");
+
+beforeEach(() => {
+  sandbox = mkdtempSync(resolve(tmpdir(), "demi-artifact-path-"));
+  root = resolve(sandbox, "repo");
+  outside = resolve(sandbox, "outside");
+  mkdirSync(resolve(root, "src"), { recursive: true });
+  mkdirSync(outside);
+  writeFileSync(resolve(root, "src/keep.ts"), "source");
+  writeFileSync(resolve(outside, "keep.txt"), "outside");
+});
+afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+describe("resolveArtifactDirectory", () => {
+  it("accepts a new or existing directory strictly inside .artifacts/", () => {
+    expect(resolveArtifactDirectory(root, ".artifacts/entry-visual")).toBe(resolve(root, ".artifacts/entry-visual"));
+    expect(resolveArtifactDirectory(root, resolve(root, ".artifacts/a/b"))).toBe(resolve(root, ".artifacts/a/b"));
+  });
+
+  it.each([
+    ["the repository root", "."],
+    ["the artifact root", ".artifacts"],
+    ["the artifact root with a trailing separator", ".artifacts/"],
+    ["source code", "src"],
+    ["a traversal out of .artifacts", ".artifacts/../src"],
+    ["a parent directory", ".."],
+    ["a sibling prefix", ".artifacts-other/x"],
+    ["an empty value", ""],
+  ])("rejects %s", (_label, value) => {
+    expect(() => resolveArtifactDirectory(root, value)).toThrow();
+  });
+
+  it("rejects an absolute path outside the repository and a missing value", () => {
+    expect(() => resolveArtifactDirectory(root, outside)).toThrow("inside .artifacts/");
+    expect(() => resolveArtifactDirectory(root, null, "--compare")).toThrow("--compare must name a directory");
+  });
+
+  it("rejects a link inside .artifacts/ that escapes, as the directory or as a parent", () => {
+    mkdirSync(resolve(root, ".artifacts"));
+    link(outside, resolve(root, ".artifacts/escape"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/escape")).toThrow("escapes .artifacts/");
+    expect(() => resolveArtifactDirectory(root, ".artifacts/escape/new")).toThrow("escapes .artifacts/");
+  });
+
+  it("rejects a link even when it points inside .artifacts/", () => {
+    mkdirSync(resolve(root, ".artifacts/real"), { recursive: true });
+    link(resolve(root, ".artifacts/real"), resolve(root, ".artifacts/alias"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/alias")).toThrow("must not be a symlink");
+  });
+
+  it("rejects an .artifacts/ root that is itself a link", () => {
+    link(outside, resolve(root, ".artifacts"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/x")).toThrow(".artifacts/ must not be a symlink");
+  });
+});
+
+describe("assertSeparateDirectories", () => {
+  it("rejects the same, a nested or an enclosing comparison directory", () => {
+    const output = resolve(root, ".artifacts/after");
+    expect(() => assertSeparateDirectories(output, output)).toThrow("must not overlap");
+    expect(() => assertSeparateDirectories(output, resolve(output, "compare"))).toThrow("must not overlap");
+    expect(() => assertSeparateDirectories(resolve(output, "nested"), output)).toThrow("must not overlap");
+    expect(() => assertSeparateDirectories(output, resolve(root, ".artifacts/before"))).not.toThrow();
+  });
+});
+
+describe("prepareOutputDirectory", () => {
+  it("creates a missing directory and accepts an empty one", () => {
+    const output = resolve(root, ".artifacts/new");
+    prepareOutputDirectory(output);
+    expect(existsSync(output)).toBe(true);
+    prepareOutputDirectory(output);
+  });
+
+  it("refuses a non-empty directory without a manifest and deletes nothing", () => {
+    const output = resolve(root, ".artifacts/foreign");
+    mkdirSync(output, { recursive: true });
+    writeFileSync(resolve(output, "notes.md"), "keep");
+    expect(() => prepareOutputDirectory(output)).toThrow(`no ${OUTPUT_MANIFEST}`);
+    expect(readFileSync(resolve(output, "notes.md"), "utf8")).toBe("keep");
+  });
+
+  it("removes exactly the files of the previous run and keeps unlisted content", () => {
+    const output = resolve(root, ".artifacts/run");
+    mkdirSync(resolve(output, "compare"), { recursive: true });
+    for (const name of ["a.png", "summary.json", "compare/a.png"]) writeFileSync(resolve(output, name), "x");
+    writeOutputManifest(output, ["a.png", "summary.json", "compare/a.png"]);
+    prepareOutputDirectory(output);
+    expect(existsSync(resolve(output, "compare"))).toBe(false);
+    expect(existsSync(resolve(output, OUTPUT_MANIFEST))).toBe(false);
+
+    writeFileSync(resolve(output, "a.png"), "x");
+    writeFileSync(resolve(output, "mine.txt"), "keep");
+    writeOutputManifest(output, ["a.png"]);
+    expect(() => prepareOutputDirectory(output)).toThrow("unlisted content remains (mine.txt)");
+    expect(readFileSync(resolve(output, "mine.txt"), "utf8")).toBe("keep");
+  });
+
+  it("refuses manifest entries that escape the directory or resolve through a link", () => {
+    const output = resolve(root, ".artifacts/tampered");
+    mkdirSync(output, { recursive: true });
+    writeFileSync(resolve(output, OUTPUT_MANIFEST), JSON.stringify(["../../src/keep.ts"]));
+    expect(() => prepareOutputDirectory(output)).toThrow("escapes");
+    expect(existsSync(resolve(root, "src/keep.ts"))).toBe(true);
+
+    writeFileSync(resolve(output, OUTPUT_MANIFEST), JSON.stringify(["compare/keep.txt"]));
+    link(outside, resolve(output, "compare"));
+    expect(() => prepareOutputDirectory(output)).toThrow("resolves outside");
+    expect(existsSync(resolve(outside, "keep.txt"))).toBe(true);
+  });
+
+  it("refuses a malformed manifest", () => {
+    const output = resolve(root, ".artifacts/malformed");
+    mkdirSync(output, { recursive: true });
+    writeFileSync(resolve(output, OUTPUT_MANIFEST), JSON.stringify({ files: [] }));
+    expect(() => prepareOutputDirectory(output)).toThrow("Malformed");
+  });
+
+  it("never records an output file outside the directory", () => {
+    const output = resolve(root, ".artifacts/record");
+    mkdirSync(output, { recursive: true });
+    expect(() => writeOutputManifest(output, ["../escape.png"])).toThrow("escapes");
+  });
+});

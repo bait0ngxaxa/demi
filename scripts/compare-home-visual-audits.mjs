@@ -4,14 +4,17 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { expectedHomeAuditCases } from "./home-visual-audit-profile.mjs";
+
 /** One audited Home view: a role, route and viewport combination. */
 const caseKey = ({ role, viewport, route }) => `${role} ${viewport} ${route}`;
 
 /**
  * Normalizes one `mobile-layout-audit --home` summary and validates its case identities: every row is ok, carries
- * Home links, appears once, and every audited role and route was captured at every audited viewport.
+ * Home links and appears once, and the rows are exactly the expected matrix (by default the shared Home audit
+ * profile), with nothing missing and nothing extra.
  */
-export function readHomeAuditRows(rows, label) {
+export function readHomeAuditRows(rows, label, expected = expectedHomeAuditCases()) {
   assert(Array.isArray(rows) && rows.length > 0, `Empty Home audit at ${label}`);
   const normalized = rows.map(({ role, viewport, route, status, homeLinks }) => {
     assert(typeof role === "string" && typeof viewport === "string" && typeof route === "string", `${label}: incomplete case identity`);
@@ -25,11 +28,12 @@ export function readHomeAuditRows(rows, label) {
     assert(!seen.has(key), `${label}: duplicate Home audit case ${key}`);
     seen.add(key);
   }
-  const viewports = [...new Set(normalized.map(({ viewport }) => viewport))];
-  const views = new Map(normalized.map(({ role, route }) => [JSON.stringify([role, route]), { role, route }]));
-  const missing = [...views.values()].flatMap(({ role, route }) => viewports.map((viewport) => caseKey({ role, viewport, route })))
-    .filter((key) => !seen.has(key));
-  assert.deepEqual(missing, [], `${label}: missing Home audit cases`);
+  const expectedKeys = new Set(expected.map(caseKey));
+  assert.equal(expectedKeys.size, expected.length, "The expected Home audit matrix has duplicate cases");
+  assert.deepEqual({
+    missing: [...expectedKeys].filter((key) => !seen.has(key)),
+    unexpected: [...seen].filter((key) => !expectedKeys.has(key)),
+  }, { missing: [], unexpected: [] }, `${label}: Home audit cases differ from the expected matrix`);
   return normalized;
 }
 
@@ -52,10 +56,10 @@ function assertSameCases(before, after) {
  * `same`: both audits must present identical artwork and touch targets, for example an ordinary browser and
  * Workspace LIFF capture of the same build.
  */
-export function compareHomeAudits(beforeRows, afterRows, { presentation = "original" } = {}) {
+export function compareHomeAudits(beforeRows, afterRows, { presentation = "original", expected = expectedHomeAuditCases() } = {}) {
   assert(["original", "same"].includes(presentation), `Unknown presentation mode ${presentation}`);
-  const before = readHomeAuditRows(beforeRows, "before");
-  const after = readHomeAuditRows(afterRows, "after");
+  const before = readHomeAuditRows(beforeRows, "before", expected);
+  const after = readHomeAuditRows(afterRows, "after", expected);
   assertSameCases(before, after);
   const beforeByKey = new Map(before.map((row) => [caseKey(row), row]));
   const ordered = after.map((row) => beforeByKey.get(caseKey(row)));

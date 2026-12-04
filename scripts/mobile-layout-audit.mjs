@@ -16,6 +16,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
+import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
@@ -37,15 +38,10 @@ const VIEWPORTS = [
   { name: "390x844", width: 390, height: 844, phone: true },
   { name: "1280x800", width: 1280, height: 800, phone: false },
 ];
-/** Route paths by role, in run order (scripts/mobile-layout-routes.mjs). */
-const ROUTES = homeOnly ? {
-  PATIENT: ["/app/personal"], OSM: ["/app"], MEMBER: ["/app"], OWNER: ["/app"], NETWORK_OWNER: ["/app"], ADMIN: ["/app"],
-  PATIENT_ADMIN: ["/app", "/app/personal"], PATIENT_MEMBER: ["/app", "/app/personal"],
-  PATIENT_OSM: ["/app", "/app/personal"], RESTRICTED_MEMBER: ["/app"],
-} : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
-const homeViewports = [320, 360, 390, 430, 1024, 1440, 1920].map((width) => ({
-  name: String(width), width, height: width < 1024 ? 844 : 1000, phone: width < 1024,
-}));
+/** Route paths by role, in run order (scripts/mobile-layout-routes.mjs; --home: scripts/home-visual-audit-profile.mjs). */
+const ROUTES = homeOnly ? HOME_AUDIT_ROUTES
+  : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
+const homeViewports = HOME_AUDIT_VIEWPORTS;
 
 function listen(server) {
   return new Promise((done, reject) => {

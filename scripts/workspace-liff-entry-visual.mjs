@@ -8,6 +8,8 @@
 //
 // --baseline renders app/workspace-liff-entry.tsx from <git-ref> in the copy, for before captures.
 // --compare composes before | after sheets from an earlier run into <output>/compare.
+// Both directories must be inside .artifacts/ and must not overlap. A rerun removes only the files listed in the
+// output's manifest from the previous run; unlisted content stops the run.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -18,6 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirectory, writeOutputManifest } from "./artifact-output-path.mjs";
 import { assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -26,9 +29,12 @@ const argument = (name) => {
   const index = process.argv.indexOf(name);
   return index === -1 ? null : process.argv[index + 1] ?? null;
 };
-const output = resolve(root, argument("--output") ?? ".artifacts/workspace-liff-entry-visual");
+const output = resolveArtifactDirectory(root, argument("--output") ?? ".artifacts/workspace-liff-entry-visual");
 const baseline = argument("--baseline");
-const compareWith = argument("--compare");
+const compareWith = process.argv.includes("--compare") ? resolveArtifactDirectory(root, argument("--compare"), "--compare") : null;
+if (compareWith) assertSeparateDirectories(output, compareWith);
+/** Files this run wrote, relative to `output`; recorded as the manifest even when the run fails. */
+const written = [];
 
 export const ENTRY_STATES = [
   "CONTINUING", "INITIALIZING", "REDIRECTING",
@@ -100,6 +106,7 @@ async function composeComparisons(beforeDir, afterDir) {
     await sharp({ create: { width, height, channels: 3, background: "#ffffff" } })
       .composite([{ input: before, left: 0, top: 0 }, { input: after, left: left.width + gap, top: 0 }])
       .png().toFile(resolve(target, name));
+    written.push(`compare/${name}`);
   }
 }
 
@@ -120,18 +127,23 @@ async function composeStateSheets(directory, results) {
     })));
     await sharp({ create: { width: sheetWidth, height: rows * cropHeight + (rows - 1) * gap, channels: 3, background: "#ffffff" } })
       .composite(composites).png().toFile(resolve(directory, `states-${width}.png`));
+    written.push(`states-${width}.png`);
   }
 }
 
 let temporary;
 let server;
 let browser;
+let prepared = false;
 const provider = createServer((request, response) => {
   // No session exists: every Supabase Auth call answers as signed out.
   response.writeHead(401, { "content-type": "application/json", "cache-control": "no-store", "x-supabase-api-version": "2024-01-01" });
   response.end(JSON.stringify({ code: "session_not_found", message: "Synthetic signed-out provider" }));
 });
 try {
+  // Before any server or browser work, so an unusable output directory fails fast.
+  prepareOutputDirectory(output);
+  prepared = true;
   const environment = { ...readCommittedIntegrationEnvironment(), NODE_ENV: "test" };
   assertDisposableIntegrationEnvironment(environment);
   const { chromium } = process.env.DEMI_PLAYWRIGHT_MODULE
@@ -203,8 +215,6 @@ export default async function Fixture({ searchParams }: { searchParams: Promise<
     await new Promise((done) => setTimeout(done, 200));
   }
   browser = await chromium.launch({ headless: true, ...(process.env.DEMI_CHROMIUM_EXECUTABLE ? { executablePath: process.env.DEMI_CHROMIUM_EXECUTABLE } : {}) });
-  rmSync(output, { recursive: true, force: true });
-  mkdirSync(output, { recursive: true });
 
   const results = [];
   const capture = async ({ state, width, height, slow }) => {
@@ -222,6 +232,7 @@ export default async function Fixture({ searchParams }: { searchParams: Promise<
     const facts = await page.evaluate(inspectEntry);
     const file = `${state.toLowerCase().replaceAll("_", "-")}${slow ? "-slow-hint" : ""}-${width}.png`;
     await page.screenshot({ path: resolve(output, file), fullPage: true });
+    written.push(file);
     const external = requests.filter((url) => new URL(url).origin !== base);
     await context.close();
     assert.equal(facts.controls, 0, `${state}: unexpected interactive element`);
@@ -239,10 +250,12 @@ export default async function Fixture({ searchParams }: { searchParams: Promise<
   }
   for (const { state, width } of SLOW_HINT_CAPTURES) await capture({ state, width, height: 740, slow: true });
   writeFileSync(resolve(output, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
+  written.push("summary.json");
   await composeStateSheets(output, results);
-  if (compareWith) await composeComparisons(resolve(root, compareWith), output);
+  if (compareWith) await composeComparisons(compareWith, output);
   console.log(JSON.stringify({ ok: true, output: relative(root, output), captures: results.length, baseline: baseline ?? null }));
 } finally {
+  if (prepared) writeOutputManifest(output, written);
   await browser?.close();
   if (server && server.exitCode === null) {
     if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true });
