@@ -1,0 +1,237 @@
+{
+ "baseline": "98c194f0fa637abefb6300d548ab4f8ee184b3dd",
+ "compared": "HEAD + working tree index",
+ "groups": {
+  "canonicalSvg": {
+   "baselineCount": 22,
+   "currentCount": 23,
+   "allUnchanged": true,
+   "files": [
+    {
+     "file": "public/assets/artwork/account-link.svg",
+     "sha256": "1356f1b840335391a734a8458045486b246ef00b38d1ae0f573a096cf7cd570c",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/appointment-check.svg",
+     "sha256": "69ef320db187e6280d8f50b9f6576685df72aa87b188e00fa6a7760be6a673da",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/appointment-create.svg",
+     "sha256": "1e065f1ed03060d316cb45b40a994d8f748b369695699ab589b64e71305c2425",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/appointment-history.svg",
+     "sha256": "1dc62c2228488f4aa437a13fab0492e84df4cbdb745996243051982fbc9c4de9",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/family-care.svg",
+     "sha256": "9b641667a43d6100ced6b9b88c4cefc70c1d8d9836d8d95756eb42fb515cd362",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-contact.svg",
+     "sha256": "1700d3784a0c2066edab1b64299aa507271e4de133816ef6b86b2a4fa7bb3208",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-network-management.svg",
+     "sha256": "10a5dd86915c8f458a76c46410eb541df7c1e3f8fd26da676e28ba95b487a43b",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-network-reporting.svg",
+     "sha256": "af2b76dbbd51fced351dcd04a827e8f0448c840230edadb3349d7d32b9908f37",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-patient-directory.svg",
+     "sha256": "7ee5d4dd6781196c862f6a9923b544efce536b5d9d7da44c91934b1e658853c3",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-patient-import.svg",
+     "sha256": "f2094d6395a9f11db9f1c357e6ab408eaa922caf0a3a21719377753331d5bfde",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-publishing.svg",
+     "sha256": "0180aa6b77e3e77b140c726b53a55d375fea08d69050b8ba2430d512ab6dddd6",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-reading.svg",
+     "sha256": "da3d8ab7dda0260437c9df2580f9ea774f2406e130adcfcc457c0efd86f19c0b",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-reporting.svg",
+     "sha256": "573de0d847b48f1bea54a38821874cda2b788163bce4de5dd37f29ca25d5bf01",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-user-permissions.svg",
+     "sha256": "e046d10099a73886a1ae76fcb84496fbb3081eb3a379fa235037a8cfd2e74920",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/hospital-workspace.svg",
+     "sha256": "83fb4b8c9a1d5b7505c81b42ebc40ab043cec49bb62c901c920d3bb3e76378b5",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/medication.svg",
+     "sha256": "65a49257209a33c982f69bc4103bcc5f0b29c3933bb58087e4e61ee36e72fdcb",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/osm-patients.svg",
+     "sha256": "527a8a476b4880c7d09e24e5b01b751a475705e6d143f996b4c59d12f74ab592",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/osm-service.svg",
+     "sha256": "6091bb41f6a7429339814d1e387fef44ff8b98de848e8815d3c6fc386eccf389",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/osm-workspace.svg",
+     "sha256": "5db215191ce0b7f950929bc887465e6f3272e0961793392438d8dfb40e4ae755",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/patient-care.svg",
+     "sha256": "804c7eebafa8bc638ba2d95b9234b41d3557a2deb97a39bd5e1b89d6644d9712",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/patient-workspace.svg",
+     "sha256": "b3e6795b19734cb5d0b7cf14a7a27e59425ccf46ff712c0983edc9c9c91f38b1",
+     "unchanged": true
+    },
+    {
+     "file": "public/assets/artwork/wellness.svg",
+     "sha256": "c19e08ec5a7f78e2e623e24d1806aaad2506213c8255ae2307b172ff8536235c",
+     "unchanged": true
+    }
+   ]
+  },
+  "lineRichMenuPng": {
+   "baselineCount": 18,
+   "currentCount": 18,
+   "allUnchanged": true,
+   "files": [
+    {
+     "file": "public/line/rich-menus/chooser_osm_hospital.png",
+     "sha256": "61ba64c3c2dc7f8e018ce844671f85a0b8fee28725e1db88c93c8b72f1f2c1db",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/chooser_patient_hospital.png",
+     "sha256": "2388b06b69b28a82b07e608977360c0d58f3cc4fb25744c29c59988d577d3ab7",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/chooser_patient_osm.png",
+     "sha256": "d254377b3944f523347ba4c2eb837594ffdfc3025fe93d2a7c20774cead9b30f",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/chooser_patient_osm_hospital.png",
+     "sha256": "347d97da4d8be2a6131d60ff25e44ad8e5ab0d0cf0009a1e622df62b4aa8aef2",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/hospital_direct.png",
+     "sha256": "64b18d077ec803af6bdeb300e342288e59dcac285a90f8a0c5f770b00075fbbf",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/hospital_osm_hospital.png",
+     "sha256": "29da0301f60a69bffb4c6046eea713ec7e6c21f1a1d0c3edfe23061cf9ccd25c",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/hospital_patient_hospital.png",
+     "sha256": "3a62e99afe5e3bde3cd4f3a4f4169bd8d9bd8299524cf7bcd2556917aaa128ad",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/hospital_patient_osm_hospital.png",
+     "sha256": "0c9f8f8eadf2c0df176136373be004f0afa72e4297ea33eb394f13480bc1fe44",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/linked_ineligible.png",
+     "sha256": "f98d68aa02f9730706d41d338d9575c2b8d34692e48f7505433921d312558301",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/osm_direct.png",
+     "sha256": "d1cc7256c6bde0fd451e46085f19e47c59ee6a3e3104a03a88f6c20872bf0cd1",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/osm_osm_hospital.png",
+     "sha256": "05e841499d4754f0c1c877c2e3b177576e0d90d696dcccbd2f64b219ccb2176f",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/osm_patient_osm.png",
+     "sha256": "ad1dbd9dc73a7efd53d40aefb480610d5e8f4efd6c12df5368fd00266de6ce96",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/osm_patient_osm_hospital.png",
+     "sha256": "3f9cdde0ed63b9dade38639ab0474dddb148a2abc7ada3b6bb36d034c2b687d1",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/patient_direct.png",
+     "sha256": "610fbbe1710b568cc451975b9a9ddd80487f3156dacda991bf6bf6a91a459482",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/patient_patient_hospital.png",
+     "sha256": "46feff03d34794ab19718e1ccdb1aa15c739d125e866d978003fa8bc8254ca9e",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/patient_patient_osm.png",
+     "sha256": "447f9f6c858d0360ffae1c0b0cf056adc8828eb53545f100af2c980cd13804b3",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/patient_patient_osm_hospital.png",
+     "sha256": "4166fcf51872a9dd61023ebe7e05cb710dcc0f3154a5504bb571778feb9bff06",
+     "unchanged": true
+    },
+    {
+     "file": "public/line/rich-menus/unlinked.png",
+     "sha256": "c93db57b0bb6cdbfb3f779be8730181617dc477dda777a78869701d939a377ee",
+     "unchanged": true
+    }
+   ]
+  },
+  "lineRichMenuFixtures": {
+   "baselineCount": 2,
+   "currentCount": 2,
+   "allUnchanged": true,
+   "files": [
+    {
+     "file": "src/modules/line/rich-menu/fixtures/README.md",
+     "sha256": "f7dc2109dfef7eaf7d1af6b53d7760517d18da5cf74a83c42d55da84ae5291a2",
+     "unchanged": true
+    },
+    {
+     "file": "src/modules/line/rich-menu/fixtures/assets-linux.sha256.json",
+     "sha256": "036691644cfc70f7e7f539d8289ae0844a1183aef004e564fd8f3023a6079b1f",
+     "unchanged": true
+    }
+   ]
+  }
+ }
+}
