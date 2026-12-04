@@ -43,3 +43,59 @@ node scripts/workspace-liff-entry-visual.mjs --output .artifacts/workspace-liff-
 npm run artwork:contact-sheet
 npm run test -- app/workspace-liff-entry-screen.test.tsx app/workspace-liff-entry.test.tsx src/lib/artwork
 ```
+
+## Shared Workspace reuse
+
+LINE Rich Menu or Quick Reply → `https://liff.line.me/<Workspace LIFF ID><fixed path>` → root entry (`/`, `liff.init()`) → SDK secondary redirect → Proxy rewrites the document to the public shell → shell initializes → `router.refresh()` requests the existing protected route as RSC → existing app shell, Patient Home or Work Home.
+
+| Concern | Source of truth | Phase VI.6 change |
+| --- | --- | --- |
+| Operational destinations | `LINE_WEB_NAVIGATION_PATHS` (12 fixed paths, including `/app` and `/app/personal`) | None |
+| Patient Home shortcuts | `HomeShortcutGrid` with `resolveHomeArtwork()` | None |
+| Work Home tiles and tool rows | Work Home projection, `HomeShortcutGrid` and `WorkHomeToolGroups` | None |
+| Shell, header, sidebar, bottom navigation, screen model (ADR-0036) | `src/components/app-shell/*` | None |
+| Account LIFF and transitions | `app/line/**`, `line-account-navigation.tsx` | None |
+
+No LIFF resolver, grid, dashboard, route or role projection was added. `git diff 98c194f0 -- app/app src/components/home src/components/app-shell src/modules/line app/line` is empty.
+
+## Ordinary browser and mocked Workspace LIFF
+
+`npm run test:mobile:layout -- --home --liff` opens each Home through the Workspace LIFF entry. It uses the same real Next routes, protected layout, Supabase SSR cookies, sign-in server action, disposable PostgreSQL fixture and widths as the ordinary `--home` run. The mocked SDK is aliased only in the disposable copy. Every LIFF row asserted that the SDK performed the Workspace secondary redirect, and that the destination document initialized the Workspace LIFF before Home was measured.
+
+Both runs used this branch on the same host. Both passed 91 of 91 cases, covering 10 role accounts and their Home routes at 320, 360, 390, 430, 1024, 1440 and 1920 px. Neither had page overflow, containment escapes or undersized links. The roles are Patient, OSM, Member, Owner, Parent network Owner, platform ADMIN, Patient + ADMIN, Patient + Member, Patient + OSM and restricted Member. The audit also checks four mobile grid columns, visible keyboard focus, decorative loaded SVGs, artwork inside each link and the multi-role switch to Personal.
+
+```text
+node scripts/compare-home-visual-audits.mjs --same-presentation <ordinary>/summary.json <liff>/summary.json
+{ "views": 91, "links": 437, "illustratedLinks": 387,
+  "contractSha256": "634239aa9f8e80ada0e92e9ab44fc9789080d7b503ba1610fde43bfde44a3a6c" }
+```
+
+The same projected destination shows the same artwork, label, order, group and touch target in both containers. The contract digest equals the Phase VI.5 final digest, so Home destinations, labels and grouping are unchanged since VI.5. Summaries: [ordinary](home/ordinary-summary.json), [Workspace LIFF](home/liff-summary.json).
+
+| Ordinary (left) and Workspace LIFF (right) | Files |
+| --- | --- |
+| Patient Home | [320](home/ordinary-vs-liff-patient-personal-320.png), [390](home/ordinary-vs-liff-patient-personal-390.png), [430](home/ordinary-vs-liff-patient-personal-430.png), [1440 px](home/ordinary-vs-liff-patient-personal-1440.png) |
+| OSM Work Home | [390 px](home/ordinary-vs-liff-osm-work-390.png) |
+| Hospital staff (Member) Work Home | [390 px](home/ordinary-vs-liff-member-work-390.png) |
+| Hospital Owner Work Home | [320](home/ordinary-vs-liff-owner-work-320.png), [390](home/ordinary-vs-liff-owner-work-390.png), [1440 px](home/ordinary-vs-liff-owner-work-1440.png), [Parent network Owner at 430 px](home/ordinary-vs-liff-network-owner-work-430.png) |
+| Multi-role | [Patient + OSM Work](home/ordinary-vs-liff-patient-osm-work-390.png), [Patient + OSM Personal](home/ordinary-vs-liff-patient-osm-personal-390.png), [Patient + Member with long Hospital name](home/ordinary-vs-liff-patient-member-work-390.png) |
+| Restricted workspace | [Member without tools](home/ordinary-vs-liff-restricted-member-work-390.png) |
+
+The inspected pairs differ only in fixture appointment minutes, because fixture times are relative to each run. Full-page captures render the fixed bottom navigation at its viewport position, as in VI.5. A mocked Chromium LIFF is not the native Android or iOS LINE WebView. LINE's own header and footer are not represented.
+
+### Comparator finding from VI.5
+
+The VI.5 review found that the Home comparison did not enforce complete, unique role, route and viewport coverage. `scripts/compare-home-visual-audits.mjs` now rejects duplicate cases, incomplete row identities, and any role and route missing at an audited viewport. It also rejects cases present on only one side, and matches cases by identity instead of capture order. `--same-presentation` adds the artwork and touch-target equality used above. The original VI.5 mode is unchanged. Against the VI.5 artifacts it returns the same 91, 437 and 387 counts and the same digest as the previous comparator. It now rejects VI.5's partial recheck summaries, which cover only eight cases. Focused tests: `scripts/compare-home-visual-audits.test.mjs`. Hosted CI still runs only the standard layout audit, and the targeted Home profiles remain local evidence (deferred to VI.9).
+
+```powershell
+npm run test:db:up
+try {
+  npm run prisma:migrate:test
+  npm run test:mobile:layout -- --home
+  Copy-Item -Recurse .artifacts/home-visual-identity .artifacts/home-visual-identity-vi6-ordinary
+  npm run test:mobile:layout -- --home --liff
+  node scripts/compare-home-visual-audits.mjs --same-presentation .artifacts/home-visual-identity-vi6-ordinary/summary.json .artifacts/home-visual-identity-liff/summary.json
+} finally {
+  npm run test:db:down
+}
+```

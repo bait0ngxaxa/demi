@@ -24,8 +24,13 @@ const require = createRequire(import.meta.url);
 const production = process.argv.includes("--production");
 const reportOnly = process.argv.includes("--report-only");
 const homeOnly = process.argv.includes("--home");
+// Phase VI.6: open each Home through the Workspace LIFF entry with the mocked SDK (tests/fixtures/workspace-liff-sdk.mjs,
+// aliased only in the disposable copy) instead of a direct document request. Compare with an ordinary --home run.
+const workspaceLiff = process.argv.includes("--liff");
+assert(!workspaceLiff || homeOnly, "--liff is only supported with --home");
+const WORKSPACE_LIFF_ID = "1000000001-Workspace";
 const allowlistPath = resolve(root, "scripts/mobile-layout-known-overflow.json");
-const artifacts = resolve(root, homeOnly ? ".artifacts/home-visual-identity" : ".artifacts/mobile-layout");
+const artifacts = resolve(root, homeOnly ? (workspaceLiff ? ".artifacts/home-visual-identity-liff" : ".artifacts/home-visual-identity") : ".artifacts/mobile-layout");
 
 const VIEWPORTS = [
   { name: "360x740", width: 360, height: 740, phone: true },
@@ -225,7 +230,7 @@ try {
     assert(config.includes("const nextConfig: NextConfig = {"), "next.config.ts no longer declares nextConfig as expected");
     writeFileSync(configPath, config.replace("const nextConfig: NextConfig = {",
       // The dev indicator would cover content in screenshots.
-      `const nextConfig: NextConfig = { devIndicators: false, turbopack: { root: ${JSON.stringify(commonRoot)} }, outputFileTracingRoot: ${JSON.stringify(commonRoot)},`), "utf8");
+      `const nextConfig: NextConfig = { devIndicators: false, turbopack: { root: ${JSON.stringify(commonRoot)}${workspaceLiff ? ', resolveAlias: { "@line/liff": "./tests/fixtures/workspace-liff-sdk.mjs" }' : ""} }, outputFileTracingRoot: ${JSON.stringify(commonRoot)},`), "utf8");
   }
   const portProbe = createServer();
   const port = await listen(portProbe);
@@ -236,10 +241,12 @@ try {
   const system = Object.fromEntries(Object.entries(process.env).filter(([name]) => ["PATH", "Path", "PATHEXT", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ComSpec"].includes(name)));
   const nextBin = resolve(root, "node_modules/next/dist/bin/next");
   // CORE deployment variables (src/lib/env/deployment-environment.ts) with synthetic, run-scoped values. The
-  // service-role key only reaches the local synthetic provider; no LINE variables are set.
+  // service-role key only reaches the local synthetic provider. LINE variables are set only for --liff, with synthetic
+  // LIFF IDs of the same shape as scripts/workspace-liff-browser.mjs.
   const serverEnvironment = { ...system, ...environment, ...publicSupabase, NODE_ENV: production ? "production" : "development", NEXT_TELEMETRY_DISABLED: "1",
     IDENTITY_HASH_SECRET: secret, SUPABASE_SERVICE_ROLE_KEY: "sb_secret_mobile_layout", SUPABASE_PATIENT_EVIDENCE_BUCKET: "patient-evidence",
-    DEMI_HOSPITAL_REPORTING_CURSOR_SECRET: randomBytes(32).toString("base64url"), DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org" };
+    DEMI_HOSPITAL_REPORTING_CURSOR_SECRET: randomBytes(32).toString("base64url"), DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org",
+    ...(workspaceLiff ? { DEMI_LINE_LOGIN_CHANNEL_ID: "1000000001", NEXT_PUBLIC_DEMI_LINE_LIFF_ID: "1000000001-Account", NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID: WORKSPACE_LIFF_ID } : {}) };
   if (production) {
     const build = spawnSync(process.execPath, [nextBin, "build"], { cwd: temporary, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
       env: { ...serverEnvironment, NODE_OPTIONS: "--max-old-space-size=4096" } });
@@ -292,15 +299,36 @@ try {
         isMobile: viewport.phone,
         hasTouch: viewport.phone,
       });
+      const liffEvents = [];
+      if (workspaceLiff) {
+        await context.exposeBinding("__liffEvent", (_source, kind, path, id) => { liffEvents.push({ kind, path, id }); });
+        await context.route("**/__line_sdk/**", (route) => route.fulfill({ status: 200, body: "{}" }));
+      }
       const page = await context.newPage();
       page.setDefaultTimeout(120000);
       for (const pattern of patterns) {
         const result = { viewport: viewport.name, role, route: pattern, status: "ok", overflow: null, detail: null };
         try {
           const requested = resolveRoute(pattern);
-          const response = await page.goto(`${base}${requested}`, { waitUntil: "networkidle" });
+          const firstEvent = liffEvents.length;
+          // A LIFF launch is a primary redirect to the Endpoint `/` with `liff.state`; the mocked SDK then performs the
+          // secondary redirect and the destination document initializes before its protected RSC request.
+          const response = workspaceLiff
+            ? await page.goto(`${base}/?liff.state=${encodeURIComponent(requested)}`)
+            : await page.goto(`${base}${requested}`, { waitUntil: "networkidle" });
+          if (workspaceLiff) {
+            await page.waitForURL((url) => url.pathname === requested.split("?")[0] && url.searchParams.get("liff.hback") === "2");
+            await page.waitForLoadState("networkidle");
+          }
           if (homeOnly && response?.ok()) {
             await page.locator(pattern === "/app/personal" ? "#personal-home-heading" : "#work-home-heading").waitFor();
+          }
+          if (workspaceLiff) {
+            const events = liffEvents.slice(firstEvent);
+            const resolved = events.find(({ kind, path }) => kind === "init:resolved" && path.startsWith(`${requested}?`));
+            assert(events.some(({ kind, id }) => kind === "sdk:secondary" && id === WORKSPACE_LIFF_ID), "The SDK did not perform the Workspace secondary redirect");
+            assert(resolved?.id === WORKSPACE_LIFF_ID, "The destination document did not initialize the Workspace LIFF");
+            result.transport = "workspace-liff";
           }
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
           const landed = new URL(page.url()).pathname;

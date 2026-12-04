@@ -1,0 +1,4492 @@
+[
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[network-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[network-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[network-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[network-hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[network-hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[network-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[network-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_admin-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_admin-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[long-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[long-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[long-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[long-hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[long-hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_member-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_member-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_osm-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_osm-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 66,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "320",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": []
+  },
+  {
+    "viewport": "360",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[network-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[network-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[network-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[network-hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[network-hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[network-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[network-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_admin-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_admin-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[long-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[long-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[long-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[long-hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[long-hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_member-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_member-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_osm-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_osm-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 76,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "360",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": []
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[network-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[network-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[network-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[network-hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[network-hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[network-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[network-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_admin-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_admin-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[long-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[long-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[long-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[long-hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[long-hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_member-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_member-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_osm-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_osm-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 83.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "390",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": []
+  },
+  {
+    "viewport": "430",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[network-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[network-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[network-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[network-hid]",
+        "text": "ผู้ใช้และสิทธิ์",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[network-hid]",
+        "text": "เผยแพร่ข่าวสาร",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[network-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[network-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/more",
+        "text": "ทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_admin-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_admin-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[long-hid]",
+        "text": "รายชื่อผู้ป่วย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[long-hid]",
+        "text": "รายงานโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[long-hid]",
+        "text": "นัดหมายใหม่",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[long-hid]",
+        "text": "ข่าวสารและความรู้",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[long-hid]",
+        "text": "ติดต่อโรงพยาบาล",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_member-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_member-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_osm-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_osm-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 118.5,
+        "touchWidth": 93.5,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "430",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": []
+  },
+  {
+    "viewport": "1024",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 112,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/patients/provision?hospitalId=[hid]",
+        "text": "นำเข้าผู้ป่วย\nนำเข้ารายชื่อผู้ป่วยจาก Excel ในโรงพยาบาลนี้",
+        "group": "นำเข้าผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-patient-import.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 112,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[hid]",
+        "text": "ผู้ใช้และสิทธิ์\nดูสถานะและจัดการบัญชีเจ้าหน้าที่ อสม. และผู้ป่วยในโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[hid]",
+        "text": "เผยแพร่ข่าวสาร\nสร้างฉบับร่างและจัดการการเผยแพร่เนื้อหาของโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/hospitals/settings?hospitalId=[hid]",
+        "text": "ตั้งค่าโรงพยาบาล\nจัดการข้อมูลติดต่อและการลงทะเบียนเองตามสิทธิ์ของคุณ",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[network-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[network-hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[network-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[network-hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/patients/provision?hospitalId=[network-hid]",
+        "text": "นำเข้าผู้ป่วย\nนำเข้ารายชื่อผู้ป่วยจาก Excel ในโรงพยาบาลนี้",
+        "group": "นำเข้าผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-patient-import.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[network-hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 112,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[network-hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[network-hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[network-hid]",
+        "text": "ผู้ใช้และสิทธิ์\nดูสถานะและจัดการบัญชีเจ้าหน้าที่ อสม. และผู้ป่วยในโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[network-hid]",
+        "text": "เผยแพร่ข่าวสาร\nสร้างฉบับร่างและจัดการการเผยแพร่เนื้อหาของโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/hospitals/settings?hospitalId=[network-hid]",
+        "text": "ตั้งค่าโรงพยาบาล\nจัดการข้อมูลติดต่อและการลงทะเบียนเองตามสิทธิ์ของคุณ",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-workspace.svg"
+      },
+      {
+        "href": "/app/hospitals/network?hospitalId=[network-hid]",
+        "text": "จัดการลูกข่าย\nเพิ่มหรือนำ รพ.สต. และหน่วยบริการลูกข่ายออกจากเครือข่าย และเปิดดูผู้ป่วยของลูกข่ายแบบอ่านอย่างเดียว",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 112,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-network-management.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?scope=network",
+        "text": "รายงานลูกข่าย\nดูและดาวน์โหลดตัวเลขสรุปของโรงพยาบาลลูกข่ายในเครือข่าย",
+        "group": "อื่น ๆ",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-network-reporting.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.\nผู้ดูแลระบบ DEMI ตรวจสอบและตัดสินคำขอขึ้นทะเบียนโรงพยาบาล",
+        "group": "คำขอรอตรวจ",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด\nดูสถานะและกำกับดูแลโรงพยาบาลตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ\nเลือกโรงพยาบาลเพื่อดูรายงานตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.\nผู้ดูแลระบบ DEMI ตรวจสอบและตัดสินคำขอขึ้นทะเบียนโรงพยาบาล",
+        "group": "คำขอรอตรวจ",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด\nดูสถานะและกำกับดูแลโรงพยาบาลตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ\nเลือกโรงพยาบาลเพื่อดูรายงานตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_admin-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_admin-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[long-hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[long-hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[long-hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 112,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[long-hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[long-hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_member-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_member-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 88,
+        "touchWidth": 328,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_osm-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_osm-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 338,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1024",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": []
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/patients/provision?hospitalId=[hid]",
+        "text": "นำเข้าผู้ป่วย\nนำเข้ารายชื่อผู้ป่วยจาก Excel ในโรงพยาบาลนี้",
+        "group": "นำเข้าผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-patient-import.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[hid]",
+        "text": "ผู้ใช้และสิทธิ์\nดูสถานะและจัดการบัญชีเจ้าหน้าที่ อสม. และผู้ป่วยในโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[hid]",
+        "text": "เผยแพร่ข่าวสาร\nสร้างฉบับร่างและจัดการการเผยแพร่เนื้อหาของโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/hospitals/settings?hospitalId=[hid]",
+        "text": "ตั้งค่าโรงพยาบาล\nจัดการข้อมูลติดต่อและการลงทะเบียนเองตามสิทธิ์ของคุณ",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[network-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[network-hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[network-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[network-hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/patients/provision?hospitalId=[network-hid]",
+        "text": "นำเข้าผู้ป่วย\nนำเข้ารายชื่อผู้ป่วยจาก Excel ในโรงพยาบาลนี้",
+        "group": "นำเข้าผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-patient-import.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[network-hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[network-hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[network-hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[network-hid]",
+        "text": "ผู้ใช้และสิทธิ์\nดูสถานะและจัดการบัญชีเจ้าหน้าที่ อสม. และผู้ป่วยในโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[network-hid]",
+        "text": "เผยแพร่ข่าวสาร\nสร้างฉบับร่างและจัดการการเผยแพร่เนื้อหาของโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/hospitals/settings?hospitalId=[network-hid]",
+        "text": "ตั้งค่าโรงพยาบาล\nจัดการข้อมูลติดต่อและการลงทะเบียนเองตามสิทธิ์ของคุณ",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-workspace.svg"
+      },
+      {
+        "href": "/app/hospitals/network?hospitalId=[network-hid]",
+        "text": "จัดการลูกข่าย\nเพิ่มหรือนำ รพ.สต. และหน่วยบริการลูกข่ายออกจากเครือข่าย และเปิดดูผู้ป่วยของลูกข่ายแบบอ่านอย่างเดียว",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-network-management.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?scope=network",
+        "text": "รายงานลูกข่าย\nดูและดาวน์โหลดตัวเลขสรุปของโรงพยาบาลลูกข่ายในเครือข่าย",
+        "group": "อื่น ๆ",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-network-reporting.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.\nผู้ดูแลระบบ DEMI ตรวจสอบและตัดสินคำขอขึ้นทะเบียนโรงพยาบาล",
+        "group": "คำขอรอตรวจ",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด\nดูสถานะและกำกับดูแลโรงพยาบาลตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ\nเลือกโรงพยาบาลเพื่อดูรายงานตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.\nผู้ดูแลระบบ DEMI ตรวจสอบและตัดสินคำขอขึ้นทะเบียนโรงพยาบาล",
+        "group": "คำขอรอตรวจ",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด\nดูสถานะและกำกับดูแลโรงพยาบาลตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ\nเลือกโรงพยาบาลเพื่อดูรายงานตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_admin-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_admin-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[long-hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[long-hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[long-hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[long-hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[long-hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_member-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_member-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 659.6875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_osm-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_osm-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1440",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": []
+  },
+  {
+    "viewport": "1920",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 88,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/patients/provision?hospitalId=[hid]",
+        "text": "นำเข้าผู้ป่วย\nนำเข้ารายชื่อผู้ป่วยจาก Excel ในโรงพยาบาลนี้",
+        "group": "นำเข้าผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-patient-import.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 88,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[hid]",
+        "text": "ผู้ใช้และสิทธิ์\nดูสถานะและจัดการบัญชีเจ้าหน้าที่ อสม. และผู้ป่วยในโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[hid]",
+        "text": "เผยแพร่ข่าวสาร\nสร้างฉบับร่างและจัดการการเผยแพร่เนื้อหาของโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/hospitals/settings?hospitalId=[hid]",
+        "text": "ตั้งค่าโรงพยาบาล\nจัดการข้อมูลติดต่อและการลงทะเบียนเองตามสิทธิ์ของคุณ",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[network-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[network-hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[network-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[network-hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/patients/provision?hospitalId=[network-hid]",
+        "text": "นำเข้าผู้ป่วย\nนำเข้ารายชื่อผู้ป่วยจาก Excel ในโรงพยาบาลนี้",
+        "group": "นำเข้าผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-patient-import.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[network-hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 88,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[network-hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[network-hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      },
+      {
+        "href": "/app/users?hospitalId=[network-hid]",
+        "text": "ผู้ใช้และสิทธิ์\nดูสถานะและจัดการบัญชีเจ้าหน้าที่ อสม. และผู้ป่วยในโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-user-permissions.svg"
+      },
+      {
+        "href": "/app/hospitals/knowledge?hospitalId=[network-hid]",
+        "text": "เผยแพร่ข่าวสาร\nสร้างฉบับร่างและจัดการการเผยแพร่เนื้อหาของโรงพยาบาลนี้",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-publishing.svg"
+      },
+      {
+        "href": "/app/hospitals/settings?hospitalId=[network-hid]",
+        "text": "ตั้งค่าโรงพยาบาล\nจัดการข้อมูลติดต่อและการลงทะเบียนเองตามสิทธิ์ของคุณ",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-workspace.svg"
+      },
+      {
+        "href": "/app/hospitals/network?hospitalId=[network-hid]",
+        "text": "จัดการลูกข่าย\nเพิ่มหรือนำ รพ.สต. และหน่วยบริการลูกข่ายออกจากเครือข่าย และเปิดดูผู้ป่วยของลูกข่ายแบบอ่านอย่างเดียว",
+        "group": "บริหารโรงพยาบาล",
+        "touchHeight": 88,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-network-management.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?scope=network",
+        "text": "รายงานลูกข่าย\nดูและดาวน์โหลดตัวเลขสรุปของโรงพยาบาลลูกข่ายในเครือข่าย",
+        "group": "อื่น ๆ",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-network-reporting.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.\nผู้ดูแลระบบ DEMI ตรวจสอบและตัดสินคำขอขึ้นทะเบียนโรงพยาบาล",
+        "group": "คำขอรอตรวจ",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด\nดูสถานะและกำกับดูแลโรงพยาบาลตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ\nเลือกโรงพยาบาลเพื่อดูรายงานตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/admin/hospital-onboarding",
+        "text": "คำขอขึ้นทะเบียน รพ.\nผู้ดูแลระบบ DEMI ตรวจสอบและตัดสินคำขอขึ้นทะเบียนโรงพยาบาล",
+        "group": "คำขอรอตรวจ",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/hospitals",
+        "text": "โรงพยาบาลทั้งหมด\nดูสถานะและกำกับดูแลโรงพยาบาลตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": null
+      },
+      {
+        "href": "/app/admin/reporting",
+        "text": "รายงานระบบ\nเลือกโรงพยาบาลเพื่อดูรายงานตามสิทธิ์ผู้ดูแลระบบ DEMI",
+        "group": "กำกับดูแล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": null
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_admin-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_admin-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/patients?hospitalId=[long-hid]",
+        "text": "รายชื่อผู้ป่วย\nค้นหาและเลือกผู้ป่วยในโรงพยาบาลนี้เพื่อเปิดข้อมูลและดูแลต่อเนื่อง",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/hospital-patient-directory.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      },
+      {
+        "href": "/app/appointments/new?hospitalId=[long-hid]",
+        "text": "นัดหมายใหม่\nเลือกผู้ป่วยและบันทึกนัดหมายใหม่ในโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-create.svg"
+      },
+      {
+        "href": "/app/hospitals/reporting?hospitalId=[long-hid]",
+        "text": "รายงานโรงพยาบาล\nเปิดรายงานโรงพยาบาลนี้ เลือกรายงานลูกข่ายที่มีสิทธิ์ได้ในหน้ารายงาน โดยไม่เพิ่มสิทธิ์ดูแลผู้ป่วยลูกข่าย",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 88,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-reporting.svg"
+      },
+      {
+        "href": "/app/hospitals/content?hospitalId=[long-hid]",
+        "text": "ข่าวสารและความรู้\nอ่านข่าวสารและความรู้จากโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-reading.svg"
+      },
+      {
+        "href": "/app/hospitals/contacts?hospitalId=[long-hid]",
+        "text": "ติดต่อโรงพยาบาล\nดูข้อมูลติดต่อของโรงพยาบาลนี้",
+        "group": "รายงานและข้อมูล",
+        "touchHeight": 64,
+        "touchWidth": 417.234375,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_member-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_member-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/appointments?hospitalId=[long-hid]",
+        "text": "รายการนัดหมาย\nดูนัดหมายของโรงพยาบาลนี้",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/services?hospitalId=[long-hid]",
+        "text": "จัดบริการ\nติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน",
+        "group": "ดูแลผู้ป่วย",
+        "touchHeight": 64,
+        "touchWidth": 417.21875,
+        "artwork": "/assets/artwork/osm-workspace.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": [
+      {
+        "href": "/app/personal/appointments?subject=me&tab=history&hospital=[patient_osm-rel]",
+        "text": "ประวัติการนัดหมาย",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/appointment-history.svg"
+      },
+      {
+        "href": "/app/family",
+        "text": "ครอบครัวของฉัน",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/family-care.svg"
+      },
+      {
+        "href": "/app/personal/medications",
+        "text": "ยา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/medication.svg"
+      },
+      {
+        "href": "/app/personal/wellness",
+        "text": "Food & Finess",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/wellness.svg"
+      },
+      {
+        "href": "/app/personal?hospital=[patient_osm-rel]#personal-hospital-contact",
+        "text": "ติดต่อเรา",
+        "group": null,
+        "touchHeight": 66,
+        "touchWidth": 247,
+        "artwork": "/assets/artwork/hospital-contact.svg"
+      }
+    ]
+  },
+  {
+    "viewport": "1920",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "transport": "workspace-liff",
+    "homeLinks": []
+  }
+]
