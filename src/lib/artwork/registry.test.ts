@@ -22,6 +22,10 @@ describe("canonical DEMI artwork", () => {
       "patient-wellness-recording", "patient-medication-review", "patient-care-guidance",
       "patient-workspace", "osm-community-workspace", "osm-home-visit",
       "osm-workflow-coordination", "hospital-operations", "account-linking",
+      "family-care", "hospital-contact", "appointment-create", "hospital-patient-directory",
+      "hospital-reporting", "hospital-network-reporting", "hospital-user-permissions",
+      "hospital-publishing", "hospital-patient-import",
+      "hospital-network-management", "hospital-reading",
     ]);
     const files = ARTWORK_KEYS.map((key) => {
       const artwork = getArtwork(key);

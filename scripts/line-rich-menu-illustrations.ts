@@ -8,11 +8,11 @@ import type { LineMenuAction, LineMenuDefinition } from "../src/modules/line/ric
 export type LineRichMenuIllustrationTone = "patient" | "osm" | "hospital" | "account";
 
 export type LineRichMenuActionVisual = {
-  illustration: ArtworkKey;
+  illustration: LineRichMenuArtworkKey;
   tone: LineRichMenuIllustrationTone;
 };
 
-const illustrationTones: Record<ArtworkKey, LineRichMenuIllustrationTone> = {
+const illustrationTones = {
   "patient-appointment-consultation": "patient",
   "patient-appointment-history": "patient",
   "patient-wellness-recording": "patient",
@@ -24,15 +24,17 @@ const illustrationTones: Record<ArtworkKey, LineRichMenuIllustrationTone> = {
   "osm-workflow-coordination": "osm",
   "hospital-operations": "hospital",
   "account-linking": "account",
-};
+} as const satisfies Partial<Record<ArtworkKey, LineRichMenuIllustrationTone>>;
+
+export type LineRichMenuArtworkKey = keyof typeof illustrationTones;
 
 const roleIllustrations = {
   PATIENT: "patient-workspace",
   OSM: "osm-workflow-coordination",
   HOSPITAL: "hospital-operations",
-} as const satisfies Record<"PATIENT" | "OSM" | "HOSPITAL", ArtworkKey>;
+} as const satisfies Record<"PATIENT" | "OSM" | "HOSPITAL", LineRichMenuArtworkKey>;
 
-function actionVisual(illustration: ArtworkKey): LineRichMenuActionVisual {
+function actionVisual(illustration: LineRichMenuArtworkKey): LineRichMenuActionVisual {
   if (!Object.hasOwn(illustrationTones, illustration)) {
     throw new Error(`No Rich Menu illustration is defined for ${illustration}.`);
   }
@@ -75,10 +77,13 @@ export function getLineRichMenuActionVisual(
 }
 
 export async function getLineRichMenuIllustrationBuffer(
-  illustration: ArtworkKey,
+  illustration: LineRichMenuArtworkKey,
   size: number,
 ): Promise<Buffer> {
   const artwork = getArtwork(illustration);
+  if (!Object.hasOwn(illustrationTones, illustration)) {
+    throw new Error(`No Rich Menu illustration is defined for ${illustration}.`);
+  }
   const source = await readFile(new URL(`../public${artwork.path}`, import.meta.url));
   // Rasterize at or above placement resolution, even when the SVG is displayed over 128px.
   const density = Math.ceil(72 * size / artwork.size);

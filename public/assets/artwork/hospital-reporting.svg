@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="hospital-reporting-face" x1="0%" y1="0%" x2="85%" y2="100%">
+      <stop stop-color="#eceafa"/>
+      <stop offset="1" stop-color="#b6b7e4"/>
+    </linearGradient>
+  </defs>
+  <rect x="29" y="22" width="76" height="92" rx="15" fill="#3d3e78"/>
+  <rect x="21" y="14" width="76" height="92" rx="15" fill="url(#hospital-reporting-face)"/>
+  <path d="M35 44v35h47" stroke="#3d3e78" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="43" y="60" width="9" height="15" rx="3" fill="#545794"/>
+  <rect x="57" y="49" width="9" height="26" rx="3" fill="#545794"/>
+  <rect x="71" y="35" width="9" height="40" rx="3" fill="#545794"/>
+  <path d="M39 91h25" stroke="#545794" stroke-width="4" stroke-linecap="round"/>
+  <path d="M36 27h15" stroke="#f7f5ff" stroke-width="5" stroke-linecap="round"/>
+</svg>
