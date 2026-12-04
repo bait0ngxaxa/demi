@@ -27,11 +27,12 @@ const shortcuts: readonly HomeShortcut[] = [
   { href: "/app/patients/assigned", icon: "care", label: "รายการดูแลสุขภาพต่อเนื่องที่โรงพยาบาลมอบหมายให้ผู้ป่วย" },
 ];
 
-function renderShortcutGrid(): string {
+function renderShortcutGrid(showArtwork = true): string {
   return renderToStaticMarkup(
     createElement(HomeShortcutGrid, {
       heading: "เมนูทดสอบ",
       headingId: "test-shortcuts-heading",
+      showArtwork,
       shortcuts,
     }),
   );
@@ -67,7 +68,6 @@ describe("HomeShortcutGrid", () => {
 
     for (const [index, link] of links.entries()) {
       expect(link.content).toContain(shortcuts[index].label);
-      expect(link.content).toContain('<svg aria-hidden="true"');
       expect(link.content).not.toContain("<a ");
     }
   });
@@ -84,7 +84,7 @@ describe("HomeShortcutGrid", () => {
           "focus-visible:ring-offset-canvas",
         ]),
       );
-      const iconClass = decodeAttribute(/<span class="([^"]*)"><svg aria-hidden="true"/.exec(content)?.[1] ?? "").split(" ");
+      const iconClass = decodeAttribute(/<span class="([^"]*)"><(?:img|svg)/.exec(content)?.[1] ?? "").split(" ");
       expect(iconClass).toEqual(expect.arrayContaining(["size-15", "motion-reduce:group-active:translate-y-0"]));
     }
   });
@@ -129,26 +129,19 @@ describe("HomeShortcutGrid", () => {
         );
         expect(linkClass).not.toContain("lg:h-full");
 
-        const iconClass = decodeAttribute(/<span class="([^"]*)"><svg aria-hidden="true"/.exec(content)?.[1] ?? "").split(" ");
+        const iconClass = decodeAttribute(/<span class="([^"]*)"><(?:img|svg)/.exec(content)?.[1] ?? "").split(" ");
         expect(iconClass).toEqual(
           expect.arrayContaining([
             "size-15",
-            "bg-brand-soft",
-            "text-brand-strong",
             "group-active:translate-y-px",
-            "group-active:bg-brand-pale",
             "motion-reduce:group-active:translate-y-0",
-            "[&>svg]:size-7",
           ]),
         );
         expect(iconClass).toEqual(
           expect.arrayContaining([
             "lg:size-10",
             "lg:rounded-control",
-            "lg:bg-surface-muted",
-            "lg:shadow-none",
             "lg:group-active:translate-y-0",
-            "lg:[&>svg]:size-5",
           ]),
         );
 
@@ -164,6 +157,21 @@ describe("HomeShortcutGrid", () => {
       expect(links[1].content).toContain('class="hidden truncate');
       expect(links[1].content).toContain("lg:block");
     });
+  });
+
+  it("renders decorative local SVGs for mapped destinations and preserves the existing glyph otherwise", () => {
+    const [directory, appointments, ...fallback] = getRenderedLinks(renderShortcutGrid());
+    for (const [link, file] of [[directory, "hospital-patient-directory"], [appointments, "appointment-history"]] as const) {
+      expect(link.content).toContain('<img alt="" aria-hidden="true"');
+      expect(link.content).toContain(`src="/assets/artwork/${file}.svg" width="56" height="56"`);
+      expect(link.content).toContain('class="size-14 max-w-none lg:size-10"');
+    }
+    for (const link of [...fallback, ...getRenderedLinks(renderShortcutGrid(false))]) {
+      expect(link.content).toContain('<svg aria-hidden="true"');
+      expect(link.content).toContain("group-active:bg-brand-pale");
+      expect(link.content).toContain("lg:bg-surface-muted");
+      expect(link.content).not.toContain("<img");
+    }
   });
 
   it("renders descriptions when present and preserves the existing prefetch setting", () => {
