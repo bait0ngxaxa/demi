@@ -1,34 +1,42 @@
 // Output directories for local evidence scripts. A directory is accepted only strictly inside the repository's
-// .artifacts/ root, with no symlink or junction escape, and is cleaned only through the manifest of files that the
-// script itself wrote. Nothing here deletes recursively.
+// .artifacts/ root, with no symlink or junction at any existing component beneath it, and is cleaned only through the
+// manifest of files that the script itself wrote. Nothing here deletes recursively.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 export const OUTPUT_MANIFEST = ".evidence-manifest.json";
 
+/** Windows file systems compare names case-insensitively; one physical directory can be spelled in several cases. */
+const comparable = (path) => (process.platform === "win32" ? path.toLowerCase() : path);
 function strictlyInside(parent, child) {
-  const path = relative(parent, child);
+  const path = relative(comparable(parent), comparable(child));
   return path !== "" && !isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`);
 }
 function sameOrNested(left, right) {
-  return left === right || strictlyInside(left, right) || strictlyInside(right, left);
-}
-
-/** Real path of the deepest existing ancestor of `path` (inclusive), so links anywhere on the way are followed. */
-function realExistingAncestor(path) {
-  let candidate = path;
-  while (!existsSync(candidate)) {
-    const parent = dirname(candidate);
-    if (parent === candidate) throw new Error(`No existing ancestor for ${path}`);
-    candidate = parent;
-  }
-  return { real: realpathSync.native(candidate), existing: candidate };
+  return comparable(left) === comparable(right) || strictlyInside(left, right) || strictlyInside(right, left);
 }
 
 /**
- * Resolves a CLI directory argument against the repository and returns an absolute path strictly inside
- * `<root>/.artifacts`. Rejects the repository root, the artifact root itself, traversal outside it, and any symlink or
- * junction (on the path or as the directory itself) that resolves outside the real artifact root.
+ * Walks every component from `artifacts` down to `target` with lstat. Each existing component must be a real
+ * directory: a symlink or junction anywhere (intermediate or final, dangling or not) is rejected. Walking stops at the
+ * first missing component, so nonexistent destinations beneath a linked directory are rejected at that link.
+ */
+function assertNoLinkedComponents(artifacts, target, label, value) {
+  let current = artifacts;
+  for (const part of relative(artifacts, target).split(sep)) {
+    current = resolve(current, part);
+    const stat = lstatSync(current, { throwIfNoEntry: false });
+    if (!stat) return;
+    if (stat.isSymbolicLink()) throw new Error(`${label} must not pass through a symlink or junction: ${value} (${relative(artifacts, current)})`);
+    if (!stat.isDirectory()) throw new Error(`${label} must name a directory, not a file: ${value}`);
+  }
+}
+
+/**
+ * Resolves a CLI directory argument against the repository and returns the physical absolute path of a directory
+ * strictly inside `<root>/.artifacts`. Rejects the repository root, the artifact root itself, traversal outside it,
+ * an `.artifacts/` that is a link, and any symlink or junction at any existing component beneath `.artifacts/`.
+ * Because no alias can remain on the path, the returned path identifies the physical directory and can be compared.
  */
 export function resolveArtifactDirectory(root, value, label = "--output") {
   if (typeof value !== "string" || value.trim() === "") throw new Error(`${label} must name a directory under .artifacts/`);
@@ -38,15 +46,15 @@ export function resolveArtifactDirectory(root, value, label = "--output") {
   if (!strictlyInside(artifacts, target)) throw new Error(`${label} must be a directory inside .artifacts/: ${value}`);
   mkdirSync(artifacts, { recursive: true });
   if (lstatSync(artifacts).isSymbolicLink()) throw new Error(".artifacts/ must not be a symlink or junction");
-  const realArtifacts = realpathSync.native(artifacts);
-  const { real, existing } = realExistingAncestor(target);
-  // The existing part of the path must stay under the real artifact root (or be the root while the rest is new).
-  if (real !== realArtifacts && !strictlyInside(realArtifacts, real)) throw new Error(`${label} escapes .artifacts/ through a link: ${value}`);
-  if (existing === target && lstatSync(target).isSymbolicLink()) throw new Error(`${label} must not be a symlink or junction: ${value}`);
-  return target;
+  assertNoLinkedComponents(artifacts, target, label, value);
+  // Physical spelling: the real artifact root plus components that are verified real directories or not yet created.
+  return resolve(realpathSync.native(artifacts), relative(artifacts, target));
 }
 
-/** Output and comparison inputs must not be the same directory or nested in each other. */
+/**
+ * Output and comparison directories must not be the same physical directory or nested in each other. Both must come
+ * from resolveArtifactDirectory, which removes link aliases; the remaining spelling difference (case) is normalized.
+ */
 export function assertSeparateDirectories(output, other, label = "--compare") {
   if (sameOrNested(resolve(output), resolve(other))) throw new Error(`${label} must not overlap the output directory`);
 }

@@ -21,6 +21,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirectory, writeOutputManifest } from "./artifact-output-path.mjs";
+import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 import { assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -135,6 +136,8 @@ let temporary;
 let server;
 let browser;
 let prepared = false;
+/** The run outcome, kept apart from cleanup so a cleanup failure cannot mask it. */
+let run = { failed: false };
 const provider = createServer((request, response) => {
   // No session exists: every Supabase Auth call answers as signed out.
   response.writeHead(401, { "content-type": "application/json", "cache-control": "no-store", "x-supabase-api-version": "2024-01-01" });
@@ -254,13 +257,22 @@ export default async function Fixture({ searchParams }: { searchParams: Promise<
   await composeStateSheets(output, results);
   if (compareWith) await composeComparisons(compareWith, output);
   console.log(JSON.stringify({ ok: true, output: relative(root, output), captures: results.length, baseline: baseline ?? null }));
-} finally {
-  if (prepared) writeOutputManifest(output, written);
-  await browser?.close();
-  if (server && server.exitCode === null) {
-    if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true });
-    else server.kill("SIGTERM");
-  }
-  await new Promise((done) => provider.close(done));
-  if (temporary) rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+} catch (error) {
+  run = { failed: true, error };
 }
+// Each step is attempted even if an earlier one fails; the run's own failure stays the reported error.
+settleRun(run, await runCleanupSteps([
+  ["write output manifest", () => { if (prepared) writeOutputManifest(output, written); }],
+  ["close browser", () => browser?.close()],
+  ["stop Next server", () => {
+    if (!server || server.exitCode !== null) return;
+    if (process.platform !== "win32") return void server.kill("SIGTERM");
+    const result = spawnSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true, encoding: "utf8" });
+    if (result.status !== 0 && server.exitCode === null) throw new Error(`taskkill exited ${result.status}: ${result.stderr.trim()}`);
+  }],
+  ["close synthetic provider", () => new Promise((done, reject) => {
+    if (!provider.listening) return done();
+    provider.close((error) => (error ? reject(error) : done()));
+  })],
+  ["remove disposable copy", () => { if (temporary) rmSync(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); }],
+]));

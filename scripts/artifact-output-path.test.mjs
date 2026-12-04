@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -48,19 +48,64 @@ describe("resolveArtifactDirectory", () => {
   it("rejects a link inside .artifacts/ that escapes, as the directory or as a parent", () => {
     mkdirSync(resolve(root, ".artifacts"));
     link(outside, resolve(root, ".artifacts/escape"));
-    expect(() => resolveArtifactDirectory(root, ".artifacts/escape")).toThrow("escapes .artifacts/");
-    expect(() => resolveArtifactDirectory(root, ".artifacts/escape/new")).toThrow("escapes .artifacts/");
+    expect(() => resolveArtifactDirectory(root, ".artifacts/escape")).toThrow("must not pass through a symlink or junction");
+    expect(() => resolveArtifactDirectory(root, ".artifacts/escape/new")).toThrow("must not pass through a symlink or junction");
   });
 
   it("rejects a link even when it points inside .artifacts/", () => {
     mkdirSync(resolve(root, ".artifacts/real"), { recursive: true });
     link(resolve(root, ".artifacts/real"), resolve(root, ".artifacts/alias"));
-    expect(() => resolveArtifactDirectory(root, ".artifacts/alias")).toThrow("must not be a symlink");
+    expect(() => resolveArtifactDirectory(root, ".artifacts/alias")).toThrow("must not pass through a symlink or junction");
+  });
+
+  it("rejects an intermediate link that stays inside .artifacts/, for existing and nonexistent destinations", () => {
+    mkdirSync(resolve(root, ".artifacts/real/run"), { recursive: true });
+    link(resolve(root, ".artifacts/real"), resolve(root, ".artifacts/alias"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/alias/run")).toThrow("(alias)");
+    expect(() => resolveArtifactDirectory(root, ".artifacts/alias/new/deeper")).toThrow("(alias)");
+    expect(existsSync(resolve(root, ".artifacts/real/new"))).toBe(false);
+  });
+
+  it("rejects nested aliases below a real directory", () => {
+    mkdirSync(resolve(root, ".artifacts/a/real"), { recursive: true });
+    link(resolve(root, ".artifacts/a/real"), resolve(root, ".artifacts/a/alias"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/a/alias/run")).toThrow(/a[\/]alias/u);
+  });
+
+  it("rejects a dangling link and a file on the path", () => {
+    mkdirSync(resolve(root, ".artifacts"));
+    link(resolve(sandbox, "missing"), resolve(root, ".artifacts/dangling"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/dangling/run")).toThrow("must not pass through a symlink or junction");
+    writeFileSync(resolve(root, ".artifacts/file"), "x");
+    expect(() => resolveArtifactDirectory(root, ".artifacts/file/run")).toThrow("not a file");
   });
 
   it("rejects an .artifacts/ root that is itself a link", () => {
     link(outside, resolve(root, ".artifacts"));
     expect(() => resolveArtifactDirectory(root, ".artifacts/x")).toThrow(".artifacts/ must not be a symlink");
+  });
+});
+
+describe("physical output and comparison isolation", () => {
+  it("cannot reach the output directory through an alias spelled as --compare", () => {
+    const output = resolveArtifactDirectory(root, ".artifacts/after");
+    mkdirSync(output, { recursive: true });
+    link(output, resolve(root, ".artifacts/after-alias"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/after-alias", "--compare")).toThrow("--compare must not pass through");
+    link(resolve(root, ".artifacts"), resolve(root, ".artifacts/loop"));
+    expect(() => resolveArtifactDirectory(root, ".artifacts/loop/after/compare", "--compare")).toThrow("(loop)");
+  });
+
+  it("treats equivalent spellings of one directory as overlapping", () => {
+    const output = resolveArtifactDirectory(root, ".artifacts/run");
+    expect(() => assertSeparateDirectories(output, resolveArtifactDirectory(root, ".artifacts/./x/../run", "--compare"))).toThrow("must not overlap");
+    if (process.platform === "win32") {
+      expect(() => assertSeparateDirectories(output, resolveArtifactDirectory(root, ".artifacts/RUN/compare", "--compare"))).toThrow("must not overlap");
+    }
+  });
+
+  it("returns the physical spelling under the real artifact root", () => {
+    expect(resolveArtifactDirectory(root, ".artifacts/x/y")).toBe(resolve(realpathSync.native(resolve(root, ".artifacts")), "x", "y"));
   });
 });
 
