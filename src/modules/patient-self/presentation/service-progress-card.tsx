@@ -105,7 +105,7 @@ export function ServiceProgressCard({ progress, renderRecording, links }: {
   const roundList = (
     <ol
       aria-label="ความคืบหน้ารายครั้ง"
-      className={classNames("flex flex-wrap gap-2", patientView ? "max-lg:flex-nowrap" : "mt-4")}
+      className={classNames(!patientView && "mt-4", "flex flex-wrap gap-2", patientView && "max-lg:flex-nowrap")}
     >
       {progress.rounds.map((item) => {
         const content = <>
