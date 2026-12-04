@@ -1,66 +1,18 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 
 import sharp from "sharp";
 
+import { getArtwork, type ArtworkKey } from "../src/lib/artwork/registry";
 import type { LineMenuAction, LineMenuDefinition } from "../src/modules/line/rich-menu/catalog";
-
-export type LineRichMenuIllustration =
-  | "patient-appointment-consultation"
-  | "patient-appointment-history"
-  | "patient-wellness-recording"
-  | "patient-medication-review"
-  | "patient-care-guidance"
-  | "patient-workspace"
-  | "osm-home-visit"
-  | "osm-community-workspace"
-  | "osm-workflow-coordination"
-  | "hospital-operations"
-  | "account-linking";
 
 export type LineRichMenuIllustrationTone = "patient" | "osm" | "hospital" | "account";
 
 export type LineRichMenuActionVisual = {
-  illustration: LineRichMenuIllustration;
+  illustration: ArtworkKey;
   tone: LineRichMenuIllustrationTone;
 };
 
-type AtlasKey = "community-and-appointments" | "patient-care" | "identity-and-workspaces";
-type IllustrationSource =
-  | { kind: "atlas"; atlas: AtlasKey; quadrant: 0 | 1 | 2 | 3 }
-  | { kind: "single"; file: string };
-
-const atlasFiles: Record<AtlasKey, string> = {
-  "community-and-appointments": fileURLToPath(
-    new URL("./illustrations/line-rich-menu/atlas-community-and-appointments.png", import.meta.url),
-  ),
-  "patient-care": fileURLToPath(
-    new URL("./illustrations/line-rich-menu/atlas-patient-care.png", import.meta.url),
-  ),
-  "identity-and-workspaces": fileURLToPath(
-    new URL("./illustrations/line-rich-menu/atlas-identity-and-workspaces.png", import.meta.url),
-  ),
-};
-
-const illustrationSources: Record<LineRichMenuIllustration, IllustrationSource> = {
-  "patient-appointment-consultation": { kind: "atlas", atlas: "community-and-appointments", quadrant: 0 },
-  // Quadrant 1 (screening) is unused since OSM-SCREENING-IN-ROUND1 removed the OSM screening action.
-  "osm-home-visit": { kind: "atlas", atlas: "community-and-appointments", quadrant: 2 },
-  "hospital-operations": { kind: "atlas", atlas: "community-and-appointments", quadrant: 3 },
-  "patient-appointment-history": { kind: "atlas", atlas: "patient-care", quadrant: 0 },
-  "patient-wellness-recording": { kind: "atlas", atlas: "patient-care", quadrant: 1 },
-  "patient-medication-review": { kind: "atlas", atlas: "patient-care", quadrant: 2 },
-  "patient-care-guidance": { kind: "atlas", atlas: "patient-care", quadrant: 3 },
-  "account-linking": { kind: "atlas", atlas: "identity-and-workspaces", quadrant: 0 },
-  "patient-workspace": { kind: "atlas", atlas: "identity-and-workspaces", quadrant: 2 },
-  "osm-community-workspace": { kind: "atlas", atlas: "identity-and-workspaces", quadrant: 3 },
-  "osm-workflow-coordination": {
-    kind: "single",
-    file: fileURLToPath(new URL("./illustrations/line-rich-menu/scene-osm-workspace.png", import.meta.url)),
-  },
-};
-
-const illustrationTones: Record<LineRichMenuIllustration, LineRichMenuIllustrationTone> = {
+const illustrationTones: Record<ArtworkKey, LineRichMenuIllustrationTone> = {
   "patient-appointment-consultation": "patient",
   "patient-appointment-history": "patient",
   "patient-wellness-recording": "patient",
@@ -78,21 +30,12 @@ const roleIllustrations = {
   PATIENT: "patient-workspace",
   OSM: "osm-workflow-coordination",
   HOSPITAL: "hospital-operations",
-} as const satisfies Record<"PATIENT" | "OSM" | "HOSPITAL", LineRichMenuIllustration>;
+} as const satisfies Record<"PATIENT" | "OSM" | "HOSPITAL", ArtworkKey>;
 
-const atlasBuffers = new Map<AtlasKey, Buffer>();
-const renderedIllustrations = new Map<LineRichMenuIllustration, Promise<Buffer>>();
-
-function readAtlas(atlas: AtlasKey): Buffer {
-  let source = atlasBuffers.get(atlas);
-  if (source === undefined) {
-    source = readFileSync(atlasFiles[atlas]);
-    atlasBuffers.set(atlas, source);
+function actionVisual(illustration: ArtworkKey): LineRichMenuActionVisual {
+  if (!Object.hasOwn(illustrationTones, illustration)) {
+    throw new Error(`No Rich Menu illustration is defined for ${illustration}.`);
   }
-  return source;
-}
-
-function actionVisual(illustration: LineRichMenuIllustration): LineRichMenuActionVisual {
   return { illustration, tone: illustrationTones[illustration] };
 }
 
@@ -123,41 +66,21 @@ export function getLineRichMenuActionVisual(
     case "OPEN_PATIENT_WORKSPACE":
       return actionVisual("patient-workspace");
     case "OPEN_WORK_WORKSPACE":
-      return actionVisual(menu.key.startsWith("HOSPITAL_") ? "hospital-operations" : "osm-workflow-coordination");
+      if (menu.key.startsWith("HOSPITAL_")) return actionVisual(roleIllustrations.HOSPITAL);
+      if (menu.key.startsWith("OSM_")) return actionVisual(roleIllustrations.OSM);
+      throw new Error(`No Work workspace illustration is defined for ${menu.key}.`);
     default:
       throw new Error(`No Rich Menu illustration is defined for ${action.intent}.`);
   }
 }
 
-async function createIllustrationBuffer(illustration: LineRichMenuIllustration): Promise<Buffer> {
-  const source = illustrationSources[illustration];
-  const image = source.kind === "atlas" ? readAtlas(source.atlas) : readFileSync(source.file);
-  const metadata = await sharp(image).metadata();
-  if (metadata.width === undefined || metadata.height === undefined ||
-    metadata.width !== metadata.height || metadata.hasAlpha !== true || metadata.format !== "png") {
-    throw new Error(`Rich Menu illustration ${illustration} must be a square PNG with transparency.`);
-  }
-
-  if (source.kind === "single") return image;
-  if (metadata.width % 2 !== 0 || metadata.height % 2 !== 0) {
-    throw new Error(`Rich Menu illustration atlas ${source.atlas} must have even dimensions for its 2×2 crop grid.`);
-  }
-
-  const cellWidth = metadata.width / 2;
-  const cellHeight = metadata.height / 2;
-  const left = (source.quadrant % 2) * cellWidth;
-  const top = Math.floor(source.quadrant / 2) * cellHeight;
-  return sharp(image)
-    .extract({ left, top, width: cellWidth, height: cellHeight })
-    .png({ compressionLevel: 9, adaptiveFiltering: true })
-    .toBuffer();
-}
-
-export function getLineRichMenuIllustrationBuffer(illustration: LineRichMenuIllustration): Promise<Buffer> {
-  let buffer = renderedIllustrations.get(illustration);
-  if (buffer === undefined) {
-    buffer = createIllustrationBuffer(illustration);
-    renderedIllustrations.set(illustration, buffer);
-  }
-  return buffer;
+export async function getLineRichMenuIllustrationBuffer(
+  illustration: ArtworkKey,
+  size: number,
+): Promise<Buffer> {
+  const artwork = getArtwork(illustration);
+  const source = await readFile(new URL(`../public${artwork.path}`, import.meta.url));
+  // Rasterize at or above placement resolution, even when the SVG is displayed over 128px.
+  const density = Math.ceil(72 * size / artwork.size);
+  return sharp(source, { density, failOn: "warning" }).resize(size, size).png().toBuffer();
 }

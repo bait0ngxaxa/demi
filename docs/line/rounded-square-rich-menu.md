@@ -1,5 +1,7 @@
 # DEMI LINE Rich Menu: Healthcare Illustration Grid and Utility Footer
 
+บันทึกการออกแบบกริดและแถบจัดการบัญชีเดิม ดูระบบภาพที่ใช้อยู่ใน [Concept D — DEMI canonical artwork](../design/visual-identity.md)
+
 Rich Menu ทั้ง 18 variants ใช้ภาพประกอบ editorial ที่สื่อกิจกรรมสุขภาพจริงในพื้นที่หลัก และแยก “จัดการบัญชี” เป็น utility footer ด้านล่าง ขนาด canvas 2500 × 1686 พิกเซล การจัดวางภาพและ LINE tappable areas ใช้ geometry จาก layout definition เดียวกัน
 
 ## ภาพตัวอย่างบนมือถือ
@@ -18,7 +20,7 @@ Rich Menu ทั้ง 18 variants ใช้ภาพประกอบ editoria
 
 ใช้ภาพประกอบ editorial แบบ cut-paper และ gouache ที่มีมิติอ่อน ๆ รูปทรงอ่านง่าย และใช้ผู้ใหญ่กำลังทำกิจกรรมสุขภาพเป็นจุดเด่น ภาพไม่มีข้อความหรือชื่อเมนูในตัวอักษรไทย renderer เป็นผู้วาง label แยก จึงคงการจัดบรรทัดและการสะกดจาก catalog ได้แน่นอน
 
-การกระทำหลักคงภาพประกอบเดิมครบทุก action: นัดหมายและประวัตินัดหมาย, บันทึกสุขภาพ, ยา, บริการ (เดิม “ข้อมูลการดูแล”, UI-01 rev. 2026-11-20), พื้นที่ทำงานผู้ป่วย, งานชุมชนและคัดกรองของ อสม., การประสานงานโรงพยาบาล และการเชื่อมบัญชี ภาพต้นฉบับอยู่ใน [scripts/illustrations/line-rich-menu](../../scripts/illustrations/line-rich-menu); renderer ใช้ Sharp ครอปฉากและประกอบภาพในเครื่อง โดยไม่ดาวน์โหลดหรือเรียก image-generation service ระหว่างสร้างเมนู
+การกระทำหลักคงภาพประกอบเดิมครบทุก action: นัดหมายและประวัตินัดหมาย, บันทึกสุขภาพ, ยา, บริการ (เดิม “ข้อมูลการดูแล”, UI-01 rev. 2026-11-20), พื้นที่ทำงานผู้ป่วย, งานชุมชนและคัดกรองของ อสม., การประสานงานโรงพยาบาล และการเชื่อมบัญชี ภาพต้นฉบับเก็บไว้ใน [Git history ของ scripts/illustrations/line-rich-menu](https://github.com/bait0ngxaxa/demi/tree/a59ec1dd612f8f64e30c2a7422741d39283b8ca5/scripts/illustrations/line-rich-menu); renderer เดิมใช้ Sharp ครอปฉากและประกอบภาพในเครื่อง โดยไม่ดาวน์โหลดหรือเรียก image-generation service ระหว่างสร้างเมนู
 
 ฉากจัดการบัญชีเดิมยังอยู่ใน identity atlas ที่ใช้ร่วมกับฉากเชื่อมบัญชีและ workspace อื่น แต่ไม่มี illustration mapping หรือถูก render แล้ว จึงไม่ต้องสร้าง artwork ที่ไม่เกี่ยวข้องขึ้นใหม่
 
