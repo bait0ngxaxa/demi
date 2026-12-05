@@ -1,5 +1,9 @@
 # DEMI Project Context
 
+## CURRENT-status addendum — Visual Identity consolidation (Phase VI.9)
+
+Concept D artwork and Hybrid Navigation use the [current visual identity contract](design/visual-identity.md#current-contract-and-contributor-guide). The [VI.9 evidence](verification/visual-identity-consolidation/README.md) records the verification scope and remaining owner acceptance, Android/iOS LINE UAT, Legacy OSM login-return and controlled rollout work.
+
 ## CURRENT-status addendum — Compact navigation artwork (Phase VI.8)
 
 The desktop sidebar (expanded and collapsed) and the mobile bottom navigation show a 24 px compact Concept D drawing on the current item only, when its destination has an identity. Inactive items, utilities, the Work Home, "ข้อมูลสุขภาพ" and Platform governance keep their line glyphs. The desktop brand row adds the 32 px `workspace-entry` mark in the Personal workspace only. The 17 compact drawings in `public/assets/artwork-compact/` are variants of existing canonical identities, and the 23 canonical SVGs are unchanged. Navigation projection, order, wording, active-state resolvers, pending actions, sidebar persistence, WorkspaceSwitch, the More hub, screen kinds and LIFF transport are unchanged. Row, rail, brand-row and bottom-bar dimensions are measured equal to before. See the [navigation rules](design/visual-identity.md#phase-vi8-compact-navigation) and [verification](verification/navigation-visual-identity/README.md).

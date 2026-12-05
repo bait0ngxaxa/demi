@@ -3,15 +3,9 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { HEADER_AUDIT_COLLAPSED_WIDTHS, expectedHeaderAuditCases } from "./header-visual-audit-profile.mjs";
+import { HEADER_AUDIT_COLLAPSED_WIDTHS, expectedHeaderAuditCases, headerExpectation } from "./header-visual-audit-profile.mjs";
 
 const caseKey = ({ role, viewport, route }) => `${role} ${viewport} ${route}`;
-
-/** Screens that keep the plain header after Phase VI.7: governance, stack detail and flow screens. */
-const PLAIN_HEADERS = new Set([
-  "ADMIN /app", "PATIENT_ADMIN /app", "ADMIN /app/admin/hospitals", "OSM /app/patients/[rel]",
-  "PATIENT /app/personal/password", "OWNER /app/appointments/new",
-]);
 
 /**
  * Normalizes one `mobile-layout-audit --header` summary: every row is ok, carries header geometry, appears once,
@@ -26,7 +20,8 @@ export function readHeaderAuditRows(rows, label, expected = expectedHeaderAuditC
     const key = caseKey({ role, viewport, route });
     assert.equal(status, "ok", `${label}: ${key}`);
     assert(header && typeof header === "object", `${label}: missing header geometry for ${key}`);
-    if (HEADER_AUDIT_COLLAPSED_WIDTHS.includes(Number(viewport))) assert(collapsed, `${label}: missing collapsed sidebar for ${key}`);
+    const desktop = HEADER_AUDIT_COLLAPSED_WIDTHS.includes(Number(viewport));
+    assert.equal(Boolean(collapsed), desktop, `${label}: ${desktop ? "missing" : "unexpected"} collapsed sidebar for ${key}`);
     assert(!seen.has(key), `${label}: duplicate header audit case ${key}`);
     seen.add(key);
     return { role, viewport, route, header, collapsed: collapsed ?? null };
@@ -42,6 +37,24 @@ export function readHeaderAuditRows(rows, label, expected = expectedHeaderAuditC
 
 const height = (measured, part) => measured?.[part]?.box?.height ?? null;
 const artworkOf = (measured) => measured.artwork.map(({ src }) => src);
+const appArtworkOf = (measured) => measured.appHeader?.artwork.map(({ src }) => src) ?? [];
+
+export function assertDeclaredHeader(measured, identity, label = caseKey(identity)) {
+  const expected = headerExpectation(identity);
+  assert.equal(measured.screen, expected.screen, `Screen kind differs: ${label}`);
+  assert.equal(Boolean(measured.appHeader), expected.appHeader, `AppHeader presence differs: ${label}`);
+  assert.deepEqual(artworkOf(measured), expected.content, `Content header artwork differs: ${label}`);
+  assert.deepEqual(appArtworkOf(measured), expected.appHeaderArtwork, `AppHeader artwork differs: ${label}`);
+}
+
+export function validateCurrentHeaderAudit(rows, expected = expectedHeaderAuditCases()) {
+  const current = readHeaderAuditRows(rows, "current", expected);
+  for (const row of current) {
+    assertDeclaredHeader(row.header, row);
+    if (row.collapsed) assertDeclaredHeader(row.collapsed, row, `${caseKey(row)} collapsed`);
+  }
+  return { cases: current.length };
+}
 
 function assertSameScreenContract(before, after, key) {
   assert.equal(after.screen, before.screen, `Screen kind changed: ${key}`);
@@ -71,17 +84,17 @@ export function compareHeaderAudits(beforeRows, afterRows, { presentation = "cha
     const key = caseKey(row);
     const reference = beforeByKey.get(key);
     const pairs = [[reference.header, row.header], ...(row.collapsed ? [[reference.collapsed, row.collapsed]] : [])];
-    for (const [then, now] of pairs) {
-      assertSameScreenContract(then, now, key);
+    for (const [index, [then, now]] of pairs.entries()) {
+      const layout = index ? `${key} collapsed` : key;
+      assertSameScreenContract(then, now, layout);
       if (presentation === "same") {
-        assert.deepEqual(artworkOf(now), artworkOf(then), `Different header artwork: ${key}`);
-        assert.deepEqual(now.appHeader?.artwork.map(({ src }) => src) ?? [], then.appHeader?.artwork.map(({ src }) => src) ?? [], `Different AppHeader artwork: ${key}`);
-        assert(Math.abs(height(now, "contentHeader") - height(then, "contentHeader")) <= 0.5, `Different header height: ${key}`);
+        assertDeclaredHeader(then, row, `before ${layout}`);
+        assert(Math.abs(height(now, "contentHeader") - height(then, "contentHeader")) <= 0.5, `Different header height: ${layout}`);
       } else {
-        assert.deepEqual(artworkOf(then), [], `Expected the baseline header without artwork: ${key}`);
-        assert.equal(then.appHeader?.artwork.length ?? 0, 0, `Expected the baseline AppHeader without artwork: ${key}`);
-        if (PLAIN_HEADERS.has(`${row.role} ${row.route}`)) assert.deepEqual(artworkOf(now), [], `Plain header gained artwork: ${key}`);
+        assert.deepEqual(artworkOf(then), [], `Expected the baseline header without artwork: ${layout}`);
+        assert.deepEqual(appArtworkOf(then), [], `Expected the baseline AppHeader without artwork: ${layout}`);
       }
+      assertDeclaredHeader(now, row, `after ${layout}`);
     }
     return {
       role: row.role, viewport: row.viewport, route: row.route, screen: row.header.screen,
@@ -123,11 +136,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const paths = process.argv.slice(2).filter((value) => !value.startsWith("--"));
   const presentation = process.argv.includes("--same-presentation") ? "same" : "change";
   const liff = process.argv.includes("--liff");
-  const [beforePath, afterPath] = paths;
-  assert(beforePath && afterPath && paths.length === 2,
-    "Usage: node scripts/compare-header-visual-audits.mjs [--same-presentation] [--liff] [--markdown] <before summary.json> <after summary.json>");
+  const historical = process.argv.includes("--vi7-matrix");
   const read = async (path) => JSON.parse(await readFile(path, "utf8"));
-  const result = compareHeaderAudits(await read(beforePath), await read(afterPath), { presentation, expected: expectedHeaderAuditCases({ liff }) });
-  if (process.argv.includes("--markdown")) process.stdout.write(headerDimensionTable(result.rows));
-  else console.log(JSON.stringify({ ...result, rows: undefined }, null, 2));
+  const expected = expectedHeaderAuditCases({ liff, historical });
+  if (process.argv.includes("--current")) {
+    assert.equal(paths.length, 1, "Usage: node scripts/compare-header-visual-audits.mjs --current [--liff] <summary.json>");
+    console.log(JSON.stringify(validateCurrentHeaderAudit(await read(paths[0]), expected), null, 2));
+  } else {
+    const [beforePath, afterPath] = paths;
+    assert(beforePath && afterPath && paths.length === 2,
+      "Usage: node scripts/compare-header-visual-audits.mjs [--same-presentation] [--liff] [--vi7-matrix] [--markdown] <before summary.json> <after summary.json>");
+    const before = await read(beforePath);
+    if (liff && presentation === "same") validateCurrentHeaderAudit(before, expectedHeaderAuditCases({ historical }));
+    const result = compareHeaderAudits(before, await read(afterPath), { presentation, expected });
+    if (process.argv.includes("--markdown")) process.stdout.write(headerDimensionTable(result.rows));
+    else console.log(JSON.stringify({ ...result, rows: undefined }, null, 2));
+  }
 }

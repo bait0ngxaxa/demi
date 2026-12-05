@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LINE_WEB_NAVIGATION_PATHS } from "../src/modules/line/domain/line-navigation-intents";
 
-import { compareNavigationAudits, navigationDimensionTable, readNavigationAuditRows } from "./compare-navigation-visual-audits.mjs";
+import { assertNavigationPending, compareNavigationAudits, navigationDimensionTable, readNavigationAuditRows, validateCurrentNavigationAudit } from "./compare-navigation-visual-audits.mjs";
 import {
   NAVIGATION_AUDIT_CASES, NAVIGATION_AUDIT_LIFF_PATHS, NAVIGATION_AUDIT_WIDTHS, NAVIGATION_GOVERNANCE_CASES, NAVIGATION_PENDING_CASES,
   expectedNavigationAuditCases, navigationAuditRoutes,
@@ -35,7 +35,8 @@ function desktop({ artwork = false, brand = false, state = "expanded" } = {}) {
   };
 }
 const expected = [{ role: "OWNER", viewport: "1440", route: "/app/users" }];
-const row = (measured, extra = {}) => ({ ...expected[0], status: "ok", navigation: measured, collapsed: { ...measured, sidebarState: "collapsed", sidebar: { ...measured.sidebar, box: box(0, 0, 72, 1000), brand: { ...measured.sidebar.brand, artwork: null } }, images: measured.images.filter(({ inBrand }) => !inBrand) }, ...extra });
+const pending = { spinner: true, busy: false, images: [], announcement: "กำลังเปิดหน้า" };
+const row = (measured, extra = {}) => ({ ...expected[0], status: "ok", pending, navigation: measured, collapsed: { ...measured, sidebarState: "collapsed", sidebar: { ...measured.sidebar, box: box(0, 0, 72, 1000), brand: { ...measured.sidebar.brand, artwork: null } }, images: measured.images.filter(({ inBrand }) => !inBrand) }, ...extra });
 
 describe("navigation audit profile", () => {
   it("declares a focused matrix: 26 routes at four widths, the collapsed rail at 1440", () => {
@@ -68,6 +69,39 @@ describe("navigation audit profile", () => {
 });
 
 describe("compareNavigationAudits", () => {
+  it("validates declared current artwork and pending evidence without a baseline", () => {
+    expect(validateCurrentNavigationAudit([row(desktop({ artwork: true }))], { expected })).toEqual({ cases: 1, pending: 1 });
+    expect(() => validateCurrentNavigationAudit([row(desktop())], { expected })).toThrow("Sidebar artwork differs");
+    expect(() => validateCurrentNavigationAudit([row(desktop({ artwork: true }), { pending: null })], { expected })).toThrow("Missing pending capture");
+  });
+
+  it("rejects when both historical summaries omit a required pending capture", () => {
+    const before = row(desktop(), { pending: undefined });
+    const after = row(desktop({ artwork: true }), { pending: undefined });
+    expect(() => compareNavigationAudits([before], [after], { expected })).toThrow("Missing pending capture");
+    expect(() => compareNavigationAudits([row(desktop())], [after], { expected })).toThrow(/Missing pending capture: after/u);
+  });
+
+  it.each([
+    [{ spinner: false }, "spinner"], [{ announcement: "อื่น" }, "announcement"], [{ busy: false }, "aria-busy"],
+    [{ images: ["/assets/artwork-compact/appointment-history.svg"] }, "Unexpected artwork"],
+  ])("rejects invalid mobile pending evidence %j", (overrides, message) => {
+    const [, mobile] = NAVIGATION_PENDING_CASES;
+    const capture = { spinner: true, announcement: "กำลังเปิดนัดหมาย", busy: true, images: [] };
+    expect(() => assertNavigationPending({ ...capture, ...overrides }, mobile)).toThrow(message);
+  });
+
+  it("requires ordinary pending evidence and forbids it in mocked LIFF", () => {
+    const [, mobile] = NAVIGATION_PENDING_CASES;
+    const capture = { spinner: true, announcement: "กำลังเปิดนัดหมาย", busy: true, images: [] };
+    const navigation = { screen: "root", sidebarState: null, sidebar: null, bottom: null, topBarImages: null, images: [] };
+    const before = { ...mobile, status: "ok", navigation, pending: capture };
+    const after = { ...before, pending: null };
+    const options = { expected: [mobile], presentation: "same", liff: true };
+    expect(compareNavigationAudits([before], [after], options).cases).toBe(1);
+    expect(() => compareNavigationAudits([before], [before], options)).toThrow("Unexpected pending capture");
+    expect(() => assertNavigationPending(capture, expected[0], { liff: true })).toThrow("Unexpected pending capture");
+  });
   it("accepts the declared artwork over an unchanged contract and reports the dimensions", () => {
     const result = compareNavigationAudits([row(desktop())], [row(desktop({ artwork: true }))], { expected });
     expect(result).toMatchObject({ cases: 1, sidebarArtworkCases: 1, brandMarkCases: 0 });

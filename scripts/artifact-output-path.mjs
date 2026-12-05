@@ -1,8 +1,10 @@
 // Output directories for local evidence scripts. A directory is accepted only strictly inside the repository's
 // .artifacts/ root, with no symlink or junction at any existing component beneath it, and is cleaned only through the
 // manifest of files that the script itself wrote. Nothing here deletes recursively.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+
+import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 
 export const OUTPUT_MANIFEST = ".evidence-manifest.json";
 
@@ -70,6 +72,7 @@ export function prepareOutputDirectory(output) {
   if (entries.length === 0) return;
   const manifestPath = resolve(output, OUTPUT_MANIFEST);
   if (!existsSync(manifestPath)) throw new Error(`Refusing to reuse ${output}: it has content but no ${OUTPUT_MANIFEST}`);
+  if (!lstatSync(manifestPath).isFile()) throw new Error(`Manifest is not a regular file: ${manifestPath}`);
   const listed = JSON.parse(readFileSync(manifestPath, "utf8"));
   if (!Array.isArray(listed) || !listed.every((name) => typeof name === "string")) throw new Error(`Malformed ${OUTPUT_MANIFEST} in ${output}`);
   const directories = new Set();
@@ -77,19 +80,39 @@ export function prepareOutputDirectory(output) {
   for (const name of listed) {
     const file = resolve(output, name);
     if (!strictlyInside(output, file)) throw new Error(`Manifest entry escapes ${output}: ${name}`);
+    if (comparable(file) === comparable(manifestPath)) throw new Error(`Manifest cannot list itself: ${name}`);
     if (!existsSync(file)) continue;
     if (!lstatSync(file).isFile()) throw new Error(`Manifest entry is not a regular file: ${name}`);
     // A linked subdirectory could place a lexically inside entry elsewhere on disk.
     if (!strictlyInside(realOutput, realpathSync.native(file))) throw new Error(`Manifest entry resolves outside ${output}: ${name}`);
+    assertNoLinkedComponents(output, dirname(file), "Manifest entry", name);
     rmSync(file);
     for (let parent = dirname(file); strictlyInside(output, parent); parent = dirname(parent)) directories.add(parent);
   }
   for (const directory of [...directories].sort((a, b) => b.length - a.length)) {
     if (existsSync(directory) && readdirSync(directory).length === 0) rmdirSync(directory);
   }
-  rmSync(manifestPath);
-  const remaining = readdirSync(output);
+  const remaining = readdirSync(output).filter((name) => name !== OUTPUT_MANIFEST);
   if (remaining.length > 0) throw new Error(`Refusing to reuse ${output}: unlisted content remains (${remaining.slice(0, 5).join(", ")})`);
+  rmSync(manifestPath);
+}
+
+/** Reserve a new output exclusively. Even a partial write belongs to this run and can be recovered by its manifest. */
+export async function writeEvidenceFile(output, name, render, written, write = writeFileSync) {
+  const target = resolve(output, name);
+  if (!strictlyInside(output, target)) throw new Error(`Output file escapes ${output}: ${name}`);
+  const bytes = await render();
+  assertNoLinkedComponents(output, dirname(target), "Evidence output", name);
+  mkdirSync(dirname(target), { recursive: true });
+  const fd = openSync(target, "wx");
+  written.push(name);
+  let run = { failed: false };
+  try {
+    write(fd, bytes);
+  } catch (error) {
+    run = { failed: true, error };
+  }
+  settleRun(run, await runCleanupSteps([["close evidence file", () => closeSync(fd)]]));
 }
 
 /** Records the files a run wrote, relative to the output directory. */

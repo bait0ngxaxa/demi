@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { renderArtworkContactSheet } from "./artwork-contact-sheet";
 
 // Current registry sheet. Earlier phase sheets remain as their own verification evidence.
-const directory = new URL("../docs/verification/workspace-liff-visual-identity/", import.meta.url);
+const directory = new URL("../docs/verification/visual-identity-consolidation/", import.meta.url);
 
 async function main(): Promise<void> {
   await mkdir(directory, { recursive: true });

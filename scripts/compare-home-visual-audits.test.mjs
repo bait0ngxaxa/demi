@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compareHomeAudits, readHomeAuditRows } from "./compare-home-visual-audits.mjs";
+import { compareHomeAudits, readHomeAuditRows, validateCurrentHomeAudit } from "./compare-home-visual-audits.mjs";
 import { expectedHomeAuditCases, HOME_AUDIT_ROUTES, HOME_AUDIT_WIDTHS } from "./home-visual-audit-profile.mjs";
 
 const link = (href, artwork = null, size = 60) => ({ href, text: href, group: null, touchHeight: size, touchWidth: size, artwork });
@@ -69,6 +69,16 @@ describe("Home audit case identities", () => {
 });
 
 describe("Home audit comparison", () => {
+  it("validates a current capture without a pre-artwork reference", () => {
+    expect(validateCurrentHomeAudit(audit(true), expected)).toEqual({ views: 4, links: 6 });
+    expect(() => validateCurrentHomeAudit(audit(false), expected)).toThrow("Home artwork differs");
+    const rows = audit(true);
+    rows[0].homeLinks[0].artwork = "/assets/artwork/wellness.svg";
+    expect(() => validateCurrentHomeAudit(rows, expected)).toThrow("Home artwork differs");
+    rows[0].homeLinks = [];
+    expect(() => validateCurrentHomeAudit(rows, expected)).toThrow("Home shortcut presence differs");
+  });
+
   it("keeps the VI.5 original-to-artwork contract", () => {
     expect(compareHomeAudits(audit(false), audit(true), { expected })).toMatchObject({ views: 4, links: 6, illustratedLinks: 4 });
     expect(() => compareHomeAudits(audit(true), audit(true), { expected })).toThrow("Expected the original Home presentation");

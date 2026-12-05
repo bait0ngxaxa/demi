@@ -96,9 +96,16 @@ export const NAVIGATION_AUDIT_LIFF_VIEWPORTS = Object.freeze(NAVIGATION_AUDIT_VI
  * established loading state before releasing it. `link` is the accessible name of the link to click.
  */
 export const NAVIGATION_PENDING_CASES = Object.freeze([
-  Object.freeze({ role: "OWNER", viewport: "1440", route: "/app/users", link: "รายงานโรงพยาบาล", target: "/app/hospitals/reporting" }),
-  Object.freeze({ role: "PATIENT", viewport: "390", route: "/app/personal", link: "นัดหมาย", target: "/app/personal/appointments" }),
+  Object.freeze({ role: "OWNER", viewport: "1440", route: "/app/users", link: "รายงานโรงพยาบาล", target: "/app/hospitals/reporting",
+    announcement: "กำลังเปิดหน้า", busy: false }),
+  Object.freeze({ role: "PATIENT", viewport: "390", route: "/app/personal", link: "นัดหมาย", target: "/app/personal/appointments",
+    announcement: "กำลังเปิดนัดหมาย", busy: true }),
 ]);
+
+export function navigationPendingExpectation({ role, viewport, route }, { liff = false } = {}) {
+  if (liff) return undefined;
+  return NAVIGATION_PENDING_CASES.find((entry) => entry.role === role && entry.viewport === viewport && entry.route === route);
+}
 
 /** Route lists by role for one run: every case, or only the LINE destinations for `--liff`. */
 export function navigationAuditRoutes({ liff = false } = {}) {
