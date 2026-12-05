@@ -259,3 +259,18 @@ describe("More menu page navigation", () => {
     expect(renderToStaticMarkup(createElement(MobileNavigationGlyph, { icon: "default" }))).toContain("<svg");
   });
 });
+
+describe("mobile More hub outside Phase VI.8 Hybrid Navigation", () => {
+  it.each(menuCases)("keeps line glyphs on every row, active ones included, for $label", ({ roles, workspace, membershipType }) => {
+    const groups = projectApplicationNavigation(actor(roles, membershipType));
+    const previous = navigationState.pathname;
+    try {
+      for (const href of groups.flatMap(({ items }) => items.map((item) => item.href))) {
+        navigationState.pathname = href.split(/[?#]/u)[0] ?? href;
+        expect(renderNavigation(groups, workspace), href).not.toContain("<img");
+      }
+    } finally {
+      navigationState.pathname = previous;
+    }
+  });
+});

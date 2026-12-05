@@ -8,6 +8,8 @@
 // --header (Phase VI.7, scripts/header-visual-audit-profile.mjs) measures workspace and module headers instead and
 // accepts --output <dir>, --baseline <git-ref> (render that commit's app/ and src/ in the copy, for before captures)
 // and --compare <before-dir> (before | after sheets); its directories stay inside .artifacts/ (artifact-output-path.mjs).
+// --navigation (Phase VI.8, scripts/navigation-visual-audit-profile.mjs) measures the desktop sidebar and the mobile
+// bottom navigation with the same --output, --baseline and --compare options and the same directory safeguards.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
@@ -22,6 +24,9 @@ import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirec
 import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
 import { HEADER_AUDIT_COLLAPSED_WIDTHS, HEADER_AUDIT_VIEWPORTS, headerAuditRoutes } from "./header-visual-audit-profile.mjs";
+import {
+  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_PENDING_CASES, NAVIGATION_REDUCED_MOTION_WIDTH, navigationAuditRoutes, navigationAuditViewports,
+} from "./navigation-visual-audit-profile.mjs";
 import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
@@ -35,24 +40,28 @@ const homeOnly = process.argv.includes("--home");
 // aliased only in the disposable copy) instead of a direct document request. Compare with an ordinary --home run.
 const workspaceLiff = process.argv.includes("--liff");
 const headerProfile = process.argv.includes("--header");
-assert(!(homeOnly && headerProfile), "--home and --header are separate profiles");
-assert(!workspaceLiff || homeOnly || headerProfile, "--liff is only supported with --home or --header");
-/** Home and header profiles sign in only their own roles and seed the multi-role Home accounts. */
-const profileMode = homeOnly || headerProfile;
+const navigationProfile = process.argv.includes("--navigation");
+assert([homeOnly, headerProfile, navigationProfile].filter(Boolean).length <= 1, "--home, --header and --navigation are separate profiles");
+assert(!workspaceLiff || homeOnly || headerProfile || navigationProfile, "--liff is only supported with --home, --header or --navigation");
+/** Header and navigation evidence: --output, --baseline and --compare, a manifest, and screenshots of the first viewport. */
+const evidenceProfile = headerProfile || navigationProfile;
+/** Home, header and navigation profiles sign in only their own roles and seed the multi-role Home accounts. */
+const profileMode = homeOnly || evidenceProfile;
 const WORKSPACE_LIFF_ID = "1000000001-Workspace";
 const allowlistPath = resolve(root, "scripts/mobile-layout-known-overflow.json");
 const argument = (name) => {
   const index = process.argv.indexOf(name);
   return index === -1 ? null : process.argv[index + 1] ?? null;
 };
-const baseline = headerProfile ? argument("--baseline") : null;
+const baseline = evidenceProfile ? argument("--baseline") : null;
 assert(baseline === null || /^[\w./-]+$/u.test(baseline), "--baseline must be a plain git ref or commit");
-const artifacts = headerProfile
-  ? resolveArtifactDirectory(root, argument("--output") ?? (workspaceLiff ? ".artifacts/workspace-header-visual-identity-liff" : ".artifacts/workspace-header-visual-identity"))
+const defaultEvidenceDirectory = navigationProfile ? ".artifacts/navigation-visual-identity" : ".artifacts/workspace-header-visual-identity";
+const artifacts = evidenceProfile
+  ? resolveArtifactDirectory(root, argument("--output") ?? `${defaultEvidenceDirectory}${workspaceLiff ? "-liff" : ""}`)
   : resolve(root, homeOnly ? (workspaceLiff ? ".artifacts/home-visual-identity-liff" : ".artifacts/home-visual-identity") : ".artifacts/mobile-layout");
-const compareWith = headerProfile && process.argv.includes("--compare") ? resolveArtifactDirectory(root, argument("--compare"), "--compare") : null;
+const compareWith = evidenceProfile && process.argv.includes("--compare") ? resolveArtifactDirectory(root, argument("--compare"), "--compare") : null;
 if (compareWith) assertSeparateDirectories(artifacts, compareWith);
-/** Header profile files written by this run, relative to `artifacts`; recorded as the manifest even on failure. */
+/** Header and navigation profile files written by this run, relative to `artifacts`; recorded as the manifest even on failure. */
 const written = [];
 
 const VIEWPORTS = [
@@ -63,6 +72,7 @@ const VIEWPORTS = [
 /** Route paths by role, in run order (scripts/mobile-layout-routes.mjs; --home: scripts/home-visual-audit-profile.mjs). */
 const ROUTES = homeOnly ? HOME_AUDIT_ROUTES
   : headerProfile ? headerAuditRoutes({ liff: workspaceLiff })
+  : navigationProfile ? navigationAuditRoutes({ liff: workspaceLiff })
   : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
 const homeViewports = HOME_AUDIT_VIEWPORTS;
 
@@ -123,12 +133,12 @@ function measureHeaderPresentation() {
   };
 }
 
-/** Before | after sheets for every header capture both runs have; returns the written names relative to `afterDir`. */
+/** Before | after sheets for every header or navigation capture both runs have; returns the written names relative to `afterDir`. */
 async function composeHeaderComparisons(beforeDir, afterDir, rows) {
   const sharp = require("sharp");
-  const names = rows.flatMap(({ viewport, role, route, collapsed }) => {
+  const names = rows.flatMap(({ viewport, role, route, collapsed, pending }) => {
     const name = `${viewport}/${role.toLowerCase()}/${slug(route)}.png`;
-    return collapsed ? [name, name.replace(/\.png$/u, "-collapsed.png")] : [name];
+    return [name, ...(collapsed ? [name.replace(/\.png$/u, "-collapsed.png")] : []), ...(pending ? [name.replace(/\.png$/u, "-pending.png")] : [])];
   });
   const compared = [];
   for (const name of names) {
@@ -170,6 +180,139 @@ function assertHeaderPresentation(measured, viewport) {
   } else {
     assert.equal(measured.appHeader, null, "No AppHeader from lg");
   }
+}
+
+/**
+ * Runs in the page (navigation profile). The desktop sidebar (brand row, workspace switch, every navigation link) and
+ * the mobile bottom navigation: link identity, current state, icon slot, label and pending-dot geometry, and every
+ * image. Boxes are viewport CSS pixels rounded to 0.5. An image's slot is its box less its (negative) margins.
+ */
+function measureNavigationPresentation() {
+  const round = (value) => Math.round(value * 2) / 2;
+  const box = (element) => {
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return { x: round(rect.x), y: round(rect.y), width: round(rect.width), height: round(rect.height) };
+  };
+  const visible = (element) => Boolean(element) && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+  const slot = (element) => {
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => Number.parseFloat(style[`margin${side}`]) || 0);
+    return { x: round(rect.x - left), y: round(rect.y - top), width: round(rect.width + left + right), height: round(rect.height + top + bottom) };
+  };
+  const icon = (element) => element ? {
+    kind: element.tagName.toLowerCase(), src: element.tagName === "IMG" ? new URL(element.currentSrc || element.src).pathname : null,
+    box: box(element), slot: slot(element),
+  } : null;
+  const dot = (link) => {
+    const mark = link.querySelector("span.size-2.rounded-full");
+    if (!mark) return null;
+    const rect = mark.getBoundingClientRect();
+    const inView = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
+    const top = inView ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+    return { box: box(mark), uncovered: inView ? Boolean(top && (top === mark || mark.contains(top))) : null };
+  };
+  const aside = [...document.querySelectorAll("aside.app-desktop-sidebar")].find(visible) ?? null;
+  const bottom = [...document.querySelectorAll('nav[aria-label="เมนูหลักบนมือถือ"]')].find(visible) ?? null;
+  const topBar = [...document.querySelectorAll("[data-mobile-top-bar]")].find(visible) ?? null;
+  const sidebarLinks = aside ? [...aside.querySelectorAll("#desktop-application-navigation a")] : [];
+  const images = [...(aside?.querySelectorAll("img") ?? []), ...(bottom?.querySelectorAll("img") ?? [])].map((image) => ({
+    src: new URL(image.currentSrc || image.src).pathname, alt: image.getAttribute("alt"), hidden: image.getAttribute("aria-hidden"),
+    loaded: image.complete && image.naturalWidth > 0, natural: image.naturalWidth, tabIndex: image.tabIndex,
+    inCurrentLink: Boolean(image.closest('a[aria-current="page"]')), inBrand: Boolean(aside?.firstElementChild?.contains(image)), box: box(image),
+  }));
+  const brandRow = aside?.firstElementChild ?? null;
+  return {
+    screen: document.querySelector("[data-mobile-screen]")?.getAttribute("data-mobile-screen") ?? null,
+    sidebarState: document.documentElement.getAttribute("data-desktop-sidebar"),
+    sidebar: aside ? {
+      box: box(aside),
+      transition: getComputedStyle(aside).transitionDuration,
+      brand: { box: box(brandRow), text: brandRow?.textContent ?? "", artwork: brandRow?.querySelector("img") ? new URL(brandRow.querySelector("img").src).pathname : null,
+        toggle: brandRow?.querySelector("button")?.getAttribute("aria-label") ?? null },
+      workspaceSwitch: [...aside.querySelectorAll('nav[aria-label="พื้นที่ใช้งาน"] a')].map((link) => ({
+        href: link.getAttribute("href"), text: link.textContent, name: link.getAttribute("aria-label"), current: link.getAttribute("aria-current"),
+        box: box(link), images: link.querySelectorAll("img").length,
+      })),
+      sections: [...aside.querySelectorAll("#desktop-application-navigation p[id^='navigation-section-']")].map((heading) => heading.textContent),
+      links: sidebarLinks.map((link) => {
+        const label = [...link.children].find((child) => child.tagName === "SPAN" && child.classList.contains("flex-1")) ?? null;
+        return {
+          href: link.getAttribute("href"), name: link.getAttribute("aria-label") ?? label?.textContent ?? "", label: label?.textContent ?? null,
+          current: link.getAttribute("aria-current"), tooltip: link.getAttribute("data-navigation-tooltip"), box: box(link),
+          icon: icon(link.firstElementChild), labelBox: box(label), dot: dot(link),
+        };
+      }),
+    } : null,
+    bottom: bottom ? {
+      box: box(bottom),
+      tabs: [...bottom.querySelectorAll("a")].map((link) => {
+        const iconSlot = link.querySelector("span.relative");
+        return {
+          href: link.getAttribute("href"), name: link.getAttribute("aria-label"), current: link.getAttribute("aria-current"), box: box(link),
+          slot: box(iconSlot), icon: icon(iconSlot?.firstElementChild), labelBox: box(link.querySelector("span.truncate")),
+          label: link.querySelector("span.truncate")?.textContent ?? null, dot: dot(link),
+        };
+      }),
+    } : null,
+    topBarImages: topBar ? topBar.querySelectorAll("img").length : null,
+    dotAnimation: (() => {
+      const mark = document.querySelector("aside.app-desktop-sidebar span.size-2.rounded-full, nav[aria-label='เมนูหลักบนมือถือ'] span.size-2.rounded-full");
+      return mark && visible(mark) ? getComputedStyle(mark).animationName : null;
+    })(),
+    images,
+  };
+}
+
+/** Invariants that hold before and after Phase VI.8 (ADR-0036, UI-4.1); artwork checks apply where artwork exists. */
+function assertNavigationPresentation(measured, viewport, { reducedMotion = false } = {}) {
+  for (const image of measured.images) {
+    assert(image.loaded && image.alt === "" && image.hidden === "true" && image.tabIndex < 0, `Decorative, loaded, unfocusable navigation image: ${image.src}`);
+    assert.equal(image.box.width, image.box.height, `Square navigation image: ${image.src}`);
+    // Compact artwork appears only on a current link; the brand mark is the only other image.
+    assert(image.inCurrentLink || image.inBrand, `Navigation artwork outside the current link: ${image.src}`);
+  }
+  if (measured.topBarImages !== null) assert.equal(measured.topBarImages, 0, "MobileTopBar carries no artwork");
+  if (viewport.width >= 1024) {
+    const sidebar = measured.sidebar;
+    assert(sidebar, "Desktop shows the sidebar");
+    assert.equal(measured.bottom, null, "No bottom navigation from lg");
+    const collapsed = measured.sidebarState === "collapsed";
+    assert.equal(sidebar.box.width, collapsed ? 72 : 272, `Sidebar width (${measured.sidebarState})`);
+    assert.equal(sidebar.brand.box.height, 72, "Brand row keeps 72 px");
+    if (collapsed) assert.equal(sidebar.brand.artwork, null, "Collapsed brand row shows the toggle only");
+    if (reducedMotion) assert.equal(sidebar.transition.split(",").every((value) => Number.parseFloat(value) === 0), true, "Reduced motion: no sidebar transition");
+    for (const link of sidebar.links) {
+      assert(link.box.height >= 40, `Navigation row keeps at least 40 px: ${link.href}`);
+      assert.deepEqual([link.icon.slot.width, link.icon.slot.height], [20, 20], `Icon slot stays 20 px: ${link.href}`);
+      if (collapsed) {
+        // The rail centres the icon, or the icon and its pending dot together (existing behaviour); neither is clipped.
+        const group = link.dot ? { x: link.icon.slot.x, right: link.dot.box.x + link.dot.box.width } : { x: link.icon.slot.x, right: link.icon.slot.x + 20 };
+        assert(Math.abs((group.x + group.right) / 2 - (link.box.x + link.box.width / 2)) <= 1, `Rail icon is centred: ${link.href}`);
+        assert(group.x >= link.box.x && group.right <= link.box.x + link.box.width, `Rail icon and dot stay inside the link: ${link.href}`);
+        assert(link.name && link.tooltip, `Rail link keeps its name and tooltip: ${link.href}`);
+      }
+      if (link.dot?.uncovered === false) assert.fail(`Pending dot is covered: ${link.href}`);
+    }
+    if (!collapsed) {
+      const offsets = new Set(sidebar.links.map(({ box: row, labelBox }) => labelBox.x - row.x));
+      assert.equal(offsets.size, 1, `Every label starts at the same offset, active or not (${[...offsets].join(", ")})`);
+    }
+  } else {
+    assert.equal(measured.sidebar, null, "No sidebar below lg");
+    assert.equal(Boolean(measured.bottom), measured.screen !== "flow", "Bottom tabs on root and stack screens only");
+    if (measured.bottom) {
+      assert.equal(measured.bottom.box.height, 64, "Bottom navigation keeps 64 px");
+      for (const tab of measured.bottom.tabs) {
+        assert.deepEqual([tab.slot.width, tab.slot.height], [20, 20], `Tab icon slot stays 20 px: ${tab.href}`);
+        assert(tab.box.height >= 44, `Tab keeps a 44 px target: ${tab.href}`);
+        if (tab.dot?.uncovered === false) assert.fail(`Pending dot is covered: ${tab.href}`);
+      }
+    }
+  }
+  if (reducedMotion && measured.dotAnimation !== null) assert.equal(measured.dotAnimation, "none", "Reduced motion: no pending pulse");
 }
 
 function listen(server) {
@@ -295,7 +438,7 @@ let run = { failed: false };
 let prepared = false;
 try {
   // Before any database, server or browser work, so an unusable output directory fails fast.
-  if (headerProfile) {
+  if (evidenceProfile) {
     prepareOutputDirectory(artifacts);
     prepared = true;
   }
@@ -441,7 +584,10 @@ try {
   const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES)])];
   assert.deepEqual(Object.keys(states).sort(), expectedRoles.sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
-  for (const viewport of homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS : VIEWPORTS) {
+  const runViewports = homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS
+    : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : VIEWPORTS;
+  for (const viewport of runViewports) {
+    const reducedMotion = navigationProfile && viewport.width === NAVIGATION_REDUCED_MOTION_WIDTH;
     for (const [role, patterns] of Object.entries(ROUTES)) {
       const context = await browser.newContext({
         ...(states[role] ? { storageState: states[role] } : {}),
@@ -449,6 +595,7 @@ try {
         deviceScaleFactor: viewport.phone && !profileMode ? 3 : 1,
         isMobile: viewport.phone,
         hasTouch: viewport.phone,
+        ...(reducedMotion ? { reducedMotion: "reduce" } : {}),
       });
       const liffEvents = [];
       if (workspaceLiff) {
@@ -481,6 +628,8 @@ try {
               .flatMap((heading) => [...(heading.closest("section, header")?.querySelectorAll("img") ?? [])])
               .concat([...document.querySelectorAll("header.app-shell-header img")])
               .map((image) => image.decode().catch(() => undefined))));
+          }
+          if (evidenceProfile && response?.ok()) {
             // A page that opens a modal on arrival (the Patient import rules) would hide its header and block the
             // sidebar toggle. Close it as a user would: the close button, or for the required acknowledgement (client
             // state only) its checkbox and "รับทราบและเริ่มนำเข้า". The summary records which dialog was closed.
@@ -518,9 +667,93 @@ try {
           }
           const file = resolve(artifacts, viewport.name, role.toLowerCase(), `${slug(pattern)}.png`);
           mkdirSync(dirname(file), { recursive: true });
-          // The header profile keeps the first viewport: the header and what it leaves above the fold.
-          await page.screenshot({ path: file, fullPage: !headerProfile });
-          if (headerProfile) written.push(relative(artifacts, file));
+          if (navigationProfile && response?.ok()) {
+            // Navigation images sit in the first viewport; wait for them before the capture and the measurement.
+            await page.evaluate(() => Promise.all([...document.querySelectorAll("aside.app-desktop-sidebar img, nav[aria-label='เมนูหลักบนมือถือ'] img")]
+              .map((image) => image.decode().catch(() => undefined))));
+          }
+          // The header and navigation profiles keep the first viewport: the header, sidebar and bottom tabs.
+          await page.screenshot({ path: file, fullPage: !evidenceProfile });
+          if (evidenceProfile) written.push(relative(artifacts, file));
+          if (navigationProfile && result.status === "ok") {
+            const unresolveLinks = (measured) => ({
+              ...measured,
+              sidebar: measured.sidebar && { ...measured.sidebar,
+                links: measured.sidebar.links.map((link) => ({ ...link, href: unresolve(link.href ?? "") })),
+                workspaceSwitch: measured.sidebar.workspaceSwitch.map((link) => ({ ...link, href: unresolve(link.href ?? "") })) },
+              bottom: measured.bottom && { ...measured.bottom, tabs: measured.bottom.tabs.map((tab) => ({ ...tab, href: unresolve(tab.href ?? "") })) },
+            });
+            result.reducedMotion = reducedMotion;
+            result.navigation = unresolveLinks(await page.evaluate(measureNavigationPresentation));
+            assertNavigationPresentation(result.navigation, viewport, { reducedMotion });
+            // Keyboard: the current link is reached with Tab and shows its focus ring.
+            const current = page.locator("aside.app-desktop-sidebar #desktop-application-navigation a[aria-current='page']:visible, nav[aria-label='เมนูหลักบนมือถือ'] a[aria-current='page']:visible").first();
+            if (await current.count() > 0) {
+              await current.focus();
+              await page.keyboard.press("Shift+Tab");
+              await page.keyboard.press("Tab");
+              result.navigation.focus = await current.evaluate((link) => ({
+                focused: document.activeElement === link, focusVisible: link.matches(":focus-visible"), ring: getComputedStyle(link).boxShadow !== "none",
+              }));
+              assert.deepEqual(result.navigation.focus, { focused: true, focusVisible: true, ring: true }, "The current navigation link is tabbable with a visible focus ring");
+              await current.blur();
+            }
+            const sidebarToggle = page.getByRole("button", { name: "ย่อเมนู" });
+            if (NAVIGATION_AUDIT_COLLAPSED_WIDTHS.includes(viewport.width) && await sidebarToggle.isVisible()) {
+              await sidebarToggle.click();
+              await page.locator('html[data-desktop-sidebar="collapsed"]').waitFor();
+              await page.waitForTimeout(250);
+              const collapsedFile = file.replace(/\.png$/u, "-collapsed.png");
+              await page.screenshot({ path: collapsedFile });
+              written.push(relative(artifacts, collapsedFile));
+              result.collapsed = unresolveLinks(await page.evaluate(measureNavigationPresentation));
+              assertNavigationPresentation(result.collapsed, viewport, { reducedMotion });
+              assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves the page inside the viewport");
+              // The rail tooltip appears beside the current item on hover and is never focusable.
+              const railCurrent = page.locator("#desktop-application-navigation a[aria-current='page']").first();
+              if (await railCurrent.count() > 0) {
+                await railCurrent.hover();
+                result.collapsed.tooltip = await page.evaluate(() => {
+                  const tip = document.querySelector("aside.app-desktop-sidebar > div.fixed[aria-hidden='true']");
+                  return tip ? { text: tip.textContent, focusable: tip.tabIndex >= 0 } : null;
+                });
+                assert(result.collapsed.tooltip && !result.collapsed.tooltip.focusable, "The rail tooltip shows for the current item");
+                await page.mouse.move(1, 1);
+              }
+              await page.getByRole("button", { name: "ขยายเมนู" }).click();
+              await page.locator('html[data-desktop-sidebar="expanded"]').waitFor();
+            }
+            const pendingCase = NAVIGATION_PENDING_CASES.find((entry) => entry.role === role && entry.viewport === viewport.name && entry.route === pattern);
+            if (pendingCase && !workspaceLiff) {
+              // Hold the destination's requests so the established loading state stays on screen, then release them.
+              let release;
+              const held = new Promise((done) => { release = done; });
+              const matcher = (url) => new URL(url).pathname === pendingCase.target;
+              await page.route(matcher, async (route) => { await held; await route.continue().catch(() => undefined); });
+              const scope = viewport.width >= 1024 ? page.locator("#desktop-application-navigation") : page.locator("nav[aria-label='เมนูหลักบนมือถือ']");
+              // The pending announcement joins the link's accessible name, so keep a handle from before the click.
+              const link = await scope.getByRole("link", { name: pendingCase.link, exact: true }).elementHandle();
+              assert(link, `Pending case link not found: ${pendingCase.link}`);
+              try {
+                await link.click({ noWaitAfter: true });
+                await page.locator(viewport.width >= 1024 ? "#desktop-application-navigation .sr-only:text-is('กำลังเปิดหน้า')" : "nav[aria-label='เมนูหลักบนมือถือ'] [aria-busy='true']").first().waitFor();
+                const pendingFile = file.replace(/\.png$/u, "-pending.png");
+                await page.screenshot({ path: pendingFile });
+                written.push(relative(artifacts, pendingFile));
+                result.pending = await link.evaluate((element) => ({
+                  spinner: Boolean(element.querySelector("svg.animate-spin, [class*='animate-spin']")),
+                  announcement: element.querySelector(".sr-only:last-child, [role='status']")?.textContent ?? null,
+                  images: [...element.querySelectorAll("img")].map((image) => new URL(image.src).pathname),
+                  busy: Boolean(element.querySelector("[aria-busy='true']")),
+                }));
+                assert(result.pending.spinner, "Pending navigation shows the established spinner");
+              } finally {
+                release();
+              }
+              await page.waitForURL((url) => url.pathname === pendingCase.target);
+              await page.unroute(matcher);
+            }
+          }
           if (headerProfile && result.status === "ok") {
             result.header = await page.evaluate(measureHeaderPresentation);
             assertHeaderPresentation(result.header, viewport);
@@ -647,12 +880,12 @@ settleRun(run, await runCleanupSteps([
     // Windows keeps the dev server's files locked for a moment after it exits.
     rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }],
-  ["write header output manifest", () => { if (prepared) writeOutputManifest(artifacts, [...written, "summary.json"]); }],
+  ["write evidence output manifest", () => { if (prepared) writeOutputManifest(artifacts, [...written, "summary.json"]); }],
 ]));
 
 mkdirSync(artifacts, { recursive: true });
 writeFileSync(resolve(artifacts, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
-if (headerProfile) {
+if (evidenceProfile) {
   const compared = compareWith ? await composeHeaderComparisons(compareWith, artifacts, results) : [];
   writeOutputManifest(artifacts, [...written, "summary.json", ...compared]);
 }

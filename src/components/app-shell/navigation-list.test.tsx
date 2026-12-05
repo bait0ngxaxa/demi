@@ -104,3 +104,80 @@ describe("UI-4 task sections and icon rail", () => {
     expect(html).not.toMatch(/inert|aria-hidden="true"[^>]*href|tabindex="-1"/u);
   });
 });
+
+describe("Phase VI.8 Hybrid Navigation (opt-in active artwork)", () => {
+  const hybridGroups: ApplicationNavigationGroup[] = [
+    { id: "home", label: null, workspace: "work", items: [{ href: "/app", label: "หน้าหลัก", match: "exact" }] },
+    { id: "care", label: "ดูแลผู้ป่วย", workspace: "work", items: [
+      { href: "/app/patients", label: "รายชื่อผู้ป่วย", match: "exact" },
+      { href: "/app/services", label: "จัดบริการ", match: "exact",
+        pendingAction: { count: 3, label: "รอจัดบริการ", href: "/app/services?hospitalId=H-1" } },
+    ] },
+    { id: "administration", label: "บริหาร", workspace: "work", items: [
+      { href: "/app/admin/hospitals", label: "โรงพยาบาลทั้งหมด", match: "prefix" },
+      { href: "/app/settings", label: "ตั้งค่าบัญชีส่วนตัว", match: "prefix" },
+    ] },
+  ];
+  const at = (pathname: string, render: () => string): string => {
+    location.pathname = pathname;
+    try {
+      return render();
+    } finally {
+      location.pathname = "/app/personal/knowledge";
+    }
+  };
+  const images = (html: string): string[] => html.match(/<img\b[^>]*>/gu) ?? [];
+
+  it("keeps every caller on glyphs unless it opts in, so other NavigationList surfaces do not change", () => {
+    const html = at("/app/patients", () => renderToStaticMarkup(<NavigationList groups={hybridGroups} />));
+    expect(images(html)).toEqual([]);
+    expect(html.match(/<svg aria-hidden="true"/gu)).toHaveLength(5);
+  });
+
+  it("shows compact artwork for the active supported item only; inactive items keep their glyph", () => {
+    const html = at("/app/patients", () => renderToStaticMarkup(<NavigationList activeArtwork groups={hybridGroups} />));
+    expect(images(html)).toHaveLength(1);
+    expect(html).toMatch(/<a(?=[^>]*href="\/app\/patients")(?=[^>]*aria-current="page")[^>]*><img alt="" aria-hidden="true"[^>]*src="\/assets\/artwork-compact\/hospital-patient-directory\.svg"/u);
+    expect(html.match(/<svg aria-hidden="true"/gu)).toHaveLength(4);
+    expect(html.match(/aria-current="page"/gu)).toHaveLength(1);
+  });
+
+  it("resolves the identity from the destination, not from its pending-action href, and keeps the dot", () => {
+    const html = at("/app/services", () => renderToStaticMarkup(<NavigationList activeArtwork groups={hybridGroups} />));
+    expect(html).toContain('href="/app/services?hospitalId=H-1"');
+    expect(images(html)).toEqual([expect.stringContaining("/assets/artwork-compact/osm-workspace.svg")]);
+    expect(html).toContain("รอจัดบริการ 3 รายการ</span>");
+  });
+
+  it.each([
+    ["/app", "the Work Home"],
+    ["/app/admin/hospitals", "Platform governance"],
+    ["/app/settings", "a utility destination"],
+  ])("keeps the active glyph for %s (%s)", (pathname) => {
+    const html = at(pathname, () => renderToStaticMarkup(<NavigationList activeArtwork groups={hybridGroups} />));
+    expect(html.match(/aria-current="page"/gu)).toHaveLength(1);
+    expect(images(html)).toEqual([]);
+  });
+
+  it("keeps the collapsed rail named, reachable and free of focusable artwork", () => {
+    const html = at("/app/patients", () => renderToStaticMarkup(<NavigationList activeArtwork collapsed density="compact" groups={hybridGroups} />));
+    expect(html.match(/<a\b/gu)).toHaveLength(5);
+    expect(html).toContain('aria-label="รายชื่อผู้ป่วย"');
+    expect(html).toContain('data-navigation-tooltip="รายชื่อผู้ป่วย"');
+    expect(images(html)).toHaveLength(1);
+    expect(images(html)[0]).not.toMatch(/tabindex|role=/u);
+    // The artwork adds no accessible name: the link keeps only its own label.
+    expect(images(html)[0]).toContain('alt=""');
+  });
+
+  it("keeps the pending spinner beside the artwork without replacing it", () => {
+    linkStatus.pending = true;
+    try {
+      const html = at("/app/patients", () => renderToStaticMarkup(<NavigationList activeArtwork groups={hybridGroups} />));
+      expect(images(html)).toHaveLength(1);
+      expect(html.match(/กำลังเปิดหน้า/gu)).toHaveLength(5);
+    } finally {
+      linkStatus.pending = false;
+    }
+  });
+});

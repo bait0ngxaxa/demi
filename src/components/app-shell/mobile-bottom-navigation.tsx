@@ -11,7 +11,7 @@ import { classNames } from "@/components/ui/class-names";
 import { useMobileNavigationGuard } from "./mobile-navigation-guard";
 import { useMobileScreen } from "./mobile-screen-provider";
 import { useMobileNavigationTabs } from "./use-mobile-navigation-tabs";
-import { MobileNavigationGlyph } from "./mobile-navigation-glyph";
+import { NavigationIcon } from "./navigation-icon";
 import { resolveActiveMobileTabId } from "./mobile-navigation-state";
 import type { MobileNavigationProjection, MobileNavigationTab } from "./mobile-tab-projection";
 
@@ -19,7 +19,7 @@ type MobileBottomNavigationProps = {
   projection: MobileNavigationProjection;
 };
 
-function MobileTabLinkContent({ tab }: { tab: MobileNavigationTab }): React.JSX.Element {
+function MobileTabLinkContent({ active, tab }: { active: boolean; tab: MobileNavigationTab }): React.JSX.Element {
   const { pending } = useLinkStatus();
 
   return (
@@ -31,7 +31,7 @@ function MobileTabLinkContent({ tab }: { tab: MobileNavigationTab }): React.JSX.
         <LoadingSpinner aria-hidden="true" className="size-5" />
       ) : (
         <span className="relative inline-flex">
-          <MobileNavigationGlyph icon={tab.icon} />
+          <NavigationIcon active={active} href={tab.href} icon={tab.icon} />
           <ActionRequiredDot action={tab.pendingAction} className="absolute -right-2 -top-1" />
         </span>
       )}
@@ -86,7 +86,7 @@ export function MobileBottomNavigation({
                   onNavigate={(event) => navigationGuard.onNavigate(href, event)}
                   prefetch={false}
                 >
-                  <MobileTabLinkContent tab={tab} />
+                  <MobileTabLinkContent active={activeTabId === tab.id} tab={tab} />
                 </Link>
               ) : null}
             </li>

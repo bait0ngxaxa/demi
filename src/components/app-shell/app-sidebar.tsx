@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore, type SyntheticEvent } from "react";
 
+import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
+import { resolveShellHeaderArtwork } from "@/components/artwork/workspace-header-artwork";
 import { classNames } from "@/components/ui/class-names";
 
 import {
@@ -19,6 +21,7 @@ import { LogoutButton } from "./logout-button";
 import { MobileNavigationGlyph } from "./mobile-navigation-glyph";
 import type { ApplicationNavigationGroup, ApplicationWorkspaceContext } from "./navigation-types";
 import { NavigationList } from "./navigation-list";
+import { useNavigationWorkspaceContext } from "./navigation-workspace-provider";
 import { WorkspaceSwitch } from "./workspace-switch";
 
 type AppSidebarProps = {
@@ -123,6 +126,15 @@ export function AppSidebar({
   const [tooltip, setTooltip] = useState<RailTooltip | null>(null);
   const expanded = state === "expanded";
   const collapsed = !expanded;
+  // Phase VI.8: the same rule as the Phase VI.7 mobile AppHeader (Personal workspace only), so Platform governance
+  // and operational Work keep the original brand row.
+  const brandArtwork = resolveShellHeaderArtwork(useNavigationWorkspaceContext());
+  const brand = (
+    <div className="min-w-0">
+      <p className="text-xl font-bold leading-6 tracking-[-0.03em]">DEMI</p>
+      <p className="truncate text-xs leading-5 text-white/65">ระบบบริการสุขภาพ</p>
+    </div>
+  );
 
   const initial = getDisplayNameInitial(displayName);
   const roleLine = roleLabels.length > 0 ? roleLabels.join(" · ") : "ผู้ใช้งาน DEMI";
@@ -161,10 +173,12 @@ export function AppSidebar({
         )}
       >
         {expanded ? (
-          <div className="min-w-0">
-            <p className="text-xl font-bold leading-6 tracking-[-0.03em]">DEMI</p>
-            <p className="truncate text-xs leading-5 text-white/65">ระบบบริการสุขภาพ</p>
-          </div>
+          brandArtwork ? (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <CanonicalArtwork artwork={brandArtwork} className="size-8 shrink-0" size={32} />
+              {brand}
+            </div>
+          ) : brand
         ) : (
           <span className="sr-only">DEMI ระบบบริการสุขภาพ</span>
         )}
@@ -191,7 +205,7 @@ export function AppSidebar({
         id="desktop-application-navigation"
         onScroll={hideTooltip}
       >
-        <NavigationList collapsed={collapsed} density="compact" groups={navigation} />
+        <NavigationList activeArtwork collapsed={collapsed} density="compact" groups={navigation} />
       </nav>
       <div
         className={classNames(
