@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_GOVERNANCE_CASES, expectedNavigationAuditCases, navigationExpectation,
+  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_GOVERNANCE_CASES, expectedNavigationAuditCases, navigationExpectation, navigationPendingExpectation,
 } from "./navigation-visual-audit-profile.mjs";
 
 const caseKey = ({ role, viewport, route }) => `${role} ${viewport} ${route}`;
@@ -24,7 +24,8 @@ export function readNavigationAuditRows(rows, label, expected = expectedNavigati
     const key = caseKey({ role, viewport, route });
     assert.equal(status, "ok", `${label}: ${key}`);
     assert(navigation && typeof navigation === "object", `${label}: missing navigation geometry for ${key}`);
-    if (NAVIGATION_AUDIT_COLLAPSED_WIDTHS.includes(Number(viewport))) assert(collapsed, `${label}: missing collapsed rail for ${key}`);
+    const desktop = NAVIGATION_AUDIT_COLLAPSED_WIDTHS.includes(Number(viewport));
+    assert.equal(Boolean(collapsed), desktop, `${label}: ${desktop ? "missing" : "unexpected"} collapsed rail for ${key}`);
     assert(!seen.has(key), `${label}: duplicate navigation audit case ${key}`);
     seen.add(key);
     return { role, viewport, route, navigation, collapsed: collapsed ?? null, pending: pending ?? null };
@@ -78,7 +79,7 @@ const sidebarArtwork = (measured) => (measured.sidebar?.links ?? []).flatMap(({ 
 const tabArtwork = (measured) => (measured.bottom?.tabs ?? []).flatMap(({ icon }) => icon?.src ? [icon.src] : []);
 
 /** The declared Phase VI.8 presentation of one capture. */
-function assertDeclaredArtwork(measured, { role, route }, key) {
+export function assertDeclaredNavigationArtwork(measured, { role, route }, key) {
   const expectation = navigationExpectation(role, route);
   const governance = NAVIGATION_GOVERNANCE_CASES.includes(`${role} ${route}`);
   if (governance) assert.deepEqual(measured.images, [], `Platform governance gained artwork: ${key}`);
@@ -94,12 +95,22 @@ function assertDeclaredArtwork(measured, { role, route }, key) {
   }
 }
 
+export function assertNavigationPending(pending, identity, { liff = false, label = caseKey(identity) } = {}) {
+  const expected = navigationPendingExpectation(identity, { liff });
+  assert.equal(pending != null, Boolean(expected), `${expected ? "Missing" : "Unexpected"} pending capture: ${label}`);
+  if (!expected) return;
+  assert.equal(pending.spinner, true, `Pending navigation keeps the established spinner: ${label}`);
+  assert.equal(pending.announcement, expected.announcement, `Pending announcement changed: ${label}`);
+  assert.equal(pending.busy, expected.busy, `Pending aria-busy changed: ${label}`);
+  assert.deepEqual(pending.images, [], `Unexpected artwork on the pending destination: ${label}`);
+}
+
 /**
  * `change`: `before` is the baseline navigation and `after` this phase. The navigation contract and geometry must
  * match, the baseline has no navigation artwork, and the after run shows exactly the declared artwork. `same`: two
  * captures of one build (ordinary browser and Workspace LIFF) must present identical navigation and artwork.
  */
-export function compareNavigationAudits(beforeRows, afterRows, { presentation = "change", expected = expectedNavigationAuditCases() } = {}) {
+export function compareNavigationAudits(beforeRows, afterRows, { presentation = "change", liff = false, expected = expectedNavigationAuditCases({ liff }) } = {}) {
   assert(["change", "same"].includes(presentation), `Unknown presentation mode ${presentation}`);
   const expectedKeys = new Set(expected.map(caseKey));
   if (presentation === "same") beforeRows = beforeRows.filter((row) => expectedKeys.has(caseKey(row)));
@@ -109,6 +120,9 @@ export function compareNavigationAudits(beforeRows, afterRows, { presentation = 
   const rows = after.map((row) => {
     const key = caseKey(row);
     const reference = beforeByKey.get(key);
+    // --liff compares the ordinary reference (which still captures pending) to the mocked LIFF subset.
+    assertNavigationPending(reference.pending, reference, { label: `before ${key}` });
+    assertNavigationPending(row.pending, row, { liff, label: `after ${key}` });
     const pairs = [[reference.navigation, row.navigation], ...(row.collapsed ? [[reference.collapsed, row.collapsed]] : [])];
     for (const [then, now] of pairs) {
       assertSameNavigationContract(then, now, key);
@@ -116,13 +130,8 @@ export function compareNavigationAudits(beforeRows, afterRows, { presentation = 
         assert.deepEqual(now.images.map(({ src }) => src), then.images.map(({ src }) => src), `Different navigation artwork: ${key}`);
       } else {
         assert.deepEqual(then.images, [], `Expected baseline navigation without artwork: ${key}`);
-        assertDeclaredArtwork(now, row, key);
+        assertDeclaredNavigationArtwork(now, row, key);
       }
-    }
-    assert.equal(Boolean(row.pending), Boolean(reference.pending), `Pending capture presence changed: ${key}`);
-    if (row.pending) {
-      assert(row.pending.spinner && reference.pending.spinner, `Pending navigation keeps the established spinner: ${key}`);
-      assert.equal(row.pending.announcement, reference.pending.announcement, `Pending announcement changed: ${key}`);
     }
     const current = row.navigation.sidebar?.links.find(({ current: state }) => state === "page") ?? null;
     const currentTab = row.navigation.bottom?.tabs.find(({ current: state }) => state === "page") ?? null;
@@ -176,7 +185,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   assert(beforePath && afterPath && paths.length === 2,
     "Usage: node scripts/compare-navigation-visual-audits.mjs [--same-presentation] [--liff] [--markdown] <before summary.json> <after summary.json>");
   const read = async (path) => JSON.parse(await readFile(path, "utf8"));
-  const result = compareNavigationAudits(await read(beforePath), await read(afterPath), { presentation, expected: expectedNavigationAuditCases({ liff }) });
+  const result = compareNavigationAudits(await read(beforePath), await read(afterPath), { presentation, liff });
   if (process.argv.includes("--markdown")) process.stdout.write(navigationDimensionTable(result.rows));
   else console.log(JSON.stringify({ ...result, rows: undefined }, null, 2));
 }

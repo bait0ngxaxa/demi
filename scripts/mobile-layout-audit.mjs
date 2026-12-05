@@ -20,12 +20,15 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirectory, writeOutputManifest } from "./artifact-output-path.mjs";
+import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirectory, writeEvidenceFile, writeOutputManifest } from "./artifact-output-path.mjs";
+import { assertDeclaredHeader } from "./compare-header-visual-audits.mjs";
+import { assertDeclaredNavigationArtwork, assertNavigationPending } from "./compare-navigation-visual-audits.mjs";
+import { composeEvidenceComparisons } from "./compose-evidence-comparisons.mjs";
 import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
-import { HEADER_AUDIT_COLLAPSED_WIDTHS, HEADER_AUDIT_VIEWPORTS, headerAuditRoutes } from "./header-visual-audit-profile.mjs";
+import { HEADER_AUDIT_COLLAPSED_WIDTHS, HEADER_AUDIT_VIEWPORTS, NETWORK_REPORTING_ROUTE, headerAuditRoutes } from "./header-visual-audit-profile.mjs";
 import {
-  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_PENDING_CASES, NAVIGATION_REDUCED_MOTION_WIDTH, navigationAuditRoutes, navigationAuditViewports,
+  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_REDUCED_MOTION_WIDTH, navigationAuditRoutes, navigationPendingExpectation, navigationAuditViewports,
 } from "./navigation-visual-audit-profile.mjs";
 import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
@@ -133,29 +136,16 @@ function measureHeaderPresentation() {
   };
 }
 
-/** Before | after sheets for every header or navigation capture both runs have; returns the written names relative to `afterDir`. */
-async function composeHeaderComparisons(beforeDir, afterDir, rows) {
-  const sharp = require("sharp");
-  const names = rows.flatMap(({ viewport, role, route, collapsed, pending }) => {
-    const name = `${viewport}/${role.toLowerCase()}/${slug(route)}.png`;
-    return [name, ...(collapsed ? [name.replace(/\.png$/u, "-collapsed.png")] : []), ...(pending ? [name.replace(/\.png$/u, "-pending.png")] : [])];
+/** The screenshots this run's browser cases are expected to produce. */
+function comparisonNames(rows) {
+  return rows.flatMap(({ viewport, role, route, collapsed, pending }) => {
+    const stem = `${viewport}/${role.toLowerCase()}/${slug(route)}`;
+    return [`${stem}.png`, ...(collapsed ? [`${stem}-collapsed.png`] : []), ...(pending ? [`${stem}-pending.png`] : [])];
   });
-  const compared = [];
-  for (const name of names) {
-    const before = resolve(beforeDir, name);
-    const after = resolve(afterDir, name);
-    if (!existsSync(before) || !existsSync(after)) continue;
-    const [left, right] = await Promise.all([sharp(before).metadata(), sharp(after).metadata()]);
-    const gap = 24;
-    const target = resolve(afterDir, "compare", name);
-    assert(inside(afterDir, target));
-    mkdirSync(dirname(target), { recursive: true });
-    await sharp({ create: { width: left.width + gap + right.width, height: Math.max(left.height, right.height), channels: 3, background: "#ffffff" } })
-      .composite([{ input: before, left: 0, top: 0 }, { input: after, left: left.width + gap, top: 0 }])
-      .png().toFile(target);
-    compared.push(`compare/${name}`);
-  }
-  return compared;
+}
+
+async function captureEvidence(page, file) {
+  await writeEvidenceFile(artifacts, relative(artifacts, file), () => page.screenshot(), written);
 }
 
 /** Invariants that hold before and after Phase VI.7; artwork-specific checks apply only where artwork is present. */
@@ -655,13 +645,16 @@ try {
             result.transport = "workspace-liff";
           }
           await page.evaluate(() => document.fonts.ready.then(() => undefined));
-          const landed = new URL(page.url()).pathname;
+          const landing = new URL(page.url());
+          const landed = landing.pathname;
+          const destination = new URL(resolveRoute(EXPECTED_REDIRECTS[pattern] ?? pattern), base);
           if (!response || response.status() >= 400) {
             result.status = "error";
             result.detail = `HTTP ${response?.status() ?? "no response"}`;
             // The isolated server's recent output names the failing module; it holds fixture data only.
             console.error(output.slice(-3000));
-          } else if (landed !== resolveRoute(EXPECTED_REDIRECTS[pattern] ?? pattern)) {
+          } else if (landed !== destination.pathname
+            || [...destination.searchParams].some(([name, value]) => landing.searchParams.get(name) !== value)) {
             result.status = "error";
             result.detail = `redirected to ${unresolve(landed)}`;
           }
@@ -673,8 +666,8 @@ try {
               .map((image) => image.decode().catch(() => undefined))));
           }
           // The header and navigation profiles keep the first viewport: the header, sidebar and bottom tabs.
-          await page.screenshot({ path: file, fullPage: !evidenceProfile });
-          if (evidenceProfile) written.push(relative(artifacts, file));
+          if (evidenceProfile) await captureEvidence(page, file);
+          else await page.screenshot({ path: file, fullPage: true });
           if (navigationProfile && result.status === "ok") {
             const unresolveLinks = (measured) => ({
               ...measured,
@@ -704,8 +697,7 @@ try {
               await page.locator('html[data-desktop-sidebar="collapsed"]').waitFor();
               await page.waitForTimeout(250);
               const collapsedFile = file.replace(/\.png$/u, "-collapsed.png");
-              await page.screenshot({ path: collapsedFile });
-              written.push(relative(artifacts, collapsedFile));
+              await captureEvidence(page, collapsedFile);
               result.collapsed = unresolveLinks(await page.evaluate(measureNavigationPresentation));
               assertNavigationPresentation(result.collapsed, viewport, { reducedMotion });
               assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves the page inside the viewport");
@@ -723,8 +715,8 @@ try {
               await page.getByRole("button", { name: "ขยายเมนู" }).click();
               await page.locator('html[data-desktop-sidebar="expanded"]').waitFor();
             }
-            const pendingCase = NAVIGATION_PENDING_CASES.find((entry) => entry.role === role && entry.viewport === viewport.name && entry.route === pattern);
-            if (pendingCase && !workspaceLiff) {
+            const pendingCase = navigationPendingExpectation(result, { liff: workspaceLiff });
+            if (pendingCase) {
               // Hold the destination's requests so the established loading state stays on screen, then release them.
               let release;
               const held = new Promise((done) => { release = done; });
@@ -738,8 +730,7 @@ try {
                 await link.click({ noWaitAfter: true });
                 await page.locator(viewport.width >= 1024 ? "#desktop-application-navigation .sr-only:text-is('กำลังเปิดหน้า')" : "nav[aria-label='เมนูหลักบนมือถือ'] [aria-busy='true']").first().waitFor();
                 const pendingFile = file.replace(/\.png$/u, "-pending.png");
-                await page.screenshot({ path: pendingFile });
-                written.push(relative(artifacts, pendingFile));
+                await captureEvidence(page, pendingFile);
                 result.pending = await link.evaluate((element) => ({
                   spinner: Boolean(element.querySelector("svg.animate-spin, [class*='animate-spin']")),
                   announcement: element.querySelector(".sr-only:last-child, [role='status']")?.textContent ?? null,
@@ -754,18 +745,45 @@ try {
               await page.unroute(matcher);
             }
           }
+          if (navigationProfile && result.status === "ok") {
+            assertNavigationPending(result.pending, result, { liff: workspaceLiff });
+            if (!baseline) {
+              assertDeclaredNavigationArtwork(result.navigation, result, pattern);
+              if (result.collapsed) assertDeclaredNavigationArtwork(result.collapsed, result, `${pattern} collapsed`);
+            }
+          }
           if (headerProfile && result.status === "ok") {
             result.header = await page.evaluate(measureHeaderPresentation);
             assertHeaderPresentation(result.header, viewport);
+            if (!baseline) assertDeclaredHeader(result.header, result);
+            if (pattern === NETWORK_REPORTING_ROUTE) {
+              result.reportingDestination = `${landing.pathname}${landing.search}`;
+              const breadcrumbs = page.getByRole("navigation", { name: "ลำดับหน้า" });
+              if (viewport.width >= 1024) {
+                result.reportingBreadcrumbs = await breadcrumbs.locator("li").evaluateAll((items) => items.map((item) => ({
+                  label: item.textContent.trim(), href: item.querySelector("a")?.getAttribute("href") ?? null,
+                  current: item.querySelector("[aria-current='page']") !== null,
+                })));
+                assert.deepEqual(result.reportingBreadcrumbs, [
+                  { label: "หน้าหลัก", href: "/app", current: false },
+                  { label: "รายงานโรงพยาบาล", href: "/app/hospitals/reporting", current: false },
+                  { label: "ลูกข่าย", href: null, current: true },
+                ], "Network reporting keeps its desktop breadcrumb trail");
+              } else {
+                assert(!await breadcrumbs.isVisible(), "Desktop breadcrumbs stay hidden on mobile");
+                result.reportingUp = await page.locator("[data-mobile-top-bar] [data-up-navigation]").getAttribute("href");
+                assert.equal(result.reportingUp, "/app/hospitals/reporting", "Network reporting returns to Hospital reporting");
+              }
+            }
             const sidebarToggle = page.getByRole("button", { name: "ย่อเมนู" });
             if (HEADER_AUDIT_COLLAPSED_WIDTHS.includes(viewport.width) && await sidebarToggle.isVisible()) {
               await sidebarToggle.click();
               await page.locator('html[data-desktop-sidebar="collapsed"]').waitFor();
               const collapsedFile = file.replace(/\.png$/u, "-collapsed.png");
-              await page.screenshot({ path: collapsedFile });
-              written.push(relative(artifacts, collapsedFile));
+              await captureEvidence(page, collapsedFile);
               result.collapsed = await page.evaluate(measureHeaderPresentation);
               assertHeaderPresentation(result.collapsed, viewport);
+              if (!baseline) assertDeclaredHeader(result.collapsed, result, `${pattern} collapsed`);
               assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves the page inside the viewport");
               await page.getByRole("button", { name: "ขยายเมนู" }).click();
               await page.locator('html[data-desktop-sidebar="expanded"]').waitFor();
@@ -851,6 +869,7 @@ try {
       await context.close();
     }
   }
+  if (compareWith) await composeEvidenceComparisons(compareWith, artifacts, comparisonNames(results), written);
 } catch (error) {
   run = { failed: true, error };
 }
@@ -880,15 +899,16 @@ settleRun(run, await runCleanupSteps([
     // Windows keeps the dev server's files locked for a moment after it exits.
     rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }],
-  ["write evidence output manifest", () => { if (prepared) writeOutputManifest(artifacts, [...written, "summary.json"]); }],
+  ["write audit summary", () => {
+    if (evidenceProfile && !prepared) return;
+    mkdirSync(artifacts, { recursive: true });
+    // Include ownership before writing, so any partial summary is also recoverable.
+    written.push("summary.json");
+    writeFileSync(resolve(artifacts, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
+  }],
+  ["write evidence output manifest", () => { if (prepared) writeOutputManifest(artifacts, written); }],
 ]));
 
-mkdirSync(artifacts, { recursive: true });
-writeFileSync(resolve(artifacts, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
-if (evidenceProfile) {
-  const compared = compareWith ? await composeHeaderComparisons(compareWith, artifacts, results) : [];
-  writeOutputManifest(artifacts, [...written, "summary.json", ...compared]);
-}
 const count = (status) => results.filter((result) => result.status === status).length;
 console.log(`\nMobile layout audit (${production ? "production" : "development"}): ${results.length} route and viewport results in ${relative(root, artifacts)}`);
 console.log(`ok ${count("ok")} · known overflow ${count("known-overflow")} · new overflow ${count("overflow")} · escape ${count("escape")} · stale allowlist ${count("stale-allowlist")} · errors ${count("error")}`);

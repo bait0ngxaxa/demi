@@ -2,8 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import sharp from "sharp";
 
-import { assertSeparateDirectories, OUTPUT_MANIFEST, prepareOutputDirectory, resolveArtifactDirectory, writeOutputManifest } from "./artifact-output-path.mjs";
+import { assertSeparateDirectories, OUTPUT_MANIFEST, prepareOutputDirectory, resolveArtifactDirectory, writeEvidenceFile, writeOutputManifest } from "./artifact-output-path.mjs";
+import { composeEvidenceComparisons } from "./compose-evidence-comparisons.mjs";
+import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 
 let sandbox;
 let root;
@@ -120,6 +123,46 @@ describe("assertSeparateDirectories", () => {
 });
 
 describe("prepareOutputDirectory", () => {
+  it("recovers a completed comparison and a partial write while preserving the original error", async () => {
+    const before = resolveArtifactDirectory(root, ".artifacts/before");
+    const output = resolveArtifactDirectory(root, ".artifacts/after");
+    prepareOutputDirectory(before);
+    prepareOutputDirectory(output);
+    const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: "white" } }).png().toBuffer();
+    writeFileSync(resolve(before, "first.png"), png);
+    writeFileSync(resolve(output, "first.png"), png);
+    const written = ["first.png"];
+    const cause = new Error("injected write failure");
+    let error;
+    try {
+      await composeEvidenceComparisons(before, output, ["first.png"], written);
+      await writeEvidenceFile(output, "compare/second.png", () => png, written, (fd) => {
+        writeFileSync(fd, png.subarray(0, 4));
+        throw cause;
+      });
+    } catch (failure) {
+      error = failure;
+    }
+    const cleaned = await runCleanupSteps([
+      ["failing resource cleanup", () => { throw new Error("cleanup failure"); }],
+      ["persist manifest", () => writeOutputManifest(output, written)],
+    ]);
+    expect(() => settleRun({ failed: true, error }, cleaned, () => {})).toThrow(cause);
+    expect(error).toBe(cause);
+    expect(JSON.parse(readFileSync(resolve(output, OUTPUT_MANIFEST), "utf8")))
+      .toEqual(["compare/first.png", "compare/second.png", "first.png"]);
+    expect((await sharp(resolve(output, "compare/first.png")).metadata()).width).toBe(28);
+    expect(readFileSync(resolve(output, "compare/second.png"))).toHaveLength(4);
+    prepareOutputDirectory(output);
+    expect(existsSync(resolve(output, "compare"))).toBe(false);
+    expect(readFileSync(resolve(before, "first.png"))).toEqual(png);
+    expect(readFileSync(resolve(outside, "keep.txt"), "utf8")).toBe("outside");
+  });
+
+  it("reports a missing declared comparison instead of silently skipping it", async () => {
+    await expect(composeEvidenceComparisons(outside, root, ["missing.png"], []))
+      .rejects.toThrow("Missing comparison screenshot: missing.png");
+  });
   it("creates a missing directory and accepts an empty one", () => {
     const output = resolve(root, ".artifacts/new");
     prepareOutputDirectory(output);
