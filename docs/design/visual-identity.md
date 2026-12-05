@@ -102,3 +102,32 @@ The header family keeps four separate jobs. Phase VI.7 adds decorative artwork t
 | Mobile root `AppHeader`, `work` or unresolved | None. The client context cannot tell governance from operational work. |
 
 Module headers use the `MODULE_HEADER_ARTWORK` key that their Home shortcut, or LINE action, already uses. Detail, form, import-step, assessment, recovery, confirmation and error headers stay plain. `PageHeaderSkeleton`, `DirectorySkeleton`, `FormSkeleton` and `HomeHeroSkeleton` take an opt-in `artwork` flag. It reserves the same blank square ([shared sizes](../../src/components/artwork/header-artwork-size.ts)) and never shows an identity before the context is known. No artwork was added; the registry stays at 23 drawings. The [module header inventory](../verification/workspace-header-visual-identity/module-header-inventory.md) lists every integrated route, and the [verification record](../verification/workspace-header-visual-identity/README.md) holds the browser evidence.
+
+## Phase VI.8 Compact navigation
+
+Hybrid Navigation shows Concept D in the desktop sidebar and the mobile bottom navigation without changing their layout. Navigation stays clear first: only the current item changes.
+
+| State | Presentation |
+| --- | --- |
+| Inactive item | Existing line glyph |
+| Current item with a compact identity | Compact drawing, 24 px, inside the 20 px glyph slot |
+| Current item without one (Work Home, utilities, Platform governance, unmapped) | Existing glyph |
+| Pending navigation | Existing spinner and announcement (desktop: after the label; mobile: replaces the icon) |
+| Pending action | Existing `ActionRequiredDot`, unmoved |
+
+The current fill, text colour, weight and `aria-current` are unchanged, so the current item reads the same without the drawing or without colour.
+
+**Compact variants.** [The compact registry](../../src/lib/artwork/compact-registry.ts) registers 17 variants of existing canonical identities in `public/assets/artwork-compact/`. Each keeps its canonical key and file name. A compact drawing uses a `0 0 32 32` grid with 2 units clear, a dark underside offset 2 units, a flat face, and only colours from its canonical drawing, with no gradients. Draw marks at 1.5–2.4 units with round caps, and check them at 20, 24, 26 and 32 px on the active fill and on white (`npm run artwork:compact-contact-sheet`). Add a variant only for an identity that a navigation destination uses. See the [inventory](../verification/navigation-visual-identity/compact-artwork-inventory.md).
+
+**Mapping.** [`resolveNavigationArtwork`](../../src/components/artwork/navigation-artwork.ts) maps the projected href to an identity after projection. It never reads labels, glyph names or permissions, and never changes the href or the current state. The Work Home `/app` keeps its glyph because it is also the Platform governance Home. "ข้อมูลสุขภาพ" keeps its glyph because no identity is justified yet. See the [semantic mapping](../verification/navigation-visual-identity/semantic-mapping-inventory.md).
+
+**Surfaces.**
+
+| Surface | Treatment |
+| --- | --- |
+| [`AppSidebar`](../../src/components/app-shell/app-sidebar.tsx) expanded list and collapsed rail | `NavigationList activeArtwork`. Rows stay 40 px, the label offset and dot position are unchanged, the rail icon stays centred |
+| Desktop brand row | 32 px `workspace-entry` beside the wordmark in the Personal workspace only, the Phase VI.7 `AppHeader` rule. Work, Platform governance and the collapsed rail keep the original row, still 72 px |
+| [`MobileBottomNavigation`](../../src/components/app-shell/mobile-bottom-navigation.tsx) | Current tab only. The bar stays 64 px with the same tabs, labels and links |
+| `WorkspaceSwitch`, mobile More hub, `MobileTopBar` | Unchanged. `NavigationList` artwork is opt-in, and the More hub has its own component |
+
+[`NavigationIcon`](../../src/components/app-shell/navigation-icon.tsx) is the one icon slot both surfaces share. [`CompactNavigationArtwork`](../../src/components/artwork/compact-navigation-artwork.tsx) renders a decorative `img` (`alt=""`, `aria-hidden`, 24 × 24, `-m-0.5`) that is never focusable. The ordinary browser and Workspace LIFF use the same components. See the [verification record](../verification/navigation-visual-identity/README.md).
