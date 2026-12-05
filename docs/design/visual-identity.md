@@ -76,3 +76,29 @@ The public Workspace LIFF entry (`WorkspaceLiffEntryScreen` in [the root entry](
 | Failure or unavailable | `INIT_FAILED`, `UNAVAILABLE`, `NAVIGATION_INVALID`, `LOOP_STOPPED`, `CONTINUATION_FAILED` | Static attention glyph on `warning-soft` in the indicator slot, a 1 px `warning/30` panel border and no busy state |
 
 The copy, live region, heading association, panel structure, readable width and absence of controls are unchanged. All five failure states share one restrained warning treatment, keeping their existing meanings and adding no categories. The SVG is a static same-origin file under `/assets/artwork/`. Proxy treats it as a static asset before the document rewrite. The Home grid, Work tools, workspace headers, sidebar, bottom navigation and Account LIFF keep their existing presentation. See [the verification record](../verification/workspace-liff-visual-identity/README.md).
+
+## Phase VI.7 Workspace headers
+
+The header family keeps four separate jobs. Phase VI.7 adds decorative artwork to three of them and does not merge them.
+
+| Component | Job | Artwork |
+| --- | --- | --- |
+| [`HomeHero`](../../src/components/home/home-hero.tsx) | Title of `/app` and `/app/personal`, Hospital chip, next appointment or primary action | Optional `artwork`: 48 px on phones, 56 px from `sm`, beside the title only |
+| [`PageHeader`](../../src/components/ui/page-header.tsx) | Content header: title, description, desktop breadcrumbs, context, actions; first renders the `MobileTopBar` | Optional `artwork`: 40 px, 48 px from `lg`, beside the title only. Callers opt in. |
+| [`AppHeader`](../../src/components/app-shell/app-header.tsx) | Mobile/tablet root-screen bar: DEMI wordmark and workspace label, 56 px, sticky | 32 px `workspace-entry` beside the wordmark, Personal workspace only |
+| `MobileTopBar` | Up/Close and title on stack and flow screens (ADR-0036) | None |
+
+[The header artwork module](../../src/components/artwork/workspace-header-artwork.ts) owns every choice. It reads state the page already projected. It never reads copy, pathnames or `actor.roles` order, and it grants nothing.
+
+| Context | Artwork |
+| --- | --- |
+| Personal Home | `patient-workspace`, the workspace rather than a Patient's medical status |
+| Work Home, selected Hospital where the actor is not an active OSM | `hospital-operations`. A selectable area is an active direct membership or an active OSM relationship (ADR-0013), so this is a Hospital membership. |
+| Work Home, selected Hospital where the actor is an active OSM, only care actions | `osm-workflow-coordination`, the LINE OSM work menu's identity |
+| Work Home, an OSM relationship and a Hospital-only action at one Hospital | `workspace-entry`. Hospital roles and OSM are exclusive, so this is a conflicting record. |
+| Work Home `none` (restricted, unavailable or only shared work) | `workspace-entry` |
+| Work Home `system` (Platform governance) | None. The original hero is unchanged. |
+| Mobile root `AppHeader`, Personal workspace | `workspace-entry` |
+| Mobile root `AppHeader`, `work` or unresolved | None. The client context cannot tell governance from operational work. |
+
+Module headers use the `MODULE_HEADER_ARTWORK` key that their Home shortcut, or LINE action, already uses. Detail, form, import-step, assessment, recovery, confirmation and error headers stay plain. `PageHeaderSkeleton`, `DirectorySkeleton`, `FormSkeleton` and `HomeHeroSkeleton` take an opt-in `artwork` flag. It reserves the same blank square ([shared sizes](../../src/components/artwork/header-artwork-size.ts)) and never shows an identity before the context is known. No artwork was added; the registry stays at 23 drawings.

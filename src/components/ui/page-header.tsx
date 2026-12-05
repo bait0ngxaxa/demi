@@ -1,6 +1,10 @@
 import Link from "next/link";
 import type { MouseEventHandler, ReactNode } from "react";
 
+import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
+import { PAGE_HEADER_ARTWORK } from "@/components/artwork/header-artwork-size";
+import type { ArtworkKey } from "@/lib/artwork/registry";
+
 import { classNames } from "./class-names";
 import { MobileTopBar } from "./mobile-top-bar";
 
@@ -18,6 +22,11 @@ type PageHeaderProps = {
   hideActionsBelowLg?: boolean;
   context?: ReactNode;
   onBreadcrumbClick?: MouseEventHandler<HTMLAnchorElement>;
+  /**
+   * Decorative module identity beside the title (40px, 48px from lg). Only primary module landing pages opt in; it
+   * never enters the MobileTopBar, and the header renders exactly as before without it.
+   */
+  artwork?: ArtworkKey;
 };
 
 export function PageHeader({
@@ -28,9 +37,15 @@ export function PageHeader({
   hideActionsBelowLg = false,
   context,
   onBreadcrumbClick,
+  artwork,
 }: PageHeaderProps): React.JSX.Element {
   const upHref = breadcrumbs?.findLast(({ href }) => Boolean(href))?.href ?? null;
   const breadcrumbFocus = "focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-header-surface";
+  const heading = (
+    <h1 className={classNames("text-balance break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl", artwork ? "min-w-0 flex-1" : undefined)}>
+      {title}
+    </h1>
+  );
 
   return (
     <>
@@ -60,9 +75,13 @@ export function PageHeader({
         ) : null}
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 basis-80 flex-1">
-            <h1 className="text-balance break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl">
-              {title}
-            </h1>
+            {artwork ? (
+              // Only the title shares the row, so the description, context and actions keep their full width.
+              <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+                <CanonicalArtwork artwork={artwork} className={PAGE_HEADER_ARTWORK.className} size={PAGE_HEADER_ARTWORK.size} />
+                {heading}
+              </div>
+            ) : heading}
             {description ? <p className="type-readable mt-1.5 break-words text-[15px] leading-6 text-header-muted sm:text-base sm:leading-7">{description}</p> : null}
             {context != null ? <div className="mt-3 min-w-0">{context}</div> : null}
           </div>
