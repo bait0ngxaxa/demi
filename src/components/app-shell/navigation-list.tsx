@@ -10,6 +10,7 @@ import { navigationPendingAction } from "./navigation-pending-actions";
 import { classNames } from "@/components/ui/class-names";
 
 import { getNavigationItemIcon, MobileNavigationGlyph } from "./mobile-navigation-glyph";
+import { NavigationIcon } from "./navigation-icon";
 import { compareNavigationSections } from "./navigation-sections";
 import {
   getWorkspaceContextForPathname,
@@ -23,6 +24,8 @@ import type {
 } from "./navigation-types";
 
 type NavigationListProps = {
+  /** Phase VI.8 Hybrid Navigation, opt-in per caller: the active item shows its compact artwork. */
+  activeArtwork?: boolean;
   groups: readonly ApplicationNavigationGroup[];
   availableContexts?: readonly ApplicationWorkspaceContext[];
   /** Icon rail: every item stays reachable as an icon link named by `aria-label`; headings are visually hidden. */
@@ -35,6 +38,7 @@ type NavigationListProps = {
 };
 
 export function NavigationList({
+  activeArtwork = false,
   availableContexts: providedAvailableContexts,
   collapsed = false,
   density = "default",
@@ -126,7 +130,11 @@ export function NavigationList({
                       prefetch={item.prefetch}
                       onNavigate={onNavigate ? (event) => onNavigate(event, action?.href ?? item.href) : undefined}
                     >
-                      <MobileNavigationGlyph icon={getNavigationItemIcon(item)} />
+                      {activeArtwork ? (
+                        <NavigationIcon active={active} href={item.href} icon={getNavigationItemIcon(item)} />
+                      ) : (
+                        <MobileNavigationGlyph icon={getNavigationItemIcon(item)} />
+                      )}
                       {collapsed ? null : <span className="min-w-0 flex-1">{item.label}</span>}
                       <ActionRequiredDot action={action} tone={tone === "desktop" && !active ? "desktop" : "mobile"} />
                       <NavigationPendingHint />

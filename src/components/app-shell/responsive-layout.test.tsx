@@ -45,7 +45,7 @@ describe("responsive shell contract", () => {
     const sidebar = source("src/components/app-shell/app-sidebar.tsx");
     expect(sidebar).not.toMatch(/\binert\b/);
     // One scrolling region holds every section, account last; nothing else in the sidebar scrolls.
-    expect(sidebar).toContain('<NavigationList collapsed={collapsed} density="compact" groups={navigation} />');
+    expect(sidebar).toContain('<NavigationList activeArtwork collapsed={collapsed} density="compact" groups={navigation} />');
     expect(sidebar.match(/overflow-y-auto/g)).toHaveLength(1);
     expect(sidebar).toContain("overflow-x-clip");
     expect(sidebar).toContain("h-app-header");

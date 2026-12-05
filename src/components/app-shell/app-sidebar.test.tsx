@@ -120,3 +120,17 @@ describe("collapsed desktop sidebar icon rail", () => {
     expect(tooltip()).toBeNull();
   });
 });
+
+describe("collapsed rail with Phase VI.8 Hybrid Navigation", () => {
+  it("keeps the brand row control-only and the active Work Home on its glyph, with the rail tooltip intact", () => {
+    const sidebar = renderSidebar();
+    expect(sidebar.querySelector("aside")?.dataset.state).toBe("collapsed");
+    // No mark in the collapsed brand row: the expand control stays its only visible content.
+    expect(sidebar.querySelectorAll("aside > div:first-child img")).toHaveLength(0);
+    const active = sidebar.querySelector<HTMLAnchorElement>('#desktop-application-navigation a[aria-current="page"]');
+    expect(active?.getAttribute("aria-label")).toBe("หน้าหลัก");
+    expect(active?.querySelector("img")).toBeNull();
+    expect(active?.querySelector("svg")).not.toBeNull();
+    expect(active?.dataset.navigationTooltip).toBe("หน้าหลัก");
+  });
+});
