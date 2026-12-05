@@ -1,5 +1,9 @@
 # DEMI Project Context
 
+## CURRENT-status addendum — Workspace header artwork (Phase VI.7)
+
+Personal Home shows `patient-workspace` beside the greeting. Work Home shows `hospital-operations` for a selected Hospital membership, `osm-workflow-coordination` for a selected OSM relationship and the neutral `workspace-entry` without an unambiguous context. Platform governance keeps its original hero. The mobile root bar adds a 32 px `workspace-entry` mark in the Personal workspace only, within its 56 px height. Sixteen primary module landing headers opt into the drawing their Home shortcut or LINE action already uses. Detail, form, flow, error and governance headers stay plain, and `MobileTopBar`, sidebar and bottom navigation are unchanged. Header choices read already-projected state and grant nothing; screen kinds, navigation, LIFF transport and the 23 SVGs are unchanged. See the [header rules](design/visual-identity.md#phase-vi7-workspace-headers) and [verification](verification/workspace-header-visual-identity/README.md).
+
 ## CURRENT-status addendum — Workspace LIFF entry identity (Phase VI.6)
 
 The public Workspace LIFF entry screen, shared by `/` and the document transport shell, shows the generic `workspace-entry` drawing beside the DEMI wordmark in all eight states. Progress states keep the existing loading indicator, busy state and slow-loading hint. The five failure and unavailable states use a static attention mark and a warning-tinted border, with unchanged copy and no controls. The LIFF lifecycle, transport, Proxy, authorization, Account LIFF and Home presentation are unchanged. Operational LINE destinations still render the existing shared app. A mocked Workspace LIFF Home audit matches the ordinary browser at every audited role and width. Real-device UAT is not executed. See the [entry presentation](design/visual-identity.md#phase-vi6-workspace-liff-entry) and [verification](verification/workspace-liff-visual-identity/README.md).

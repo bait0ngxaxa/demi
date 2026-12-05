@@ -5,17 +5,23 @@
 // sees) or on absolute descendants that escape a horizontal scroller. Screenshots are not compared pixel by pixel.
 // Requires the disposable DB (test:db:up + prisma:migrate:test) and Playwright installed outside the repo.
 // The fixture resets the disposable DB exactly like the integration global setup.
+// --header (Phase VI.7, scripts/header-visual-audit-profile.mjs) measures workspace and module headers instead and
+// accepts --output <dir>, --baseline <git-ref> (render that commit's app/ and src/ in the copy, for before captures)
+// and --compare <before-dir> (before | after sheets); its directories stay inside .artifacts/ (artifact-output-path.mjs).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirectory, writeOutputManifest } from "./artifact-output-path.mjs";
+import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
+import { HEADER_AUDIT_COLLAPSED_WIDTHS, HEADER_AUDIT_VIEWPORTS, headerAuditRoutes } from "./header-visual-audit-profile.mjs";
 import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
@@ -28,10 +34,26 @@ const homeOnly = process.argv.includes("--home");
 // Phase VI.6: open each Home through the Workspace LIFF entry with the mocked SDK (tests/fixtures/workspace-liff-sdk.mjs,
 // aliased only in the disposable copy) instead of a direct document request. Compare with an ordinary --home run.
 const workspaceLiff = process.argv.includes("--liff");
-assert(!workspaceLiff || homeOnly, "--liff is only supported with --home");
+const headerProfile = process.argv.includes("--header");
+assert(!(homeOnly && headerProfile), "--home and --header are separate profiles");
+assert(!workspaceLiff || homeOnly || headerProfile, "--liff is only supported with --home or --header");
+/** Home and header profiles sign in only their own roles and seed the multi-role Home accounts. */
+const profileMode = homeOnly || headerProfile;
 const WORKSPACE_LIFF_ID = "1000000001-Workspace";
 const allowlistPath = resolve(root, "scripts/mobile-layout-known-overflow.json");
-const artifacts = resolve(root, homeOnly ? (workspaceLiff ? ".artifacts/home-visual-identity-liff" : ".artifacts/home-visual-identity") : ".artifacts/mobile-layout");
+const argument = (name) => {
+  const index = process.argv.indexOf(name);
+  return index === -1 ? null : process.argv[index + 1] ?? null;
+};
+const baseline = headerProfile ? argument("--baseline") : null;
+assert(baseline === null || /^[\w./-]+$/u.test(baseline), "--baseline must be a plain git ref or commit");
+const artifacts = headerProfile
+  ? resolveArtifactDirectory(root, argument("--output") ?? (workspaceLiff ? ".artifacts/workspace-header-visual-identity-liff" : ".artifacts/workspace-header-visual-identity"))
+  : resolve(root, homeOnly ? (workspaceLiff ? ".artifacts/home-visual-identity-liff" : ".artifacts/home-visual-identity") : ".artifacts/mobile-layout");
+const compareWith = headerProfile && process.argv.includes("--compare") ? resolveArtifactDirectory(root, argument("--compare"), "--compare") : null;
+if (compareWith) assertSeparateDirectories(artifacts, compareWith);
+/** Header profile files written by this run, relative to `artifacts`; recorded as the manifest even on failure. */
+const written = [];
 
 const VIEWPORTS = [
   { name: "360x740", width: 360, height: 740, phone: true },
@@ -40,8 +62,115 @@ const VIEWPORTS = [
 ];
 /** Route paths by role, in run order (scripts/mobile-layout-routes.mjs; --home: scripts/home-visual-audit-profile.mjs). */
 const ROUTES = homeOnly ? HOME_AUDIT_ROUTES
+  : headerProfile ? headerAuditRoutes({ liff: workspaceLiff })
   : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
 const homeViewports = HOME_AUDIT_VIEWPORTS;
+
+/**
+ * Runs in the page (header profile). Geometry of the content header, its artwork, the root AppHeader and the
+ * MobileTopBar, and the facts the header assertions check. Boxes are CSS pixels rounded to 0.5.
+ */
+function measureHeaderPresentation() {
+  const round = (value) => Math.round(value * 2) / 2;
+  const box = (element) => {
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return { x: round(rect.x), y: round(rect.y + window.scrollY), width: round(rect.width), height: round(rect.height) };
+  };
+  const visible = (element) => Boolean(element) && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+  const main = document.querySelector("#application-main-content");
+  const headings = [...(main?.querySelectorAll("h1") ?? [])].filter(visible);
+  const heading = headings[0] ?? null;
+  const contentHeader = heading?.closest("section, header") ?? null;
+  const appHeader = [...document.querySelectorAll("header.app-shell-header")].find(visible) ?? null;
+  const topBar = [...document.querySelectorAll("[data-mobile-top-bar]")].find(visible) ?? null;
+  const image = (element) => ({
+    src: new URL(element.currentSrc || element.src).pathname, alt: element.getAttribute("alt"), hidden: element.getAttribute("aria-hidden"),
+    loaded: element.complete && element.naturalWidth === 128 && element.naturalHeight === 128,
+    focusable: element.tabIndex >= 0 || Boolean(element.closest("a, button")), box: box(element),
+  });
+  const artwork = [...(contentHeader?.querySelectorAll("img") ?? [])].filter(visible).map(image);
+  const intersects = (a, b) => Boolean(a && b) && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const headingBox = box(heading);
+  // Thai marks may extend past the line box; they are clipped only where the heading or a container up to its header
+  // stops overflow and the content no longer fits.
+  const clips = (element) => ["hidden", "clip"].some((value) => [getComputedStyle(element).overflowX, getComputedStyle(element).overflowY].includes(value));
+  let clipped = false;
+  for (let element = heading; element && contentHeader?.contains(element); element = element.parentElement) {
+    if (clips(element) && (element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1)) clipped = true;
+  }
+  const firstShortcut = [...(main?.querySelectorAll(["personal-shortcuts-heading", "work-home-menu-heading", "work-home-tools-heading"]
+    .map((id) => `section:has(h2#${id}) a`).join(", ")) ?? [])].find(visible);
+  return {
+    screen: document.querySelector("[data-mobile-screen]")?.getAttribute("data-mobile-screen") ?? null,
+    sidebar: document.documentElement.getAttribute("data-desktop-sidebar"),
+    headingCount: headings.length,
+    heading: heading ? { text: heading.textContent, box: headingBox, lineHeight: getComputedStyle(heading).lineHeight,
+      clipped } : null,
+    contentHeader: contentHeader ? { tag: contentHeader.tagName.toLowerCase(), box: box(contentHeader) } : null,
+    artwork,
+    artworkOverlapsHeading: artwork.some((item) => intersects(item.box, headingBox)),
+    artworkOutsideHeader: artwork.some(({ box: item }) => {
+      const outer = box(contentHeader);
+      return !outer || item.x < outer.x || item.y < outer.y || item.x + item.width > outer.x + outer.width || item.y + item.height > outer.y + outer.height;
+    }),
+    appHeader: appHeader ? { box: box(appHeader), text: appHeader.textContent, artwork: [...appHeader.querySelectorAll("img")].map(image),
+      controls: appHeader.querySelectorAll("a, button, input, select, textarea, [tabindex]").length } : null,
+    topBar: topBar ? { box: box(topBar), images: topBar.querySelectorAll("img").length,
+      control: topBar.querySelector("a, button")?.getAttribute("aria-label") ?? null } : null,
+    firstShortcutTop: firstShortcut ? box(firstShortcut).y : null,
+    viewportHeight: window.innerHeight,
+  };
+}
+
+/** Before | after sheets for every header capture both runs have; returns the written names relative to `afterDir`. */
+async function composeHeaderComparisons(beforeDir, afterDir, rows) {
+  const sharp = require("sharp");
+  const names = rows.flatMap(({ viewport, role, route, collapsed }) => {
+    const name = `${viewport}/${role.toLowerCase()}/${slug(route)}.png`;
+    return collapsed ? [name, name.replace(/\.png$/u, "-collapsed.png")] : [name];
+  });
+  const compared = [];
+  for (const name of names) {
+    const before = resolve(beforeDir, name);
+    const after = resolve(afterDir, name);
+    if (!existsSync(before) || !existsSync(after)) continue;
+    const [left, right] = await Promise.all([sharp(before).metadata(), sharp(after).metadata()]);
+    const gap = 24;
+    const target = resolve(afterDir, "compare", name);
+    assert(inside(afterDir, target));
+    mkdirSync(dirname(target), { recursive: true });
+    await sharp({ create: { width: left.width + gap + right.width, height: Math.max(left.height, right.height), channels: 3, background: "#ffffff" } })
+      .composite([{ input: before, left: 0, top: 0 }, { input: after, left: left.width + gap, top: 0 }])
+      .png().toFile(target);
+    compared.push(`compare/${name}`);
+  }
+  return compared;
+}
+
+/** Invariants that hold before and after Phase VI.7; artwork-specific checks apply only where artwork is present. */
+function assertHeaderPresentation(measured, viewport) {
+  assert.equal(measured.headingCount, 1, "Exactly one visible page heading");
+  assert(measured.contentHeader, "The heading sits in a section or header");
+  assert(!measured.heading.clipped, "The page heading is not clipped");
+  assert(!measured.artworkOverlapsHeading, "Header artwork does not overlap the heading");
+  assert(!measured.artworkOutsideHeader, "Header artwork stays inside its header");
+  for (const item of [...measured.artwork, ...(measured.appHeader?.artwork ?? [])]) {
+    assert(item.loaded && item.alt === "" && item.hidden === "true" && !item.focusable, `Decorative, loaded, unfocusable artwork: ${item.src}`);
+    assert.equal(item.box.width, item.box.height, `Square artwork: ${item.src}`);
+  }
+  if (viewport.width < 1024) {
+    // ADR-0036: the root bar on root screens, the top bar on stack and flow screens, never both.
+    assert.equal(Boolean(measured.appHeader), measured.screen === "root", "AppHeader shows on root screens only");
+    if (measured.appHeader) {
+      assert(measured.appHeader.box.height <= 56.5, `AppHeader keeps its 56px bar (${measured.appHeader.box.height})`);
+      assert.equal(measured.appHeader.controls, 0, "AppHeader has no controls");
+    }
+    if (measured.topBar) assert.equal(measured.topBar.images, 0, "MobileTopBar carries no artwork");
+  } else {
+    assert.equal(measured.appHeader, null, "No AppHeader from lg");
+  }
+}
 
 function listen(server) {
   return new Promise((done, reject) => {
@@ -162,7 +291,14 @@ let server;
 let browser;
 let fixturePrisma;
 const results = [];
+let run = { failed: false };
+let prepared = false;
 try {
+  // Before any database, server or browser work, so an unusable output directory fails fast.
+  if (headerProfile) {
+    prepareOutputDirectory(artifacts);
+    prepared = true;
+  }
   await assertDisposableIntegrationDatabase(database);
   const providerPort = await listen(provider);
   const authUrl = `http://127.0.0.1:${providerPort}`;
@@ -179,7 +315,7 @@ try {
   await resetDisposableDatabase();
   const { seedMobileLayoutFixture } = await jiti.import(resolve(root, "tests/mobile-layout/mobile-layout-fixture.ts"));
   fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
-  const fixture = await seedMobileLayoutFixture({ homeOnly });
+  const fixture = await seedMobileLayoutFixture({ homeOnly: profileMode, longNamePatient: headerProfile });
   for (const account of fixture.accounts) syntheticSession(authUrl, account);
   // The Terms version the fixture accepted (the same query as tests/integration/support/legal.ts).
   const terms = await database.legalDocumentVersion.findFirst({
@@ -212,6 +348,25 @@ try {
     copyFileSync(resolve(root, name), target);
   }
   symlinkSync(resolve(root, "node_modules"), resolve(temporary, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+  if (baseline) {
+    // Before captures: every app/ and src/ file that differs from <baseline> takes its baseline content, and a file
+    // the baseline lacks is left out of the copy. The fixture, routes and harness stay current.
+    const changed = spawnSync("git", ["diff", "--name-only", "-z", baseline, "--", "app", "src"], { cwd: root, encoding: "utf8", windowsHide: true });
+    assert.equal(changed.status, 0, changed.stderr);
+    const added = spawnSync("git", ["ls-files", "--others", "--exclude-standard", "-z", "--", "app", "src"], { cwd: root, encoding: "utf8", windowsHide: true });
+    assert.equal(added.status, 0, added.stderr);
+    for (const name of new Set([...changed.stdout.split("\0"), ...added.stdout.split("\0")].filter(Boolean))) {
+      const target = resolve(temporary, name);
+      assert(inside(temporary, target));
+      const original = spawnSync("git", ["show", `${baseline}:${name}`], { cwd: root, encoding: "buffer", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+      if (original.status === 0) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, original.stdout);
+      } else if (existsSync(target)) {
+        rmSync(target);
+      }
+    }
+  }
   {
     // Both modes use the default Turbopack bundler, as the CI Production Build does. Turbopack resolves nothing
     // outside its root and the linked node_modules lives in the repository, so the root is the nearest directory
@@ -281,17 +436,17 @@ try {
   const states = { PUBLIC: undefined };
   for (const account of fixture.accounts) {
     assert(!(account.role in states), `Two fixture accounts share the role key ${account.role}`);
-    states[account.role] = !homeOnly || account.role in ROUTES ? await signIn(account) : undefined;
+    states[account.role] = !profileMode || account.role in ROUTES ? await signIn(account) : undefined;
   }
   const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES)])];
   assert.deepEqual(Object.keys(states).sort(), expectedRoles.sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
-  for (const viewport of homeOnly ? homeViewports : VIEWPORTS) {
+  for (const viewport of homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS : VIEWPORTS) {
     for (const [role, patterns] of Object.entries(ROUTES)) {
       const context = await browser.newContext({
         ...(states[role] ? { storageState: states[role] } : {}),
         viewport: { width: viewport.width, height: viewport.height },
-        deviceScaleFactor: viewport.phone && !homeOnly ? 3 : 1,
+        deviceScaleFactor: viewport.phone && !profileMode ? 3 : 1,
         isMobile: viewport.phone,
         hasTouch: viewport.phone,
       });
@@ -319,6 +474,30 @@ try {
           if (homeOnly && response?.ok()) {
             await page.locator(pattern === "/app/personal" ? "#personal-home-heading" : "#work-home-heading").waitFor();
           }
+          if (headerProfile && response?.ok()) {
+            await page.locator("#application-main-content h1:visible").first().waitFor();
+            // Header artwork sits in the first viewport, so its lazy images load; wait for them before measuring.
+            await page.evaluate(() => Promise.all([...document.querySelectorAll("#application-main-content h1")]
+              .flatMap((heading) => [...(heading.closest("section, header")?.querySelectorAll("img") ?? [])])
+              .concat([...document.querySelectorAll("header.app-shell-header img")])
+              .map((image) => image.decode().catch(() => undefined))));
+            // A page that opens a modal on arrival (the Patient import rules) would hide its header and block the
+            // sidebar toggle. Close it as a user would: the close button, or for the required acknowledgement (client
+            // state only) its checkbox and "รับทราบและเริ่มนำเข้า". The summary records which dialog was closed.
+            const openDialog = page.locator("dialog[open]");
+            if (await openDialog.count() > 0) {
+              const dialog = openDialog.first();
+              result.closedDialog = (await dialog.locator("h2").first().textContent())?.trim() ?? "dialog";
+              const close = dialog.getByRole("button", { name: "ปิดหน้าต่าง" });
+              if (await close.isEnabled()) {
+                await close.click();
+              } else {
+                await dialog.getByRole("checkbox").check();
+                await dialog.getByRole("button", { name: "รับทราบและเริ่มนำเข้า" }).click();
+              }
+              await page.locator("dialog[open]").waitFor({ state: "detached" }).catch(() => page.locator("dialog[open]").waitFor({ state: "hidden" }));
+            }
+          }
           if (workspaceLiff) {
             const events = liffEvents.slice(firstEvent);
             const resolved = events.find(({ kind, path }) => kind === "init:resolved" && path.startsWith(`${requested}?`));
@@ -339,7 +518,26 @@ try {
           }
           const file = resolve(artifacts, viewport.name, role.toLowerCase(), `${slug(pattern)}.png`);
           mkdirSync(dirname(file), { recursive: true });
-          await page.screenshot({ path: file, fullPage: true });
+          // The header profile keeps the first viewport: the header and what it leaves above the fold.
+          await page.screenshot({ path: file, fullPage: !headerProfile });
+          if (headerProfile) written.push(relative(artifacts, file));
+          if (headerProfile && result.status === "ok") {
+            result.header = await page.evaluate(measureHeaderPresentation);
+            assertHeaderPresentation(result.header, viewport);
+            const sidebarToggle = page.getByRole("button", { name: "ย่อเมนู" });
+            if (HEADER_AUDIT_COLLAPSED_WIDTHS.includes(viewport.width) && await sidebarToggle.isVisible()) {
+              await sidebarToggle.click();
+              await page.locator('html[data-desktop-sidebar="collapsed"]').waitFor();
+              const collapsedFile = file.replace(/\.png$/u, "-collapsed.png");
+              await page.screenshot({ path: collapsedFile });
+              written.push(relative(artifacts, collapsedFile));
+              result.collapsed = await page.evaluate(measureHeaderPresentation);
+              assertHeaderPresentation(result.collapsed, viewport);
+              assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves the page inside the viewport");
+              await page.getByRole("button", { name: "ขยายเมนู" }).click();
+              await page.locator('html[data-desktop-sidebar="expanded"]').waitFor();
+            }
+          }
           if (homeOnly && result.status === "ok") {
             const homeLinks = page.locator("main section").filter({
               has: page.locator("h2:is(#personal-shortcuts-heading, #work-home-menu-heading, #work-home-tools-heading)"),
@@ -390,9 +588,9 @@ try {
               await page.getByRole("button", { name: "ขยายเมนู" }).click();
             }
           }
-          if (viewport.phone || homeOnly) {
+          if (viewport.phone || profileMode) {
             result.overflow = await page.evaluate(measureOverflow);
-            const escapes = await page.evaluate(measureContainment, homeOnly ? "main" : undefined);
+            const escapes = await page.evaluate(measureContainment, profileMode ? "main" : undefined);
             const allowed = knownOverflow.has(`${viewport.name} ${pattern}`);
             if (escapes.length > 0) {
               const detail = escapes.map(({ tag, id, classPrefix, text, scroller }) =>
@@ -420,28 +618,44 @@ try {
       await context.close();
     }
   }
-} finally {
-  if (browser) await browser.close();
-  if (server && server.exitCode === null) {
-    server.kill();
-    await Promise.race([new Promise((done) => server.once("exit", done)), new Promise((done) => setTimeout(done, 5000))]);
-  }
-  provider.closeAllConnections();
-  await new Promise((done) => provider.close(done));
-  if (fixturePrisma) await fixturePrisma.$disconnect();
-  await database.$disconnect();
-  if (temporary && inside(resolve(tmpdir()), resolve(temporary))) {
-    try {
-      // Windows keeps the dev server's files locked for a moment after it exits.
-      rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
-    } catch (error) {
-      console.warn(`Could not remove the disposable copy ${temporary}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
+} catch (error) {
+  run = { failed: true, error };
 }
+// Each step is attempted even if an earlier one fails; the run's own failure stays the reported error.
+settleRun(run, await runCleanupSteps([
+  ["close browser", () => browser?.close()],
+  ["stop Next server", async () => {
+    if (!server || server.exitCode !== null) return;
+    if (process.platform === "win32") {
+      // The dev server spawns workers; end the whole tree.
+      const result = spawnSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true, encoding: "utf8" });
+      if (result.status !== 0 && server.exitCode === null) throw new Error(`taskkill exited ${result.status}: ${result.stderr.trim()}`);
+    } else {
+      server.kill();
+    }
+    await Promise.race([new Promise((done) => server.once("exit", done)), new Promise((done) => setTimeout(done, 5000))]);
+  }],
+  ["close synthetic provider", () => new Promise((done, reject) => {
+    provider.closeAllConnections();
+    if (!provider.listening) return done();
+    provider.close((error) => (error ? reject(error) : done()));
+  })],
+  ["disconnect fixture Prisma", () => fixturePrisma?.$disconnect()],
+  ["disconnect audit Prisma", () => database.$disconnect()],
+  ["remove disposable copy", () => {
+    if (!temporary || !inside(resolve(tmpdir()), resolve(temporary))) return;
+    // Windows keeps the dev server's files locked for a moment after it exits.
+    rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }],
+  ["write header output manifest", () => { if (prepared) writeOutputManifest(artifacts, [...written, "summary.json"]); }],
+]));
 
 mkdirSync(artifacts, { recursive: true });
 writeFileSync(resolve(artifacts, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
+if (headerProfile) {
+  const compared = compareWith ? await composeHeaderComparisons(compareWith, artifacts, results) : [];
+  writeOutputManifest(artifacts, [...written, "summary.json", ...compared]);
+}
 const count = (status) => results.filter((result) => result.status === status).length;
 console.log(`\nMobile layout audit (${production ? "production" : "development"}): ${results.length} route and viewport results in ${relative(root, artifacts)}`);
 console.log(`ok ${count("ok")} · known overflow ${count("known-overflow")} · new overflow ${count("overflow")} · escape ${count("escape")} · stale allowlist ${count("stale-allowlist")} · errors ${count("error")}`);

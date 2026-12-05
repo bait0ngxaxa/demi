@@ -1,0 +1,7515 @@
+[
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 58.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 362
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 716,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/personal/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นัดหมาย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 193.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/personal/care",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "บริการ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 193.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/personal/medications",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ยาของฉัน",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/personal/wellness",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สุขภาพ",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/family",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ครอบครัวและผู้ดูแล",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": null
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT",
+    "route": "/app/personal/password",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เปลี่ยนรหัสผ่าน",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ปิด"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_LONG_NAME",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ศรีสุดาวรรณ์พิมพ์ชนกนันท์ เจริญสุขสวัสดิ์ภิญโญยิ่งวัฒนกุลชัย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 88
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 275
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 430,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 247
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 402,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OSM",
+    "route": "/app/patients/assigned",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ป่วยที่รับผิดชอบ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OSM",
+    "route": "/app/services",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดบริการ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OSM",
+    "route": "/app/patients/[rel]",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 295
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 450,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "MEMBER",
+    "route": "/app/patients",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายชื่อผู้ป่วย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 295
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 450,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายการนัดหมาย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 193.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/users",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ใช้และสิทธิ์",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/hospitals/reporting",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายงานโรงพยาบาล",
+        "box": {
+          "x": 37,
+          "y": 161,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 140,
+          "width": 288,
+          "height": 139.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 68,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/hospitals/knowledge",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและความรู้",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 139.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/hospitals/content",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและสื่อความรู้",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 125.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": null
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/patients/provision",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "closedDialog": "ข้อควรรู้ก่อนนำเข้าผู้ป่วย",
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นำเข้าผู้ป่วย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 173.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "OWNER",
+    "route": "/app/appointments/new",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เลือกผู้ป่วย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ปิด"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 295
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 450,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "NETWORK_OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 288,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 260.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 415.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "ADMIN",
+    "route": "/app/admin/hospitals",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "การกำกับดูแลโรงพยาบาล",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 372.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 527.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 58.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 246
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 401,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 437
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 592,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 58.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 246
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 401,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 389
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 544,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 58.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 246
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 401,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "320",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 246,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 288,
+          "height": 103.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 320,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 260.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 615,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/personal/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นัดหมาย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 193.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/personal/care",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "บริการ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 193.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/personal/medications",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ยาของฉัน",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/personal/wellness",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สุขภาพ",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/family",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ครอบครัวและผู้ดูแล",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": null
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT",
+    "route": "/app/personal/password",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เปลี่ยนรหัสผ่าน",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ปิด"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_LONG_NAME",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ศรีสุดาวรรณ์พิมพ์ชนกนันท์ เจริญสุขสวัสดิ์ภิญโญยิ่งวัฒนกุลชัย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 88
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 275
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 430,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 247
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 402,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OSM",
+    "route": "/app/patients/assigned",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ป่วยที่รับผิดชอบ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OSM",
+    "route": "/app/services",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดบริการ",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OSM",
+    "route": "/app/patients/[rel]",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 271
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 426,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "MEMBER",
+    "route": "/app/patients",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายชื่อผู้ป่วย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 271
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 426,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายการนัดหมาย",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 193.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/users",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ใช้และสิทธิ์",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/hospitals/reporting",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายงานโรงพยาบาล",
+        "box": {
+          "x": 37,
+          "y": 161,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 140,
+          "width": 358,
+          "height": 139.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 68,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/hospitals/knowledge",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและความรู้",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 139.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/hospitals/content",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและสื่อความรู้",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": null
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/patients/provision",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "closedDialog": "ข้อควรรู้ก่อนนำเข้าผู้ป่วย",
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นำเข้าผู้ป่วย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 149.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "OWNER",
+    "route": "/app/appointments/new",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เลือกผู้ป่วย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ปิด"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 271
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 426,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "NETWORK_OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 37,
+          "y": 93,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 72,
+          "width": 358,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 260.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 415.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "ADMIN",
+    "route": "/app/admin/hospitals",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "การกำกับดูแลโรงพยาบาล",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 101.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 372.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 527.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 216.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 371.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 391.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 546.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 216.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 371.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 367.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 522.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 216.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 371.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "390",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 37,
+          "y": 109,
+          "width": 316,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 16,
+          "y": 88,
+          "width": 358,
+          "height": 103.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 276
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 638,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT",
+    "route": "/app/personal/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นัดหมาย",
+        "box": {
+          "x": 49,
+          "y": 117,
+          "width": 538.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT",
+    "route": "/app/personal/care",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "บริการ",
+        "box": {
+          "x": 49,
+          "y": 117,
+          "width": 539.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 133
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT",
+    "route": "/app/personal/medications",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ยาของฉัน",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT",
+    "route": "/app/personal/wellness",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สุขภาพ",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT",
+    "route": "/app/family",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ครอบครัวและผู้ดูแล",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": null
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT",
+    "route": "/app/personal/password",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เปลี่ยนรหัสผ่าน",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 622,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 672,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 720,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ปิด"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT_LONG_NAME",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ศรีสุดาวรรณ์พิมพ์ชนกนันท์ เจริญสุขสวัสดิ์ภิญโญยิ่งวัฒนกุลชัย",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 73
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 276.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 439.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 270.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 433.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OSM",
+    "route": "/app/patients/assigned",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ป่วยที่รับผิดชอบ",
+        "box": {
+          "x": 49,
+          "y": 117,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OSM",
+    "route": "/app/services",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดบริการ",
+        "box": {
+          "x": 49,
+          "y": 117,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OSM",
+    "route": "/app/patients/[rel]",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 270.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 433.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "MEMBER",
+    "route": "/app/patients",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายชื่อผู้ป่วย",
+        "box": {
+          "x": 49,
+          "y": 117,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 270.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 433.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายการนัดหมาย",
+        "box": {
+          "x": 49,
+          "y": 117,
+          "width": 563,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/users",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ใช้และสิทธิ์",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/hospitals/reporting",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายงานโรงพยาบาล",
+        "box": {
+          "x": 49,
+          "y": 172.5,
+          "width": 530.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 140,
+          "width": 720,
+          "height": 90
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 68,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/hospitals/knowledge",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและความรู้",
+        "box": {
+          "x": 49,
+          "y": 104.5,
+          "width": 479,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 90
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/hospitals/content",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและสื่อความรู้",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": null
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/patients/provision",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "closedDialog": "ข้อควรรู้ก่อนนำเข้าผู้ป่วย",
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นำเข้าผู้ป่วย",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 568,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "OWNER",
+    "route": "/app/appointments/new",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เลือกผู้ป่วย",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 78.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ปิด"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 270.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 433.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "NETWORK_OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 49,
+          "y": 93,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 72,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "images": 0,
+        "control": "ย้อนกลับ"
+      },
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 260
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 423,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "ADMIN",
+    "route": "/app/admin/hospitals",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "การกำกับดูแลโรงพยาบาล",
+        "box": {
+          "x": 49,
+          "y": 117,
+          "width": 670,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 112.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 320
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 483,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 240
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 403,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 330.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 493.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 240
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 403,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 330.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 493.5,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 240
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่ส่วนตัว",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": 403,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "768",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 53,
+          "y": 125,
+          "width": 662,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 24,
+          "y": 96,
+          "width": 720,
+          "height": 126.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": {
+        "box": {
+          "x": 0,
+          "y": 0,
+          "width": 768,
+          "height": 56
+        },
+        "text": "DEMIพื้นที่งาน",
+        "artwork": [],
+        "controls": 0
+      },
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 844
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 253,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 174
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 484.5,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 161.5,
+          "y": 70.5,
+          "width": 253,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 136.5,
+          "y": 48,
+          "width": 1024,
+          "height": 174
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 484.5,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/personal/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นัดหมาย",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 836.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "นัดหมาย",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 836.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1024,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/personal/care",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "บริการ",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 835.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 189
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "บริการ",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 835.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1024,
+          "height": 189
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/personal/medications",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ยาของฉัน",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 838,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 896,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "ยาของฉัน",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 838,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 896,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/personal/wellness",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สุขภาพ",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 838,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 896,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "สุขภาพ",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 838,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 896,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/family",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ครอบครัวและผู้ดูแล",
+        "box": {
+          "x": 333,
+          "y": 69,
+          "width": 838,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 896,
+          "height": 82.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "ครอบครัวและผู้ดูแล",
+        "box": {
+          "x": 196.5,
+          "y": 69,
+          "width": 838,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 896,
+          "height": 82.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT",
+    "route": "/app/personal/password",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เปลี่ยนรหัสผ่าน",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 614,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 672,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "flow",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "เปลี่ยนรหัสผ่าน",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 614,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 672,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_LONG_NAME",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ศรีสุดาวรรณ์พิมพ์ชนกนันท์ เจริญสุขสวัสดิ์ภิญโญยิ่งวัฒนกุลชัย",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 658.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ศรีสุดาวรรณ์พิมพ์ชนกนันท์ เจริญสุขสวัสดิ์ภิญโญยิ่งวัฒนกุลชัย",
+        "box": {
+          "x": 175.5,
+          "y": 70.5,
+          "width": 658.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 150.5,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 466.5,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 192.5,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 466.5,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OSM",
+    "route": "/app/patients/assigned",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ป่วยที่รับผิดชอบ",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 923.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ป่วยที่รับผิดชอบ",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1060.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1241,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OSM",
+    "route": "/app/services",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดบริการ",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดบริการ",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1182.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OSM",
+    "route": "/app/patients/[rel]",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "สมชาย ตรวจหน้าจอ",
+        "box": {
+          "x": 240.5,
+          "y": 129,
+          "width": 1094,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 211.5,
+          "y": 48,
+          "width": 1152,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 392.5,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 192.5,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 392.5,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "MEMBER",
+    "route": "/app/patients",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายชื่อผู้ป่วย",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายชื่อผู้ป่วย",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1182.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 392.5,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 175,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 150,
+          "y": 48,
+          "width": 1258,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 392.5,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/appointments",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายการนัดหมาย",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 939,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายการนัดหมาย",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1075.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/users",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ใช้และสิทธิ์",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "ผู้ใช้และสิทธิ์",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1182.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/hospitals/reporting",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายงานโรงพยาบาล",
+        "box": {
+          "x": 333,
+          "y": 208.5,
+          "width": 906.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 116,
+          "width": 1104,
+          "height": 154
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "รายงานโรงพยาบาล",
+        "box": {
+          "x": 179,
+          "y": 208.5,
+          "width": 1061,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 150,
+          "y": 116,
+          "width": 1258,
+          "height": 154
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/hospitals/knowledge",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและความรู้",
+        "box": {
+          "x": 333,
+          "y": 140.5,
+          "width": 775,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 154
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและความรู้",
+        "box": {
+          "x": 196.5,
+          "y": 140.5,
+          "width": 775,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1024,
+          "height": 154
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/hospitals/content",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและสื่อความรู้",
+        "box": {
+          "x": 333,
+          "y": 69,
+          "width": 966,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 116.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "ข่าวสารและสื่อความรู้",
+        "box": {
+          "x": 196.5,
+          "y": 69,
+          "width": 966,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1024,
+          "height": 116.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/patients/provision",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "closedDialog": "ข้อควรรู้ก่อนนำเข้าผู้ป่วย",
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "นำเข้าผู้ป่วย",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 944,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "นำเข้าผู้ป่วย",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1080.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1182.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "OWNER",
+    "route": "/app/appointments/new",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "flow",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "เลือกผู้ป่วย",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "flow",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "เลือกผู้ป่วย",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1182.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 142.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "NETWORK_OWNER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 392.5,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 192.5,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 158
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 392.5,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "NETWORK_OWNER",
+    "route": "/app/hospitals/network",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "stack",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "stack",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "จัดการลูกข่าย",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1182.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 69,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 155.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 525,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 193,
+          "y": 69,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 168,
+          "y": 48,
+          "width": 1240,
+          "height": 155.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 525,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "ADMIN",
+    "route": "/app/admin/hospitals",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "การกำกับดูแลโรงพยาบาล",
+        "box": {
+          "x": 333,
+          "y": 129,
+          "width": 1046,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "การกำกับดูแลโรงพยาบาล",
+        "box": {
+          "x": 196.5,
+          "y": 129,
+          "width": 1182.5,
+          "height": 36.5
+        },
+        "lineHeight": "36.6px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "header",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 176.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_ADMIN",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 69,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 207.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 577,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 192.5,
+          "y": 69,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 207.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 577,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_ADMIN",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 277.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 192.5,
+          "y": 70.5,
+          "width": 277.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 210
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 444.5,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 192.5,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 210
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 444.5,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_MEMBER",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 277.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 175,
+          "y": 70.5,
+          "width": 277.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 150,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_OSM",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 210
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 444.5,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 192.5,
+          "y": 70.5,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1240.5,
+          "height": 210
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 444.5,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "PATIENT_OSM",
+    "route": "/app/personal",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 329,
+          "y": 70.5,
+          "width": 277.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "สวัสดี, ผู้ทดสอบ หลายบทบาท",
+        "box": {
+          "x": 192.5,
+          "y": 70.5,
+          "width": 277.5,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 167.5,
+          "y": 48,
+          "width": 1024,
+          "height": 138
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": 249,
+      "viewportHeight": 1000
+    }
+  },
+  {
+    "viewport": "1440",
+    "role": "RESTRICTED_MEMBER",
+    "route": "/app",
+    "status": "ok",
+    "overflow": null,
+    "detail": null,
+    "header": {
+      "screen": "root",
+      "sidebar": "expanded",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 329,
+          "y": 69,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 304,
+          "y": 48,
+          "width": 1104,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    },
+    "collapsed": {
+      "screen": "root",
+      "sidebar": "collapsed",
+      "headingCount": 1,
+      "heading": {
+        "text": "พื้นที่ทำงาน",
+        "box": {
+          "x": 193,
+          "y": 69,
+          "width": 109,
+          "height": 29.5
+        },
+        "lineHeight": "29.28px",
+        "clipped": false
+      },
+      "contentHeader": {
+        "tag": "section",
+        "box": {
+          "x": 168,
+          "y": 48,
+          "width": 1240,
+          "height": 71.5
+        }
+      },
+      "artwork": [],
+      "artworkOverlapsHeading": false,
+      "artworkOutsideHeader": false,
+      "appHeader": null,
+      "topBar": null,
+      "firstShortcutTop": null,
+      "viewportHeight": 1000
+    }
+  }
+]
