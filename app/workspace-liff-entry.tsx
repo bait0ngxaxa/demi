@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
+import { AttentionGlyph } from "@/components/ui/glyphs";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { SLOW_LOADING_HINT, useSlowLoadingHint } from "@/components/line/use-slow-loading-hint";
 
@@ -47,12 +49,18 @@ export function WorkspaceLiffEntryScreen({
   return (
     <main className="min-h-dvh bg-canvas px-4 py-8 text-ink sm:py-12">
       <div className="mx-auto w-full max-w-xl">
-        <header className="mb-8">
-          <p className="text-sm font-semibold text-brand">DEMI</p>
+        <header className="mb-6 flex items-center gap-3">
+          {/* Brand identity for every state: a neutral workspace, never a sign of sign-in, linking or loaded data. */}
+          <CanonicalArtwork artwork="workspace-entry" className="size-10 shrink-0" size={40} />
+          <p className="text-base font-semibold text-brand">DEMI</p>
         </header>
-        <section aria-labelledby="workspace-liff-status" aria-busy={current.busy ? true : undefined} className="rounded-panel border border-line bg-surface p-5 shadow-surface sm:p-7">
+        <section aria-labelledby="workspace-liff-status" aria-busy={current.busy ? true : undefined} className={`rounded-panel border bg-surface p-5 shadow-surface sm:p-7 ${current.busy ? "border-line" : "border-warning/30"}`}>
           <div className="space-y-4" role="status" aria-live="polite">
-            {current.busy ? <LoadingIndicator size="md" /> : null}
+            {current.busy ? <LoadingIndicator size="md" /> : (
+              <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-warning-soft text-warning">
+                <AttentionGlyph className="size-5" />
+              </span>
+            )}
             <h1 id="workspace-liff-status" className="text-2xl font-semibold">{current.title}</h1>
             <p className="type-readable text-base text-muted">{current.body}</p>
             {showSlowHint ? <p className="text-sm text-muted">{SLOW_LOADING_HINT}</p> : null}

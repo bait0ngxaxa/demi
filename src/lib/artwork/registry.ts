@@ -21,6 +21,7 @@ const artworkFiles = {
   "hospital-patient-import": "hospital-patient-import.svg",
   "hospital-network-management": "hospital-network-management.svg",
   "hospital-reading": "hospital-reading.svg",
+  "workspace-entry": "workspace-entry.svg",
 } as const;
 
 export type ArtworkKey = keyof typeof artworkFiles;

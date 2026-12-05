@@ -1,0 +1,1806 @@
+[
+  {
+    "state": "CONTINUING",
+    "width": 320,
+    "slow": false,
+    "file": "continuing-320.png",
+    "title": "กำลังเปิด DEMI",
+    "text": "กำลังเปิด DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 246,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUING",
+    "width": 360,
+    "slow": false,
+    "file": "continuing-360.png",
+    "title": "กำลังเปิด DEMI",
+    "text": "กำลังเปิด DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUING",
+    "width": 390,
+    "slow": false,
+    "file": "continuing-390.png",
+    "title": "กำลังเปิด DEMI",
+    "text": "กำลังเปิด DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUING",
+    "width": 430,
+    "slow": false,
+    "file": "continuing-430.png",
+    "title": "กำลังเปิด DEMI",
+    "text": "กำลังเปิด DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUING",
+    "width": 1440,
+    "slow": false,
+    "file": "continuing-1440.png",
+    "title": "กำลังเปิด DEMI",
+    "text": "กำลังเปิด DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 197,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 184
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INITIALIZING",
+    "width": 320,
+    "slow": false,
+    "file": "initializing-320.png",
+    "title": "กำลังเชื่อมต่อกับ LINE",
+    "text": "กำลังเชื่อมต่อกับ LINEกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 246,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INITIALIZING",
+    "width": 360,
+    "slow": false,
+    "file": "initializing-360.png",
+    "title": "กำลังเชื่อมต่อกับ LINE",
+    "text": "กำลังเชื่อมต่อกับ LINEกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INITIALIZING",
+    "width": 390,
+    "slow": false,
+    "file": "initializing-390.png",
+    "title": "กำลังเชื่อมต่อกับ LINE",
+    "text": "กำลังเชื่อมต่อกับ LINEกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INITIALIZING",
+    "width": 430,
+    "slow": false,
+    "file": "initializing-430.png",
+    "title": "กำลังเชื่อมต่อกับ LINE",
+    "text": "กำลังเชื่อมต่อกับ LINEกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INITIALIZING",
+    "width": 1440,
+    "slow": false,
+    "file": "initializing-1440.png",
+    "title": "กำลังเชื่อมต่อกับ LINE",
+    "text": "กำลังเชื่อมต่อกับ LINEกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 197,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 184
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "REDIRECTING",
+    "width": 320,
+    "slow": false,
+    "file": "redirecting-320.png",
+    "title": "กำลังเปิดหน้า DEMI",
+    "text": "กำลังเปิดหน้า DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 246,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "REDIRECTING",
+    "width": 360,
+    "slow": false,
+    "file": "redirecting-360.png",
+    "title": "กำลังเปิดหน้า DEMI",
+    "text": "กำลังเปิดหน้า DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "REDIRECTING",
+    "width": 390,
+    "slow": false,
+    "file": "redirecting-390.png",
+    "title": "กำลังเปิดหน้า DEMI",
+    "text": "กำลังเปิดหน้า DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "REDIRECTING",
+    "width": 430,
+    "slow": false,
+    "file": "redirecting-430.png",
+    "title": "กำลังเปิดหน้า DEMI",
+    "text": "กำลังเปิดหน้า DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 168
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "REDIRECTING",
+    "width": 1440,
+    "slow": false,
+    "file": "redirecting-1440.png",
+    "title": "กำลังเปิดหน้า DEMI",
+    "text": "กำลังเปิดหน้า DEMIกรุณารอสักครู่",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 197,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 184
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INIT_FAILED",
+    "width": 320,
+    "slow": false,
+    "file": "init-failed-320.png",
+    "title": "เปิดผ่าน LINE ไม่สำเร็จ",
+    "text": "เปิดผ่าน LINE ไม่สำเร็จกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 246,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "INIT_FAILED",
+    "width": 360,
+    "slow": false,
+    "file": "init-failed-360.png",
+    "title": "เปิดผ่าน LINE ไม่สำเร็จ",
+    "text": "เปิดผ่าน LINE ไม่สำเร็จกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "INIT_FAILED",
+    "width": 390,
+    "slow": false,
+    "file": "init-failed-390.png",
+    "title": "เปิดผ่าน LINE ไม่สำเร็จ",
+    "text": "เปิดผ่าน LINE ไม่สำเร็จกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "INIT_FAILED",
+    "width": 430,
+    "slow": false,
+    "file": "init-failed-430.png",
+    "title": "เปิดผ่าน LINE ไม่สำเร็จ",
+    "text": "เปิดผ่าน LINE ไม่สำเร็จกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 159
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "INIT_FAILED",
+    "width": 1440,
+    "slow": false,
+    "file": "init-failed-1440.png",
+    "title": "เปิดผ่าน LINE ไม่สำเร็จ",
+    "text": "เปิดผ่าน LINE ไม่สำเร็จกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 189,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 175
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "UNAVAILABLE",
+    "width": 320,
+    "slow": false,
+    "file": "unavailable-320.png",
+    "title": "ยังเปิด DEMI ผ่าน LINE ไม่ได้",
+    "text": "ยังเปิด DEMI ผ่าน LINE ไม่ได้บริการนี้ยังไม่พร้อมใช้งานใน LINE คุณยังใช้ DEMI บนเว็บได้ตามปกติ",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 246,
+      "height": 59
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 213
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "UNAVAILABLE",
+    "width": 360,
+    "slow": false,
+    "file": "unavailable-360.png",
+    "title": "ยังเปิด DEMI ผ่าน LINE ไม่ได้",
+    "text": "ยังเปิด DEMI ผ่าน LINE ไม่ได้บริการนี้ยังไม่พร้อมใช้งานใน LINE คุณยังใช้ DEMI บนเว็บได้ตามปกติ",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "UNAVAILABLE",
+    "width": 390,
+    "slow": false,
+    "file": "unavailable-390.png",
+    "title": "ยังเปิด DEMI ผ่าน LINE ไม่ได้",
+    "text": "ยังเปิด DEMI ผ่าน LINE ไม่ได้บริการนี้ยังไม่พร้อมใช้งานใน LINE คุณยังใช้ DEMI บนเว็บได้ตามปกติ",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "UNAVAILABLE",
+    "width": 430,
+    "slow": false,
+    "file": "unavailable-430.png",
+    "title": "ยังเปิด DEMI ผ่าน LINE ไม่ได้",
+    "text": "ยังเปิด DEMI ผ่าน LINE ไม่ได้บริการนี้ยังไม่พร้อมใช้งานใน LINE คุณยังใช้ DEMI บนเว็บได้ตามปกติ",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "UNAVAILABLE",
+    "width": 1440,
+    "slow": false,
+    "file": "unavailable-1440.png",
+    "title": "ยังเปิด DEMI ผ่าน LINE ไม่ได้",
+    "text": "ยังเปิด DEMI ผ่าน LINE ไม่ได้บริการนี้ยังไม่พร้อมใช้งานใน LINE คุณยังใช้ DEMI บนเว็บได้ตามปกติ",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 189,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 175
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "NAVIGATION_INVALID",
+    "width": 320,
+    "slow": false,
+    "file": "navigation-invalid-320.png",
+    "title": "ลิงก์นี้ไม่ถูกต้อง",
+    "text": "ลิงก์นี้ไม่ถูกต้องกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 246,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "NAVIGATION_INVALID",
+    "width": 360,
+    "slow": false,
+    "file": "navigation-invalid-360.png",
+    "title": "ลิงก์นี้ไม่ถูกต้อง",
+    "text": "ลิงก์นี้ไม่ถูกต้องกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "NAVIGATION_INVALID",
+    "width": 390,
+    "slow": false,
+    "file": "navigation-invalid-390.png",
+    "title": "ลิงก์นี้ไม่ถูกต้อง",
+    "text": "ลิงก์นี้ไม่ถูกต้องกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "NAVIGATION_INVALID",
+    "width": 430,
+    "slow": false,
+    "file": "navigation-invalid-430.png",
+    "title": "ลิงก์นี้ไม่ถูกต้อง",
+    "text": "ลิงก์นี้ไม่ถูกต้องกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 159
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "NAVIGATION_INVALID",
+    "width": 1440,
+    "slow": false,
+    "file": "navigation-invalid-1440.png",
+    "title": "ลิงก์นี้ไม่ถูกต้อง",
+    "text": "ลิงก์นี้ไม่ถูกต้องกรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 189,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 175
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "LOOP_STOPPED",
+    "width": 320,
+    "slow": false,
+    "file": "loop-stopped-320.png",
+    "title": "เปิดผ่าน LINE ซ้ำหลายครั้ง",
+    "text": "เปิดผ่าน LINE ซ้ำหลายครั้งระบบหยุดการเปิดซ้ำไว้ก่อน กรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 246,
+      "height": 59
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 237
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "LOOP_STOPPED",
+    "width": 360,
+    "slow": false,
+    "file": "loop-stopped-360.png",
+    "title": "เปิดผ่าน LINE ซ้ำหลายครั้ง",
+    "text": "เปิดผ่าน LINE ซ้ำหลายครั้งระบบหยุดการเปิดซ้ำไว้ก่อน กรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "LOOP_STOPPED",
+    "width": 390,
+    "slow": false,
+    "file": "loop-stopped-390.png",
+    "title": "เปิดผ่าน LINE ซ้ำหลายครั้ง",
+    "text": "เปิดผ่าน LINE ซ้ำหลายครั้งระบบหยุดการเปิดซ้ำไว้ก่อน กรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "LOOP_STOPPED",
+    "width": 430,
+    "slow": false,
+    "file": "loop-stopped-430.png",
+    "title": "เปิดผ่าน LINE ซ้ำหลายครั้ง",
+    "text": "เปิดผ่าน LINE ซ้ำหลายครั้งระบบหยุดการเปิดซ้ำไว้ก่อน กรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 183
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "LOOP_STOPPED",
+    "width": 1440,
+    "slow": false,
+    "file": "loop-stopped-1440.png",
+    "title": "เปิดผ่าน LINE ซ้ำหลายครั้ง",
+    "text": "เปิดผ่าน LINE ซ้ำหลายครั้งระบบหยุดการเปิดซ้ำไว้ก่อน กรุณาปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE อีกครั้ง",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 189,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 175
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUATION_FAILED",
+    "width": 320,
+    "slow": false,
+    "file": "continuation-failed-320.png",
+    "title": "เชื่อมต่อ DEMI ไม่สำเร็จ",
+    "text": "เชื่อมต่อ DEMI ไม่สำเร็จระบบหยุดการโหลดซ้ำไว้ก่อน กรุณาตรวจสอบการเชื่อมต่อแล้วลองเปิดอีกครั้งภายหลัง หากเปิดจาก LINE ให้ปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 246,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 231
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUATION_FAILED",
+    "width": 360,
+    "slow": false,
+    "file": "continuation-failed-360.png",
+    "title": "เชื่อมต่อ DEMI ไม่สำเร็จ",
+    "text": "เชื่อมต่อ DEMI ไม่สำเร็จระบบหยุดการโหลดซ้ำไว้ก่อน กรุณาตรวจสอบการเชื่อมต่อแล้วลองเปิดอีกครั้งภายหลัง หากเปิดจาก LINE ให้ปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 286,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 328,
+      "height": 231
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUATION_FAILED",
+    "width": 390,
+    "slow": false,
+    "file": "continuation-failed-390.png",
+    "title": "เชื่อมต่อ DEMI ไม่สำเร็จ",
+    "text": "เชื่อมต่อ DEMI ไม่สำเร็จระบบหยุดการโหลดซ้ำไว้ก่อน กรุณาตรวจสอบการเชื่อมต่อแล้วลองเปิดอีกครั้งภายหลัง หากเปิดจาก LINE ให้ปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 207
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUATION_FAILED",
+    "width": 430,
+    "slow": false,
+    "file": "continuation-failed-430.png",
+    "title": "เชื่อมต่อ DEMI ไม่สำเร็จ",
+    "text": "เชื่อมต่อ DEMI ไม่สำเร็จระบบหยุดการโหลดซ้ำไว้ก่อน กรุณาตรวจสอบการเชื่อมต่อแล้วลองเปิดอีกครั้งภายหลัง หากเปิดจาก LINE ให้ปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 165,
+      "width": 356,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 398,
+      "height": 207
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUATION_FAILED",
+    "width": 1440,
+    "slow": false,
+    "file": "continuation-failed-1440.png",
+    "title": "เชื่อมต่อ DEMI ไม่สำเร็จ",
+    "text": "เชื่อมต่อ DEMI ไม่สำเร็จระบบหยุดการโหลดซ้ำไว้ก่อน กรุณาตรวจสอบการเชื่อมต่อแล้วลองเปิดอีกครั้งภายหลัง หากเปิดจาก LINE ให้ปิดหน้านี้แล้วเปิดจากเมนู DEMI ใน LINE",
+    "busy": null,
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": false,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 432,
+          "y": 48,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 461,
+      "y": 189,
+      "width": 518,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 432,
+      "y": 112,
+      "width": 576,
+      "height": 199
+    },
+    "sectionBorder": "oklab(0.481464 0.0328156 0.0900481 / 0.3)",
+    "overflow": 0
+  },
+  {
+    "state": "CONTINUING",
+    "width": 390,
+    "slow": true,
+    "file": "continuing-slow-hint-390.png",
+    "title": "กำลังเปิด DEMI",
+    "text": "กำลังเปิด DEMIกรุณารอสักครู่ใช้เวลานานกว่าปกติ อาจเป็นเพราะสัญญาณอินเทอร์เน็ต",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 204
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INITIALIZING",
+    "width": 390,
+    "slow": true,
+    "file": "initializing-slow-hint-390.png",
+    "title": "กำลังเชื่อมต่อกับ LINE",
+    "text": "กำลังเชื่อมต่อกับ LINEกรุณารอสักครู่ใช้เวลานานกว่าปกติ อาจเป็นเพราะสัญญาณอินเทอร์เน็ต",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 204
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "REDIRECTING",
+    "width": 390,
+    "slow": true,
+    "file": "redirecting-slow-hint-390.png",
+    "title": "กำลังเปิดหน้า DEMI",
+    "text": "กำลังเปิดหน้า DEMIกรุณารอสักครู่ใช้เวลานานกว่าปกติ อาจเป็นเพราะสัญญาณอินเทอร์เน็ต",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 316,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 358,
+      "height": 204
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  },
+  {
+    "state": "INITIALIZING",
+    "width": 320,
+    "slow": true,
+    "file": "initializing-slow-hint-320.png",
+    "title": "กำลังเชื่อมต่อกับ LINE",
+    "text": "กำลังเชื่อมต่อกับ LINEกรุณารอสักครู่ใช้เวลานานกว่าปกติ อาจเป็นเพราะสัญญาณอินเทอร์เน็ต",
+    "busy": "true",
+    "live": "polite",
+    "labelledBy": "workspace-liff-status",
+    "spinner": true,
+    "controls": 0,
+    "images": [
+      {
+        "src": "/assets/artwork/workspace-entry.svg",
+        "alt": "",
+        "hidden": "true",
+        "loaded": true,
+        "box": {
+          "x": 16,
+          "y": 32,
+          "width": 40,
+          "height": 40
+        }
+      }
+    ],
+    "headingBox": {
+      "x": 37,
+      "y": 173,
+      "width": 246,
+      "height": 29
+    },
+    "sectionBox": {
+      "x": 16,
+      "y": 96,
+      "width": 288,
+      "height": 224
+    },
+    "sectionBorder": "rgb(213, 224, 220)",
+    "overflow": 0
+  }
+]

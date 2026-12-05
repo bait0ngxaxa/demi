@@ -112,6 +112,8 @@ try {
 
 Without an installed Chrome, install the matching Playwright Chromium in the tooling directory and omit `DEMI_CHROMIUM_EXECUTABLE`. Add `-- --production` to audit the production build.
 
+The targeted Home profile (`-- --home`, [Phase VI.5](../verification/home-visual-identity/README.md)) writes `.artifacts/home-visual-identity/`. Adding `--liff` (`-- --home --liff`) opens every Home view through the Workspace LIFF entry instead (`/?liff.state=<route>`). The mocked SDK is aliased only in the disposable copy, and the run asserts the secondary redirect and destination-document initialization before measuring. It writes `.artifacts/home-visual-identity-liff/`. Compare the two runs with `node scripts/compare-home-visual-audits.mjs --same-presentation <ordinary summary> <liff summary>`. The comparator checks both summaries against the shared matrix in `scripts/home-visual-audit-profile.mjs` and rejects duplicate, missing or unexpected cases. Neither profile runs in hosted CI; the CI job runs only the standard audit.
+
 ## What it does not establish
 
 Screenshots come from desktop Chromium with mobile emulation. They do not establish rendering on real Android/iOS browsers or inside LINE, and they are not a visual regression gate. The overflow check covers page-level horizontal scrolling only; content clipped inside its own scroller is out of scope by design.

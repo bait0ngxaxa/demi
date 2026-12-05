@@ -1,5 +1,9 @@
 # DEMI Project Context
 
+## CURRENT-status addendum — Workspace LIFF entry identity (Phase VI.6)
+
+The public Workspace LIFF entry screen, shared by `/` and the document transport shell, shows the generic `workspace-entry` drawing beside the DEMI wordmark in all eight states. Progress states keep the existing loading indicator, busy state and slow-loading hint. The five failure and unavailable states use a static attention mark and a warning-tinted border, with unchanged copy and no controls. The LIFF lifecycle, transport, Proxy, authorization, Account LIFF and Home presentation are unchanged. Operational LINE destinations still render the existing shared app. A mocked Workspace LIFF Home audit matches the ordinary browser at every audited role and width. Real-device UAT is not executed. See the [entry presentation](design/visual-identity.md#phase-vi6-workspace-liff-entry) and [verification](verification/workspace-liff-visual-identity/README.md).
+
 ## CURRENT-status addendum — Home artwork (Phase VI.5)
 
 Patient Home shortcuts and operational Work Home shortcuts and tool rows use the shared Concept D artwork. The mobile four-column grid, desktop cards and grouped lists continue to use the existing projections and layout. Home uses 56 px mobile drawings, 40 px Patient desktop drawings and 32 px Work desktop drawings. System governance tools, shared actions, pending work and navigation keep their existing presentation. See the [destination inventory](design/visual-identity.md#phase-vi5-home-destination-inventory) and [browser verification](verification/home-visual-identity/README.md).
