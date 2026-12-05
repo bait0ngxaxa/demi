@@ -7,6 +7,7 @@ import { useTransition } from "react";
 
 import { Button, buttonClassName } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -56,6 +57,7 @@ export function UsersDirectory({ hospitals, page, filters }: {
   return (
     <div className="content-workspace break-words">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.hospitalUsers}
         breadcrumbs={[
           { label: "งานโรงพยาบาล", href: `/app?hospitalId=${encodeURIComponent(hospitalId)}` },
           { label: "ผู้ใช้และสิทธิ์" },

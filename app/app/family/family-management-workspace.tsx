@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -800,7 +801,7 @@ export function FamilyManagementWorkspace({
 }): React.JSX.Element {
   return (
     <div className="max-w-4xl">
-      <PageHeader title="ครอบครัวและผู้ดูแล" />
+      <PageHeader artwork={MODULE_HEADER_ARTWORK.family} title="ครอบครัวและผู้ดูแล" />
       {overview.patient ? <PatientPerspective overview={overview.patient} sharingOptions={sharingOptions} /> : null}
       <CaregiverPerspective overview={overview.caregiver} />
     </div>

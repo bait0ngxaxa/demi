@@ -56,4 +56,26 @@ describe("Patient Personal Home artwork integration", () => {
     expect(markup).toContain('href="/app/personal?hospital=selected%26hospital"');
     expect(markup).toContain('src="/assets/artwork/appointment-history.svg"');
   });
+
+  it("shows the Personal workspace artwork beside the greeting and keeps the hero order", () => {
+    for (const failed of [false, true]) {
+      const markup = renderHome([Role.PATIENT], failed);
+      const hero = markup.slice(markup.indexOf('<section aria-labelledby="personal-home-heading"'), markup.indexOf("</section>"));
+      expect(hero.match(/<img [^>]*>/gu)).toEqual([expect.stringContaining('src="/assets/artwork/patient-workspace.svg"')]);
+      expect(hero).toMatch(/<img alt="" aria-hidden="true"/u);
+      expect(hero.match(/<h1 /gu)).toHaveLength(1);
+      expect(hero).toContain(">สวัสดี, ผู้ป่วย ตัวอย่าง</h1>");
+      // Artwork, greeting, Hospital chip, next appointment: the shortcut grid still follows the hero.
+      expect(hero.indexOf("patient-workspace.svg")).toBeLessThan(hero.indexOf("สวัสดี"));
+      expect(hero.indexOf("สวัสดี")).toBeLessThan(hero.indexOf("โรงพยาบาลตัวอย่าง"));
+      expect(hero.indexOf("โรงพยาบาลตัวอย่าง")).toBeLessThan(hero.indexOf("นัดถัดไป"));
+      expect(hero).toContain(failed ? "ยังโหลดนัดหมายไม่ได้" : "ยังไม่มีนัดหมาย");
+    }
+  });
+
+  it("keeps the unavailable-patient header plain", () => {
+    const markup = renderToStaticMarkup(<PatientPersonalHome patient={null} />);
+    expect(markup).not.toContain("<img");
+    expect(markup).toContain("ข้อมูลผู้ป่วยยังไม่พร้อมแสดง");
+  });
 });

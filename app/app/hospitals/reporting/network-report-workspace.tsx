@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonClassName } from "@/components/ui/button";
 import { parentChildSummaryFields } from "@/modules/reporting/projections/parent-child-summary-fields";
@@ -8,7 +9,7 @@ export async function NetworkReportWorkspace(): Promise<React.JSX.Element> {
   const groups = await getParentAreaOverviewContext();
   const count = groups.reduce((sum, group) => sum + group.children.length, 0);
   return <div className="content-workspace min-w-0">
-    <PageHeader description="รายงานสรุปแยกตามโรงพยาบาลลูกข่ายในเครือข่ายปัจจุบัน" title="รายงานโรงพยาบาล" breadcrumbs={[{ label: "หน้าหลัก", href: "/app" }, { label: "รายงานโรงพยาบาล", href: "/app/hospitals/reporting" }, { label: "ลูกข่าย" }]} />
+    <PageHeader artwork={MODULE_HEADER_ARTWORK.hospitalNetworkReporting} description="รายงานสรุปแยกตามโรงพยาบาลลูกข่ายในเครือข่ายปัจจุบัน" title="รายงานโรงพยาบาล" breadcrumbs={[{ label: "หน้าหลัก", href: "/app" }, { label: "รายงานโรงพยาบาล", href: "/app/hospitals/reporting" }, { label: "ลูกข่าย" }]} />
     <nav aria-label="ขอบเขตรายงาน" className="mt-5 flex flex-wrap gap-2">
       <Link className={buttonClassName({ variant: "secondary" })} href="/app/hospitals/reporting">โรงพยาบาลของฉัน</Link>
       <Link aria-current="page" className={buttonClassName({ variant: "primary" })} href="/app/hospitals/reporting?scope=network">ลูกข่าย ({count})</Link>

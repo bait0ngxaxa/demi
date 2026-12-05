@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { InPlaceRefreshButton } from "@/components/ui/in-place-refresh";
 import { Alert } from "@/components/ui/alert";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Input } from "@/components/ui/input";
@@ -89,13 +90,13 @@ export function PersonalWellnessWorkspace({ mealPage, exercisePage, weightGoal, 
   }, []);
 
   if (session === null) return <div className="max-w-4xl space-y-6">
-    <PageHeader breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "สุขภาพ" }]} title="สุขภาพ" description="ข้อมูลที่คุณบันทึก" />
+    <PageHeader artwork={MODULE_HEADER_ARTWORK.patientWellness} breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "สุขภาพ" }]} title="สุขภาพ" description="ข้อมูลที่คุณบันทึก" />
     <Alert variant="warning">กรุณาเปิดหน้าสุขภาพใหม่เพื่อยืนยันสิทธิ์ <InPlaceRefreshButton className="underline" variant="ghost" size="compact">เปิดหน้าสุขภาพ</InPlaceRefreshButton></Alert>
   </div>;
 
   const linkClassName = "inline-flex min-h-12 items-center justify-center rounded-control border border-border bg-surface px-4 text-sm font-semibold text-brand-strong hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
   return <div className="min-w-0 max-w-4xl space-y-6">
-    <PageHeader breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "สุขภาพ" }]} title="สุขภาพ" description="ข้อมูลที่คุณบันทึก" />
+    <PageHeader artwork={MODULE_HEADER_ARTWORK.patientWellness} breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "สุขภาพ" }]} title="สุขภาพ" description="ข้อมูลที่คุณบันทึก" />
     <Panel aria-label="ภาพรวมรายวัน">
       <div className="space-y-5">
         <form onSubmit={changeDate} className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">

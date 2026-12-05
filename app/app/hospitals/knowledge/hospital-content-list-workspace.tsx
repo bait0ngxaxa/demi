@@ -2,6 +2,7 @@ import Form from "next/form";
 import Link from "next/link";
 
 import { buttonClassName } from "@/components/ui/button";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -44,6 +45,7 @@ export function HospitalContentListWorkspace({
   return (
     <div className="min-w-0 max-w-5xl break-words">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.hospitalPublishing}
         actions={(
           <Link className={buttonClassName()} href={createHref} prefetch={false}>
             สร้างข่าวสารและความรู้

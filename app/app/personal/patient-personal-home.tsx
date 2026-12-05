@@ -1,3 +1,4 @@
+import { PERSONAL_WORKSPACE_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { HomeContentSection } from "@/components/home/home-content-section";
@@ -93,6 +94,7 @@ export function PatientPersonalHome({
   return (
     <div className="min-w-0 max-w-5xl">
       <HomeHero
+        artwork={PERSONAL_WORKSPACE_ARTWORK}
         chip={(
           <HomeHospitalChip
             action="/app/personal"
