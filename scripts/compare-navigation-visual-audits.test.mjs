@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LINE_WEB_NAVIGATION_PATHS } from "../src/modules/line/domain/line-navigation-intents";
 
-import { assertNavigationPending, compareNavigationAudits, navigationDimensionTable, readNavigationAuditRows } from "./compare-navigation-visual-audits.mjs";
+import { assertNavigationPending, compareNavigationAudits, navigationDimensionTable, readNavigationAuditRows, validateCurrentNavigationAudit } from "./compare-navigation-visual-audits.mjs";
 import {
   NAVIGATION_AUDIT_CASES, NAVIGATION_AUDIT_LIFF_PATHS, NAVIGATION_AUDIT_WIDTHS, NAVIGATION_GOVERNANCE_CASES, NAVIGATION_PENDING_CASES,
   expectedNavigationAuditCases, navigationAuditRoutes,
@@ -69,6 +69,12 @@ describe("navigation audit profile", () => {
 });
 
 describe("compareNavigationAudits", () => {
+  it("validates declared current artwork and pending evidence without a baseline", () => {
+    expect(validateCurrentNavigationAudit([row(desktop({ artwork: true }))], { expected })).toEqual({ cases: 1, pending: 1 });
+    expect(() => validateCurrentNavigationAudit([row(desktop())], { expected })).toThrow("Sidebar artwork differs");
+    expect(() => validateCurrentNavigationAudit([row(desktop({ artwork: true }), { pending: null })], { expected })).toThrow("Missing pending capture");
+  });
+
   it("rejects when both historical summaries omit a required pending capture", () => {
     const before = row(desktop(), { pending: undefined });
     const after = row(desktop({ artwork: true }), { pending: undefined });

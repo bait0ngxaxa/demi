@@ -41,6 +41,47 @@ const contract = (rows) => rows.map(({ homeLinks, ...row }) => ({
   ...row, links: homeLinks.map(({ href, text, group }) => ({ href, text, group })),
 }));
 
+const currentArtwork = new Map(Object.entries({
+  "/app/personal/appointments?tab=history": "appointment-history",
+  "/app/personal#personal-hospital-contact": "hospital-contact",
+  "/app/family": "family-care",
+  "/app/personal/medications": "medication",
+  "/app/personal/wellness": "wellness",
+  "/app/appointments": "appointment-history",
+  "/app/appointments/new": "appointment-create",
+  "/app/patients": "hospital-patient-directory",
+  "/app/services": "osm-workspace",
+  "/app/users": "hospital-user-permissions",
+  "/app/hospitals/settings": "hospital-workspace",
+  "/app/hospitals/content": "hospital-reading",
+  "/app/hospitals/contacts": "hospital-contact",
+  "/app/patients/provision": "hospital-patient-import",
+  "/app/hospitals/knowledge": "hospital-publishing",
+  "/app/hospitals/reporting": "hospital-reporting",
+  "/app/hospitals/reporting?scope=network": "hospital-network-reporting",
+  "/app/hospitals/network": "hospital-network-management",
+}));
+
+export function validateCurrentHomeAudit(rows, expected = expectedHomeAuditCases()) {
+  const current = readHomeAuditRows(rows, "current", expected);
+  for (const row of current) {
+    const governance = row.route === "/app" && ["ADMIN", "PATIENT_ADMIN"].includes(row.role);
+    assert.equal(row.homeLinks.length === 0, row.role === "RESTRICTED_MEMBER", `Home shortcut presence differs: ${caseKey(row)}`);
+    for (const { href, text, artwork, touchHeight, touchWidth } of row.homeLinks) {
+      assert(typeof href === "string" && href.startsWith("/app/") && text?.trim(), `Incomplete Home link: ${caseKey(row)}`);
+      const url = new URL(href, "https://example.invalid");
+      let key = url.pathname;
+      if (key === "/app/personal") key += url.hash;
+      if (key === "/app/personal/appointments") key += `?tab=${url.searchParams.get("tab")}`;
+      if (key === "/app/hospitals/reporting" && url.searchParams.get("scope") === "network") key += "?scope=network";
+      const file = governance ? undefined : currentArtwork.get(key);
+      assert.equal(artwork, file ? `/assets/artwork/${file}.svg` : null, `Home artwork differs: ${caseKey(row)} ${href}`);
+      assert(touchHeight >= 44 && touchWidth >= 44, `Small touch target: ${caseKey(row)} ${href}`);
+    }
+  }
+  return { views: current.length, links: current.reduce((total, row) => total + row.homeLinks.length, 0) };
+}
+
 /** Before and after must cover exactly the same cases; reports what is missing on either side. */
 function assertSameCases(before, after) {
   const beforeKeys = new Set(before.map(caseKey));
@@ -93,10 +134,15 @@ export function compareHomeAudits(beforeRows, afterRows, { presentation = "origi
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const paths = process.argv.slice(2).filter((value) => !value.startsWith("--"));
-  const presentation = process.argv.includes("--same-presentation") ? "same" : "original";
-  const [beforePath, afterPath] = paths;
-  assert(beforePath && afterPath && paths.length === 2,
-    "Usage: node scripts/compare-home-visual-audits.mjs [--same-presentation] <before summary.json> <after summary.json>");
   const read = async (path) => JSON.parse(await readFile(path, "utf8"));
-  console.log(JSON.stringify(compareHomeAudits(await read(beforePath), await read(afterPath), { presentation }), null, 2));
+  if (process.argv.includes("--current")) {
+    assert.equal(paths.length, 1, "Usage: node scripts/compare-home-visual-audits.mjs --current <summary.json>");
+    console.log(JSON.stringify(validateCurrentHomeAudit(await read(paths[0])), null, 2));
+  } else {
+    const presentation = process.argv.includes("--same-presentation") ? "same" : "original";
+    const [beforePath, afterPath] = paths;
+    assert(beforePath && afterPath && paths.length === 2,
+      "Usage: node scripts/compare-home-visual-audits.mjs [--same-presentation] <before summary.json> <after summary.json>");
+    console.log(JSON.stringify(compareHomeAudits(await read(beforePath), await read(afterPath), { presentation }), null, 2));
+  }
 }

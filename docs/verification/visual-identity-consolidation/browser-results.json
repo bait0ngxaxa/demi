@@ -1,0 +1,402 @@
+{
+  "browser": "Chrome 158.0.8127.108 / Playwright 1.58.2 on Windows",
+  "profiles": {
+    "home": {
+      "cases": 91,
+      "widths": [
+        320,
+        360,
+        390,
+        430,
+        1024,
+        1440,
+        1920
+      ],
+      "roles": {
+        "PATIENT": 7,
+        "OSM": 7,
+        "MEMBER": 7,
+        "OWNER": 7,
+        "NETWORK_OWNER": 7,
+        "ADMIN": 7,
+        "PATIENT_ADMIN": 14,
+        "PATIENT_MEMBER": 14,
+        "PATIENT_OSM": 14,
+        "RESTRICTED_MEMBER": 7
+      },
+      "recordedOutputs": 105,
+      "collapsedRailWidths": [],
+      "summary": ".artifacts/vi9-home/summary.json",
+      "summarySha256": "cca089f1c1ea91513e91fc76719c5712db538d731d36e5dfec39fc33f852b4fe"
+    },
+    "header-confirmed": {
+      "cases": 140,
+      "widths": [
+        320,
+        390,
+        768,
+        1440
+      ],
+      "roles": {
+        "PATIENT": 28,
+        "PATIENT_LONG_NAME": 4,
+        "OSM": 16,
+        "MEMBER": 8,
+        "OWNER": 36,
+        "NETWORK_OWNER": 12,
+        "ADMIN": 8,
+        "PATIENT_ADMIN": 8,
+        "PATIENT_MEMBER": 8,
+        "PATIENT_OSM": 8,
+        "RESTRICTED_MEMBER": 4
+      },
+      "recordedOutputs": 176,
+      "collapsedRailWidths": [],
+      "summary": ".artifacts/vi9-header-confirmed/summary.json",
+      "summarySha256": "220fa36d7e32ffd92c3d8e7672443ee129be08592fdb7a0fb7943cde3c810927"
+    },
+    "navigation": {
+      "cases": 104,
+      "widths": [
+        320,
+        390,
+        768,
+        1440
+      ],
+      "roles": {
+        "PATIENT": 24,
+        "OSM": 16,
+        "MEMBER": 8,
+        "OWNER": 16,
+        "NETWORK_OWNER": 4,
+        "ADMIN": 8,
+        "PATIENT_ADMIN": 8,
+        "PATIENT_MEMBER": 8,
+        "PATIENT_OSM": 8,
+        "RESTRICTED_MEMBER": 4
+      },
+      "recordedOutputs": 133,
+      "collapsedRailWidths": [
+        72
+      ],
+      "summary": ".artifacts/vi9-navigation/summary.json",
+      "summarySha256": "30242443430401750747d8e5dc71dccf01b126e73f41e9b195ba4d6038b2dbda"
+    },
+    "header-liff": {
+      "cases": 92,
+      "widths": [
+        320,
+        390,
+        768,
+        1440
+      ],
+      "roles": {
+        "PATIENT": 24,
+        "PATIENT_LONG_NAME": 4,
+        "OSM": 12,
+        "MEMBER": 4,
+        "OWNER": 12,
+        "NETWORK_OWNER": 4,
+        "ADMIN": 4,
+        "PATIENT_ADMIN": 8,
+        "PATIENT_MEMBER": 8,
+        "PATIENT_OSM": 8,
+        "RESTRICTED_MEMBER": 4
+      },
+      "recordedOutputs": 116,
+      "collapsedRailWidths": [],
+      "summary": ".artifacts/vi9-header-liff/summary.json",
+      "summarySha256": "b1256a6f22bcca98598dfa4f4b624e100dc6b22001444a6933792078f0ff99d5"
+    },
+    "navigation-liff": {
+      "cases": 14,
+      "widths": [
+        390
+      ],
+      "roles": {
+        "PATIENT": 3,
+        "OSM": 3,
+        "MEMBER": 1,
+        "ADMIN": 1,
+        "PATIENT_ADMIN": 2,
+        "PATIENT_MEMBER": 1,
+        "PATIENT_OSM": 2,
+        "RESTRICTED_MEMBER": 1
+      },
+      "recordedOutputs": 15,
+      "collapsedRailWidths": [],
+      "summary": ".artifacts/vi9-navigation-liff/summary.json",
+      "summarySha256": "d6c2b0c788834a7005ec4320f4f578f55e91d62d2cd608b1d194fe3d9346a5d7"
+    },
+    "header-liff-desktop": {
+      "cases": 23,
+      "widths": [
+        1440
+      ],
+      "roles": {
+        "PATIENT": 6,
+        "PATIENT_LONG_NAME": 1,
+        "OSM": 3,
+        "MEMBER": 1,
+        "OWNER": 3,
+        "NETWORK_OWNER": 1,
+        "ADMIN": 1,
+        "PATIENT_ADMIN": 2,
+        "PATIENT_MEMBER": 2,
+        "PATIENT_OSM": 2,
+        "RESTRICTED_MEMBER": 1
+      },
+      "recordedOutputs": 47,
+      "collapsedRailWidths": [
+        72
+      ],
+      "summary": ".artifacts/vi9-header-liff-desktop/summary.json",
+      "summarySha256": "27608c82869b27043f6cf88461ce16383f0e810735317b7485a7ea9125e296a5"
+    },
+    "header-desktop": {
+      "cases": 35,
+      "widths": [
+        1440
+      ],
+      "roles": {
+        "PATIENT": 7,
+        "PATIENT_LONG_NAME": 1,
+        "OSM": 4,
+        "MEMBER": 2,
+        "OWNER": 9,
+        "NETWORK_OWNER": 3,
+        "ADMIN": 2,
+        "PATIENT_ADMIN": 2,
+        "PATIENT_MEMBER": 2,
+        "PATIENT_OSM": 2,
+        "RESTRICTED_MEMBER": 1
+      },
+      "recordedOutputs": 71,
+      "collapsedRailWidths": [
+        72
+      ],
+      "summary": ".artifacts/vi9-header-desktop/summary.json",
+      "summarySha256": "0dabb5cff8149509ed5dfefafa030659b66324be0cc72d22341dc35afdad40d5"
+    },
+    "home-desktop": {
+      "cases": 13,
+      "widths": [
+        1440
+      ],
+      "roles": {
+        "PATIENT": 1,
+        "OSM": 1,
+        "MEMBER": 1,
+        "OWNER": 1,
+        "NETWORK_OWNER": 1,
+        "ADMIN": 1,
+        "PATIENT_ADMIN": 2,
+        "PATIENT_MEMBER": 2,
+        "PATIENT_OSM": 2,
+        "RESTRICTED_MEMBER": 1
+      },
+      "recordedOutputs": 27,
+      "collapsedRailWidths": [
+        72
+      ],
+      "summary": ".artifacts/vi9-home-desktop/summary.json",
+      "summarySha256": "f2dd2cafee0f04596c4d77be3e33295633cde9603e02ed9a4e11e2b4ae22e5f7"
+    }
+  },
+  "comparisons": {
+    "homeSame": {
+      "views": 91,
+      "links": 437,
+      "illustratedLinks": 387,
+      "contractSha256": "634239aa9f8e80ada0e92e9ab44fc9789080d7b503ba1610fde43bfde44a3a6c"
+    },
+    "headerSame": {
+      "cases": 92,
+      "illustratedHeaders": 84,
+      "illustratedAppHeaders": 21,
+      "maxHeaderGrowth": 0,
+      "minHeaderGrowth": 0
+    },
+    "headerDesktopSame": {
+      "cases": 23,
+      "illustratedHeaders": 21,
+      "illustratedAppHeaders": 0,
+      "maxHeaderGrowth": 0,
+      "minHeaderGrowth": 0
+    },
+    "navigationSame": {
+      "cases": 14,
+      "sidebarArtworkCases": 0,
+      "tabArtworkCases": 9,
+      "brandMarkCases": 0
+    }
+  },
+  "networkHeaders": [
+    {
+      "role": "NETWORK_OWNER",
+      "viewport": "320",
+      "destination": "/app/hospitals/reporting?scope=network",
+      "screen": "stack",
+      "artwork": [
+        "/assets/artwork/hospital-network-reporting.svg"
+      ],
+      "up": "/app/hospitals/reporting"
+    },
+    {
+      "role": "NETWORK_OWNER",
+      "viewport": "390",
+      "destination": "/app/hospitals/reporting?scope=network",
+      "screen": "stack",
+      "artwork": [
+        "/assets/artwork/hospital-network-reporting.svg"
+      ],
+      "up": "/app/hospitals/reporting"
+    },
+    {
+      "role": "NETWORK_OWNER",
+      "viewport": "768",
+      "destination": "/app/hospitals/reporting?scope=network",
+      "screen": "stack",
+      "artwork": [
+        "/assets/artwork/hospital-network-reporting.svg"
+      ],
+      "up": "/app/hospitals/reporting"
+    },
+    {
+      "role": "NETWORK_OWNER",
+      "viewport": "1440",
+      "destination": "/app/hospitals/reporting?scope=network",
+      "screen": "stack",
+      "artwork": [
+        "/assets/artwork/hospital-network-reporting.svg"
+      ],
+      "breadcrumbs": [
+        {
+          "label": "หน้าหลัก",
+          "href": "/app",
+          "current": false
+        },
+        {
+          "label": "รายงานโรงพยาบาล",
+          "href": "/app/hospitals/reporting",
+          "current": false
+        },
+        {
+          "label": "ลูกข่าย",
+          "href": null,
+          "current": true
+        }
+      ],
+      "collapsedRailWidth": 72,
+      "collapsedArtwork": [
+        "/assets/artwork/hospital-network-reporting.svg"
+      ]
+    }
+  ],
+  "pending": [
+    {
+      "role": "PATIENT",
+      "route": "/app/personal",
+      "viewport": "390",
+      "spinner": true,
+      "announcement": "กำลังเปิดนัดหมาย",
+      "images": [],
+      "busy": true
+    },
+    {
+      "role": "OWNER",
+      "route": "/app/users",
+      "viewport": "1440",
+      "spinner": true,
+      "announcement": "กำลังเปิดหน้า",
+      "images": [],
+      "busy": false
+    }
+  ],
+  "mockActiveTabs": [
+    {
+      "role": "PATIENT",
+      "route": "/app/personal",
+      "transport": "workspace-liff",
+      "active": [
+        {
+          "label": "หน้าหลัก",
+          "rendering": "img",
+          "artwork": "/assets/artwork-compact/patient-workspace.svg"
+        }
+      ]
+    },
+    {
+      "role": "PATIENT",
+      "route": "/app/personal/appointments",
+      "transport": "workspace-liff",
+      "active": [
+        {
+          "label": "นัดหมาย",
+          "rendering": "img",
+          "artwork": "/assets/artwork-compact/appointment-history.svg"
+        }
+      ]
+    },
+    {
+      "role": "PATIENT",
+      "route": "/app/personal/care",
+      "transport": "workspace-liff",
+      "active": [
+        {
+          "label": "บริการ",
+          "rendering": "img",
+          "artwork": "/assets/artwork-compact/patient-care.svg"
+        }
+      ]
+    },
+    {
+      "role": "OSM",
+      "route": "/app",
+      "transport": "workspace-liff",
+      "active": [
+        {
+          "label": "หน้าแรก",
+          "rendering": "svg",
+          "artwork": null
+        }
+      ]
+    },
+    {
+      "role": "OSM",
+      "route": "/app/patients/assigned",
+      "transport": "workspace-liff",
+      "active": [
+        {
+          "label": "ผู้ป่วย",
+          "rendering": "img",
+          "artwork": "/assets/artwork-compact/osm-patients.svg"
+        }
+      ]
+    },
+    {
+      "role": "OSM",
+      "route": "/app/services",
+      "transport": "workspace-liff",
+      "active": [
+        {
+          "label": "จัดบริการ",
+          "rendering": "img",
+          "artwork": "/assets/artwork-compact/osm-workspace.svg"
+        }
+      ]
+    },
+    {
+      "role": "MEMBER",
+      "route": "/app/appointments",
+      "transport": "workspace-liff",
+      "active": [
+        {
+          "label": "นัดหมาย",
+          "rendering": "img",
+          "artwork": "/assets/artwork-compact/appointment-history.svg"
+        }
+      ]
+    }
+  ]
+}

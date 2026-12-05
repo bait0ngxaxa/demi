@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LINE_WEB_NAVIGATION_PATHS } from "../src/modules/line/domain/line-navigation-intents";
 
-import { compareHeaderAudits, headerDimensionTable, readHeaderAuditRows } from "./compare-header-visual-audits.mjs";
+import { compareHeaderAudits, headerDimensionTable, readHeaderAuditRows, validateCurrentHeaderAudit } from "./compare-header-visual-audits.mjs";
 import {
   HEADER_AUDIT_LIFF_PATHS,
   HEADER_AUDIT_ROUTES,
@@ -62,6 +62,11 @@ describe("header audit profile", () => {
 });
 
 describe("compareHeaderAudits", () => {
+  it("applies the declared artwork contract to the current matrix without a baseline", () => {
+    expect(validateCurrentHeaderAudit(withPersonalBar(audit({ artwork: true })), expected)).toEqual({ cases: 2 });
+    expect(() => validateCurrentHeaderAudit(withPersonalBar(audit({ artwork: false })), expected)).toThrow("Content header artwork");
+  });
+
   it.each([[[]], [["/assets/artwork/wellness.svg"]], [Array(2).fill("/assets/artwork/appointment-history.svg")]])(
     "rejects missing, incorrect and duplicate content artwork (%j)",
     (artwork) => {

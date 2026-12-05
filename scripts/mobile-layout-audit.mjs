@@ -16,21 +16,22 @@ import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { availableParallelism, freemem, tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirectory, writeEvidenceFile, writeOutputManifest } from "./artifact-output-path.mjs";
-import { assertDeclaredHeader } from "./compare-header-visual-audits.mjs";
-import { assertDeclaredNavigationArtwork, assertNavigationPending } from "./compare-navigation-visual-audits.mjs";
+import { assertDeclaredHeader, validateCurrentHeaderAudit } from "./compare-header-visual-audits.mjs";
+import { validateCurrentHomeAudit } from "./compare-home-visual-audits.mjs";
+import { assertDeclaredNavigationArtwork, assertNavigationPending, validateCurrentNavigationAudit } from "./compare-navigation-visual-audits.mjs";
 import { composeEvidenceComparisons } from "./compose-evidence-comparisons.mjs";
 import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
-import { HEADER_AUDIT_COLLAPSED_WIDTHS, HEADER_AUDIT_VIEWPORTS, NETWORK_REPORTING_ROUTE, headerAuditRoutes } from "./header-visual-audit-profile.mjs";
+import { HEADER_AUDIT_COLLAPSED_WIDTHS, HEADER_AUDIT_VIEWPORTS, NETWORK_REPORTING_ROUTE, expectedHeaderAuditCases, headerAuditRoutes } from "./header-visual-audit-profile.mjs";
 import {
   NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_REDUCED_MOTION_WIDTH, navigationAuditRoutes, navigationPendingExpectation, navigationAuditViewports,
 } from "./navigation-visual-audit-profile.mjs";
-import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS } from "./home-visual-audit-profile.mjs";
+import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS, expectedHomeAuditCases } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
@@ -42,14 +43,18 @@ const homeOnly = process.argv.includes("--home");
 // Phase VI.6: open each Home through the Workspace LIFF entry with the mocked SDK (tests/fixtures/workspace-liff-sdk.mjs,
 // aliased only in the disposable copy) instead of a direct document request. Compare with an ordinary --home run.
 const workspaceLiff = process.argv.includes("--liff");
+const stepTimeout = workspaceLiff ? 45_000 : 120_000;
 const headerProfile = process.argv.includes("--header");
 const navigationProfile = process.argv.includes("--navigation");
+const desktopOnly = process.argv.includes("--desktop");
 assert([homeOnly, headerProfile, navigationProfile].filter(Boolean).length <= 1, "--home, --header and --navigation are separate profiles");
 assert(!workspaceLiff || homeOnly || headerProfile || navigationProfile, "--liff is only supported with --home, --header or --navigation");
+assert(!desktopOnly || homeOnly || headerProfile, "--desktop is a focused recheck for --home or --header");
 /** Header and navigation evidence: --output, --baseline and --compare, a manifest, and screenshots of the first viewport. */
 const evidenceProfile = headerProfile || navigationProfile;
 /** Home, header and navigation profiles sign in only their own roles and seed the multi-role Home accounts. */
 const profileMode = homeOnly || evidenceProfile;
+const progress = (message) => { if (profileMode) console.log(`[audit] ${message}`); };
 const WORKSPACE_LIFF_ID = "1000000001-Workspace";
 const allowlistPath = resolve(root, "scripts/mobile-layout-known-overflow.json");
 const argument = (name) => {
@@ -59,9 +64,14 @@ const argument = (name) => {
 const baseline = evidenceProfile ? argument("--baseline") : null;
 assert(baseline === null || /^[\w./-]+$/u.test(baseline), "--baseline must be a plain git ref or commit");
 const defaultEvidenceDirectory = navigationProfile ? ".artifacts/navigation-visual-identity" : ".artifacts/workspace-header-visual-identity";
+const profileSuffix = `${workspaceLiff ? "-liff" : ""}${desktopOnly ? "-desktop" : ""}`;
+const defaultHomeDirectory = `.artifacts/home-visual-identity${profileSuffix}`;
+// Keep the historical full Home default. Explicit or focused output follows the shared ownership rules.
+const managedOutput = evidenceProfile || (homeOnly && (desktopOnly || process.argv.includes("--output")));
 const artifacts = evidenceProfile
-  ? resolveArtifactDirectory(root, argument("--output") ?? `${defaultEvidenceDirectory}${workspaceLiff ? "-liff" : ""}`)
-  : resolve(root, homeOnly ? (workspaceLiff ? ".artifacts/home-visual-identity-liff" : ".artifacts/home-visual-identity") : ".artifacts/mobile-layout");
+  ? resolveArtifactDirectory(root, argument("--output") ?? `${defaultEvidenceDirectory}${profileSuffix}`)
+  : managedOutput ? resolveArtifactDirectory(root, process.argv.includes("--output") ? argument("--output") : defaultHomeDirectory)
+    : resolve(root, homeOnly ? defaultHomeDirectory : ".artifacts/mobile-layout");
 const compareWith = evidenceProfile && process.argv.includes("--compare") ? resolveArtifactDirectory(root, argument("--compare"), "--compare") : null;
 if (compareWith) assertSeparateDirectories(artifacts, compareWith);
 /** Header and navigation profile files written by this run, relative to `artifacts`; recorded as the manifest even on failure. */
@@ -78,6 +88,7 @@ const ROUTES = homeOnly ? HOME_AUDIT_ROUTES
   : navigationProfile ? navigationAuditRoutes({ liff: workspaceLiff })
   : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
 const homeViewports = HOME_AUDIT_VIEWPORTS;
+const isDesktopRecheckWidth = (width) => Number(width) === 1440;
 
 /**
  * Runs in the page (header profile). Geometry of the content header, its artwork, the root AppHeader and the
@@ -144,8 +155,20 @@ function comparisonNames(rows) {
   });
 }
 
-async function captureEvidence(page, file) {
-  await writeEvidenceFile(artifacts, relative(artifacts, file), () => page.screenshot(), written);
+async function captureEvidence(page, file, fullPage = false) {
+  await writeEvidenceFile(artifacts, relative(artifacts, file), () => page.screenshot({ fullPage }), written);
+}
+
+/** A sidebar state attribute can update before the CSS width transition reaches the rail. */
+async function waitForSidebar(page, state) {
+  await page.waitForFunction((expectedState) => {
+    const root = document.documentElement;
+    const sidebar = document.querySelector("aside.app-desktop-sidebar");
+    const expectedWidth = expectedState === "collapsed" ? 72 : 272;
+    return root.dataset.desktopSidebar === expectedState && sidebar
+      && Math.abs(sidebar.getBoundingClientRect().width - expectedWidth) < 0.5;
+  }, state);
+  return page.locator("aside.app-desktop-sidebar").evaluate((sidebar) => sidebar.getBoundingClientRect().width);
 }
 
 /** Invariants that hold before and after Phase VI.7; artwork-specific checks apply only where artwork is present. */
@@ -428,13 +451,18 @@ let run = { failed: false };
 let prepared = false;
 try {
   // Before any database, server or browser work, so an unusable output directory fails fast.
-  if (evidenceProfile) {
+  if (managedOutput) {
     prepareOutputDirectory(artifacts);
     prepared = true;
   }
   await assertDisposableIntegrationDatabase(database);
+  progress(`Disposable PostgreSQL verified; ${availableParallelism()} logical CPUs, ${Math.floor(freemem() / 2 ** 20)} MiB free`);
   const providerPort = await listen(provider);
   const authUrl = `http://127.0.0.1:${providerPort}`;
+  const jwks = await fetch(`${authUrl}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(5_000) });
+  assert(jwks.ok, `Synthetic authentication provider probe returned ${jwks.status}`);
+  await jwks.arrayBuffer();
+  progress("Synthetic authentication provider ready");
   const publicSupabase = { NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_mobile_layout" };
 
   // Seed through the application services in this process, against the same disposable target only.
@@ -532,7 +560,7 @@ try {
     DEMI_HOSPITAL_REPORTING_CURSOR_SECRET: randomBytes(32).toString("base64url"), DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org",
     ...(workspaceLiff ? { DEMI_LINE_LOGIN_CHANNEL_ID: "1000000001", NEXT_PUBLIC_DEMI_LINE_LIFF_ID: "1000000001-Account", NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID: WORKSPACE_LIFF_ID } : {}) };
   if (production) {
-    const build = spawnSync(process.execPath, [nextBin, "build"], { cwd: temporary, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
+    const build = spawnSync(process.execPath, [nextBin, "build"], { cwd: temporary, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 600_000,
       env: { ...serverEnvironment, NODE_OPTIONS: "--max-old-space-size=4096" } });
     if (build.status !== 0) throw new Error(`Isolated production build failed: ${`${build.stdout}${build.stderr}`.slice(-4000)}`);
   }
@@ -547,13 +575,14 @@ try {
     if (server.exitCode !== null || Date.now() > deadline) throw new Error(`Isolated Next startup failed: ${output.slice(-2000)}`);
     await new Promise((done) => setTimeout(done, 200));
   }
-  browser = await chromium.launch({ headless: true, args: production ? [`--host-resolver-rules=MAP ${publicHost}:80 127.0.0.1:${port}, EXCLUDE localhost`] : [],
+  progress("Next server ready; launching Chromium");
+  browser = await chromium.launch({ headless: true, timeout: stepTimeout, args: production ? [`--host-resolver-rules=MAP ${publicHost}:80 127.0.0.1:${port}, EXCLUDE localhost`] : [],
     ...(process.env.DEMI_CHROMIUM_EXECUTABLE ? { executablePath: process.env.DEMI_CHROMIUM_EXECUTABLE } : {}) });
 
   async function signIn(account) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
-    page.setDefaultTimeout(120000);
+    page.setDefaultTimeout(stepTimeout);
     try {
       await page.goto(`${base}/login`);
       await page.locator("#nationalId").fill(account.identity);
@@ -569,13 +598,20 @@ try {
   const states = { PUBLIC: undefined };
   for (const account of fixture.accounts) {
     assert(!(account.role in states), `Two fixture accounts share the role key ${account.role}`);
-    states[account.role] = !profileMode || account.role in ROUTES ? await signIn(account) : undefined;
+    if (!profileMode || account.role in ROUTES) {
+      progress(`Authenticating ${account.role}`);
+      states[account.role] = await signIn(account);
+    } else {
+      states[account.role] = undefined;
+    }
   }
+  progress("Fixture authentication complete");
   const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES)])];
   assert.deepEqual(Object.keys(states).sort(), expectedRoles.sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
-  const runViewports = homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS
+  const viewports = homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS
     : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : VIEWPORTS;
+  const runViewports = desktopOnly ? viewports.filter(({ width }) => isDesktopRecheckWidth(width)) : viewports;
   for (const viewport of runViewports) {
     const reducedMotion = navigationProfile && viewport.width === NAVIGATION_REDUCED_MOTION_WIDTH;
     for (const [role, patterns] of Object.entries(ROUTES)) {
@@ -593,20 +629,25 @@ try {
         await context.route("**/__line_sdk/**", (route) => route.fulfill({ status: 200, body: "{}" }));
       }
       const page = await context.newPage();
-      page.setDefaultTimeout(120000);
+      page.setDefaultTimeout(stepTimeout);
       for (const pattern of patterns) {
         const result = { viewport: viewport.name, role, route: pattern, status: "ok", overflow: null, detail: null };
+        const firstEvent = liffEvents.length;
+        let stage = "document request";
         try {
           const requested = resolveRoute(pattern);
-          const firstEvent = liffEvents.length;
+          if (workspaceLiff) progress(`Opening mocked LIFF ${role} ${viewport.name} ${pattern}`);
           // A LIFF launch is a primary redirect to the Endpoint `/` with `liff.state`; the mocked SDK then performs the
           // secondary redirect and the destination document initializes before its protected RSC request.
           const response = workspaceLiff
-            ? await page.goto(`${base}/?liff.state=${encodeURIComponent(requested)}`)
+            ? await page.goto(`${base}/?liff.state=${encodeURIComponent(requested)}`, { waitUntil: "domcontentloaded" })
             : await page.goto(`${base}${requested}`, { waitUntil: "networkidle" });
           if (workspaceLiff) {
-            await page.waitForURL((url) => url.pathname === requested.split("?")[0] && url.searchParams.get("liff.hback") === "2");
-            await page.waitForLoadState("networkidle");
+            stage = "SDK secondary redirect";
+            await page.waitForURL((url) => url.pathname === requested.split("?")[0] && url.searchParams.get("liff.hback") === "2",
+              { waitUntil: "domcontentloaded" });
+            stage = "destination SDK initialization and protected document readiness";
+            await page.locator("#application-main-content h1:visible").first().waitFor();
           }
           if (homeOnly && response?.ok()) {
             await page.locator(pattern === "/app/personal" ? "#personal-home-heading" : "#work-home-heading").waitFor();
@@ -614,10 +655,10 @@ try {
           if (headerProfile && response?.ok()) {
             await page.locator("#application-main-content h1:visible").first().waitFor();
             // Header artwork sits in the first viewport, so its lazy images load; wait for them before measuring.
-            await page.evaluate(() => Promise.all([...document.querySelectorAll("#application-main-content h1")]
+            await page.waitForFunction(() => [...document.querySelectorAll("#application-main-content h1")]
               .flatMap((heading) => [...(heading.closest("section, header")?.querySelectorAll("img") ?? [])])
               .concat([...document.querySelectorAll("header.app-shell-header img")])
-              .map((image) => image.decode().catch(() => undefined))));
+              .filter((image) => image.getClientRects().length > 0).every((image) => image.complete));
           }
           if (evidenceProfile && response?.ok()) {
             // A page that opens a modal on arrival (the Patient import rules) would hide its header and block the
@@ -644,7 +685,8 @@ try {
             assert(resolved?.id === WORKSPACE_LIFF_ID, "The destination document did not initialize the Workspace LIFF");
             result.transport = "workspace-liff";
           }
-          await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          stage = "fonts and visual measurement";
+          await page.waitForFunction(() => document.fonts.status === "loaded");
           const landing = new URL(page.url());
           const landed = landing.pathname;
           const destination = new URL(resolveRoute(EXPECTED_REDIRECTS[pattern] ?? pattern), base);
@@ -662,11 +704,11 @@ try {
           mkdirSync(dirname(file), { recursive: true });
           if (navigationProfile && response?.ok()) {
             // Navigation images sit in the first viewport; wait for them before the capture and the measurement.
-            await page.evaluate(() => Promise.all([...document.querySelectorAll("aside.app-desktop-sidebar img, nav[aria-label='เมนูหลักบนมือถือ'] img")]
-              .map((image) => image.decode().catch(() => undefined))));
+            await page.waitForFunction(() => [...document.querySelectorAll("aside.app-desktop-sidebar img, nav[aria-label='เมนูหลักบนมือถือ'] img")]
+              .filter((image) => image.getClientRects().length > 0).every((image) => image.complete));
           }
           // The header and navigation profiles keep the first viewport: the header, sidebar and bottom tabs.
-          if (evidenceProfile) await captureEvidence(page, file);
+          if (managedOutput) await captureEvidence(page, file, homeOnly);
           else await page.screenshot({ path: file, fullPage: true });
           if (navigationProfile && result.status === "ok") {
             const unresolveLinks = (measured) => ({
@@ -758,10 +800,12 @@ try {
             if (!baseline) assertDeclaredHeader(result.header, result);
             if (pattern === NETWORK_REPORTING_ROUTE) {
               result.reportingDestination = `${landing.pathname}${landing.search}`;
+              assert.equal(result.reportingDestination, NETWORK_REPORTING_ROUTE, "Network reporting keeps its explicit scope");
               const breadcrumbs = page.getByRole("navigation", { name: "ลำดับหน้า" });
               if (viewport.width >= 1024) {
                 result.reportingBreadcrumbs = await breadcrumbs.locator("li").evaluateAll((items) => items.map((item) => ({
-                  label: item.textContent.trim(), href: item.querySelector("a")?.getAttribute("href") ?? null,
+                  label: item.querySelector("a, [aria-current='page']")?.textContent.trim() ?? null,
+                  href: item.querySelector("a")?.getAttribute("href") ?? null,
                   current: item.querySelector("[aria-current='page']") !== null,
                 })));
                 assert.deepEqual(result.reportingBreadcrumbs, [
@@ -778,7 +822,7 @@ try {
             const sidebarToggle = page.getByRole("button", { name: "ย่อเมนู" });
             if (HEADER_AUDIT_COLLAPSED_WIDTHS.includes(viewport.width) && await sidebarToggle.isVisible()) {
               await sidebarToggle.click();
-              await page.locator('html[data-desktop-sidebar="collapsed"]').waitFor();
+              result.collapsedSidebarWidth = await waitForSidebar(page, "collapsed");
               const collapsedFile = file.replace(/\.png$/u, "-collapsed.png");
               await captureEvidence(page, collapsedFile);
               result.collapsed = await page.evaluate(measureHeaderPresentation);
@@ -786,7 +830,7 @@ try {
               if (!baseline) assertDeclaredHeader(result.collapsed, result, `${pattern} collapsed`);
               assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves the page inside the viewport");
               await page.getByRole("button", { name: "ขยายเมนู" }).click();
-              await page.locator('html[data-desktop-sidebar="expanded"]').waitFor();
+              await waitForSidebar(page, "expanded");
             }
           }
           if (homeOnly && result.status === "ok") {
@@ -833,10 +877,13 @@ try {
             const sidebarToggle = page.getByRole("button", { name: "ย่อเมนู" });
             if (viewport.width === 1440 && await sidebarToggle.isVisible()) {
               await sidebarToggle.click();
-              await page.locator('html[data-desktop-sidebar="collapsed"]').waitFor();
-              await page.screenshot({ path: file.replace(/\.png$/u, "-collapsed.png"), fullPage: true });
+              result.collapsedSidebarWidth = await waitForSidebar(page, "collapsed");
+              const collapsedFile = file.replace(/\.png$/u, "-collapsed.png");
+              if (managedOutput) await captureEvidence(page, collapsedFile, true);
+              else await page.screenshot({ path: collapsedFile, fullPage: true });
               assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves Home inside the viewport");
               await page.getByRole("button", { name: "ขยายเมนู" }).click();
+              await waitForSidebar(page, "expanded");
             }
           }
           if (viewport.phone || profileMode) {
@@ -861,13 +908,25 @@ try {
           }
         } catch (error) {
           result.status = "error";
-          result.detail = error instanceof Error ? error.message.split("\n")[0] : String(error);
+          const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
+          const events = liffEvents.slice(firstEvent).map(({ kind }) => kind);
+          result.detail = workspaceLiff ? `${stage}: ${message}; SDK events: ${events.join(", ") || "none"}` : message;
+          if (workspaceLiff) console.error(`[audit] ${result.detail}\n${output.slice(-3000)}`);
         }
         results.push(result);
         console.log(`${result.status.padEnd(15)} ${viewport.name.padEnd(9)} ${role.padEnd(8)} ${pattern}${result.detail ? `  (${result.detail})` : ""}`);
+        if (workspaceLiff && results.length === 1 && result.status === "error") {
+          throw new Error(`First mocked LIFF case did not complete: ${result.detail}`);
+        }
       }
       await context.close();
     }
+  }
+  if (!baseline && results.every(({ status }) => status === "ok")) {
+    const captured = (cases) => desktopOnly ? cases.filter(({ viewport }) => isDesktopRecheckWidth(viewport)) : cases;
+    if (homeOnly) validateCurrentHomeAudit(results, captured(expectedHomeAuditCases()));
+    if (headerProfile) validateCurrentHeaderAudit(results, captured(expectedHeaderAuditCases({ liff: workspaceLiff })));
+    if (navigationProfile) validateCurrentNavigationAudit(results, { liff: workspaceLiff });
   }
   if (compareWith) await composeEvidenceComparisons(compareWith, artifacts, comparisonNames(results), written);
 } catch (error) {
@@ -899,12 +958,15 @@ settleRun(run, await runCleanupSteps([
     // Windows keeps the dev server's files locked for a moment after it exits.
     rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }],
-  ["write audit summary", () => {
-    if (evidenceProfile && !prepared) return;
+  ["write audit summary", async () => {
+    if (managedOutput && !prepared) return;
+    const summary = `${JSON.stringify(results, null, 2)}\n`;
+    if (managedOutput) {
+      await writeEvidenceFile(artifacts, "summary.json", () => summary, written);
+      return;
+    }
     mkdirSync(artifacts, { recursive: true });
-    // Include ownership before writing, so any partial summary is also recoverable.
-    written.push("summary.json");
-    writeFileSync(resolve(artifacts, "summary.json"), `${JSON.stringify(results, null, 2)}\n`, "utf8");
+    writeFileSync(resolve(artifacts, "summary.json"), summary, "utf8");
   }],
   ["write evidence output manifest", () => { if (prepared) writeOutputManifest(artifacts, written); }],
 ]));

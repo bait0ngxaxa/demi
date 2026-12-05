@@ -47,6 +47,15 @@ export function assertDeclaredHeader(measured, identity, label = caseKey(identit
   assert.deepEqual(appArtworkOf(measured), expected.appHeaderArtwork, `AppHeader artwork differs: ${label}`);
 }
 
+export function validateCurrentHeaderAudit(rows, expected = expectedHeaderAuditCases()) {
+  const current = readHeaderAuditRows(rows, "current", expected);
+  for (const row of current) {
+    assertDeclaredHeader(row.header, row);
+    if (row.collapsed) assertDeclaredHeader(row.collapsed, row, `${caseKey(row)} collapsed`);
+  }
+  return { cases: current.length };
+}
+
 function assertSameScreenContract(before, after, key) {
   assert.equal(after.screen, before.screen, `Screen kind changed: ${key}`);
   assert.equal(after.heading.text, before.heading.text, `Heading changed: ${key}`);
@@ -128,11 +137,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const presentation = process.argv.includes("--same-presentation") ? "same" : "change";
   const liff = process.argv.includes("--liff");
   const historical = process.argv.includes("--vi7-matrix");
-  const [beforePath, afterPath] = paths;
-  assert(beforePath && afterPath && paths.length === 2,
-    "Usage: node scripts/compare-header-visual-audits.mjs [--same-presentation] [--liff] [--vi7-matrix] [--markdown] <before summary.json> <after summary.json>");
   const read = async (path) => JSON.parse(await readFile(path, "utf8"));
-  const result = compareHeaderAudits(await read(beforePath), await read(afterPath), { presentation, expected: expectedHeaderAuditCases({ liff, historical }) });
-  if (process.argv.includes("--markdown")) process.stdout.write(headerDimensionTable(result.rows));
-  else console.log(JSON.stringify({ ...result, rows: undefined }, null, 2));
+  const expected = expectedHeaderAuditCases({ liff, historical });
+  if (process.argv.includes("--current")) {
+    assert.equal(paths.length, 1, "Usage: node scripts/compare-header-visual-audits.mjs --current [--liff] <summary.json>");
+    console.log(JSON.stringify(validateCurrentHeaderAudit(await read(paths[0]), expected), null, 2));
+  } else {
+    const [beforePath, afterPath] = paths;
+    assert(beforePath && afterPath && paths.length === 2,
+      "Usage: node scripts/compare-header-visual-audits.mjs [--same-presentation] [--liff] [--vi7-matrix] [--markdown] <before summary.json> <after summary.json>");
+    const before = await read(beforePath);
+    if (liff && presentation === "same") validateCurrentHeaderAudit(before, expectedHeaderAuditCases({ historical }));
+    const result = compareHeaderAudits(before, await read(afterPath), { presentation, expected });
+    if (process.argv.includes("--markdown")) process.stdout.write(headerDimensionTable(result.rows));
+    else console.log(JSON.stringify({ ...result, rows: undefined }, null, 2));
+  }
 }
