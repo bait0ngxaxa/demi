@@ -27,6 +27,7 @@ describe("canonical DEMI artwork", () => {
       "hospital-publishing", "hospital-patient-import",
       "hospital-network-management", "hospital-reading", "workspace-entry",
     ]);
+    expect(new Set(ARTWORK_KEYS).size).toBe(ARTWORK_KEYS.length);
     const files = ARTWORK_KEYS.map((key) => {
       const artwork = getArtwork(key);
       expect(artwork).toMatchObject({ key, size: 128 });

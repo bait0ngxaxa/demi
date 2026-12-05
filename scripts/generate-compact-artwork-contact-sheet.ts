@@ -2,8 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 import { renderCompactArtworkContactSheet } from "./compact-artwork-contact-sheet";
 
-// Phase VI.8 compact navigation sheet. The canonical sheets of VI.1–VI.7 stay as their own verification evidence.
-const directory = new URL("../docs/verification/navigation-visual-identity/", import.meta.url);
+// Current variant sheet. Phase VI.8 keeps its original copy.
+const directory = new URL("../docs/verification/visual-identity-consolidation/", import.meta.url);
 
 async function main(): Promise<void> {
   await mkdir(directory, { recursive: true });
