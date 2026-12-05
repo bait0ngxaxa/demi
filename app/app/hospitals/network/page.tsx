@@ -9,6 +9,7 @@ import { NetworkMutationForm } from "@/components/hospital-network/network-mutat
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -57,6 +58,7 @@ export default async function HospitalNetworkPage({
   return (
     <div className="content-workspace">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.hospitalNetworkManagement}
         breadcrumbs={[{ label: "หน้าหลัก", href: "/app" }, { label: "จัดการลูกข่าย" }]}
         description="สร้างลูกข่ายและเชิญแอดมินคนแรก"
         title="จัดการลูกข่าย"

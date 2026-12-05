@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
@@ -425,6 +426,7 @@ export function CareTrackingWorkspaceView({
   return (
     <div className="content-workspace">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.serviceCoordination}
         breadcrumbs={[
           { label: "งานโรงพยาบาล", href: `/app?hospitalId=${encodeURIComponent(selectedScope.hospitalId)}` },
           { label: "จัดบริการ" },

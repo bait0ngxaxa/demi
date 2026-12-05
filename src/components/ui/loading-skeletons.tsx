@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { HOME_HERO_ARTWORK, PAGE_HEADER_ARTWORK } from "@/components/artwork/header-artwork-size";
+
 import { classNames } from "./class-names";
 import { MobileTopBarSkeleton } from "./mobile-top-bar-skeleton";
 import { Panel } from "./panel";
@@ -26,11 +28,18 @@ export function LoadingRegion({
   );
 }
 
+/**
+ * `artwork` reserves the square beside the title for a page whose header opts into module artwork, so the title does
+ * not shift when the real header streams in. The placeholder is blank: it never shows an identity before it is known.
+ */
 export function PageHeaderSkeleton({
   actions = false,
+  artwork = false,
   breadcrumbs = true,
   context,
-}: { actions?: boolean; breadcrumbs?: boolean; context?: ReactNode }): React.JSX.Element {
+}: { actions?: boolean; artwork?: boolean; breadcrumbs?: boolean; context?: ReactNode }): React.JSX.Element {
+  const title = <Skeleton className={classNames("h-8 w-full max-w-sm sm:h-9", artwork ? "min-w-0 flex-1" : undefined)} />;
+
   return (
     <>
       <MobileTopBarSkeleton />
@@ -42,7 +51,12 @@ export function PageHeaderSkeleton({
         ) : null}
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 basis-80 flex-1">
-            <Skeleton className="h-8 w-full max-w-sm sm:h-9" />
+            {artwork ? (
+              <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+                <Skeleton className={PAGE_HEADER_ARTWORK.className} />
+                {title}
+              </div>
+            ) : title}
             <Skeleton className="mt-1.5 h-6 w-full max-w-2xl sm:h-7" />
             {context != null ? <div className="mt-3">{context}</div> : null}
           </div>
@@ -53,11 +67,22 @@ export function PageHeaderSkeleton({
   );
 }
 
-export function HomeHeroSkeleton({ appointment = false }: { appointment?: boolean }): React.JSX.Element {
+/** `artwork` reserves the blank square of a hero that shows workspace artwork once its context is known. */
+export function HomeHeroSkeleton({
+  appointment = false,
+  artwork = false,
+}: { appointment?: boolean; artwork?: boolean }): React.JSX.Element {
+  const title = <Skeleton className="h-8 w-48 max-w-full sm:h-9 lg:h-8" />;
+
   return (
     <header aria-hidden="true" className="min-w-0 rounded-[16px] border border-header-border bg-header-surface p-5 sm:p-7 lg:px-6 lg:py-5">
       <div className="lg:flex lg:items-center lg:justify-between lg:gap-6">
-        <Skeleton className="h-8 w-48 max-w-full sm:h-9 lg:h-8" />
+        {artwork ? (
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <Skeleton className={HOME_HERO_ARTWORK.className} />
+            {title}
+          </div>
+        ) : title}
         <Skeleton className="mt-2 h-11 w-52 max-w-full rounded-pill lg:mt-0" />
       </div>
       <div className="mt-5 rounded-control bg-surface p-4 shadow-surface lg:mt-4 lg:flex lg:items-center lg:gap-4 lg:py-3">
@@ -114,10 +139,13 @@ function FormPanelSkeleton(): React.JSX.Element {
 }
 
 export function FormSkeleton({
+  artwork = false,
   className,
   label = "กำลังโหลดแบบฟอร์ม...",
   sections = 2,
 }: {
+  /** See `PageHeaderSkeleton`. */
+  artwork?: boolean;
   className?: string;
   label?: string;
   sections?: number;
@@ -126,7 +154,7 @@ export function FormSkeleton({
 
   return (
     <LoadingRegion className={classNames("max-w-5xl", className)} label={label}>
-      <PageHeaderSkeleton />
+      <PageHeaderSkeleton artwork={artwork} />
       <div className="space-y-6 pt-8">
         {Array.from({ length: sectionCount }, (_, index) => (
           <FormPanelSkeleton key={index} />
@@ -140,10 +168,13 @@ export function FormSkeleton({
 }
 
 export function DirectorySkeleton({
+  artwork = false,
   className,
   label = "กำลังโหลดรายการ...",
   rows = 5,
 }: {
+  /** See `PageHeaderSkeleton`. */
+  artwork?: boolean;
   className?: string;
   label?: string;
   rows?: number;
@@ -152,7 +183,7 @@ export function DirectorySkeleton({
 
   return (
     <LoadingRegion className={className} label={label}>
-      <PageHeaderSkeleton actions />
+      <PageHeaderSkeleton actions artwork={artwork} />
       <div className="space-y-6 pt-8">
         <Panel aria-hidden="true">
           <Skeleton className="h-6 w-44" />

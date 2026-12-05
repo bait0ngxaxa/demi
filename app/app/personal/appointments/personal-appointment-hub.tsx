@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatFamilyParticipantName } from "@/modules/family/presentation/caregiver-relationship-presentation";
 import type { PatientSelfAppointmentHubTab } from "@/modules/patient-self/services/patient-self-care-query-service";
@@ -262,6 +263,7 @@ export function PersonalAppointmentHub({ context }: { context: PersonalAppointme
     <div className="max-w-5xl">
       {selected?.kind === "FAMILY" ? <RefreshDelegatedRead /> : null}
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.patientAppointments}
         actions={selected?.kind === "SELF" ? (
           // Below lg a secondary button under the heading (the list's own controls lead); primary from lg as before.
           <Link

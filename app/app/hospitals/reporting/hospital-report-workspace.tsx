@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { Button, buttonClassName } from "@/components/ui/button";
 import { LocalNavigation } from "@/components/ui/local-navigation";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -572,6 +573,7 @@ export function HospitalReportWorkspace({
           />
 
           <PageHeader
+            artwork={MODULE_HEADER_ARTWORK.hospitalReporting}
             actions={
               <div className="flex min-w-0 flex-col items-start gap-3 sm:items-end">
                 <ExportButton cohort={page.cohort} endpoint="/api/v1/hospital/reporting/export" hospitalId={selectedHospitalId} />

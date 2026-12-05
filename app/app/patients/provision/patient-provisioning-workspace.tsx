@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { connectionFailureMessage } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { ScrollRegion } from "@/components/ui/scroll-region";
@@ -1292,6 +1293,7 @@ export function PatientProvisioningWorkspace({
   return (
     <div>
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.hospitalPatientImport}
         actions={<StatusBadge variant="info">นำเข้าผู้ป่วย</StatusBadge>}
         breadcrumbs={[{ label: "งานโรงพยาบาล", href: hospitalWorkspaceHref }, { label: "นำเข้าผู้ป่วย" }]}
         description="นำเข้ารายชื่อผู้ป่วยจาก Excel ตั้งแต่ 1 รายการ"

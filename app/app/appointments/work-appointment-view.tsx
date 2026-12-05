@@ -9,6 +9,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { CollapsibleBelowLg } from "@/components/ui/collapsible-below-lg";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { HorizontalTabNav } from "@/components/ui/horizontal-tab-nav";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -228,6 +229,7 @@ export function WorkAppointmentView({
   return (
     <div className="content-workspace space-y-6">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.workAppointments}
         actions={page.canCreate ? (
           <Link className={buttonClassName()} href={`/app/appointments/new?hospitalId=${encodeURIComponent(page.hospital.hospitalId)}`} prefetch={false}>
             สร้างนัด

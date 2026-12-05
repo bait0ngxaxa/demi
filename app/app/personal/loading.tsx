@@ -5,7 +5,7 @@ export default function PatientPersonalLoading(): React.JSX.Element {
   return (
     <LoadingRegion label="กำลังโหลดพื้นที่ส่วนตัว...">
       <div className="min-w-0 max-w-5xl">
-        <HomeHeroSkeleton appointment />
+        <HomeHeroSkeleton appointment artwork />
         <section aria-hidden="true" className="mt-7">
           <Skeleton className="h-7 w-28" />
           <ul className="mt-3 grid grid-cols-4 gap-1 sm:gap-3">

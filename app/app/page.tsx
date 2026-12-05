@@ -11,6 +11,7 @@ import {
 } from "@/components/app-shell/application-workspace";
 import { projectApplicationNavigation } from "@/components/app-shell/application-navigation";
 import { roleLabels } from "@/components/app-shell/actor-presentation";
+import { resolveWorkHomeArtwork } from "@/components/artwork/workspace-header-artwork";
 import { HomeContentSection } from "@/components/home/home-content-section";
 import { HomeHero, HomeHeroCard } from "@/components/home/home-hero";
 import { HomeHospitalChip } from "@/components/home/home-hospital-chip";
@@ -197,12 +198,8 @@ export default async function ApplicationPage(
   await scheduleCurrentLineAccountReconciliation();
 
   // Home ranks permitted navigation destinations with core care and OWNER tools first.
-  const home = projectWorkHome(
-    projection,
-    navigation,
-    projectActiveOsmHospitalIds(actor),
-    params.hospitalId,
-  );
+  const activeOsmHospitalIds = projectActiveOsmHospitalIds(actor);
+  const home = projectWorkHome(projection, navigation, activeOsmHospitalIds, params.hospitalId);
   const selectedHospital = home.scope.kind === "hospital" ? home.scope.hospital : null;
   // The feed re-applies the persisted work-membership predicate; the locator only narrows it.
   // An infrastructure failure stays inside the news section; authorization errors still propagate.
@@ -222,7 +219,12 @@ export default async function ApplicationPage(
 
   return (
     <div className="content-workspace min-w-0 break-words">
-      <HomeHero chip={<WorkHomeChip scope={home.scope} />} headingId="work-home-heading" title="พื้นที่ทำงาน">
+      <HomeHero
+        artwork={resolveWorkHomeArtwork(home.scope, activeOsmHospitalIds)}
+        chip={<WorkHomeChip scope={home.scope} />}
+        headingId="work-home-heading"
+        title="พื้นที่ทำงาน"
+      >
         {home.hero ? <WorkHomePrimaryAction action={home.hero} /> : null}
         {hasPersonalWorkspace ? (
           <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 lg:mt-2">

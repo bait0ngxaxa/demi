@@ -308,6 +308,38 @@ describe("application home workspace routing", () => {
     expect(html.indexOf('href="/app/admin/reporting"')).toBeLessThan(html.indexOf("ข้อมูลบัญชีและสิทธิ์"));
   });
 
+  describe("hero workspace artwork (Phase VI.7)", () => {
+    const heroImages = (html: string): string[] =>
+      Array.from(section(html, "work-home-heading").matchAll(/<img [^>]*src="([^"]+)"/gu), (match) => match[1] ?? "");
+
+    it("shows the Hospital workspace for a Hospital Member, Owner and Patient + Member", async () => {
+      for (const actor of [staff(MembershipType.MEMBER), staff(MembershipType.OWNER), staff(MembershipType.MEMBER, [Role.PATIENT, Role.HOSPITAL])]) {
+        const html = await renderHome(actor);
+        const hero = section(html, "work-home-heading");
+        expect(heroImages(html)).toEqual(["/assets/artwork/hospital-workspace.svg"]);
+        expect(hero).toMatch(/<img alt="" aria-hidden="true"/u);
+        expect(hero.match(/<h1 /gu)).toHaveLength(1);
+      }
+    });
+
+    it("shows the OSM workspace for an OSM and a Patient + OSM", async () => {
+      for (const roles of [[Role.OSM], [Role.PATIENT, Role.OSM]]) {
+        const html = await renderHome({ ...patientActor, roles, osmHospitalRelationships: [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] });
+        expect(heroImages(html)).toEqual(["/assets/artwork/osm-workspace.svg"]);
+      }
+    });
+
+    it("stays neutral for a restricted workspace and keeps Platform governance unchanged", async () => {
+      const restricted = await renderHome({ ...patientActor, roles: [Role.OSM], osmHospitalRelationships: [{ hospitalId, status: MembershipStatus.SUSPENDED, hospitalStatus: HospitalStatus.ACTIVE }] });
+      expect(heroImages(restricted)).toEqual(["/assets/artwork/workspace-entry.svg"]);
+      for (const roles of [[Role.ADMIN], [Role.PATIENT, Role.ADMIN]]) {
+        const governance = section(await renderHome({ ...patientActor, roles }), "work-home-heading");
+        expect(governance).not.toContain("<img");
+        expect(governance).toContain("ระบบ DEMI ทั้งหมด");
+      }
+    });
+  });
+
   it("renders a truthful empty state for unassociated OSM", async () => {
     const html = await renderHome({ ...patientActor, roles: [Role.OSM] });
     expect(html).toContain("ยังไม่มีการดำเนินงานที่พร้อมใช้งาน");

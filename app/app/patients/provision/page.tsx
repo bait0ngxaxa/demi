@@ -6,6 +6,7 @@ import { Role } from "@prisma/client";
 
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import { buildLoginReturnHref } from "@/modules/auth/transport/login-return";
@@ -58,6 +59,7 @@ export default async function PatientProvisioningPage({
     return (
       <div className="content-workspace">
         <PageHeader
+          artwork={MODULE_HEADER_ARTWORK.hospitalPatientImport}
           breadcrumbs={[{ href: "/app", label: "พื้นที่ทำงาน" }, { label: "นำเข้าผู้ป่วย" }]}
           title="นำเข้าผู้ป่วย"
         />

@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { SearchInput } from "@/components/ui/search-input";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
@@ -150,6 +151,7 @@ export function AssignedPatientDirectoryView({
   return (
     <div className="content-workspace break-words">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.osmAssignedPatients}
         actions={<StatusBadge variant="info">ผู้ป่วยที่คุณดูแล</StatusBadge>}
         breadcrumbs={[{ href: "/app", label: "พื้นที่ทำงาน" }, { label: "ผู้ป่วยที่รับผิดชอบ" }]}
         // Below lg the ผู้ป่วย tab already says whose patients these are.

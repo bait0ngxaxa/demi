@@ -1,6 +1,10 @@
 import Link from "next/link";
 
+import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
+import { HOME_HERO_ARTWORK } from "@/components/artwork/header-artwork-size";
+import { classNames } from "@/components/ui/class-names";
 import { ChevronGlyph } from "@/components/ui/glyphs";
+import type { ArtworkKey } from "@/lib/artwork/registry";
 
 export type HomeAppointment = {
   href: string;
@@ -25,23 +29,36 @@ export function formatHomeAppointmentShortDate(scheduledAt: Date): string {
 }
 
 export function HomeHero({
+  artwork,
   children,
   chip,
   headingId,
   title,
 }: {
+  /** Decorative workspace identity beside the title; omit it to keep the original hero (Platform governance). */
+  artwork?: ArtworkKey;
   children?: React.ReactNode;
   chip: React.ReactNode;
   headingId: string;
   title: string;
 }): React.JSX.Element {
+  const heading = (
+    <h1 className={classNames("min-w-0 text-balance break-words text-2xl font-bold leading-tight tracking-[-0.03em] text-brand-deep sm:text-3xl lg:text-2xl", artwork ? "flex-1" : undefined)} id={headingId}>
+      {title}
+    </h1>
+  );
+
   return (
     <section aria-labelledby={headingId} className="min-w-0 rounded-[16px] border border-header-border bg-header-surface p-5 sm:p-7 lg:px-6 lg:py-5">
       {/* lg+: title and Hospital chip share one row so the menu starts above the fold (UI-4.1). */}
       <div className="min-w-0 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:gap-y-2">
-        <h1 className="min-w-0 text-balance break-words text-2xl font-bold leading-tight tracking-[-0.03em] text-brand-deep sm:text-3xl lg:text-2xl" id={headingId}>
-          {title}
-        </h1>
+        {artwork ? (
+          // The artwork joins the title only; the chip keeps its own line below lg and its own slot from lg.
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <CanonicalArtwork artwork={artwork} className={HOME_HERO_ARTWORK.className} size={HOME_HERO_ARTWORK.size} />
+            {heading}
+          </div>
+        ) : heading}
         {chip}
       </div>
       {children}

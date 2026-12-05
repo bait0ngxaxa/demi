@@ -4,6 +4,7 @@ import { connection } from "next/server";
 
 import { HomeHospitalChip } from "@/components/home/home-hospital-chip";
 import { buttonClassName } from "@/components/ui/button";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { LINE_WEB_NAVIGATION_PATHS } from "@/modules/line/domain/line-navigation-intents";
 import type { ServicesHubTab } from "@/modules/patient-self/presentation/service-progress-card";
@@ -72,6 +73,7 @@ export default async function PatientServicesHubPage({ searchParams }: {
   return (
     <div className="max-w-5xl">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.patientCare}
         actions={<Link className={buttonClassName({ variant: "secondary" })} href="/app/personal/services">ขอรับบริการ</Link>}
         breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "บริการ" }]}
         context={selected ? <HomeHospitalChip action="/app/personal/care" fieldName="relationshipId" selectId="services-hospital"

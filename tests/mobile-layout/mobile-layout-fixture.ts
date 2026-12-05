@@ -38,7 +38,7 @@ import { accountCreationLegalFields, currentLegalAcceptance } from "../integrati
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
 
 export type MobileLayoutRole = "PATIENT" | "OSM" | "OWNER" | "ADMIN" | "MEMBER" | "CAREGIVER" | "NETWORK_OWNER"
-  | "PATIENT_ADMIN" | "PATIENT_MEMBER" | "PATIENT_OSM" | "RESTRICTED_MEMBER";
+  | "PATIENT_ADMIN" | "PATIENT_MEMBER" | "PATIENT_OSM" | "RESTRICTED_MEMBER" | "PATIENT_LONG_NAME";
 
 export type MobileLayoutAccount = {
   role: MobileLayoutRole;
@@ -300,8 +300,9 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
  * screening outside the Program, one support report and one published knowledge item; a CAREGIVER linked to the
  * Patient with an accepted appointment grant; a platform ADMIN; one pending hospital onboarding application; and the
  * separate network (seedNetwork). Every account has accepted the current legal terms, so no notice covers pages.
+ * `longNamePatient` (header audit only) adds a Patient with a long Thai name and no appointment.
  */
-export async function seedMobileLayoutFixture({ homeOnly = false } = {}): Promise<MobileLayoutFixture> {
+export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false } = {}): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
   const seed = Date.now() % 100_000_000;
   /** Identities for the accounts added in M6-2b, disjoint from the first three by their category digit. */
@@ -504,6 +505,25 @@ export async function seedMobileLayoutFixture({ homeOnly = false } = {}): Promis
     await prisma.hospitalMembership.update({ where: { id: restricted.relationshipId }, data: { status: MembershipStatus.SUSPENDED } });
     await acceptCurrentLegalTerms(restricted.actor, { ...legal, channel: "WEB" });
     homeAccounts.push(restricted.account);
+  }
+  if (longNamePatient) {
+    // Stacked Thai vowels and tone marks in a long greeting, to check wrapping and mark clipping beside the artwork.
+    const identity = syntheticNationalId(seed * 10 + 34, "8");
+    const account = syntheticAccount("PATIENT_LONG_NAME", identity);
+    const record = await provisionPatientFixture(owner.actor, {
+      identity: { namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: identity },
+      targetHospitalId: hospital.id,
+      givenName: "ศรีสุดาวรรณ์พิมพ์ชนกนันท์",
+      familyName: "เจริญสุขสวัสดิ์ภิญโญยิ่งวัฒนกุลชัย",
+      hospitalNumber: `HN-HEADER-${seed}`,
+    });
+    await prisma.user.update({
+      where: { id: record.userId },
+      data: { status: UserStatus.ACTIVE, authSubject: account.authSubject, providerLoginAlias: account.providerLoginAlias },
+    });
+    await acceptCurrentLegalTerms({ userId: record.userId, personId: record.personId, roles: [Role.PATIENT],
+      hospitalMemberships: [], osmHospitalRelationships: [] }, { ...legal, channel: "WEB" });
+    homeAccounts.push(account);
   }
 
   return {

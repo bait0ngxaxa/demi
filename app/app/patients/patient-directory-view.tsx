@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { SearchInput } from "@/components/ui/search-input";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel } from "@/components/ui/panel";
@@ -171,6 +172,7 @@ export function PatientDirectoryView({
   return (
     <div className="content-workspace">
       <PageHeader
+        artwork={MODULE_HEADER_ARTWORK.hospitalPatientDirectory}
         actions={selectedScope.access === "NETWORK" ? <StatusBadge variant="neutral">ดูอย่างเดียว</StatusBadge> : undefined}
         breadcrumbs={[{ label: "งานโรงพยาบาล", href: `/app?hospitalId=${encodeURIComponent(selectedScope.hospitalId)}` }, { label: "รายชื่อผู้ป่วย" }]}
         title="รายชื่อผู้ป่วย"

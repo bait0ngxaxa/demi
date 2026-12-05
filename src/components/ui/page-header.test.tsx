@@ -70,4 +70,61 @@ describe("PageHeader", () => {
       expect(nav?.querySelector("ol")?.classList).toContain("lg:flex");
     });
   });
+
+  describe("optional module artwork (Phase VI.7)", () => {
+    it("renders no artwork by default and keeps the heading as the title column's first child", () => {
+      const root = renderHeader({ title: "รายชื่อผู้ป่วย", description: "ผู้ป่วยในโรงพยาบาลนี้" });
+      expect(root.querySelector("img")).toBeNull();
+      expect(root.querySelector("header h1")?.parentElement?.classList).toContain("basis-80");
+    });
+
+    it("renders the explicit artwork as a decorative square beside the title only", () => {
+      const root = renderHeader({
+        artwork: "hospital-patient-directory",
+        title: "รายชื่อผู้ป่วยในโรงพยาบาลส่งเสริมสุขภาพตำบลบ้านหนองน้ำใสที่มีชื่อยาวมาก",
+        description: "ผู้ป่วยในโรงพยาบาลนี้",
+        context: <span>โรงพยาบาลเดมิ</span>,
+        actions: <button type="button">นำเข้าผู้ป่วย</button>,
+        breadcrumbs,
+      });
+      const images = root.querySelectorAll("img");
+      expect(images).toHaveLength(1);
+      const image = images[0];
+      expect(image?.getAttribute("src")).toBe("/assets/artwork/hospital-patient-directory.svg");
+      expect(image?.getAttribute("alt")).toBe("");
+      expect(image?.getAttribute("aria-hidden")).toBe("true");
+      expect(image?.getAttribute("width")).toBe("48");
+      expect(image?.getAttribute("height")).toBe("48");
+      expect(image?.closest("a, button, [tabindex]")).toBeNull();
+      // The row holds only the artwork and the heading; description, context and actions keep their full width.
+      const row = image?.parentElement;
+      expect(Array.from(row?.children ?? [], (child) => child.tagName)).toEqual(["IMG", "H1"]);
+      expect(root.querySelectorAll("h1")).toHaveLength(1);
+      expect(row?.nextElementSibling?.textContent).toBe("ผู้ป่วยในโรงพยาบาลนี้");
+      expect(root.querySelector("header p + div")?.textContent).toBe("โรงพยาบาลเดมิ");
+      expect(root.querySelector("header button")?.textContent).toBe("นำเข้าผู้ป่วย");
+      expect(root.querySelectorAll('nav[aria-label="ลำดับหน้า"] li')).toHaveLength(breadcrumbs.length);
+    });
+
+    it("keeps the artwork inside the content header, never in a mobile top bar", () => {
+      const root = renderHeader({ artwork: "hospital-reporting", title: "รายงานโรงพยาบาล", breadcrumbs });
+      expect(root.querySelector("header img")).not.toBeNull();
+      expect(root.querySelector("[data-mobile-top-bar] img")).toBeNull();
+    });
+
+    describe("layout contract — Phase VI.7 module artwork", () => {
+      it("keeps the default heading classes when no artwork is supplied", () => {
+        expect(renderHeader({ title: "รายชื่อผู้ป่วย" }).querySelector("header h1")?.className)
+          .toBe("text-balance break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl");
+      });
+
+      it("shows the artwork at 40px below lg and 48px from lg, centred on the title", () => {
+        const image = renderHeader({ artwork: "hospital-reporting", title: "รายงานโรงพยาบาล" }).querySelector("header img");
+        expect(image?.classList).toContain("size-10");
+        expect(image?.classList).toContain("lg:size-12");
+        expect(image?.classList).toContain("shrink-0");
+        expect(image?.parentElement?.classList).toContain("items-center");
+      });
+    });
+  });
 });

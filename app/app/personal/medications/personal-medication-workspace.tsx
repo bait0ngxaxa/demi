@@ -7,6 +7,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useRetainedDraft } from "@/components/ui/use-retained-draft";
+import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -269,7 +270,7 @@ export function PersonalMedicationWorkspace({ active, stopped, selected, safeErr
   const [createInitiallyOpen] = useState(active.items.length === 0);
   const [createOpen, setCreateOpen] = useState(createInitiallyOpen);
   return <div className="max-w-4xl space-y-6">
-    <PageHeader breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "ยาของฉัน" }]} title="ยาของฉัน" />
+    <PageHeader artwork={MODULE_HEADER_ARTWORK.patientMedications} breadcrumbs={[{ href: "/app/personal", label: "พื้นที่ส่วนตัว" }, { label: "ยาของฉัน" }]} title="ยาของฉัน" />
     {reminder ? <MedicationReminderStatus reminder={reminder} /> : null}
     {safeError ? <Alert variant="danger">{safeError} <Link className="underline" href="/app/personal/medications">โหลดรายการล่าสุด</Link></Alert> : null}
     {selected && feedback.item?.id === selected.id ? <div role="status"><MedicationFeedback state={feedback} /></div> : null}
