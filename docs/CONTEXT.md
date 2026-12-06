@@ -1,5 +1,9 @@
 # DEMI Project Context
 
+## CURRENT-status addendum — LINE push quota (2026-12-06)
+
+LINE push แยก 429 ที่เกิดจาก quota รายเดือนหมด (`message` มี “monthly limit”) ออกจาก rate limit: แถว outbox ถูกคืนโดยไม่นับ attempt และ scheduler tick หยุดทั้งสอง queue หลัง probe ครั้งเดียวต่อ tick (`deferredReason: "LINE_QUOTA_EXHAUSTED"`) การแจ้งเตือนนัดหมายรอ quota ส่วนเตือนยายังหมดอายุหลัง 15 นาทีตามเดิม readiness มี `lineQuota.exhaustedSince` (ทำให้ `healthy: false`) และ snapshot quota/ยอดใช้ที่ tick อ่านไม่บ่อยกว่าทุก 15 นาที (`warning` ที่ 80% ไม่มีผลต่อ `healthy`) Migrations: `20261212100000_line_quota_exhausted_marker`, `20261212110000_line_quota_snapshot` (nullable เท่านั้น ไม่มี backfill) สูตรประเมิน quota และการปฏิบัติการอยู่ที่ [LINE_PRODUCTION_SETUP.md §8](operations/LINE_PRODUCTION_SETUP.md) การตรวจสอบ: `npm run lint`, `npm run typecheck`, `npm test` และ `npm run test:integration:focused` ของ `notification-scheduler`, `appointments` และ `phase-c-engagement` บน PostgreSQL แบบ disposable ผ่านในเครื่อง; CI ยังเป็น gate หลัก
+
 ## CURRENT-status addendum — Visual Identity consolidation (Phase VI.9)
 
 Concept D artwork and Hybrid Navigation use the [current visual identity contract](design/visual-identity.md#current-contract-and-contributor-guide). The [VI.9 evidence](verification/visual-identity-consolidation/README.md) records the verification scope and remaining owner acceptance, Android/iOS LINE UAT, Legacy OSM login-return and controlled rollout work.
