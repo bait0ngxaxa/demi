@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_GOVERNANCE_CASES, expectedNavigationAuditCases, navigationExpectation, navigationPendingExpectation,
+  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_GOVERNANCE_CASES, bottomTabExpectation, expectedNavigationAuditCases, navigationExpectation,
+  navigationPendingExpectation, sidebarDestinationExpectation,
 } from "./navigation-visual-audit-profile.mjs";
 
 const caseKey = ({ role, viewport, route }) => `${role} ${viewport} ${route}`;
@@ -114,14 +115,28 @@ export function validateCurrentNavigationAudit(rows, { liff = false, expected = 
     assert.equal(Boolean(row.navigation.sidebar), desktop, `Sidebar presence differs: ${key}`);
     assert.equal(Boolean(row.navigation.bottom), !desktop && expectation.tab !== "hidden", `Bottom navigation presence differs: ${key}`);
     assertDeclaredNavigationArtwork(row.navigation, row, key);
+    if (row.navigation.bottom) {
+      assert.deepEqual(row.navigation.bottom.tabs.map(tabIdentity), bottomTabExpectation(row), `Bottom tabs differ: ${key}`);
+    }
+    if (row.navigation.sidebar) assertSidebarDestinations(row.navigation.sidebar, row, false);
     if (row.collapsed) {
       assert.equal(row.collapsed.sidebarState, "collapsed", `Sidebar did not collapse: ${key}`);
       assert(row.collapsed.sidebar && !row.collapsed.bottom, `Collapsed sidebar measurement is incomplete: ${key}`);
       assertDeclaredNavigationArtwork(row.collapsed, row, `${key} collapsed`);
+      assertSidebarDestinations(row.collapsed.sidebar, row, true);
     }
     assertNavigationPending(row.pending, row, { liff });
   }
   return { cases: current.length, pending: current.filter(({ pending }) => pending).length };
+}
+
+function assertSidebarDestinations(sidebar, row, collapsed) {
+  const key = `${caseKey(row)} ${collapsed ? "collapsed" : "expanded"}`;
+  const expected = sidebarDestinationExpectation(row, collapsed);
+  assert.deepEqual(sidebar.sections, expected.sections, `Sidebar sections differ: ${key}`);
+  assert.deepEqual(sidebar.links.map((link) => ({ ...linkIdentity(link), section: link.section })), expected.links, `Sidebar links differ: ${key}`);
+  const workspace = sidebar.workspaceSwitch.map(({ href, text, name, current, images }) => ({ href, text, name, current, images }));
+  assert.deepEqual(workspace, expected.workspaceSwitch.map((link) => ({ ...link, images: 0 })), `Workspace switch differs: ${key}`);
 }
 
 /**
@@ -211,8 +226,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     assert(beforePath && afterPath && paths.length === 2,
       "Usage: node scripts/compare-navigation-visual-audits.mjs [--same-presentation] [--liff] [--markdown] <before summary.json> <after summary.json>");
     const before = await read(beforePath);
-    if (liff && presentation === "same") validateCurrentNavigationAudit(before);
-    const result = compareNavigationAudits(before, await read(afterPath), { presentation, liff });
+    const after = await read(afterPath);
+    if (liff && presentation === "same") {
+      validateCurrentNavigationAudit(before);
+      validateCurrentNavigationAudit(after, { liff });
+    }
+    const result = compareNavigationAudits(before, after, { presentation, liff });
     if (process.argv.includes("--markdown")) process.stdout.write(navigationDimensionTable(result.rows));
     else console.log(JSON.stringify({ ...result, rows: undefined }, null, 2));
   }

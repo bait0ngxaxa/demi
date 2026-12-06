@@ -20,7 +20,7 @@ import { availableParallelism, freemem, tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { assertSeparateDirectories, prepareOutputDirectory, resolveArtifactDirectory, writeEvidenceFile, writeOutputManifest } from "./artifact-output-path.mjs";
+import { assertSeparateDirectories, captureAuditScreenshot, prepareOutputDirectory, resolveArtifactDirectory, writeEvidenceFile, writeOutputManifest } from "./artifact-output-path.mjs";
 import { assertDeclaredHeader, validateCurrentHeaderAudit } from "./compare-header-visual-audits.mjs";
 import { validateCurrentHomeAudit } from "./compare-home-visual-audits.mjs";
 import { assertDeclaredNavigationArtwork, assertNavigationPending, validateCurrentNavigationAudit } from "./compare-navigation-visual-audits.mjs";
@@ -156,7 +156,9 @@ function comparisonNames(rows) {
 }
 
 async function captureEvidence(page, file, fullPage = false) {
-  await writeEvidenceFile(artifacts, relative(artifacts, file), () => page.screenshot({ fullPage }), written);
+  await captureAuditScreenshot(artifacts, relative(artifacts, file), (options) => page.screenshot(options), {
+    written: managedOutput ? written : undefined, fullPage,
+  });
 }
 
 /** A sidebar state attribute can update before the CSS width transition reaches the rail. */
@@ -252,8 +254,11 @@ function measureNavigationPresentation() {
       sections: [...aside.querySelectorAll("#desktop-application-navigation p[id^='navigation-section-']")].map((heading) => heading.textContent),
       links: sidebarLinks.map((link) => {
         const label = [...link.children].find((child) => child.tagName === "SPAN" && child.classList.contains("flex-1")) ?? null;
+        const sectionId = link.closest("ul")?.getAttribute("aria-labelledby");
+        const text = [label?.textContent, ...[...link.querySelectorAll(".sr-only")].map((node) => node.textContent)].filter(Boolean).join(" ");
         return {
-          href: link.getAttribute("href"), name: link.getAttribute("aria-label") ?? label?.textContent ?? "", label: label?.textContent ?? null,
+          href: link.getAttribute("href"), name: link.getAttribute("aria-label") ?? text, label: label?.textContent ?? null,
+          section: sectionId ? document.getElementById(sectionId)?.textContent : null,
           current: link.getAttribute("aria-current"), tooltip: link.getAttribute("data-navigation-tooltip"), box: box(link),
           icon: icon(link.firstElementChild), labelBox: box(label), dot: dot(link),
         };
@@ -277,6 +282,25 @@ function measureNavigationPresentation() {
     })(),
     images,
   };
+}
+
+/** Confirm the measured names using Playwright's accessible-name matching on the same links. */
+async function assertNavigationAccessibleNames(page, measured) {
+  const groups = [
+    ["#desktop-application-navigation a", measured.sidebar?.links],
+    ['aside.app-desktop-sidebar nav[aria-label="พื้นที่ใช้งาน"] a', measured.sidebar?.workspaceSwitch?.map((link) => ({
+      name: link.name ?? link.text,
+    }))],
+    ['nav[aria-label="เมนูหลักบนมือถือ"] a', measured.bottom?.tabs],
+  ];
+  for (const [selector, links] of groups) {
+    if (!links) continue;
+    const anchors = page.locator(selector);
+    await Promise.all(links.map(async ({ name }, index) => {
+      const matches = await anchors.nth(index).and(page.getByRole("link", { name, exact: true })).count();
+      assert.equal(matches, 1, `Accessible name differs for link ${index + 1} in ${selector}: ${name}`);
+    }));
+  }
 }
 
 /** Invariants that hold before and after Phase VI.8 (ADR-0036, UI-4.1); artwork checks apply where artwork exists. */
@@ -701,15 +725,13 @@ try {
             result.detail = `redirected to ${unresolve(landed)}`;
           }
           const file = resolve(artifacts, viewport.name, role.toLowerCase(), `${slug(pattern)}.png`);
-          mkdirSync(dirname(file), { recursive: true });
           if (navigationProfile && response?.ok()) {
             // Navigation images sit in the first viewport; wait for them before the capture and the measurement.
             await page.waitForFunction(() => [...document.querySelectorAll("aside.app-desktop-sidebar img, nav[aria-label='เมนูหลักบนมือถือ'] img")]
               .filter((image) => image.getClientRects().length > 0).every((image) => image.complete));
           }
           // The header and navigation profiles keep the first viewport: the header, sidebar and bottom tabs.
-          if (managedOutput) await captureEvidence(page, file, homeOnly);
-          else await page.screenshot({ path: file, fullPage: true });
+          await captureEvidence(page, file, !evidenceProfile);
           if (navigationProfile && result.status === "ok") {
             const unresolveLinks = (measured) => ({
               ...measured,
@@ -721,6 +743,7 @@ try {
             result.reducedMotion = reducedMotion;
             result.navigation = unresolveLinks(await page.evaluate(measureNavigationPresentation));
             assertNavigationPresentation(result.navigation, viewport, { reducedMotion });
+            if (!baseline) await assertNavigationAccessibleNames(page, result.navigation);
             // Keyboard: the current link is reached with Tab and shows its focus ring.
             const current = page.locator("aside.app-desktop-sidebar #desktop-application-navigation a[aria-current='page']:visible, nav[aria-label='เมนูหลักบนมือถือ'] a[aria-current='page']:visible").first();
             if (await current.count() > 0) {
@@ -742,6 +765,7 @@ try {
               await captureEvidence(page, collapsedFile);
               result.collapsed = unresolveLinks(await page.evaluate(measureNavigationPresentation));
               assertNavigationPresentation(result.collapsed, viewport, { reducedMotion });
+              if (!baseline) await assertNavigationAccessibleNames(page, result.collapsed);
               assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves the page inside the viewport");
               // The rail tooltip appears beside the current item on hover and is never focusable.
               const railCurrent = page.locator("#desktop-application-navigation a[aria-current='page']").first();
@@ -879,8 +903,7 @@ try {
               await sidebarToggle.click();
               result.collapsedSidebarWidth = await waitForSidebar(page, "collapsed");
               const collapsedFile = file.replace(/\.png$/u, "-collapsed.png");
-              if (managedOutput) await captureEvidence(page, collapsedFile, true);
-              else await page.screenshot({ path: collapsedFile, fullPage: true });
+              await captureEvidence(page, collapsedFile, true);
               assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves Home inside the viewport");
               await page.getByRole("button", { name: "ขยายเมนู" }).click();
               await waitForSidebar(page, "expanded");

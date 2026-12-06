@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 
 import { LINE_WEB_NAVIGATION_PATHS } from "../src/modules/line/domain/line-navigation-intents";
 
 import { assertNavigationPending, compareNavigationAudits, navigationDimensionTable, readNavigationAuditRows, validateCurrentNavigationAudit } from "./compare-navigation-visual-audits.mjs";
 import {
   NAVIGATION_AUDIT_CASES, NAVIGATION_AUDIT_LIFF_PATHS, NAVIGATION_AUDIT_WIDTHS, NAVIGATION_GOVERNANCE_CASES, NAVIGATION_PENDING_CASES,
-  expectedNavigationAuditCases, navigationAuditRoutes,
+  expectedNavigationAuditCases, navigationAuditRoutes, sidebarDestinationExpectation,
 } from "./navigation-visual-audit-profile.mjs";
 import { COMPACT_ARTWORK_KEYS, getCompactArtwork } from "../src/lib/artwork/compact-registry";
 
@@ -38,6 +39,22 @@ const expected = [{ role: "OWNER", viewport: "1440", route: "/app/users" }];
 const pending = { spinner: true, busy: false, images: [], announcement: "กำลังเปิดหน้า" };
 const row = (measured, extra = {}) => ({ ...expected[0], status: "ok", pending, navigation: measured, collapsed: { ...measured, sidebarState: "collapsed", sidebar: { ...measured.sidebar, box: box(0, 0, 72, 1000), brand: { ...measured.sidebar.brand, artwork: null } }, images: measured.images.filter(({ inBrand }) => !inBrand) }, ...extra });
 
+const reviewedNavigation = JSON.parse(readFileSync(new URL("../docs/verification/navigation-visual-identity/after-summary.json", import.meta.url), "utf8"));
+function currentCapture() {
+  const rows = structuredClone(reviewedNavigation);
+  // The historical capture predates per-link section measurements and contained the pending name only on the rail.
+  for (const entry of rows.filter(({ collapsed }) => collapsed)) {
+    const sections = new Map(sidebarDestinationExpectation(entry, false).links.map(({ href, section }) => [href, section]));
+    const rail = entry.collapsed.sidebar.links;
+    for (const [index, link] of entry.navigation.sidebar.links.entries()) {
+      link.section = sections.get(link.href);
+      link.name = rail[index].name.replace(" · ", " ");
+      rail[index].section = sections.get(rail[index].href);
+    }
+  }
+  return rows;
+}
+
 describe("navigation audit profile", () => {
   it("declares a focused matrix: 26 routes at four widths, the collapsed rail at 1440", () => {
     expect(NAVIGATION_AUDIT_WIDTHS).toEqual([320, 390, 768, 1440]);
@@ -69,10 +86,48 @@ describe("navigation audit profile", () => {
 });
 
 describe("compareNavigationAudits", () => {
+  it.each([
+    ["missing inactive tab", "390", (entry) => entry.navigation.bottom.tabs.pop(), "Bottom tabs differ"],
+    ["unexpected tab", "390", (entry) => entry.navigation.bottom.tabs.push({ ...entry.navigation.bottom.tabs[1], href: "/app/support" }), "Bottom tabs differ"],
+    ["duplicate tab", "390", (entry) => entry.navigation.bottom.tabs.push({ ...entry.navigation.bottom.tabs[1] }), "Bottom tabs differ"],
+    ["reordered tabs", "390", (entry) => entry.navigation.bottom.tabs.reverse(), "Bottom tabs differ"],
+    ["wrong tab label", "390", (entry) => { entry.navigation.bottom.tabs[1].label = "อื่น"; }, "Bottom tabs differ"],
+    ["wrong tab name", "390", (entry) => { entry.navigation.bottom.tabs[1].name = "อื่น"; }, "Bottom tabs differ"],
+    ["wrong active tab", "390", (entry) => { entry.navigation.bottom.tabs[0].current = null; entry.navigation.bottom.tabs[1].current = "page"; }, "Bottom tabs differ"],
+    ["missing inactive sidebar link", "1440", (entry) => entry.navigation.sidebar.links.pop(), "Sidebar links differ"],
+    ["duplicate sidebar link", "1440", (entry) => entry.navigation.sidebar.links.push({ ...entry.navigation.sidebar.links.at(-1) }), "Sidebar links differ"],
+    ["wrong sidebar label", "1440", (entry) => { entry.navigation.sidebar.links.at(-1).label = "อื่น"; }, "Sidebar links differ"],
+    ["wrong sidebar section order", "1440", (entry) => entry.navigation.sidebar.sections.reverse(), "Sidebar sections differ"],
+    ["wrong sidebar group", "1440", (entry) => { entry.navigation.sidebar.links.at(-1).section = "เมนูด่วน"; }, "Sidebar links differ"],
+    ["wrong rail name", "1440", (entry) => { entry.collapsed.sidebar.links.at(-1).name = "อื่น"; }, "Sidebar links differ"],
+    ["wrong rail destination", "1440", (entry) => { entry.collapsed.sidebar.links.at(-1).href = "/app/users"; }, "Sidebar links differ"],
+    ["wrong active sidebar link", "1440", (entry) => { entry.navigation.sidebar.links[0].current = null; entry.navigation.sidebar.links[1].current = "page"; }, "Sidebar links differ"],
+  ])("rejects %s in the complete current matrix", (_change, width, mutate, error) => {
+    const rows = currentCapture();
+    mutate(rows.find(({ role, route, viewport }) => role === "PATIENT" && route === "/app/personal" && viewport === width));
+    expect(readNavigationAuditRows(rows, "current")).toHaveLength(104);
+    expect(() => validateCurrentNavigationAudit(rows)).toThrow(error);
+  });
   it("validates declared current artwork and pending evidence without a baseline", () => {
-    expect(validateCurrentNavigationAudit([row(desktop({ artwork: true }))], { expected })).toEqual({ cases: 1, pending: 1 });
-    expect(() => validateCurrentNavigationAudit([row(desktop())], { expected })).toThrow("Sidebar artwork differs");
-    expect(() => validateCurrentNavigationAudit([row(desktop({ artwork: true }), { pending: null })], { expected })).toThrow("Missing pending capture");
+    const rows = currentCapture();
+    expect(validateCurrentNavigationAudit(rows)).toEqual({ cases: 104, pending: 2 });
+    const liffKeys = new Set(expectedNavigationAuditCases({ liff: true }).map(({ role, viewport, route }) => `${role} ${viewport} ${route}`));
+    const liff = rows.filter(({ role, viewport, route }) => liffKeys.has(`${role} ${viewport} ${route}`))
+      .map((entry) => ({ ...entry, pending: null }));
+    expect(validateCurrentNavigationAudit(liff, { liff: true })).toEqual({ cases: 14, pending: 0 });
+    const owner = rows.find(({ role, viewport, route }) => role === "OWNER" && viewport === "1440" && route === "/app/users");
+    owner.pending = null;
+    expect(() => validateCurrentNavigationAudit(rows)).toThrow("Missing pending capture");
+    owner.navigation.sidebar.links.find(({ current }) => current).icon.src = null;
+    expect(() => validateCurrentNavigationAudit(rows)).toThrow("Sidebar artwork differs");
+  });
+
+  it("rejects a workspace switch link using the wrong current workspace", () => {
+    const rows = currentCapture();
+    const personal = rows.find(({ role, route, viewport }) => role === "PATIENT_ADMIN" && route === "/app/personal" && viewport === "1440");
+    personal.collapsed.sidebar.workspaceSwitch[0].current = null;
+    personal.collapsed.sidebar.workspaceSwitch[1].current = "location";
+    expect(() => validateCurrentNavigationAudit(rows)).toThrow("Workspace switch differs");
   });
 
   it("rejects when both historical summaries omit a required pending capture", () => {

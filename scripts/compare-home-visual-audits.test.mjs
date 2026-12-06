@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 
 import { compareHomeAudits, readHomeAuditRows, validateCurrentHomeAudit } from "./compare-home-visual-audits.mjs";
 import { expectedHomeAuditCases, HOME_AUDIT_ROUTES, HOME_AUDIT_WIDTHS } from "./home-visual-audit-profile.mjs";
@@ -11,6 +12,7 @@ const audit = (artwork) => ["320", "390"].flatMap((viewport) => [
 ]);
 const expected = audit(true).map(({ role, viewport, route }) => ({ role, viewport, route }));
 const same = { presentation: "same", expected };
+const reviewedHome = JSON.parse(readFileSync(new URL("../docs/verification/workspace-liff-visual-identity/home/ordinary-summary.json", import.meta.url), "utf8"));
 
 /** A complete summary for the shared profile, with one illustrated link per case. */
 const profileAudit = () => expectedHomeAuditCases().map(({ role, viewport, route }) =>
@@ -69,14 +71,27 @@ describe("Home audit case identities", () => {
 });
 
 describe("Home audit comparison", () => {
+  it.each([
+    ["missing", (links) => links.pop()],
+    ["unexpected", (links) => links.push({ ...links[0], href: "/app/support" })],
+    ["duplicate", (links) => links.splice(1, 0, { ...links[0] })],
+    ["reordered", (links) => links.reverse()],
+    ["wrong group", (links) => { links[0].group = links.at(-1).group; }],
+    ["wrong label", (links) => { links[0].text = "ข้อความอื่น"; }],
+    ["wrong hospital", (links) => { links[0].href = links[0].href.replace("[hid]", "[network-hid]"); }],
+  ])("rejects a %s shortcut in the complete current matrix", (_change, mutate) => {
+    const rows = structuredClone(reviewedHome);
+    mutate(rows.find(({ role, viewport }) => role === "OWNER" && viewport === "1440").homeLinks);
+    expect(readHomeAuditRows(rows, "current")).toHaveLength(91);
+    expect(() => validateCurrentHomeAudit(rows)).toThrow("Home shortcuts differ");
+  });
   it("validates a current capture without a pre-artwork reference", () => {
-    expect(validateCurrentHomeAudit(audit(true), expected)).toEqual({ views: 4, links: 6 });
-    expect(() => validateCurrentHomeAudit(audit(false), expected)).toThrow("Home artwork differs");
-    const rows = audit(true);
+    expect(validateCurrentHomeAudit(reviewedHome)).toEqual({ views: 91, links: 437 });
+    const rows = structuredClone(reviewedHome);
+    rows[0].homeLinks[0].artwork = null;
+    expect(() => validateCurrentHomeAudit(rows)).toThrow("Home artwork differs");
     rows[0].homeLinks[0].artwork = "/assets/artwork/wellness.svg";
-    expect(() => validateCurrentHomeAudit(rows, expected)).toThrow("Home artwork differs");
-    rows[0].homeLinks = [];
-    expect(() => validateCurrentHomeAudit(rows, expected)).toThrow("Home shortcut presence differs");
+    expect(() => validateCurrentHomeAudit(rows)).toThrow("Home artwork differs");
   });
 
   it("keeps the VI.5 original-to-artwork contract", () => {

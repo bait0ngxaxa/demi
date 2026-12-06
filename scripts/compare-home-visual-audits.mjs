@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { expectedHomeAuditCases } from "./home-visual-audit-profile.mjs";
+import { expectedHomeAuditCases, homeShortcutExpectation } from "./home-visual-audit-profile.mjs";
 
 /** One audited Home view: a role, route and viewport combination. */
 const caseKey = ({ role, viewport, route }) => `${role} ${viewport} ${route}`;
@@ -66,7 +66,8 @@ export function validateCurrentHomeAudit(rows, expected = expectedHomeAuditCases
   const current = readHomeAuditRows(rows, "current", expected);
   for (const row of current) {
     const governance = row.route === "/app" && ["ADMIN", "PATIENT_ADMIN"].includes(row.role);
-    assert.equal(row.homeLinks.length === 0, row.role === "RESTRICTED_MEMBER", `Home shortcut presence differs: ${caseKey(row)}`);
+    const shortcuts = row.homeLinks.map(({ href, text, group }) => [href, text?.split("\n", 1)[0], group]);
+    assert.deepEqual(shortcuts, homeShortcutExpectation(row), `Home shortcuts differ: ${caseKey(row)}`);
     for (const { href, text, artwork, touchHeight, touchWidth } of row.homeLinks) {
       assert(typeof href === "string" && href.startsWith("/app/") && text?.trim(), `Incomplete Home link: ${caseKey(row)}`);
       const url = new URL(href, "https://example.invalid");

@@ -115,6 +115,17 @@ export async function writeEvidenceFile(output, name, render, written, write = w
   settleRun(run, await runCleanupSteps([["close evidence file", () => closeSync(fd)]]));
 }
 
+/** Managed screenshots render to memory before reserving any path. Legacy output writes directly to disk. */
+export async function captureAuditScreenshot(output, name, screenshot, { written, fullPage = false }) {
+  if (written) {
+    await writeEvidenceFile(output, name, () => screenshot({ fullPage }), written);
+    return;
+  }
+  const target = resolve(output, name);
+  mkdirSync(dirname(target), { recursive: true });
+  await screenshot({ path: target, fullPage });
+}
+
 /** Records the files a run wrote, relative to the output directory. */
 export function writeOutputManifest(output, files) {
   const names = [...new Set(files.map((file) => relative(output, resolve(output, file)).replaceAll("\\", "/")))];
