@@ -10,8 +10,12 @@ import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { InfrastructureError } from "@/shared/errors/application-error";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
+/**
+ * Thresholds are per key dimension. Hospital Wi-Fi and Thai mobile networks put many people behind one public IP,
+ * and staff assist activations on shared Wi-Fi, so the IP key tolerates more failures than one identity does.
+ */
 export const AUTH_ATTEMPT_THROTTLE = {
-  maxFailures: 5,
+  maxFailures: { IDENTITY: 5, IP: 30 },
   windowMs: 15 * 60 * 1000,
   blockMs: 15 * 60 * 1000,
   cleanupBatchSize: 100,
@@ -30,13 +34,14 @@ export type AuthAttemptThrottle = {
   recordFailure(input: AuthAttemptInput): Promise<void>;
 };
 
-type ThrottleKey = { keyHash: string; dimension: "IDENTITY" | "IP" };
+type ThrottleDimension = keyof typeof AUTH_ATTEMPT_THROTTLE.maxFailures;
+type ThrottleKey = { keyHash: string; dimension: ThrottleDimension };
 
 function createThrottleKeys(input: AuthAttemptInput, secret: string): ThrottleKey[] {
   if (!/^[a-f0-9]{64}$/iu.test(input.identityHash)) {
     throw new InfrastructureError("Authentication attempt throttle identity is invalid");
   }
-  const principals: { dimension: "IDENTITY" | "IP"; value: string }[] = [
+  const principals: { dimension: ThrottleDimension; value: string }[] = [
     { dimension: "IDENTITY", value: input.identityHash },
   ];
   if (input.clientIp && isIP(input.clientIp)) {
@@ -56,8 +61,9 @@ function isValidClock(value: Date): boolean {
 
 /**
  * Counts failed attempts only. Identity and IP principals are separately HMACed, so the bucket table
- * never stores a National ID, an identity hash, or an IP address. The atomic upsert makes the fifth
- * failure start a full 15-minute block across replicas; an active block is not extended by retries.
+ * never stores a National ID, an identity hash, or an IP address. The atomic upsert makes the key's own threshold
+ * failure (fifth per identity, thirtieth per IP) start a full 15-minute block across replicas; an active block is
+ * not extended by retries.
  */
 export function createAuthAttemptThrottle(
   dependencies: {
@@ -101,6 +107,7 @@ export function createAuthAttemptThrottle(
             )`;
 
           for (const key of keys) {
+            const maxFailures = AUTH_ATTEMPT_THROTTLE.maxFailures[key.dimension];
             const rows = await transaction.$queryRaw<Array<{ failureCount: number; blockedUntil: Date | null }>>`
               INSERT INTO "AuthenticationAttemptThrottleBucket"
                 ("keyHash", "failureCount", "windowStartedAt", "blockedUntil", "expiresAt", "updatedAt")
@@ -108,7 +115,7 @@ export function createAuthAttemptThrottle(
               ON CONFLICT ("keyHash") DO UPDATE SET
                 "failureCount" = CASE
                   WHEN "AuthenticationAttemptThrottleBucket"."expiresAt" <= EXCLUDED."updatedAt" THEN 1
-                  ELSE LEAST("AuthenticationAttemptThrottleBucket"."failureCount" + 1, ${AUTH_ATTEMPT_THROTTLE.maxFailures})
+                  ELSE LEAST("AuthenticationAttemptThrottleBucket"."failureCount" + 1, ${maxFailures})
                 END,
                 "windowStartedAt" = CASE
                   WHEN "AuthenticationAttemptThrottleBucket"."expiresAt" <= EXCLUDED."updatedAt" THEN EXCLUDED."windowStartedAt"
@@ -116,12 +123,12 @@ export function createAuthAttemptThrottle(
                 END,
                 "blockedUntil" = CASE
                   WHEN "AuthenticationAttemptThrottleBucket"."expiresAt" <= EXCLUDED."updatedAt" THEN NULL
-                  WHEN "AuthenticationAttemptThrottleBucket"."failureCount" + 1 >= ${AUTH_ATTEMPT_THROTTLE.maxFailures} THEN ${blockExpiresAt}
+                  WHEN "AuthenticationAttemptThrottleBucket"."failureCount" + 1 >= ${maxFailures} THEN ${blockExpiresAt}
                   ELSE NULL
                 END,
                 "expiresAt" = CASE
                   WHEN "AuthenticationAttemptThrottleBucket"."expiresAt" <= EXCLUDED."updatedAt" THEN EXCLUDED."expiresAt"
-                  WHEN "AuthenticationAttemptThrottleBucket"."failureCount" + 1 >= ${AUTH_ATTEMPT_THROTTLE.maxFailures} THEN ${blockExpiresAt}
+                  WHEN "AuthenticationAttemptThrottleBucket"."failureCount" + 1 >= ${maxFailures} THEN ${blockExpiresAt}
                   ELSE "AuthenticationAttemptThrottleBucket"."expiresAt"
                 END,
                 "updatedAt" = EXCLUDED."updatedAt"
@@ -129,7 +136,7 @@ export function createAuthAttemptThrottle(
                 OR "AuthenticationAttemptThrottleBucket"."blockedUntil" <= EXCLUDED."updatedAt"
               RETURNING "failureCount", "blockedUntil"`;
             const bucket = rows[0];
-            if (bucket?.failureCount === AUTH_ATTEMPT_THROTTLE.maxFailures && bucket.blockedUntil) {
+            if (bucket?.failureCount === maxFailures && bucket.blockedUntil) {
               await recordAuditEvent({
                 actorUserId: null,
                 action: `auth.${input.scope.toLowerCase()}.throttled`,

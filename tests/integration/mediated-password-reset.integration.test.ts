@@ -1773,35 +1773,102 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
     await throttle.recordFailure({ ...identityInput, now: new Date(now.getTime() + 15 * 60_000) });
     await expect(throttle.isBlocked({ ...identityInput, now: new Date(now.getTime() + 15 * 60_000) })).resolves.toBe(false);
 
+    const identityBlockAudits = await db.auditEvent.findMany({ where: { action: "auth.password_login.throttled" } });
+    expect(identityBlockAudits).toHaveLength(1);
+
+    // A shared network: one failure each for many identities. The IP key blocks on its 30th failure, not the 5th.
     const sharedIp = "192.0.2.77";
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      await throttle.recordFailure({
-        scope: "RECOVERY_IDENTITY",
-        identityHash: String(attempt + 1).repeat(64),
-        clientIp: sharedIp,
-        now,
-      });
-    }
-    await expect(throttle.isBlocked({
+    const sharedIpFailure = (attempt: number, at: Date = now) => ({
+      scope: "RECOVERY_IDENTITY" as const,
+      identityHash: createHash("sha256").update(`shared-ip-identity-${attempt}`).digest("hex"),
+      clientIp: sharedIp,
+      now: at,
+    });
+    const sharedIpBlocked = (at: Date = now) => throttle.isBlocked({
       scope: "RECOVERY_IDENTITY",
       identityHash: "f".repeat(64),
       clientIp: sharedIp,
-      now,
-    })).resolves.toBe(true);
+      now: at,
+    });
+    const recoveryBlockEvents = () => db.auditEvent.findMany({
+      where: { action: "auth.recovery_identity.throttled" },
+      select: { metadata: true },
+    });
+    for (let attempt = 0; attempt < 29; attempt += 1) await throttle.recordFailure(sharedIpFailure(attempt));
+    await expect(sharedIpBlocked()).resolves.toBe(false);
+    expect(await recoveryBlockEvents()).toEqual([]);
+    await throttle.recordFailure(sharedIpFailure(29));
+    await expect(sharedIpBlocked()).resolves.toBe(true);
     await expect(throttle.isBlocked({
       scope: "RECOVERY_IDENTITY",
       identityHash: "e".repeat(64),
       clientIp: null,
       now,
     })).resolves.toBe(false);
-    const blockEvents = await db.auditEvent.findMany({
-      where: { action: "auth.recovery_identity.throttled" },
-      select: { metadata: true },
-    });
-    expect(blockEvents).toEqual(expect.arrayContaining([
-      expect.objectContaining({ metadata: { dimension: "IP", outcome: "BLOCKED" } }),
-    ]));
+
+    // Failures during the block neither extend it nor audit again.
+    const duringBlock = new Date(now.getTime() + 60_000);
+    await throttle.recordFailure(sharedIpFailure(30, duringBlock));
+    await expect(sharedIpBlocked(new Date(now.getTime() + 15 * 60_000))).resolves.toBe(false);
+    const blockEvents = await recoveryBlockEvents();
+    expect(blockEvents).toEqual([{ metadata: { dimension: "IP", outcome: "BLOCKED" } }]);
     expect(JSON.stringify(blockEvents)).not.toContain(sharedIp);
+  });
+
+  it("does not let failures from other identities on a shared IP lock out a 30th identity's correct sign-in", async () => {
+    const throttle = createAuthAttemptThrottle({ database: db, secret: "shared-network-login-throttle-secret" });
+    const sharedIp = "192.0.2.91";
+    const target = nationalIdFor(++sequence);
+    const authSubject = randomUUID();
+    const provider = {
+      signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => password === "correct-password"
+        ? { data: { user: { id: authSubject } }, error: null }
+        : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") }),
+      getUser: vi.fn(async () => ({ data: { user: { id: authSubject } }, error: null })),
+      signOut: vi.fn(async () => ({ error: null })),
+    };
+    const dependencies = (clientIpAddress: string) => ({
+      provider,
+      attemptThrottle: throttle,
+      clientIpAddress,
+      now: () => now,
+      resolveLoginIdentity: async (nationalId: string) => nationalId === target
+        ? { authSubject, providerLoginAlias: `${authSubject}@auth.demi.internal` }
+        : null,
+      actorStore: {
+        findUserByAuthSubject: async () => ({
+          id: randomUUID(),
+          personId: randomUUID(),
+          status: UserStatus.ACTIVE,
+          roles: [],
+          hospitalMemberships: [],
+          osmHospitalRelationships: [],
+        }),
+      },
+    });
+
+    for (let attempt = 0; attempt < 29; attempt += 1) {
+      await expect(authenticateWithPassword({ nationalId: nationalIdFor(++sequence), password: "wrong-password" }, dependencies(sharedIp)))
+        .resolves.toEqual({ status: "INVALID_CREDENTIALS" });
+    }
+    await expect(authenticateWithPassword({ nationalId: target, password: "correct-password" }, dependencies(sharedIp)))
+      .resolves.toMatchObject({ status: "AUTHORIZED" });
+
+    // The 30th failure from the shared IP blocks it; a throttled sign-in still answers INVALID_CREDENTIALS.
+    await authenticateWithPassword({ nationalId: nationalIdFor(++sequence), password: "wrong-password" }, dependencies(sharedIp));
+    provider.signInWithPassword.mockClear();
+    await expect(authenticateWithPassword({ nationalId: target, password: "correct-password" }, dependencies(sharedIp)))
+      .resolves.toEqual({ status: "INVALID_CREDENTIALS" });
+    expect(provider.signInWithPassword).not.toHaveBeenCalled();
+
+    // One identity still locks after its 5th failure, from any IP.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await authenticateWithPassword({ nationalId: target, password: "wrong-password" }, dependencies(`198.51.100.${attempt + 1}`));
+    }
+    provider.signInWithPassword.mockClear();
+    await expect(authenticateWithPassword({ nationalId: target, password: "correct-password" }, dependencies("198.51.100.99")))
+      .resolves.toEqual({ status: "INVALID_CREDENTIALS" });
+    expect(provider.signInWithPassword).not.toHaveBeenCalled();
   });
 
   describe("REC-2B LINE password recovery", () => {
@@ -2331,9 +2398,11 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
 
       const sharedIp = "192.0.2.83";
       const ipMessages: string[] = [];
-      for (let attempt = 0; attempt < 6; attempt += 1) {
+      const ipBlocked = () => throttle.isBlocked({ scope: "RECOVERY_IDENTITY", identityHash: hashIdentityReference({ namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: nationalIdFor(sequence + 1) }), clientIp: sharedIp, now });
+      for (let attempt = 0; attempt < 31; attempt += 1) {
+        if (attempt === 29) expect(await ipBlocked()).toBe(false);
         const dependencies = {
-          ...lineRecoveryDependencies(`U${String(attempt + 1).repeat(32)}`),
+          ...lineRecoveryDependencies(`U${attempt.toString(16).padStart(32, "0")}`),
           attemptThrottle: throttle,
           clientIpAddress: sharedIp,
         };

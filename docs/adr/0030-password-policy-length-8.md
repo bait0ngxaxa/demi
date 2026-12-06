@@ -33,7 +33,7 @@ NIST SP 800-63B-4 §3.1.1.2 requires a minimum of **15** characters when a passw
 ## Compensating controls
 
 1. The blocklist and personal-information check above.
-2. The existing login throttle: blocked after 5 failed attempts (`AUTH_ATTEMPT_THROTTLE.maxFailures`).
+2. The existing login throttle: an identity is blocked after 5 failed attempts (`AUTH_ATTEMPT_THROTTLE.maxFailures.IDENTITY`); a client IP after 30 (`maxFailures.IP`, since 2026-12-06).
 3. Mediated recovery (ADR-0012): a reset needs a Hospital-verified identity, a single-use time-limited link and the account owner's National ID.
 4. Supabase leaked-password protection (HIBP) when the Supabase plan allows it (`RELEASE_GATE.md` T-12). It is a provider setting, not application behaviour.
 
