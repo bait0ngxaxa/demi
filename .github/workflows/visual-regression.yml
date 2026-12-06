@@ -1,0 +1,128 @@
+name: Targeted visual regression
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/visual-regression.yml'
+      - 'app/app/**'
+      - 'app/layout.tsx'
+      - 'app/page.tsx'
+      - 'app/workspace-liff-entry.tsx'
+      - 'app/globals.css'
+      - 'public/assets/artwork*/**'
+      - 'src/components/app-shell/**'
+      - 'src/components/artwork/**'
+      - 'src/components/home/**'
+      - 'src/components/ui/*header*'
+      - 'src/components/ui/mobile-top-bar*'
+      - 'src/lib/artwork/**'
+      - '**/*workspace-liff*'
+      - 'proxy.ts'
+      - 'src/proxy.ts'
+      - 'next.config.ts'
+      - 'scripts/*visual-audit*.mjs'
+      - 'scripts/mobile-layout*.mjs'
+      - 'scripts/artifact-output-path*.mjs'
+      - 'scripts/compose-evidence-comparisons.mjs'
+      - 'scripts/evidence-cleanup*.mjs'
+      - 'scripts/integration*.mjs'
+      - 'tests/mobile-layout/**'
+      - 'tests/integration/database-isolation.global-setup.ts'
+      - 'package.json'
+      - 'package-lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: targeted-visual-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  visual:
+    name: Home, Header, Navigation and mocked Workspace LIFF
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      PLAYWRIGHT_VERSION: '1.58.2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.1'
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate
+      - name: Start and migrate disposable PostgreSQL
+        run: |
+          npm run test:db:up
+          npm run prisma:migrate:test
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-browsers-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+      - name: Install Playwright and Chromium outside the workspace
+        id: setup
+        run: |
+          tools="$RUNNER_TEMP/demi-mobile-layout-tools"
+          npm install --prefix "$tools" --no-package-lock --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "DEMI_PLAYWRIGHT_MODULE=$tools/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          mkdir -p .artifacts/visual-regression
+          nproc
+          free -h
+          df -h .
+      - name: Current Home
+        timeout-minutes: 10
+        shell: bash
+        run: npm run test:mobile:layout -- --home --output .artifacts/visual-regression/home 2>&1 | tee .artifacts/visual-regression/home.log
+      - name: Current Header
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        timeout-minutes: 10
+        shell: bash
+        run: npm run test:mobile:layout -- --header --output .artifacts/visual-regression/header 2>&1 | tee .artifacts/visual-regression/header.log
+      - name: Current Navigation
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        timeout-minutes: 10
+        shell: bash
+        run: npm run test:mobile:layout -- --navigation --output .artifacts/visual-regression/navigation 2>&1 | tee .artifacts/visual-regression/navigation.log
+      - name: Mocked Workspace LIFF Header
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          npm run test:mobile:layout -- --header --liff --output .artifacts/visual-regression/header-liff 2>&1 | tee .artifacts/visual-regression/header-liff.log
+          node scripts/compare-header-visual-audits.mjs --same-presentation --liff .artifacts/visual-regression/header/summary.json .artifacts/visual-regression/header-liff/summary.json
+      - name: Mocked Workspace LIFF Navigation
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          npm run test:mobile:layout -- --navigation --liff --output .artifacts/visual-regression/navigation-liff 2>&1 | tee .artifacts/visual-regression/navigation-liff.log
+          node scripts/compare-navigation-visual-audits.mjs --same-presentation --liff .artifacts/visual-regression/navigation/summary.json .artifacts/visual-regression/navigation-liff/summary.json
+      - name: Collect PostgreSQL diagnostics on failure
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          mkdir -p .artifacts/visual-regression
+          npm run test:db:logs 2>&1 | tee .artifacts/visual-regression/postgres.log
+      - name: Upload summaries, logs and representative screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-regression-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          include-hidden-files: true
+          path: |
+            .artifacts/visual-regression/*.log
+            .artifacts/visual-regression/*/summary.json
+            .artifacts/visual-regression/*/390/**/*.png
+            .artifacts/visual-regression/*/1440/**/*.png
+      - name: Stop disposable PostgreSQL
+        if: ${{ always() }}
+        run: npm run test:db:down

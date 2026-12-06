@@ -14,6 +14,7 @@ import {
   type LineRichMenuArtworkKey,
 } from "../../../../scripts/line-rich-menu-illustrations";
 import { getLineRichMenuActionLines, getLineRichMenuColors, renderLineRichMenuImage } from "../../../../scripts/line-rich-menu-renderer";
+import { ARTWORK_KEYS } from "../../../lib/artwork/registry";
 import { LINE_RICH_MENU_CATALOG } from "./catalog";
 import { getLineMenuLayout } from "./layout";
 import linuxImageHashes from "./fixtures/assets-linux.sha256.json";
@@ -100,8 +101,15 @@ describe("DEMI LINE Rich Menu PNG assets", () => {
     })).toThrow("No Work workspace illustration is defined for PATIENT_DIRECT");
     await expect(getLineRichMenuIllustrationBuffer("unknown-artwork" as LineRichMenuArtworkKey, 243))
       .rejects.toThrow("Unknown DEMI artwork");
-    await expect(getLineRichMenuIllustrationBuffer("family-care" as LineRichMenuArtworkKey, 243))
-      .rejects.toThrow("No Rich Menu illustration is defined for family-care");
+    const supported = new Set<string>([
+      "patient-appointment-consultation", "patient-appointment-history", "patient-wellness-recording",
+      "patient-medication-review", "patient-care-guidance", "patient-workspace", "osm-home-visit",
+      "osm-community-workspace", "osm-workflow-coordination", "hospital-operations", "account-linking",
+    ]);
+    for (const key of ARTWORK_KEYS.filter((key) => !supported.has(key))) {
+      await expect(getLineRichMenuIllustrationBuffer(key as LineRichMenuArtworkKey, 243))
+        .rejects.toThrow(`No Rich Menu illustration is defined for ${key}`);
+    }
   });
 
   it("renders Manage Account only as a settings utility and keeps the ineligible status non-interactive", () => {

@@ -61,7 +61,7 @@ The approved Home previews retain the four-column mobile grid, horizontal Patien
 
 Home reuses five existing identities and adds eleven. The new drawings use a warm family portrait, blue hospital telephone, plus-marked calendar, teal patient folder, indigo report and report stack, staff card with a shield, amber megaphone and open book, and green spreadsheet import and facility network. The mobile overflow tile `/app/more` keeps its existing ellipsis. Unknown links retain their prior presentation: glyph for mobile/Patient cards and text-only for Work tool rows. Platform system tools retain their existing presentation. Patient + Work accounts see the same artwork for the links already available within each workspace. Restricted workspaces display only projected destinations. The assigned-patient directory can appear in the Work hero or shell, OSM assignment appears in navigation and care flows, and service requests appear in Shared Actions. Those entries sit outside the approved shortcut surfaces.
 
-Run `npm run artwork:contact-sheet` to create the [current artwork sheet](../verification/workspace-liff-visual-identity/artwork-contact.png) straight from the shared registry. It shows every registered SVG (23 since Phase VI.6) at 128, 32, 40, 48 and 56 px. The [Phase VI.5 sheet](../verification/home-visual-identity/artwork-contact.png) remains the evidence for its 22 drawings. Repeat on the same native renderer and font environment for exact comparison.
+The [current canonical contact sheet](../verification/visual-identity-consolidation/artwork-contact.png) shows every registered SVG at 128, 32, 40, 48 and 56 px. The [Phase VI.5 sheet](../verification/home-visual-identity/artwork-contact.png) remains the evidence for its 22 drawings.
 
 The [shared Home grid](../../src/components/home/home-shortcut-grid.tsx) reserves the existing 60 px mobile icon surface for the 56 px drawing and uses 40 px artwork within horizontal desktop Patient cards. The [Work tool list](../../src/components/home/work-home-tool-groups.tsx) uses 32 px artwork inside the existing full-row link. [CanonicalArtwork](../../src/components/artwork/canonical-artwork.tsx) renders the registry's local SVG with explicit square dimensions and decorative alternative text. The visible label names the link. Work Home uses its existing system scope to preserve governance presentation. Keep LIFF, workspace headers, sidebar and bottom navigation changes for their respective phases.
 
@@ -131,3 +131,36 @@ The current fill, text colour, weight and `aria-current` are unchanged, so the c
 | `WorkspaceSwitch`, mobile More hub, `MobileTopBar` | Unchanged. `NavigationList` artwork is opt-in, and the More hub has its own component |
 
 [`NavigationIcon`](../../src/components/app-shell/navigation-icon.tsx) is the one icon slot both surfaces share. [`CompactNavigationArtwork`](../../src/components/artwork/compact-navigation-artwork.tsx) renders a decorative `img` (`alt=""`, `aria-hidden`, 24 × 24, `-m-0.5`) that is never focusable. The ordinary browser and Workspace LIFF use the same components. See the [verification record](../verification/navigation-visual-identity/README.md).
+
+## Current contract and contributor guide
+
+Dependency direction is **canonical semantic identity → presentation variant → consumer**. The [canonical registry](../../src/lib/artwork/registry.ts) owns the 23 semantic keys and local full assets. The compact registry provides 17 variants keyed by those same identities. The LINE renderer accepts only the eleven identities in its illustration tone table. Each consumer selects from its own trusted inputs. Navigation projection, active-state matching and authorization run independently of artwork selection.
+
+| Consumer | Variant | Display size | Selection |
+| --- | --- | --- | --- |
+| LINE Rich Menu | Full | Renderer placement geometry | Catalog action intent and menu role |
+| Home shortcuts | Full | 56 px below `lg`, 40 px for desktop Patient cards | Projected destination, including meaningful query or fragment |
+| Work tool rows | Full | 32 px | Projected destination in an operational group |
+| Workspace LIFF entry | Full | 40 px | Public entry state always uses `workspace-entry` |
+| HomeHero | Full | 48 px, 56 px from `sm` | Trusted Personal or Work context |
+| PageHeader | Full | 40 px, 48 px from `lg` | Explicit module opt-in |
+| Mobile root AppHeader | Full | 32 px in a 56 px bar | Personal workspace only |
+| Desktop brand | Full | 32 px in an expanded 72 px row | Personal workspace only |
+| Desktop sidebar and collapsed rail | Compact | 24 px drawing in the 20 px glyph slot | Active, supported projected destination |
+| Mobile bottom tabs | Compact | 24 px drawing in the 20 px glyph slot | Active, supported projected destination |
+
+1. Reuse a key when the destination has the same meaning across surfaces. Create a canonical key when the user task or destination is distinct and the current drawings would mislead. Keep appointment check separate from appointment history, network reporting from Hospital reporting, OSM assigned patients from the Hospital directory, health information from wellness, and Patient services from operational coordination.
+2. Put a new full SVG in `public/assets/artwork/` and register its semantic key and file in `registry.ts`. Use a self-contained 128-unit canvas with 8 units clear. Use the 32-unit canvas with 2 units clear for a compact drawing. Both reserve the same proportion of their canvas. For compact artwork, use the canonical file name and palette and add the existing key to `compact-registry.ts`. Add a compact variant when a supported active navigation destination needs it and the drawing remains readable at 24 px.
+3. An approved module landing should opt in through `MODULE_HEADER_ARTWORK`. If its loading boundary supports the same landing, reserve the existing square in the skeleton using the `artwork` prop. Shared skeletons serving detail, transactional or flow screens should stay plain.
+
+   ```tsx
+   <PageHeader title="รายงานโรงพยาบาล" artwork={MODULE_HEADER_ARTWORK.hospitalReporting} />
+   <CanonicalArtwork artwork="hospital-contact" className="size-8 shrink-0" size={32} />
+   ```
+
+4. For an approved Home shortcut, extend `resolveHomeArtwork` using the already projected href. Use the existing cards and rows for rendering. For navigation, extend `resolveNavigationArtwork` only when the already projected destination has a registered compact variant. `NavigationIcon` handles the current-item gate and glyph fallback. Keep artwork decorative and static, retain explicit dimensions, and leave the visible label or link accessible name in charge.
+5. Keep the glyph for inactive items, utilities, unsupported destinations and ambiguous Work Home navigation. Keep platform governance, `MobileTopBar`, transactional and detail headers, the workspace switch and Mobile More outside the artwork opt-ins. The restricted Work Home hero uses its existing neutral mark. Network reporting uses full artwork on its landing and Home shortcut and has no separate navigation item or compact variant.
+6. Run the registry, contact-sheet, surface mapping and affected header or navigation tests. Use the declared mobile-layout profiles for responsive or accessibility changes, including collapsed desktop and pending navigation when relevant. Capture with synthetic accounts and the disposable database. Reserve separate manifest-managed output and comparison directories under `.artifacts/`. Keep current-state assertions and historical before/after evidence tied to their own contracts. [Mobile layout audit](../engineering/MOBILE_LAYOUT_AUDIT.md)
+7. Review LINE asset changes separately with the deterministic fixture and offline preview workflow. Preserve the eleven-key boundary unless the LINE scope explicitly changes. Artwork work in the app does not require regenerating provider images or running provider operations. [LINE Rich Menu evidence](../verification/rich-menu-visual-identity/README.md)
+
+Run `npm run artwork:contact-sheet` and `npm run artwork:compact-contact-sheet` to generate both [current sheets](../verification/visual-identity-consolidation/) directly from the registries. Use the lockfile-pinned Sharp native renderer (libvips and librsvg) with a monospace font available to its SVG text renderer. Exact PNG reproduction requires the same OS, native renderer and installed font configuration. The compact sheet shows 20, 24, 26 and 32 px on white and the active fill. Phase-specific sheets remain with their original evidence.

@@ -115,6 +115,8 @@ components:
 
 ## Overview
 
+มาตรฐานการเลือกและใช้งานภาพ Concept D กับ Hybrid Navigation ดูที่ [คู่มือ Visual Identity](docs/design/visual-identity.md#current-contract-and-contributor-guide) รวมถึงขนาดภาพและเกณฑ์ตรวจสอบสำหรับแต่ละพื้นผิว
+
 **Creative North Star: “Quiet Clinical Access.”** DEMI เป็นพื้นที่ทำงานด้านสุขภาพที่ให้ผู้ปฏิบัติงานอ่านสถานะและทำงานต่อได้ทันที พื้น canvas สีเขียวเทาอ่อนกับ surface สีขาวทำหน้าที่เป็นพื้นทำงาน ส่วนเขียวเข้มทำหน้าที่เป็นสี authority ของแบรนด์และ navigation
 
 ระบบใช้ hierarchy แบบ operational: page header, local context, bounded sections และ status ที่มีข้อความกำกับ พื้นผิว flat ที่มีเส้นขอบชัดเจนสำคัญกว่าการสร้าง depth ด้วยเงา ไม่มีภาพตกแต่ง, gradient, glass หรือ claim ที่อยู่นอก product truth
