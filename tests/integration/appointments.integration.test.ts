@@ -332,6 +332,64 @@ async function createAppointmentNotificationSubject(label: string): Promise<{
   return { hospitalId: hospital.id, owner: owner.actor, patient, patientActor, lineUserId, bindingId: binding.id };
 }
 
+type AppointmentBoundEventKind = "CREATED" | "RESCHEDULED" | "CANCELLED" | "OSM_APPOINTMENT_ASSIGNED" | "OSM_RESCHEDULE_REQUESTED";
+
+/**
+ * Queues one PENDING row of `eventKind` for a LINE-ready recipient and returns it with the appointment's current
+ * scheduledAt (for RESCHEDULED, the new time). Other rows of the same fixture may also be due.
+ */
+async function queueAppointmentBoundNotification(eventKind: AppointmentBoundEventKind): Promise<{
+  notificationId: string;
+  retryKey: string;
+  scheduledAt: Date;
+}> {
+  const hospital = await createHospital(`DW-${eventKind.slice(0, 9)}`);
+  const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
+  const osm = await createOsmActor(hospital.id);
+  const patient = await provisionPatient(owner.actor, {
+    identity: { namespace: "appointment-line-notification-integration", value: randomUUID() },
+    targetHospitalId: hospital.id,
+    givenName: "ผู้ป่วยทดสอบสังเคราะห์",
+    familyName: `Delivery window ${eventKind}`,
+  });
+  await activateProvisionedPatient(patient.userId);
+  const patientActor: ActorContext = { userId: patient.userId, personId: patient.personId, roles: [Role.PATIENT], hospitalMemberships: [], osmHospitalRelationships: [] };
+  for (const actor of [patientActor, osm.actor, owner.actor]) {
+    const lineUserId = `U${randomUUID().replace(/-/gu, "")}`;
+    await prisma.lineAccountBinding.create({ data: {
+      userId: actor.userId, lineUserId, lineSubjectFingerprint: createHash("sha256").update(lineUserId).digest("hex"),
+      lineSubjectFingerprintKeyId: "delivery-window-v1", reachability: LineReachability.FRIEND, reachabilityObservedAt: new Date(),
+    } });
+    await setOwnAppointmentLineNotificationPreference(actor, true, { database: prisma });
+  }
+  await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: patient.relationshipId, osmUserId: osm.userId }, { database: prisma });
+
+  const withAssignedOsm = eventKind === "OSM_APPOINTMENT_ASSIGNED" || eventKind === "OSM_RESCHEDULE_REQUESTED";
+  const created = await createAppointment(owner.actor, appointmentInput(patient.relationshipId, withAssignedOsm
+    ? { assignedOsmUserId: osm.userId, locationType: "HOME_VISIT" }
+    : {}), { database: prisma });
+  if (eventKind === "RESCHEDULED") {
+    await rescheduleAppointment(owner.actor, rescheduleInput(patient.relationshipId, created.appointmentId, created.updatedAt), { database: prisma });
+  } else if (eventKind === "CANCELLED") {
+    await cancelAppointment(owner.actor, transitionInput(patient.relationshipId, created.appointmentId, created.updatedAt), { database: prisma });
+  } else if (eventKind === "OSM_RESCHEDULE_REQUESTED") {
+    await submitAppointmentRescheduleRequest(osm.actor, {
+      patientHospitalRelationshipId: patient.relationshipId,
+      appointmentId: created.appointmentId,
+      expectedUpdatedAt: created.updatedAt.toISOString(),
+      submissionNonce: randomUUID(),
+      preferredDatetimes: [bangkokIso(new Date(Date.now() + 72 * 60 * 60 * 1000))],
+      reason: "ขอเลื่อนนัดเพื่อทดสอบ",
+    }, { database: prisma });
+  }
+  const notification = await prisma.appointmentLineNotification.findFirstOrThrow({
+    where: { appointmentId: created.appointmentId, eventKind, state: AppointmentLineNotificationState.PENDING },
+    select: { id: true, retryKey: true },
+  });
+  const { scheduledAt } = await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId }, select: { scheduledAt: true } });
+  return { notificationId: notification.id, retryKey: notification.retryKey, scheduledAt };
+}
+
 // Pin plain-text LINE Push so a developer .env cannot switch delivery to Flex cards; Flex delivery is covered by the
 // tests that pass flexMessages: true explicitly.
 beforeEach(() => {
@@ -1854,6 +1912,112 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
       dueAt: retrying.dueAt,
       leaseToken: null,
       terminalAt: null,
+    });
+  });
+
+  it.each((["CREATED", "RESCHEDULED", "CANCELLED", "OSM_APPOINTMENT_ASSIGNED", "OSM_RESCHEDULE_REQUESTED"] as const)
+    .flatMap((eventKind) => ([
+      [eventKind, "at", 0, false],
+      [eventKind, "1 ms after", 1, false],
+      [eventKind, "1 ms before", -1, true],
+    ] as const)))("%s with the drain clock %s scheduledAt (offset %i ms) delivers=%s", async (eventKind, _when, offsetMs, delivers) => {
+    const queued = await queueAppointmentBoundNotification(eventKind);
+    const now = new Date(queued.scheduledAt.getTime() + offsetMs);
+    const retryKeys: string[] = [];
+    const dependencies = {
+      database: prisma, now: () => now, batchSize: 10, logSummary: () => undefined,
+      push: async (_lineUserId: string, _text: string, retryKey: string) => { retryKeys.push(retryKey); return { kind: "ACCEPTED" as const }; },
+    };
+    while ((await drainAppointmentLineNotificationOutbox(dependencies)).claimed > 0) { /* drain every due row of the fixture */ }
+
+    const row = await prisma.appointmentLineNotification.findUniqueOrThrow({ where: { id: queued.notificationId } });
+    if (delivers) {
+      expect(row).toMatchObject({ state: AppointmentLineNotificationState.PROVIDER_ACCEPTED, attemptCount: 1 });
+      expect(retryKeys).toContain(queued.retryKey);
+    } else {
+      expect(row).toMatchObject({ state: AppointmentLineNotificationState.SUPPRESSED, safeOutcome: "DELIVERY_WINDOW_EXPIRED", attemptCount: 0, terminalAt: now });
+      expect(retryKeys).not.toContain(queued.retryKey);
+    }
+  });
+
+  it("suppresses at the final eligibility check when the appointment starts after the first check", async () => {
+    // One LINE-ready recipient, so the single claim is this row.
+    const subject = await createAppointmentNotificationSubject("DW-FINAL");
+    const created = await createAppointment(subject.owner, appointmentInput(subject.patient.relationshipId), { database: prisma });
+    const row = await prisma.appointmentLineNotification.findFirstOrThrow({ where: { appointmentId: created.appointmentId }, select: { id: true } });
+    const { scheduledAt } = await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId }, select: { scheduledAt: true } });
+    const queued = { notificationId: row.id, scheduledAt };
+    let now = new Date(queued.scheduledAt.getTime() - 1_000);
+    let budgetChecks = 0;
+    const retryKeys: string[] = [];
+    const result = await drainAppointmentLineNotificationOutbox({
+      database: prisma,
+      now: () => now,
+      batchSize: 1,
+      logSummary: () => undefined,
+      // The second budget check runs after the first eligibility check and just before the reservation.
+      shouldContinue: () => {
+        budgetChecks += 1;
+        if (budgetChecks === 2) now = queued.scheduledAt;
+        return true;
+      },
+      push: async (_lineUserId: string, _text: string, retryKey: string) => { retryKeys.push(retryKey); return { kind: "ACCEPTED" as const }; },
+    });
+    expect(result).toMatchObject({ claimed: 1, suppressed: 1, providerAccepted: 0 });
+    expect(retryKeys).toEqual([]);
+    // As for any final-check suppression, the reserved attempt stays recorded on the terminal row.
+    expect(await prisma.appointmentLineNotification.findUniqueOrThrow({ where: { id: queued.notificationId } })).toMatchObject({
+      state: AppointmentLineNotificationState.SUPPRESSED, safeOutcome: "DELIVERY_WINDOW_EXPIRED", attemptCount: 1,
+      firstAttemptAt: queued.scheduledAt, terminalAt: queued.scheduledAt,
+    });
+  });
+
+  it("does not limit OSM_PATIENT_ASSIGNED by any appointment time", async () => {
+    const subject = await createAppointmentNotificationSubject("DW-ASSIGNED");
+    const osm = await createOsmActor(subject.hospitalId);
+    const lineUserId = `U${randomUUID().replace(/-/gu, "")}`;
+    await prisma.lineAccountBinding.create({ data: {
+      userId: osm.userId, lineUserId, lineSubjectFingerprint: createHash("sha256").update(lineUserId).digest("hex"),
+      lineSubjectFingerprintKeyId: "delivery-window-v1", reachability: LineReachability.FRIEND, reachabilityObservedAt: new Date(),
+    } });
+    await setOwnAppointmentLineNotificationPreference(osm.actor, true, { database: prisma });
+    await assignOsmToPatient(subject.owner, { patientHospitalRelationshipId: subject.patient.relationshipId, osmUserId: osm.userId }, { database: prisma });
+    const assignment = await prisma.patientOsmAssignment.findFirstOrThrow({
+      where: { patientHospitalRelationshipId: subject.patient.relationshipId, endedAt: null }, select: { id: true, createdAt: true },
+    });
+    await prisma.$transaction((transaction) => createPatientOsmAssignmentLineNotificationIntent(transaction, {
+      assignmentId: assignment.id, patientHospitalRelationshipId: subject.patient.relationshipId, osmUserId: osm.userId, sourceUpdatedAt: assignment.createdAt,
+    }, new Date()));
+    const calls: string[] = [];
+    await drainAppointmentLineNotificationOutbox({
+      database: prisma, now: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), batchSize: 10, logSummary: () => undefined,
+      push: async (to: string) => { calls.push(to); return { kind: "ACCEPTED" as const }; },
+    });
+    expect(calls).toEqual([lineUserId]);
+    expect(await prisma.appointmentLineNotification.findFirstOrThrow({
+      where: { eventKind: AppointmentLineNotificationEventKind.OSM_PATIENT_ASSIGNED, patientOsmAssignmentId: assignment.id },
+      select: { state: true },
+    })).toEqual({ state: AppointmentLineNotificationState.PROVIDER_ACCEPTED });
+  });
+
+  it("suppresses a quota-held CREATED row once its appointment has started, without a second Push", async () => {
+    const subject = await createAppointmentNotificationSubject("DW-QUOTA");
+    const created = await createAppointment(subject.owner, appointmentInput(subject.patient.relationshipId), { database: prisma });
+    const { scheduledAt } = await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId }, select: { scheduledAt: true } });
+    let now = new Date();
+    let calls = 0;
+    const dependencies = {
+      database: prisma, now: () => now, logSummary: () => undefined,
+      push: async () => { calls += 1; return { kind: "QUOTA_EXHAUSTED" as const }; },
+    };
+    expect(await drainAppointmentLineNotificationOutbox(dependencies)).toMatchObject({ quotaExhausted: 1, suppressed: 0 });
+    expect(calls).toBe(1);
+
+    now = new Date(scheduledAt.getTime() + 60_000);
+    expect(await drainAppointmentLineNotificationOutbox(dependencies)).toMatchObject({ claimed: 1, suppressed: 1, quotaExhausted: 0, remainingDue: 0 });
+    expect(calls).toBe(1);
+    expect(await prisma.appointmentLineNotification.findFirstOrThrow({ where: { appointmentId: created.appointmentId } })).toMatchObject({
+      state: AppointmentLineNotificationState.SUPPRESSED, safeOutcome: "DELIVERY_WINDOW_EXPIRED", terminalAt: now, attemptCount: 0,
     });
   });
 

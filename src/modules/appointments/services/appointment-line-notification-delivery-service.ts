@@ -48,7 +48,18 @@ type SafeSuppressionOutcome =
   | "STALE_SOURCE"
   | "AUTHORITY_CHANGED"
   | "OPT_IN_REVOKED"
-  | "LINE_INELIGIBLE";
+  | "LINE_INELIGIBLE"
+  | "DELIVERY_WINDOW_EXPIRED";
+
+// Notifications about one appointment are not delivered once it has started; a request- or assignment-bound
+// notification (OSM_SERVICE_REQUESTED, OSM_PATIENT_ASSIGNED) is bounded by its own source instead.
+const APPOINTMENT_BOUND_EVENT_KINDS: ReadonlySet<AppointmentLineNotificationEventKind> = new Set([
+  AppointmentLineNotificationEventKind.CREATED,
+  AppointmentLineNotificationEventKind.RESCHEDULED,
+  AppointmentLineNotificationEventKind.CANCELLED,
+  AppointmentLineNotificationEventKind.OSM_APPOINTMENT_ASSIGNED,
+  AppointmentLineNotificationEventKind.OSM_RESCHEDULE_REQUESTED,
+]);
 
 type CurrentEligibility =
   | { eligible: true; lineUserId: string; content: AppointmentLineNotificationContent }
@@ -359,6 +370,11 @@ async function currentEligibility(
       appointment.status !== expectedAppointmentStatusForNotification(notification.eventKind)
     ) {
       return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
+    }
+    // A row held back (exhausted LINE quota, scheduler outage) must not announce an appointment that has already
+    // started; for RESCHEDULED this is the new time. Runs at both eligibility checks with the drain's clock.
+    if (APPOINTMENT_BOUND_EVENT_KINDS.has(notification.eventKind) && appointment.scheduledAt.getTime() <= now.getTime()) {
+      return { eligible: false, outcome: AppointmentLineNotificationOutcome.DELIVERY_WINDOW_EXPIRED };
     }
 
     const relationship = appointment.patientHospitalRelationship;

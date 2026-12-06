@@ -324,6 +324,7 @@ enum AppointmentLineNotificationOutcome {
   PATIENT_INELIGIBLE_AT_SOURCE
   LINE_BINDING_INELIGIBLE_AT_SOURCE
   PROCESS_OUTCOME_UNKNOWN
+  DELIVERY_WINDOW_EXPIRED
 }
 
 enum NotificationSchedulerTickStatus {

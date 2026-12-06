@@ -253,10 +253,10 @@ LINE ตอบ HTTP 429 ได้จากหลายสาเหตุ แล�
 
 เมื่อ quota หมด scheduler tick จะหยุดเรียก drain ของ **ทั้งสอง queue** (ใช้ quota ช่องทางเดียวกัน) ทันทีหลัง 429 แรก และรายงาน drain ที่ยังไม่จบเป็น `DEFERRED` / `deferredReason: "LINE_QUOTA_EXHAUSTED"` (purge ยังทำงาน) จึงมี push ทดสอบ (probe) ได้ไม่เกิน 1 ครั้งต่อ tick ระหว่างที่ quota หมด:
 
-- การแจ้งเตือนนัดหมาย: รอจนมี quota แล้วส่งตามปกติ (แถวที่เคยถูก retry แล้วยังอยู่ใต้กรอบ retry key 23 ชั่วโมงเดิม)
+- การแจ้งเตือนนัดหมาย: รอจนมี quota แล้วส่งตามปกติ (แถวที่เคยถูก retry แล้วยังอยู่ใต้กรอบ retry key 23 ชั่วโมงเดิม) เว้นแต่เวลานัด (`scheduledAt` ปัจจุบัน; ของ `RESCHEDULED` คือเวลาใหม่) ถึงหรือผ่านไปแล้ว แถวของ `CREATED`, `RESCHEDULED`, `CANCELLED`, `OSM_APPOINTMENT_ASSIGNED` และ `OSM_RESCHEDULE_REQUESTED` จะถูก suppress เป็น `DELIVERY_WINDOW_EXPIRED` (ไม่ push จึงไม่ใช้ quota) ส่วน `OSM_SERVICE_REQUESTED` และ `OSM_PATIENT_ASSIGNED` ยังส่งตราบที่คำขอยัง PENDING หรือการมอบหมายยัง active กฎนี้ใช้ทุกครั้งที่ส่ง รวมถึงหลัง scheduler หยุดนาน
 - เตือนยา: ไม่เปลี่ยนกรอบเวลา ถ้าส่งครั้งแรกไม่ได้ภายใน 15 นาทีหลังเวลาที่ตั้ง จะถูก suppress เป็น `DELIVERY_WINDOW_EXPIRED` ตามเดิม
 
-tick บันทึก `NotificationSchedulerState.lineQuotaExhaustedAt` เป็นเวลาที่พบครั้งแรก (tick ถัดไปที่ยังหมดจะไม่เขียนทับ) และล้างเมื่อ tick ถัดมามี push ที่ LINE รับแล้ว readiness แสดงเป็น `lineQuota.exhaustedSince` และ **ทำให้ `healthy: false`** ตลอดช่วงนั้น route ภายใน `/api/internal/line/*/drain` ที่เรียก drain ตรงจะคืนจำนวน `quotaExhausted` ใน JSON แต่ไม่ปรับค่านี้ (มีแต่ scheduler tick ที่ปรับ)
+tick บันทึก `NotificationSchedulerState.lineQuotaExhaustedAt` เป็นเวลาที่พบครั้งแรก (tick ถัดไปที่ยังหมดจะไม่เขียนทับ) และล้างเมื่อ tick ถัดมามี push ที่ LINE รับแล้ว readiness แสดงเป็น `lineQuota.exhaustedSince` และ **ทำให้ `healthy: false`** ตลอดช่วงนั้น route ภายใน `/api/internal/line/*/drain` ที่เรียก drain ตรงจะคืนจำนวน `quotaExhausted` ใน JSON แต่ไม่ปรับค่านี้ (มีแต่ scheduler tick ที่ปรับ) หลัง owner เพิ่มแพ็กเกจหรือขึ้นรอบเดือนใหม่ `lineQuota.exhaustedSince` จะล้างก็ต่อเมื่อ tick ถัดไปมี push ที่ LINE รับแล้ว ระหว่างนั้น readiness อาจยังตอบ 503
 
 scheduler tick ยังอ่าน quota (`GET /v2/bot/message/quota`) และยอดใช้เดือนนี้ (`GET /v2/bot/message/quota/consumption`) ต่อกันหลัง drain และ purge **ไม่บ่อยกว่าทุก 15 นาที** และเฉพาะเมื่อยังอยู่ใน launch budget แล้วบันทึกทั้งสี่ค่าพร้อมกันเมื่ออ่านสำเร็จทั้งคู่ (ผลรายงานใน tick เป็น `lineQuotaSnapshot`: `REFRESHED`, `SKIPPED_FRESH`, `SKIPPED_BUDGET` หรือ `UNAVAILABLE`; ไม่มีผลต่อสถานะ tick) readiness อ่านจากฐานข้อมูลอย่างเดียว:
 
