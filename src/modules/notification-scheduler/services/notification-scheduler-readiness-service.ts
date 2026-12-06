@@ -1,6 +1,6 @@
 import "server-only";
 
-import { AppointmentLineNotificationOutcome, AppointmentLineNotificationState, MedicationLineReminderOutcome, MedicationLineReminderState, NotificationSchedulerTickStatus, type PrismaClient } from "@prisma/client";
+import { AppointmentLineNotificationOutcome, AppointmentLineNotificationState, LineMessageQuotaType, MedicationLineReminderOutcome, MedicationLineReminderState, NotificationSchedulerTickStatus, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
 import { InfrastructureError } from "@/shared/errors/application-error";
@@ -22,6 +22,8 @@ export type NotificationOutboxReadiness = {
 /** Persistent deferral becomes stale even when individual delivery batches continue running. */
 export const NOTIFICATION_SCHEDULER_HEALTHY_MAX_AGE_MS = 10 * 60_000;
 export const NOTIFICATION_LINE_INELIGIBLE_WINDOW_MS = 24 * 60 * 60_000;
+/** Share of a LIMITED monthly quota at which readiness warns; informational, never part of `healthy`. */
+export const LINE_QUOTA_WARNING_USAGE_RATIO = 0.8;
 
 /** Operator view: timestamps and aggregate counts only. */
 export type NotificationSchedulerReadiness = {
@@ -40,8 +42,23 @@ export type NotificationSchedulerReadiness = {
   lineQuota: {
     /** First tick that saw a LINE monthly-quota 429, until a later tick has an accepted Push; forces `healthy` false. */
     exhaustedSince: string | null;
+    /** Last snapshot the scheduler tick read from LINE (at most every 15 minutes); null until one succeeds. */
+    type: LineMessageQuotaType | null;
+    limit: number | null;
+    /** LINE documents this month's consumption as approximate. */
+    usage: number | null;
+    /** usage / limit for a LIMITED quota above 0; otherwise null. */
+    usageRatio: number | null;
+    observedAt: string | null;
+    /** usageRatio at or above LINE_QUOTA_WARNING_USAGE_RATIO. Neither this nor a stale snapshot affects `healthy`. */
+    warning: boolean;
   };
 };
+
+function lineQuotaUsageRatio(type: LineMessageQuotaType | null, limit: number | null, usage: number | null): number | null {
+  if (type !== LineMessageQuotaType.LIMITED || limit === null || limit <= 0 || usage === null) return null;
+  return usage / limit;
+}
 
 function outboxReadiness(
   aggregate: { _count: { _all: number }; _min: { createdAt: Date | null; dueAt?: Date | null } },
@@ -66,7 +83,10 @@ export async function getNotificationSchedulerReadiness(
   const since = new Date(now.getTime() - NOTIFICATION_SCHEDULER_HEALTHY_MAX_AGE_MS);
   const ineligibleSince = new Date(now.getTime() - NOTIFICATION_LINE_INELIGIBLE_WINDOW_MS);
   const [state, appointments, medications, expired, medicationFailures, appointmentFailures, appointmentIneligible, medicationIneligible] = await Promise.all([
-    database.notificationSchedulerState.findUnique({ where: { id: 1 }, select: { lastTickCompletedAt: true, lastTickStatus: true, lineQuotaExhaustedAt: true } }),
+    database.notificationSchedulerState.findUnique({ where: { id: 1 }, select: {
+      lastTickCompletedAt: true, lastTickStatus: true, lineQuotaExhaustedAt: true,
+      lineQuotaType: true, lineQuotaLimit: true, lineQuotaUsage: true, lineQuotaObservedAt: true,
+    } }),
     database.appointmentLineNotification.aggregate({
       where: { state: { in: [AppointmentLineNotificationState.PENDING, AppointmentLineNotificationState.RETRY_SCHEDULED, AppointmentLineNotificationState.CLAIMED] } },
       _count: { _all: true },
@@ -101,6 +121,7 @@ export async function getNotificationSchedulerReadiness(
   const appointmentHealth = outboxReadiness(appointments, appointmentIneligible, now);
   const medicationHealth = outboxReadiness(medications, medicationIneligible, now);
   const lineQuotaExhaustedSince = state.lineQuotaExhaustedAt?.toISOString() ?? null;
+  const usageRatio = lineQuotaUsageRatio(state.lineQuotaType, state.lineQuotaLimit, state.lineQuotaUsage);
   // A short burst may defer. Staleness, overdue work, missed windows or terminal delivery
   // failures invalidate health even if a tick recently completed. No new persistence is needed.
   const acceptableStatus = lastTickStatus === NotificationSchedulerTickStatus.COMPLETED || lastTickStatus === NotificationSchedulerTickStatus.DEFERRED;
@@ -118,6 +139,14 @@ export async function getNotificationSchedulerReadiness(
       appointmentLineNotifications: appointmentHealth,
       medicationLineReminders: medicationHealth,
     },
-    lineQuota: { exhaustedSince: lineQuotaExhaustedSince },
+    lineQuota: {
+      exhaustedSince: lineQuotaExhaustedSince,
+      type: state.lineQuotaType,
+      limit: state.lineQuotaLimit,
+      usage: state.lineQuotaUsage,
+      usageRatio,
+      observedAt: state.lineQuotaObservedAt?.toISOString() ?? null,
+      warning: usageRatio !== null && usageRatio >= LINE_QUOTA_WARNING_USAGE_RATIO,
+    },
   };
 }

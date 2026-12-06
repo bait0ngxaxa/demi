@@ -132,6 +132,11 @@ async function setupReminderSubject(input: { times?: string[]; optInAt?: Date } 
 }
 
 type PushCall = { lineUserId: string; text: string; retryKey: string };
+// Scheduler ticks here must never reach LINE for the quota snapshot.
+const unavailableLineQuota = {
+  getMessageQuota: async () => ({ kind: "UNAVAILABLE" as const }),
+  getMessageQuotaConsumption: async () => ({ kind: "UNAVAILABLE" as const }),
+};
 function drainAt(now: Date | (() => Date), calls: PushCall[], respond: (call: PushCall) => LinePushResult = () => ({ kind: "ACCEPTED" })) {
   return drainMedicationLineReminderOutbox({
     database: prisma, now: typeof now === "function" ? now : () => now, random: () => 0.5, logSummary: () => undefined,
@@ -234,7 +239,7 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     const result = await runNotificationSchedulerTick({
       database: prisma, now: () => new Date(reminderNow.getTime() + clock), monotonicNow: () => clock,
       drainAppointment: async () => ({ claimed: 0, remainingDue: 0 }),
-      purgeAppointment: async () => 0, purgeMedication: async () => 0, logSummary: () => undefined,
+      purgeAppointment: async () => 0, purgeMedication: async () => 0, lineQuotaReader: unavailableLineQuota, logSummary: () => undefined,
     });
     expect(result).toMatchObject({ status: "COMPLETED", steps: { medicationDrain: { batches: Math.ceil(size / 5), counts: { providerAccepted: size, remainingDue: 0, deliveryWindowExpired: 0 } } } });
     process.stdout.write(`${JSON.stringify({ benchmark: "local-postgresql-mocked-line", size, simulatedProviderAndDbMs: clock, tickWallMs: Math.round(performance.now() - tickStartedAt) })}\n`);
@@ -535,6 +540,7 @@ describe("Phase C engagement PostgreSQL workflow", () => {
           database: prisma, now: () => reminderNow, random: () => 0.5,
           push: async (lineUserId, text, retryKey) => { calls.push({ lineUserId, text, retryKey }); return { kind: "ACCEPTED" }; },
         }),
+        lineQuotaReader: unavailableLineQuota,
       });
       expect(result).toMatchObject({ status: "COMPLETED", steps: { medicationDrain: { status: "COMPLETED", counts: { materialized: 1, providerAccepted: 1 } }, appointmentDrain: { status: "COMPLETED" }, appointmentPurge: { status: "COMPLETED" }, medicationPurge: { status: "COMPLETED" } } });
     } finally {

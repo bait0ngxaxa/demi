@@ -45,7 +45,10 @@ export default async function setup(): Promise<void> {
       await transaction.notificationSchedulerState.upsert({
         where: { id: 1 },
         create: { id: 1 },
-        update: { lastTickCompletedAt: null, lastTickStatus: null, lineQuotaExhaustedAt: null },
+        update: {
+          lastTickCompletedAt: null, lastTickStatus: null, lineQuotaExhaustedAt: null,
+          lineQuotaType: null, lineQuotaLimit: null, lineQuotaUsage: null, lineQuotaObservedAt: null,
+        },
       });
       // The TRUNCATE above also removes the PUBLISHED placeholder versions seeded by migration
       // 20261204100000_legal_documents_and_consents; restore them so every account-creation flow has a current version.

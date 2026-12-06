@@ -332,6 +332,11 @@ enum NotificationSchedulerTickStatus {
   DEFERRED
 }
 
+enum LineMessageQuotaType {
+  NONE
+  LIMITED
+}
+
 enum FollowupActivityProgressStatus {
   DONE
   PARTIAL
@@ -2520,6 +2525,11 @@ model NotificationSchedulerState {
   lastTickStatus       NotificationSchedulerTickStatus?
   /// First scheduler tick that saw a LINE monthly-quota 429; cleared by a later tick with an accepted Push.
   lineQuotaExhaustedAt DateTime? @db.Timestamptz(3)
+  /// Last LINE message quota snapshot read by the scheduler tick; all four are written together.
+  lineQuotaType        LineMessageQuotaType?
+  lineQuotaLimit       Int?
+  lineQuotaUsage       Int?
+  lineQuotaObservedAt  DateTime? @db.Timestamptz(3)
 }
 
 model LineAccountBinding {

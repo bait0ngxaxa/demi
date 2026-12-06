@@ -3,6 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { runNotificationSchedulerTick } from "./notification-scheduler-tick-service";
 
+const unavailableQuota = {
+  getMessageQuota: async () => ({ kind: "UNAVAILABLE" as const }),
+  getMessageQuotaConsumption: async () => ({ kind: "UNAVAILABLE" as const }),
+};
+
 function database(initialCompletion: Date | null = null): PrismaClient {
   let lastTickCompletedAt: Date | null = initialCompletion;
   return { $transaction: async (run: (tx: unknown) => Promise<unknown>) => run({
@@ -30,7 +35,7 @@ describe("scheduler burst capacity (synthetic, includes simulated database cost)
     const result = await runNotificationSchedulerTick({
       database: database(), now: () => new Date("2026-10-20T00:00:00Z"), monotonicNow: () => clock,
       drainMedication: drain(0), drainAppointment: drain(1),
-      purgeMedication: async () => 0, purgeAppointment: async () => 0, logSummary: () => undefined,
+      purgeMedication: async () => 0, purgeAppointment: async () => 0, lineQuotaReader: unavailableQuota, logSummary: () => undefined,
     });
     expect(accepted).toEqual([size, size]);
     expect(pending).toEqual([0, 0]);
@@ -95,7 +100,7 @@ describe("successive-tick capacity accounting and fairness", () => {
         tickStart = clock;
         const result = await runNotificationSchedulerTick({ database: db, now: () => new Date(1_792_454_400_000 + clock),
           monotonicNow: () => clock, launchBudgetMs: scenario === "restart" && tick === 0 ? 2_000 : 180_000,
-          drainMedication: drain(0), drainAppointment: drain(1), purgeMedication: async () => 0, purgeAppointment: async () => 0, logSummary: () => undefined });
+          drainMedication: drain(0), drainAppointment: drain(1), purgeMedication: async () => 0, purgeAppointment: async () => 0, lineQuotaReader: unavailableQuota, logSummary: () => undefined });
         maxDuration = Math.max(maxDuration, clock - tickStart);
         if (result.status === "SKIPPED") { progress.push([0, 0]); continue; }
         if (result.status === "DEFERRED") deferrals++;

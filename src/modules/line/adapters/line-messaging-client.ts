@@ -18,6 +18,13 @@ const currentMenuSchema = z.object({ richMenuId: z.string() }).passthrough();
 const richMenuInfoSchema = z.object({ richMenuId: z.string(), name: z.string(), size: z.object({ width: z.number(), height: z.number() }), areas: z.array(z.unknown()) }).passthrough();
 // LINE distinguishes the causes of a Push 429 only by the error body's `message`.
 const pushErrorBodySchema = z.object({ message: z.string() }).passthrough();
+// Bounded to PostgreSQL INTEGER, where the scheduler stores the snapshot.
+const messageCountSchema = z.number().int().nonnegative().max(2_147_483_647);
+const messageQuotaSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("none") }).passthrough(),
+  z.object({ type: z.literal("limited"), value: messageCountSchema }).passthrough(),
+]);
+const messageQuotaConsumptionSchema = z.object({ totalUsage: messageCountSchema }).passthrough();
 
 export type LineRichMenuAction =
   | { type: "uri"; label: string; uri: string }
@@ -106,6 +113,17 @@ export type LinePushResult =
   | { kind: "QUOTA_EXHAUSTED" }
   | { kind: "AMBIGUOUS_TRANSPORT_FAILURE" }
   | { kind: "PERMANENT_FAILURE" };
+
+/** The channel's monthly target: NONE has no limit; LIMITED is free plus additional messages. */
+export type LineMessageQuotaResult =
+  | { kind: "AVAILABLE"; type: "NONE" }
+  | { kind: "AVAILABLE"; type: "LIMITED"; limit: number }
+  | { kind: "UNAVAILABLE" };
+
+/** LINE documents this month's consumption as approximate. */
+export type LineMessageQuotaConsumptionResult =
+  | { kind: "AVAILABLE"; totalUsage: number }
+  | { kind: "UNAVAILABLE" };
 
 export type LineRichMenuArea = {
   bounds: { x: number; y: number; width: number; height: number };
@@ -276,6 +294,48 @@ export class LineMessagingClient {
       return response.status === 400 ? { kind: "INVALID" } : { kind: "UNAVAILABLE" };
     } catch {
       return { kind: "UNAVAILABLE" };
+    }
+  }
+
+  /** Operator telemetry for the scheduler tick; any failure is UNAVAILABLE and nothing from LINE is logged. */
+  async getMessageQuota(): Promise<LineMessageQuotaResult> {
+    const body = await this.readPushChannelJson("https://api.line.me/v2/bot/message/quota");
+    if (!body.ok) return { kind: "UNAVAILABLE" };
+    const parsed = messageQuotaSchema.safeParse(body.value);
+    if (!parsed.success) return { kind: "UNAVAILABLE" };
+    return parsed.data.type === "none"
+      ? { kind: "AVAILABLE", type: "NONE" }
+      : { kind: "AVAILABLE", type: "LIMITED", limit: parsed.data.value };
+  }
+
+  /** Operator telemetry for the scheduler tick; any failure is UNAVAILABLE and nothing from LINE is logged. */
+  async getMessageQuotaConsumption(): Promise<LineMessageQuotaConsumptionResult> {
+    const body = await this.readPushChannelJson("https://api.line.me/v2/bot/message/quota/consumption");
+    if (!body.ok) return { kind: "UNAVAILABLE" };
+    const parsed = messageQuotaConsumptionSchema.safeParse(body.value);
+    return parsed.success ? { kind: "AVAILABLE", totalUsage: parsed.data.totalUsage } : { kind: "UNAVAILABLE" };
+  }
+
+  /** One GET with the Push access token, in the bounded Push style; missing env, non-2xx, timeout or bad JSON fail. */
+  private async readPushChannelJson(url: string): Promise<{ ok: true; value: unknown } | { ok: false }> {
+    let accessToken: string;
+    try {
+      accessToken = getLineMessagingPushEnv().DEMI_LINE_MESSAGING_CHANNEL_ACCESS_TOKEN;
+    } catch {
+      return { ok: false };
+    }
+    try {
+      const response = await this.fetcher(url, {
+        method: "GET",
+        headers: { authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(8_000),
+        cache: "no-store",
+      });
+      if (!response.ok) return { ok: false };
+      const value: unknown = await response.json();
+      return { ok: true, value };
+    } catch {
+      return { ok: false };
     }
   }
 

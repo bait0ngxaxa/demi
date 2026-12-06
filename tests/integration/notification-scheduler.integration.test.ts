@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NotificationSchedulerTickStatus } from "@prisma/client";
+import { LineMessageQuotaType, NotificationSchedulerTickStatus } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
 import { getNotificationSchedulerReadiness } from "@/modules/notification-scheduler/services/notification-scheduler-readiness-service";
 import {
+  LINE_QUOTA_SNAPSHOT_MIN_INTERVAL_MS,
   NOTIFICATION_SCHEDULER_MIN_INTERVAL_MS,
   runNotificationSchedulerTick,
   type NotificationSchedulerTickDependencies,
@@ -11,6 +12,11 @@ import {
 
 const database = getPrisma();
 const counts = { claimed: 0, providerAccepted: 0, retryScheduled: 0, suppressed: 0, permanentFailure: 0, unknownOutcome: 0 };
+const unavailableLineQuota = {
+  getMessageQuota: async () => ({ kind: "UNAVAILABLE" as const }),
+  getMessageQuotaConsumption: async () => ({ kind: "UNAVAILABLE" as const }),
+};
+const noQuotaSnapshot = { lineQuotaType: null, lineQuotaLimit: null, lineQuotaUsage: null, lineQuotaObservedAt: null };
 
 function stubSteps(overrides: Partial<NotificationSchedulerTickDependencies> = {}): NotificationSchedulerTickDependencies {
   return {
@@ -19,6 +25,7 @@ function stubSteps(overrides: Partial<NotificationSchedulerTickDependencies> = {
     drainAppointment: vi.fn(async () => counts),
     purgeAppointment: vi.fn(async () => 0),
     purgeMedication: vi.fn(async () => 0),
+    lineQuotaReader: unavailableLineQuota,
     logSummary: () => undefined,
     ...overrides,
   };
@@ -29,6 +36,7 @@ async function setLastTick(value: Date | null): Promise<void> {
     lastTickCompletedAt: value,
     lastTickStatus: value ? NotificationSchedulerTickStatus.COMPLETED : null,
     lineQuotaExhaustedAt: null,
+    ...noQuotaSnapshot,
   } });
 }
 
@@ -84,6 +92,7 @@ describe("notification scheduler tick on PostgreSQL", () => {
       lastTickCompletedAt: completedAt,
       lastTickStatus: NotificationSchedulerTickStatus.COMPLETED,
       lineQuotaExhaustedAt: null,
+      ...noQuotaSnapshot,
     });
 
     const early = stubSteps({ now: () => new Date(completedAt.getTime() + NOTIFICATION_SCHEDULER_MIN_INTERVAL_MS - 1) });
@@ -173,6 +182,63 @@ describe("notification scheduler tick on PostgreSQL", () => {
       drainAppointment: vi.fn(async () => ({ ...counts, claimed: 1, providerAccepted: 1, remainingDue: 0 })),
     }))).resolves.toMatchObject({ status: "COMPLETED" });
     expect(await marker()).toBeNull();
+  });
+
+  it("stores a LINE quota snapshot at most every 15 minutes and keeps it when LINE is unavailable", async () => {
+    const observedAt = new Date("2026-10-19T08:00:00.000Z");
+    const reads: string[] = [];
+    const reader = (limit: number, totalUsage: number, available = true) => ({
+      getMessageQuota: async () => { reads.push("quota"); return available ? { kind: "AVAILABLE" as const, type: "LIMITED" as const, limit } : { kind: "UNAVAILABLE" as const }; },
+      getMessageQuotaConsumption: async () => { reads.push("consumption"); return { kind: "AVAILABLE" as const, totalUsage }; },
+    });
+    const snapshot = async () => {
+      const { lineQuotaType, lineQuotaLimit, lineQuotaUsage, lineQuotaObservedAt } = await database.notificationSchedulerState.findUniqueOrThrow({ where: { id: 1 } });
+      return { lineQuotaType, lineQuotaLimit, lineQuotaUsage, lineQuotaObservedAt };
+    };
+
+    await expect(runNotificationSchedulerTick(stubSteps({ now: () => observedAt, lineQuotaReader: reader(1_000, 850) })))
+      .resolves.toMatchObject({ status: "COMPLETED", lineQuotaSnapshot: "REFRESHED" });
+    expect(await snapshot()).toEqual({ lineQuotaType: LineMessageQuotaType.LIMITED, lineQuotaLimit: 1_000, lineQuotaUsage: 850, lineQuotaObservedAt: observedAt });
+    await expect(getNotificationSchedulerReadiness({ database, now: observedAt })).resolves.toMatchObject({
+      healthy: true,
+      lineQuota: { exhaustedSince: null, type: "LIMITED", limit: 1_000, usage: 850, usageRatio: 0.85, observedAt: observedAt.toISOString(), warning: true },
+    });
+
+    const fresh = new Date(observedAt.getTime() + LINE_QUOTA_SNAPSHOT_MIN_INTERVAL_MS - 60_000);
+    await expect(runNotificationSchedulerTick(stubSteps({ now: () => fresh, lineQuotaReader: reader(1_000, 900) })))
+      .resolves.toMatchObject({ lineQuotaSnapshot: "SKIPPED_FRESH" });
+    expect(reads).toEqual(["quota", "consumption"]);
+
+    const stale = new Date(observedAt.getTime() + LINE_QUOTA_SNAPSHOT_MIN_INTERVAL_MS + 60_000);
+    await expect(runNotificationSchedulerTick(stubSteps({ now: () => stale, lineQuotaReader: reader(1_000, 900, false) })))
+      .resolves.toMatchObject({ status: "COMPLETED", lineQuotaSnapshot: "UNAVAILABLE" });
+    expect((await snapshot()).lineQuotaUsage).toBe(850);
+
+    const later = new Date(stale.getTime() + 60_000);
+    await expect(runNotificationSchedulerTick(stubSteps({
+      now: () => later,
+      lineQuotaReader: {
+        getMessageQuota: async () => ({ kind: "AVAILABLE" as const, type: "NONE" as const }),
+        getMessageQuotaConsumption: async () => ({ kind: "AVAILABLE" as const, totalUsage: 12 }),
+      },
+    }))).resolves.toMatchObject({ lineQuotaSnapshot: "REFRESHED" });
+    expect(await snapshot()).toEqual({ lineQuotaType: LineMessageQuotaType.NONE, lineQuotaLimit: null, lineQuotaUsage: 12, lineQuotaObservedAt: later });
+  });
+
+  it("rejects a partial or negative LINE quota snapshot in the database", async () => {
+    const observedAt = new Date();
+    for (const data of [
+      { lineQuotaType: LineMessageQuotaType.LIMITED, lineQuotaLimit: null, lineQuotaUsage: 1, lineQuotaObservedAt: observedAt },
+      { lineQuotaType: LineMessageQuotaType.NONE, lineQuotaLimit: 10, lineQuotaUsage: 1, lineQuotaObservedAt: observedAt },
+      { lineQuotaType: LineMessageQuotaType.NONE, lineQuotaLimit: null, lineQuotaUsage: null, lineQuotaObservedAt: observedAt },
+      { lineQuotaType: LineMessageQuotaType.NONE, lineQuotaLimit: null, lineQuotaUsage: 1, lineQuotaObservedAt: null },
+      { lineQuotaType: null, lineQuotaLimit: null, lineQuotaUsage: 1, lineQuotaObservedAt: null },
+      { lineQuotaType: LineMessageQuotaType.LIMITED, lineQuotaLimit: -1, lineQuotaUsage: 1, lineQuotaObservedAt: observedAt },
+      { lineQuotaType: LineMessageQuotaType.LIMITED, lineQuotaLimit: 10, lineQuotaUsage: -1, lineQuotaObservedAt: observedAt },
+    ]) {
+      await expect(database.notificationSchedulerState.update({ where: { id: 1 }, data })).rejects.toThrow();
+    }
+    expect(await database.notificationSchedulerState.findUniqueOrThrow({ where: { id: 1 } })).toMatchObject(noQuotaSnapshot);
   });
 
   it("reports the last completed tick and pending outbox depth without identifiers", async () => {

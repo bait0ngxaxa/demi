@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { UNEXPECTED_ERROR_EVENT } from "@/shared/errors/unexpected-error-report";
 
 import {
+  LINE_QUOTA_SNAPSHOT_MIN_INTERVAL_MS,
   NOTIFICATION_SCHEDULER_DRAIN_BATCH_SIZE,
   NOTIFICATION_SCHEDULER_MAX_BATCHES_PER_QUEUE,
   NOTIFICATION_SCHEDULER_MIN_INTERVAL_MS,
@@ -13,13 +14,32 @@ import {
 
 const now = new Date("2026-10-19T08:00:00.000Z");
 
-function fakeDatabase(input: { acquired?: boolean; lastTickCompletedAt?: Date | null } = {}) {
+function fakeDatabase(input: { acquired?: boolean; lastTickCompletedAt?: Date | null; lineQuotaObservedAt?: Date | null } = {}) {
   const executeRaw = vi.fn().mockResolvedValue(1);
+  // The quota snapshot is written on its own connection, outside the lock transaction.
+  const snapshotExecuteRaw = vi.fn().mockResolvedValue(1);
   const queryRaw = vi.fn()
     .mockResolvedValueOnce([{ acquired: input.acquired ?? true }])
-    .mockResolvedValueOnce([{ lastTickCompletedAt: input.lastTickCompletedAt ?? null }]);
+    .mockResolvedValueOnce([{ lastTickCompletedAt: input.lastTickCompletedAt ?? null, lineQuotaObservedAt: input.lineQuotaObservedAt ?? null }]);
   const transaction = vi.fn(async (operation: (tx: unknown) => Promise<unknown>) => operation({ $queryRaw: queryRaw, $executeRaw: executeRaw }));
-  return { database: { $transaction: transaction } as unknown as PrismaClient, transaction, queryRaw, executeRaw };
+  return { database: { $transaction: transaction, $executeRaw: snapshotExecuteRaw } as unknown as PrismaClient, transaction, queryRaw, executeRaw, snapshotExecuteRaw };
+}
+
+function quotaReader(input: { quota?: "NONE" | "LIMITED" | "UNAVAILABLE"; consumption?: "AVAILABLE" | "UNAVAILABLE" } = {}) {
+  const calls: string[] = [];
+  const reader = {
+    getMessageQuota: vi.fn(async () => {
+      calls.push("quota");
+      const quota = input.quota ?? "UNAVAILABLE";
+      if (quota === "UNAVAILABLE") return { kind: "UNAVAILABLE" as const };
+      return quota === "LIMITED" ? { kind: "AVAILABLE" as const, type: "LIMITED" as const, limit: 300 } : { kind: "AVAILABLE" as const, type: "NONE" as const };
+    }),
+    getMessageQuotaConsumption: vi.fn(async () => {
+      calls.push("consumption");
+      return input.consumption === "UNAVAILABLE" ? { kind: "UNAVAILABLE" as const } : { kind: "AVAILABLE" as const, totalUsage: 240 };
+    }),
+  };
+  return { reader, calls };
 }
 
 const drainCounts = (claimed: number) => ({ claimed, providerAccepted: claimed, retryScheduled: 0, suppressed: 0, permanentFailure: 0, unknownOutcome: 0 });
@@ -32,6 +52,7 @@ function steps(overrides: Partial<NotificationSchedulerTickDependencies> = {}): 
     drainAppointment: vi.fn(async () => drainCounts(2)),
     purgeAppointment: vi.fn(async () => 3),
     purgeMedication: vi.fn(async () => 4),
+    lineQuotaReader: quotaReader().reader,
     logSummary: vi.fn(),
     reportError: vi.fn(),
     ...overrides,
@@ -89,6 +110,7 @@ describe("notification scheduler tick", () => {
         appointmentPurge: { status: "COMPLETED", batches: 1, counts: { deleted: 3 } },
         medicationPurge: { status: "COMPLETED", batches: 1, counts: { deleted: 4 } },
       },
+      lineQuotaSnapshot: "UNAVAILABLE",
     });
     const [strings, status, repeatedStatus, completedAt] = harness.executeRaw.mock.calls[0] as [TemplateStringsArray, string, string, Date];
     expect(strings.join("?")).toContain(`UPDATE "NotificationSchedulerState"`);
@@ -222,6 +244,84 @@ describe("notification scheduler tick", () => {
     expect(marker).toBe(expected);
     expect(strings.join("?")).toContain(`WHEN 'CLEAR' THEN NULL`);
     expect(strings.join("?")).toContain(`ELSE "lineQuotaExhaustedAt"`);
+  });
+
+  it.each([
+    ["LIMITED", 300],
+    ["NONE", null],
+  ] as const)("refreshes a stale %s quota snapshot by reading both endpoints in order and writing all columns", async (type, limit) => {
+    const harness = fakeDatabase({ lineQuotaObservedAt: new Date(now.getTime() - LINE_QUOTA_SNAPSHOT_MIN_INTERVAL_MS) });
+    const { reader, calls } = quotaReader({ quota: type });
+    const result = await runNotificationSchedulerTick({ ...steps({ lineQuotaReader: reader }), database: harness.database });
+
+    expect(result).toMatchObject({ status: "COMPLETED", lineQuotaSnapshot: "REFRESHED" });
+    expect(calls).toEqual(["quota", "consumption"]);
+    expect(harness.snapshotExecuteRaw).toHaveBeenCalledOnce();
+    const [strings, ...values] = harness.snapshotExecuteRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    const sql = strings.join("?");
+    for (const column of ["lineQuotaType", "lineQuotaLimit", "lineQuotaUsage", "lineQuotaObservedAt"]) expect(sql).toContain(`"${column}" = CAST(?`);
+    expect(values).toEqual([type, limit, 240, now]);
+    // The snapshot is not a step and does not join the lock transaction's single status update.
+    expect(Object.keys(result.status === "SKIPPED" ? {} : result.steps)).not.toContain("lineQuotaSnapshot");
+    expect(harness.executeRaw).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["no snapshot yet", null],
+    ["a snapshot time in the future", new Date(now.getTime() + 60_000)],
+  ] as const)("refreshes the quota snapshot with %s", async (_case, observedAt) => {
+    const harness = fakeDatabase({ lineQuotaObservedAt: observedAt });
+    const result = await runNotificationSchedulerTick({ ...steps({ lineQuotaReader: quotaReader({ quota: "LIMITED" }).reader }), database: harness.database });
+    expect(result).toMatchObject({ lineQuotaSnapshot: "REFRESHED" });
+    expect(harness.snapshotExecuteRaw).toHaveBeenCalledOnce();
+  });
+
+  it("skips a fresh quota snapshot without calling LINE", async () => {
+    const harness = fakeDatabase({ lineQuotaObservedAt: new Date(now.getTime() - LINE_QUOTA_SNAPSHOT_MIN_INTERVAL_MS + 1) });
+    const { reader, calls } = quotaReader({ quota: "LIMITED" });
+    const result = await runNotificationSchedulerTick({ ...steps({ lineQuotaReader: reader }), database: harness.database });
+    expect(result).toMatchObject({ status: "COMPLETED", lineQuotaSnapshot: "SKIPPED_FRESH" });
+    expect(calls).toEqual([]);
+    expect(harness.snapshotExecuteRaw).not.toHaveBeenCalled();
+  });
+
+  it("skips a stale quota snapshot without calling LINE once the launch budget is spent", async () => {
+    let clock = 0;
+    const harness = fakeDatabase();
+    const { reader, calls } = quotaReader({ quota: "LIMITED" });
+    const result = await runNotificationSchedulerTick({ ...steps({
+      lineQuotaReader: reader,
+      monotonicNow: () => clock,
+      purgeMedication: vi.fn(async () => { clock = 180_000; return 0; }),
+    }), database: harness.database });
+    expect(result).toMatchObject({ status: "COMPLETED", lineQuotaSnapshot: "SKIPPED_BUDGET" });
+    expect(calls).toEqual([]);
+    expect(harness.snapshotExecuteRaw).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the quota endpoint", { quota: "UNAVAILABLE" }, ["quota"]],
+    ["the consumption endpoint", { quota: "LIMITED", consumption: "UNAVAILABLE" }, ["quota", "consumption"]],
+  ] as const)("stores nothing and keeps the tick status when %s is unavailable", async (_case, input, expectedCalls) => {
+    const harness = fakeDatabase();
+    const { reader, calls } = quotaReader(input);
+    const result = await runNotificationSchedulerTick({ ...steps({ lineQuotaReader: reader }), database: harness.database });
+    expect(result).toMatchObject({ status: "COMPLETED", lineQuotaSnapshot: "UNAVAILABLE" });
+    expect(calls).toEqual(expectedCalls);
+    expect(harness.snapshotExecuteRaw).not.toHaveBeenCalled();
+    expect(harness.executeRaw.mock.calls[0]?.[1]).toBe("COMPLETED");
+  });
+
+  it("reports a failed snapshot write under its own scope and keeps the tick status", async () => {
+    const harness = fakeDatabase();
+    const failure = new Error("private snapshot write failure");
+    harness.snapshotExecuteRaw.mockRejectedValue(failure);
+    const dependencies = steps({ lineQuotaReader: quotaReader({ quota: "LIMITED" }).reader });
+    const result = await runNotificationSchedulerTick({ ...dependencies, database: harness.database });
+    expect(result).toMatchObject({ status: "COMPLETED", lineQuotaSnapshot: "UNAVAILABLE" });
+    expect(dependencies.reportError).toHaveBeenCalledWith("notification-scheduler.lineQuotaSnapshot", failure);
+    expect(JSON.stringify(result)).not.toContain("private");
+    expect(harness.executeRaw.mock.calls[0]?.[1]).toBe("COMPLETED");
   });
 
   it.each(["medication", "appointment"] as const)("bounds a continuously populated %s-only backlog", async (backlogged) => {
