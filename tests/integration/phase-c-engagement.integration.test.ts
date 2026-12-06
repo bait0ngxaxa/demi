@@ -132,6 +132,11 @@ async function setupReminderSubject(input: { times?: string[]; optInAt?: Date } 
 }
 
 type PushCall = { lineUserId: string; text: string; retryKey: string };
+// Scheduler ticks here must never reach LINE for the quota snapshot.
+const unavailableLineQuota = {
+  getMessageQuota: async () => ({ kind: "UNAVAILABLE" as const }),
+  getMessageQuotaConsumption: async () => ({ kind: "UNAVAILABLE" as const }),
+};
 function drainAt(now: Date | (() => Date), calls: PushCall[], respond: (call: PushCall) => LinePushResult = () => ({ kind: "ACCEPTED" })) {
   return drainMedicationLineReminderOutbox({
     database: prisma, now: typeof now === "function" ? now : () => now, random: () => 0.5, logSummary: () => undefined,
@@ -234,7 +239,7 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     const result = await runNotificationSchedulerTick({
       database: prisma, now: () => new Date(reminderNow.getTime() + clock), monotonicNow: () => clock,
       drainAppointment: async () => ({ claimed: 0, remainingDue: 0 }),
-      purgeAppointment: async () => 0, purgeMedication: async () => 0, logSummary: () => undefined,
+      purgeAppointment: async () => 0, purgeMedication: async () => 0, lineQuotaReader: unavailableLineQuota, logSummary: () => undefined,
     });
     expect(result).toMatchObject({ status: "COMPLETED", steps: { medicationDrain: { batches: Math.ceil(size / 5), counts: { providerAccepted: size, remainingDue: 0, deliveryWindowExpired: 0 } } } });
     process.stdout.write(`${JSON.stringify({ benchmark: "local-postgresql-mocked-line", size, simulatedProviderAndDbMs: clock, tickWallMs: Math.round(performance.now() - tickStartedAt) })}\n`);
@@ -244,6 +249,36 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     expect(rows.every((row) => row.state === "PROVIDER_ACCEPTED" && row.attemptCount === 1)).toBe(true);
     expect(clock).toBeLessThan(15 * 60_000);
   }, 120_000);
+
+  it("releases a monthly-quota Push 429 without spending an attempt, stops the drain and later expires by lateness", async () => {
+    const first = await setupReminderSubject();
+    const second = await setupReminderSubject();
+    const medicationIdsUnderTest = [first.medicationId, second.medicationId];
+    const calls: PushCall[] = [];
+
+    const exhausted = await drainAt(reminderNow, calls, () => ({ kind: "QUOTA_EXHAUSTED" }));
+
+    expect(exhausted).toMatchObject({ materialized: 2, claimed: 1, quotaExhausted: 1, providerAccepted: 0, retryScheduled: 0, permanentFailure: 0, remainingDue: 2 });
+    expect(calls).toHaveLength(1);
+    const rows = await reminderRows(medicationIdsUnderTest);
+    const attempted = rows.find(({ retryKey }) => retryKey === calls[0]?.retryKey);
+    const untouched = rows.find(({ retryKey }) => retryKey !== calls[0]?.retryKey);
+    expect(attempted).toMatchObject({
+      state: "PENDING", attemptCount: 0, firstAttemptAt: null, lastAttemptAt: null, safeOutcome: null,
+      leaseToken: null, leaseExpiresAt: null, terminalAt: null, dueAt: bangkok("2026-10-14T07:00:00"),
+    });
+    // The drain stopped: the other due occurrence was never claimed.
+    expect(untouched).toMatchObject({ state: "PENDING", attemptCount: 0, updatedAt: reminderNow });
+
+    // Medication reminders keep their first-attempt lateness: still exhausted after 15 minutes, both expire unsent.
+    const late = await drainAt(bangkok("2026-10-14T07:15:00.001"), calls, () => ({ kind: "QUOTA_EXHAUSTED" }));
+    expect(late).toMatchObject({ claimed: 0, quotaExhausted: 0, deliveryWindowExpired: 2, remainingDue: 0 });
+    expect(calls).toHaveLength(1);
+    expect(await reminderRows(medicationIdsUnderTest)).toMatchObject([
+      { state: "SUPPRESSED", safeOutcome: "DELIVERY_WINDOW_EXPIRED", attemptCount: 0 },
+      { state: "SUPPRESSED", safeOutcome: "DELIVERY_WINDOW_EXPIRED", attemptCount: 0 },
+    ]);
+  });
 
   it.each([1, 2])("releases an undispatched medication claim when the budget expires at revalidation %i", async (at) => {
     const subject = await setupReminderSubject();
@@ -505,6 +540,7 @@ describe("Phase C engagement PostgreSQL workflow", () => {
           database: prisma, now: () => reminderNow, random: () => 0.5,
           push: async (lineUserId, text, retryKey) => { calls.push({ lineUserId, text, retryKey }); return { kind: "ACCEPTED" }; },
         }),
+        lineQuotaReader: unavailableLineQuota,
       });
       expect(result).toMatchObject({ status: "COMPLETED", steps: { medicationDrain: { status: "COMPLETED", counts: { materialized: 1, providerAccepted: 1 } }, appointmentDrain: { status: "COMPLETED" }, appointmentPurge: { status: "COMPLETED" }, medicationPurge: { status: "COMPLETED" } } });
     } finally {

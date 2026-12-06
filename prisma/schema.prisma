@@ -324,12 +324,18 @@ enum AppointmentLineNotificationOutcome {
   PATIENT_INELIGIBLE_AT_SOURCE
   LINE_BINDING_INELIGIBLE_AT_SOURCE
   PROCESS_OUTCOME_UNKNOWN
+  DELIVERY_WINDOW_EXPIRED
 }
 
 enum NotificationSchedulerTickStatus {
   COMPLETED
   FAILED
   DEFERRED
+}
+
+enum LineMessageQuotaType {
+  NONE
+  LIMITED
 }
 
 enum FollowupActivityProgressStatus {
@@ -2515,9 +2521,16 @@ model AppointmentLineNotificationWorkerState {
 }
 
 model NotificationSchedulerState {
-  id                  Int       @id @default(1)
-  lastTickCompletedAt DateTime? @db.Timestamptz(3)
-  lastTickStatus      NotificationSchedulerTickStatus?
+  id                   Int       @id @default(1)
+  lastTickCompletedAt  DateTime? @db.Timestamptz(3)
+  lastTickStatus       NotificationSchedulerTickStatus?
+  /// First scheduler tick that saw a LINE monthly-quota 429; cleared by a later tick with an accepted Push.
+  lineQuotaExhaustedAt DateTime? @db.Timestamptz(3)
+  /// Last LINE message quota snapshot read by the scheduler tick; all four are written together.
+  lineQuotaType        LineMessageQuotaType?
+  lineQuotaLimit       Int?
+  lineQuotaUsage       Int?
+  lineQuotaObservedAt  DateTime? @db.Timestamptz(3)
 }
 
 model LineAccountBinding {

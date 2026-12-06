@@ -1364,6 +1364,25 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
     expect(calls.slice(1)).toEqual([{ lineUserId, text: "มีนัดเยี่ยมบ้านที่ได้รับมอบหมายให้คุณ กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ" }]);
   });
 
+  it("still delivers a PENDING service request whose preferred date has passed (no appointment time applies)", async () => {
+    const { visitOsm, patient, patientActor, service } = await setupVisit("SRB-PAST");
+    const lineUserId = await bindLineForNotifications(visitOsm);
+    const request = await createPatientServiceRequest(patientActor, requestInput({
+      relationshipId: patient.relationshipId,
+      serviceCode: service,
+      preferredOsmRelationshipId: visitOsm.relationshipId,
+      preferredDate: preferredDateAhead(1),
+    }));
+    const calls: string[] = [];
+    await drainAppointmentLineNotificationOutbox({
+      database: prisma, now: () => new Date(Date.now() + 5 * DAY_MS), batchSize: 10, logSummary: () => undefined,
+      push: async (to: string) => { calls.push(to); return { kind: "ACCEPTED" as const }; },
+    });
+    expect(calls).toEqual([lineUserId]);
+    expect(await prisma.appointmentLineNotification.findFirstOrThrow({ where: { patientServiceRequestId: request.requestId }, select: { state: true } }))
+      .toEqual({ state: "PROVIDER_ACCEPTED" });
+  });
+
   it("is idempotent for a concurrent retry and safe against a concurrent withdrawal", async () => {
     const { owner, visitOsm, patient, patientActor, service, hospital } = await setupVisit("SRB-RACE");
     const request = await createPatientServiceRequest(patientActor, requestInput({ relationshipId: patient.relationshipId, serviceCode: service }));

@@ -48,7 +48,18 @@ type SafeSuppressionOutcome =
   | "STALE_SOURCE"
   | "AUTHORITY_CHANGED"
   | "OPT_IN_REVOKED"
-  | "LINE_INELIGIBLE";
+  | "LINE_INELIGIBLE"
+  | "DELIVERY_WINDOW_EXPIRED";
+
+// Notifications about one appointment are not delivered once it has started; a request- or assignment-bound
+// notification (OSM_SERVICE_REQUESTED, OSM_PATIENT_ASSIGNED) is bounded by its own source instead.
+const APPOINTMENT_BOUND_EVENT_KINDS: ReadonlySet<AppointmentLineNotificationEventKind> = new Set([
+  AppointmentLineNotificationEventKind.CREATED,
+  AppointmentLineNotificationEventKind.RESCHEDULED,
+  AppointmentLineNotificationEventKind.CANCELLED,
+  AppointmentLineNotificationEventKind.OSM_APPOINTMENT_ASSIGNED,
+  AppointmentLineNotificationEventKind.OSM_RESCHEDULE_REQUESTED,
+]);
 
 type CurrentEligibility =
   | { eligible: true; lineUserId: string; content: AppointmentLineNotificationContent }
@@ -61,6 +72,8 @@ export type AppointmentLineNotificationDrainResult = {
   suppressed: number;
   permanentFailure: number;
   unknownOutcome: number;
+  /** Claims released because LINE rejected the Push for the monthly quota; the drain stops at the first. */
+  quotaExhausted: number;
   remainingDue: number;
 };
 
@@ -358,6 +371,11 @@ async function currentEligibility(
     ) {
       return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
     }
+    // A row held back (exhausted LINE quota, scheduler outage) must not announce an appointment that has already
+    // started; for RESCHEDULED this is the new time. Runs at both eligibility checks with the drain's clock.
+    if (APPOINTMENT_BOUND_EVENT_KINDS.has(notification.eventKind) && appointment.scheduledAt.getTime() <= now.getTime()) {
+      return { eligible: false, outcome: AppointmentLineNotificationOutcome.DELIVERY_WINDOW_EXPIRED };
+    }
 
     const relationship = appointment.patientHospitalRelationship;
     const patientUser = relationship.patientProfile.person.user;
@@ -601,7 +619,7 @@ async function finishProviderOutcome(
   database: DeliveryDatabase,
   notification: Claim,
   attempt: { attemptCount: number; firstAttemptAt: Date },
-  outcome: LinePushResult,
+  outcome: Exclude<LinePushResult, { kind: "QUOTA_EXHAUSTED" }>,
   dependencies: AppointmentLineNotificationDeliveryDependencies,
 ): Promise<AppointmentLineNotificationState | null> {
   const now = nowOf(dependencies);
@@ -686,7 +704,8 @@ function countState(
   else if (state === AppointmentLineNotificationState.OUTCOME_UNKNOWN) result.unknownOutcome += 1;
 }
 
-// A budget stop before dispatch must release only this worker's lease and undo an unused reservation.
+// A budget stop before dispatch, or a monthly-quota 429 that LINE did not accept, must release only this
+// worker's lease and undo the reservation, so no attempt is consumed and dueAt is unchanged.
 async function releaseUndispatchedClaim(database: DeliveryDatabase, notification: Claim, reserved: boolean, now: Date): Promise<void> {
   await database.appointmentLineNotification.updateMany({
     where: { id: notification.id, state: AppointmentLineNotificationState.CLAIMED, leaseToken: notification.leaseToken, attemptCount: notification.attemptCount + (reserved ? 1 : 0) },
@@ -712,6 +731,7 @@ export async function drainAppointmentLineNotificationOutbox(
     retryScheduled: 0,
     suppressed: 0,
     permanentFailure: 0,
+    quotaExhausted: 0,
     unknownOutcome: await closeExhaustedLeases(database, nowOf(dependencies)),
   };
 
@@ -788,6 +808,12 @@ export async function drainAppointmentLineNotificationOutbox(
       providerOutcome = { kind: "AMBIGUOUS_TRANSPORT_FAILURE" };
     }
 
+    if (providerOutcome.kind === "QUOTA_EXHAUSTED") {
+      // The channel's monthly quota is shared by every recipient: wait for quota instead of spending attempts.
+      await releaseUndispatchedClaim(database, notification, true, nowOf(dependencies));
+      result.quotaExhausted += 1;
+      break;
+    }
     countState(result, await finishProviderOutcome(database, notification, attempt, providerOutcome, dependencies));
   }
 

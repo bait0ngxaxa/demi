@@ -214,17 +214,57 @@ message action ของเมนู Patient ทั้ง 4 แบบที่�
 
 ## 8. ประเมิน quota ข้อความ
 
-นับเฉพาะ **push** (reply ที่ตอบ keyword/postback ไม่นับ quota) ค่าต่อเดือน:
+นับเฉพาะ **push** และนับ **ต่อผู้รับ** (push หนึ่งครั้งถึงผู้รับหนึ่งคน = 1 ข้อความ; DEMI ส่งข้อความเดียวต่อ push ทั้งแบบ text และ Flex) reply ที่ตอบ keyword/postback เช่น “ตรวจสอบนัดหมาย” ไม่นับ quota และ push ถึงผู้ใช้ที่ block OA ไม่นับ quota ผู้รับที่นับได้ต้องผ่านเงื่อนไขส่งทั้งหมด: binding ที่ active, เปิดรับการแจ้งเตือนชนิดนั้นเอง และผลตรวจเพื่อน FRIEND ที่ยังสด (§7.1) แถวที่ถูก suppress ไม่เกิด push
+
+ผู้รับของการแจ้งเตือนนัดหมายแยกตามชนิดเหตุการณ์ (จาก `appointment-line-notification-outbox-service.ts` และ `appointment-line-notification-recipient-service.ts`; ผู้ใช้คนเดียวถูกนับครั้งเดียวต่อเหตุการณ์ แม้เป็นทั้ง อสม. และผู้ดูแล):
+
+| ชนิดเหตุการณ์ | เกิดเมื่อ | ผู้รับ |
+| --- | --- | --- |
+| `CREATED` | สร้างนัด | ผู้ป่วย (PATIENT) + ผู้ดูแลทุกคนที่มี appointment grant สถานะ ACTIVE + อสม. ประจำตัวผู้ป่วยในขณะนั้น **เฉพาะเมื่อนัดยังไม่มี อสม. ผู้รับผิดชอบ** |
+| `RESCHEDULED` | เปลี่ยนวันเวลานัด | ผู้ป่วย + ผู้ดูแลที่มี grant ACTIVE + อสม. ประจำตัวผู้ป่วย |
+| `CANCELLED` | ยกเลิกนัด | ผู้ป่วย + ผู้ดูแลที่มี grant ACTIVE + อสม. ประจำตัวผู้ป่วย |
+| `OSM_APPOINTMENT_ASSIGNED` | สร้างนัดที่มี อสม. ผู้รับผิดชอบ, เปลี่ยน อสม. ผู้รับผิดชอบ หรือย้ายนัดในอนาคตไปให้ อสม. ประจำตัวคนใหม่ | อสม. ผู้รับผิดชอบนัดนั้น ไม่เกิน 1 คน |
+| `OSM_RESCHEDULE_REQUESTED` | อสม. (ที่ไม่ใช่ผู้สร้างนัด) ขอเลื่อนนัด | เจ้าหน้าที่ผู้สร้างนัด (STAFF_CREATOR) 1 คน |
+| `OSM_SERVICE_REQUESTED` | ผู้ป่วยส่งคำขอรับบริการ | อสม. ที่ผู้ป่วยเลือก หรือ อสม. ประจำตัวเมื่อไม่ได้เลือก 1 คน |
+| `OSM_PATIENT_ASSIGNED` | มอบหมายผู้ป่วยให้ อสม. | อสม. ที่ได้รับมอบหมาย 1 คน — ณ main `d22709f` ยังไม่มีจุดใดใน production ที่สร้างเหตุการณ์นี้ จึงนับเป็น 0 จนกว่าจะมี |
+
+ค่าต่อเดือน:
 
 ```text
-medication = Σ ผู้รับที่เปิดรับ (จำนวนเวลาแจ้งเตือนต่อวันของผู้รับคนนั้น) × 30
-appointment = (จำนวนครั้งที่สร้าง + เลื่อน + ยกเลิกนัดต่อเดือน ของผู้ป่วยที่ opt-in)
-รวม = medication + appointment   (เผื่อ retry อีก 10%)
+medication  = Σ ผู้ป่วยที่เปิดรับเตือนยา (จำนวนเวลาแจ้งเตือนต่อวันของคนนั้น) × 30
+appointment = (CREATED + RESCHEDULED + CANCELLED) × (ผู้ป่วย 1 + ผู้ดูแลที่มี grant ACTIVE เฉลี่ยต่อผู้ป่วย + อสม. ประจำตัว 1)
+              − CREATED ที่มี อสม. ผู้รับผิดชอบตั้งแต่สร้าง × (อสม. ประจำตัว 1)   (นับไปอยู่ใน OSM_APPOINTMENT_ASSIGNED แทน)
+              + OSM_APPOINTMENT_ASSIGNED + OSM_RESCHEDULE_REQUESTED + OSM_SERVICE_REQUESTED + OSM_PATIENT_ASSIGNED
+รวม = medication + appointment   (เผื่อ retry และค่าคลาดเคลื่อนอีก 10%)
 ```
 
-ตัวอย่างวิธีคิด: ผู้รับ 200 คน คนละ 2 เวลาต่อวัน = 200 × 2 × 30 = 12,000 + นัด 300 ครั้ง = 12,300 → เผื่อ 10% ≈ 13,530 ข้อความต่อเดือน
+ทุกพจน์นับเฉพาะผู้รับที่ผ่านเงื่อนไขส่งข้างต้น (เช่น ผู้ป่วยที่ไม่ได้เปิดรับการแจ้งเตือนนัดหมายไม่นับ) ส่วน 10% เผื่อไว้สำหรับ retry และกรณีที่ผลไม่แน่ชัด
 
-ให้เทียบกับ quota ของแพ็กเกจ OA ที่ใช้อยู่ (LINE Official Account Manager → Settings → Plan ราคาและ quota เปลี่ยนตามประเทศและเวลา จึงไม่ระบุตัวเลขไว้ที่นี่) ถ้าเกิน quota LINE จะปฏิเสธ push และ outbox จะบันทึกเป็น failure ตามจริง ดู quota และยอดใช้จริงได้ที่:
+ตัวอย่างวิธีคิด (ตัวเลขสมมติ): ผู้ป่วย 200 คนเปิดรับเตือนยา คนละ 2 เวลาต่อวัน = 200 × 2 × 30 = 12,000; นัดสร้าง/เลื่อน/ยกเลิก 300 ครั้งต่อเดือน ผู้รับต่อเหตุการณ์เฉลี่ย = ผู้ป่วย 1 + ผู้ดูแล 0.5 + อสม. ประจำตัว 1 = 2.5 → 750; ในนั้นมีนัดที่สร้างพร้อม อสม. ผู้รับผิดชอบ 80 ครั้ง → หัก 80; `OSM_APPOINTMENT_ASSIGNED` 100 + `OSM_RESCHEDULE_REQUESTED` 20 + `OSM_SERVICE_REQUESTED` 50 = 170 → appointment = 750 − 80 + 170 = 840; รวม 12,840 → เผื่อ 10% ≈ 14,124 ข้อความต่อเดือน
+
+ให้เทียบกับ quota ของแพ็กเกจ OA ที่ใช้อยู่ (ตรวจในหน้า OA Manager → Settings → Plan ราคาและ quota เปลี่ยนตามประเทศและเวลา จึงไม่ระบุตัวเลขไว้ที่นี่)
+
+### 8.1 เมื่อ quota หมด และการติดตาม quota
+
+LINE ตอบ HTTP 429 ได้จากหลายสาเหตุ และแยกได้จาก `message` ใน body เท่านั้น DEMI อ่าน body เฉพาะ push ที่ได้ 429 (ไม่ log ไม่คืนค่า ไม่บันทึก body):
+
+- `message` มีคำว่า “monthly limit” (quota รายเดือนหมด) → `QUOTA_EXHAUSTED`: LINE ไม่ได้รับข้อความ จึงคืนแถว outbox โดย **ไม่นับ attempt** (คืน `attemptCount`, `firstAttemptAt`, `lastAttemptAt`, `safeOutcome` เดิม และไม่เปลี่ยน `dueAt`) แล้วหยุด drain รอบนั้นทันที retry key เดิมใช้ซ้ำได้ภายหลัง
+- 429 อื่น (rate limit) หรืออ่าน body ไม่ได้ → retry แบบ bounded เดิม (3 attempts พร้อม backoff และ retry key เดิม)
+
+เมื่อ quota หมด scheduler tick จะหยุดเรียก drain ของ **ทั้งสอง queue** (ใช้ quota ช่องทางเดียวกัน) ทันทีหลัง 429 แรก และรายงาน drain ที่ยังไม่จบเป็น `DEFERRED` / `deferredReason: "LINE_QUOTA_EXHAUSTED"` (purge ยังทำงาน) จึงมี push ทดสอบ (probe) ได้ไม่เกิน 1 ครั้งต่อ tick ระหว่างที่ quota หมด:
+
+- การแจ้งเตือนนัดหมาย: รอจนมี quota แล้วส่งตามปกติ (แถวที่เคยถูก retry แล้วยังอยู่ใต้กรอบ retry key 23 ชั่วโมงเดิม) เว้นแต่เวลานัด (`scheduledAt` ปัจจุบัน; ของ `RESCHEDULED` คือเวลาใหม่) ถึงหรือผ่านไปแล้ว แถวของ `CREATED`, `RESCHEDULED`, `CANCELLED`, `OSM_APPOINTMENT_ASSIGNED` และ `OSM_RESCHEDULE_REQUESTED` จะถูก suppress เป็น `DELIVERY_WINDOW_EXPIRED` (ไม่ push จึงไม่ใช้ quota) ส่วน `OSM_SERVICE_REQUESTED` และ `OSM_PATIENT_ASSIGNED` ยังส่งตราบที่คำขอยัง PENDING หรือการมอบหมายยัง active กฎนี้ใช้ทุกครั้งที่ส่ง รวมถึงหลัง scheduler หยุดนาน
+- เตือนยา: ไม่เปลี่ยนกรอบเวลา ถ้าส่งครั้งแรกไม่ได้ภายใน 15 นาทีหลังเวลาที่ตั้ง จะถูก suppress เป็น `DELIVERY_WINDOW_EXPIRED` ตามเดิม
+
+tick บันทึก `NotificationSchedulerState.lineQuotaExhaustedAt` เป็นเวลาที่พบครั้งแรก (tick ถัดไปที่ยังหมดจะไม่เขียนทับ) และล้างเมื่อ tick ถัดมามี push ที่ LINE รับแล้ว readiness แสดงเป็น `lineQuota.exhaustedSince` และ **ทำให้ `healthy: false`** ตลอดช่วงนั้น route ภายใน `/api/internal/line/*/drain` ที่เรียก drain ตรงจะคืนจำนวน `quotaExhausted` ใน JSON แต่ไม่ปรับค่านี้ (มีแต่ scheduler tick ที่ปรับ) หลัง owner เพิ่มแพ็กเกจหรือขึ้นรอบเดือนใหม่ `lineQuota.exhaustedSince` จะล้างก็ต่อเมื่อ tick ถัดไปมี push ที่ LINE รับแล้ว ระหว่างนั้น readiness อาจยังตอบ 503
+
+scheduler tick ยังอ่าน quota (`GET /v2/bot/message/quota`) และยอดใช้เดือนนี้ (`GET /v2/bot/message/quota/consumption`) ต่อกันหลัง drain และ purge **ไม่บ่อยกว่าทุก 15 นาที** และเฉพาะเมื่อยังอยู่ใน launch budget แล้วบันทึกทั้งสี่ค่าพร้อมกันเมื่ออ่านสำเร็จทั้งคู่ (ผลรายงานใน tick เป็น `lineQuotaSnapshot`: `REFRESHED`, `SKIPPED_FRESH`, `SKIPPED_BUDGET` หรือ `UNAVAILABLE`; ไม่มีผลต่อสถานะ tick) readiness อ่านจากฐานข้อมูลอย่างเดียว:
+
+- `lineQuota.type` (`NONE` = ไม่จำกัด, `LIMITED`), `limit`, `usage`, `observedAt`
+- `lineQuota.usageRatio` = `usage / limit` เฉพาะ `LIMITED` ที่ `limit > 0`
+- `lineQuota.warning` = `usageRatio >= 0.8` — เป็นสัญญาณให้ติดต่อ owner เรื่องแพ็กเกจ ไม่มีผลต่อ `healthy` (snapshot ที่เก่าก็ไม่มีผล)
+
+LINE ระบุว่ายอดใช้จาก endpoint นี้เป็นค่าประมาณ และรวมข้อความที่ส่งจาก OA Manager ด้วย ถ้า readiness ยังไม่มี snapshot หรือต้องการตรวจด้วยตนเอง ให้ใช้คำสั่งนี้ (token ไม่ถูกเก็บใน history):
 
 ```sh
 read -rs LINE_TOKEN && curl -fsS -H "Authorization: Bearer $LINE_TOKEN" https://api.line.me/v2/bot/message/quota && echo && curl -fsS -H "Authorization: Bearer $LINE_TOKEN" https://api.line.me/v2/bot/message/quota/consumption; unset LINE_TOKEN
@@ -232,7 +272,7 @@ read -rs LINE_TOKEN && curl -fsS -H "Authorization: Bearer $LINE_TOKEN" https://
 
 ตัวเลขผู้รับสำหรับ capacity planning อาจนับด้วย SQL ที่คืนเฉพาะจำนวน (ไม่ดึงตัวตน) และบันทึกผลใน operational record; ไม่ใช่ข้อกำหนดเปิดหรือปิด business behavior
 
-การทดสอบ capacity ด้วยข้อมูลสังเคราะห์เป็นแนวทางวางแผนของ operator ไม่ใช่ runtime gate; ห้ามนำผล local synthetic มาอ้างเป็น production measurement. ติดตั้งและ monitor timer ตาม topology ที่เลือก. หากเกิด 429 ให้รักษา backoff/retry key เดิมและตรวจ quota/rate limit ไม่เพิ่ม workers เพื่อเร่งฝ่า limit
+การทดสอบ capacity ด้วยข้อมูลสังเคราะห์เป็นแนวทางวางแผนของ operator ไม่ใช่ runtime gate; ห้ามนำผล local synthetic มาอ้างเป็น production measurement. ติดตั้งและ monitor timer ตาม topology ที่เลือก. หากเกิด 429 จาก rate limit ให้รักษา backoff/retry key เดิมและตรวจ rate limit ไม่เพิ่ม workers เพื่อเร่งฝ่า limit; หาก quota หมด (`lineQuota.exhaustedSince` ไม่เป็น null) ให้ owner เพิ่มแพ็กเกจหรือรอรอบเดือนใหม่ ห้ามแก้สถานะ outbox ด้วย SQL
 
 ## การเปิดบัญชีครั้งแรกและเชื่อม LINE (UX-A + UX-B)
 

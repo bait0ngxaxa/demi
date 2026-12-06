@@ -362,17 +362,43 @@ describe("DEMI LINE Messaging API boundary", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("keeps the monthly-limit 429 retryable because its documented response can be temporary", async () => {
+  it.each([
+    ["You have reached your monthly limit.", "QUOTA_EXHAUSTED"],
+    ["YOU HAVE REACHED YOUR MONTHLY LIMIT.", "QUOTA_EXHAUSTED"],
+    ["The API rate limit has been exceeded. Try again later.", "RETRYABLE_HTTP_FAILURE"],
+  ] as const)("classifies a Push 429 with message %j as %s from the body alone", async (message, expected) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ message: "You have reached your monthly limit." }), {
+      new Response(JSON.stringify({ message, details: [{ message: "private provider detail" }] }), {
         status: 429,
         headers: { "content-type": "application/json" },
       }),
     );
     const client = new LineMessagingClient(fetcher);
 
-    await expect(client.pushText(`U${"c".repeat(32)}`, "approved generic copy", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"))
-      .resolves.toEqual({ kind: "RETRYABLE_HTTP_FAILURE" });
+    const result = await client.pushText(`U${"c".repeat(32)}`, "approved generic copy", "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    expect(result).toEqual({ kind: expected });
+    expect(JSON.stringify(result)).not.toContain("private provider detail");
+    expect(JSON.stringify(result)).not.toContain("limit");
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["invalid JSON", () => new Response("You have reached your monthly limit.", { status: 429 })],
+    ["a non-string message", () => new Response(JSON.stringify({ message: ["You have reached your monthly limit."] }), { status: 429 })],
+    ["a missing message", () => new Response(JSON.stringify({ details: [] }), { status: 429 })],
+    ["an empty body", () => new Response(null, { status: 429 })],
+    ["a body read that throws", () => {
+      const response = new Response(null, { status: 429 });
+      vi.spyOn(response, "json").mockRejectedValue(new Error("private body read failure"));
+      return response;
+    }],
+  ] as const)("keeps a Push 429 with %s retryable", async (_case, respond) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(respond());
+    const client = new LineMessagingClient(fetcher);
+
+    const result = await client.pushText(`U${"c".repeat(32)}`, "approved generic copy", "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    expect(result).toEqual({ kind: "RETRYABLE_HTTP_FAILURE" });
+    expect(JSON.stringify(result)).not.toContain("private");
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
@@ -437,6 +463,74 @@ describe("DEMI LINE Messaging API boundary", () => {
     const messages = Array.from({ length: count }, () => ({ type: "text" as const, text: "x" }));
     await expect(client.pushMessages(`U${"a".repeat(32)}`, messages, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"))
       .resolves.toEqual({ kind: "PERMANENT_FAILURE" });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ type: "none" }, { kind: "AVAILABLE", type: "NONE" }],
+    [{ type: "none", value: 10 }, { kind: "AVAILABLE", type: "NONE" }],
+    [{ type: "limited", value: 300 }, { kind: "AVAILABLE", type: "LIMITED", limit: 300 }],
+    [{ type: "limited", value: 0 }, { kind: "AVAILABLE", type: "LIMITED", limit: 0 }],
+    [{ type: "limited" }, { kind: "UNAVAILABLE" }],
+    [{ type: "limited", value: -1 }, { kind: "UNAVAILABLE" }],
+    [{ type: "limited", value: 1.5 }, { kind: "UNAVAILABLE" }],
+    [{ type: "limited", value: "300" }, { kind: "UNAVAILABLE" }],
+    [{ type: "limited", value: 2_147_483_648 }, { kind: "UNAVAILABLE" }],
+    [{ type: "unknown" }, { kind: "UNAVAILABLE" }],
+  ] as const)("reads the monthly message quota %j as %j", async (body, expected) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+    const client = new LineMessagingClient(fetcher);
+
+    await expect(client.getMessageQuota()).resolves.toEqual(expected);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0]?.[0]).toBe("https://api.line.me/v2/bot/message/quota");
+    const request = fetcher.mock.calls[0]?.[1];
+    expect(request?.method).toBe("GET");
+    expect(new Headers(request?.headers).get("authorization")).toBe("Bearer dedicated-demi-line-access-token");
+    expect(request?.cache).toBe("no-store");
+    expect(request?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it.each([
+    [{ totalUsage: 0 }, { kind: "AVAILABLE", totalUsage: 0 }],
+    [{ totalUsage: 1234, extra: true }, { kind: "AVAILABLE", totalUsage: 1234 }],
+    [{}, { kind: "UNAVAILABLE" }],
+    [{ totalUsage: -1 }, { kind: "UNAVAILABLE" }],
+    [{ totalUsage: 2.5 }, { kind: "UNAVAILABLE" }],
+    [{ totalUsage: null }, { kind: "UNAVAILABLE" }],
+  ] as const)("reads this month's message consumption %j as %j", async (body, expected) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+    const client = new LineMessagingClient(fetcher);
+
+    await expect(client.getMessageQuotaConsumption()).resolves.toEqual(expected);
+    expect(fetcher.mock.calls[0]?.[0]).toBe("https://api.line.me/v2/bot/message/quota/consumption");
+    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get("authorization")).toBe("Bearer dedicated-demi-line-access-token");
+  });
+
+  it.each([
+    ["HTTP 401", () => Promise.resolve(new Response(JSON.stringify({ message: "private provider detail" }), { status: 401 }))],
+    ["HTTP 429", () => Promise.resolve(new Response(JSON.stringify({ message: "private provider detail" }), { status: 429 }))],
+    ["HTTP 500", () => Promise.resolve(new Response("private provider detail", { status: 500 }))],
+    ["invalid JSON", () => Promise.resolve(new Response("private provider detail", { status: 200 }))],
+    ["a timeout", () => Promise.reject(new DOMException("private timeout", "TimeoutError"))],
+    ["a network failure", () => Promise.reject(new TypeError("private network failure"))],
+  ] as const)("reports both quota reads as unavailable on %s without provider details", async (_case, respond) => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(respond);
+    const client = new LineMessagingClient(fetcher);
+
+    const results = [await client.getMessageQuota(), await client.getMessageQuotaConsumption()];
+    expect(results).toEqual([{ kind: "UNAVAILABLE" }, { kind: "UNAVAILABLE" }]);
+    expect(JSON.stringify(results)).not.toContain("private");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read the quota when the Push access token is missing", async () => {
+    vi.stubEnv("DEMI_LINE_MESSAGING_CHANNEL_ACCESS_TOKEN", undefined);
+    const fetcher = vi.fn<typeof fetch>();
+    const client = new LineMessagingClient(fetcher);
+
+    await expect(client.getMessageQuota()).resolves.toEqual({ kind: "UNAVAILABLE" });
+    await expect(client.getMessageQuotaConsumption()).resolves.toEqual({ kind: "UNAVAILABLE" });
     expect(fetcher).not.toHaveBeenCalled();
   });
 
