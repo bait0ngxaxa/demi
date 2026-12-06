@@ -39,7 +39,7 @@ import {
 import { evaluateSelfRegistrationByIdentityHash } from "./self-registration-eligibility";
 import {
   createPublicSelfRegistrationRateLimiter,
-  type PublicSelfRegistrationRateLimiter,
+  type PublicSelfRegistrationLookupRateLimiter,
 } from "./public-self-registration-rate-limit";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
@@ -59,7 +59,7 @@ export class SelfRegistrationRateLimitedError extends Error {
 export type SelfRegistrationServiceDependencies = {
   database?: PrismaClient;
   now?: () => Date;
-  rateLimiter?: PublicSelfRegistrationRateLimiter;
+  rateLimiter?: PublicSelfRegistrationLookupRateLimiter;
   provisionIdentity?: (input: { userId: string; password: string }) => Promise<ProvisionPasswordAuthIdentityResult>;
 };
 
@@ -92,13 +92,19 @@ async function runSerializable<T>(
   }
 }
 
+/**
+ * Every lookup counts toward IP, GLOBAL and IDENTITY. IP_MISS counts only NOT_FOUND answers (after the lookup), so a
+ * shared network can activate many real people while National ID enumeration from one IP stays bounded. An IP that
+ * has reached IP_MISS is refused first and spends no budget, so its retries cannot lock out a real person's IDENTITY
+ * budget or drain GLOBAL for everyone.
+ */
 async function consumeLookupLimits(
   nationalIdHash: string,
   ipAddress: string,
   now: Date,
-  dependencies: SelfRegistrationServiceDependencies,
+  rateLimiter: PublicSelfRegistrationLookupRateLimiter,
 ): Promise<void> {
-  const rateLimiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
+  if (await rateLimiter.isExhausted("IP_MISS", ipAddress, now)) throw new SelfRegistrationRateLimitedError();
   if (!await rateLimiter.consume("IP", ipAddress, now)) throw new SelfRegistrationRateLimitedError();
   if (!await rateLimiter.consume("GLOBAL", "GLOBAL", now)) throw new SelfRegistrationRateLimitedError();
   if (!await rateLimiter.consume("IDENTITY", nationalIdHash, now)) throw new SelfRegistrationRateLimitedError();
@@ -189,10 +195,12 @@ export async function lookupPublicSelfRegistration(
     namespace: THAI_NATIONAL_IDENTITY_NAMESPACE,
     value: parsed.data.nationalId,
   });
-  await consumeLookupLimits(identityKeyHash, context.ipAddress, now, dependencies);
+  const rateLimiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
+  await consumeLookupLimits(identityKeyHash, context.ipAddress, now, rateLimiter);
 
+  let outcome: SelfRegistrationOutcome;
   try {
-    return await runSerializable(getDatabase(dependencies), async (transaction) => {
+    outcome = await runSerializable(getDatabase(dependencies), async (transaction) => {
       const person = await transaction.person.findUnique({
         where: { identityKeyHash },
         select: { user: { select: { id: true } } },
@@ -240,6 +248,10 @@ export async function lookupPublicSelfRegistration(
     }
     throw toInfrastructureError("self-registration.lookupPublicSelfRegistration", error, "Self-registration lookup could not be completed");
   }
+
+  // The miss is already answered; its count only limits later lookups from this IP. A store error still fails closed.
+  if (outcome.outcome === "NOT_FOUND") await rateLimiter.consume("IP_MISS", context.ipAddress, now);
+  return outcome;
 }
 
 export async function completePublicSelfRegistration(

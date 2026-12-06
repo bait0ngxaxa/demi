@@ -12,7 +12,10 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ConflictError } from "@/shared/errors/application-error";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
-import { lookupPublicSelfRegistration } from "@/modules/self-registration/services/self-registration-service";
+import {
+  lookupPublicSelfRegistration,
+  SelfRegistrationRateLimitedError,
+} from "@/modules/self-registration/services/self-registration-service";
 import { resolveOwnPatientContext } from "@/modules/patient-self/services/patient-self-query-service";
 import { getFamilyManagementOverview } from "@/modules/family/services/caregiver-relationship-query-service";
 import {
@@ -27,9 +30,15 @@ import {
   withdrawOwnCaregiverRelationship,
 } from "@/modules/family/services/caregiver-relationship-service";
 import {
+  CaregiverAccountClaimRateLimitedError,
   CaregiverAccountClaimRejectedError,
   createCaregiverAccountFromInvitation,
 } from "@/modules/family/services/caregiver-account-claim-service";
+import {
+  createPublicSelfRegistrationRateLimiter,
+  PUBLIC_SELF_REGISTRATION_RATE_LIMITS,
+  type PublicSelfRegistrationRateLimitCategory,
+} from "@/modules/self-registration/services/public-self-registration-rate-limit";
 import { hashCaregiverInvitationToken } from "@/modules/family/services/caregiver-invitation-token-service";
 import { accountCreationLegalFields, clearLegalRecords, publishNewerLegalVersion } from "./support/legal";
 
@@ -48,7 +57,7 @@ type TestActor = { actor: ActorContext; userId: string; personId: string };
 async function clearDatabase(): Promise<void> {
   await clearLegalRecords(prisma);
   await prisma.auditEvent.deleteMany();
-  await prisma.$executeRaw`DELETE FROM "PublicSelfRegistrationRateLimitBucket" WHERE "category" IN ('CG_PATIENT', 'CG_IDENTITY')`;
+  await prisma.$executeRaw`DELETE FROM "PublicSelfRegistrationRateLimitBucket" WHERE "category" IN ('CG_PATIENT', 'CG_IDENTITY', 'CG_CLAIM_IP', 'IP', 'IP_MISS', 'INVITATION')`;
   await prisma.caregiverRelationship.deleteMany();
   await prisma.caregiverInvitation.deleteMany();
   await prisma.patientOsmAssignment.deleteMany();
@@ -294,10 +303,45 @@ describe("Phase 17F.1 Family caregiver relationship PostgreSQL workflow", () => 
     });
   });
 
+  it("gives the caregiver account claim its own per-IP budget, separate from self-registration lookups", async () => {
+    const limiter = createPublicSelfRegistrationRateLimiter(prisma);
+    const now = new Date();
+    const lookupHeavyIp = "198.51.100.140";
+    const claimHeavyIp = "198.51.100.141";
+    for (let attempt = 0; attempt < PUBLIC_SELF_REGISTRATION_RATE_LIMITS.IP.limit; attempt += 1) {
+      await limiter.consume("IP", lookupHeavyIp, now);
+    }
+    for (let attempt = 0; attempt < PUBLIC_SELF_REGISTRATION_RATE_LIMITS.CG_CLAIM_IP.limit; attempt += 1) {
+      await limiter.consume("CG_CLAIM_IP", claimHeavyIp, now);
+    }
+    const consumed: PublicSelfRegistrationRateLimitCategory[] = [];
+    const recordingLimiter = {
+      consume: (category: PublicSelfRegistrationRateLimitCategory, principal: string, at: Date) => {
+        consumed.push(category);
+        return limiter.consume(category, principal, at);
+      },
+    };
+    const patient = await createPatient();
+    const invitation = await createCaregiverInvitation(patient.actor, { nationalId: validNationalId });
+    const claimDependencies = { ...accountClaimDependencies(), rateLimiter: recordingLimiter, now: () => now };
+
+    await expect(createCaregiverAccountFromInvitation(accountClaimInput(invitation.plaintextToken), { ipAddress: claimHeavyIp }, claimDependencies))
+      .rejects.toBeInstanceOf(CaregiverAccountClaimRateLimitedError);
+    await expect(lookupPublicSelfRegistration({ nationalId: alternateNationalId }, { ipAddress: claimHeavyIp }, { database: prisma, rateLimiter: limiter, now: () => now }))
+      .resolves.toMatchObject({ outcome: "NOT_FOUND" });
+    await expect(lookupPublicSelfRegistration({ nationalId: alternateNationalId }, { ipAddress: lookupHeavyIp }, { database: prisma, rateLimiter: limiter, now: () => now }))
+      .rejects.toBeInstanceOf(SelfRegistrationRateLimitedError);
+
+    consumed.length = 0;
+    await expect(createCaregiverAccountFromInvitation(accountClaimInput(invitation.plaintextToken), { ipAddress: lookupHeavyIp }, claimDependencies))
+      .resolves.toMatchObject({ userId: expect.any(String) });
+    expect(consumed).toEqual(["CG_CLAIM_IP", "INVITATION"]);
+  });
+
   it("creates an active CAREGIVER account from a matching invitation and keeps /register non-revealing", async () => {
     const patient = await createPatient();
     const invitation = await createCaregiverInvitation(patient.actor, { nationalId: validNationalId });
-    const rateLimiter = { consume: async () => true };
+    const rateLimiter = { consume: async () => true, isExhausted: async () => false };
 
     await expect(lookupPublicSelfRegistration(
       { nationalId: validNationalId },

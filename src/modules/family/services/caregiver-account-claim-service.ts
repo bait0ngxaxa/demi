@@ -125,7 +125,7 @@ async function consumeClaimLimits(
   }
 
   const limiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
-  if (!await limiter.consume("IP", ipAddress, now)) throw new CaregiverAccountClaimRateLimitedError();
+  if (!await limiter.consume("CG_CLAIM_IP", ipAddress, now)) throw new CaregiverAccountClaimRateLimitedError();
 
   const candidateToken = input && typeof input === "object" && "token" in input
     ? caregiverAccountClaimInputSchema.shape.token.safeParse(input.token)

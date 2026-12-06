@@ -12,6 +12,7 @@ import { hashIdentityReference } from "@/modules/identity/services/identity-serv
 import { approveHospitalOnboarding, rejectHospitalOnboarding, submitHospitalOnboarding } from "@/modules/hospital-onboarding/services/hospital-onboarding-service";
 import { findOnboardingHospitalByCode } from "@/modules/hospital-onboarding/services/onboarding-hospital-service";
 import { publiclyFoundHospitalIds } from "../support/onboarding-search";
+import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
 import {
   cancelParentOwnerInvitation,
   changeParentOwnerInvitee,
@@ -200,7 +201,7 @@ describe("PO-1: ADMIN invites the first OWNER of a Parent Hospital", () => {
     // Q1: hidden from the public list and code lookup, and submission is refused.
     expect(await publiclyFoundHospitalIds([parent.id])).not.toContain(parent.id);
     await expect(findOnboardingHospitalByCode(parent.hospitalCode)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(submitHospitalOnboarding(publicSubmission(parent.hospitalCode))).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(submitHospitalOnboarding(publicSubmission(parent.hospitalCode), ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission })).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await listParentOnboardingPaths(admin, [parent.id])).toEqual(new Map([[parent.id, "OPEN_INVITATION"]]));
 
     expect(await previewWorkforceActivation(token(issued))).toMatchObject({ purpose: "PARENT_OWNER_ONBOARDING", hospitalName: parent.name });
@@ -357,7 +358,7 @@ describe("PO-1: ADMIN invites the first OWNER of a Parent Hospital", () => {
     expect(await listParentOnboardingPaths(admin, [parent.id])).toEqual(new Map([[parent.id, "PENDING_APPLICATION"]]));
     await rejectHospitalOnboarding({ applicationId: application.id, reviewerUserId: admin.userId });
     // Q2: the decided application still blocks the public path; the ADMIN invitation is the way forward.
-    await expect(submitHospitalOnboarding(publicSubmission(parent.hospitalCode))).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(submitHospitalOnboarding(publicSubmission(parent.hospitalCode), ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission })).rejects.toMatchObject({ code: "CONFLICT" });
     expect((await inviteParentOwner(admin, inviteInput(parent.id))).status).toBe("ACTIVATION_LINK");
   });
 
@@ -494,7 +495,7 @@ describe("PO-3: ADMIN cancels a Parent OWNER invitation", () => {
 
     expect(await publiclyFoundHospitalIds([parent.id])).toContain(parent.id);
     await expect(findOnboardingHospitalByCode(parent.hospitalCode)).resolves.toMatchObject({ id: parent.id });
-    const submitted = await submitHospitalOnboarding(publicSubmission(parent.hospitalCode), { provisionIdentity: provisioner() });
+    const submitted = await submitHospitalOnboarding(publicSubmission(parent.hospitalCode), ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission, provisionIdentity: provisioner() });
     expect(submitted.applicationId).toEqual(expect.any(String));
     await rejectHospitalOnboarding({ applicationId: submitted.applicationId, reviewerUserId: admin.userId });
     expect((await inviteParentOwner(admin, inviteInput(parent.id))).status).toBe("ACTIVATION_LINK");
@@ -578,7 +579,7 @@ describe("PO-3: ADMIN cancels a Parent OWNER invitation", () => {
     const parent = await hospital();
     const results = await Promise.allSettled([
       inviteParentOwner(admin, inviteInput(parent.id)),
-      submitHospitalOnboarding(publicSubmission(parent.hospitalCode), { provisionIdentity: provisioner(), deleteProviderIdentity: async () => undefined }),
+      submitHospitalOnboarding(publicSubmission(parent.hospitalCode), ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission, provisionIdentity: provisioner(), deleteProviderIdentity: async () => undefined }),
     ]);
     expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
     const [invitations, applications] = await Promise.all([

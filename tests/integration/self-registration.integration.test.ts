@@ -9,6 +9,7 @@ import {
   WorkforceActivationOperationState,
   WorkforceActivationPurpose,
 } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +24,14 @@ import { findPatientDirectory } from "@/modules/patient-directory/services/patie
 import {
   completePublicSelfRegistration,
   lookupPublicSelfRegistration,
+  SelfRegistrationRateLimitedError,
 } from "@/modules/self-registration/services/self-registration-service";
+import {
+  createPublicSelfRegistrationRateLimiter,
+  PUBLIC_SELF_REGISTRATION_RATE_LIMITS,
+  publicSelfRegistrationRateLimitInternals,
+} from "@/modules/self-registration/services/public-self-registration-rate-limit";
+import { getServerEnv } from "@/lib/env/server";
 import { generateWorkforceActivationCredential, hashWorkforceActivationToken } from "@/modules/workforce/services/activation-token-service";
 import { completeWorkforceActivation, listWorkforce } from "@/modules/workforce/services/workforce-service";
 import { POST as postLookup } from "../../app/api/v1/self-registration/lookup/route";
@@ -547,6 +555,125 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
     expect(await prisma.auditEvent.count({ where: { action: "self_registration.completed" } })).toBe(0);
   });
 
+  it("keeps sixty FOUND and ALREADY_ACTIVE lookups from one shared IP within the IP budget and rate limits the 61st", async () => {
+    const hospital = await createHospital();
+    await createOwner(hospital.id);
+    const sharedIp = "198.51.100.120";
+    const found: Awaited<ReturnType<typeof createTarget>>[] = [];
+    const active: Awaited<ReturnType<typeof createTarget>>[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      found.push(await createTarget(hospital.id, { kinds: ["MEMBER"] }));
+      const target = await createTarget(hospital.id, { kinds: [] });
+      await prisma.user.update({ where: { id: target.userId }, data: { status: UserStatus.ACTIVE, authSubject: randomUUID() } });
+      active.push(target);
+    }
+    const next = await createTarget(hospital.id, { kinds: ["MEMBER"] });
+    const now = await getDatabaseNow();
+
+    const outcomes: string[] = [];
+    for (const target of [...found, ...active]) {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        outcomes.push((await lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: sharedIp }, { now: () => now })).outcome);
+      }
+    }
+    expect(outcomes.filter((outcome) => outcome === "FOUND")).toHaveLength(30);
+    expect(outcomes.filter((outcome) => outcome === "ALREADY_ACTIVE")).toHaveLength(30);
+    expect(await prisma.publicSelfRegistrationRateLimitBucket.count({ where: { category: "IP_MISS" } })).toBe(0);
+
+    await expect(lookupPublicSelfRegistration({ nationalId: next.nationalId }, { ipAddress: sharedIp }, { now: () => now }))
+      .rejects.toBeInstanceOf(SelfRegistrationRateLimitedError);
+  });
+
+  it("rate limits an IP after ten NOT_FOUND answers before reading Person, leaving other IPs and its count unchanged", async () => {
+    const hospital = await createHospital();
+    await createOwner(hospital.id);
+    const foundBeforeLimit = await createTarget(hospital.id, { kinds: ["MEMBER"] });
+    const target = await createTarget(hospital.id, { kinds: ["MEMBER"] });
+    const now = await getDatabaseNow();
+    const missingIp = "198.51.100.130";
+    const otherIp = "198.51.100.131";
+    const unknownNationalId = () => nationalIdFor(++sequence);
+    const missCounts = async () => (await prisma.publicSelfRegistrationRateLimitBucket.findMany({
+      where: { category: "IP_MISS" },
+      select: { hitCount: true },
+      orderBy: { hitCount: "asc" },
+    })).map(({ hitCount }) => hitCount);
+
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      await expect(lookupPublicSelfRegistration({ nationalId: unknownNationalId() }, { ipAddress: missingIp }, { now: () => now }))
+        .resolves.toMatchObject({ outcome: "NOT_FOUND" });
+    }
+    await expect(lookupPublicSelfRegistration({ nationalId: foundBeforeLimit.nationalId }, { ipAddress: missingIp }, { now: () => now }))
+      .resolves.toMatchObject({ outcome: "FOUND" });
+    expect(await missCounts()).toEqual([9]);
+    await expect(lookupPublicSelfRegistration({ nationalId: unknownNationalId() }, { ipAddress: missingIp }, { now: () => now }))
+      .resolves.toMatchObject({ outcome: "NOT_FOUND" });
+    expect(await missCounts()).toEqual([10]);
+
+    const transaction = vi.fn((...args: Parameters<PrismaClient["$transaction"]>) => prisma.$transaction(...args));
+    const watchedDatabase = { $transaction: transaction } as unknown as PrismaClient;
+    await expect(lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: missingIp }, { now: () => now, database: watchedDatabase }))
+      .rejects.toBeInstanceOf(SelfRegistrationRateLimitedError);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(await prisma.workforceActivation.count({ where: { userId: target.userId, purpose: WorkforceActivationPurpose.SELF_REGISTRATION } })).toBe(0);
+
+    await expect(lookupPublicSelfRegistration({ nationalId: unknownNationalId() }, { ipAddress: otherIp }, { now: () => now }))
+      .resolves.toMatchObject({ outcome: "NOT_FOUND" });
+    expect(await missCounts()).toEqual([1, 10]);
+
+    const limiter = createPublicSelfRegistrationRateLimiter(prisma);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await expect(limiter.isExhausted("IP_MISS", missingIp, now)).resolves.toBe(true);
+      await expect(limiter.isExhausted("IP_MISS", otherIp, now)).resolves.toBe(false);
+    }
+    expect(await missCounts()).toEqual([1, 10]);
+  });
+  it("refuses an IP_MISS-exhausted lookup before counting its IP, national-ID or global budget", async () => {
+    // Inside one UTC day, so moving to the next 15-minute window never rolls the 24-hour IDENTITY window.
+    const dayMs = PUBLIC_SELF_REGISTRATION_RATE_LIMITS.IDENTITY.windowMs;
+    const now = new Date(Math.floor((await getDatabaseNow()).getTime() / dayMs) * dayMs + 60 * 60 * 1000);
+    const nextMissWindow = new Date(now.getTime() + PUBLIC_SELF_REGISTRATION_RATE_LIMITS.IP_MISS.windowMs);
+    const hospital = await createHospital();
+    await createOwner(hospital.id);
+    const target = await createTarget(hospital.id, { kinds: ["MEMBER"], createdAt: new Date(now.getTime() - 60_000) });
+    const missingIp = "198.51.100.150";
+    const otherIp = "198.51.100.151";
+    const budgetRows = () => prisma.publicSelfRegistrationRateLimitBucket.findMany({
+      where: { category: { in: ["IP", "IDENTITY", "GLOBAL"] } },
+      select: { category: true, keyHash: true, windowStart: true, hitCount: true },
+      orderBy: [{ category: "asc" }, { keyHash: "asc" }, { windowStart: "asc" }],
+    });
+    const hitCount = async (category: "IP" | "IDENTITY", principal: string) => (await prisma.publicSelfRegistrationRateLimitBucket.findFirst({
+      where: {
+        category,
+        keyHash: publicSelfRegistrationRateLimitInternals.hashRateLimitKey(category, principal, getServerEnv().IDENTITY_HASH_SECRET),
+      },
+      select: { hitCount: true },
+    }))?.hitCount;
+    const targetIdentityHash = hashIdentityReference({ namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: target.nationalId });
+
+    // Four of the person's five daily lookups are spent from another IP.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await expect(lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: otherIp }, { now: () => now }))
+        .resolves.toMatchObject({ outcome: "FOUND" });
+    }
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await expect(lookupPublicSelfRegistration({ nationalId: nationalIdFor(++sequence) }, { ipAddress: missingIp }, { now: () => now }))
+        .resolves.toMatchObject({ outcome: "NOT_FOUND" });
+    }
+    const before = await budgetRows();
+    expect(await hitCount("IP", missingIp)).toBe(10);
+    expect(await hitCount("IDENTITY", targetIdentityHash)).toBe(4);
+
+    await expect(lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: missingIp }, { now: () => now }))
+      .rejects.toBeInstanceOf(SelfRegistrationRateLimitedError);
+    expect(await budgetRows()).toEqual(before);
+
+    // Next IP_MISS window, same day: the person still has their fifth lookup.
+    await expect(lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: missingIp }, { now: () => nextMissWindow }))
+      .resolves.toMatchObject({ outcome: "FOUND" });
+    expect(await hitCount("IDENTITY", targetIdentityHash)).toBe(5);
+  });
 });
 
 describe("LG-1 legal acceptance at self-registration (ADR-0028)", () => {

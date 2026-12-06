@@ -20,6 +20,7 @@ import {
 import { assertHospitalOnboardingCapability, HOSPITAL_ONBOARDING_CAPABILITIES } from "../policies/hospital-onboarding-policy";
 import {
   approveHospitalOnboarding,
+  HospitalOnboardingSubmissionRateLimitedError,
   rejectHospitalOnboarding,
   submitHospitalOnboarding,
 } from "../services/hospital-onboarding-service";
@@ -73,6 +74,10 @@ function getSubmissionFieldErrors(
 }
 
 function mapPublicSubmissionError(error: unknown): HospitalOnboardingSubmitActionState {
+  if (error instanceof HospitalOnboardingSubmissionRateLimitedError) {
+    return { status: "ERROR", code: "RATE_LIMIT", message: "ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง" };
+  }
+
   const legalError = mapLegalVersionError(error);
   if (legalError?.code === "LEGAL_VERSION_CHANGED") {
     return { status: "ERROR", code: "LEGAL_VERSION_CHANGED", message: legalError.message };
@@ -170,6 +175,17 @@ export async function submitHospitalOnboardingAction(
 ): Promise<HospitalOnboardingSubmitActionState> {
   assertHospitalOnboardingCapability(null, HOSPITAL_ONBOARDING_CAPABILITIES.onboard);
 
+  const ipAddress = trustedClientIpAddress(await headers());
+  if (!ipAddress) {
+    // Fail closed: without a trusted client IP the submission cannot be rate limited.
+    console.warn("onboarding submission without trusted client IP");
+    return {
+      status: "ERROR",
+      code: "UNAVAILABLE",
+      message: "ระบบรับคำขอไม่พร้อมใช้งานในขณะนี้ กรุณาลองใหม่อีกครั้ง",
+    };
+  }
+
   const parsed = hospitalOnboardingSubmissionSchema.safeParse({
     hospitalCode: formData.get("hospitalCode"),
     nationalId: formData.get("nationalId"),
@@ -191,7 +207,7 @@ export async function submitHospitalOnboardingAction(
   }
 
   try {
-    await submitHospitalOnboarding(parsed.data);
+    await submitHospitalOnboarding(parsed.data, { ipAddress });
     return { status: "SUCCESS" };
   } catch (error: unknown) {
     return mapPublicSubmissionError(error);

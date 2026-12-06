@@ -13,11 +13,14 @@ import { getPrisma } from "@/lib/db/prisma";
 import { InfrastructureError } from "@/shared/errors/application-error";
 import {
   approveHospitalOnboarding,
+  HospitalOnboardingSubmissionRateLimitedError,
   rejectHospitalOnboarding,
   submitHospitalOnboarding,
 } from "@/modules/hospital-onboarding/services/hospital-onboarding-service";
+import { createPublicSelfRegistrationRateLimiter } from "@/modules/self-registration/services/public-self-registration-rate-limit";
 import { PasswordAuthProvisioningReconciliationError } from "@/modules/auth/services/password-auth-provisioning-service";
 import { accountCreationLegalFields, clearLegalRecords, publishNewerLegalVersion } from "./support/legal";
+import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
 
 const prisma = getPrisma();
 
@@ -38,6 +41,7 @@ const nationalIds = {
 
 async function clearDatabase(): Promise<void> {
   await clearLegalRecords(prisma);
+  await prisma.publicSelfRegistrationRateLimitBucket.deleteMany({ where: { category: { in: ["ONBOARD_IP", "ONBOARD_GLOBAL"] } } });
   await prisma.auditEvent.deleteMany();
   await prisma.patientOsmAssignment.deleteMany();
   await prisma.workforceActivation.deleteMany();
@@ -104,7 +108,8 @@ async function submit(
       password: "correct-horse-battery-staple",
       passwordConfirmation: "correct-horse-battery-staple",
     },
-    { provisionIdentity: createProviderProvisioner(authSubject) },
+    ONBOARDING_TEST_CLIENT,
+    { rateLimiter: allowEveryOnboardingSubmission, provisionIdentity: createProviderProvisioner(authSubject) },
   );
 }
 
@@ -264,6 +269,42 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
+  it("rate limits submissions per client IP and overall in the persisted store before any write or provisioning", async () => {
+    const rateLimiter = createPublicSelfRegistrationRateLimiter(prisma);
+    const now = new Date();
+    const provisionIdentity = vi.fn(createProviderProvisioner("66666666-6666-4666-8666-666666666677"));
+    const dependencies = { rateLimiter, now: () => now, provisionIdentity };
+    const submission = (nationalId: string) => ({ ...LEGAL,
+      hospitalCode: "KANG",
+      nationalId,
+      givenName: "ผู้สมัคร",
+      familyName: "ทดสอบ",
+      password: "correct-horse-battery-staple",
+      passwordConfirmation: "correct-horse-battery-staple",
+    });
+    const busyClient = { ipAddress: "198.51.100.60" };
+
+    // Invalid input counts: ten refused submissions use up the client IP's hour.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await expect(submitHospitalOnboarding({ ...submission(nationalIds.first), hospitalCode: "" }, busyClient, dependencies))
+        .rejects.toMatchObject({ code: "VALIDATION" });
+    }
+    await expect(submitHospitalOnboarding(submission(nationalIds.first), busyClient, dependencies))
+      .rejects.toBeInstanceOf(HospitalOnboardingSubmissionRateLimitedError);
+    expect(provisionIdentity).not.toHaveBeenCalled();
+    expect(await prisma.person.count()).toBe(0);
+    expect(await prisma.hospitalOnboardingApplication.count()).toBe(0);
+
+    // The ten counted attempts plus 189 more leave room for exactly one more submission today, from any IP.
+    for (let attempt = 0; attempt < 189; attempt += 1) await rateLimiter.consume("ONBOARD_GLOBAL", "GLOBAL", now);
+    await expect(submitHospitalOnboarding(submission(nationalIds.first), { ipAddress: "198.51.100.61" }, dependencies))
+      .resolves.toMatchObject({ applicationId: expect.any(String) });
+    await expect(submitHospitalOnboarding(submission(nationalIds.second), { ipAddress: "198.51.100.62" }, dependencies))
+      .rejects.toBeInstanceOf(HospitalOnboardingSubmissionRateLimitedError);
+    expect(provisionIdentity).toHaveBeenCalledOnce();
+    expect(await prisma.hospitalOnboardingApplication.count()).toBe(1);
+  });
+
   it("compensates newly-created identity when provider provisioning fails", async () => {
     await expect(
       submitHospitalOnboarding(
@@ -275,7 +316,9 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
           password: "correct-horse-battery-staple",
           passwordConfirmation: "correct-horse-battery-staple",
         },
+        ONBOARDING_TEST_CLIENT,
         {
+          rateLimiter: allowEveryOnboardingSubmission,
           provisionIdentity: async () => {
             throw new InfrastructureError("provider unavailable");
           },
@@ -299,7 +342,9 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
           password: "correct-horse-battery-staple",
           passwordConfirmation: "correct-horse-battery-staple",
         },
+        ONBOARDING_TEST_CLIENT,
         {
+          rateLimiter: allowEveryOnboardingSubmission,
           provisionIdentity: async () => {
             throw new PasswordAuthProvisioningReconciliationError();
           },
@@ -384,16 +429,16 @@ describe("LG-1 legal acceptance at hospital onboarding (ADR-0028)", () => {
 
   it("refuses a missing or stale acceptance without creating an applicant", async () => {
     const provisionIdentity = vi.fn();
-    await expect(submitHospitalOnboarding({ ...applicant, channel: "WEB" } as never, { provisionIdentity })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(submitHospitalOnboarding({ ...applicant, channel: "WEB" } as never, ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission, provisionIdentity })).rejects.toMatchObject({ code: "VALIDATION" });
     await publishNewerLegalVersion(prisma, "TERMS", "onboarding-terms-2");
-    await expect(submitHospitalOnboarding({ ...applicant, ...LEGAL }, { provisionIdentity })).rejects.toMatchObject({ name: "LegalVersionConflictError" });
+    await expect(submitHospitalOnboarding({ ...applicant, ...LEGAL }, ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission, provisionIdentity })).rejects.toMatchObject({ name: "LegalVersionConflictError" });
     expect(provisionIdentity).not.toHaveBeenCalled();
     expect(await prisma.person.count()).toBe(0);
     expect(await prisma.legalAcceptance.count()).toBe(0);
   });
 
   it("records the applicant acceptance with source HOSPITAL_ONBOARDING", async () => {
-    const result = await submitHospitalOnboarding({ ...applicant, ...LEGAL }, { provisionIdentity: createProviderProvisioner("66666666-6666-4666-8666-666666666699") });
+    const result = await submitHospitalOnboarding({ ...applicant, ...LEGAL }, ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission, provisionIdentity: createProviderProvisioner("66666666-6666-4666-8666-666666666699") });
     expect(await prisma.legalAcceptance.findMany({ where: { userId: result.applicantUserId }, select: { termsVersionId: true, privacyVersionId: true, source: true, channel: true } }))
       .toEqual([{ ...LEGAL.acceptLegal, source: "HOSPITAL_ONBOARDING", channel: "WEB" }]);
   });

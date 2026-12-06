@@ -15,8 +15,11 @@ export type HospitalOnboardingSubmitActionState =
   | { status: "IDLE" }
   | {
       status: "ERROR";
-      /** LEGAL_VERSION_CHANGED is recoverable: the screen reloads the current versions and asks again. */
-      code: "INVALID_INPUT" | "CONFLICT" | "UNAVAILABLE" | "LEGAL_VERSION_CHANGED";
+      /**
+       * LEGAL_VERSION_CHANGED is recoverable: the screen reloads the current versions and asks again.
+       * RATE_LIMIT: too many submissions from this client or overall; the applicant waits and tries again.
+       */
+      code: "INVALID_INPUT" | "CONFLICT" | "UNAVAILABLE" | "LEGAL_VERSION_CHANGED" | "RATE_LIMIT";
       message: string;
       fieldErrors?: HospitalOnboardingFieldErrors;
     }
