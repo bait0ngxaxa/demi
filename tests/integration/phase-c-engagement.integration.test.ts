@@ -245,6 +245,36 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     expect(clock).toBeLessThan(15 * 60_000);
   }, 120_000);
 
+  it("releases a monthly-quota Push 429 without spending an attempt, stops the drain and later expires by lateness", async () => {
+    const first = await setupReminderSubject();
+    const second = await setupReminderSubject();
+    const medicationIdsUnderTest = [first.medicationId, second.medicationId];
+    const calls: PushCall[] = [];
+
+    const exhausted = await drainAt(reminderNow, calls, () => ({ kind: "QUOTA_EXHAUSTED" }));
+
+    expect(exhausted).toMatchObject({ materialized: 2, claimed: 1, quotaExhausted: 1, providerAccepted: 0, retryScheduled: 0, permanentFailure: 0, remainingDue: 2 });
+    expect(calls).toHaveLength(1);
+    const rows = await reminderRows(medicationIdsUnderTest);
+    const attempted = rows.find(({ retryKey }) => retryKey === calls[0]?.retryKey);
+    const untouched = rows.find(({ retryKey }) => retryKey !== calls[0]?.retryKey);
+    expect(attempted).toMatchObject({
+      state: "PENDING", attemptCount: 0, firstAttemptAt: null, lastAttemptAt: null, safeOutcome: null,
+      leaseToken: null, leaseExpiresAt: null, terminalAt: null, dueAt: bangkok("2026-10-14T07:00:00"),
+    });
+    // The drain stopped: the other due occurrence was never claimed.
+    expect(untouched).toMatchObject({ state: "PENDING", attemptCount: 0, updatedAt: reminderNow });
+
+    // Medication reminders keep their first-attempt lateness: still exhausted after 15 minutes, both expire unsent.
+    const late = await drainAt(bangkok("2026-10-14T07:15:00.001"), calls, () => ({ kind: "QUOTA_EXHAUSTED" }));
+    expect(late).toMatchObject({ claimed: 0, quotaExhausted: 0, deliveryWindowExpired: 2, remainingDue: 0 });
+    expect(calls).toHaveLength(1);
+    expect(await reminderRows(medicationIdsUnderTest)).toMatchObject([
+      { state: "SUPPRESSED", safeOutcome: "DELIVERY_WINDOW_EXPIRED", attemptCount: 0 },
+      { state: "SUPPRESSED", safeOutcome: "DELIVERY_WINDOW_EXPIRED", attemptCount: 0 },
+    ]);
+  });
+
   it.each([1, 2])("releases an undispatched medication claim when the budget expires at revalidation %i", async (at) => {
     const subject = await setupReminderSubject();
     let allow = true;

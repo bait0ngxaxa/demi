@@ -28,6 +28,7 @@ async function setLastTick(value: Date | null): Promise<void> {
   await database.notificationSchedulerState.update({ where: { id: 1 }, data: {
     lastTickCompletedAt: value,
     lastTickStatus: value ? NotificationSchedulerTickStatus.COMPLETED : null,
+    lineQuotaExhaustedAt: null,
   } });
 }
 
@@ -82,6 +83,7 @@ describe("notification scheduler tick on PostgreSQL", () => {
       id: 1,
       lastTickCompletedAt: completedAt,
       lastTickStatus: NotificationSchedulerTickStatus.COMPLETED,
+      lineQuotaExhaustedAt: null,
     });
 
     const early = stubSteps({ now: () => new Date(completedAt.getTime() + NOTIFICATION_SCHEDULER_MIN_INTERVAL_MS - 1) });
@@ -138,6 +140,39 @@ describe("notification scheduler tick on PostgreSQL", () => {
         lastTickStatus: NotificationSchedulerTickStatus.DEFERRED,
       });
     }
+  });
+
+  it("keeps the first LINE quota exhaustion across exhausted ticks and clears it after an accepted Push", async () => {
+    const firstExhaustedAt = new Date("2026-10-19T08:00:00.000Z");
+    const exhaustedTick = (at: Date): NotificationSchedulerTickDependencies => stubSteps({
+      now: () => at,
+      drainMedication: vi.fn(async () => ({ materialized: 0, ...counts, claimed: 1, quotaExhausted: 1, remainingDue: 3 })),
+    });
+    const marker = async (): Promise<Date | null> => (await database.notificationSchedulerState.findUniqueOrThrow({ where: { id: 1 } })).lineQuotaExhaustedAt;
+
+    const first = exhaustedTick(firstExhaustedAt);
+    await expect(runNotificationSchedulerTick(first)).resolves.toMatchObject({
+      status: "DEFERRED",
+      steps: { medicationDrain: { deferredReason: "LINE_QUOTA_EXHAUSTED" }, appointmentDrain: { status: "DEFERRED", deferredReason: "LINE_QUOTA_EXHAUSTED" } },
+    });
+    expect(first.drainAppointment).not.toHaveBeenCalled();
+    expect(await marker()).toEqual(firstExhaustedAt);
+    await expect(getNotificationSchedulerReadiness({ database, now: firstExhaustedAt })).resolves.toMatchObject({
+      healthy: false, lineQuota: { exhaustedSince: firstExhaustedAt.toISOString() },
+    });
+
+    // A deferred tick does not record completion, so the next minute's tick runs and keeps the first time.
+    await runNotificationSchedulerTick(exhaustedTick(new Date(firstExhaustedAt.getTime() + 60_000)));
+    expect(await marker()).toEqual(firstExhaustedAt);
+
+    await runNotificationSchedulerTick(stubSteps({ now: () => new Date(firstExhaustedAt.getTime() + 120_000) }));
+    expect(await marker()).toEqual(firstExhaustedAt);
+
+    await expect(runNotificationSchedulerTick(stubSteps({
+      now: () => new Date(firstExhaustedAt.getTime() + 180_000),
+      drainAppointment: vi.fn(async () => ({ ...counts, claimed: 1, providerAccepted: 1, remainingDue: 0 })),
+    }))).resolves.toMatchObject({ status: "COMPLETED" });
+    expect(await marker()).toBeNull();
   });
 
   it("reports the last completed tick and pending outbox depth without identifiers", async () => {

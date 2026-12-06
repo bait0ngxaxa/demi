@@ -362,17 +362,43 @@ describe("DEMI LINE Messaging API boundary", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("keeps the monthly-limit 429 retryable because its documented response can be temporary", async () => {
+  it.each([
+    ["You have reached your monthly limit.", "QUOTA_EXHAUSTED"],
+    ["YOU HAVE REACHED YOUR MONTHLY LIMIT.", "QUOTA_EXHAUSTED"],
+    ["The API rate limit has been exceeded. Try again later.", "RETRYABLE_HTTP_FAILURE"],
+  ] as const)("classifies a Push 429 with message %j as %s from the body alone", async (message, expected) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ message: "You have reached your monthly limit." }), {
+      new Response(JSON.stringify({ message, details: [{ message: "private provider detail" }] }), {
         status: 429,
         headers: { "content-type": "application/json" },
       }),
     );
     const client = new LineMessagingClient(fetcher);
 
-    await expect(client.pushText(`U${"c".repeat(32)}`, "approved generic copy", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"))
-      .resolves.toEqual({ kind: "RETRYABLE_HTTP_FAILURE" });
+    const result = await client.pushText(`U${"c".repeat(32)}`, "approved generic copy", "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    expect(result).toEqual({ kind: expected });
+    expect(JSON.stringify(result)).not.toContain("private provider detail");
+    expect(JSON.stringify(result)).not.toContain("limit");
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["invalid JSON", () => new Response("You have reached your monthly limit.", { status: 429 })],
+    ["a non-string message", () => new Response(JSON.stringify({ message: ["You have reached your monthly limit."] }), { status: 429 })],
+    ["a missing message", () => new Response(JSON.stringify({ details: [] }), { status: 429 })],
+    ["an empty body", () => new Response(null, { status: 429 })],
+    ["a body read that throws", () => {
+      const response = new Response(null, { status: 429 });
+      vi.spyOn(response, "json").mockRejectedValue(new Error("private body read failure"));
+      return response;
+    }],
+  ] as const)("keeps a Push 429 with %s retryable", async (_case, respond) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(respond());
+    const client = new LineMessagingClient(fetcher);
+
+    const result = await client.pushText(`U${"c".repeat(32)}`, "approved generic copy", "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    expect(result).toEqual({ kind: "RETRYABLE_HTTP_FAILURE" });
+    expect(JSON.stringify(result)).not.toContain("private");
     expect(fetcher).toHaveBeenCalledOnce();
   });
 

@@ -39,7 +39,7 @@ export type NotificationSchedulerStepName = "medicationDrain" | "appointmentDrai
 /** Aggregate counts only; never user, binding, appointment or medication identifiers. */
 export type NotificationSchedulerStepReport = {
   status: "COMPLETED" | "FAILED" | "DEFERRED" | "NOT_STARTED";
-  deferredReason?: "EXECUTION_BUDGET" | "BATCH_LIMIT";
+  deferredReason?: "EXECUTION_BUDGET" | "BATCH_LIMIT" | "LINE_QUOTA_EXHAUSTED";
   batches: number;
   counts: Record<string, number>;
 };
@@ -127,8 +127,12 @@ async function runSteps(
     },
   ];
   const active = new Set(drains);
-  for (let round = 0; round < NOTIFICATION_SCHEDULER_MAX_BATCHES_PER_QUEUE && active.size > 0; round += 1) {
+  // Both queues share one LINE channel quota: after a monthly-quota 429 no further batch is launched this
+  // tick, so an exhausted quota costs at most one probe Push per tick.
+  let lineQuotaExhausted = false;
+  for (let round = 0; round < NOTIFICATION_SCHEDULER_MAX_BATCHES_PER_QUEUE && active.size > 0 && !lineQuotaExhausted; round += 1) {
     for (const drain of active) {
+      if (lineQuotaExhausted) break;
       const report = steps[drain.name];
       if (!withinBudget()) {
         report.status = "DEFERRED";
@@ -140,6 +144,7 @@ async function runSteps(
         const counts = await drain.run(drain.batchSize);
         report.batches += 1;
         addCounts(report, counts);
+        if ((counts.quotaExhausted ?? 0) > 0) lineQuotaExhausted = true;
         // Real drains inspect eligible work; exactly filling a batch alone does not prove backlog.
         const remaining = counts.remainingDue ?? (counts.claimed >= drain.batchSize ? 1 : 0);
         if (remaining > 0) {
@@ -156,6 +161,15 @@ async function runSteps(
         delete report.deferredReason;
         active.delete(drain);
       }
+    }
+  }
+
+  if (lineQuotaExhausted) {
+    for (const drain of drains) {
+      const report = steps[drain.name];
+      if (report.status === "COMPLETED" || report.status === "FAILED") continue;
+      report.status = "DEFERRED";
+      report.deferredReason = "LINE_QUOTA_EXHAUSTED";
     }
   }
 
@@ -181,6 +195,18 @@ async function runSteps(
     }
   }
   return steps;
+}
+
+/**
+ * How this tick moves `lineQuotaExhaustedAt`: a monthly-quota 429 sets it (keeping the first time), otherwise an
+ * accepted Push clears it, otherwise it is unchanged. Only the tick maintains it: the signed internal drain
+ * routes call the drains directly and report `quotaExhausted` in their response without touching this marker.
+ */
+function lineQuotaMarker(steps: Record<NotificationSchedulerStepName, NotificationSchedulerStepReport>): "SET" | "CLEAR" | "KEEP" {
+  const drains = [steps.medicationDrain, steps.appointmentDrain];
+  if (drains.some(({ counts }) => (counts.quotaExhausted ?? 0) > 0)) return "SET";
+  if (drains.some(({ counts }) => (counts.providerAccepted ?? 0) > 0)) return "CLEAR";
+  return "KEEP";
 }
 
 function tickStatus(steps: Record<NotificationSchedulerStepName, NotificationSchedulerStepReport>): "COMPLETED" | "FAILED" | "DEFERRED" {
@@ -225,12 +251,18 @@ export async function runNotificationSchedulerTick(
 
       const steps = await runSteps(dependencies, database, () => monotonicNow() - startedAt < launchBudgetMs);
       const status = tickStatus(steps);
+      const quotaMarker = lineQuotaMarker(steps);
       await transaction.$executeRaw`
         UPDATE "NotificationSchedulerState"
         SET "lastTickStatus" = CAST(${status} AS "NotificationSchedulerTickStatus"),
             "lastTickCompletedAt" = CASE
               WHEN CAST(${status} AS "NotificationSchedulerTickStatus") = 'COMPLETED'::"NotificationSchedulerTickStatus" THEN ${now()}
               ELSE "lastTickCompletedAt"
+            END,
+            "lineQuotaExhaustedAt" = CASE CAST(${quotaMarker} AS TEXT)
+              WHEN 'SET' THEN COALESCE("lineQuotaExhaustedAt", CAST(${now()} AS TIMESTAMPTZ(3)))
+              WHEN 'CLEAR' THEN NULL
+              ELSE "lineQuotaExhaustedAt"
             END
         WHERE "id" = 1
       `;

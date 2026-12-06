@@ -37,6 +37,10 @@ export type NotificationSchedulerReadiness = {
     appointmentLineNotifications: NotificationOutboxReadiness;
     medicationLineReminders: NotificationOutboxReadiness;
   };
+  lineQuota: {
+    /** First tick that saw a LINE monthly-quota 429, until a later tick has an accepted Push; forces `healthy` false. */
+    exhaustedSince: string | null;
+  };
 };
 
 function outboxReadiness(
@@ -62,7 +66,7 @@ export async function getNotificationSchedulerReadiness(
   const since = new Date(now.getTime() - NOTIFICATION_SCHEDULER_HEALTHY_MAX_AGE_MS);
   const ineligibleSince = new Date(now.getTime() - NOTIFICATION_LINE_INELIGIBLE_WINDOW_MS);
   const [state, appointments, medications, expired, medicationFailures, appointmentFailures, appointmentIneligible, medicationIneligible] = await Promise.all([
-    database.notificationSchedulerState.findUnique({ where: { id: 1 }, select: { lastTickCompletedAt: true, lastTickStatus: true } }),
+    database.notificationSchedulerState.findUnique({ where: { id: 1 }, select: { lastTickCompletedAt: true, lastTickStatus: true, lineQuotaExhaustedAt: true } }),
     database.appointmentLineNotification.aggregate({
       where: { state: { in: [AppointmentLineNotificationState.PENDING, AppointmentLineNotificationState.RETRY_SCHEDULED, AppointmentLineNotificationState.CLAIMED] } },
       _count: { _all: true },
@@ -96,13 +100,15 @@ export async function getNotificationSchedulerReadiness(
   const lastTickAgeSeconds = lastTickAgeMs === null ? null : Math.max(0, Math.floor(lastTickAgeMs / 1000));
   const appointmentHealth = outboxReadiness(appointments, appointmentIneligible, now);
   const medicationHealth = outboxReadiness(medications, medicationIneligible, now);
+  const lineQuotaExhaustedSince = state.lineQuotaExhaustedAt?.toISOString() ?? null;
   // A short burst may defer. Staleness, overdue work, missed windows or terminal delivery
   // failures invalidate health even if a tick recently completed. No new persistence is needed.
   const acceptableStatus = lastTickStatus === NotificationSchedulerTickStatus.COMPLETED || lastTickStatus === NotificationSchedulerTickStatus.DEFERRED;
   return {
     healthy: acceptableStatus && lastTickAgeMs !== null && lastTickAgeMs >= 0 && lastTickAgeMs <= NOTIFICATION_SCHEDULER_HEALTHY_MAX_AGE_MS
       && (medicationHealth.oldestDueAgeSeconds ?? 0) < 300 && (appointmentHealth.oldestDueAgeSeconds ?? 0) < 600
-      && expired === 0 && medicationFailures + appointmentFailures === 0,
+      && expired === 0 && medicationFailures + appointmentFailures === 0
+      && lineQuotaExhaustedSince === null,
     deliveryWindowExpiredLast10Minutes: expired,
     terminalDeliveryFailuresLast10Minutes: medicationFailures + appointmentFailures,
     lastTickAgeSeconds,
@@ -112,5 +118,6 @@ export async function getNotificationSchedulerReadiness(
       appointmentLineNotifications: appointmentHealth,
       medicationLineReminders: medicationHealth,
     },
+    lineQuota: { exhaustedSince: lineQuotaExhaustedSince },
   };
 }

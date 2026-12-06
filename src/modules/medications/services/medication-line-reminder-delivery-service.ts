@@ -18,7 +18,8 @@ type Claim = MedicationLineReminderNotification;
 type SafeSuppression = "STALE_SOURCE" | "AUTHORITY_CHANGED" | "OPT_IN_REVOKED" | "LINE_INELIGIBLE";
 type Eligibility = { eligible: true; lineUserId: string; localTime: string; medicationName: string } | { eligible: false; outcome: SafeSuppression };
 
-export type MedicationLineReminderDrainResult = { materialized: number; claimed: number; providerAccepted: number; retryScheduled: number; suppressed: number; permanentFailure: number; unknownOutcome: number; remainingDue: number; deliveryWindowExpired: number };
+/** `quotaExhausted`: claims released because LINE rejected the Push for the monthly quota; the drain stops at the first. */
+export type MedicationLineReminderDrainResult = { materialized: number; claimed: number; providerAccepted: number; retryScheduled: number; suppressed: number; permanentFailure: number; unknownOutcome: number; quotaExhausted: number; remainingDue: number; deliveryWindowExpired: number };
 export type MedicationLineReminderDependencies = { database?: Database; now?: () => Date; push?: (lineUserId: string, text: string, retryKey: string) => Promise<LinePushResult>; /** ADR-0033: Flex Push while Flex cards are enabled. */ pushFlex?: (lineUserId: string, message: LineFlexMessage, retryKey: string) => Promise<LinePushResult>; /** Overrides DEMI_LINE_FLEX_MESSAGES_ENABLED for one drain (tests). */ flexMessages?: boolean; random?: () => number; batchSize?: number; prepare?: boolean; materialize?: boolean; shouldContinue?: () => boolean; logSummary?: (result: MedicationLineReminderDrainResult) => void };
 
 function nowOf(input: MedicationLineReminderDependencies): Date {
@@ -209,7 +210,7 @@ function countOutcome(result: MedicationLineReminderDrainResult, state: Medicati
   else if (state === MedicationLineReminderState.OUTCOME_UNKNOWN) result.unknownOutcome += 1;
 }
 
-async function finish(database: Database, notification: Claim, attempt: { attemptCount: number; firstAttemptAt: Date }, outcome: LinePushResult, dependencies: MedicationLineReminderDependencies): Promise<MedicationLineReminderState | null> {
+async function finish(database: Database, notification: Claim, attempt: { attemptCount: number; firstAttemptAt: Date }, outcome: Exclude<LinePushResult, { kind: "QUOTA_EXHAUSTED" }>, dependencies: MedicationLineReminderDependencies): Promise<MedicationLineReminderState | null> {
   const now = nowOf(dependencies);
   if (outcome.kind === "ACCEPTED" || outcome.kind === "DUPLICATE_ACCEPTED") {
     const state = await settle(database, notification, { state: MedicationLineReminderState.PROVIDER_ACCEPTED, outcome: null, now, terminal: true });
@@ -235,7 +236,9 @@ async function finish(database: Database, notification: Claim, attempt: { attemp
   return saved ? state : null;
 }
 
-// A budget stop before dispatch must release only this worker's lease and undo an unused reservation.
+// A budget stop before dispatch, or a monthly-quota 429 that LINE did not accept, must release only this
+// worker's lease and undo the reservation, so no attempt is consumed and dueAt is unchanged. A released
+// never-attempted row still expires through the first-attempt lateness (DELIVERY_WINDOW_EXPIRED).
 async function releaseUndispatchedClaim(database: Database, notification: Claim, reserved: boolean, now: Date): Promise<void> {
   await database.medicationLineReminderNotification.updateMany({
     where: { id: notification.id, state: MedicationLineReminderState.CLAIMED, leaseToken: notification.leaseToken, attemptCount: notification.attemptCount + (reserved ? 1 : 0) },
@@ -251,7 +254,7 @@ export async function drainMedicationLineReminderOutbox(dependencies: Medication
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > MEDICATION_LINE_REMINDER_BATCH_SIZE) throw new RangeError("Medication reminder batch exceeds its bound");
   const materialized = dependencies.materialize === false ? 0 : await materializeDueOccurrences(database, nowOf(dependencies));
   const expired = dependencies.prepare === false ? 0 : await expireLateFirstAttempts(database, nowOf(dependencies));
-  const result: MedicationLineReminderDrainResult = { materialized, claimed: 0, providerAccepted: 0, retryScheduled: 0, suppressed: expired, deliveryWindowExpired: expired, remainingDue: 0, permanentFailure: 0, unknownOutcome: dependencies.prepare === false ? 0 : await closeExhausted(database, nowOf(dependencies)) };
+  const result: MedicationLineReminderDrainResult = { materialized, claimed: 0, providerAccepted: 0, retryScheduled: 0, suppressed: expired, deliveryWindowExpired: expired, remainingDue: 0, permanentFailure: 0, quotaExhausted: 0, unknownOutcome: dependencies.prepare === false ? 0 : await closeExhausted(database, nowOf(dependencies)) };
   const flexMessages = dependencies.flexMessages ?? isLineFlexMessagesEnabled();
   for (let index = 0; index < batchSize; index += 1) {
     if (dependencies.shouldContinue && !dependencies.shouldContinue()) break;
@@ -312,6 +315,12 @@ export async function drainMedicationLineReminderOutbox(dependencies: Medication
     let provider: LinePushResult;
     try { provider = await dispatchReminder(final, notification.retryKey, flexMessages, dependencies); }
     catch { provider = { kind: "AMBIGUOUS_TRANSPORT_FAILURE" }; }
+    if (provider.kind === "QUOTA_EXHAUSTED") {
+      // The channel's monthly quota is shared by every recipient: wait for quota instead of spending attempts.
+      await releaseUndispatchedClaim(database, notification, true, nowOf(dependencies));
+      result.quotaExhausted += 1;
+      break;
+    }
     countOutcome(result, await finish(database, notification, attempt, provider, dependencies));
   }
   const checkedAt = nowOf(dependencies);

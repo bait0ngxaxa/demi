@@ -147,6 +147,83 @@ describe("notification scheduler tick", () => {
     expect(harness.executeRaw.mock.calls[0]?.[1]).toBe("FAILED");
   });
 
+  it("stops both queues after one monthly-quota 429, still purges and records the exhaustion", async () => {
+    const harness = fakeDatabase();
+    const drainMedication = vi.fn(async () => ({ materialized: 0, ...drainCounts(1), providerAccepted: 0, quotaExhausted: 1, remainingDue: 7 }));
+    const drainAppointment = vi.fn(async () => ({ ...drainCounts(5), remainingDue: 9 }));
+    const dependencies = steps({ drainMedication, drainAppointment });
+
+    const result = await runNotificationSchedulerTick({ ...dependencies, database: harness.database });
+
+    expect(drainMedication).toHaveBeenCalledOnce();
+    expect(drainAppointment).not.toHaveBeenCalled();
+    expect(dependencies.purgeAppointment).toHaveBeenCalledOnce();
+    expect(dependencies.purgeMedication).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      status: "DEFERRED",
+      steps: {
+        medicationDrain: { status: "DEFERRED", deferredReason: "LINE_QUOTA_EXHAUSTED", batches: 1, counts: { quotaExhausted: 1, remainingDue: 7 } },
+        appointmentDrain: { status: "DEFERRED", deferredReason: "LINE_QUOTA_EXHAUSTED", batches: 0 },
+        appointmentPurge: { status: "COMPLETED" },
+        medicationPurge: { status: "COMPLETED" },
+      },
+    });
+    expect(harness.executeRaw).toHaveBeenCalledOnce();
+    const [strings, status, , , marker, exhaustedAt] = harness.executeRaw.mock.calls[0] as [TemplateStringsArray, string, string, Date, string, Date];
+    expect(status).toBe("DEFERRED");
+    expect(marker).toBe("SET");
+    expect(exhaustedAt).toEqual(now);
+    // The first exhaustion time is kept across later exhausted ticks.
+    expect(strings.join("?")).toContain(`COALESCE("lineQuotaExhaustedAt", CAST(? AS TIMESTAMPTZ(3)))`);
+  });
+
+  it("stops the medication queue when the appointment queue meets the quota in a later round", async () => {
+    const drainMedication = vi.fn(async () => ({ materialized: 0, ...drainCounts(5), remainingDue: 20 }));
+    const drainAppointment = vi.fn()
+      .mockResolvedValueOnce({ ...drainCounts(5), remainingDue: 20 })
+      .mockResolvedValueOnce({ ...drainCounts(2), quotaExhausted: 1, remainingDue: 14 });
+    const result = await runNotificationSchedulerTick({ ...steps({ drainMedication, drainAppointment }), database: fakeDatabase().database });
+
+    expect(drainMedication).toHaveBeenCalledTimes(2);
+    expect(drainAppointment).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({
+      status: "DEFERRED",
+      steps: {
+        medicationDrain: { status: "DEFERRED", deferredReason: "LINE_QUOTA_EXHAUSTED", batches: 2 },
+        appointmentDrain: { status: "DEFERRED", deferredReason: "LINE_QUOTA_EXHAUSTED", batches: 2, counts: { quotaExhausted: 1 } },
+      },
+    });
+  });
+
+  it("keeps a queue that already completed when the other queue meets the quota", async () => {
+    const drainMedication = vi.fn(async () => ({ materialized: 0, ...drainCounts(1), remainingDue: 0 }));
+    const drainAppointment = vi.fn(async () => ({ ...drainCounts(1), providerAccepted: 0, quotaExhausted: 1, remainingDue: 3 }));
+    const harness = fakeDatabase();
+    const result = await runNotificationSchedulerTick({ ...steps({ drainMedication, drainAppointment }), database: harness.database });
+
+    expect(result).toMatchObject({
+      status: "DEFERRED",
+      steps: { medicationDrain: { status: "COMPLETED" }, appointmentDrain: { status: "DEFERRED", deferredReason: "LINE_QUOTA_EXHAUSTED" } },
+    });
+    // A quota 429 in the tick wins over an accepted Push in the same tick.
+    expect(harness.executeRaw.mock.calls[0]?.[4]).toBe("SET");
+  });
+
+  it.each([
+    ["clears the exhaustion after an accepted Push", 1, "CLEAR"],
+    ["leaves the exhaustion unchanged when nothing was accepted", 0, "KEEP"],
+  ] as const)("%s", async (_case, accepted, expected) => {
+    const harness = fakeDatabase();
+    await runNotificationSchedulerTick({ ...steps({
+      drainMedication: vi.fn(async () => ({ materialized: 0, ...drainCounts(accepted) })),
+      drainAppointment: vi.fn(async () => drainCounts(0)),
+    }), database: harness.database });
+    const [strings, , , , marker] = harness.executeRaw.mock.calls[0] as [TemplateStringsArray, string, string, Date, string];
+    expect(marker).toBe(expected);
+    expect(strings.join("?")).toContain(`WHEN 'CLEAR' THEN NULL`);
+    expect(strings.join("?")).toContain(`ELSE "lineQuotaExhaustedAt"`);
+  });
+
   it.each(["medication", "appointment"] as const)("bounds a continuously populated %s-only backlog", async (backlogged) => {
     const drainMedication = vi.fn(async () => ({ ...drainCounts(backlogged === "medication" ? 5 : 0), remainingDue: backlogged === "medication" ? 100 : 0 }));
     const drainAppointment = vi.fn(async () => ({ ...drainCounts(backlogged === "appointment" ? 5 : 0), remainingDue: backlogged === "appointment" ? 100 : 0 }));

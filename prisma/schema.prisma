@@ -2515,9 +2515,11 @@ model AppointmentLineNotificationWorkerState {
 }
 
 model NotificationSchedulerState {
-  id                  Int       @id @default(1)
-  lastTickCompletedAt DateTime? @db.Timestamptz(3)
-  lastTickStatus      NotificationSchedulerTickStatus?
+  id                   Int       @id @default(1)
+  lastTickCompletedAt  DateTime? @db.Timestamptz(3)
+  lastTickStatus       NotificationSchedulerTickStatus?
+  /// First scheduler tick that saw a LINE monthly-quota 429; cleared by a later tick with an accepted Push.
+  lineQuotaExhaustedAt DateTime? @db.Timestamptz(3)
 }
 
 model LineAccountBinding {

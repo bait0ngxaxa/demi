@@ -1776,6 +1776,87 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
     expect(calls[0]?.text).toBe("มีนัดหมายประเภท ให้ความรู้ อัปเดตแล้ว กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ");
   });
 
+  it("releases a monthly-quota Push 429 without spending an attempt and stops the drain", async () => {
+    const first = await createAppointmentNotificationSubject("QUOTA-FIRST");
+    const second = await createAppointmentNotificationSubject("QUOTA-SECOND");
+    const now = new Date();
+    const firstCreated = await createAppointment(first.owner, appointmentInput(first.patient.relationshipId), { database: prisma, now: () => now });
+    const secondCreated = await createAppointment(second.owner, appointmentInput(second.patient.relationshipId), {
+      database: prisma, now: () => new Date(now.getTime() + 1),
+    });
+    let quotaExhausted = true;
+    const calls: string[] = [];
+    const dependencies = {
+      database: prisma,
+      now: () => new Date(now.getTime() + 1_000),
+      push: async (lineUserId: string, _text: string, retryKey: string) => {
+        calls.push(`${lineUserId}:${retryKey}`);
+        return quotaExhausted ? { kind: "QUOTA_EXHAUSTED" as const } : { kind: "ACCEPTED" as const };
+      },
+      logSummary: () => undefined,
+    };
+    const rows = async () => prisma.appointmentLineNotification.findMany({
+      where: { appointmentId: { in: [firstCreated.appointmentId, secondCreated.appointmentId] } },
+      orderBy: { dueAt: "asc" },
+    });
+    const [firstBefore, secondBefore] = await rows();
+
+    const exhausted = await drainAppointmentLineNotificationOutbox(dependencies);
+
+    expect(exhausted).toMatchObject({ claimed: 1, quotaExhausted: 1, providerAccepted: 0, retryScheduled: 0, permanentFailure: 0, remainingDue: 2 });
+    expect(calls).toEqual([`${first.lineUserId}:${firstBefore?.retryKey}`]);
+    const [firstAfter, secondAfter] = await rows();
+    expect(firstAfter).toMatchObject({
+      state: AppointmentLineNotificationState.PENDING,
+      attemptCount: 0,
+      firstAttemptAt: null,
+      lastAttemptAt: null,
+      safeOutcome: firstBefore?.safeOutcome ?? null,
+      leaseToken: null,
+      leaseExpiresAt: null,
+      terminalAt: null,
+      dueAt: firstBefore?.dueAt,
+    });
+    // The drain stopped: the second due row was never claimed.
+    expect(secondAfter).toMatchObject({ state: AppointmentLineNotificationState.PENDING, attemptCount: 0, updatedAt: secondBefore?.updatedAt });
+
+    quotaExhausted = false;
+    expect(await drainAppointmentLineNotificationOutbox(dependencies)).toMatchObject({ providerAccepted: 2, quotaExhausted: 0, remainingDue: 0 });
+    expect(calls[1]).toBe(calls[0]);
+    expect(await rows()).toMatchObject([
+      { state: AppointmentLineNotificationState.PROVIDER_ACCEPTED, attemptCount: 1 },
+      { state: AppointmentLineNotificationState.PROVIDER_ACCEPTED, attemptCount: 1 },
+    ]);
+  });
+
+  it("restores a prior retry's attempt fields when a later Push meets the monthly quota", async () => {
+    const subject = await createAppointmentNotificationSubject("QUOTA-RETRY");
+    let now = new Date();
+    const created = await createAppointment(subject.owner, appointmentInput(subject.patient.relationshipId), { database: prisma, now: () => now });
+    let response: "RETRYABLE_HTTP_FAILURE" | "QUOTA_EXHAUSTED" = "RETRYABLE_HTTP_FAILURE";
+    const dependencies = {
+      database: prisma, now: () => now, random: () => 0.5, batchSize: 1, logSummary: () => undefined,
+      push: async () => ({ kind: response }),
+    };
+    expect((await drainAppointmentLineNotificationOutbox(dependencies)).retryScheduled).toBe(1);
+    const retrying = await prisma.appointmentLineNotification.findFirstOrThrow({ where: { appointmentId: created.appointmentId } });
+    expect(retrying).toMatchObject({ state: AppointmentLineNotificationState.RETRY_SCHEDULED, attemptCount: 1, safeOutcome: "TRANSIENT_HTTP_FAILURE" });
+
+    now = retrying.dueAt;
+    response = "QUOTA_EXHAUSTED";
+    expect(await drainAppointmentLineNotificationOutbox(dependencies)).toMatchObject({ claimed: 1, quotaExhausted: 1, retryScheduled: 0 });
+    expect(await prisma.appointmentLineNotification.findUniqueOrThrow({ where: { id: retrying.id } })).toMatchObject({
+      state: AppointmentLineNotificationState.RETRY_SCHEDULED,
+      attemptCount: 1,
+      firstAttemptAt: retrying.firstAttemptAt,
+      lastAttemptAt: retrying.lastAttemptAt,
+      safeOutcome: "TRANSIENT_HTTP_FAILURE",
+      dueAt: retrying.dueAt,
+      leaseToken: null,
+      terminalAt: null,
+    });
+  });
+
   it("records a permanent provider rejection separately from exhausted transient retries", async () => {
     const subject = await createAppointmentNotificationSubject("PERMANENT-REJECTION");
     const created = await createAppointment(subject.owner, appointmentInput(subject.patient.relationshipId), {

@@ -16,6 +16,8 @@ const aliasListSchema = z.object({ aliases: z.array(z.object({ richMenuAliasId: 
 const aliasSchema = z.object({ richMenuAliasId: z.string(), richMenuId: z.string() }).passthrough();
 const currentMenuSchema = z.object({ richMenuId: z.string() }).passthrough();
 const richMenuInfoSchema = z.object({ richMenuId: z.string(), name: z.string(), size: z.object({ width: z.number(), height: z.number() }), areas: z.array(z.unknown()) }).passthrough();
+// LINE distinguishes the causes of a Push 429 only by the error body's `message`.
+const pushErrorBodySchema = z.object({ message: z.string() }).passthrough();
 
 export type LineRichMenuAction =
   | { type: "uri"; label: string; uri: string }
@@ -100,6 +102,8 @@ export type LinePushResult =
   | { kind: "ACCEPTED" }
   | { kind: "DUPLICATE_ACCEPTED" }
   | { kind: "RETRYABLE_HTTP_FAILURE" }
+  /** 429 for the channel's monthly message quota: LINE did not accept the message. */
+  | { kind: "QUOTA_EXHAUSTED" }
   | { kind: "AMBIGUOUS_TRANSPORT_FAILURE" }
   | { kind: "PERMANENT_FAILURE" };
 
@@ -138,6 +142,22 @@ export function createLineRichMenuPayload(
     return { bounds, action: providerAction };
   });
   return { size: { width: 2500, height: 1686 }, selected: true, name: menuName, chatBarText: "เมนู DEMI", areas };
+}
+
+/**
+ * A Push 429 is a monthly-quota rejection only when its body says so; a rate
+ * limit, an unreadable body or any other message stays retryable. The body is
+ * never returned, logged or persisted.
+ */
+async function classifyPushTooManyRequests(response: Response): Promise<LinePushResult> {
+  try {
+    const parsed = pushErrorBodySchema.safeParse(await response.json());
+    return parsed.success && /monthly limit/iu.test(parsed.data.message)
+      ? { kind: "QUOTA_EXHAUSTED" }
+      : { kind: "RETRYABLE_HTTP_FAILURE" };
+  } catch {
+    return { kind: "RETRYABLE_HTTP_FAILURE" };
+  }
 }
 
 export class LineMessagingClient {
@@ -223,7 +243,8 @@ export class LineMessagingClient {
 
       if (response.status === 409) return { kind: "DUPLICATE_ACCEPTED" };
       if (response.ok) return { kind: "ACCEPTED" };
-      if (response.status === 429 || response.status >= 500) return { kind: "RETRYABLE_HTTP_FAILURE" };
+      if (response.status === 429) return classifyPushTooManyRequests(response);
+      if (response.status >= 500) return { kind: "RETRYABLE_HTTP_FAILURE" };
       return { kind: "PERMANENT_FAILURE" };
     } catch {
       return { kind: "AMBIGUOUS_TRANSPORT_FAILURE" };

@@ -10,9 +10,10 @@ const emptyAggregate = { _count: { _all: 0 }, _min: { createdAt: null } };
 function readinessDatabase(
   lastTickCompletedAt: Date | null,
   lastTickStatus: NotificationSchedulerTickStatus | null = lastTickCompletedAt ? NotificationSchedulerTickStatus.COMPLETED : null,
+  lineQuotaExhaustedAt: Date | null = null,
 ): PrismaClient {
   return {
-    notificationSchedulerState: { findUnique: vi.fn(async () => ({ lastTickCompletedAt, lastTickStatus })) },
+    notificationSchedulerState: { findUnique: vi.fn(async () => ({ lastTickCompletedAt, lastTickStatus, lineQuotaExhaustedAt })) },
     appointmentLineNotification: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
     medicationLineReminderNotification: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
   } as unknown as PrismaClient;
@@ -73,10 +74,22 @@ describe("notification scheduler readiness", () => {
     }
   });
 
+  it("reports a LINE monthly-quota exhaustion and is unhealthy while it lasts", async () => {
+    const now = new Date(lastSuccess.getTime() + 60_000);
+    const exhaustedAt = new Date(lastSuccess.getTime() - 3_600_000);
+    const healthy = await getNotificationSchedulerReadiness({ database: readinessDatabase(lastSuccess), now });
+    const exhausted = await getNotificationSchedulerReadiness({
+      database: readinessDatabase(lastSuccess, NotificationSchedulerTickStatus.DEFERRED, exhaustedAt), now,
+    });
+    expect(healthy).toMatchObject({ healthy: true, lineQuota: { exhaustedSince: null } });
+    expect(exhausted).toMatchObject({ healthy: false, lastTickStatus: "DEFERRED", lineQuota: { exhaustedSince: exhaustedAt.toISOString() } });
+  });
+
   it("repeated failed ticks cannot advance readiness success time", async () => {
-    const state: { lastTickCompletedAt: Date | null; lastTickStatus: NotificationSchedulerTickStatus | null } = {
+    const state: { lastTickCompletedAt: Date | null; lastTickStatus: NotificationSchedulerTickStatus | null; lineQuotaExhaustedAt: Date | null } = {
       lastTickCompletedAt: new Date(lastSuccess.getTime() - 120_000),
       lastTickStatus: NotificationSchedulerTickStatus.COMPLETED,
+      lineQuotaExhaustedAt: null,
     };
     const queryRaw = vi.fn(async (query: TemplateStringsArray) => query.join("").includes("pg_try_advisory_xact_lock")
       ? [{ acquired: true }]
