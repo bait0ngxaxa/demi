@@ -13,6 +13,7 @@ import {
 } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { approveHospitalOnboarding, submitHospitalOnboarding } from "@/modules/hospital-onboarding/services/hospital-onboarding-service";
 import { publiclyFoundHospitalIds } from "../support/onboarding-search";
+import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
 import {
   clearHospitalNetworkRole, setHospitalNetworkRole, transferHospitalServiceArea,
 } from "@/modules/hospital-service-areas/services/hospital-network-governance-service";
@@ -246,7 +247,7 @@ describe("A RETIRED Hospital is withdrawn everywhere (N1-D3)", () => {
     await expect(submitHospitalOnboarding({ ...LEGAL,
       hospitalCode: retiredChild.hospitalCode, nationalId: "1000000000009", givenName: "สมชาย", familyName: "ใจดี",
       password: "correct-horse-battery-staple", passwordConfirmation: "correct-horse-battery-staple",
-    })).rejects.toMatchObject({ code: "CONFLICT" });
+    }, ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission })).rejects.toMatchObject({ code: "CONFLICT" });
     // A leftover application (e.g. from before retirement) still cannot activate the Hospital.
     const applicationId = await pendingApplication(retiredChild.id);
     await expect(approveHospitalOnboarding({ applicationId, reviewerUserId: admin.userId })).rejects.toMatchObject({ code: "CONFLICT" });

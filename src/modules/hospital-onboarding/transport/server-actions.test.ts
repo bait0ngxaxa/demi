@@ -16,6 +16,7 @@ import {
   initialHospitalOnboardingSubmitActionState,
 } from "./action-state";
 import { OnboardingHospitalSearchRateLimitedError } from "../services/onboarding-hospital-service";
+import { HospitalOnboardingSubmissionRateLimitedError } from "../services/hospital-onboarding-service";
 import {
   approveHospitalOnboardingAction,
   rejectHospitalOnboardingAction,
@@ -58,7 +59,9 @@ vi.mock("../services/onboarding-hospital-service", async (importOriginal) => ({
   searchOnboardingHospitals: mocks.searchHospitals,
 }));
 
-vi.mock("../services/hospital-onboarding-service", () => ({
+vi.mock("../services/hospital-onboarding-service", async (importOriginal) => ({
+  HospitalOnboardingSubmissionRateLimitedError:
+    (await importOriginal<typeof import("../services/hospital-onboarding-service")>()).HospitalOnboardingSubmissionRateLimitedError,
   approveHospitalOnboarding: mocks.approve,
   rejectHospitalOnboarding: mocks.reject,
   submitHospitalOnboarding: mocks.submit,
@@ -144,6 +147,7 @@ describe("public onboarding Hospital search Server Action", () => {
 describe("hospital onboarding Server Action", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.requestHeaders = new Headers({ "user-agent": "Mozilla/5.0", "x-real-ip": "203.0.113.7" });
     mocks.actor.mockResolvedValue(ADMIN_ACTOR);
     mocks.redirect.mockImplementation((path: string) => {
       throw new Error("redirect:" + path);
@@ -162,7 +166,38 @@ describe("hospital onboarding Server Action", () => {
     );
 
     expect(result).toEqual({ status: "SUCCESS" });
-    expect(mocks.submit).toHaveBeenCalledWith({ ...validSubmission, acceptLegal: legalAcceptanceFixture, channel: "WEB" });
+    expect(mocks.submit).toHaveBeenCalledWith(
+      { ...validSubmission, acceptLegal: legalAcceptanceFixture, channel: "WEB" },
+      { ipAddress: "203.0.113.7" },
+    );
+  });
+
+  it("fails closed with an unavailable message and a server warning when there is no trusted client IP", async () => {
+    mocks.requestHeaders = new Headers({ "user-agent": "Mozilla/5.0", "x-forwarded-for": "203.0.113.9" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await expect(submitHospitalOnboardingAction(initialHospitalOnboardingSubmitActionState, createSubmissionFormData()))
+        .resolves.toEqual({
+          status: "ERROR",
+          code: "UNAVAILABLE",
+          message: "ระบบรับคำขอไม่พร้อมใช้งานในขณะนี้ กรุณาลองใหม่อีกครั้ง",
+        });
+      expect(warn).toHaveBeenCalledWith("onboarding submission without trusted client IP");
+      expect(mocks.submit).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("tells a rate-limited applicant to wait and try again", async () => {
+    mocks.submit.mockRejectedValue(new HospitalOnboardingSubmissionRateLimitedError());
+
+    await expect(submitHospitalOnboardingAction(initialHospitalOnboardingSubmitActionState, createSubmissionFormData()))
+      .resolves.toEqual({
+        status: "ERROR",
+        code: "RATE_LIMIT",
+        message: "ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง",
+      });
   });
 
   it("identifies invalid fields without calling the application service", async () => {

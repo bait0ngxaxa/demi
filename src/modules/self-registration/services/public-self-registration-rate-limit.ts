@@ -25,6 +25,10 @@ export const PUBLIC_SELF_REGISTRATION_RATE_LIMITS = {
   CG_CLAIM_IP: { limit: 60, windowMs: 15 * 60 * 1000 },
   /** Public Hospital onboarding search, per client IP: typing a name sends a few debounced requests. */
   HOSPITAL_SEARCH: { limit: 60, windowMs: 5 * 60 * 1000 },
+  /** Public Hospital onboarding submission, per client IP; every attempt counts, including invalid input. */
+  ONBOARD_IP: { limit: 10, windowMs: 60 * 60 * 1000 },
+  /** Public Hospital onboarding submissions overall: each valid one provisions an auth identity. */
+  ONBOARD_GLOBAL: { limit: 200, windowMs: 24 * 60 * 60 * 1000 },
 } as const;
 
 export type PublicSelfRegistrationRateLimitCategory = keyof typeof PUBLIC_SELF_REGISTRATION_RATE_LIMITS;

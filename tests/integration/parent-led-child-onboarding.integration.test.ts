@@ -22,6 +22,7 @@ import { hashIdentityReference } from "@/modules/identity/services/identity-serv
 import { approveHospitalOnboarding, submitHospitalOnboarding } from "@/modules/hospital-onboarding/services/hospital-onboarding-service";
 import { findOnboardingHospitalByCode } from "@/modules/hospital-onboarding/services/onboarding-hospital-service";
 import { publiclyFoundHospitalIds } from "../support/onboarding-search";
+import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
 import {
   acceptChildOwnerInvitation,
   cancelPendingChildFacility,
@@ -325,7 +326,7 @@ describe("O1-B: public onboarding is for Parents only", () => {
       await expect(submitHospitalOnboarding({ ...LEGAL,
         hospitalCode: target.hospitalCode, nationalId: nationalId(), givenName: "สมชาย", familyName: "ใจดี",
         password: "correct-horse-battery-staple", passwordConfirmation: "correct-horse-battery-staple",
-      })).rejects.toMatchObject({ code: "CONFLICT" });
+      }, ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission })).rejects.toMatchObject({ code: "CONFLICT" });
       // Even a leftover application cannot activate it.
       const applicant = await user([], { status: UserStatus.PROVISIONED });
       await db.user.update({ where: { id: applicant.userId }, data: { authSubject: randomUUID() } });

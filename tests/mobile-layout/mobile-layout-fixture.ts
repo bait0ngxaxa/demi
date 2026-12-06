@@ -36,6 +36,7 @@ import { completeWorkforceActivation } from "@/modules/workforce/services/workfo
 import { BOOKLET_GOAL_ITEMS, bookletGoalPayload } from "../integration/support/booklet-forms";
 import { accountCreationLegalFields, currentLegalAcceptance } from "../integration/support/legal";
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
+import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
 
 export type MobileLayoutRole = "PATIENT" | "OSM" | "OWNER" | "ADMIN" | "MEMBER" | "CAREGIVER" | "NETWORK_OWNER"
   | "PATIENT_ADMIN" | "PATIENT_MEMBER" | "PATIENT_OSM" | "RESTRICTED_MEMBER" | "PATIENT_LONG_NAME";
@@ -444,7 +445,11 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     familyName: "โรงพยาบาล",
     password: applicantPassword,
     passwordConfirmation: applicantPassword,
-  }, { provisionIdentity: provisionInto(syntheticAccount("OWNER", applicantIdentity)), deleteProviderIdentity: async () => undefined });
+  }, ONBOARDING_TEST_CLIENT, {
+    rateLimiter: allowEveryOnboardingSubmission,
+    provisionIdentity: provisionInto(syntheticAccount("OWNER", applicantIdentity)),
+    deleteProviderIdentity: async () => undefined,
+  });
 
   const network = await seedNetwork(seed, extraIdentity);
   const [networkMembership] = network.owner.actor.hospitalMemberships;

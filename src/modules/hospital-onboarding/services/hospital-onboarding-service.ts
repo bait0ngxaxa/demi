@@ -47,6 +47,11 @@ import {
   type HospitalOnboardingSubmissionInput,
 } from "../schemas/hospital-onboarding-schemas";
 
+import {
+  createPublicSelfRegistrationRateLimiter,
+  type PublicSelfRegistrationRateLimiter,
+} from "@/modules/self-registration/services/public-self-registration-rate-limit";
+
 import { publicOnboardableHospitalWhere } from "./onboarding-hospital-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
@@ -58,8 +63,17 @@ export type HospitalOnboardingDependencies = {
     input: Pick<HospitalOnboardingSubmissionInput, "password"> & { userId: string },
   ) => Promise<ProvisionPasswordAuthIdentityResult>;
   deleteProviderIdentity?: (authSubject: string) => Promise<void>;
+  rateLimiter?: PublicSelfRegistrationRateLimiter;
   now?: () => Date;
 };
+
+/** The public submission refused the client for now; the applicant waits and tries again. */
+export class HospitalOnboardingSubmissionRateLimitedError extends Error {
+  constructor() {
+    super("Hospital onboarding submission is rate limited");
+    this.name = "HospitalOnboardingSubmissionRateLimitedError";
+  }
+}
 
 export type HospitalOnboardingSubmissionResult = {
   applicationId: string;
@@ -259,10 +273,34 @@ async function throwDecisionConflict(
   throw new ConflictError("Hospital onboarding application has already been decided");
 }
 
+/**
+ * Public and unauthenticated, and each valid submission provisions an auth identity, so every attempt (invalid input
+ * included) counts per client IP and overall before parsing or any read; an unknown IP fails closed.
+ */
+async function consumeSubmissionLimits(
+  client: { ipAddress: string },
+  dependencies: HospitalOnboardingDependencies,
+): Promise<void> {
+  if (!client.ipAddress || client.ipAddress.length > 64) {
+    throw new InfrastructureError("Hospital onboarding client address is unavailable");
+  }
+  const limiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
+  const now = dependencies.now?.() ?? new Date();
+  if (!await limiter.consume("ONBOARD_IP", client.ipAddress, now)) {
+    throw new HospitalOnboardingSubmissionRateLimitedError();
+  }
+  if (!await limiter.consume("ONBOARD_GLOBAL", "GLOBAL", now)) {
+    throw new HospitalOnboardingSubmissionRateLimitedError();
+  }
+}
+
 export async function submitHospitalOnboarding(
   input: HospitalOnboardingSubmissionInput,
+  client: { ipAddress: string },
   dependencies: HospitalOnboardingDependencies = {},
 ): Promise<HospitalOnboardingSubmissionResult> {
+  await consumeSubmissionLimits(client, dependencies);
+
   const parsed = hospitalOnboardingSubmissionSchema.safeParse(input);
 
   if (!parsed.success) {

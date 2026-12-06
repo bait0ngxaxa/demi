@@ -302,4 +302,19 @@ describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
     expect(container.querySelector("form")).not.toBeNull();
     expect(container.textContent).not.toContain("raw internal detail");
   });
+
+  it.each([
+    ["RATE_LIMIT", "ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง"],
+    ["UNAVAILABLE", "ระบบรับคำขอไม่พร้อมใช้งานในขณะนี้ กรุณาลองใหม่อีกครั้ง"],
+  ] as const)("shows the %s message and keeps the entered values", async (code, message) => {
+    vi.mocked(submitHospitalOnboardingAction).mockResolvedValue({ status: "ERROR", code, message });
+    renderForm(hospitalOptions());
+    await fillValidOnboardingForm();
+
+    await submitOnboardingForm();
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(container.querySelector<HTMLInputElement>('[name="givenName"]')?.value).toBe("สมชาย");
+    expect(container.querySelector("form")).not.toBeNull();
+  });
 });

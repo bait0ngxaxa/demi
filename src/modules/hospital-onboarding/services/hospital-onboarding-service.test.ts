@@ -1,9 +1,15 @@
 import { HospitalStatus } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { InfrastructureError } from "@/shared/errors/application-error";
+import { InfrastructureError, ValidationError } from "@/shared/errors/application-error";
+import {
+  PUBLIC_SELF_REGISTRATION_RATE_LIMITS,
+  type PublicSelfRegistrationRateLimitCategory,
+  type PublicSelfRegistrationRateLimiter,
+} from "@/modules/self-registration/services/public-self-registration-rate-limit";
 
 import {
+  HospitalOnboardingSubmissionRateLimitedError,
   submitHospitalOnboarding,
   type HospitalOnboardingDatabase,
 } from "./hospital-onboarding-service";
@@ -83,13 +89,98 @@ const validInput = {
   channel: "WEB" as const,
 };
 
+const CLIENT = { ipAddress: "203.0.113.7" };
+const NOW = new Date("2026-12-06T03:00:00.000Z");
+
+function allowEverySubmission(): PublicSelfRegistrationRateLimiter {
+  return { consume: vi.fn().mockResolvedValue(true) };
+}
+
+/** One fixed window per category, counted in memory the way the persisted limiter counts. */
+function countingLimiter(seed: Partial<Record<`${PublicSelfRegistrationRateLimitCategory}:${string}`, number>> = {}) {
+  const counts = new Map<string, number>(
+    Object.entries(seed).filter((entry): entry is [string, number] => typeof entry[1] === "number"),
+  );
+  return {
+    consume: vi.fn(async (category: PublicSelfRegistrationRateLimitCategory, principal: string): Promise<boolean> => {
+      const key = `${category}:${principal}`;
+      const hits = (counts.get(key) ?? 0) + 1;
+      counts.set(key, hits);
+      return hits <= PUBLIC_SELF_REGISTRATION_RATE_LIMITS[category].limit;
+    }),
+  };
+}
+
+describe("hospital onboarding submission rate limits", () => {
+  it("limits each client IP to ten submissions an hour and the platform to two hundred a day", () => {
+    expect(PUBLIC_SELF_REGISTRATION_RATE_LIMITS.ONBOARD_IP).toEqual({ limit: 10, windowMs: 60 * 60 * 1000 });
+    expect(PUBLIC_SELF_REGISTRATION_RATE_LIMITS.ONBOARD_GLOBAL).toEqual({ limit: 200, windowMs: 24 * 60 * 60 * 1000 });
+  });
+
+  it("consumes the client IP and global budgets before parsing", async () => {
+    const rateLimiter = countingLimiter();
+
+    await expect(submitHospitalOnboarding({ ...validInput, nationalId: "invalid" }, CLIENT, { database: createDatabase(), rateLimiter, now: () => NOW }))
+      .rejects.toBeInstanceOf(ValidationError);
+    expect(rateLimiter.consume.mock.calls).toEqual([["ONBOARD_IP", CLIENT.ipAddress, NOW], ["ONBOARD_GLOBAL", "GLOBAL", NOW]]);
+  });
+
+  it("refuses the 11th submission from one IP within the hour before parsing or any read", async () => {
+    const rateLimiter = countingLimiter();
+    const provisionIdentity = vi.fn().mockResolvedValue({ userId, authSubject: providerSubject });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await expect(submitHospitalOnboarding(validInput, CLIENT, { database: createDatabase(), rateLimiter, provisionIdentity }))
+        .resolves.toEqual({ applicationId, applicantUserId: userId });
+    }
+    const database = createDatabase();
+
+    await expect(submitHospitalOnboarding({ ...validInput, password: "short" }, CLIENT, { database, rateLimiter, provisionIdentity }))
+      .rejects.toBeInstanceOf(HospitalOnboardingSubmissionRateLimitedError);
+    expect(database.hospital.findFirst).not.toHaveBeenCalled();
+    expect(database.person.findUnique).not.toHaveBeenCalled();
+    expect(provisionIdentity).toHaveBeenCalledTimes(10);
+    await expect(submitHospitalOnboarding(validInput, { ipAddress: "203.0.113.8" }, { database: createDatabase(), rateLimiter, provisionIdentity }))
+      .resolves.toEqual({ applicationId, applicantUserId: userId });
+  });
+
+  it("counts invalid input toward the client IP budget", async () => {
+    const rateLimiter = countingLimiter();
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await expect(submitHospitalOnboarding({ ...validInput, hospitalCode: "" }, CLIENT, { database: createDatabase(), rateLimiter }))
+        .rejects.toBeInstanceOf(ValidationError);
+    }
+
+    await expect(submitHospitalOnboarding(validInput, CLIENT, { database: createDatabase(), rateLimiter }))
+      .rejects.toBeInstanceOf(HospitalOnboardingSubmissionRateLimitedError);
+  });
+
+  it("refuses the 201st submission of the day from any IP before any read", async () => {
+    const rateLimiter = countingLimiter({ "ONBOARD_GLOBAL:GLOBAL": 200 });
+    const database = createDatabase();
+
+    await expect(submitHospitalOnboarding(validInput, { ipAddress: "198.51.100.200" }, { database, rateLimiter }))
+      .rejects.toBeInstanceOf(HospitalOnboardingSubmissionRateLimitedError);
+    expect(database.hospital.findFirst).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "x".repeat(65)])("fails closed without a usable client IP (%#) and leaves the budgets alone", async (ipAddress) => {
+    const rateLimiter = countingLimiter();
+    const database = createDatabase();
+
+    await expect(submitHospitalOnboarding(validInput, { ipAddress }, { database, rateLimiter }))
+      .rejects.toBeInstanceOf(InfrastructureError);
+    expect(rateLimiter.consume).not.toHaveBeenCalled();
+    expect(database.hospital.findFirst).not.toHaveBeenCalled();
+  });
+});
+
 describe("hospital onboarding application service", () => {
   it("creates a new provisioned applicant and pending application without granting authority", async () => {
     const database = createDatabase();
     const provisionIdentity = vi.fn().mockResolvedValue({ userId, authSubject: providerSubject });
 
     await expect(
-      submitHospitalOnboarding(validInput, { database, provisionIdentity }),
+      submitHospitalOnboarding(validInput, CLIENT, { rateLimiter: allowEverySubmission(), database, provisionIdentity }),
     ).resolves.toEqual({ applicationId, applicantUserId: userId });
 
     expect(provisionIdentity).toHaveBeenCalledWith({
@@ -110,7 +201,7 @@ describe("hospital onboarding application service", () => {
     const database = createDatabase({ notOnboardable: true });
     const provisionIdentity = vi.fn();
 
-    await expect(submitHospitalOnboarding(validInput, { database, provisionIdentity })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(submitHospitalOnboarding(validInput, CLIENT, { rateLimiter: allowEverySubmission(), database, provisionIdentity })).rejects.toMatchObject({ code: "CONFLICT" });
     expect(provisionIdentity).not.toHaveBeenCalled();
     expect(database.$transaction).not.toHaveBeenCalled();
   });
@@ -120,7 +211,7 @@ describe("hospital onboarding application service", () => {
     const provisionIdentity = vi.fn();
 
     await expect(
-      submitHospitalOnboarding(validInput, { database, provisionIdentity }),
+      submitHospitalOnboarding(validInput, CLIENT, { rateLimiter: allowEverySubmission(), database, provisionIdentity }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(provisionIdentity).not.toHaveBeenCalled();
     expect(database.$transaction).not.toHaveBeenCalled();
@@ -133,7 +224,7 @@ describe("hospital onboarding application service", () => {
       .mockRejectedValue(new InfrastructureError("provider unavailable"));
 
     await expect(
-      submitHospitalOnboarding(validInput, { database, provisionIdentity }),
+      submitHospitalOnboarding(validInput, CLIENT, { rateLimiter: allowEverySubmission(), database, provisionIdentity }),
     ).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
 
     expect(database.$transaction).toHaveBeenCalledTimes(2);
@@ -147,7 +238,7 @@ describe("hospital onboarding application service", () => {
     const deleteProviderIdentity = vi.fn().mockResolvedValue(undefined);
 
     await expect(
-      submitHospitalOnboarding(validInput, {
+      submitHospitalOnboarding(validInput, CLIENT, { rateLimiter: allowEverySubmission(),
         database,
         provisionIdentity,
         deleteProviderIdentity,
@@ -165,7 +256,7 @@ describe("hospital onboarding application service", () => {
     const deleteProviderIdentity = vi.fn().mockResolvedValue(undefined);
 
     await expect(
-      submitHospitalOnboarding(validInput, { database, provisionIdentity, deleteProviderIdentity }),
+      submitHospitalOnboarding(validInput, CLIENT, { rateLimiter: allowEverySubmission(), database, provisionIdentity, deleteProviderIdentity }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
     expect(applicationCreate).not.toHaveBeenCalled();
@@ -175,7 +266,7 @@ describe("hospital onboarding application service", () => {
   it("does not allow a second pending application for a hospital", async () => {
     const database = createDatabase({ existingApplication: true });
 
-    await expect(submitHospitalOnboarding(validInput, { database })).rejects.toMatchObject({
+    await expect(submitHospitalOnboarding(validInput, CLIENT, { rateLimiter: allowEverySubmission(), database })).rejects.toMatchObject({
       code: "CONFLICT",
     });
   });
