@@ -94,7 +94,9 @@ async function runSerializable<T>(
 
 /**
  * Every lookup counts toward IP, GLOBAL and IDENTITY. IP_MISS counts only NOT_FOUND answers (after the lookup), so a
- * shared network can activate many real people while National ID enumeration from one IP stays bounded.
+ * shared network can activate many real people while National ID enumeration from one IP stays bounded. An IP that
+ * has reached IP_MISS is refused first and spends no budget, so its retries cannot lock out a real person's IDENTITY
+ * budget or drain GLOBAL for everyone.
  */
 async function consumeLookupLimits(
   nationalIdHash: string,
@@ -102,10 +104,10 @@ async function consumeLookupLimits(
   now: Date,
   rateLimiter: PublicSelfRegistrationLookupRateLimiter,
 ): Promise<void> {
+  if (await rateLimiter.isExhausted("IP_MISS", ipAddress, now)) throw new SelfRegistrationRateLimitedError();
   if (!await rateLimiter.consume("IP", ipAddress, now)) throw new SelfRegistrationRateLimitedError();
   if (!await rateLimiter.consume("GLOBAL", "GLOBAL", now)) throw new SelfRegistrationRateLimitedError();
   if (!await rateLimiter.consume("IDENTITY", nationalIdHash, now)) throw new SelfRegistrationRateLimitedError();
-  if (await rateLimiter.isExhausted("IP_MISS", ipAddress, now)) throw new SelfRegistrationRateLimitedError();
 }
 
 function capabilityPurpose(relationships: readonly SelfRegistrationRelationship[]): "WORKFORCE" | "PATIENT" {

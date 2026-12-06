@@ -26,7 +26,12 @@ import {
   lookupPublicSelfRegistration,
   SelfRegistrationRateLimitedError,
 } from "@/modules/self-registration/services/self-registration-service";
-import { createPublicSelfRegistrationRateLimiter } from "@/modules/self-registration/services/public-self-registration-rate-limit";
+import {
+  createPublicSelfRegistrationRateLimiter,
+  PUBLIC_SELF_REGISTRATION_RATE_LIMITS,
+  publicSelfRegistrationRateLimitInternals,
+} from "@/modules/self-registration/services/public-self-registration-rate-limit";
+import { getServerEnv } from "@/lib/env/server";
 import { generateWorkforceActivationCredential, hashWorkforceActivationToken } from "@/modules/workforce/services/activation-token-service";
 import { completeWorkforceActivation, listWorkforce } from "@/modules/workforce/services/workforce-service";
 import { POST as postLookup } from "../../app/api/v1/self-registration/lookup/route";
@@ -622,6 +627,52 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
       await expect(limiter.isExhausted("IP_MISS", otherIp, now)).resolves.toBe(false);
     }
     expect(await missCounts()).toEqual([1, 10]);
+  });
+  it("refuses an IP_MISS-exhausted lookup before counting its IP, national-ID or global budget", async () => {
+    // Inside one UTC day, so moving to the next 15-minute window never rolls the 24-hour IDENTITY window.
+    const dayMs = PUBLIC_SELF_REGISTRATION_RATE_LIMITS.IDENTITY.windowMs;
+    const now = new Date(Math.floor((await getDatabaseNow()).getTime() / dayMs) * dayMs + 60 * 60 * 1000);
+    const nextMissWindow = new Date(now.getTime() + PUBLIC_SELF_REGISTRATION_RATE_LIMITS.IP_MISS.windowMs);
+    const hospital = await createHospital();
+    await createOwner(hospital.id);
+    const target = await createTarget(hospital.id, { kinds: ["MEMBER"], createdAt: new Date(now.getTime() - 60_000) });
+    const missingIp = "198.51.100.150";
+    const otherIp = "198.51.100.151";
+    const budgetRows = () => prisma.publicSelfRegistrationRateLimitBucket.findMany({
+      where: { category: { in: ["IP", "IDENTITY", "GLOBAL"] } },
+      select: { category: true, keyHash: true, windowStart: true, hitCount: true },
+      orderBy: [{ category: "asc" }, { keyHash: "asc" }, { windowStart: "asc" }],
+    });
+    const hitCount = async (category: "IP" | "IDENTITY", principal: string) => (await prisma.publicSelfRegistrationRateLimitBucket.findFirst({
+      where: {
+        category,
+        keyHash: publicSelfRegistrationRateLimitInternals.hashRateLimitKey(category, principal, getServerEnv().IDENTITY_HASH_SECRET),
+      },
+      select: { hitCount: true },
+    }))?.hitCount;
+    const targetIdentityHash = hashIdentityReference({ namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: target.nationalId });
+
+    // Four of the person's five daily lookups are spent from another IP.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await expect(lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: otherIp }, { now: () => now }))
+        .resolves.toMatchObject({ outcome: "FOUND" });
+    }
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await expect(lookupPublicSelfRegistration({ nationalId: nationalIdFor(++sequence) }, { ipAddress: missingIp }, { now: () => now }))
+        .resolves.toMatchObject({ outcome: "NOT_FOUND" });
+    }
+    const before = await budgetRows();
+    expect(await hitCount("IP", missingIp)).toBe(10);
+    expect(await hitCount("IDENTITY", targetIdentityHash)).toBe(4);
+
+    await expect(lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: missingIp }, { now: () => now }))
+      .rejects.toBeInstanceOf(SelfRegistrationRateLimitedError);
+    expect(await budgetRows()).toEqual(before);
+
+    // Next IP_MISS window, same day: the person still has their fifth lookup.
+    await expect(lookupPublicSelfRegistration({ nationalId: target.nationalId }, { ipAddress: missingIp }, { now: () => nextMissWindow }))
+      .resolves.toMatchObject({ outcome: "FOUND" });
+    expect(await hitCount("IDENTITY", targetIdentityHash)).toBe(5);
   });
 });
 
