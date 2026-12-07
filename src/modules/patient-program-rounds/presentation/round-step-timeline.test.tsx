@@ -79,4 +79,38 @@ describe("RoundStepTimeline", () => {
     expect(anonymous.querySelector("li:last-child")?.textContent).not.toContain("สมศรี");
     expect(render({ locked: true, roundNumber: 3 }).querySelector("li:last-child")?.textContent).toContain("ต้องจบครั้งที่ 2 ก่อน");
   });
+
+  it("renders a step action below the meta line in static mode only, leaving the staff markup unchanged", () => {
+    const staff = render().innerHTML;
+    const renderStepAction = (step: RoundStepState) => createElement("button", { type: "button" }, `บันทึก ${step.label}`);
+    const withAction = render({ renderStepAction });
+    const nodes = withAction.querySelectorAll("li");
+    steps.forEach((step, index) => {
+      const button = nodes[index].querySelector("button");
+      expect(button?.textContent).toBe(`บันทึก ${step.label}`);
+      expect(button?.previousElementSibling?.textContent).toBe(nodes[index].querySelector("span.text-text-subtle")?.textContent);
+    });
+    expect(nodes[4].querySelector("button")).toBeNull();
+    expect(render({ renderStepAction, hrefForStep: (code) => `/round?step=${code}` }).querySelector("button")).toBeNull();
+    expect(render().innerHTML).toBe(staff);
+    expect(staff).not.toContain("<div class=\"min-w-0 flex-1");
+  });
+
+  it("names who closes an open round for the patient and caregiver, and who recorded for each audience", () => {
+    const patientSteps = [{ ...steps[0], evidence: { at, byDisplayName: null, byPatient: true } }];
+    const summary = (audience: "STAFF" | "PATIENT" | "CAREGIVER"): string | null | undefined =>
+      render({ audience, steps: patientSteps }).querySelector("li:last-child")?.textContent;
+    expect(summary("STAFF")).not.toContain("เจ้าหน้าที่/อสม. จะสรุปให้");
+    expect(summary("PATIENT")).toContain("เจ้าหน้าที่/อสม. จะสรุปให้");
+    expect(summary("CAREGIVER")).toContain("เจ้าหน้าที่/อสม. จะสรุปให้");
+    expect(render({ audience: "PATIENT", locked: true, roundNumber: 3 }).querySelector("li:last-child")?.textContent).toContain("ต้องจบครั้งที่ 2 ก่อน");
+    expect(render({ audience: "PATIENT", steps: patientSteps }).textContent).toContain("คุณบันทึกแล้ว");
+    expect(render({ audience: "CAREGIVER", steps: patientSteps }).textContent).toContain("ผู้ป่วยบันทึกเอง");
+    expect(render({ audience: "CAREGIVER", steps: patientSteps }).textContent).not.toContain("คุณบันทึก");
+    // A TODO step says "ยังไม่ได้บันทึก" once for patients and caregivers (status only), twice for staff (status and meta).
+    const todoText = (audience: "STAFF" | "PATIENT" | "CAREGIVER"): number => render({ audience }).querySelectorAll("li")[3]?.textContent?.split("ยังไม่ได้บันทึก").length ?? 0;
+    expect(todoText("STAFF")).toBe(3);
+    expect(todoText("PATIENT")).toBe(2);
+    expect(todoText("CAREGIVER")).toBe(2);
+  });
 });

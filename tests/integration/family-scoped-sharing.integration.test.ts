@@ -147,8 +147,10 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
     const service = services?.find(({ relationshipId: id }) => id === f.relationshipA);
     // Existing round facts derive HEALTH_PATH from the vitals row, even while VITALS remains partial.
     expect(service?.currentRound).toMatchObject({ number: 1, doneItems: 2 });
-    expect(service?.currentRound?.done).toContainEqual(expect.objectContaining({ byPatient: true }));
-    expect(service?.currentRound?.staffWillDo.some(({ label }) => label.includes("สัญญาณชีพ"))).toBe(true);
+    expect(service?.currentRound?.steps.some(({ status, evidence }) => status === "DONE" && evidence?.byPatient === true)).toBe(true);
+    // FR-7: the partial staff vitals record keeps VITALS with staff/อสม.
+    expect(service?.currentRound?.steps.find(({ code }) => code === "VITALS")?.status).toBe("TODO");
+    expect(service?.currentRound?.selfRecordableStepKeys).not.toContain("VITALS");
     expect(service).not.toHaveProperty("nextAppointment");
     expect(service).not.toHaveProperty("recordingRound");
     expect(JSON.stringify(services)).not.toMatch(/หมอ|ทดสอบครอบครัว|ข้อความส่วนตัว|บันทึกของเจ้าหน้าที่|recordedBy|doneNote|score/u);

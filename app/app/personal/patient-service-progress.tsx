@@ -1,3 +1,4 @@
+import { roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
 import { ServiceProgressCard, serviceProgressHref } from "@/modules/patient-self/presentation/service-progress-card";
 import type { OwnServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
 
@@ -19,10 +20,11 @@ export function PatientServiceProgress({ service }: { service: OwnServiceProgres
       followupsHref: serviceProgressHref(service.relationshipId, "followups"),
     } : undefined}
     progress={service}
-    renderRecording={(item) => {
+    renderStepAction={(item) => {
       const round = service.recordingRound;
-      const step = round?.status.steps.find(({ planItemId }) => planItemId === item.planItemId);
+      const step = round?.status.steps.find((candidate) => roundStepKey(candidate) === roundStepKey(item));
       return round && step ? <PatientRoundRecording round={round} step={step} relationship={service.relationship} returnHref={returnHref} /> : null;
     }}
+    viewer="PATIENT"
   />;
 }

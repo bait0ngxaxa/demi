@@ -65,13 +65,15 @@ describe("AF-5 family health summary view", () => {
     expect(markup).not.toContain("แผนสุขภาพปัจจุบัน");
   });
 
-  it("shows granted progress with all three lists, no recorder names, forms or record links, and no appointment hint without its grant", () => {
+  it("shows granted progress in the staff pattern, read-only, with caregiver wording and no recorder names or appointment hint without its grant", () => {
     const record = progressRelationship();
     record.programs[0].serviceOneConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: progressPatient, score: 7, improvementPlan: "บันทึกลับ" }];
     const progress = buildServiceProgress(record, undefined, { readOnly: true }).progress;
     const markup = renderToStaticMarkup(<FamilyHealthSummaryView summary={{ ...base, healthPlan: { plans: [], serviceProgress: [progress] } }} />);
-    for (const text of ["บริการปัจจุบัน", "ครั้งที่ 1 · ทำแล้ว", "ผู้ป่วยบันทึกเองได้", "เจ้าหน้าที่/อสม. จะทำให้", "ทำแล้ว", "ผู้ป่วยบันทึกเอง", "ครั้งปัจจุบัน"]) expect(markup).toContain(text);
-    expect(markup).not.toMatch(/<form|<button|<summary|\/record\/|\/app\/personal\/care|ชื่อเจ้าหน้าที่ลับ|ชื่อผู้ป่วย|บันทึกลับ|ยังไม่มีนัด|นัดถัดไป/u);
+    for (const text of ["บริการปัจจุบัน", ">กำลังรับบริการ<", "ครั้งที่ 1 · ทำแล้ว", "ต่อไป: ผู้ป่วยบันทึกได้", "ผู้ป่วยบันทึกได้", "เจ้าหน้าที่/อสม. จะทำให้", "ผู้ป่วยบันทึกเอง", "ครั้งที่ 1 กำลังทำ", "เจ้าหน้าที่/อสม. จะสรุปให้"]) expect(markup).toContain(text);
+    expect(markup).not.toMatch(/<form|<button|<summary|\/record\/|\/app\/personal\/care|คุณบันทึก|ชื่อเจ้าหน้าที่ลับ|ชื่อผู้ป่วย|บันทึกลับ|ยังไม่มีนัด|นัดถัดไป/u);
+    const card = markup.slice(markup.indexOf("<article"), markup.indexOf("</article>"));
+    expect(card).not.toContain("<a ");
   });
 });
 

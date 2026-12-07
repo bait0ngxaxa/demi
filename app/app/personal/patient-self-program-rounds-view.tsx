@@ -15,7 +15,8 @@ import {
 } from "@/modules/patient-program/presentation/floating-chart-display";
 import type { PatientSelfProgramRounds } from "@/modules/patient-self/services/patient-self-care-query-service";
 
-import { isRecordedByStaff, PatientRoundRecording } from "./patient-round-recording";
+import { PatientRoundRecording } from "./patient-round-recording";
+import { isRecordedByStaff } from "@/modules/patient-program-rounds/domain/patient-round-recording";
 import { ROUND_ITEM_CATALOG } from "@/modules/patient-program-rounds/domain/round-steps";
 import { roundStepStatusLabel } from "@/modules/patient-program-rounds/presentation/round-labels";
 
