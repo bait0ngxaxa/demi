@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
-import { ScrollRegion } from "@/components/ui/scroll-region";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { APPOINTMENT_TYPE_LABELS } from "@/modules/appointments/domain/appointment-definitions";
@@ -26,12 +25,10 @@ import {
 import type {
   CareTrackingItem,
   CareTrackingPage,
-  CareTrackingRoundStripEntry,
   CareTrackingScopeOption,
 } from "@/modules/care-tracking/services/care-tracking-query-service";
 import { PATIENT_DIRECTORY_NAME_MAX_LENGTH } from "@/modules/patient-directory/schemas/patient-directory-schemas";
-import type { RoundState, RoundStepStatus } from "@/modules/patient-program-rounds/domain/round-steps";
-import { RoundStateIcon } from "@/modules/patient-program-rounds/presentation/round-state-icon";
+import { RoundStrip } from "@/modules/patient-program-rounds/presentation/round-strip";
 import { RoundStepTimeline } from "@/modules/patient-program-rounds/presentation/round-step-timeline";
 
 import {
@@ -49,28 +46,6 @@ type CareTrackingWorkspaceViewProps = {
   state: ServicesUrlState;
   result: CareTrackingPage | null;
   errorMessage: string | null;
-};
-
-const ROUND_STRIP_STATE_LABELS: Readonly<Record<RoundState, string>> = {
-  COMPLETED: "จบแล้ว",
-  IN_PROGRESS: "กำลังทำ",
-  NOT_STARTED: "ยังไม่เริ่ม",
-  LOCKED: "ยังเปิดไม่ได้",
-};
-
-/** CT-3: the state is readable without colour or hover (touch devices); the sr-only text stays the name. */
-const ROUND_STRIP_ICON_STATUSES: Readonly<Record<RoundState, RoundStepStatus | null>> = {
-  COMPLETED: "DONE",
-  IN_PROGRESS: "TODO",
-  NOT_STARTED: null,
-  LOCKED: "LOCKED",
-};
-
-const ROUND_STRIP_STATE_CLASSES: Readonly<Record<RoundState, string>> = {
-  COMPLETED: "border-brand bg-brand text-white",
-  IN_PROGRESS: "border-dashed border-brand bg-brand-soft text-brand-strong",
-  NOT_STARTED: "border-border-strong bg-surface text-text",
-  LOCKED: "border-border bg-surface-muted text-text-subtle",
 };
 
 const SIGNAL_VARIANTS: Readonly<Record<CareSignal, StatusVariant>> = {
@@ -158,40 +133,6 @@ function SignalBadges({ item }: { item: CareTrackingItem }): React.JSX.Element |
         </li>
       ))}
     </ul>
-  );
-}
-
-function RoundStateGlyph({ state }: { state: RoundState }): React.JSX.Element | null {
-  const status = ROUND_STRIP_ICON_STATUSES[state];
-  return status === null ? null : <RoundStateIcon status={status} />;
-}
-
-function RoundStrip({ displayName, entries }: {
-  displayName: string;
-  entries: readonly CareTrackingRoundStripEntry[];
-}): React.JSX.Element | null {
-  if (entries.length === 0) return null;
-
-  return (
-    // Below lg the strip stays in one row. ScrollRegion contains the sr-only labels of clipped rounds
-    // so their absolute positioning cannot widen the page.
-    <ScrollRegion className="max-lg:overflow-x-auto" label={`ความคืบหน้าแต่ละครั้งของ ${displayName}`}>
-      <ol aria-label="ความคืบหน้าแต่ละครั้ง" className="flex flex-wrap gap-1.5 max-lg:flex-nowrap max-lg:[&>li]:shrink-0">
-        {entries.map(({ roundNumber, state }) => (
-          <li data-round-state={state} key={roundNumber}>
-            <span
-              aria-hidden="true"
-              className={`flex h-7 min-w-7 items-center justify-center gap-0.5 rounded-full border px-1.5 text-xs font-semibold leading-none [&>svg]:size-3 ${ROUND_STRIP_STATE_CLASSES[state]}`}
-              title={`ครั้งที่ ${roundNumber} ${ROUND_STRIP_STATE_LABELS[state]}`}
-            >
-              {roundNumber}
-              <RoundStateGlyph state={state} />
-            </span>
-            <span className="sr-only">ครั้งที่ {roundNumber} {ROUND_STRIP_STATE_LABELS[state]}</span>
-          </li>
-        ))}
-      </ol>
-    </ScrollRegion>
   );
 }
 
@@ -310,7 +251,7 @@ function CareTrackingRow({ item, readOnly }: { item: CareTrackingItem; readOnly:
         ) : item.roundStrip.length === 0 ? (
           <p className="text-sm text-text-muted">ยังไม่มีครั้งบริการ</p>
         ) : null}
-        <RoundStrip displayName={item.displayName} entries={item.roundStrip} />
+        <RoundStrip entries={item.roundStrip} label={`ความคืบหน้าแต่ละครั้งของ ${item.displayName}`} />
       </div>
 
       {/* Below lg each term sits beside its value as one short muted line. */}

@@ -23,45 +23,76 @@ function ownService(): OwnServiceProgress {
   return { ...progress, recordingRound, relationship: { relationshipId: record.id, hospitalName: record.hospital.name, hospitalCode: "T", hospitalNumber: null, hospitalStatus: "ACTIVE", careEndedAt: null } };
 }
 
+const STRIP = 'ol[aria-label="ความคืบหน้าแต่ละครั้ง"]';
+const STEPS = 'ol[aria-label="ขั้นตอนของครั้งนี้"]';
+
+function render(service: OwnServiceProgress | null): HTMLDivElement {
+  const root = document.createElement("div");
+  root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
+  return root;
+}
+
 describe("patient current service", () => {
-  it("shows all three lists, touch-sized disclosures, round text and no staff controls or recorder names", () => {
-    const markup = renderToStaticMarkup(<PatientServiceProgress service={ownService()} />);
-    const root = document.createElement("div"); root.innerHTML = markup;
-    for (const text of ["บันทึกด้วยตนเอง", "เจ้าหน้าที่/อสม. จะทำให้", "ทำแล้ว", "คุณบันทึกแล้ว", "ครั้งที่ 1 · ทำแล้ว", "ยังไม่มีนัด", "ครั้งปัจจุบัน", "ยังไม่เปิดให้บันทึก"]) expect(root.textContent).toContain(text);
-    const rounds = root.querySelector('ol[aria-label="ความคืบหน้ารายครั้ง"]');
-    expect(rounds?.querySelector('[aria-current="step"] svg[aria-hidden="true"] circle')).not.toBeNull();
-    expect(rounds?.querySelector('svg[aria-hidden="true"] rect')).not.toBeNull();
-    expect(rounds?.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(root.querySelector("summary")?.className).toContain("min-h-11");
+  it("shows the stage badge, progress, ต่อไป, plan-order steps and recording forms, without staff controls or recorder names", () => {
+    const service = ownService();
+    const root = render(service);
+    const markup = root.innerHTML;
+    expect(root.querySelector("span.type-status")?.textContent).toBe("กำลังรับบริการ");
+    for (const text of ["ครั้งที่ 1 · ทำแล้ว", "ต่อไป: คุณบันทึกได้ 6 รายการ", "คุณบันทึกแล้ว", "คุณบันทึกได้", "เจ้าหน้าที่/อสม. จะทำให้", "เจ้าหน้าที่/อสม. จะสรุปให้", "ยังไม่มีนัด"]) expect(root.textContent).toContain(text);
+    for (const text of ["บันทึกด้วยตนเอง", "ผู้ป่วยบันทึกเองได้", "ยังไม่มีรายการที่ทำแล้วในครั้งนี้", "data-service-done-disclosure", "กำลังรับบริการครั้งที่"]) expect(markup).not.toContain(text);
+    const steps = [...root.querySelectorAll(`${STEPS} > li`)];
+    service.currentRound?.steps.forEach((step, index) => expect(steps[index]?.textContent).toContain(step.label));
+    expect(root.querySelector(STRIP)?.querySelector('[aria-current="step"] svg[aria-hidden="true"] circle')).not.toBeNull();
+    expect(root.querySelector(STRIP)?.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(root.querySelector('input[name="submissionNonce"]')?.getAttribute("value")).toMatch(/^[a-f0-9-]{36}$/);
     expect(root.querySelector('input[name="weight"]')).not.toBeNull();
-    for (const text of ["ชื่อเจ้าหน้าที่ลับ", "ชื่อผู้ป่วย", "ตัดออก", "ข้ามรายการนี้", "เพิ่มครั้งบริการ", "จบบริการ", "คำแนะนำสำหรับผู้ประเมิน"]) expect(markup).not.toContain(text);
+    for (const text of ["ชื่อเจ้าหน้าที่ลับ", "ชื่อผู้ป่วย", "ตัดออก", "ข้ามรายการนี้", "เพิ่มครั้งบริการ", "คำแนะนำสำหรับผู้ประเมิน"]) expect(markup).not.toContain(text);
+    // The timeline names the close ("สรุปและจบบริการครั้งที่ 1") as text; the staff close control never renders.
+    expect(markup).not.toMatch(/จบบริการ[^<]*<\/button>/u);
   });
 
-  it("links completed and current rounds, lists past rounds and points round 3+ Follow-ups to their tab", () => {
+  it("links opened unlocked rounds, lists past rounds and points round 3+ Follow-ups to their tab", () => {
     const service = ownService();
     if (!service.currentRound) throw new Error("Missing current round");
-    const markup = renderToStaticMarkup(<PatientServiceProgress service={{
+    const root = render({
       ...service,
       rounds: [
         { number: 1, state: "COMPLETED", completedAt: new Date("2026-11-03T03:00:00.000Z") },
         { number: 2, state: "COMPLETED", completedAt: new Date("2026-11-10T03:00:00.000Z") },
-        { number: 3, state: "CURRENT", completedAt: null },
-        { number: 4, state: "LOCKED", completedAt: null },
+        { number: 3, state: "IN_PROGRESS", completedAt: null },
       ],
       currentRound: { ...service.currentRound, number: 3, followupRecorded: true },
-    }} />);
-    const root = document.createElement("div"); root.innerHTML = markup;
+    });
     const roundsHref = `/app/personal/care/${service.relationshipId}/programs/${service.programId}/rounds`;
-    const stepper = root.querySelector('ol[aria-label="ความคืบหน้ารายครั้ง"]');
-    expect([...stepper?.querySelectorAll("a") ?? []].map((link) => link.getAttribute("href"))).toEqual([1, 2, 3].map((n) => `${roundsHref}#round-${n}`));
-    expect(stepper?.querySelectorAll("li")[3]?.querySelector("a")).toBeNull();
+    const links = [...root.querySelector(STRIP)?.querySelectorAll("a") ?? []];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([1, 2, 3].map((n) => `${roundsHref}#round-${n}`));
+    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual(["ครั้งที่ 1 จบแล้ว", "ครั้งที่ 2 จบแล้ว", "ครั้งที่ 3 กำลังทำ"]);
+    expect(links[2]?.getAttribute("aria-current")).toBe("step");
+    expect(root.querySelectorAll(`${STRIP} li`)).toHaveLength(3);
     expect(root.textContent).toContain("ครั้งที่ 1 · เสร็จ 3 พ.ย.");
     expect(root.textContent).toContain("ครั้งที่ 2 · เสร็จ 10 พ.ย.");
     expect(root.textContent).toContain("ครั้งนี้บันทึกการติดตามแล้ว");
-    expect(markup).toContain(`href="/app/personal/care?tab=followups&amp;relationshipId=${service.relationshipId}"`);
-    const noFollowup = renderToStaticMarkup(<PatientServiceProgress service={{ ...service, currentRound: { ...service.currentRound, number: 3, followupRecorded: false } }} />);
-    expect(noFollowup).not.toContain("ครั้งนี้บันทึกการติดตามแล้ว");
+    expect(root.innerHTML).toContain(`href="/app/personal/care?tab=followups&amp;relationshipId=${service.relationshipId}"`);
+    const noFollowup = render({ ...service, currentRound: { ...service.currentRound, number: 3, followupRecorded: false } });
+    expect(noFollowup.textContent).not.toContain("ครั้งนี้บันทึกการติดตามแล้ว");
+  });
+
+  it("shows only opened rounds: future rounds are not drawn", () => {
+    const root = render(ownService());
+    expect([...root.querySelectorAll(`${STRIP} li`)].map((item) => item.getAttribute("data-round-state"))).toEqual(["IN_PROGRESS"]);
+  });
+
+  it("says what staff/อสม. still do, then the round's close, when nothing is left for the patient", () => {
+    const service = ownService();
+    if (!service.currentRound) throw new Error("Missing current round");
+    const waiting = render({ ...service, currentRound: { ...service.currentRound, selfRecordableStepKeys: [] }, recordingRound: null });
+    const todo = service.currentRound.steps.filter(({ status }) => status === "TODO").length;
+    expect(waiting.querySelector("[data-service-next]")?.textContent).toBe(`ต่อไป: รอเจ้าหน้าที่/อสม. ทำ ${todo} รายการ`);
+    expect(waiting.querySelector("summary")).toBeNull();
+    const done = service.currentRound.steps.map((step) => ({ ...step, status: "DONE" as const, evidence: { at: new Date(), byDisplayName: null, byPatient: true } }));
+    const closing = render({ ...service, currentRound: { ...service.currentRound, steps: done, selfRecordableStepKeys: [] } });
+    expect(closing.querySelector("[data-service-next]")?.textContent).toBe("ต่อไป: รอเจ้าหน้าที่/อสม. สรุปและจบครั้งที่ 1");
+    expect(closing.querySelector("[data-step-responsibility]")).toBeNull();
   });
 
   it("keeps no-program and no-relationship states explicit", () => {
@@ -71,80 +102,70 @@ describe("patient current service", () => {
     expect(markup).toContain("ยังไม่เริ่มโปรแกรม เจ้าหน้าที่/อสม. จะนัดหมายครั้งแรก");
     expect(markup).not.toContain("<form");
   });
-
 });
 
 describe("M4b-1 mobile services hub", () => {
-  it("offers each self-recordable item through a compact บันทึก summary named with its label", () => {
+  it("offers บันทึก only on steps the patient can record now, inside that step's timeline row", () => {
     const service = ownService();
-    const root = document.createElement("div");
-    root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
-    const summaries = Array.from(root.querySelectorAll("summary")).filter((summary) => summary.closest("[data-service-done-disclosure]") === null);
-    expect(summaries.length).toBeGreaterThan(0);
-    for (const summary of summaries) {
+    const root = render(service);
+    const recordable = new Set(service.currentRound?.selfRecordableStepKeys);
+    const rows = [...root.querySelectorAll(`${STEPS} > li`)];
+    service.currentRound?.steps.forEach((step, index) => {
+      const summary = rows[index]?.querySelector("summary");
+      const key = step.code === "CUSTOM" && step.planItemId ? step.planItemId : step.code;
+      expect(summary !== null && summary !== undefined).toBe(recordable.has(key));
+      if (!summary) return;
       const label = summary.querySelector("span")?.textContent;
       expect(summary.textContent).toBe(`บันทึก${label}`);
-      expect(label).toMatch(/^ · \S/u);
-      // The form still opens inline under the row.
+      expect(label).toBe(` · ${step.label}`);
       expect(summary.parentElement?.tagName).toBe("DETAILS");
-      expect(summary.closest("li")).not.toBeNull();
-    }
-  });
-
-  it("collapses a non-empty ทำแล้ว list behind its count and keeps the empty text otherwise", () => {
-    const service = ownService();
-    const round = service.currentRound;
-    if (!round) throw new Error("fixture needs a current round");
-    const root = document.createElement("div");
-    root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
-    const done = root.querySelector("[data-service-done-disclosure]");
-    expect(round.done.length).toBeGreaterThan(0);
-    expect(done?.hasAttribute("open")).toBe(false);
-    expect(done?.querySelector("summary")?.textContent).toBe(`ทำแล้ว ${round.done.length} รายการ`);
-
-    const empty = renderToStaticMarkup(<PatientServiceProgress service={{ ...service, currentRound: { ...round, done: [] } }} />);
-    expect(empty).not.toContain("data-service-done-disclosure");
-    expect(empty).toContain("ยังไม่มีรายการที่ทำแล้วในครั้งนี้");
+      expect(summary.className).toContain("min-h-11");
+      // Never nested in a link (static timeline).
+      expect(summary.closest("a")).toBeNull();
+    });
+    expect(rows.at(-1)?.querySelector("summary")).toBeNull();
   });
 });
 
 describe("round strip keyboard access", () => {
-  const listSelector = 'ol[aria-label="ความคืบหน้ารายครั้ง"]';
-
   it("exposes a named focusable region only while the patient strip overflows", () => {
     const service = ownService();
-    const fits = document.createElement("div");
-    fits.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
-    expect(fits.querySelector(listSelector)?.parentElement?.hasAttribute("tabindex")).toBe(false);
+    expect(render(service).querySelector(STRIP)?.parentElement?.hasAttribute("tabindex")).toBe(false);
 
     withOverflowingScrollRegions(<PatientServiceProgress service={service} />, (host) => {
-      const wrapper = host.querySelector(listSelector)?.parentElement;
+      const wrapper = host.querySelector(STRIP)?.parentElement;
       expect(wrapper?.getAttribute("role")).toBe("region");
-      expect(wrapper?.getAttribute("aria-label")).toBe("ความคืบหน้ารายครั้ง เลื่อนดูได้");
+      expect(wrapper?.getAttribute("aria-label")).toBe(`ความคืบหน้าแต่ละครั้งที่ ${service.hospitalName}`);
       expect(wrapper?.getAttribute("tabindex")).toBe("0");
     });
   });
 
-  it("renders the staff strip directly in the same panel as its heading", () => {
+  it("renders the caregiver strip without links in the same panel as its heading", () => {
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(<ServiceProgressCard progress={ownService()} />);
-    expect(root.querySelector(listSelector)?.parentElement).toBe(root.querySelector("h3")?.parentElement);
+    expect(root.querySelector(STRIP)?.closest("section")).toBe(root.querySelector("h3")?.parentElement);
+    expect(root.querySelector(`${STRIP} a`)).toBeNull();
   });
 });
 
-describe("layout contract — M4b-1 services hub (patient view only)", () => {
-  it("keeps round chips as links on one scrollable row and the done disclosure below lg only", () => {
-    const root = document.createElement("div");
-    root.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={ownService()} />);
-    const rounds = root.querySelector('ol[aria-label="ความคืบหน้ารายครั้ง"]');
+describe("layout contract — services hub (patient view)", () => {
+  it("keeps round pills as 44px links on one scrollable row like the staff strip", () => {
+    const root = render(ownService());
+    const rounds = root.querySelector(STRIP);
     expect(rounds?.classList.contains("max-lg:flex-nowrap")).toBe(true);
     expect(rounds?.classList.contains("max-lg:overflow-x-auto")).toBe(false);
     expect(rounds?.parentElement?.classList.contains("max-lg:overflow-x-auto")).toBe(true);
     expect(rounds?.parentElement?.classList.contains("relative")).toBe(true);
-    expect(root.querySelector("[data-service-done-disclosure]")?.classList.contains("lg:hidden")).toBe(true);
-    expect(root.querySelector("[data-service-done-disclosure]")?.previousElementSibling?.classList.contains("max-lg:hidden")).toBe(true);
+    // The hit areas reach into the panel padding instead of being clipped by it.
+    expect(rounds?.parentElement?.parentElement?.classList.contains("-mx-2")).toBe(true);
+    for (const link of rounds?.querySelectorAll("a") ?? []) {
+      expect(link.classList.contains("min-h-11")).toBe(true);
+      expect(link.classList.contains("min-w-11")).toBe(true);
+    }
     for (const summary of root.querySelectorAll("li details > summary")) {
       expect(summary.className).toContain("min-h-11");
+      // In the timeline row the compact บันทึก flows under the meta line instead of overlapping the step label.
+      expect(summary.className).not.toContain("max-lg:absolute");
     }
   });
 });

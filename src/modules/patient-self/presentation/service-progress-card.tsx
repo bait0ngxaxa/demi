@@ -1,11 +1,12 @@
 import Link from "next/link";
 
-import { classNames } from "@/components/ui/class-names";
-import { ChevronGlyph } from "@/components/ui/glyphs";
 import { Panel } from "@/components/ui/panel";
-import { ScrollRegion } from "@/components/ui/scroll-region";
-import { RoundStateIcon } from "@/modules/patient-program-rounds/presentation/round-state-icon";
-import type { ServiceProgress, ServiceProgressItem } from "../services/patient-service-progress-query-service";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { ENDED_CARE_STAGES } from "@/modules/care-tracking/domain/care-stage";
+import { roundStepKey, type RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
+import { RoundStepTimeline } from "@/modules/patient-program-rounds/presentation/round-step-timeline";
+import { RoundStrip } from "@/modules/patient-program-rounds/presentation/round-strip";
+import type { ServiceProgress } from "../services/patient-service-progress-query-service";
 
 export type ServicesHubTab = "rounds" | "followups";
 
@@ -20,138 +21,102 @@ export type ServiceProgressLinks = {
   followupsHref: string;
 };
 
+/** PATIENT reads its own card ("คุณ"); CAREGIVER reads a patient's card, read-only. */
+export type ServiceProgressViewer = "PATIENT" | "CAREGIVER";
+
+type CurrentRound = NonNullable<ServiceProgress["currentRound"]>;
+
+const SELF_RECORDABLE_LABELS: Readonly<Record<ServiceProgressViewer, string>> = {
+  PATIENT: "คุณบันทึกได้",
+  CAREGIVER: "ผู้ป่วยบันทึกได้",
+};
+
+const STAFF_WILL_DO_LABEL = "เจ้าหน้าที่/อสม. จะทำให้";
+
 const linkClassName = "font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 hover:text-brand focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
 
 function formatCompletedDate(value: Date): string {
   return new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" }).format(value);
 }
 
-export function ServiceRoundLine({ progress }: { progress: ServiceProgress }): React.JSX.Element {
-  const round = progress.currentRound;
-  return <p className="mt-2 text-text">{round
-    ? `ครั้งที่ ${round.number} · ทำแล้ว ${round.doneItems}/${round.plannedItems} รายการ`
-    : progress.stageLabel}</p>;
-}
-
-function Items({ items, renderRecording, patientView }: {
-  items: ServiceProgressItem[];
-  renderRecording?: (item: ServiceProgressItem) => React.ReactNode;
-  patientView: boolean;
-}): React.JSX.Element {
-  return <ul className="mt-2 divide-y divide-border">
-    {items.map((item, index) => <li
-      className={classNames(
-        "min-w-0 break-words py-3",
-        // Below lg the patient's compact "บันทึก" summary sits at the row's end (PatientRoundRecording).
-        patientView && "group/service-item max-lg:relative",
-      )}
-      key={item.planItemId ?? index}
-    >
-      <p className={classNames("text-text", patientView && "max-lg:group-has-[summary]/service-item:pe-24")}>{item.label}</p>
-      {item.byPatient ? <p className="mt-1 text-sm text-text-muted">{patientView ? "คุณบันทึกแล้ว" : "ผู้ป่วยบันทึกเอง"}</p> : null}
-      {renderRecording?.(item)}
-    </li>)}
-  </ul>;
-}
-
-function ItemList({ title, items, empty, renderRecording, patientView }: {
-  title: string;
-  items: ServiceProgressItem[];
-  empty: string;
-  renderRecording?: (item: ServiceProgressItem) => React.ReactNode;
-  patientView: boolean;
-}): React.JSX.Element {
-  return <section className="mt-6 min-w-0">
-    <h4 className="font-semibold text-text">{title}</h4>
-    {items.length === 0 ? <p className="mt-2 text-sm text-text-muted">{empty}</p> : (
-      <Items items={items} patientView={patientView} renderRecording={renderRecording} />
-    )}
-  </section>;
+/**
+ * The card's counterpart of the staff row's next action: one line, in this order — what the patient can record
+ * now, else what staff/อสม. still do, else the round's close. Null while the round has no plan yet.
+ */
+export function serviceNextLine(round: CurrentRound, viewer: ServiceProgressViewer): string | null {
+  if (round.steps.length === 0) return null;
+  const recordable = round.selfRecordableStepKeys.length;
+  if (recordable > 0) return `ต่อไป: ${SELF_RECORDABLE_LABELS[viewer]} ${recordable} รายการ`;
+  const todo = round.steps.filter((step) => step.status === "TODO").length;
+  if (todo > 0) return `ต่อไป: รอเจ้าหน้าที่/อสม. ทำ ${todo} รายการ`;
+  return `ต่อไป: รอเจ้าหน้าที่/อสม. สรุปและจบครั้งที่ ${round.number}`;
 }
 
 /**
- * "ทำแล้ว" on the patient's own card: below lg a non-empty list starts collapsed so what is left to do leads;
- * from lg it is the plain section. Its items are plain text, so the two renderings duplicate no control.
+ * Same order as the staff care-tracking row: Hospital, stage badge, progress line, "ต่อไป", round strip, then the
+ * current round's steps in plan order. Read-only by default; only the SELF server view supplies `renderStepAction`
+ * (existing FR-4 forms) and `links`.
  */
-function PatientDoneList({ items, empty }: { items: ServiceProgressItem[]; empty: string }): React.JSX.Element {
-  if (items.length === 0) {
-    return <ItemList title="ทำแล้ว" items={items} empty={empty} patientView />;
-  }
-  return <>
-    <div className="max-lg:hidden">
-      <ItemList title="ทำแล้ว" items={items} empty={empty} patientView />
-    </div>
-    <details className="group/done mt-6 min-w-0 lg:hidden" data-service-done-disclosure="">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-control font-semibold text-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
-        ทำแล้ว {items.length} รายการ
-        <span aria-hidden="true" className="shrink-0 text-text-muted transition-transform group-open/done:rotate-180 motion-reduce:transition-none">
-          <ChevronGlyph direction="down" />
-        </span>
-      </summary>
-      <Items items={items} patientView />
-    </details>
-  </>;
-}
-
-/** Read-only by default. Only the SELF server view can supply existing FR-4 forms. */
-export function ServiceProgressCard({ progress, renderRecording, links }: {
+export function ServiceProgressCard({ progress, viewer = "CAREGIVER", links, renderStepAction }: {
   progress: ServiceProgress;
-  renderRecording?: (item: ServiceProgressItem) => React.ReactNode;
+  viewer?: ServiceProgressViewer;
   links?: ServiceProgressLinks;
+  renderStepAction?: (step: RoundStepState) => React.ReactNode;
 }): React.JSX.Element {
   const round = progress.currentRound;
   const pastRounds = progress.rounds.filter((item) => item.state === "COMPLETED");
-  const patientView = renderRecording !== undefined;
-  const roundList = (
-    <ol
-      aria-label="ความคืบหน้ารายครั้ง"
-      className={classNames(!patientView && "mt-4", "flex flex-wrap gap-2", patientView && "max-lg:flex-nowrap")}
-    >
-      {progress.rounds.map((item) => {
-        const content = <>
-          <span aria-hidden="true" className="inline-flex items-center gap-1">
-            <RoundStateIcon status={item.state === "COMPLETED" ? "DONE" : item.state === "CURRENT" ? "TODO" : "LOCKED"} />
-            {item.number}
-          </span>
-          <span className="sr-only">ครั้งที่ {item.number} · {item.state === "COMPLETED" ? "เสร็จแล้ว" : item.state === "CURRENT" ? "ครั้งปัจจุบัน" : "ยังไม่เปิดให้บันทึก"}</span>
-        </>;
-        const current = item.state === "CURRENT" ? "step" : undefined;
-        return <li className={patientView ? "max-lg:shrink-0" : undefined} key={item.number} aria-current={current}>
-          {links && item.state !== "LOCKED" ? (
-            <Link className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-border-strong px-3 text-sm font-semibold text-text hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" href={links.roundHref(item.number)}>
-              {content}
-            </Link>
-          ) : (
-            <span className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-control border border-border px-3 text-sm text-text">{content}</span>
-          )}
-        </li>;
-      })}
-    </ol>
-  );
+  const nextLine = round ? serviceNextLine(round, viewer) : null;
+  const selfRecordable = new Set(round?.selfRecordableStepKeys ?? []);
+
+  // Only a TODO step says who does it, and only a step the patient can record now gets the recording form.
+  const stepAction = (step: RoundStepState): React.ReactNode => {
+    if (step.status !== "TODO") return null;
+    const recordable = selfRecordable.has(roundStepKey(step));
+    return <>
+      <span className="mt-1 block text-xs font-semibold leading-5 text-text-muted" data-step-responsibility="">
+        {recordable ? SELF_RECORDABLE_LABELS[viewer] : STAFF_WILL_DO_LABEL}
+      </span>
+      {recordable ? renderStepAction?.(step) : null}
+    </>;
+  };
 
   return <article className="min-w-0 scroll-mt-6" id={`service-${progress.relationshipId}`} aria-labelledby={`service-heading-${progress.relationshipId}`}>
     <Panel>
       <h3 className="break-words text-lg font-semibold text-text" id={`service-heading-${progress.relationshipId}`}>{progress.hospitalName}</h3>
-      <p className="mt-1 text-sm text-text-muted">{progress.stageLabel}</p>
+      <p className="sr-only">สถานะการดูแล</p>
+      <StatusBadge className="mt-2" variant={ENDED_CARE_STAGES.has(progress.stage) ? "neutral" : "info"}>{progress.stageLabel}</StatusBadge>
       {progress.programId ? <>
-        {round ? <ServiceRoundLine progress={progress} /> : null}
-        {patientView ? (
-          // The relative wrapper contains sr-only labels and pads the scroll box to keep chip focus rings visible.
-          <ScrollRegion label="ความคืบหน้ารายครั้ง เลื่อนดูได้" className="mt-4 max-lg:-mx-1 max-lg:overflow-x-auto max-lg:p-1">
-            {roundList}
-          </ScrollRegion>
-        ) : roundList}
         {round ? <>
-          <ItemList title={patientView ? "บันทึกด้วยตนเอง" : "ผู้ป่วยบันทึกเองได้"} items={round.selfRecordable} empty="ไม่มีรายการที่บันทึกเองได้ในขณะนี้" renderRecording={renderRecording} patientView={patientView} />
-          <ItemList title="เจ้าหน้าที่/อสม. จะทำให้" items={round.staffWillDo} empty="ไม่มีรายการที่รอเจ้าหน้าที่/อสม." patientView={patientView} />
-          {patientView
-            ? <PatientDoneList items={round.done} empty="ยังไม่มีรายการที่ทำแล้วในครั้งนี้" />
-            : <ItemList title="ทำแล้ว" items={round.done} empty="ยังไม่มีรายการที่ทำแล้วในครั้งนี้" patientView={patientView} />}
-          {round.plannedItems === 0 ? <p className="mt-4 text-sm text-text-muted">ยังไม่มีรายการในแผน เจ้าหน้าที่/อสม. จะเพิ่มรายการให้</p> : null}
+          <p className="mt-3 font-semibold text-text">ครั้งที่ {round.number} · ทำแล้ว {round.doneItems}/{round.plannedItems} รายการ</p>
+          {nextLine ? <p className="mt-1 text-sm text-text" data-service-next="">{nextLine}</p> : null}
+        </> : null}
+        {/* The pills' 44px hit areas reach into the panel padding so the first pill lines up with the text. */}
+        <div className={links ? "mt-2 -mx-2" : "mt-3"}>
+          <RoundStrip
+            entries={progress.rounds.map(({ number, state }) => ({ roundNumber: number, state }))}
+            hrefForRound={links?.roundHref}
+            label={`ความคืบหน้าแต่ละครั้งที่ ${progress.hospitalName}`}
+          />
+        </div>
+        {round ? <section className="mt-4 min-w-0 border-t border-border pt-4" aria-label={`ขั้นตอนของครั้งที่ ${round.number}`}>
+          {round.steps.length === 0 ? (
+            <p className="text-sm text-text-muted">ยังไม่มีรายการในแผน เจ้าหน้าที่/อสม. จะเพิ่มรายการให้</p>
+          ) : (
+            <div className="-mx-2">
+              <RoundStepTimeline
+                audience={viewer}
+                completion={null}
+                locked={false}
+                renderStepAction={stepAction}
+                roundNumber={round.number}
+                steps={round.steps}
+              />
+            </div>
+          )}
           {links && round.number >= 3 && round.followupRecorded ? <p className="mt-4 text-sm text-text">
             ครั้งนี้บันทึกการติดตามแล้ว · <Link className={linkClassName} href={links.followupsHref}>ดูในแท็บการติดตาม</Link>
           </p> : null}
-        </> : null}
+        </section> : null}
         {links && pastRounds.length > 0 ? <section className="mt-6 min-w-0 border-t border-border pt-4">
           <h4 className="font-semibold text-text">ครั้งที่ผ่านมา</h4>
           <ul className="mt-1">

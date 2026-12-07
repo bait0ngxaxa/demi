@@ -1979,13 +1979,13 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     expect(before.map(({ relationshipId }) => relationshipId).sort()).toEqual([fixture.relationshipId, secondOwn.id].sort());
     expect(before.some(({ relationshipId }) => relationshipId === other.relationshipId)).toBe(false);
     const current = before.find(({ relationshipId }) => relationshipId === fixture.relationshipId);
-    expect(current?.currentRound?.selfRecordable.some(({ planItemId }) => current.recordingRound?.status.steps.find((step) => step.planItemId === planItemId)?.code === "CONFIDENCE_RULER")).toBe(true);
+    expect(current?.currentRound?.selfRecordableStepKeys).toContain("CONFIDENCE_RULER");
     await recordPatientProgramServiceOneConfidence(patient, { ...request(fixture), score: 8 });
     const servicesAfter = await getOwnServiceProgress(patient, { database: prisma });
     const after = servicesAfter.find(({ relationshipId }) => relationshipId === fixture.relationshipId);
     const ruler = after?.recordingRound?.status.steps.find(({ code }) => code === "CONFIDENCE_RULER");
-    expect(after?.currentRound?.done).toContainEqual(expect.objectContaining({ planItemId: ruler?.planItemId, byPatient: true }));
-    expect(after?.currentRound?.selfRecordable.some(({ planItemId }) => planItemId === ruler?.planItemId)).toBe(false);
+    expect(after?.currentRound?.steps.find(({ planItemId }) => planItemId === ruler?.planItemId)).toMatchObject({ status: "DONE", evidence: { byPatient: true } });
+    expect(after?.currentRound?.selfRecordableStepKeys).not.toContain("CONFIDENCE_RULER");
     expect(JSON.stringify(after)).not.toContain("completedByUser");
     await prisma.patientHospitalRelationship.update({ where: { id: fixture.relationshipId }, data: { endedAt: new Date(), endedByUserId: fixture.owner.userId, endReason: "PP-1 test" } });
     expect((await getOwnServiceProgress(patient, { database: prisma })).map(({ relationshipId }) => relationshipId)).toEqual([secondOwn.id]);

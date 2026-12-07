@@ -6,7 +6,8 @@ import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { deriveCareStage, type CareStage } from "@/modules/care-tracking/domain/care-stage";
 import { PATIENT_PROGRAM_READ_CAPABILITY } from "@/modules/patient-program/policies/patient-program-policy";
-import { ROUND_ITEM_CATALOG } from "@/modules/patient-program-rounds/domain/round-steps";
+import { canPatientRecordStep } from "@/modules/patient-program-rounds/domain/patient-round-recording";
+import { roundStepKey, type RoundState, type RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
 import {
   buildProgramRoundDetail,
   buildProgramRoundsOverview,
@@ -20,12 +21,6 @@ import { assertPatientSelfReadPolicy } from "../policies/patient-self-policy";
 import { patientSelfQueryInternals, type PatientSelfQueryDependencies, type PatientSelfRelationshipContext } from "./patient-self-query-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
-export type ServiceProgressItem = {
-  planItemId: string | null;
-  label: string;
-  byPatient: boolean;
-};
-
 export type ServiceProgress = {
   relationshipId: string;
   hospitalName: string;
@@ -37,13 +32,15 @@ export type ServiceProgress = {
     title: string;
     doneItems: number;
     plannedItems: number;
-    selfRecordable: ServiceProgressItem[];
-    staffWillDo: ServiceProgressItem[];
-    done: ServiceProgressItem[];
+    /** The round's steps in plan order: no recorder names, done notes or skip notes. */
+    steps: readonly RoundStepState[];
+    /** `roundStepKey` of each TODO step the patient can record now (`canPatientRecordStep`). */
+    selfRecordableStepKeys: readonly string[];
     /** Rounds 3-12: the round's behaviour-practice Follow-up is recorded. */
     followupRecorded: boolean;
   } | null;
-  rounds: Array<{ number: number; state: "COMPLETED" | "CURRENT" | "LOCKED"; completedAt: Date | null }>;
+  /** Opened rounds of the active Program only, with the state the staff strip uses. */
+  rounds: Array<{ number: number; state: RoundState; completedAt: Date | null }>;
   /** undefined means the caller has no appointment grant; render no hint of appointment data. */
   nextAppointment?: { scheduledAt: Date } | null;
 };
@@ -74,13 +71,26 @@ type ProgressRecord = Prisma.PatientHospitalRelationshipGetPayload<{ select: typ
 const PATIENT_STAGE_WORDING: Readonly<Record<CareStage, string>> = {
   NOT_STARTED: "ยังไม่เริ่ม",
   READY_FOR_PROGRAM: "รอเริ่มโปรแกรม",
-  IN_ROUND: "กำลังรับบริการครั้งที่",
+  IN_ROUND: "กำลังรับบริการ",
   IN_EXTRA_ROUND: "ครั้งเพิ่มเติม",
   AWAITING_AFTER: "รอการประเมินสุดท้าย",
   AWAITING_PROGRAM_END: "รอจบโปรแกรม",
   PROGRAM_COMPLETED: "จบโปรแกรมแล้ว",
   CARE_ENDED: "สิ้นสุดการดูแลแล้ว",
 };
+
+/**
+ * Drops free text and recorder names that the timeline could otherwise show to a patient or caregiver. The done note
+ * is left out entirely (not nulled), so the projection never carries that field.
+ */
+function toProgressStep({ doneNote, ...step }: RoundStepState): RoundStepState {
+  void doneNote;
+  return {
+    ...step,
+    evidence: step.evidence ? { ...step.evidence, byDisplayName: null } : null,
+    skip: step.skip ? { ...step.skip, note: null, byDisplayName: null } : null,
+  };
+}
 
 /** Allowlist projection: never returns recorder names, clinical answers, free-text notes or staff controls. */
 export function buildServiceProgress(
@@ -110,44 +120,29 @@ export function buildServiceProgress(
         options: { recorderNames: false },
       })
     : null;
-  const selfRecordable: ServiceProgressItem[] = [];
-  const staffWillDo: ServiceProgressItem[] = [];
-  const done: ServiceProgressItem[] = [];
-  for (const step of round?.status.steps ?? []) {
-    const item = { planItemId: step.planItemId ?? null, label: step.label, byPatient: step.evidence?.byPatient === true };
-    if (step.status === "DONE") done.push(item);
-    if (step.status !== "TODO") continue;
-    if (round?.canSelfRecord && step.planItemId && ROUND_ITEM_CATALOG[step.code].patientRecordable && !round.staffRecordedSteps.includes(step.code)) {
-      selfRecordable.push(item);
-    } else {
-      staffWillDo.push(item);
-    }
-  }
+  const steps = (round?.status.steps ?? []).map(toProgressStep);
+  const openedRounds = new Set(opened);
 
   return {
     progress: {
       relationshipId: record.id,
       hospitalName: record.hospital.name,
       stage,
-      stageLabel: stage === "IN_ROUND" || stage === "IN_EXTRA_ROUND"
-        ? `${PATIENT_STAGE_WORDING[stage]} ${current ?? opened.length + 1}`
-        : PATIENT_STAGE_WORDING[stage],
+      stageLabel: PATIENT_STAGE_WORDING[stage],
       programId: program?.id ?? null,
       currentRound: round ? {
         number: round.roundNumber,
         title: round.title,
-        doneItems: done.length,
-        plannedItems: round.status.steps.length,
-        selfRecordable,
-        staffWillDo,
-        done,
+        doneItems: steps.filter((step) => step.status === "DONE").length,
+        plannedItems: steps.length,
+        steps,
+        // The hub offers only open (TODO) steps; a skipped step stays with staff/อสม. here.
+        selfRecordableStepKeys: steps.filter((step) => step.status === "TODO" && canPatientRecordStep(round, step)).map(roundStepKey),
         followupRecorded: program !== null && roundFollowupSummary(program, round.roundNumber) !== null,
       } : null,
-      rounds: program ? buildProgramRoundsOverview(program, { recorderNames: false }).rounds.map((summary) => ({
-        number: summary.roundNumber,
-        state: completed.has(summary.roundNumber) ? "COMPLETED" : summary.roundNumber === current ? "CURRENT" : "LOCKED",
-        completedAt: summary.completedAt,
-      })) : [],
+      rounds: program ? buildProgramRoundsOverview(program, { recorderNames: false }).rounds
+        .filter((summary) => openedRounds.has(summary.roundNumber))
+        .map((summary) => ({ number: summary.roundNumber, state: summary.state, completedAt: summary.completedAt })) : [],
       ...(nextAppointment === undefined ? {} : { nextAppointment }),
     },
     recordingRound: readOnly ? null : round,
