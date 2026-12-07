@@ -12,6 +12,7 @@ import {
   authenticateWithPassword,
   signOutCurrentSession,
 } from "../services/authentication-service";
+import { AuthProviderRateLimitedError } from "../services/supabase-auth-rate-limit";
 import { resolveCurrentActorContext } from "../services/actor-context-service";
 import type { ActorContext } from "../types/actor-context";
 import type { LoginActionState, LogoutActionState } from "./action-state";
@@ -41,7 +42,15 @@ export async function loginAction(
     result = await authenticateWithPassword(parsed.data, {
       clientIpAddress: trustedClientIpAddress(await headers()),
     });
-  } catch {
+  } catch (error: unknown) {
+    if (error instanceof AuthProviderRateLimitedError) {
+      return {
+        status: "ERROR",
+        code: "RATE_LIMIT",
+        message: "ระบบมีผู้ใช้งานจำนวนมากในขณะนี้ กรุณาลองใหม่ในอีกสักครู่",
+      };
+    }
+
     return {
       status: "ERROR",
       code: "AUTH_INFRASTRUCTURE_FAILURE",

@@ -22,6 +22,7 @@ import {
   type ResolvedPasswordLoginIdentity,
 } from "./password-login-identity-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { isSupabaseAuthRateLimited, supabaseAuthRateLimited } from "./supabase-auth-rate-limit";
 
 type SupabaseSignOutOptions = Parameters<SupabaseClient["auth"]["signOut"]>[0];
 
@@ -137,6 +138,9 @@ export async function authenticateWithPassword(
       return { status: "INVALID_CREDENTIALS" };
     }
 
+    // Provider-wide limit, not a credential failure: never counted against the throttle.
+    if (isSupabaseAuthRateLimited(error)) throw supabaseAuthRateLimited("PASSWORD_LOGIN");
+
     throw toInfrastructureError("auth.authenticateWithPassword", error, "Authentication service could not be reached");
   }
 
@@ -145,6 +149,8 @@ export async function authenticateWithPassword(
       await attemptThrottle.recordFailure(throttleInput);
       return { status: "INVALID_CREDENTIALS" };
     }
+
+    if (isSupabaseAuthRateLimited(response.error)) throw supabaseAuthRateLimited("PASSWORD_LOGIN");
 
     throw new InfrastructureError("Authentication service could not be reached");
   }

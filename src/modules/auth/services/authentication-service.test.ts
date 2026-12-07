@@ -15,6 +15,7 @@ import {
   type PasswordAuthenticationProvider,
   type PasswordLoginIdentityResolver,
 } from "./authentication-service";
+import { AuthProviderRateLimitedError } from "./supabase-auth-rate-limit";
 
 const mockedGetServerSupabaseClient = vi.hoisted(() => vi.fn());
 const mockedThrottle = vi.hoisted(() => ({
@@ -129,6 +130,36 @@ describe("password authentication service", () => {
         },
       ),
     ).rejects.toBeInstanceOf(InfrastructureError);
+  });
+
+  it.each([
+    ["returned", "resolve"],
+    ["thrown", "reject"],
+  ] as const)("surfaces a %s provider rate limit without counting a credential failure", async (_label, mode) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const provider = createProvider();
+    const rateLimit = new AuthApiError("Request rate limit reached", 429, "over_request_rate_limit");
+    if (mode === "resolve") {
+      vi.mocked(provider.signInWithPassword).mockResolvedValue({ data: { user: null }, error: rateLimit });
+    } else {
+      vi.mocked(provider.signInWithPassword).mockRejectedValue(rateLimit);
+    }
+
+    await expect(authenticateWithPassword(loginInput, {
+      provider,
+      actorStore: createStore(),
+      resolveLoginIdentity: createLoginIdentityResolver(),
+      clientIpAddress: "192.0.2.1",
+    })).rejects.toBeInstanceOf(AuthProviderRateLimitedError);
+
+    expect(mockedThrottle.recordFailure).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("supabase_auth_rate_limited", { operation: "PASSWORD_LOGIN" });
+    const logged = JSON.stringify(warn.mock.calls);
+    for (const identifier of [loginInput.nationalId, loginInput.password, resolvedLoginIdentity.providerLoginAlias, "192.0.2.1"]) {
+      expect(logged).not.toContain(identifier);
+    }
+    warn.mockRestore();
   });
 
   it("validates the provider identity and DEMI actor after successful authentication", async () => {

@@ -59,6 +59,8 @@ vi.mock("@/modules/auth/services/provider-login-alias", () => ({
 
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
+import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
+
 import {
   CurrentPasswordRejectedError,
   deleteReplacedProviderIdentity,
@@ -168,6 +170,31 @@ describe("Supabase account security provider boundary", () => {
     })).rejects.toMatchObject({ name: "CurrentPasswordRejectedError" });
     expect(isolatedAuth.updateUser).not.toHaveBeenCalled();
     expect(authenticatedAuth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("surfaces a provider rate limit on current-password verification before any update", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    isolatedAuth.signInWithPassword.mockResolvedValue({
+      data: { user: null, session: null },
+      error: new AuthApiError("Request rate limit reached", 429, "over_request_rate_limit"),
+    });
+
+    await expect(updateAuthenticatedPassword({
+      ...providerWindow(),
+      userId: targetUserId,
+      currentPassword: "current password",
+      newPassword: "new long password",
+    })).rejects.toBeInstanceOf(AuthProviderRateLimitedError);
+
+    expect(isolatedAuth.updateUser).not.toHaveBeenCalled();
+    expect(authenticatedAuth.signOut).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("supabase_auth_rate_limited", { operation: "PASSWORD_CHANGE_VERIFY" });
+    const logged = JSON.stringify(warn.mock.calls);
+    for (const identifier of [targetUserId, authSubject, "current password", "new long password"]) {
+      expect(logged).not.toContain(identifier);
+    }
+    warn.mockRestore();
   });
 
   it("distinguishes a documented password rejection from an ambiguous provider response", async () => {

@@ -4,7 +4,8 @@ export type LoginActionState = {
     | "INVALID_INPUT"
     | "INVALID_CREDENTIALS"
     | "APPLICATION_ACCESS_DENIED"
-    | "AUTH_INFRASTRUCTURE_FAILURE";
+    | "AUTH_INFRASTRUCTURE_FAILURE"
+    | "RATE_LIMIT";
   message?: string;
 };
 

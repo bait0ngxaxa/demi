@@ -2,6 +2,7 @@ import { Role, type PrismaClient } from "@prisma/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
 import { ForbiddenError, ValidationError } from "@/shared/errors/application-error";
 
 import { CurrentPasswordRejectedError, PasswordChangeProviderNotStartedError } from "../adapters/supabase-account-security-provider";
@@ -173,6 +174,18 @@ describe("authenticated account password change", () => {
     const { database, state } = createDatabase();
 
     await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() })).rejects.toBeInstanceOf(PasswordChangeProviderNotStartedError);
+    expect(state.operationId).toBeNull();
+    expect(state.reconciliationRequiredAt).toBeNull();
+    expect(state.revocations).toEqual({ workforce: 0, patient: 0, line: 0 });
+  });
+
+  it("releases the fence without counting a credential failure when the provider is rate limited", async () => {
+    const provider = vi.fn().mockRejectedValue(new AuthProviderRateLimitedError());
+    const attemptThrottle = createThrottle();
+    const { database, state } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle })).rejects.toBeInstanceOf(AuthProviderRateLimitedError);
+    expect(attemptThrottle.recordFailure).not.toHaveBeenCalled();
     expect(state.operationId).toBeNull();
     expect(state.reconciliationRequiredAt).toBeNull();
     expect(state.revocations).toEqual({ workforce: 0, patient: 0, line: 0 });
