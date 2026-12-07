@@ -57,8 +57,9 @@ describe("own service progress", () => {
     expect(round?.steps.find(({ code }) => code === "ROUTINE")).toMatchObject({ status: "SKIPPED", skip: { reasonCode: "PATIENT_DECLINED", note: null } });
     expect(round?.selfRecordableStepKeys).toEqual(["KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART"]);
     expect(round).toMatchObject({ doneItems: round?.steps.filter(({ status }) => status === "DONE").length, plannedItems: program.rounds[0].planItems.length });
-    expect(round?.steps.every((step) => step.evidence?.byDisplayName == null && step.skip?.byDisplayName == null && step.doneNote == null)).toBe(true);
-    expect(JSON.stringify(progress)).not.toMatch(/ชื่อเจ้าหน้าที่ลับ|ชื่อผู้ป่วย|ข้อความลับ/);
+    expect(round?.steps.every((step) => step.evidence?.byDisplayName == null && step.skip?.byDisplayName == null)).toBe(true);
+    // Same guard as the caregiver integration test: no done-note field, no recorder field, no score.
+    expect(JSON.stringify(progress)).not.toMatch(/ชื่อเจ้าหน้าที่ลับ|ชื่อผู้ป่วย|ข้อความลับ|recordedBy|doneNote|score/);
     expect(JSON.stringify(recordingRound)).not.toMatch(/ชื่อเจ้าหน้าที่ลับ|ชื่อผู้ป่วย/);
     expect(buildServiceProgress(record, undefined).recordingRound).toBeNull();
     expect(buildServiceProgress(record, undefined).progress).not.toHaveProperty("nextAppointment");

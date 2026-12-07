@@ -79,11 +79,14 @@ const PATIENT_STAGE_WORDING: Readonly<Record<CareStage, string>> = {
   CARE_ENDED: "สิ้นสุดการดูแลแล้ว",
 };
 
-/** Drops free text and recorder names that the timeline could otherwise show to a patient or caregiver. */
-function toProgressStep(step: RoundStepState): RoundStepState {
+/**
+ * Drops free text and recorder names that the timeline could otherwise show to a patient or caregiver. The done note
+ * is left out entirely (not nulled), so the projection never carries that field.
+ */
+function toProgressStep({ doneNote, ...step }: RoundStepState): RoundStepState {
+  void doneNote;
   return {
     ...step,
-    doneNote: null,
     evidence: step.evidence ? { ...step.evidence, byDisplayName: null } : null,
     skip: step.skip ? { ...step.skip, note: null, byDisplayName: null } : null,
   };
