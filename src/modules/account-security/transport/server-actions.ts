@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { createApplicationCredentialUrlBuilder } from "@/lib/env/server";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { signOutCurrentSession } from "@/modules/auth/services/authentication-service";
+import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
 import { PasswordPolicyRejectedError } from "@/modules/auth/domain/password-policy";
 import { PASSWORD_PROVIDER_POLICY_MESSAGE, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { CurrentPasswordRejectedError, PasswordChangeProviderRejectedError } from "../adapters/supabase-account-security-provider";
@@ -77,6 +78,9 @@ export async function changeAuthenticatedPasswordAction(
     }
     if (error instanceof PasswordChangeProviderRejectedError) {
       return { status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน ระบบไม่รับรหัสผ่านใหม่นี้ กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากรหัสเดิมและคาดเดายาก แล้วลองอีกครั้ง" };
+    }
+    if (error instanceof AuthProviderRateLimitedError) {
+      return { status: "ERROR", message: "ระบบมีผู้ใช้งานจำนวนมากในขณะนี้ กรุณาลองใหม่ในอีกสักครู่" };
     }
     if (error instanceof PasswordChangeRecoveryPendingError) {
       return { status: "ERROR", message: "ยังเปลี่ยนรหัสผ่านไม่ได้ บัญชีกำลังเปลี่ยนหรือกู้คืนอยู่ กรุณาอย่าทำรายการซ้ำ หากยังเปลี่ยนไม่ได้ ให้ติดต่อผู้ดูแลระบบ DEMI" };

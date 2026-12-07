@@ -22,6 +22,7 @@ import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, Vali
 import { authenticatedPasswordChangeSchema } from "../schemas/account-security-schemas";
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
 import { assertUserPasswordNotPersonal } from "@/modules/auth/services/password-personal-context-service";
+import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
 import {
   CurrentPasswordRejectedError,
   PasswordChangeProviderNotStartedError,
@@ -357,7 +358,8 @@ export async function changeAuthenticatedUserPassword(
       if (
         error instanceof CurrentPasswordRejectedError ||
         error instanceof PasswordChangeProviderRejectedError ||
-        error instanceof PasswordChangeProviderNotStartedError
+        error instanceof PasswordChangeProviderNotStartedError ||
+        error instanceof AuthProviderRateLimitedError
       ) {
         try {
           await clearPasswordChangeOperation(database, actor.userId, operationId);

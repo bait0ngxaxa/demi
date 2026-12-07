@@ -4,6 +4,7 @@ import {
   authenticateWithPassword,
   signOutCurrentSession,
 } from "../services/authentication-service";
+import { AuthProviderRateLimitedError } from "../services/supabase-auth-rate-limit";
 import { initialLoginActionState, initialLogoutActionState } from "./action-state";
 import { loginAction, logoutAction, switchDemiAccountForLineAction } from "./server-actions";
 
@@ -194,6 +195,22 @@ describe("authentication Server Actions", () => {
       message: "ขณะนี้เข้าสู่ระบบไม่ได้ กรุณาลองอีกครั้ง",
     });
     expect(JSON.stringify(result)).not.toContain("raw provider response");
+  });
+
+  it("maps a provider-wide rate limit to a retry-later Thai response", async () => {
+    mockedAuthenticateWithPassword.mockRejectedValue(new AuthProviderRateLimitedError());
+
+    const result = await loginAction(
+      initialLoginActionState,
+      createLoginFormData("1000000000009", "valid-password"),
+    );
+
+    expect(result).toEqual({
+      status: "ERROR",
+      code: "RATE_LIMIT",
+      message: "ระบบมีผู้ใช้งานจำนวนมากในขณะนี้ กรุณาลองใหม่ในอีกสักครู่",
+    });
+    expect(mockedRedirect).not.toHaveBeenCalled();
   });
 
   it("redirects to login only after sign-out succeeds", async () => {

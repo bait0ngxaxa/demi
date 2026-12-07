@@ -56,6 +56,7 @@ vi.mock("../adapters/supabase-account-security-provider", async () => {
   return { CurrentPasswordRejectedError, PasswordChangeProviderRejectedError, ProviderIdentityRejectedError };
 });
 
+import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
 import {
   CurrentPasswordRejectedError,
   PasswordChangeProviderRejectedError,
@@ -210,6 +211,14 @@ describe("authenticated password change action outcomes", () => {
       message: "ยังไม่ได้เปลี่ยนรหัสผ่าน ระบบไม่รับรหัสผ่านใหม่นี้ กรุณาตั้งรหัสผ่านใหม่ที่ต่างจากรหัสเดิมและคาดเดายาก แล้วลองอีกครั้ง",
     });
     expect(result.message).not.toMatch(sensitive);
+  });
+
+  it("asks the User to retry later when the provider is rate limited", async () => {
+    vi.mocked(changeAuthenticatedUserPassword).mockRejectedValue(new AuthProviderRateLimitedError());
+    const result = await changePassword();
+
+    expect(result).toEqual({ status: "ERROR", message: "ระบบมีผู้ใช้งานจำนวนมากในขณะนี้ กรุณาลองใหม่ในอีกสักครู่" });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
   it("explains a pending credential operation without inviting a retry", async () => {

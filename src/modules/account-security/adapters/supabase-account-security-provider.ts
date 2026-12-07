@@ -10,6 +10,11 @@ import { getPrisma } from "@/lib/db/prisma";
 import { InfrastructureError, ValidationError } from "@/shared/errors/application-error";
 
 import { createProviderLoginAlias, createProviderResetLoginAlias } from "@/modules/auth/services/provider-login-alias";
+import {
+  AuthProviderRateLimitedError,
+  isSupabaseAuthRateLimited,
+  supabaseAuthRateLimited,
+} from "@/modules/auth/services/supabase-auth-rate-limit";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 function createIsolatedAuthClient(signal?: AbortSignal): SupabaseClient {
@@ -45,7 +50,11 @@ export async function updateAuthenticatedPassword(input: {
 }): Promise<{ otherSessionsRevoked: boolean }> {
   let passwordUpdateOutcome: "NOT_STARTED" | "AMBIGUOUS" | "REJECTED" | "CONFIRMED" = "NOT_STARTED";
   let passwordChangeConfirmed = false;
-  let definiteRejection: CurrentPasswordRejectedError | PasswordChangeProviderRejectedError | null = null;
+  let definiteRejection:
+    | CurrentPasswordRejectedError
+    | PasswordChangeProviderRejectedError
+    | AuthProviderRateLimitedError
+    | null = null;
   try {
     const client = await getServerSupabaseClient({ requireWritableCookies: true });
     const currentUser = await client.auth.getUser();
@@ -77,6 +86,11 @@ export async function updateAuthenticatedPassword(input: {
       ) {
         if (isExplicitInvalidPassword(verification.error)) {
           definiteRejection = new CurrentPasswordRejectedError();
+          throw definiteRejection;
+        }
+        // Before any update request: the credential is unchanged and the condition is provider-wide.
+        if (isSupabaseAuthRateLimited(verification.error)) {
+          definiteRejection = supabaseAuthRateLimited("PASSWORD_CHANGE_VERIFY");
           throw definiteRejection;
         }
         throw new Error("Current password was not confirmed for the authenticated user");
