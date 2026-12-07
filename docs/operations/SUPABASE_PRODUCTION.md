@@ -45,7 +45,7 @@ DEMI สร้างผู้ใช้ผ่าน admin API (`auth.admin.create
 | Password → **Leaked password protection** | **On** (มีเฉพาะ Pro) |
 | URL Configuration → Site URL | `<PROD_ORIGIN>` |
 | URL Configuration → Redirect URLs | `<PROD_ORIGIN>` เท่านั้น (ไม่มี wildcard; DEMI ไม่มี redirect flow) |
-| Attack protection / rate limits | ค่า default |
+| Attack protection / rate limits | ยก `rate_limit_token_refresh` และ `rate_limit_otp` ตาม [`RATE_LIMIT_OPERATIONS.md`](RATE_LIMIT_OPERATIONS.md) §1 (ช่องอื่นคงค่า default) |
 
 ข้อควรระวัง: เมื่อเปิด leaked-password protection ถ้าผู้ใช้ตั้งรหัสที่รั่วไหล Supabase จะปฏิเสธ แต่ปัจจุบัน DEMI แสดงข้อความปฏิเสธแบบทั่วไป ไม่ได้บอกว่ารหัสรั่ว ต้องทดสอบใน UAT (`RELEASE_GATE.md` T-12)
 

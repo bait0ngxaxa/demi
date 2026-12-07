@@ -96,6 +96,7 @@ sudo -u demi -H git clone --bare git@github.com:bait0ngxaxa/demi.git /srv/demi/r
 6. Speed / Optimization: ปิด **Rocket Loader** และ HTML minify (ถ้ามี) เพราะแก้ JavaScript/HTML ของ Next.js
 7. Caching: **ห้าม**ใช้ Cache Rule แบบ "Cache Everything" กับ HTML หรือ `/api/*` (หน้าและ API เป็นข้อมูลส่วนบุคคล) ค่า default ของ Cloudflare cache เฉพาะไฟล์ static ซึ่งรวม `/_next/static/*` ที่ Next.js ตั้งเป็น immutable อยู่แล้ว
 8. Security → WAF → Custom rules: เพิ่มกฎ **Skip** (ข้าม Bot Fight Mode/Managed rules ที่บล็อกได้) สำหรับ `http.request.uri.path eq "/api/line/webhook"` และ method `POST` ถ้าไม่ทำ LINE อาจถูก challenge แล้ว webhook ไม่เข้า (ลายเซ็น `x-line-signature` ยังตรวจที่ app เสมอ)
+9. Security → Security rules → Rate limiting rules: สร้างกฎ `demi-public-auth-flood-ceiling` ตาม [`RATE_LIMIT_OPERATIONS.md`](RATE_LIMIT_OPERATIONS.md) §2 (ห้ามรวม `/api/line/webhook`)
 
 ### 1.6 Certificate ฝั่ง origin, mTLS CA และ real IP
 
