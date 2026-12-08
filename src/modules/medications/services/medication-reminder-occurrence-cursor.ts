@@ -19,7 +19,7 @@ function canonicalJson(value: MedicationReminderOccurrenceCursorPayload): Buffer
 
 function tag(actor: ActorContext, bytes: Buffer): Buffer {
   try {
-    return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
+    return createHmac("sha256", getServerEnv().DEMI_APP_SIGNING_SECRET)
       .update(`demi.personal-medication-reminder-cursor.v1\u0000${canonicalReminderUuid(actor.userId)}\u0000${canonicalReminderUuid(actor.personId)}\u0000`, "utf8")
       .update(bytes).digest();
   } catch (error: unknown) { throw toInfrastructureError("medications.tag", error); }

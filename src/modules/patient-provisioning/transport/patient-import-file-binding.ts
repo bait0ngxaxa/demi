@@ -30,7 +30,7 @@ export function createPatientImportPreviewBinding(
   effectiveDate: string | null = null,
   importContractVersion: string = PATIENT_IMPORT_CONTRACT_VERSION,
 ): string {
-  return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
+  return createHmac("sha256", getServerEnv().DEMI_APP_SIGNING_SECRET)
     .update(
       `${PREVIEW_BINDING_CONTEXT}\u0000${importContractVersion}\u0000${actorUserId}\u0000${targetHospitalId}\u0000${effectiveDate ?? ""}\u0000${fileFingerprint}`,
       "utf8",

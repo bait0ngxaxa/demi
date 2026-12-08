@@ -494,11 +494,12 @@ describe("Phase E access decisions (PostgreSQL)", () => {
   });
 
   async function withFlexLineEnvironment<T>(run: () => Promise<T>): Promise<T> {
-    const names = ["DEMI_LINE_LOGIN_CHANNEL_ID", "DEMI_LINE_PUBLIC_ORIGIN", "IDENTITY_HASH_SECRET", "NEXT_PUBLIC_DEMI_LINE_LIFF_ID", "NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID"] as const;
+    const names = ["DEMI_LINE_LOGIN_CHANNEL_ID", "DEMI_LINE_PUBLIC_ORIGIN", "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET", "NEXT_PUBLIC_DEMI_LINE_LIFF_ID", "NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID"] as const;
     const previous = new Map(names.map((name) => [name, process.env[name]]));
     process.env.DEMI_LINE_LOGIN_CHANNEL_ID = "1234567890";
     process.env.DEMI_LINE_PUBLIC_ORIGIN = "https://demi.example.org";
     process.env.IDENTITY_HASH_SECRET ??= "line-test-identity-hash-secret-at-least-32";
+    process.env.DEMI_APP_SIGNING_SECRET ??= "line-test-app-signing-secret-distinct-at-least-32";
     process.env.NEXT_PUBLIC_DEMI_LINE_LIFF_ID = "1234567890-AbCdEfGh";
     process.env.NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID = "1234567890-WorkSpace";
     try {

@@ -46,6 +46,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890"); vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
   vi.stubEnv("IDENTITY_HASH_SECRET", "synthetic-status-identity-secret-at-least-32");
+  vi.stubEnv("DEMI_APP_SIGNING_SECRET", "synthetic-status-app-signing-secret-at-least-32");
   vi.stubEnv("DEMI_LINE_MESSAGING_CHANNEL_SECRET", "synthetic-secret"); vi.stubEnv("DEMI_LINE_MESSAGING_CHANNEL_ACCESS_TOKEN", "synthetic-access");
   vi.stubEnv("DEMI_LINE_MESSAGING_BOT_USER_ID", "U" + "b".repeat(32));
 });

@@ -1874,6 +1874,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
   describe("REC-2B LINE password recovery", () => {
     beforeEach(() => {
       vi.stubEnv("IDENTITY_HASH_SECRET", "rec2b-test-identity-hash-secret-32-chars");
+      vi.stubEnv("DEMI_APP_SIGNING_SECRET", "rec2b-test-app-signing-secret-32-chars");
       vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
       vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
     });
@@ -2428,6 +2429,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
 
     beforeEach(() => {
       vi.stubEnv("IDENTITY_HASH_SECRET", "rec2b-test-identity-hash-secret-32-chars");
+      vi.stubEnv("DEMI_APP_SIGNING_SECRET", "rec2b-test-app-signing-secret-32-chars");
       vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
       vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
     });

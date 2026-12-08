@@ -429,6 +429,8 @@ const database = new PrismaClient({ datasources: { db: { url: environment.DATABA
 const keypair = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const password = randomBytes(24).toString("base64url");
 const secret = randomBytes(32).toString("base64url");
+// Distinct key for short-lived cursors, buckets and bindings; must never equal the identity secret.
+const signingSecret = randomBytes(32).toString("base64url");
 /** providerLoginAlias -> synthetic Supabase session; access token -> user. */
 const sessionsByAlias = new Map();
 const usersByToken = new Map();
@@ -490,7 +492,7 @@ try {
   const publicSupabase = { NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_mobile_layout" };
 
   // Seed through the application services in this process, against the same disposable target only.
-  Object.assign(process.env, environment, publicSupabase, { IDENTITY_HASH_SECRET: secret });
+  Object.assign(process.env, environment, publicSupabase, { IDENTITY_HASH_SECRET: secret, DEMI_APP_SIGNING_SECRET: signingSecret });
   const { createJiti } = require("jiti");
   const jiti = createJiti(import.meta.url, {
     alias: { "@": resolve(root, "src"), "server-only": resolve(root, "node_modules/server-only/empty.js") },
@@ -580,7 +582,7 @@ try {
   // service-role key only reaches the local synthetic provider. LINE variables are set only for --liff, with synthetic
   // LIFF IDs of the same shape as scripts/workspace-liff-browser.mjs.
   const serverEnvironment = { ...system, ...environment, ...publicSupabase, NODE_ENV: production ? "production" : "development", NEXT_TELEMETRY_DISABLED: "1",
-    IDENTITY_HASH_SECRET: secret, SUPABASE_SERVICE_ROLE_KEY: "sb_secret_mobile_layout", SUPABASE_PATIENT_EVIDENCE_BUCKET: "patient-evidence",
+    IDENTITY_HASH_SECRET: secret, DEMI_APP_SIGNING_SECRET: signingSecret, SUPABASE_SERVICE_ROLE_KEY: "sb_secret_mobile_layout", SUPABASE_PATIENT_EVIDENCE_BUCKET: "patient-evidence",
     DEMI_HOSPITAL_REPORTING_CURSOR_SECRET: randomBytes(32).toString("base64url"), DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org",
     ...(workspaceLiff ? { DEMI_LINE_LOGIN_CHANNEL_ID: "1000000001", NEXT_PUBLIC_DEMI_LINE_LIFF_ID: "1000000001-Account", NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID: WORKSPACE_LIFF_ID } : {}) };
   if (production) {

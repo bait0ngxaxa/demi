@@ -19,8 +19,8 @@ export type CurrentLineSession = {
 };
 
 export function hashLineSessionId(sessionId: string): string {
-  const { IDENTITY_HASH_SECRET } = getLineLoginEnv();
-  return createHmac("sha256", IDENTITY_HASH_SECRET)
+  const { DEMI_APP_SIGNING_SECRET } = getLineLoginEnv();
+  return createHmac("sha256", DEMI_APP_SIGNING_SECRET)
     .update(`DEMI_LINE_SESSION_V1:${sessionId}`)
     .digest("hex");
 }
@@ -30,8 +30,8 @@ export function hashLineSessionId(sessionId: string): string {
  * lets the client discard another session's Recovery handoff; it grants nothing.
  */
 export function lineRecoveryHandoffScope(session: CurrentLineSession): string {
-  const { IDENTITY_HASH_SECRET } = getLineLoginEnv();
-  return createHmac("sha256", IDENTITY_HASH_SECRET)
+  const { DEMI_APP_SIGNING_SECRET } = getLineLoginEnv();
+  return createHmac("sha256", DEMI_APP_SIGNING_SECRET)
     .update(`DEMI_LINE_RECOVERY_HANDOFF_V1:${session.userId}:${session.sessionHash}`)
     .digest("hex");
 }

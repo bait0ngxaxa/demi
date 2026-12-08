@@ -5,7 +5,9 @@ import {
   getLineLiffId,
   getLineWorkspaceLiffId,
   isLineFlexMessagesEnabled,
+  lineLoginEnvSchema,
   resolveLineWorkspaceLiffId,
+  serverEnvSchema,
 } from "./server";
 
 describe("workforce activation URL builder", () => {
@@ -87,5 +89,45 @@ describe("LINE Flex notification flag", () => {
   ] as const)("reads %s as %s", (value, expected) => {
     vi.stubEnv("DEMI_LINE_FLEX_MESSAGES_ENABLED", value);
     expect(isLineFlexMessagesEnabled()).toBe(expected);
+  });
+});
+
+describe("identity and app signing secrets", () => {
+  const identity = "schema-test-identity-hash-secret-32-characters";
+  const signing = "schema-test-app-signing-secret-32-characters!";
+  const server = {
+    NODE_ENV: "test",
+    DATABASE_URL: "postgresql://postgres:password@localhost:5432/demi_test",
+    DIRECT_URL: "postgresql://postgres:password@localhost:5432/demi_test",
+    IDENTITY_HASH_SECRET: identity,
+    DEMI_APP_SIGNING_SECRET: signing,
+    NEXT_PUBLIC_SUPABASE_URL: "https://test-project.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
+  };
+  const lineLogin = {
+    DEMI_LINE_LOGIN_CHANNEL_ID: "1234567890",
+    DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org",
+    IDENTITY_HASH_SECRET: identity,
+    DEMI_APP_SIGNING_SECRET: signing,
+  };
+
+  it.each([
+    ["server", serverEnvSchema, server],
+    ["LINE Login", lineLoginEnvSchema, lineLogin],
+  ] as const)("%s env requires a distinct DEMI_APP_SIGNING_SECRET of at least 32 characters", (_name, schema, valid) => {
+    expect(schema.safeParse(valid).success).toBe(true);
+
+    for (const value of [undefined, "", "short-signing-secret"]) {
+      const result = schema.safeParse({ ...valid, DEMI_APP_SIGNING_SECRET: value });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path[0])).toContain("DEMI_APP_SIGNING_SECRET");
+    }
+
+    const shared = schema.safeParse({ ...valid, DEMI_APP_SIGNING_SECRET: ` ${identity} ` });
+    expect(shared.success).toBe(false);
+    expect(shared.error?.issues).toEqual([
+      expect.objectContaining({ path: ["DEMI_APP_SIGNING_SECRET"] }),
+    ]);
+    expect(JSON.stringify(shared.error?.issues)).not.toContain(identity);
   });
 });

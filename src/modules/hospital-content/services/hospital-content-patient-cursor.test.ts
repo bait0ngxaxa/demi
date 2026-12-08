@@ -12,7 +12,7 @@ const hospitalB = "55555555-5555-4555-8555-555555555555";
 const position = { version: 1 as const, category: null, hospitalId: null, firstPublishedAt: "2026-10-05T12:34:56.789Z", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
 const context = `demi.hospital-content.patient-cursor.v1\u0000${actor.userId}\u0000${actor.personId}\u0000${profile}\u0000all\u0000all-hospitals\u0000firstPublishedAt-id-desc:25:all-current-own-ACTIVE-Hospitals\u0000`;
 function signed(payload: Buffer, scope: string = context): string {
-  const mac = createHmac("sha256", process.env.IDENTITY_HASH_SECRET ?? "").update(scope).update(payload).digest("base64url");
+  const mac = createHmac("sha256", process.env.DEMI_APP_SIGNING_SECRET ?? "").update(scope).update(payload).digest("base64url");
   return `${internals.PREFIX}${payload.toString("base64url")}.${mac}`;
 }
 describe("Patient Content position cursor", () => {

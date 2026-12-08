@@ -81,7 +81,7 @@ async function resolveSelection(
 
 function createRecoveryScope(actor: ActorContext): string {
   try {
-    return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
+    return createHmac("sha256", getServerEnv().DEMI_APP_SIGNING_SECRET)
       .update(`demi.hospital-content.create-recovery.v1\u0000${actor.userId.toLowerCase()}\u0000${actor.personId.toLowerCase()}`, "utf8")
       .digest("base64url");
   } catch {

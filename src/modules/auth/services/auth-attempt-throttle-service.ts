@@ -75,7 +75,7 @@ export function createAuthAttemptThrottle(
     async isBlocked(input): Promise<boolean> {
       if (!isValidClock(input.now)) throw new InfrastructureError("Authentication throttle clock is invalid");
       const database = dependencies.database ?? getPrisma();
-      const keys = createThrottleKeys(input, dependencies.secret ?? getServerEnv().IDENTITY_HASH_SECRET);
+      const keys = createThrottleKeys(input, dependencies.secret ?? getServerEnv().DEMI_APP_SIGNING_SECRET);
       try {
         const rows = await database.authenticationAttemptThrottleBucket.findMany({
           where: { keyHash: { in: keys.map(({ keyHash }) => keyHash) }, blockedUntil: { gt: input.now } },
@@ -90,7 +90,7 @@ export function createAuthAttemptThrottle(
     async recordFailure(input): Promise<void> {
       if (!isValidClock(input.now)) throw new InfrastructureError("Authentication throttle clock is invalid");
       const database = dependencies.database ?? getPrisma();
-      const secret = dependencies.secret ?? getServerEnv().IDENTITY_HASH_SECRET;
+      const secret = dependencies.secret ?? getServerEnv().DEMI_APP_SIGNING_SECRET;
       const keys = createThrottleKeys(input, secret);
       const windowExpiresAt = new Date(input.now.getTime() + AUTH_ATTEMPT_THROTTLE.windowMs);
       const blockExpiresAt = new Date(input.now.getTime() + AUTH_ATTEMPT_THROTTLE.blockMs);

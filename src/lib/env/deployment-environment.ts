@@ -39,6 +39,7 @@ const GROUPS: Readonly<Record<Exclude<DeploymentVariableGroup, "RETIRED">, reado
     "DATABASE_URL",
     "DIRECT_URL",
     "IDENTITY_HASH_SECRET",
+    "DEMI_APP_SIGNING_SECRET",
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
@@ -116,9 +117,33 @@ function succeeds(operation: () => unknown): boolean {
   }
 }
 
+/**
+ * Secrets and keys that must each be unique: one shared value would let a leak
+ * or rotation of one silently affect another. Compared trimmed, as the schemas
+ * read them; only names are reported.
+ */
+const DISTINCT_SECRET_VARIABLES = [
+  "IDENTITY_HASH_SECRET",
+  "DEMI_APP_SIGNING_SECRET",
+  "DEMI_HOSPITAL_REPORTING_CURSOR_SECRET",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+] as const;
+
+function sharedSecretValues(): string[] {
+  const namesByValue = new Map<string, string[]>();
+  for (const name of DISTINCT_SECRET_VARIABLES) {
+    const value = read(name)?.trim();
+    if (value === undefined) continue;
+    namesByValue.set(value, [...(namesByValue.get(value) ?? []), name]);
+  }
+  return [...namesByValue.values()].filter((names) => names.length > 1).flat();
+}
+
 function invalidCore(): string[] {
   return [
-    ...schemaFailures(serverEnvSchema, ["NODE_ENV", "DATABASE_URL", "DIRECT_URL", "IDENTITY_HASH_SECRET", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]),
+    ...schemaFailures(serverEnvSchema, ["NODE_ENV", "DATABASE_URL", "DIRECT_URL", "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]),
+    ...sharedSecretValues(),
     ...schemaFailures(supabaseAdminEnvSchema, ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"]),
     ...schemaFailures(patientEvidenceStorageEnvSchema, ["SUPABASE_PATIENT_EVIDENCE_BUCKET"]),
     ...(Buffer.byteLength(read("DEMI_HOSPITAL_REPORTING_CURSOR_SECRET") ?? "", "utf8") < REPORT_CURSOR_SECRET_MIN_BYTES
@@ -142,7 +167,7 @@ function invalidOptional(): string[] {
   }
 
   if (LINE_ACCOUNT_VARIABLES.some((name) => read(name) !== undefined)) {
-    invalid.push(...schemaFailures(lineLoginEnvSchema, ["DEMI_LINE_LOGIN_CHANNEL_ID", "DEMI_LINE_PUBLIC_ORIGIN", "IDENTITY_HASH_SECRET"]));
+    invalid.push(...schemaFailures(lineLoginEnvSchema, ["DEMI_LINE_LOGIN_CHANNEL_ID", "DEMI_LINE_PUBLIC_ORIGIN", "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET"]));
     if (!lineLiffIdEnvSchema.safeParse(process.env.NEXT_PUBLIC_DEMI_LINE_LIFF_ID).success) {
       invalid.push("NEXT_PUBLIC_DEMI_LINE_LIFF_ID");
     }

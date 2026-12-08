@@ -8,14 +8,35 @@ const postgresUrlSchema = z
     message: "Database connection URL must be a PostgreSQL connection URL",
   });
 
+/**
+ * IDENTITY_HASH_SECRET keys persistent identity hashes. DEMI_APP_SIGNING_SECRET
+ * keys short-lived cursors, rate-limit buckets and request bindings and may be
+ * rotated at any time. The two must never be the same key.
+ */
+const identityHashSecretSchema = z.string().trim().min(32);
+const appSigningSecretSchema = z.string().trim().min(32);
+const DISTINCT_APP_SIGNING_SECRET_MESSAGE = "DEMI_APP_SIGNING_SECRET must differ from IDENTITY_HASH_SECRET";
+
+function appSigningSecretIsDistinct(value: {
+  IDENTITY_HASH_SECRET: string;
+  DEMI_APP_SIGNING_SECRET: string;
+}): boolean {
+  return value.DEMI_APP_SIGNING_SECRET !== value.IDENTITY_HASH_SECRET;
+}
+
 export const serverEnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     DATABASE_URL: postgresUrlSchema,
     DIRECT_URL: postgresUrlSchema,
-    IDENTITY_HASH_SECRET: z.string().trim().min(32),
+    IDENTITY_HASH_SECRET: identityHashSecretSchema,
+    DEMI_APP_SIGNING_SECRET: appSigningSecretSchema,
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
     NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().trim().min(1),
+  })
+  .refine(appSigningSecretIsDistinct, {
+    path: ["DEMI_APP_SIGNING_SECRET"],
+    message: DISTINCT_APP_SIGNING_SECRET_MESSAGE,
   });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -46,8 +67,17 @@ export const patientEvidenceStorageEnvSchema = z.object({
 export const lineLoginEnvSchema = z.object({
   DEMI_LINE_LOGIN_CHANNEL_ID: z.string().trim().regex(/^\d{4,20}$/u),
   DEMI_LINE_PUBLIC_ORIGIN: z.string().trim().url(),
-  IDENTITY_HASH_SECRET: z.string().trim().min(32),
+  IDENTITY_HASH_SECRET: identityHashSecretSchema,
+  DEMI_APP_SIGNING_SECRET: appSigningSecretSchema,
 }).superRefine((value, context) => {
+  if (!appSigningSecretIsDistinct(value)) {
+    context.addIssue({
+      code: "custom",
+      path: ["DEMI_APP_SIGNING_SECRET"],
+      message: DISTINCT_APP_SIGNING_SECRET_MESSAGE,
+    });
+  }
+
   const origin = new URL(value.DEMI_LINE_PUBLIC_ORIGIN);
   const localDevelopmentOrigin =
     process.env.NODE_ENV !== "production" &&
@@ -145,6 +175,7 @@ export function getServerEnv(): ServerEnv {
     DATABASE_URL: process.env.DATABASE_URL,
     DIRECT_URL: process.env.DIRECT_URL,
     IDENTITY_HASH_SECRET: process.env.IDENTITY_HASH_SECRET,
+    DEMI_APP_SIGNING_SECRET: process.env.DEMI_APP_SIGNING_SECRET,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   });
@@ -205,6 +236,7 @@ export function getLineLoginEnv(): LineLoginEnv {
     DEMI_LINE_LOGIN_CHANNEL_ID: process.env.DEMI_LINE_LOGIN_CHANNEL_ID,
     DEMI_LINE_PUBLIC_ORIGIN: process.env.DEMI_LINE_PUBLIC_ORIGIN,
     IDENTITY_HASH_SECRET: process.env.IDENTITY_HASH_SECRET,
+    DEMI_APP_SIGNING_SECRET: process.env.DEMI_APP_SIGNING_SECRET,
   });
 
   if (!result.success) {

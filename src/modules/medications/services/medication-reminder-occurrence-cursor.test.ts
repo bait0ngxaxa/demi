@@ -8,6 +8,7 @@ import type { MedicationReminderOccurrenceCursorPayload } from "../schemas/medic
 
 vi.mock("@/lib/env/server", () => ({ getServerEnv: vi.fn() }));
 const secret = "test-only-reminder-secret-32-characters";
+const identitySecret = "test-only-reminder-identity-secret-32-characters";
 const actor: ActorContext = { userId: "11111111-1111-4111-8111-111111111111", personId: "22222222-2222-4222-8222-222222222222", roles: ["PATIENT"], hospitalMemberships: [], osmHospitalRelationships: [] };
 const payload: MedicationReminderOccurrenceCursorPayload = { cursorVersion: 1, sourceVersion: 1, medicationId: "44444444-4444-4444-8444-444444444444", aggregateVersion: "2026-10-03T00:00:00.000Z", from: "2026-10-03T17:00:00.000Z", to: "2026-10-04T17:00:00.000Z", evaluationAsOf: "2026-10-03T16:00:00.000Z", lastDueAt: "2026-10-04T01:00:00.000Z", lastSourceKey: createReminderSourceKey("55555555-5555-4555-8555-555555555555", "2026-10-04") };
 // Test-only signer for deliberately invalid canonical encodings, outside production dependencies.
@@ -19,7 +20,7 @@ function rejected(cursor: string, boundActor = actor): void {
   expect(() => decode(boundActor, cursor)).toThrowError(expect.objectContaining({ code: "VALIDATION", message: "The submitted data is invalid" }));
 }
 describe("canonical actor-bound reminder cursor", () => {
-  beforeEach(() => { vi.resetAllMocks(); vi.mocked(getServerEnv).mockReturnValue({ IDENTITY_HASH_SECRET: secret } as ReturnType<typeof getServerEnv>); });
+  beforeEach(() => { vi.resetAllMocks(); vi.mocked(getServerEnv).mockReturnValue({ IDENTITY_HASH_SECRET: identitySecret, DEMI_APP_SIGNING_SECRET: secret } as ReturnType<typeof getServerEnv>); });
   it("roundtrips exactly nine ordered fields, with independent HMAC fixture", () => {
     const encoded = encode(actor, payload);
     expect(encoded).toBe(signed(Buffer.from(JSON.stringify(payload), "utf8")));
@@ -40,7 +41,9 @@ describe("canonical actor-bound reminder cursor", () => {
     rejected(encoded, { ...actor, userId: payload.medicationId });
     rejected(encoded, { ...actor, personId: payload.medicationId });
     const key = createReminderSourceKey(actor.userId, "2026-10-04");
-    vi.mocked(getServerEnv).mockReturnValue({ IDENTITY_HASH_SECRET: secret + "rotated" } as ReturnType<typeof getServerEnv>);
+    vi.mocked(getServerEnv).mockReturnValue({ IDENTITY_HASH_SECRET: identitySecret + "rotated", DEMI_APP_SIGNING_SECRET: secret } as ReturnType<typeof getServerEnv>);
+    expect(decode(actor, encoded)).toEqual(payload);
+    vi.mocked(getServerEnv).mockReturnValue({ IDENTITY_HASH_SECRET: identitySecret, DEMI_APP_SIGNING_SECRET: secret + "rotated" } as ReturnType<typeof getServerEnv>);
     rejected(encoded);
     expect(createReminderSourceKey(actor.userId, "2026-10-04")).toBe(key);
   });

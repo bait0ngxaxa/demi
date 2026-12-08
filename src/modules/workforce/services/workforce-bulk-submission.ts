@@ -48,7 +48,7 @@ function normalize(value: unknown, depth = 0): unknown {
 }
 
 export function fingerprintWorkforceBulkSubmission(actorUserId: string, input: WorkforceBulkProvisionInput): string {
-  return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
+  return createHmac("sha256", getServerEnv().DEMI_APP_SIGNING_SECRET)
     .update("demi:workforce-bulk:v1\u0000", "utf8")
     .update(JSON.stringify([actorUserId, input.targetHospitalId, input.kind,
       normalize(input.rows), input.rowNumbers ?? input.rows.map((_, index) => index + 1)]), "utf8")

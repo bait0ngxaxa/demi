@@ -30,7 +30,7 @@ function canonical(cursor: HospitalContentWorkCursor): Buffer {
 }
 
 function secret(): string {
-  try { return getServerEnv().IDENTITY_HASH_SECRET; }
+  try { return getServerEnv().DEMI_APP_SIGNING_SECRET; }
   catch (error: unknown) { throw toInfrastructureError("hospital-content.secret", error, "Hospital work content cursor could not be secured"); }
 }
 

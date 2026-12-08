@@ -63,7 +63,7 @@ type CursorPayload = z.infer<typeof cursorPayloadSchema>;
 
 function cursorSigningSecret(): string {
   try {
-    return getServerEnv().IDENTITY_HASH_SECRET;
+    return getServerEnv().DEMI_APP_SIGNING_SECRET;
   } catch (error: unknown) {
     throw toInfrastructureError("appointments.cursorSigningSecret", error, "Appointment cursor signing is not configured");
   }

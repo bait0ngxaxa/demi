@@ -85,7 +85,7 @@ describe("17J.3D executable Account disconnection/recovery PostgreSQL", () => {
   });
   beforeEach(() => {
     vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890"); vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
-    vi.stubEnv("IDENTITY_HASH_SECRET", "synthetic-integration-identity-secret-32-chars"); vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_SECRET", "synthetic-account-channel-secret");
+    vi.stubEnv("IDENTITY_HASH_SECRET", "synthetic-integration-identity-secret-32-chars"); vi.stubEnv("DEMI_APP_SIGNING_SECRET", "synthetic-integration-app-signing-secret-32-chars"); vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_SECRET", "synthetic-account-channel-secret");
   });
   afterEach(async () => {
     await database.lineAuthorizationLifecycle.deleteMany({ where: { binding: { userId: { in: users } } } });
