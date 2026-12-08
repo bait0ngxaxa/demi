@@ -71,6 +71,8 @@ openssl rand -base64 48
 กฎ:
 - ห้ามวางไฟล์ `.env*` ไว้ในโฟลเดอร์ release (`next start` จะอ่าน `.env` ใน cwd เพิ่ม)
 - `IDENTITY_HASH_SECRET` ตั้งครั้งเดียว ห้าม rotate (ดู §5)
+- `DEMI_APP_SIGNING_SECRET` สุ่มอย่างน้อย 32 bytes (`openssl rand -hex 32`) ใช้ลงนาม cursor, rate-limit/throttle bucket, request binding และ LINE intent อายุสั้น; rotate ได้ทุกเมื่อ (ดู §5)
+- secret ทุกตัวต้องมีค่าไม่ซ้ำกัน และห้ามใช้ค่าเดียวกับ Supabase key ใด ๆ: `env:check` และ `/api/health` รายงาน INVALID (เฉพาะชื่อ ไม่แสดงค่า) เมื่อ `IDENTITY_HASH_SECRET`, `DEMI_APP_SIGNING_SECRET`, `DEMI_HOSPITAL_REPORTING_CURSOR_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` หรือ `NEXT_PUBLIC_SUPABASE_ANON_KEY` คู่ใดมีค่าเท่ากัน
 - ตั้งเฉพาะ provider integration ที่จะใช้ตาม `.env.production.example`; optional LINE integration อาจไม่ถูก provisioned โดยไม่มีผลต่อส่วนอื่นของระบบ
 
 ### 1.4 สิทธิ์อ่าน repository (deploy key แบบ read-only)
@@ -340,7 +342,8 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
 
 | ตัวแปร | วิธี | ผลระหว่างเปลี่ยน |
 | --- | --- | --- |
-| `IDENTITY_HASH_SECRET` | **ห้าม rotate** ถ้าไม่มีแผน migration ที่อนุมัติแล้ว (hash ของตัวตนจะเทียบกันไม่ได้) | — |
+| `IDENTITY_HASH_SECRET` | **ห้าม rotate** ถ้าไม่มีแผน migration ที่อนุมัติแล้ว (hash ของตัวตนจะเทียบกันไม่ได้); แผน rotation อยู่ระหว่างทำ (PR ถัดไป: identity keyring) | — |
+| `DEMI_APP_SIGNING_SECRET` | rotate ได้ทุกเมื่อ: สร้างค่าใหม่ (`openssl rand -hex 32`, ต้องไม่ซ้ำกับ secret อื่นหรือ Supabase key) → §4 | รายการที่เปิดค้างไว้กลับไปเริ่มหน้าแรก, ตัวนับ rate-limit/throttle เริ่มใหม่, พรีวิวนำเข้าผู้ป่วย, การลองส่งรายชื่อเจ้าหน้าที่ซ้ำ หรือคำขอยกเลิกเชื่อม/กู้คืนบัญชีผ่าน LINE ที่ค้างอยู่ต้องเริ่มใหม่; ไม่กระทบข้อมูลผู้ใช้หรือการเข้าสู่ระบบ |
 | `DEMI_SCHEDULER_SECRET` | สร้างค่าใหม่ → §4 timer กับ app อ่านไฟล์เดียวกัน | tick ที่ยิงระหว่าง reload อาจได้ 404 รอบถัดไปตามทัน |
 | `DEMI_HOSPITAL_REPORTING_CURSOR_SECRET` | §4 | cursor แบ่งหน้าเดิมใช้ไม่ได้ ผู้ใช้โหลดรายงานใหม่ |
 | `DATABASE_URL` / `DIRECT_URL` (รหัสผ่าน DB) | Supabase → Database → Reset password → แก้ทั้งสองค่า → §4 | ช่วงสั้นๆ ระหว่างเปลี่ยนรหัสจนถึง reload จะต่อ DB ไม่ได้ |

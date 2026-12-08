@@ -646,7 +646,7 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
     const hitCount = async (category: "IP" | "IDENTITY", principal: string) => (await prisma.publicSelfRegistrationRateLimitBucket.findFirst({
       where: {
         category,
-        keyHash: publicSelfRegistrationRateLimitInternals.hashRateLimitKey(category, principal, getServerEnv().IDENTITY_HASH_SECRET),
+        keyHash: publicSelfRegistrationRateLimitInternals.hashRateLimitKey(category, principal, getServerEnv().DEMI_APP_SIGNING_SECRET),
       },
       select: { hitCount: true },
     }))?.hitCount;

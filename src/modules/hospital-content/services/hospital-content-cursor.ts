@@ -37,7 +37,7 @@ function canonical(cursor: HospitalContentCursor): Buffer {
 
 function getCursorSecret(): string {
   try {
-    return getServerEnv().IDENTITY_HASH_SECRET;
+    return getServerEnv().DEMI_APP_SIGNING_SECRET;
   } catch (error: unknown) {
     throw toInfrastructureError("hospital-content.getCursorSecret", error, "Hospital Content cursor could not be secured");
   }

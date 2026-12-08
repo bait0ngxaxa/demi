@@ -26,7 +26,7 @@ function canonical(cursor: SupportReportCursor): Buffer {
 /** `scope` names the listing a cursor belongs to: the ADMIN inbox with its filters, or one reporter's own history. */
 function signature(actor: ActorContext, scope: string, payload: Buffer): Buffer {
   let key: string;
-  try { key = getServerEnv().IDENTITY_HASH_SECRET; }
+  try { key = getServerEnv().DEMI_APP_SIGNING_SECRET; }
   catch (error: unknown) { throw toInfrastructureError("support.signature", error, "Support report cursor could not be secured"); }
   return createHmac("sha256", key)
     .update(`demi.support-report.cursor.v2\u0000${actor.userId.toLowerCase()}\u0000${actor.personId.toLowerCase()}\u0000${scope}\u0000createdAt-id-desc:25\u0000`, "utf8")

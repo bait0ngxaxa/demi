@@ -22,6 +22,7 @@ function run(overrides) {
       DEMI_LINE_LOGIN_CHANNEL_ID: "1234567890",
       DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org",
       IDENTITY_HASH_SECRET: "line-test-identity-hash-secret-at-least-32",
+      DEMI_APP_SIGNING_SECRET: "line-test-app-signing-secret-distinct-at-least-32",
       NEXT_PUBLIC_DEMI_LINE_LIFF_ID: "1234567890-Account",
       ...overrides,
     },

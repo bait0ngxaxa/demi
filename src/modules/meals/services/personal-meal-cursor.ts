@@ -14,7 +14,7 @@ function canonical(value: MealCursor): Buffer {
 }
 function tag(actor: ActorContext, bytes: Buffer): Buffer {
   try {
-    return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
+    return createHmac("sha256", getServerEnv().DEMI_APP_SIGNING_SECRET)
       .update(`demi.personal-meal.cursor.v1\u0000${actor.userId.toLowerCase()}\u0000${actor.personId.toLowerCase()}\u0000occurredOn-createdAt-id-desc:50:no-filter\u0000`, "utf8")
       .update(bytes).digest();
   } catch (error: unknown) { throw toInfrastructureError("meals.tag", error); }

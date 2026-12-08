@@ -576,11 +576,12 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
       expect(reply).not.toContain(created.appointmentId);
 
       // ADR-0033: with Flex on, the same read answers with one card from the extended projection.
-      const previousEnvironment = new Map(["DEMI_LINE_LOGIN_CHANNEL_ID", "DEMI_LINE_PUBLIC_ORIGIN", "IDENTITY_HASH_SECRET", "NEXT_PUBLIC_DEMI_LINE_LIFF_ID", "NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID"]
+      const previousEnvironment = new Map(["DEMI_LINE_LOGIN_CHANNEL_ID", "DEMI_LINE_PUBLIC_ORIGIN", "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET", "NEXT_PUBLIC_DEMI_LINE_LIFF_ID", "NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID"]
         .map((name) => [name, process.env[name]] as const));
       process.env.DEMI_LINE_LOGIN_CHANNEL_ID = "1234567890";
       process.env.DEMI_LINE_PUBLIC_ORIGIN = "https://demi.example.org";
       process.env.IDENTITY_HASH_SECRET ??= "line-test-identity-hash-secret-at-least-32";
+      process.env.DEMI_APP_SIGNING_SECRET ??= "line-test-app-signing-secret-distinct-at-least-32";
       process.env.NEXT_PUBLIC_DEMI_LINE_LIFF_ID = "1234567890-AbCdEfGh";
       process.env.NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID = "1234567890-WorkSpace";
       try {
@@ -1658,8 +1659,10 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
       channel: process.env.DEMI_LINE_LOGIN_CHANNEL_ID,
       origin: process.env.DEMI_LINE_PUBLIC_ORIGIN,
       identity: process.env.IDENTITY_HASH_SECRET,
+      signing: process.env.DEMI_APP_SIGNING_SECRET,
     };
     process.env.IDENTITY_HASH_SECRET ??= "line-test-identity-hash-secret-at-least-32";
+    process.env.DEMI_APP_SIGNING_SECRET ??= "line-test-app-signing-secret-distinct-at-least-32";
     process.env.DEMI_LINE_LOGIN_CHANNEL_ID = "1234567890";
     process.env.DEMI_LINE_PUBLIC_ORIGIN = "https://demi.example.org";
     process.env.NEXT_PUBLIC_DEMI_LINE_LIFF_ID = "1234567890-AbCdEfGh";
@@ -1717,6 +1720,7 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
         ["DEMI_LINE_LOGIN_CHANNEL_ID", previous.channel],
         ["DEMI_LINE_PUBLIC_ORIGIN", previous.origin],
         ["IDENTITY_HASH_SECRET", previous.identity],
+        ["DEMI_APP_SIGNING_SECRET", previous.signing],
       ] as const) {
         if (value === undefined) delete process.env[name];
         else process.env[name] = value;

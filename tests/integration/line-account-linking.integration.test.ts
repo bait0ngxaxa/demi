@@ -212,6 +212,7 @@ describe("Phase 17J.1 LINE PostgreSQL invariants", () => {
     vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
     vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
     vi.stubEnv("IDENTITY_HASH_SECRET", "line-test-identity-hash-secret-at-least-32");
+    vi.stubEnv("DEMI_APP_SIGNING_SECRET", "line-test-app-signing-secret-distinct-at-least-32");
   });
 
   afterEach(async () => {

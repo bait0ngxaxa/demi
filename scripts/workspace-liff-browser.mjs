@@ -68,6 +68,8 @@ const subject = randomUUID();
 const identity = `liff-browser-${randomUUID().slice(0, 8)}`;
 const password = randomBytes(24).toString("base64url");
 const secret = randomBytes(32).toString("base64url");
+// Distinct key for short-lived cursors, buckets and bindings; must never equal the identity secret.
+const signingSecret = randomBytes(32).toString("base64url");
 let token;
 let session;
 const provider = createServer(async (request, response) => {
@@ -157,7 +159,7 @@ try {
   const base = production ? `http://${publicHost}` : `http://127.0.0.1:${port}`;
   const system = Object.fromEntries(Object.entries(process.env).filter(([name]) => ["PATH", "Path", "PATHEXT", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ComSpec"].includes(name)));
   const nextBin = resolve(root, "node_modules/next/dist/bin/next");
-  const serverEnvironment = { ...system, ...environment, NODE_ENV: production ? "production" : "development", NEXT_TELEMETRY_DISABLED: "1", IDENTITY_HASH_SECRET: secret,
+  const serverEnvironment = { ...system, ...environment, NODE_ENV: production ? "production" : "development", NEXT_TELEMETRY_DISABLED: "1", IDENTITY_HASH_SECRET: secret, DEMI_APP_SIGNING_SECRET: signingSecret,
     NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_liff_browser", DEMI_LINE_LOGIN_CHANNEL_ID: "1000000001", DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org",
     NEXT_PUBLIC_DEMI_LINE_LIFF_ID: "1000000001-Account", NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID: workspaceId };
   if (production) {

@@ -32,7 +32,7 @@ function canonical(value: PatientSelfMeasurementCursor): Buffer {
 
 function tag(actor: ActorContext, bytes: Buffer): Buffer {
   try {
-    return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
+    return createHmac("sha256", getServerEnv().DEMI_APP_SIGNING_SECRET)
       .update(`demi.patient-self-measurement.cursor.v1\u0000${actor.userId.toLowerCase()}\u0000${actor.personId.toLowerCase()}\u0000measuredAt-id-desc:own50:care-team20\u0000`, "utf8")
       .update(bytes)
       .digest();

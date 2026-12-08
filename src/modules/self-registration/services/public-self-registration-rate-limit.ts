@@ -63,7 +63,7 @@ function assertUsablePrincipal(principal: string, secret: string): void {
 /** PostgreSQL stores only HMAC keys; an outage fails closed for public lookups. */
 export function createPublicSelfRegistrationRateLimiter(
   database?: RateLimitDatabase,
-  secret: string = getServerEnv().IDENTITY_HASH_SECRET,
+  secret: string = getServerEnv().DEMI_APP_SIGNING_SECRET,
 ): PublicSelfRegistrationLookupRateLimiter {
   return {
     async consume(category, principal, now) {

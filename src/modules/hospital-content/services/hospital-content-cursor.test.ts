@@ -26,7 +26,7 @@ const cursor = {
 };
 const context = `demi.hospital-content.publisher-cursor.v1\u0000${actor.userId}\u0000${actor.personId}\u0000${hospitalId}\u0000updatedAt-id-desc:25:all-statuses:no-filter\u0000`;
 
-function signedToken(payload: Buffer, scope = context, secret = process.env.IDENTITY_HASH_SECRET ?? ""): string {
+function signedToken(payload: Buffer, scope = context, secret = process.env.DEMI_APP_SIGNING_SECRET ?? ""): string {
   const signature = createHmac("sha256", secret).update(scope, "utf8").update(payload).digest("base64url");
   return `${hospitalContentCursorInternals.PREFIX}${payload.toString("base64url")}.${signature}`;
 }
@@ -35,7 +35,7 @@ describe("Hospital Content publisher cursor", () => {
   it("round trips canonical JSON and matches an independent HMAC-SHA256 fixture", () => {
     const token = encodeHospitalContentCursor(actor, cursor);
     const payload = Buffer.from(JSON.stringify(cursor), "utf8");
-    const expectedTag = createHmac("sha256", process.env.IDENTITY_HASH_SECRET ?? "")
+    const expectedTag = createHmac("sha256", process.env.DEMI_APP_SIGNING_SECRET ?? "")
       .update(context, "utf8")
       .update(payload)
       .digest("base64url");
@@ -84,7 +84,7 @@ describe("Hospital Content publisher cursor", () => {
   it("produces a different tag under a rotated signing secret", () => {
     const payload = hospitalContentCursorInternals.canonical(cursor);
     const currentTag = hospitalContentCursorInternals.signature(actor, hospitalId, payload);
-    const rotatedTag = createHmac("sha256", `${process.env.IDENTITY_HASH_SECRET ?? ""}-rotated`)
+    const rotatedTag = createHmac("sha256", `${process.env.DEMI_APP_SIGNING_SECRET ?? ""}-rotated`)
       .update(context, "utf8")
       .update(payload)
       .digest();

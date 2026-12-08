@@ -27,6 +27,7 @@ const serverEnv: ServerEnv = {
   DATABASE_URL: "postgresql://test:test@localhost:5432/test",
   DIRECT_URL: "postgresql://test:test@localhost:5432/test",
   IDENTITY_HASH_SECRET: "test-secret-test-secret-test-secret",
+  DEMI_APP_SIGNING_SECRET: "test-app-signing-secret-test-app-signing",
   NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
 };

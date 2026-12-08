@@ -7,6 +7,7 @@ const core = {
   DATABASE_URL: "postgresql://user:pass@db.example.org:5432/postgres",
   DIRECT_URL: "postgresql://user:pass@db.example.org:5432/postgres",
   IDENTITY_HASH_SECRET: "i".repeat(40),
+  DEMI_APP_SIGNING_SECRET: "s".repeat(40),
   NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
   SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
@@ -36,6 +37,7 @@ describe("deployment environment check", () => {
   it.each([
     ["DATABASE_URL", "mysql://user:pass@db.example.org/x"],
     ["IDENTITY_HASH_SECRET", "too-short"],
+    ["DEMI_APP_SIGNING_SECRET", "too-short"],
     ["DEMI_HOSPITAL_REPORTING_CURSOR_SECRET", "r".repeat(31)],
     ["DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org/"],
     ["NODE_ENV", "staging"],
@@ -46,6 +48,48 @@ describe("deployment environment check", () => {
     expect(report.valid).toBe(false);
     expect(status(report, name)).toBe("INVALID");
     expect(JSON.stringify(report)).not.toContain(value);
+  });
+
+  it("reports a missing DEMI_APP_SIGNING_SECRET as MISSING", () => {
+    vi.stubEnv("DEMI_APP_SIGNING_SECRET", "");
+    const report = checkDeploymentEnvironment("runtime");
+    expect(report.valid).toBe(false);
+    expect(status(report, "DEMI_APP_SIGNING_SECRET")).toBe("MISSING");
+  });
+
+  it.each([
+    ["IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET", "shared-secret-value-".repeat(3)],
+    ["DEMI_APP_SIGNING_SECRET", "DEMI_HOSPITAL_REPORTING_CURSOR_SECRET", "shared-secret-value-".repeat(3)],
+    ["IDENTITY_HASH_SECRET", "DEMI_HOSPITAL_REPORTING_CURSOR_SECRET", "shared-secret-value-".repeat(3)],
+    ["IDENTITY_HASH_SECRET", "SUPABASE_SERVICE_ROLE_KEY", "shared-secret-value-".repeat(3)],
+    ["DEMI_APP_SIGNING_SECRET", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "shared-secret-value-".repeat(3)],
+    ["DEMI_HOSPITAL_REPORTING_CURSOR_SECRET", "SUPABASE_SERVICE_ROLE_KEY", "shared-secret-value-".repeat(3)],
+  ])("reports %s and %s sharing one value as INVALID without exposing it", (first, second, value) => {
+    vi.stubEnv(first, value);
+    vi.stubEnv(second, value);
+    for (const profile of ["runtime", "production"] as const) {
+      const report = checkDeploymentEnvironment(profile);
+      expect(report.valid).toBe(false);
+      expect(status(report, first)).toBe("INVALID");
+      expect(status(report, second)).toBe("INVALID");
+      expect(JSON.stringify(report)).not.toContain(value);
+    }
+  });
+
+  it("compares secrets as the runtime reads them, ignoring surrounding whitespace", () => {
+    vi.stubEnv("DEMI_APP_SIGNING_SECRET", ` ${core.IDENTITY_HASH_SECRET} `);
+    const report = checkDeploymentEnvironment("runtime");
+    expect(status(report, "IDENTITY_HASH_SECRET")).toBe("INVALID");
+    expect(status(report, "DEMI_APP_SIGNING_SECRET")).toBe("INVALID");
+  });
+
+  it("validates the LINE Login signing secret alongside the identity secret once LINE is provisioned", () => {
+    vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
+    vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_LIFF_ID", "1234567890-Account");
+    vi.stubEnv("DEMI_APP_SIGNING_SECRET", "too-short");
+    const report = checkDeploymentEnvironment("production");
+    expect(report.valid).toBe(false);
+    expect(status(report, "DEMI_APP_SIGNING_SECRET")).toBe("INVALID");
   });
 
   it("reports a missing core variable as MISSING", () => {
