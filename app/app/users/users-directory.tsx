@@ -144,30 +144,32 @@ export function UsersDirectory({ hospitals, page, filters }: {
                 const relationshipStatus = hospitalRelationshipStatusPresentation(row.kind, row.relationshipStatus);
                 const needsIdentityProof = row.identityAssurance === "CAREGIVER_INVITATION";
                 return (
-                  <li className="flex flex-col gap-3 border-t border-line px-4 py-4 first:border-t-0 sm:flex-row sm:items-center sm:justify-between sm:px-6" key={row.relationshipId}>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-ink">{row.displayName}</p>
-                      <p className="mt-1 text-sm text-muted">
-                        {row.hospitalNumber ? `HN ${row.hospitalNumber} · ` : null}
-                        {ACTIVATION_METHOD_LABELS[row.method]} · เพิ่มเมื่อ {dateFormat.format(row.addedAt)}
-                      </p>
-                      {row.selfRegisteredAt ? (
-                        <p className="mt-1 text-xs font-medium text-brand-strong">ลงทะเบียนเองเมื่อ {dateFormat.format(row.selfRegisteredAt)}</p>
-                      ) : null}
-                      {needsIdentityProof ? <p className="mt-1 text-xs text-text-muted">บัญชีนี้สร้างผ่านคำเชิญจากญาติหรือผู้ดูแล</p> : null}
-                      {row.latestPasswordReset ? (
-                        <p className="mt-1 text-xs leading-5 text-text-muted">
-                          รีเซ็ตรหัสผ่านล่าสุด {dateFormat.format(row.latestPasswordReset.completedAt)} · {row.latestPasswordReset.path}
+                  <li className="border-t border-line px-4 py-4 first:border-t-0 sm:px-6" key={row.relationshipId}>
+                    <div className="grid gap-3 @2xl/workspace:grid-cols-[minmax(0,1fr)_auto] @2xl/workspace:items-start @2xl/workspace:gap-x-6">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink">{row.displayName}</p>
+                        <p className="mt-1 text-sm text-muted">
+                          {row.hospitalNumber ? `HN ${row.hospitalNumber} · ` : null}
+                          {ACTIVATION_METHOD_LABELS[row.method]} · เพิ่มเมื่อ {dateFormat.format(row.addedAt)}
                         </p>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {needsIdentityProof ? (
-                        <StatusBadge variant="danger">ต้องยืนยันตัวตนก่อนใช้งาน</StatusBadge>
-                      ) : null}
-                      {accountStatus ? <StatusBadge variant={accountStatus.variant}>{accountStatus.label}</StatusBadge> : null}
-                      <StatusBadge variant={relationshipStatus.variant}>{relationshipStatus.label}</StatusBadge>
-                      <Link className={buttonClassName({ variant: "secondary", size: "compact" })} href={`/app/users/${row.kind}/${encodeURIComponent(row.relationshipId)}`}>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {needsIdentityProof ? (
+                            <StatusBadge variant="danger">ต้องยืนยันตัวตนก่อนใช้งาน</StatusBadge>
+                          ) : null}
+                          {accountStatus ? <StatusBadge variant={accountStatus.variant}>{accountStatus.label}</StatusBadge> : null}
+                          <StatusBadge variant={relationshipStatus.variant}>{relationshipStatus.label}</StatusBadge>
+                        </div>
+                        {row.selfRegisteredAt ? (
+                          <p className="mt-1 text-xs font-medium text-brand-strong">ลงทะเบียนเองเมื่อ {dateFormat.format(row.selfRegisteredAt)}</p>
+                        ) : null}
+                        {needsIdentityProof ? <p className="mt-1 text-xs text-text-muted">บัญชีนี้สร้างผ่านคำเชิญจากญาติหรือผู้ดูแล</p> : null}
+                        {row.latestPasswordReset ? (
+                          <p className="mt-1 text-xs leading-5 text-text-muted">
+                            รีเซ็ตรหัสผ่านล่าสุด {dateFormat.format(row.latestPasswordReset.completedAt)} · {row.latestPasswordReset.path}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Link className={buttonClassName({ variant: "secondary", size: "compact", className: "justify-self-start @2xl/workspace:justify-self-end" })} href={`/app/users/${row.kind}/${encodeURIComponent(row.relationshipId)}`}>
                         ดูรายละเอียด
                       </Link>
                     </div>

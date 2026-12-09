@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { WorkforceListResult, WorkforceListRow } from "@/modules/workforce/services/workforce-service";
+import { DETAIL_ACTION_ROW_GRID, directChildren, listRows, rowSkeleton } from "../../../tests/support/detail-action-row";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -107,5 +108,61 @@ describe("OWNER workforce roster", () => {
     expect(html).toContain("เพิ่มเจ้าหน้าที่ / อสม.");
     expect(html).not.toContain("มุมมองสำหรับสมาชิกโรงพยาบาล");
     expect(html).not.toContain("สมาชิกโรงพยาบาล</span>");
+  });
+});
+
+describe("layout contract — workforce rows", () => {
+  const ROW = "border-t border-line px-4 py-4 first:border-t-0 sm:px-6";
+  const oneBadge: WorkforceListRow = { ...row, id: "row-one-badge" };
+  const twoBadges: WorkforceListRow = {
+    ...row,
+    id: "row-two-badges",
+    accountStatus: UserStatus.SUSPENDED,
+    relationshipStatus: MembershipStatus.SUSPENDED,
+    activationExpiresAt: new Date("2026-12-20T03:00:00.000Z"),
+    selfRegisteredAt: new Date("2026-11-01T00:00:00.000Z"),
+  };
+  const cases = [
+    { fixture: oneBadge, badges: ["พร้อมใช้งาน"] },
+    { fixture: twoBadges, badges: ["บัญชีถูกระงับ", "พักสิทธิ์เจ้าหน้าที่ในโรงพยาบาลนี้ชั่วคราว"] },
+  ];
+
+  function rows(): string[] {
+    const rendered = listRows(render([oneBadge, twoBadges]), ROW);
+    expect(rendered).toHaveLength(2);
+    return rendered;
+  }
+
+  it("lays each row out as the content and detail-action grid from the workspace container breakpoint", () => {
+    for (const rowMarkup of rows()) expect(rowMarkup).toContain(`<div class="${DETAIL_ACTION_ROW_GRID}">`);
+  });
+
+  it("keeps the badges in the content column before the detail link", () => {
+    const rendered = rows();
+    cases.forEach(({ badges }, index) => {
+      const rowMarkup = rendered[index] ?? "";
+      const [content] = directChildren(directChildren(rowMarkup)[0]?.markup ?? "");
+      expect(content?.className).toBe("min-w-0");
+      for (const badge of badges) {
+        expect(content?.markup).toContain(`>${badge}</span>`);
+        expect(rowMarkup.indexOf(badge)).toBeLessThan(rowMarkup.indexOf("<a "));
+      }
+    });
+    expect(rendered[1]).toContain("ลิงก์ล่าสุดหมดอายุ");
+    expect(rendered[1]).toContain("ลงทะเบียนเองเมื่อ");
+    expect(rendered[0]).not.toContain("ลงทะเบียนเองเมื่อ");
+  });
+
+  it("puts only the detail link in the action column, as the last element of the row grid", () => {
+    rows().forEach((rowMarkup, index) => {
+      const gridChildren = directChildren(directChildren(rowMarkup)[0]?.markup ?? "");
+      expect(gridChildren.map((child) => child.tag)).toEqual(["div", "a"]);
+      expect(gridChildren[1]?.markup).toMatch(new RegExp(`^<a [^>]*href="/app/workforce/staff/${cases[index]?.fixture.id}"[^>]*>ดูรายละเอียด</a>$`, "u"));
+    });
+  });
+
+  it("renders the same row skeleton for one-badge and two-badge rows", () => {
+    const [first, second] = rows();
+    expect(rowSkeleton(second ?? "")).toBe(rowSkeleton(first ?? ""));
   });
 });
