@@ -72,6 +72,22 @@ function displayHospitalNumber(hospitalNumber: string | null): string {
   return hospitalNumber ?? "ไม่ระบุ";
 }
 
+/** One fixed-track meta column of a directory row: same label and value structure for HN and status. */
+function PatientDirectoryMeta({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <dl className="min-w-0">
+      <dt className="text-xs text-text-muted">{label}</dt>
+      <dd className="mt-1 min-w-0">{children}</dd>
+    </dl>
+  );
+}
+
 function PatientDirectoryList({
   items,
 }: {
@@ -92,7 +108,7 @@ function PatientDirectoryList({
                 className="group block px-5 py-5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-7"
                 href={relationshipPath}
               >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+                <div className="grid gap-4 @2xl/workspace:grid-cols-[minmax(0,1fr)_12rem_9rem] @2xl/workspace:items-start @2xl/workspace:gap-x-8">
                   <div className="min-w-0">
                     <h3 className="break-words text-lg font-semibold text-text group-hover:text-brand-strong">
                       {item.displayName}
@@ -104,15 +120,17 @@ function PatientDirectoryList({
                       </StatusBadge>
                     ) : null}
                   </div>
-                  <dl className="shrink-0 text-sm leading-6 sm:text-right">
-                    <dt className="text-text-muted">HN ของโรงพยาบาลนี้</dt>
-                    <dd className="font-semibold text-text">{displayHospitalNumber(item.hospitalNumber)}</dd>
-                  </dl>
-                  <div className="shrink-0 sm:text-right">
-                    <p className="text-xs text-text-muted">สถานะผู้ป่วย</p>
-                    <StatusBadge variant={item.classification ? "info" : "neutral"}>
-                      {getPatientClassificationLabel(item.classification)}
-                    </StatusBadge>
+                  <div className="grid grid-cols-2 gap-4 @2xl/workspace:contents">
+                    <PatientDirectoryMeta label="HN ของโรงพยาบาลนี้">
+                      <span className="block break-words text-sm font-semibold leading-6 text-text [overflow-wrap:anywhere]">
+                        {displayHospitalNumber(item.hospitalNumber)}
+                      </span>
+                    </PatientDirectoryMeta>
+                    <PatientDirectoryMeta label="สถานะผู้ป่วย">
+                      <StatusBadge variant={item.classification ? "info" : "neutral"}>
+                        {getPatientClassificationLabel(item.classification)}
+                      </StatusBadge>
+                    </PatientDirectoryMeta>
                   </div>
                 </div>
               </Link>
