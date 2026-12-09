@@ -201,22 +201,24 @@ export function WorkforceWorkspace({
                 const statuses = statusFor(row);
                 const kindPath = row.kind === "OSM" ? "osm" : "staff";
                 return (
-                  <li className="flex flex-col gap-3 border-t border-line px-4 py-4 first:border-t-0 sm:flex-row sm:items-center sm:justify-between sm:px-6" key={`${row.kind}-${row.id}`}>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-ink">{row.displayName}</p>
-                      <p className="mt-1 break-all text-sm text-muted">เบอร์ติดต่อ: {row.contactPhone ?? "ยังไม่ได้ระบุ"}</p>
-                      <p className="mt-1 text-sm text-muted">{kindName(row)}</p>
-                      {row.activationExpiresAt ? (
-                        <p className="mt-1 text-xs text-muted">ลิงก์ล่าสุดหมดอายุ {new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(row.activationExpiresAt)}</p>
-                      ) : null}
-                      {row.selfRegisteredAt ? (
-                        <p className="mt-1 text-xs font-medium text-brand-strong">ลงทะเบียนเองเมื่อ {new Intl.DateTimeFormat("th-TH", { dateStyle: "medium" }).format(row.selfRegisteredAt)}</p>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      {statuses.map((status) => <StatusBadge key={status.label} variant={status.variant}>{status.label}</StatusBadge>)}
+                  <li className="border-t border-line px-4 py-4 first:border-t-0 sm:px-6" key={`${row.kind}-${row.id}`}>
+                    <div className="grid gap-3 @2xl/workspace:grid-cols-[minmax(0,1fr)_auto] @2xl/workspace:items-start @2xl/workspace:gap-x-6">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink">{row.displayName}</p>
+                        <p className="mt-1 break-all text-sm text-muted">เบอร์ติดต่อ: {row.contactPhone ?? "ยังไม่ได้ระบุ"}</p>
+                        <p className="mt-1 text-sm text-muted">{kindName(row)}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {statuses.map((status) => <StatusBadge key={status.label} variant={status.variant}>{status.label}</StatusBadge>)}
+                        </div>
+                        {row.activationExpiresAt ? (
+                          <p className="mt-1 text-xs text-muted">ลิงก์ล่าสุดหมดอายุ {new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(row.activationExpiresAt)}</p>
+                        ) : null}
+                        {row.selfRegisteredAt ? (
+                          <p className="mt-1 text-xs font-medium text-brand-strong">ลงทะเบียนเองเมื่อ {new Intl.DateTimeFormat("th-TH", { dateStyle: "medium" }).format(row.selfRegisteredAt)}</p>
+                        ) : null}
+                      </div>
                       <Link
-                        className={buttonClassName({ variant: "secondary", size: "compact" })}
+                        className={buttonClassName({ variant: "secondary", size: "compact", className: "justify-self-start @2xl/workspace:justify-self-end" })}
                         href={`/app/workforce/${kindPath}/${encodeURIComponent(row.id)}`}
                       >
                         ดูรายละเอียด
