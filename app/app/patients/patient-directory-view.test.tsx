@@ -90,6 +90,60 @@ describe("Hospital patient directory", () => {
     }
   });
 
+  describe("layout contract — patient directory row columns", () => {
+    const baseItem = result.items[0];
+    if (!baseItem) throw new Error("fixture requires one directory item");
+    const longHospitalNumber = "H".repeat(64);
+    const rowsResult: PatientDirectoryPage = {
+      ...result,
+      items: [
+        { ...baseItem, patientHospitalRelationshipId: "row-unclassified", hospitalNumber: null, classification: null, selfRegisteredAt: null },
+        { ...baseItem, patientHospitalRelationshipId: "row-self-registered", hospitalNumber: longHospitalNumber, classification: "DIABETES", selfRegisteredAt: new Date("2026-11-01T00:00:00.000Z") },
+      ],
+    };
+
+    function rows(): string[] {
+      const list = render(rowsResult).match(/<ul[^>]*aria-label="รายชื่อผู้ป่วย"[^>]*>([\s\S]*?)<\/ul>/u)?.[1] ?? "";
+      return list.match(/<li>[\s\S]*?<\/li>/gu) ?? [];
+    }
+
+    function columnStructure(row: string): string {
+      return row
+        .replace(/<h3[\s\S]*?<\/h3>|<p[\s\S]*?<\/p>|<span[\s\S]*?<\/span>|<a [^>]*>/gu, "")
+        .replace(/>[^<]+</gu, "><");
+    }
+
+    it("lays each row out on fixed grid tracks from the workspace container breakpoint", () => {
+      const [row] = rows();
+      expect(row).toContain("grid gap-4 @2xl/workspace:grid-cols-[minmax(0,1fr)_12rem_9rem] @2xl/workspace:items-start @2xl/workspace:gap-x-8");
+      expect(row).toContain("grid grid-cols-2 gap-4 @2xl/workspace:contents");
+      expect(row).not.toMatch(/grid-cols-\[[^\]]*auto/u);
+    });
+
+    it("renders HN and status as the same dl structure with the same label style", () => {
+      for (const row of rows()) {
+        const lists = row.match(/<dl[\s\S]*?<\/dl>/gu) ?? [];
+        expect(lists).toHaveLength(2);
+        expect(lists[0]).toContain('<dt class="text-xs text-text-muted">HN ของโรงพยาบาลนี้</dt>');
+        expect(lists[1]).toContain('<dt class="text-xs text-text-muted">สถานะผู้ป่วย</dt>');
+        for (const list of lists) expect(list).toMatch(/^<dl class="min-w-0"><dt class="text-xs text-text-muted">[^<]+<\/dt><dd class="mt-1 min-w-0">/u);
+      }
+    });
+
+    it("wraps a 64-character HN inside its track and shows ไม่ระบุ for a missing HN", () => {
+      const [unclassified, selfRegistered] = rows();
+      expect(unclassified).toContain(">ไม่ระบุ</span>");
+      expect(selfRegistered).toMatch(new RegExp(`<span class="[^"]*break-words[^"]*\\[overflow-wrap:anywhere\\][^"]*">${longHospitalNumber}</span>`, "u"));
+    });
+
+    it("gives rows with and without self-registration the same column structure", () => {
+      const [unclassified, selfRegistered] = rows();
+      expect(selfRegistered).toContain("ลงทะเบียนเองเมื่อ");
+      expect(unclassified).not.toContain("ลงทะเบียนเองเมื่อ");
+      expect(columnStructure(selfRegistered ?? "")).toBe(columnStructure(unclassified ?? ""));
+    });
+  });
+
   it("no longer carries the former service task mode (CT-2: /app/services)", () => {
     const html = render();
 
