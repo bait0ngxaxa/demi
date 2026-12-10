@@ -3,9 +3,12 @@
 import Form from "next/form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 
-import { Button, buttonClassName } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
+import { DirectoryFilters } from "@/components/ui/directory-filters";
+import { DirectorySearchRow } from "@/components/ui/directory-search-row";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { SearchInput } from "@/components/ui/search-input";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
@@ -53,6 +56,32 @@ export function UsersDirectory({ hospitals, page, filters }: {
   const [switching, startSwitch] = useTransition();
   const hospitalId = page.hospital.id;
   const kindLabel = USER_KIND_LABELS[filters.kind];
+  const appliedKey = directoryHref(hospitalId, filters);
+  const [draft, setDraft] = useState({ appliedKey, term: filters.search });
+  if (draft.appliedKey !== appliedKey) setDraft({ appliedKey, term: filters.search });
+
+  const appliedFilters = [];
+  if (filters.status) {
+    appliedFilters.push({
+      label: USER_STATUS_PRESENTATION[filters.status].label,
+      removeHref: directoryHref(hospitalId, filters, { status: null, cursor: null }),
+    });
+  }
+  if (filters.method) {
+    appliedFilters.push({
+      label: ACTIVATION_METHOD_LABELS[filters.method],
+      removeHref: directoryHref(hospitalId, filters, { method: null, cursor: null }),
+    });
+  }
+  const clearFiltersHref = appliedFilters.length
+    ? directoryHref(hospitalId, filters, { status: null, method: null, cursor: null })
+    : undefined;
+  const clearAllHref = filters.search && appliedFilters.length
+    ? directoryHref(hospitalId, filters, { status: null, method: null, search: "", cursor: null })
+    : undefined;
+
+  const searchLabel = filters.kind === "patient" ? "ค้นหาชื่อหรือ HN" : "ค้นหาชื่อ";
+  const hasCriteria = Boolean(filters.search) || appliedFilters.length > 0;
 
   return (
     <div className="content-workspace break-words">
@@ -66,25 +95,30 @@ export function UsersDirectory({ hospitals, page, filters }: {
         title="ผู้ใช้และสิทธิ์"
       />
 
-      <div className="pt-8">
+      <div className="pt-5">
         <Panel>
           <label className="block text-sm font-semibold text-ink" htmlFor="users-hospital">โรงพยาบาลที่จัดการ</label>
           <Select
             className="mt-2 max-w-xl"
             disabled={switching}
             id="users-hospital"
-            onChange={(event) => startSwitch(() => router.push(directoryHref(event.target.value, filters, { cursor: null })))}
+            onChange={(event) => startSwitch(() => router.push(directoryHref(event.target.value, filters, {
+              cursor: null,
+              search: filters.kind === "patient" ? "" : filters.search,
+            })))}
             value={hospitalId}
           >
             {hospitals.map((hospital) => <option key={hospital.id} value={hospital.id}>{hospital.name}</option>)}
           </Select>
+          {hospitals.length > 1 && filters.kind === "patient" && filters.search ? (
+            <p className="mt-2 text-sm text-text-muted">คำค้นชื่อหรือ HN จะถูกล้างเมื่อเปลี่ยนโรงพยาบาล</p>
+          ) : null}
           {switching ? <p className="mt-2 text-sm text-text-muted" role="status">กำลังเปลี่ยนโรงพยาบาล...</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">
             <Link className={buttonClassName({ variant: "secondary", size: "compact" })} href={`/app/workforce/new?hospitalId=${encodeURIComponent(hospitalId)}&step=1`}>เพิ่มเจ้าหน้าที่ / อสม.</Link>
             <Link className={buttonClassName({ variant: "secondary", size: "compact" })} href={`/app/patients/provision?hospitalId=${encodeURIComponent(hospitalId)}`}>นำเข้าผู้ป่วย</Link>
             <Link className={buttonClassName({ variant: "secondary", size: "compact" })} href={`/app/workforce?hospitalId=${encodeURIComponent(hospitalId)}`}>จัดการเจ้าหน้าที่และนำเข้ารายชื่อ</Link>
           </div>
-          <CaregiverPasswordResetSearch hospitalId={hospitalId} hospitalName={page.hospital.name} />
         </Panel>
 
         <nav aria-label="ประเภทผู้ใช้งาน" className="mt-6 flex flex-wrap gap-2 border-b border-line">
@@ -100,43 +134,62 @@ export function UsersDirectory({ hospitals, page, filters }: {
           ))}
         </nav>
 
-        <Panel className="mt-6">
-          <Form action="/app/users" className="grid gap-4 sm:grid-cols-[1fr_14rem_14rem_auto] sm:items-end">
+        <Panel aria-label="ค้นหาและกรองผู้ใช้" className="mt-4 space-y-3">
+          <Form action="/app/users" aria-label="ค้นหาผู้ใช้" className="space-y-2" scroll={false}>
             <input name="hospitalId" type="hidden" value={hospitalId} />
             <input name="tab" type="hidden" value={filters.kind} />
-            <label className="block space-y-2 text-sm font-semibold" htmlFor="users-search">
-              <span>{filters.kind === "patient" ? "ค้นหาชื่อหรือ HN" : "ค้นหาชื่อ"}</span>
-              <SearchInput defaultValue={filters.search} id="users-search" key={filters.search} maxLength={120} name="search" />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold" htmlFor="users-status">
-              <span>สถานะ</span>
-              <Select defaultValue={filters.status ?? ""} id="users-status" name="status">
-                <option value="">ทุกสถานะ</option>
-                {(["PENDING", "ACTIVE", "SUSPENDED", "REMOVED"] as const).map((status) => (
-                  <option key={status} value={status}>{USER_STATUS_PRESENTATION[status].label}</option>
-                ))}
-              </Select>
-            </label>
-            <label className="block space-y-2 text-sm font-semibold" htmlFor="users-method">
-              <span>วิธีเปิดใช้งาน</span>
-              <Select defaultValue={filters.method ?? ""} id="users-method" name="method">
-                <option value="">ทุกวิธี</option>
-                {(["SELF_REGISTERED", "INVITE", "ASSISTED", "NOT_ACTIVATED"] as const).map((method) => (
-                  <option key={method} value={method}>{ACTIVATION_METHOD_LABELS[method]}</option>
-                ))}
-              </Select>
-            </label>
-            <Button type="submit">ค้นหา</Button>
+            <input name="status" type="hidden" value={filters.status ?? ""} />
+            <input name="method" type="hidden" value={filters.method ?? ""} />
+            <label className="block text-sm font-semibold" htmlFor="users-search">{searchLabel}</label>
+            <DirectorySearchRow>
+              <SearchInput
+                autoComplete="off"
+                id="users-search"
+                maxLength={120}
+                name="search"
+                onClear={() => setDraft({ appliedKey, term: "" })}
+                onInput={(event) => setDraft({ appliedKey, term: event.currentTarget.value })}
+                placeholder={filters.kind === "patient" ? "พิมพ์ชื่อ นามสกุล หรือ HN" : "พิมพ์ชื่อหรือนามสกุล"}
+                submitOnClear={Boolean(filters.search)}
+                value={draft.term}
+              />
+            </DirectorySearchRow>
           </Form>
+          <DirectoryFilters applied={appliedFilters} clearAllHref={clearAllHref} clearFiltersHref={clearFiltersHref}>
+            <Form action="/app/users" aria-label="ตัวกรองผู้ใช้" className="grid gap-3 @2xl/workspace:grid-cols-[repeat(2,minmax(0,1fr))_auto] @2xl/workspace:items-end" scroll={false}>
+              <input name="hospitalId" type="hidden" value={hospitalId} />
+              <input name="tab" type="hidden" value={filters.kind} />
+              <input name="search" type="hidden" value={filters.search} />
+              <label className="block space-y-2 text-sm font-semibold" htmlFor="users-status">
+                <span>สถานะ</span>
+                <Select defaultValue={filters.status ?? ""} id="users-status" key={appliedKey} name="status">
+                  <option value="">ทุกสถานะ</option>
+                  {(["PENDING", "ACTIVE", "SUSPENDED", "REMOVED"] as const).map((status) => (
+                    <option key={status} value={status}>{USER_STATUS_PRESENTATION[status].label}</option>
+                  ))}
+                </Select>
+              </label>
+              <label className="block space-y-2 text-sm font-semibold" htmlFor="users-method">
+                <span>วิธีเปิดใช้งาน</span>
+                <Select defaultValue={filters.method ?? ""} id="users-method" key={appliedKey} name="method">
+                  <option value="">ทุกวิธี</option>
+                  {(["SELF_REGISTERED", "INVITE", "ASSISTED", "NOT_ACTIVATED"] as const).map((method) => (
+                    <option key={method} value={method}>{ACTIVATION_METHOD_LABELS[method]}</option>
+                  ))}
+                </Select>
+              </label>
+              <PendingSubmitButton pendingLabel="กำลังใช้ตัวกรอง…" variant="secondary">ใช้ตัวกรอง</PendingSubmitButton>
+            </Form>
+          </DirectoryFilters>
         </Panel>
 
         <section aria-labelledby="users-heading" className="mt-6 min-w-0 overflow-hidden rounded-panel border border-border bg-surface">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
             <h2 className="text-xl font-semibold tracking-[-0.02em]" id="users-heading">{kindLabel}</h2>
-            <StatusBadge>{page.rows.length} รายการในหน้านี้</StatusBadge>
+            <p className="text-sm text-text-muted" role="status">{page.rows.length} รายการในหน้านี้</p>
           </div>
           {page.rows.length === 0 ? (
-            <p className="px-4 py-10 text-center text-sm leading-6 text-muted sm:px-6">ไม่พบรายการที่ตรงกับตัวกรอง</p>
+            <p className="px-4 py-10 text-center text-sm leading-6 text-muted sm:px-6">{hasCriteria ? "ไม่พบผู้ใช้ตามเงื่อนไขที่เลือก" : "ยังไม่มีผู้ใช้ในรายการนี้"}</p>
           ) : (
             <ul>
               {page.rows.map((row) => {
@@ -187,6 +240,7 @@ export function UsersDirectory({ hospitals, page, filters }: {
             ) : null}
           </nav>
         </section>
+        <CaregiverPasswordResetSearch key={hospitalId} hospitalId={hospitalId} hospitalName={page.hospital.name} />
       </div>
     </div>
   );

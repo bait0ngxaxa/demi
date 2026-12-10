@@ -97,3 +97,22 @@ describe("layout contract — users directory rows", () => {
     expect(rowSkeleton(minimal ?? "")).toBe(rowSkeleton(full ?? ""));
   });
 });
+
+describe("users directory applied filters", () => {
+  it("keeps the tab and Hospital, resets the cursor, and clears filters independently of the term", () => {
+    const html = renderToStaticMarkup(
+      <UsersDirectory
+        filters={{ kind: "patient", status: "ACTIVE", method: "ASSISTED", search: "HN-001", cursor: "next-page" }}
+        hospitals={[{ id: hospital.id, name: hospital.name }]}
+        page={{ hospital, rows: [], nextCursor: null }}
+      />,
+    );
+    const query = `hospitalId=${hospital.id}&amp;tab=patient`;
+    expect(html).toContain(`href="/app/users?${query}&amp;search=HN-001">ล้างตัวกรอง`);
+    expect(html).toContain(`href="/app/users?${query}">ล้างทั้งหมด`);
+    expect(html).toContain("ตัวกรอง (2)");
+    expect(html).toContain("ค้นหาชื่อหรือ HN");
+    expect(html).toContain("ไม่พบผู้ใช้ตามเงื่อนไขที่เลือก");
+    expect(html.indexOf("ค้นหาชื่อหรือ HN")).toBeLessThan(html.indexOf("รีเซ็ตรหัสผ่านบัญชีผู้ดูแลญาติ"));
+  });
+});
