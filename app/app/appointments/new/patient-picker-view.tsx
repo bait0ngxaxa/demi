@@ -2,12 +2,13 @@ import Form from "next/form";
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
-import { SearchInput } from "@/components/ui/search-input";
+import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { PatientLookupForm } from "@/modules/patient-directory/presentation/patient-lookup-form";
 import type { PatientDirectoryLookupType } from "@/modules/patient-directory/schemas/patient-directory-schemas";
 import type { PatientDirectoryItem } from "@/modules/patient-directory/services/patient-directory-query-service";
 import type { WorkAppointmentHospitalScope } from "@/modules/appointments/services/work-appointment-query-service";
@@ -62,43 +63,42 @@ export function AppointmentPatientPicker({
         <Alert role="status" variant="info">ยังไม่มีผู้ป่วยที่สร้างนัดหมายได้</Alert>
       ) : (
         <>
-          <Panel>
-            <Form action="/app/appointments/new" className="grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-2 text-sm font-semibold text-text">
-                โรงพยาบาล
-                <Select defaultValue={selectedScope.hospitalId} name="hospitalId">
+          <section aria-label="โรงพยาบาลที่สร้างนัดหมาย" className="space-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="text-sm leading-6 text-text-muted">โรงพยาบาลที่สร้างนัดหมาย</p>
+              <p className="min-w-0 text-sm font-semibold leading-6 text-text [overflow-wrap:anywhere]">{selectedScope.hospitalName}</p>
+            </div>
+            {scopes.length > 1 ? (
+              <Form action="/app/appointments/new" aria-label="เปลี่ยนโรงพยาบาล" className="flex max-w-2xl flex-wrap items-center gap-2">
+                <Select aria-label="เลือกโรงพยาบาล" className="min-w-36 flex-1" defaultValue={selectedScope.hospitalId} key={selectedScope.hospitalId} name="hospitalId">
                   {scopes.map((scope) => <option key={scope.hospitalId} value={scope.hospitalId}>{scope.hospitalName}</option>)}
                 </Select>
-              </label>
-              <label className="block space-y-2 text-sm font-semibold text-text">
-                ค้นหาจาก
-                <Select defaultValue={lookupType} name="lookupType">
-                  <option value="NAME">ชื่อผู้ป่วย</option>
-                  <option value="HOSPITAL_NUMBER">HN</option>
-                </Select>
-              </label>
-              <label className="block space-y-2 text-sm font-semibold text-text sm:col-span-2">
-                คำค้นหา
-                <SearchInput
-                  autoComplete="off"
-                  defaultValue={value}
-                  key={value}
-                  maxLength={120}
-                  name="value"
-                />
-              </label>
-              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                <Button type="submit">ค้นหาผู้ป่วย</Button>
-                <Link className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-strong underline" href={pickerHref({ hospitalId: selectedScope.hospitalId, lookupType: "NAME", value: "", page: 1 })}>ล้างการค้นหา</Link>
-              </div>
-            </Form>
+                <PendingSubmitButton pendingLabel="กำลังเปลี่ยนโรงพยาบาล…" variant="secondary">เปลี่ยนโรงพยาบาล</PendingSubmitButton>
+              </Form>
+            ) : null}
+          </section>
+          <Panel aria-label="ค้นหาผู้ป่วยเพื่อสร้างนัดหมาย">
+            <PatientLookupForm
+              action="/app/appointments/new"
+              invalid={Boolean(errorMessage)}
+              scopeKey={selectedScope.hospitalId}
+              lookupType={lookupType}
+              value={value}
+            >
+              <input name="hospitalId" type="hidden" value={selectedScope.hospitalId} />
+            </PatientLookupForm>
+            {errorMessage ? (
+              <Link className={buttonClassName({ variant: "ghost", className: "mt-2" })} href={pickerHref({ hospitalId: selectedScope.hospitalId, lookupType: "NAME", value: "", page: 1 })} prefetch={false} scroll={false}>
+                ล้างการค้นหา
+              </Link>
+            ) : null}
           </Panel>
 
           {errorMessage ? <Alert role="alert" variant="warning">{errorMessage}</Alert> : null}
 
-          {items.length > 0 ? (
+          {!errorMessage && (items.length > 0 ? (
             <section aria-label="ผลการค้นหาผู้ป่วย" className="space-y-3">
-              <p className="text-sm text-text-muted">พบ {total.toLocaleString("th-TH")} รายการ</p>
+              <p className="text-sm text-text-muted" role="status">พบ {total.toLocaleString("th-TH")} รายการ</p>
               <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
                 {items.map((item) => (
                   <li key={item.patientHospitalRelationshipId}>
@@ -109,7 +109,7 @@ export function AppointmentPatientPicker({
                     >
                       <span className="min-w-0">
                         <span className="block break-words font-semibold text-text group-hover:text-brand-strong">{item.displayName}</span>
-                        <span className="mt-1 block break-words text-sm text-text-muted">{item.hospital.name}{item.hospitalNumber ? ` · HN ${item.hospitalNumber}` : ""}</span>
+                        <span className="mt-1 block break-words text-sm text-text-muted [overflow-wrap:anywhere]">{item.hospital.name}{item.hospitalNumber ? ` · HN ${item.hospitalNumber}` : ""}</span>
                       </span>
                       <span className={buttonClassName({ variant: "secondary", size: "compact" })}>เลือกผู้ป่วย</span>
                     </Link>
@@ -126,10 +126,10 @@ export function AppointmentPatientPicker({
             </section>
           ) : (
             <div className="rounded-panel border border-dashed border-border bg-surface px-5 py-9 text-center sm:px-7">
-              <p className="font-semibold text-text">ไม่พบผู้ป่วยตามคำค้นหานี้</p>
+              <p className="font-semibold text-text">{value ? "ไม่พบผู้ป่วยตามคำค้นหา" : "ยังไม่มีผู้ป่วยที่สร้างนัดหมายได้ในโรงพยาบาลนี้"}</p>
               <p className="mt-2 text-sm leading-6 text-text-muted">ลองเปลี่ยนคำค้นหาหรือเลือกโรงพยาบาลอื่น</p>
             </div>
-          )}
+          ))}
         </>
       )}
       <p className="text-center"><Link className="text-sm font-semibold text-brand-strong underline" href="/app/appointments">กลับไปรายการนัดหมาย</Link></p>

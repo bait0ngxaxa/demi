@@ -9,6 +9,7 @@ import {
   PATIENT_ASSIGN_OSM_CAPABILITY,
 } from "@/modules/patient-assignment/policies/patient-osm-assignment-policy";
 import {
+  PATIENT_DIRECTORY_HOSPITAL_NUMBER_MAX_LENGTH,
   PATIENT_DIRECTORY_NAME_MAX_LENGTH,
   type PatientDirectoryClassificationFilter,
   type PatientDirectoryLookupType,
@@ -115,8 +116,10 @@ export default async function PatientDirectoryPage({
   const lookupType: PatientDirectoryLookupType =
     requestedLookupType === "HOSPITAL_NUMBER" ? "HOSPITAL_NUMBER" : "NAME";
   const requestedValue = firstSearchParam(params.value) ?? "";
-  const displayValue =
-    requestedValue.length <= PATIENT_DIRECTORY_NAME_MAX_LENGTH ? requestedValue : "";
+  const maxLength = lookupType === "HOSPITAL_NUMBER"
+    ? PATIENT_DIRECTORY_HOSPITAL_NUMBER_MAX_LENGTH
+    : PATIENT_DIRECTORY_NAME_MAX_LENGTH;
+  const displayValue = requestedValue.length <= maxLength ? requestedValue : "";
   const requestedClassification = firstSearchParam(params.classification);
   const classificationFilter: PatientDirectoryClassificationFilter =
     requestedClassification === "RISK" || requestedClassification === "DIABETES"
@@ -135,12 +138,7 @@ export default async function PatientDirectoryPage({
   };
 
   let result: PatientDirectoryPage | null = null;
-  let classificationCounts: PatientClassificationCounts = {
-    total: 0,
-    risk: 0,
-    diabetes: 0,
-    unclassified: 0,
-  };
+  let classificationCounts: PatientClassificationCounts | null = null;
   let errorMessage: string | null = null;
 
   try {

@@ -33,6 +33,7 @@ import {
 } from "./navigation-visual-audit-profile.mjs";
 import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS, expectedHomeAuditCases } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
+import { assertSearchDirectoryLayout, exerciseNetworkDirectoryScope, exercisePatientDirectorySearch, SEARCH_DIRECTORY_ROUTES, SEARCH_DIRECTORY_VIEWPORTS } from "./search-directory-audit-profile.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -46,12 +47,13 @@ const workspaceLiff = process.argv.includes("--liff");
 const stepTimeout = workspaceLiff ? 45_000 : 120_000;
 const headerProfile = process.argv.includes("--header");
 const navigationProfile = process.argv.includes("--navigation");
+const searchProfile = process.argv.includes("--search");
 const desktopOnly = process.argv.includes("--desktop");
-assert([homeOnly, headerProfile, navigationProfile].filter(Boolean).length <= 1, "--home, --header and --navigation are separate profiles");
+assert([homeOnly, headerProfile, navigationProfile, searchProfile].filter(Boolean).length <= 1, "Home, header, navigation and search are separate profiles");
 assert(!workspaceLiff || homeOnly || headerProfile || navigationProfile, "--liff is only supported with --home, --header or --navigation");
 assert(!desktopOnly || homeOnly || headerProfile, "--desktop is a focused recheck for --home or --header");
 /** Header and navigation evidence: --output, --baseline and --compare, a manifest, and screenshots of the first viewport. */
-const evidenceProfile = headerProfile || navigationProfile;
+const evidenceProfile = headerProfile || navigationProfile || searchProfile;
 /** Home, header and navigation profiles sign in only their own roles and seed the multi-role Home accounts. */
 const profileMode = homeOnly || evidenceProfile;
 const progress = (message) => { if (profileMode) console.log(`[audit] ${message}`); };
@@ -63,7 +65,8 @@ const argument = (name) => {
 };
 const baseline = evidenceProfile ? argument("--baseline") : null;
 assert(baseline === null || /^[\w./-]+$/u.test(baseline), "--baseline must be a plain git ref or commit");
-const defaultEvidenceDirectory = navigationProfile ? ".artifacts/navigation-visual-identity" : ".artifacts/workspace-header-visual-identity";
+const defaultEvidenceDirectory = searchProfile ? ".artifacts/search-directory"
+  : navigationProfile ? ".artifacts/navigation-visual-identity" : ".artifacts/workspace-header-visual-identity";
 const profileSuffix = `${workspaceLiff ? "-liff" : ""}${desktopOnly ? "-desktop" : ""}`;
 const defaultHomeDirectory = `.artifacts/home-visual-identity${profileSuffix}`;
 // Keep the historical full Home default. Explicit or focused output follows the shared ownership rules.
@@ -86,6 +89,7 @@ const VIEWPORTS = [
 const ROUTES = homeOnly ? HOME_AUDIT_ROUTES
   : headerProfile ? headerAuditRoutes({ liff: workspaceLiff })
   : navigationProfile ? navigationAuditRoutes({ liff: workspaceLiff })
+  : searchProfile ? SEARCH_DIRECTORY_ROUTES
   : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
 const homeViewports = HOME_AUDIT_VIEWPORTS;
 const isDesktopRecheckWidth = (width) => Number(width) === 1440;
@@ -502,7 +506,7 @@ try {
   await resetDisposableDatabase();
   const { seedMobileLayoutFixture } = await jiti.import(resolve(root, "tests/mobile-layout/mobile-layout-fixture.ts"));
   fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
-  const fixture = await seedMobileLayoutFixture({ homeOnly: profileMode, longNamePatient: headerProfile });
+  const fixture = await seedMobileLayoutFixture({ homeOnly: profileMode && !searchProfile, longNamePatient: headerProfile || searchProfile });
   for (const account of fixture.accounts) syntheticSession(authUrl, account);
   // The Terms version the fixture accepted (the same query as tests/integration/support/legal.ts).
   const terms = await database.legalDocumentVersion.findFirst({
@@ -632,14 +636,14 @@ try {
     }
   }
   progress("Fixture authentication complete");
-  const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES)])];
+  const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES), ...(searchProfile ? ["PATIENT_LONG_NAME"] : [])])];
   assert.deepEqual(Object.keys(states).sort(), expectedRoles.sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
   const viewports = homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS
-    : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : VIEWPORTS;
+    : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : searchProfile ? SEARCH_DIRECTORY_VIEWPORTS : VIEWPORTS;
   const runViewports = desktopOnly ? viewports.filter(({ width }) => isDesktopRecheckWidth(width)) : viewports;
   for (const viewport of runViewports) {
-    const reducedMotion = navigationProfile && viewport.width === NAVIGATION_REDUCED_MOTION_WIDTH;
+    const reducedMotion = (navigationProfile && viewport.width === NAVIGATION_REDUCED_MOTION_WIDTH) || (searchProfile && viewport.width === 430);
     for (const [role, patterns] of Object.entries(ROUTES)) {
       const context = await browser.newContext({
         ...(states[role] ? { storageState: states[role] } : {}),
@@ -733,7 +737,7 @@ try {
               .filter((image) => image.getClientRects().length > 0).every((image) => image.complete));
           }
           // The header and navigation profiles keep the first viewport: the header, sidebar and bottom tabs.
-          await captureEvidence(page, file, !evidenceProfile);
+          await captureEvidence(page, file, !evidenceProfile || searchProfile);
           if (navigationProfile && result.status === "ok") {
             const unresolveLinks = (measured) => ({
               ...measured,
@@ -926,6 +930,30 @@ try {
               else if (escapes.length > 0) result.status = "escape";
               else if (allowed) result.status = result.overflow ? "known-overflow" : "stale-allowlist";
             }
+          }
+          if (searchProfile && result.status === "ok") {
+            if (!baseline) await assertSearchDirectoryLayout(page);
+            const sidebar = page.getByRole("button", { name: "ย่อเมนู" });
+            if (viewport.width >= 1024 && await sidebar.isVisible()) {
+              await sidebar.click();
+              const width = await waitForSidebar(page, "collapsed");
+              assert.equal(await page.evaluate(measureOverflow), null, "Collapsed sidebar leaves the page inside the viewport");
+              if (!baseline) await assertSearchDirectoryLayout(page);
+              result.collapsed = { width };
+              await captureEvidence(page, file.replace(/\.png$/u, "-collapsed.png"), true);
+              await page.getByRole("button", { name: "ขยายเมนู" }).click();
+              await waitForSidebar(page, "expanded");
+            }
+          }
+          if (!baseline && result.status === "ok" && pattern === "/app/patients"
+            && (viewport.width === 390 || (searchProfile && viewport.width === 1280))) {
+            if (role === "OWNER" && (searchProfile || !profileMode)) {
+              await exercisePatientDirectorySearch(page, async (state) => {
+                assert.equal(await page.evaluate(measureOverflow), null, `Search directory state fits: ${state}`);
+                await captureEvidence(page, file.replace(/\.png$/u, `-${state}.png`), true);
+              });
+            }
+            if (searchProfile && role === "NETWORK_OWNER") await exerciseNetworkDirectoryScope(page);
           }
           if (homeOnly && viewport.width === 390 && pattern === "/app" && ["PATIENT_MEMBER", "PATIENT_OSM"].includes(role)) {
             await page.getByRole("link", { name: "ไปพื้นที่ส่วนตัว", exact: true }).click();

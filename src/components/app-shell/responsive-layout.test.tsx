@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "./app-shell";
 import { ProtectedApplicationShellSkeleton } from "./app-shell-skeleton";
+import { DirectorySearchRow } from "../ui/directory-search-row";
 import { PageHeader } from "../ui/page-header";
+import { SearchInput } from "../ui/search-input";
 import { HomeHeroSkeleton, PageHeaderSkeleton } from "../ui/loading-skeletons";
 
 vi.mock("next/navigation", () => ({
@@ -142,8 +144,14 @@ describe("layout contract — DESIGN.md Content Width and Responsive Layout", ()
     expect(detail).toContain("overflow-x-auto");
     expect(detail).toContain("min-w-max");
     const assigned = source("app/app/patients/assigned/assigned-patient-directory-view.tsx");
-    expect(assigned).toContain("@5xl/workspace:col-span-3");
-    expect(assigned).not.toMatch(/\slg:col-span-3/);
+    expect(assigned).toContain("content-workspace");
+    expect(assigned).toContain("<PatientLookupForm");
+    expect(source("src/modules/patient-directory/presentation/patient-lookup-form.tsx")).toContain("<DirectorySearchRow>");
+
+    const searchRow = renderToStaticMarkup(<DirectorySearchRow><SearchInput aria-label="ชื่อผู้ป่วย" /></DirectorySearchRow>);
+    expect(searchRow).toContain("grid-cols-[minmax(0,1fr)_auto]");
+    expect(searchRow).toContain("@lg/workspace:gap-3");
+    expect(searchRow).not.toMatch(/\s(?:sm|md|lg|xl):grid-cols-/u);
   });
 });
 

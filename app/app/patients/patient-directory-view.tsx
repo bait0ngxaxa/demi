@@ -2,7 +2,9 @@ import Form from "next/form";
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
-import { SearchInput } from "@/components/ui/search-input";
+import { buttonClassName } from "@/components/ui/button";
+import { DirectoryFilterSelect, DirectoryFilters } from "@/components/ui/directory-filters";
+import { ChevronGlyph } from "@/components/ui/glyphs";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
@@ -11,12 +13,12 @@ import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import {
-  PATIENT_DIRECTORY_HOSPITAL_NUMBER_MAX_LENGTH,
-  PATIENT_DIRECTORY_NAME_MAX_LENGTH,
   type PatientDirectoryClassificationFilter,
   type PatientDirectorySelfRegistrationFilter,
   type PatientDirectoryLookupType,
 } from "@/modules/patient-directory/schemas/patient-directory-schemas";
+import { PatientLookupForm } from "@/modules/patient-directory/presentation/patient-lookup-form";
+import { patientDirectoryEmptyCopy } from "@/modules/patient-directory/presentation/patient-directory-empty-copy";
 import { getPatientClassificationLabel } from "@/modules/patient-classification/presentation/patient-classification-labels";
 import type {
   PatientDirectoryItem,
@@ -34,7 +36,7 @@ type PatientDirectoryViewProps = {
   errorMessage: string | null;
   classificationFilter: PatientDirectoryClassificationFilter;
   selfRegistrationFilter: PatientDirectorySelfRegistrationFilter;
-  classificationCounts: PatientClassificationCounts;
+  classificationCounts: PatientClassificationCounts | null;
   /** Active OWNER of the selected Hospital: may open the bulk OSM assignment page. */
   canAssignOsm?: boolean;
 };
@@ -105,15 +107,14 @@ function PatientDirectoryList({
           return (
             <li key={item.patientHospitalRelationshipId}>
               <Link
-                className="group block px-5 py-5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-7"
+                className="group flex items-center gap-2 px-4 py-4 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:px-7"
                 href={relationshipPath}
               >
-                <div className="grid gap-4 @2xl/workspace:grid-cols-[minmax(0,1fr)_12rem_9rem] @2xl/workspace:items-start @2xl/workspace:gap-x-8">
+                <div className="grid min-w-0 flex-1 gap-4 @2xl/workspace:grid-cols-[minmax(0,1fr)_12rem_9rem] @2xl/workspace:items-start @2xl/workspace:gap-x-8">
                   <div className="min-w-0">
                     <h3 className="break-words text-lg font-semibold text-text group-hover:text-brand-strong">
                       {item.displayName}
                     </h3>
-                    <p className="mt-1 text-sm leading-6 text-text-muted">{item.hospital.name}</p>
                     {item.selfRegisteredAt ? (
                       <StatusBadge className="mt-2" variant="info">
                         ลงทะเบียนเองเมื่อ {new Intl.DateTimeFormat("th-TH", { dateStyle: "medium" }).format(item.selfRegisteredAt)}
@@ -133,6 +134,7 @@ function PatientDirectoryList({
                     </PatientDirectoryMeta>
                   </div>
                 </div>
+                <ChevronGlyph className="size-5 shrink-0 text-text-muted" direction="right" />
               </Link>
             </li>
           );
@@ -181,145 +183,137 @@ export function PatientDirectoryView({
   classificationCounts,
   canAssignOsm = false,
 }: PatientDirectoryViewProps): React.JSX.Element {
-  const lookupLabel = lookupType === "HOSPITAL_NUMBER" ? "HN" : "ชื่อผู้ป่วย";
-  const maxLength =
-    lookupType === "HOSPITAL_NUMBER"
-      ? PATIENT_DIRECTORY_HOSPITAL_NUMBER_MAX_LENGTH
-      : PATIENT_DIRECTORY_NAME_MAX_LENGTH;
+  const criteria = {
+    hospitalId: selectedScope.hospitalId,
+    lookupType,
+    value,
+    classification: classificationFilter,
+    selfRegistration: selfRegistrationFilter,
+    page: 1,
+  };
+  const href = (overrides: Partial<typeof criteria> = {}): string => directoryUrl({ ...criteria, ...overrides });
+  const appliedFilters = [];
+  if (result && classificationFilter !== "ALL") {
+    appliedFilters.push({ label: getPatientClassificationLabel(classificationFilter), removeHref: href({ classification: "ALL" }) });
+  }
+  if (result && selfRegistrationFilter !== "ALL") {
+    appliedFilters.push({ label: "ลงทะเบียนเองแล้ว", removeHref: href({ selfRegistration: "ALL" }) });
+  }
+  const clearFiltersHref = href({ classification: "ALL", selfRegistration: "ALL" });
+  const clearAllHref = href({ lookupType: "NAME", value: "", classification: "ALL", selfRegistration: "ALL" });
 
   return (
     <div className="content-workspace">
       <PageHeader
         artwork={MODULE_HEADER_ARTWORK.hospitalPatientDirectory}
-        actions={selectedScope.access === "NETWORK" ? <StatusBadge variant="neutral">ดูอย่างเดียว</StatusBadge> : undefined}
+        actions={canAssignOsm ? (
+          <Link className={buttonClassName({ variant: "secondary" })} href={`/app/patients/assign-osm?hospitalId=${encodeURIComponent(selectedScope.hospitalId)}`}>
+            กำหนด อสม. ให้ผู้ป่วยหลายคน
+          </Link>
+        ) : undefined}
         breadcrumbs={[{ label: "งานโรงพยาบาล", href: `/app?hospitalId=${encodeURIComponent(selectedScope.hospitalId)}` }, { label: "รายชื่อผู้ป่วย" }]}
         title="รายชื่อผู้ป่วย"
       />
 
-      <div className="space-y-6 pt-8">
-        <Panel>
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-text-muted">โรงพยาบาลที่ดำเนินการ</p>
-              {scopes.length > 1 ? (
-                <Form action="" className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <label className="block min-w-0 flex-1 space-y-2 text-sm font-semibold sm:min-w-80">
-                    <span className="sr-only">เลือกโรงพยาบาล</span>
-                    <Select defaultValue={selectedScope.hospitalId} key={selectedScope.hospitalId} name="hospitalId">
-                      {scopes.map((scope) => (
-                        <option key={scope.hospitalId} value={scope.hospitalId}>
-                          {scope.access === "NETWORK" ? `${scope.hospitalName} (ลูกข่าย · ดูอย่างเดียว)` : scope.hospitalName}
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
-                  <PendingSubmitButton size="compact" variant="secondary" pendingLabel="กำลังเปลี่ยนโรงพยาบาล...">
-                    เลือกโรงพยาบาล
-                  </PendingSubmitButton>
-                </Form>
-              ) : (
-                <p className="mt-2 text-lg font-semibold text-brand-strong">
-                  {selectedScope.hospitalName}
-                </p>
-              )}
-            </div>
-            <div className="max-w-xl space-y-3">
-              {selectedScope.access === "NETWORK" ? (
-                <p className="text-sm leading-6 text-text-muted">ลูกข่ายในเครือข่าย · การเปิดดูถูกบันทึก</p>
-              ) : null}
-              {canAssignOsm ? (
-                <Link
-                  className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-                  href={`/app/patients/assign-osm?hospitalId=${encodeURIComponent(selectedScope.hospitalId)}`}
-                >
-                  กำหนด อสม. ให้ผู้ป่วยหลายคน
-                </Link>
-              ) : null}
-            </div>
+      <div className="space-y-5 pt-5">
+        <section aria-label="โรงพยาบาลที่ดำเนินการ" className="space-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm leading-6 text-text-muted">โรงพยาบาลที่ดำเนินการ</p>
+            <p className="min-w-0 text-sm font-semibold leading-6 text-text [overflow-wrap:anywhere]">{selectedScope.hospitalName}</p>
+            {selectedScope.access === "NETWORK" ? <StatusBadge variant="neutral">ดูอย่างเดียว</StatusBadge> : null}
           </div>
-        </Panel>
+          {selectedScope.access === "NETWORK" ? (
+            <p className="text-sm leading-6 text-text-muted">ลูกข่ายในเครือข่าย · การเปิดดูถูกบันทึก</p>
+          ) : null}
+          {scopes.length > 1 ? (
+            <Form action="" className="flex max-w-2xl flex-wrap items-center gap-2">
+              <Select aria-label="เลือกโรงพยาบาล" className="w-auto min-w-36 flex-1" defaultValue={selectedScope.hospitalId} key={selectedScope.hospitalId} name="hospitalId">
+                {scopes.map((scope) => (
+                  <option key={scope.hospitalId} value={scope.hospitalId}>
+                    {scope.access === "NETWORK" ? `${scope.hospitalName} (ลูกข่าย · ดูอย่างเดียว)` : scope.hospitalName}
+                  </option>
+                ))}
+              </Select>
+              <PendingSubmitButton variant="secondary" pendingLabel="กำลังเปลี่ยนโรงพยาบาล…">เปลี่ยนโรงพยาบาล</PendingSubmitButton>
+            </Form>
+          ) : null}
+        </section>
 
-        <Panel>
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">ค้นหาผู้ป่วย</h2>
-          <p className="mt-2 text-sm leading-6 text-text-muted">
-            ชื่อพิมพ์บางส่วนได้ HN ต้องตรงทั้งหมด
-          </p>
-          <Form action="" className="mt-5 grid gap-4 @5xl/workspace:grid-cols-[13rem_minmax(0,1fr)_13rem_13rem_auto] @5xl/workspace:items-end">
-            <input name="hospitalId" type="hidden" value={selectedScope.hospitalId} />
-            <label className="block space-y-2 text-sm font-semibold">
-              <span>ค้นหาด้วย</span>
-              <Select defaultValue={lookupType} key={lookupType} name="lookupType">
-                <option value="NAME">ชื่อผู้ป่วย</option>
-                <option value="HOSPITAL_NUMBER">HN</option>
-              </Select>
-            </label>
-            <label className="block space-y-2 text-sm font-semibold">
-              <span>ลงทะเบียนด้วยตนเอง</span>
-              <Select defaultValue={selfRegistrationFilter} key={selfRegistrationFilter} name="selfRegistration">
-                <option value="ALL">ทั้งหมด</option>
-                <option value="SELF_REGISTERED">ลงทะเบียนเองแล้ว</option>
-              </Select>
-            </label>
-            <label className="block space-y-2 text-sm font-semibold">
-              <span>{lookupLabel}</span>
-              <SearchInput
-                defaultValue={value}
-                key={value}
-                maxLength={maxLength}
-                name="value"
-                placeholder={lookupType === "HOSPITAL_NUMBER" ? "เช่น HN-001" : "เช่น สมชาย"}
-              />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold">
-              <span>สถานะผู้ป่วย</span>
-              <Select defaultValue={classificationFilter} key={classificationFilter} name="classification">
-                <option value="ALL">ทั้งหมด</option>
-                <option value="RISK">กลุ่มเสี่ยง</option>
-                <option value="DIABETES">เบาหวาน</option>
-              </Select>
-            </label>
-            <PendingSubmitButton pendingLabel="กำลังค้นหา...">ค้นหา</PendingSubmitButton>
-          </Form>
+        <Panel aria-label="ค้นหาและกรองรายชื่อผู้ป่วย" className="space-y-3">
+          <DirectoryFilters
+            applied={appliedFilters}
+            appliedValues={{ classification: classificationFilter, selfRegistration: selfRegistrationFilter }}
+            clearAllHref={clearAllHref}
+            clearFiltersHref={clearFiltersHref}
+            scopeKey={selectedScope.hospitalId}
+            search={
+              <PatientLookupForm action="" invalid={Boolean(errorMessage)} scopeKey={selectedScope.hospitalId} lookupType={lookupType} value={value}>
+                <input name="hospitalId" type="hidden" value={selectedScope.hospitalId} />
+                <input name="classification" type="hidden" value={classificationFilter} />
+                <input name="selfRegistration" type="hidden" value={selfRegistrationFilter} />
+              </PatientLookupForm>
+            }
+          >
+            <Form action="" aria-label="ตัวกรองรายชื่อผู้ป่วย" className="grid gap-3 @2xl/workspace:grid-cols-[repeat(2,minmax(0,1fr))_auto] @2xl/workspace:items-end" scroll={false}>
+              <input name="hospitalId" type="hidden" value={selectedScope.hospitalId} />
+              <input name="lookupType" type="hidden" value={lookupType} />
+              <input name="value" type="hidden" value={value} />
+              <label className="block space-y-2 text-sm font-semibold">
+                <span>สถานะผู้ป่วย</span>
+                <DirectoryFilterSelect name="classification">
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="RISK">กลุ่มเสี่ยง</option>
+                  <option value="DIABETES">เบาหวาน</option>
+                </DirectoryFilterSelect>
+              </label>
+              <label className="block space-y-2 text-sm font-semibold">
+                <span>ลงทะเบียนด้วยตนเอง</span>
+                <DirectoryFilterSelect name="selfRegistration">
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="SELF_REGISTERED">ลงทะเบียนเองแล้ว</option>
+                </DirectoryFilterSelect>
+              </label>
+              <PendingSubmitButton pendingLabel="กำลังใช้ตัวกรอง…" variant="secondary">ใช้ตัวกรอง</PendingSubmitButton>
+            </Form>
+          </DirectoryFilters>
           {errorMessage ? (
-            <Alert className="mt-5" variant="danger">
+            <Alert role="alert" variant="danger">
               <p className="font-semibold">ไม่สามารถค้นหาได้</p>
               <p className="mt-1">{errorMessage}</p>
             </Alert>
           ) : null}
         </Panel>
 
-        {result ? (
-          <section aria-labelledby="patient-directory-results-heading" aria-live="polite">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-semibold tracking-[-0.02em]" id="patient-directory-results-heading">
-                  รายชื่อผู้ป่วย
-                </h2>
-                <p className="mt-1 text-sm text-text-muted">
-                  โรงพยาบาล: {result.hospital.hospitalName}
-                </p>
-              </div>
-              <p className="text-sm text-text-muted">พบ {result.total} รายการ</p>
+        {classificationCounts ? (
+          <section aria-labelledby="patient-directory-overview-heading">
+            <h2 className="text-base font-semibold" id="patient-directory-overview-heading">ภาพรวมผู้ป่วยของโรงพยาบาล</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-3 @xl/workspace:grid-cols-4">
+            <div className="border-s border-border ps-3">
+              <dt className="text-xs text-text-muted">ทั้งหมด</dt>
+              <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.total}</dd>
             </div>
+            <div className="border-s border-border ps-3">
+              <dt className="text-xs text-text-muted">กลุ่มเสี่ยง</dt>
+              <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.risk}</dd>
+            </div>
+            <div className="border-s border-border ps-3">
+              <dt className="text-xs text-text-muted">เบาหวาน</dt>
+              <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.diabetes}</dd>
+            </div>
+            <div className="border-s border-border ps-3">
+              <dt className="text-xs text-text-muted">ยังไม่มีสถานะ</dt>
+              <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.unclassified}</dd>
+            </div>
+          </dl>
+          </section>
+        ) : null}
 
-            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="border-l-2 border-brand-soft pl-3">
-                <dt className="text-xs text-text-muted">ทั้งหมด</dt>
-                <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.total}</dd>
-              </div>
-              <div className="border-l-2 border-brand-soft pl-3">
-                <dt className="text-xs text-text-muted">กลุ่มเสี่ยง</dt>
-                <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.risk}</dd>
-              </div>
-              <div className="border-l-2 border-brand-soft pl-3">
-                <dt className="text-xs text-text-muted">เบาหวาน</dt>
-                <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.diabetes}</dd>
-              </div>
-              <div className="border-l-2 border-brand-soft pl-3">
-                <dt className="text-xs text-text-muted">ยังไม่มีสถานะ</dt>
-                <dd className="mt-1 text-lg font-semibold text-text">{classificationCounts.unclassified}</dd>
-              </div>
-            </dl>
+        {result ? (
+          <section aria-labelledby="patient-directory-results-heading">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-xl font-semibold tracking-[-0.02em]" id="patient-directory-results-heading">ผลการค้นหา</h2>
+              <p className="text-sm text-text-muted" role="status">พบ {result.total} รายการ</p>
+            </div>
 
             {result.items.length > 0 ? (
               <div className="mt-4 space-y-5">
@@ -329,30 +323,16 @@ export function PatientDirectoryView({
             ) : (
               <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
                 <p className="font-semibold text-text">
-                  {result.value ? "ไม่พบผู้ป่วยตามข้อมูลค้นหา" : "ยังไม่มีผู้ป่วยในโรงพยาบาลนี้"}
+                  {patientDirectoryEmptyCopy(result.value, appliedFilters.length, "ยังไม่มีผู้ป่วยในโรงพยาบาลนี้")}
                 </p>
-                <p className="mt-2 text-sm leading-6 text-text-muted">
-                  ลองเปลี่ยนคำค้นหาหรือเลือกโรงพยาบาลอื่น
-                </p>
+                {value || appliedFilters.length ? (
+                  <p className="mt-2 text-sm text-text-muted">ลองเปลี่ยนคำค้นหาหรือล้างเงื่อนไขด้านบน</p>
+                ) : scopes.length > 1 ? (
+                  <p className="mt-2 text-sm text-text-muted">เลือกโรงพยาบาลอื่นเพื่อดูรายชื่อในขอบเขตนั้น</p>
+                ) : null}
               </div>
             )}
           </section>
-        ) : null}
-
-        {result && (result.value || result.classificationFilter !== "ALL" || result.selfRegistrationFilter !== "ALL") ? (
-          <Link
-            className="inline-flex font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 hover:text-brand focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
-            href={directoryUrl({
-              hospitalId: result.hospital.hospitalId,
-              lookupType: result.lookupType,
-              value: "",
-              page: 1,
-              classification: "ALL",
-              selfRegistration: "ALL",
-            })}
-          >
-            ล้างการค้นหา
-          </Link>
         ) : null}
       </div>
     </div>

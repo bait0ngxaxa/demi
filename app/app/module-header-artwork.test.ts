@@ -34,6 +34,7 @@ const MODULE_HEADERS: Readonly<Record<string, { route: string; module: ModuleHea
 /** Loading screens that reserve the artwork square: each serves only artwork-enabled pages. */
 const ARTWORK_SKELETONS = [
   "app/app/appointments/loading.tsx",
+  "app/app/patients/assigned/loading.tsx",
   "app/app/patients/loading.tsx",
   "app/app/patients/provision/loading.tsx",
   "app/app/personal/appointments/loading.tsx",

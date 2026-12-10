@@ -8,7 +8,11 @@ import {
   findPatientDirectory,
   type PatientDirectoryItem,
 } from "@/modules/patient-directory/services/patient-directory-query-service";
-import type { PatientDirectoryLookupType } from "@/modules/patient-directory/schemas/patient-directory-schemas";
+import {
+  PATIENT_DIRECTORY_HOSPITAL_NUMBER_MAX_LENGTH,
+  PATIENT_DIRECTORY_NAME_MAX_LENGTH,
+  type PatientDirectoryLookupType,
+} from "@/modules/patient-directory/schemas/patient-directory-schemas";
 import {
   listWorkAppointmentScopes,
   type WorkAppointmentHospitalScope,
@@ -71,6 +75,7 @@ export default async function AppointmentPatientPickerPage({
     : "NAME";
   const value = firstSearchParam(params.value) ?? "";
   const page = firstSearchParam(params.page) ?? "1";
+  let displayedValue = value;
   let items: PatientDirectoryItem[] = [];
   let total = 0;
   let currentPage = 1;
@@ -88,6 +93,7 @@ export default async function AppointmentPatientPickerPage({
             value,
             page,
           });
+      displayedValue = result.value;
       items = result.items;
       total = result.total;
       currentPage = result.page;
@@ -96,6 +102,8 @@ export default async function AppointmentPatientPickerPage({
       if (error instanceof ForbiddenError) redirect("/app");
       errorMessage = validationMessage(error);
       if (!errorMessage) throw error;
+      const maxLength = lookupType === "HOSPITAL_NUMBER" ? PATIENT_DIRECTORY_HOSPITAL_NUMBER_MAX_LENGTH : PATIENT_DIRECTORY_NAME_MAX_LENGTH;
+      if (value.length > maxLength) displayedValue = "";
     }
   }
 
@@ -109,7 +117,7 @@ export default async function AppointmentPatientPickerPage({
       selectedScope={selectedScope}
       total={total}
       totalPages={totalPages}
-      value={value}
+      value={displayedValue}
     />
   );
 }
