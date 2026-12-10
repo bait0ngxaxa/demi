@@ -64,9 +64,10 @@ export function AppointmentPatientPicker({
       ) : (
         <>
           <section aria-label="โรงพยาบาลที่สร้างนัดหมาย" className="space-y-2">
-            <p className="text-sm leading-6 text-text-muted">
-              โรงพยาบาลที่สร้างนัดหมาย <strong className="text-text [overflow-wrap:anywhere]">{selectedScope.hospitalName}</strong>
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p className="text-sm leading-6 text-text-muted">โรงพยาบาลที่สร้างนัดหมาย</p>
+              <p className="min-w-0 text-sm font-semibold leading-6 text-text [overflow-wrap:anywhere]">{selectedScope.hospitalName}</p>
+            </div>
             {scopes.length > 1 ? (
               <Form action="/app/appointments/new" aria-label="เปลี่ยนโรงพยาบาล" className="flex max-w-2xl flex-wrap items-center gap-2">
                 <Select aria-label="เลือกโรงพยาบาล" className="min-w-36 flex-1" defaultValue={selectedScope.hospitalId} key={selectedScope.hospitalId} name="hospitalId">

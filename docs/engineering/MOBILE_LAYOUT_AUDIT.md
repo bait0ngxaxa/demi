@@ -75,6 +75,14 @@ A new page therefore has to be added to `ROUTES` (preferred) or excluded in `scr
 
 Full-page screenshots draw fixed elements (the bottom tabs) once, at the position they had in the first viewport, so the tab bar can appear partway down a long image. That is how full-page capture works, not a layout defect.
 
+## Search directory profile
+
+`npm run test:mobile:layout -- --search --output .artifacts/search-directory/after` uses the same disposable database and Chromium harness. It checks the Hospital Patient Directory as OWNER and network OWNER, Assigned Patients as OSM, User Management, and the appointment patient picker at 320, 360, 390, 430, 768, 1024, 1280, 1440 and 1920 CSS pixels. Desktop cases capture the expanded and collapsed sidebar. The 430px case uses reduced motion. The fixture includes a long Thai patient name.
+
+The OWNER case at 390px also runs in the default audit. It exercises keyboard mode switching, Enter submission, an exact HN, independent filter submission, Escape to clear the applied term, history restoration, and focus after clearing. It saves the HN, expanded filters, collapsed applied filters, and filter-only empty state as additional PNGs. The search profile also checks that authorized network Hospital switching clears an exact HN and preserves the read-only explanation.
+
+To capture the prior layout, run `npm run test:mobile:layout -- --search --baseline 74ec4499ae62b384de23c700d5f59afb6aadd14f --output .artifacts/search-directory/before`. Each run resets the approved fixture database. Use separate output directories before comparing screenshots.
+
 ## Known overflow allowlist
 
 `scripts/mobile-layout-known-overflow.json` lists overflow that is already known, as `{ "route", "viewport", "reason", "removedBy" }`. `route` is a route `path` from `scripts/mobile-layout-routes.mjs` (for example `/app/patients/[rel]/programs/[pid]/rounds/1`), `viewport` is a phone viewport name, and `removedBy` is the redesign phase that removes it (for example `M5`). A newly audited route that overflows is allowlisted with the overflowing element the audit printed as its reason and fixed in a later phase, not in the PR that adds the route.

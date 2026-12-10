@@ -16,7 +16,7 @@ const lookupPresentation = {
   NAME: {
     mode: "ค้นหาด้วยชื่อ",
     label: "ชื่อผู้ป่วย",
-    placeholder: "พิมพ์ชื่อหรือนามสกุล",
+    placeholder: "ชื่อหรือนามสกุล",
     hint: "ชื่อพิมพ์บางส่วนได้",
     maxLength: PATIENT_DIRECTORY_NAME_MAX_LENGTH,
   },

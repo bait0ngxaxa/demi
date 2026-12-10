@@ -219,9 +219,8 @@ export function PatientDirectoryView({
       <div className="space-y-5 pt-5">
         <section aria-label="โรงพยาบาลที่ดำเนินการ" className="space-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="min-w-0 text-sm leading-6 text-text-muted">
-              โรงพยาบาลที่ดำเนินการ <strong className="text-text [overflow-wrap:anywhere]">{selectedScope.hospitalName}</strong>
-            </p>
+            <p className="text-sm leading-6 text-text-muted">โรงพยาบาลที่ดำเนินการ</p>
+            <p className="min-w-0 text-sm font-semibold leading-6 text-text [overflow-wrap:anywhere]">{selectedScope.hospitalName}</p>
             {selectedScope.access === "NETWORK" ? <StatusBadge variant="neutral">ดูอย่างเดียว</StatusBadge> : null}
           </div>
           {selectedScope.access === "NETWORK" ? (

@@ -149,7 +149,7 @@ export function UsersDirectory({ hospitals, page, filters }: {
                 name="search"
                 onClear={() => setDraft({ appliedKey, term: "" })}
                 onInput={(event) => setDraft({ appliedKey, term: event.currentTarget.value })}
-                placeholder={filters.kind === "patient" ? "พิมพ์ชื่อ นามสกุล หรือ HN" : "พิมพ์ชื่อหรือนามสกุล"}
+                placeholder={filters.kind === "patient" ? "ชื่อหรือ HN" : "ชื่อหรือนามสกุล"}
                 submitOnClear={Boolean(filters.search)}
                 value={draft.term}
               />
@@ -184,7 +184,7 @@ export function UsersDirectory({ hospitals, page, filters }: {
         </Panel>
 
         <section aria-labelledby="users-heading" className="mt-6 min-w-0 overflow-hidden rounded-panel border border-border bg-surface">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-4 sm:px-6">
             <h2 className="text-xl font-semibold tracking-[-0.02em]" id="users-heading">{kindLabel}</h2>
             <p className="text-sm text-text-muted" role="status">{page.rows.length} รายการในหน้านี้</p>
           </div>

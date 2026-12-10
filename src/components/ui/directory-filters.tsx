@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useRef, useState, type ReactNode } from "react";
 
 import { Button, buttonClassName } from "./button";
+import { classNames } from "./class-names";
 import { CloseGlyph, ChevronGlyph } from "./glyphs";
 
 type AppliedFilter = { label: string; removeHref: string };
@@ -32,7 +33,7 @@ export function DirectoryFilters({
       <div className="flex flex-wrap items-center gap-x-2">
         <Button aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)} ref={toggle} variant="secondary">
           ตัวกรอง{applied.length ? ` (${applied.length})` : ""}
-          <ChevronGlyph className="ms-2 size-4 shrink-0" direction={open ? "up" : "down"} />
+          <ChevronGlyph className={classNames("ms-2 size-4 shrink-0", open && "rotate-180")} direction="down" />
         </Button>
         {clearFiltersHref ? (
           <Link className={buttonClassName({ variant: "ghost" })} href={clearFiltersHref} onNavigate={focusToggle} prefetch={false} scroll={false}>
