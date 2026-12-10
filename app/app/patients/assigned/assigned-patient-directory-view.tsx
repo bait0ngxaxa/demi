@@ -4,12 +4,11 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { ChevronGlyph } from "@/components/ui/glyphs";
-import { DirectoryFilters } from "@/components/ui/directory-filters";
+import { DirectoryFilterSelect, DirectoryFilters } from "@/components/ui/directory-filters";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import {
@@ -143,12 +142,11 @@ export function AssignedPatientDirectoryView({
   const hospitalId = hospitalFilter?.hospitalId ?? requestedHospitalId ?? null;
   const criteria = { lookupType, value, classification: classificationFilter, page: 1, hospitalId };
   const href = (overrides: Partial<typeof criteria> = {}): string => directoryUrl({ ...criteria, ...overrides });
-  const clearFiltersHref = result && classificationFilter !== "ALL" ? href({ classification: "ALL" }) : undefined;
-  const appliedFilters = clearFiltersHref && classificationFilter !== "ALL"
+  const clearFiltersHref = href({ classification: "ALL" });
+  const appliedFilters = result && classificationFilter !== "ALL"
     ? [{ label: getPatientClassificationLabel(classificationFilter), removeHref: clearFiltersHref }]
     : [];
   const clearAllHref = hospitalId ? `/app/patients/assigned?${new URLSearchParams({ hospitalId })}` : "/app/patients/assigned";
-  const appliedKey = href({ page: result?.page ?? 1 });
   const hasCriteria = Boolean(result?.value) || appliedFilters.length > 0;
 
   return (
@@ -180,14 +178,18 @@ export function AssignedPatientDirectoryView({
           </div>
         ) : null}
         <Panel aria-label="ค้นหาและกรองผู้ป่วยที่รับผิดชอบ" className={`space-y-3 ${PANEL_COMPACT_BELOW_LG_CLASS_NAME}`}>
-          <PatientLookupForm action="/app/patients/assigned" appliedKey={appliedKey} lookupType={lookupType} value={value}>
-            {hospitalId ? <input name="hospitalId" type="hidden" value={hospitalId} /> : null}
-            <input name="classification" type="hidden" value={classificationFilter} />
-          </PatientLookupForm>
           <DirectoryFilters
             applied={appliedFilters}
-            clearAllHref={(value && appliedFilters.length > 0) || errorMessage ? clearAllHref : undefined}
+            appliedValues={{ classification: classificationFilter }}
+            clearAllHref={clearAllHref}
             clearFiltersHref={clearFiltersHref}
+            scopeKey={hospitalId ?? ""}
+            search={
+              <PatientLookupForm action="/app/patients/assigned" invalid={Boolean(errorMessage)} scopeKey={hospitalId ?? ""} lookupType={lookupType} value={value}>
+                {hospitalId ? <input name="hospitalId" type="hidden" value={hospitalId} /> : null}
+                <input name="classification" type="hidden" value={classificationFilter} />
+              </PatientLookupForm>
+            }
           >
             <Form action="/app/patients/assigned" aria-label="ตัวกรองผู้ป่วยที่รับผิดชอบ" className="flex flex-wrap items-end gap-3" scroll={false}>
               {hospitalId ? <input name="hospitalId" type="hidden" value={hospitalId} /> : null}
@@ -195,11 +197,11 @@ export function AssignedPatientDirectoryView({
               <input name="value" type="hidden" value={value} />
               <label className="block min-w-40 max-w-xs flex-1 space-y-2 text-sm font-semibold">
                 <span>สถานะผู้ป่วย</span>
-                <Select defaultValue={classificationFilter} key={appliedKey} name="classification">
+                <DirectoryFilterSelect name="classification">
                   <option value="ALL">ทั้งหมด</option>
                   <option value="RISK">กลุ่มเสี่ยง</option>
                   <option value="DIABETES">เบาหวาน</option>
-                </Select>
+                </DirectoryFilterSelect>
               </label>
               <PendingSubmitButton pendingLabel="กำลังใช้ตัวกรอง…" variant="secondary">ใช้ตัวกรอง</PendingSubmitButton>
             </Form>

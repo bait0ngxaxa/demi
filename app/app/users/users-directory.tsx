@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { buttonClassName } from "@/components/ui/button";
-import { DirectoryFilters } from "@/components/ui/directory-filters";
-import { DirectorySearchRow } from "@/components/ui/directory-search-row";
+import { useDirectorySearchReset } from "@/components/ui/directory-draft-reset";
+import { DirectoryFilterSelect, DirectoryFilters } from "@/components/ui/directory-filters";
+import { DirectorySearchDraftNotice, DirectorySearchRow } from "@/components/ui/directory-search-row";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { SearchInput } from "@/components/ui/search-input";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
@@ -47,6 +48,52 @@ function directoryHref(hospitalId: string, filters: UsersDirectoryFilters, overr
 
 const dateFormat = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
 
+function UsersSearchForm({ filters, hospitalId, scopeKey }: {
+  filters: UsersDirectoryFilters;
+  hospitalId: string;
+  scopeKey: string;
+}): React.JSX.Element {
+  const reset = useDirectorySearchReset();
+  const appliedKey = JSON.stringify([scopeKey, filters.search, reset]);
+  const [draft, setDraft] = useState({ appliedKey, term: filters.search });
+  if (draft.appliedKey !== appliedKey) setDraft({ appliedKey, term: filters.search });
+  const hasUnappliedSearch = draft.term.trim() !== filters.search;
+  const searchLabel = filters.kind === "patient" ? "ค้นหาชื่อหรือ HN" : "ค้นหาชื่อ";
+
+  return (
+    <Form
+      action="/app/users"
+      aria-label="ค้นหาผู้ใช้"
+      className="space-y-2"
+      onSubmit={() => {
+        if (!hasUnappliedSearch) setDraft({ appliedKey, term: filters.search });
+      }}
+      scroll={false}
+    >
+      <input name="hospitalId" type="hidden" value={hospitalId} />
+      <input name="tab" type="hidden" value={filters.kind} />
+      <input name="status" type="hidden" value={filters.status ?? ""} />
+      <input name="method" type="hidden" value={filters.method ?? ""} />
+      <label className="block text-sm font-semibold" htmlFor="users-search">{searchLabel}</label>
+      <DirectorySearchRow>
+        <SearchInput
+          aria-describedby={hasUnappliedSearch ? "users-search-draft" : undefined}
+          autoComplete="off"
+          id="users-search"
+          maxLength={120}
+          name="search"
+          onClear={() => setDraft({ appliedKey, term: "" })}
+          onInput={(event) => setDraft({ appliedKey, term: event.currentTarget.value })}
+          placeholder={filters.kind === "patient" ? "ชื่อหรือ HN" : "ชื่อหรือนามสกุล"}
+          submitOnClear={Boolean(filters.search)}
+          value={draft.term}
+        />
+      </DirectorySearchRow>
+      {hasUnappliedSearch ? <DirectorySearchDraftNotice hasAppliedSearch={Boolean(filters.search)} id="users-search-draft" /> : null}
+    </Form>
+  );
+}
+
 export function UsersDirectory({ hospitals, page, filters }: {
   hospitals: { id: string; name: string }[];
   page: UserDirectoryPage;
@@ -55,10 +102,8 @@ export function UsersDirectory({ hospitals, page, filters }: {
   const router = useRouter();
   const [switching, startSwitch] = useTransition();
   const hospitalId = page.hospital.id;
+  const activeScopeKey = JSON.stringify([hospitalId, filters.kind]);
   const kindLabel = USER_KIND_LABELS[filters.kind];
-  const appliedKey = directoryHref(hospitalId, filters);
-  const [draft, setDraft] = useState({ appliedKey, term: filters.search });
-  if (draft.appliedKey !== appliedKey) setDraft({ appliedKey, term: filters.search });
 
   const appliedFilters = [];
   if (filters.status) {
@@ -73,14 +118,8 @@ export function UsersDirectory({ hospitals, page, filters }: {
       removeHref: directoryHref(hospitalId, filters, { method: null, cursor: null }),
     });
   }
-  const clearFiltersHref = appliedFilters.length
-    ? directoryHref(hospitalId, filters, { status: null, method: null, cursor: null })
-    : undefined;
-  const clearAllHref = filters.search && appliedFilters.length
-    ? directoryHref(hospitalId, filters, { status: null, method: null, search: "", cursor: null })
-    : undefined;
-
-  const searchLabel = filters.kind === "patient" ? "ค้นหาชื่อหรือ HN" : "ค้นหาชื่อ";
+  const clearFiltersHref = directoryHref(hospitalId, filters, { status: null, method: null, cursor: null });
+  const clearAllHref = directoryHref(hospitalId, filters, { status: null, method: null, search: "", cursor: null });
   const hasCriteria = Boolean(filters.search) || appliedFilters.length > 0;
 
   return (
@@ -135,48 +174,35 @@ export function UsersDirectory({ hospitals, page, filters }: {
         </nav>
 
         <Panel aria-label="ค้นหาและกรองผู้ใช้" className="mt-4 space-y-3">
-          <Form action="/app/users" aria-label="ค้นหาผู้ใช้" className="space-y-2" scroll={false}>
-            <input name="hospitalId" type="hidden" value={hospitalId} />
-            <input name="tab" type="hidden" value={filters.kind} />
-            <input name="status" type="hidden" value={filters.status ?? ""} />
-            <input name="method" type="hidden" value={filters.method ?? ""} />
-            <label className="block text-sm font-semibold" htmlFor="users-search">{searchLabel}</label>
-            <DirectorySearchRow>
-              <SearchInput
-                autoComplete="off"
-                id="users-search"
-                maxLength={120}
-                name="search"
-                onClear={() => setDraft({ appliedKey, term: "" })}
-                onInput={(event) => setDraft({ appliedKey, term: event.currentTarget.value })}
-                placeholder={filters.kind === "patient" ? "ชื่อหรือ HN" : "ชื่อหรือนามสกุล"}
-                submitOnClear={Boolean(filters.search)}
-                value={draft.term}
-              />
-            </DirectorySearchRow>
-          </Form>
-          <DirectoryFilters applied={appliedFilters} clearAllHref={clearAllHref} clearFiltersHref={clearFiltersHref}>
+          <DirectoryFilters
+            applied={appliedFilters}
+            appliedValues={{ status: filters.status ?? "", method: filters.method ?? "" }}
+            clearAllHref={clearAllHref}
+            clearFiltersHref={clearFiltersHref}
+            scopeKey={activeScopeKey}
+            search={<UsersSearchForm filters={filters} hospitalId={hospitalId} scopeKey={activeScopeKey} />}
+          >
             <Form action="/app/users" aria-label="ตัวกรองผู้ใช้" className="grid gap-3 @2xl/workspace:grid-cols-[repeat(2,minmax(0,1fr))_auto] @2xl/workspace:items-end" scroll={false}>
               <input name="hospitalId" type="hidden" value={hospitalId} />
               <input name="tab" type="hidden" value={filters.kind} />
               <input name="search" type="hidden" value={filters.search} />
               <label className="block space-y-2 text-sm font-semibold" htmlFor="users-status">
                 <span>สถานะ</span>
-                <Select defaultValue={filters.status ?? ""} id="users-status" key={appliedKey} name="status">
+                <DirectoryFilterSelect id="users-status" name="status">
                   <option value="">ทุกสถานะ</option>
                   {(["PENDING", "ACTIVE", "SUSPENDED", "REMOVED"] as const).map((status) => (
                     <option key={status} value={status}>{USER_STATUS_PRESENTATION[status].label}</option>
                   ))}
-                </Select>
+                </DirectoryFilterSelect>
               </label>
               <label className="block space-y-2 text-sm font-semibold" htmlFor="users-method">
                 <span>วิธีเปิดใช้งาน</span>
-                <Select defaultValue={filters.method ?? ""} id="users-method" key={appliedKey} name="method">
+                <DirectoryFilterSelect id="users-method" name="method">
                   <option value="">ทุกวิธี</option>
                   {(["SELF_REGISTERED", "INVITE", "ASSISTED", "NOT_ACTIVATED"] as const).map((method) => (
                     <option key={method} value={method}>{ACTIVATION_METHOD_LABELS[method]}</option>
                   ))}
-                </Select>
+                </DirectoryFilterSelect>
               </label>
               <PendingSubmitButton pendingLabel="กำลังใช้ตัวกรอง…" variant="secondary">ใช้ตัวกรอง</PendingSubmitButton>
             </Form>

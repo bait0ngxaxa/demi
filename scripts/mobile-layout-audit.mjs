@@ -945,9 +945,13 @@ try {
               await waitForSidebar(page, "expanded");
             }
           }
-          if (!baseline && result.status === "ok" && viewport.width === 390 && pattern === "/app/patients") {
+          if (!baseline && result.status === "ok" && pattern === "/app/patients"
+            && (viewport.width === 390 || (searchProfile && viewport.width === 1280))) {
             if (role === "OWNER" && (searchProfile || !profileMode)) {
-              await exercisePatientDirectorySearch(page, (state) => captureEvidence(page, file.replace(/\.png$/u, `-${state}.png`), true));
+              await exercisePatientDirectorySearch(page, async (state) => {
+                assert.equal(await page.evaluate(measureOverflow), null, `Search directory state fits: ${state}`);
+                await captureEvidence(page, file.replace(/\.png$/u, `-${state}.png`), true);
+              });
             }
             if (searchProfile && role === "NETWORK_OWNER") await exerciseNetworkDirectoryScope(page);
           }

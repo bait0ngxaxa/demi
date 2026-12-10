@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
-import { DirectoryFilters } from "@/components/ui/directory-filters";
+import { DirectoryFilterSelect, DirectoryFilters } from "@/components/ui/directory-filters";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
@@ -199,9 +199,8 @@ export function PatientDirectoryView({
   if (result && selfRegistrationFilter !== "ALL") {
     appliedFilters.push({ label: "ลงทะเบียนเองแล้ว", removeHref: href({ selfRegistration: "ALL" }) });
   }
-  const clearFiltersHref = appliedFilters.length ? href({ classification: "ALL", selfRegistration: "ALL" }) : undefined;
-  const clearAllHref = href({ value: "", classification: "ALL", selfRegistration: "ALL" });
-  const appliedKey = href({ page: result?.page ?? 1 });
+  const clearFiltersHref = href({ classification: "ALL", selfRegistration: "ALL" });
+  const clearAllHref = href({ lookupType: "NAME", value: "", classification: "ALL", selfRegistration: "ALL" });
 
   return (
     <div className="content-workspace">
@@ -241,15 +240,19 @@ export function PatientDirectoryView({
         </section>
 
         <Panel aria-label="ค้นหาและกรองรายชื่อผู้ป่วย" className="space-y-3">
-          <PatientLookupForm action="" appliedKey={appliedKey} lookupType={lookupType} value={value}>
-            <input name="hospitalId" type="hidden" value={selectedScope.hospitalId} />
-            <input name="classification" type="hidden" value={classificationFilter} />
-            <input name="selfRegistration" type="hidden" value={selfRegistrationFilter} />
-          </PatientLookupForm>
           <DirectoryFilters
             applied={appliedFilters}
-            clearAllHref={(value && appliedFilters.length > 0) || errorMessage ? clearAllHref : undefined}
+            appliedValues={{ classification: classificationFilter, selfRegistration: selfRegistrationFilter }}
+            clearAllHref={clearAllHref}
             clearFiltersHref={clearFiltersHref}
+            scopeKey={selectedScope.hospitalId}
+            search={
+              <PatientLookupForm action="" invalid={Boolean(errorMessage)} scopeKey={selectedScope.hospitalId} lookupType={lookupType} value={value}>
+                <input name="hospitalId" type="hidden" value={selectedScope.hospitalId} />
+                <input name="classification" type="hidden" value={classificationFilter} />
+                <input name="selfRegistration" type="hidden" value={selfRegistrationFilter} />
+              </PatientLookupForm>
+            }
           >
             <Form action="" aria-label="ตัวกรองรายชื่อผู้ป่วย" className="grid gap-3 @2xl/workspace:grid-cols-[repeat(2,minmax(0,1fr))_auto] @2xl/workspace:items-end" scroll={false}>
               <input name="hospitalId" type="hidden" value={selectedScope.hospitalId} />
@@ -257,18 +260,18 @@ export function PatientDirectoryView({
               <input name="value" type="hidden" value={value} />
               <label className="block space-y-2 text-sm font-semibold">
                 <span>สถานะผู้ป่วย</span>
-                <Select defaultValue={classificationFilter} key={appliedKey} name="classification">
+                <DirectoryFilterSelect name="classification">
                   <option value="ALL">ทั้งหมด</option>
                   <option value="RISK">กลุ่มเสี่ยง</option>
                   <option value="DIABETES">เบาหวาน</option>
-                </Select>
+                </DirectoryFilterSelect>
               </label>
               <label className="block space-y-2 text-sm font-semibold">
                 <span>ลงทะเบียนด้วยตนเอง</span>
-                <Select defaultValue={selfRegistrationFilter} key={appliedKey} name="selfRegistration">
+                <DirectoryFilterSelect name="selfRegistration">
                   <option value="ALL">ทั้งหมด</option>
                   <option value="SELF_REGISTERED">ลงทะเบียนเองแล้ว</option>
-                </Select>
+                </DirectoryFilterSelect>
               </label>
               <PendingSubmitButton pendingLabel="กำลังใช้ตัวกรอง…" variant="secondary">ใช้ตัวกรอง</PendingSubmitButton>
             </Form>

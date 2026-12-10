@@ -3,7 +3,8 @@
 import Form from "next/form";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-import { DirectorySearchRow } from "@/components/ui/directory-search-row";
+import { useDirectorySearchReset } from "@/components/ui/directory-draft-reset";
+import { DirectorySearchDraftNotice, DirectorySearchRow } from "@/components/ui/directory-search-row";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { SearchInput } from "@/components/ui/search-input";
 import {
@@ -35,13 +36,15 @@ const modes = ["NAME", "HOSPITAL_NUMBER"] as const;
 
 export function PatientLookupForm({
   action,
-  appliedKey,
+  scopeKey,
+  invalid = false,
   lookupType,
   value,
   children,
 }: {
   action: string;
-  appliedKey: string;
+  scopeKey: string;
+  invalid?: boolean;
   lookupType: PatientDirectoryLookupType;
   value: string;
   /** Hidden inputs for the current Hospital and any applied secondary filters. */
@@ -50,6 +53,8 @@ export function PatientLookupForm({
   const id = useId();
   const searchInput = useRef<HTMLInputElement>(null);
   const clearForm = useRef<HTMLFormElement>(null);
+  const reset = useDirectorySearchReset();
+  const appliedKey = JSON.stringify([scopeKey, lookupType, value, invalid, reset]);
   const [draft, setDraft] = useState({ appliedKey, mode: lookupType, term: value });
   if (draft.appliedKey !== appliedKey) {
     // Apply the server snapshot on history navigation without replacing the focused search field.
@@ -57,10 +62,20 @@ export function PatientLookupForm({
   }
 
   const presentation = lookupPresentation[draft.mode];
+  const hasUnappliedSearch = draft.mode !== lookupType || draft.term.trim() !== value.trim();
 
   return (
     <>
-      <Form action={action} aria-label="ค้นหาผู้ป่วย" className="space-y-2" scroll={false}>
+      <Form
+        action={action}
+        aria-label="ค้นหาผู้ป่วย"
+        className="space-y-2"
+        onSubmit={() => {
+          // Equal normalized criteria may return the same server snapshot.
+          if (!hasUnappliedSearch) setDraft({ appliedKey, mode: lookupType, term: value });
+        }}
+        scroll={false}
+      >
         {children}
         <fieldset className="min-w-0">
           <legend className="sr-only">ค้นหาด้วย</legend>
@@ -85,7 +100,7 @@ export function PatientLookupForm({
         <label className="block text-sm font-semibold text-text" htmlFor={id}>{presentation.label}</label>
         <DirectorySearchRow>
           <SearchInput
-            aria-describedby={`${id}-hint`}
+            aria-describedby={`${id}-hint${hasUnappliedSearch ? ` ${id}-draft` : ""}`}
             autoComplete="off"
             id={id}
             maxLength={presentation.maxLength}
@@ -103,13 +118,16 @@ export function PatientLookupForm({
         </DirectorySearchRow>
         <p className="text-sm text-text-muted" id={`${id}-hint`}>
           {presentation.hint}
-          {value && draft.mode !== lookupType ? " ผลลัพธ์ยังใช้คำค้นที่ส่งก่อนหน้า" : ""}
         </p>
+        {hasUnappliedSearch ? <DirectorySearchDraftNotice hasAppliedSearch={!invalid && Boolean(value)} id={`${id}-draft`} /> : null}
       </Form>
       <Form
         action={action}
         hidden={!value || !!draft.term}
-        onSubmit={() => searchInput.current?.focus({ preventScroll: true })}
+        onSubmit={() => {
+          setDraft({ appliedKey, mode: lookupType, term: "" });
+          searchInput.current?.focus({ preventScroll: true });
+        }}
         ref={clearForm}
         scroll={false}
       >

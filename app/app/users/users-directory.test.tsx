@@ -1,3 +1,7 @@
+// @vitest-environment jsdom
+
+import { act, type ComponentProps } from "react";
+import { createRoot } from "react-dom/client";
 import { IdentityAssurance, MembershipStatus, UserStatus } from "@prisma/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -6,6 +10,11 @@ import type { UserDirectoryPage, UserDirectoryRow } from "@/modules/user-managem
 import { DETAIL_ACTION_ROW_GRID, directChildren, listRows, rowSkeleton } from "../../../tests/support/detail-action-row";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/form", () => ({
+  default: ({ children, action, onSubmit, "aria-label": label }: ComponentProps<"form">) => (
+    <form action={action} aria-label={label} onSubmit={onSubmit}>{children}</form>
+  ),
+}));
 
 import { UsersDirectory } from "./users-directory";
 
@@ -99,6 +108,60 @@ describe("layout contract — users directory rows", () => {
 });
 
 describe("users directory applied filters", () => {
+  it("keeps search edits separate from filter submissions and reconciles normalized terms", () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const submitted: FormData[] = [];
+    host.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (event.target instanceof HTMLFormElement) submitted.push(new FormData(event.target));
+    });
+    function render(search: string, status: "ACTIVE" | "PENDING" = "ACTIVE"): void {
+      act(() => root.render(
+        <UsersDirectory
+          filters={{ kind: "patient", status, method: null, search, cursor: null }}
+          hospitals={[hospital]}
+          page={{ hospital, rows: [], nextCursor: null }}
+        />,
+      ));
+    }
+    try {
+      render("HN-001");
+      const input = host.querySelector<HTMLInputElement>("#users-search");
+      const fields = host.querySelector<HTMLFormElement>('form[aria-label="ตัวกรองผู้ใช้"]');
+      if (!input || !fields) throw new Error("Missing search or filter form");
+      const type = (value: string): void => {
+        act(() => {
+          input.value = value;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      };
+      const notice = "ผลลัพธ์ยังอ้างอิงการค้นหาก่อนหน้า";
+      expect(host.textContent).not.toContain(notice);
+      type("สมชาย");
+      expect(host.textContent).toContain(notice);
+      expect(submitted).toHaveLength(0);
+      act(() => fields.requestSubmit());
+      expect(submitted[0]?.get("search")).toBe("HN-001");
+      render("HN-001", "PENDING");
+      expect(input.value).toBe("สมชาย");
+      expect(host.textContent).toContain(notice);
+      act(() => input.form?.requestSubmit());
+      expect(submitted[1]?.get("status")).toBe("PENDING");
+      render("สมชาย", "PENDING");
+      expect(host.textContent).not.toContain(notice);
+      type("  สมชาย  ");
+      act(() => input.form?.requestSubmit());
+      expect(input.value).toBe("สมชาย");
+      type("");
+      expect(host.textContent).toContain(notice);
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+    }
+  });
+
   it("keeps the tab and Hospital, resets the cursor, and clears filters independently of the term", () => {
     const html = renderToStaticMarkup(
       <UsersDirectory

@@ -77,7 +77,7 @@ describe("Hospital patient directory", () => {
       'href="/app/patients?hospitalId=11111111-1111-4111-8111-111111111111&amp;lookupType=HOSPITAL_NUMBER&amp;value=HN-001&amp;page=2&amp;classification=RISK&amp;selfRegistration=SELF_REGISTERED"',
     );
     expect(html).toContain(
-      'href="/app/patients?hospitalId=11111111-1111-4111-8111-111111111111&amp;lookupType=HOSPITAL_NUMBER"',
+      'href="/app/patients?hospitalId=11111111-1111-4111-8111-111111111111&amp;lookupType=NAME"',
     );
   });
 
@@ -85,7 +85,7 @@ describe("Hospital patient directory", () => {
     const html = render({ ...result, page: 2 });
     const scopeQuery = `hospitalId=${hospitalId}&amp;lookupType=HOSPITAL_NUMBER`;
     expect(html).toContain(`href="/app/patients?${scopeQuery}&amp;value=HN-001">ล้างตัวกรอง</a>`);
-    expect(html).toContain(`href="/app/patients?${scopeQuery}">ล้างทั้งหมด</a>`);
+    expect(html).toContain(`href="/app/patients?hospitalId=${hospitalId}&amp;lookupType=NAME">ล้างทั้งหมด</a>`);
     expect(html).toMatch(new RegExp(`aria-label="เอาตัวกรอง กลุ่มเสี่ยง ออก"[^>]*href="/app/patients\\?${scopeQuery}&amp;value=HN-001&amp;selfRegistration=SELF_REGISTERED"`, "u"));
     expect(html).toMatch(new RegExp(`aria-label="เอาตัวกรอง ลงทะเบียนเองแล้ว ออก"[^>]*href="/app/patients\\?${scopeQuery}&amp;value=HN-001&amp;classification=RISK"`, "u"));
   });

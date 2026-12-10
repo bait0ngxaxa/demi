@@ -80,7 +80,8 @@ export function AppointmentPatientPicker({
           <Panel aria-label="ค้นหาผู้ป่วยเพื่อสร้างนัดหมาย">
             <PatientLookupForm
               action="/app/appointments/new"
-              appliedKey={pickerHref({ hospitalId: selectedScope.hospitalId, lookupType, value, page: currentPage })}
+              invalid={Boolean(errorMessage)}
+              scopeKey={selectedScope.hospitalId}
               lookupType={lookupType}
               value={value}
             >
