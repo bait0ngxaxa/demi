@@ -170,12 +170,14 @@ export function FormSkeleton({
 export function DirectorySkeleton({
   artwork = false,
   className,
+  controls,
   label = "กำลังโหลดรายการ...",
   rows = 5,
 }: {
   /** See `PageHeaderSkeleton`. */
   artwork?: boolean;
   className?: string;
+  controls?: ReactNode;
   label?: string;
   rows?: number;
 } = {}): React.JSX.Element {
@@ -184,21 +186,23 @@ export function DirectorySkeleton({
   return (
     <LoadingRegion className={className} label={label}>
       <PageHeaderSkeleton actions artwork={artwork} />
-      <div className="space-y-6 pt-8">
-        <Panel aria-hidden="true">
-          <Skeleton className="h-6 w-44" />
-          <div className="mt-5 grid gap-4 @5xl/workspace:grid-cols-[13rem_minmax(0,1fr)_8rem] @5xl/workspace:items-end">
-            <div>
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="mt-2 h-12 w-full" />
+      <div className={controls ? "space-y-5 pt-5" : "space-y-6 pt-8"}>
+        {controls ?? (
+          <Panel aria-hidden="true">
+            <Skeleton className="h-6 w-44" />
+            <div className="mt-5 grid gap-4 @5xl/workspace:grid-cols-[13rem_minmax(0,1fr)_8rem] @5xl/workspace:items-end">
+              <div>
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="mt-2 h-12 w-full" />
+              </div>
+              <div>
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="mt-2 h-12 w-full" />
+              </div>
+              <Skeleton className="h-12 w-full" />
             </div>
-            <div>
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="mt-2 h-12 w-full" />
-            </div>
-            <Skeleton className="h-12 w-full" />
-          </div>
-        </Panel>
+          </Panel>
+        )}
         <Panel aria-hidden="true">
           <div className="flex items-center justify-between gap-4">
             <Skeleton className="h-6 w-40" />

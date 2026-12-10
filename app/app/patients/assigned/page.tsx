@@ -10,6 +10,7 @@ import {
   type PatientAssignedDirectoryPage,
 } from "@/modules/patient-directory/services/patient-directory-query-service";
 import {
+  patientAssignedDirectoryQuerySchema,
   PATIENT_DIRECTORY_HOSPITAL_NUMBER_MAX_LENGTH,
   PATIENT_DIRECTORY_NAME_MAX_LENGTH,
   type PatientDirectoryClassificationFilter,
@@ -101,6 +102,7 @@ export default async function AssignedPatientDirectoryPage({
       ? requestedClassification
       : "ALL";
 
+  const requestedHospitalId = firstSearchParam(params.hospitalId);
   let result: PatientAssignedDirectoryPage | null = null;
   let errorMessage: string | null = null;
 
@@ -111,7 +113,7 @@ export default async function AssignedPatientDirectoryPage({
       page: firstSearchParam(params.page) ?? "1",
       classification: classificationFilter,
       // Only narrows the assignment predicate inside the service; the bottom tabs never send it.
-      hospitalId: firstSearchParam(params.hospitalId),
+      hospitalId: requestedHospitalId,
     });
   } catch (error: unknown) {
     if (error instanceof ForbiddenError) {
@@ -125,11 +127,17 @@ export default async function AssignedPatientDirectoryPage({
     }
   }
 
+  // Preserve a valid narrowing locator when recovering from an invalid term or page.
+  const recoveryScope = !result && requestedHospitalId
+    ? patientAssignedDirectoryQuerySchema.safeParse({ hospitalId: requestedHospitalId, lookupType, page: 1 })
+    : null;
+
   return (
     <AssignedPatientDirectoryView
       errorMessage={errorMessage}
       lookupType={result?.lookupType ?? lookupType}
       result={result}
+      requestedHospitalId={recoveryScope?.data?.hospitalId}
       classificationFilter={result?.classificationFilter ?? classificationFilter}
       value={result?.value ?? displayValue}
     />

@@ -103,7 +103,7 @@ describe("assigned patient operational directory", () => {
   it("preserves a Thai partial-name search in pagination", () => {
     const html = render({ ...result, value: "สมชาย" });
     expect(html).toContain(`value=${encodeURIComponent("สมชาย")}&amp;page=2`);
-    expect(html).toContain("ล้างการค้นหาและตัวกรอง");
+    expect(html).toContain('aria-label="ล้างคำค้นหา"');
   });
 
   it("distinguishes no current assignments from no filtered results", () => {
@@ -111,13 +111,18 @@ describe("assigned patient operational directory", () => {
     const html = render(empty);
     expect(html).toContain("ยังไม่มีผู้ป่วยที่ได้รับมอบหมายในขอบเขตที่ใช้งานได้");
     expect(html).toContain("ติดต่อแอดมินโรงพยาบาล");
-    expect(html).not.toContain("ล้างการค้นหาและตัวกรอง");
+    expect(html).not.toContain('aria-label="ล้างคำค้นหา"');
     expect(html).not.toContain('aria-label="หน้าผู้ป่วยที่รับผิดชอบ"');
-    for (const page of [{ ...empty, value: "ไม่พบ" }, { ...empty, classificationFilter: "DIABETES" as const }]) {
-      const filtered = render(page);
-      expect(filtered).toContain("ไม่พบผู้ป่วยตามการค้นหาและตัวกรอง");
+    const byName = render({ ...empty, value: "ไม่พบ" });
+    expect(byName).toContain("ไม่พบผู้ป่วยตามคำค้นหา");
+    expect(byName).toContain('aria-label="ล้างคำค้นหา"');
+
+    const byFilter = render({ ...empty, classificationFilter: "DIABETES" });
+    expect(byFilter).toContain("ไม่พบผู้ป่วยตามตัวกรอง");
+    expect(byFilter).toContain("ล้างตัวกรอง");
+
+    for (const filtered of [byName, byFilter]) {
       expect(filtered).not.toContain("ยังไม่มีผู้ป่วยที่ได้รับมอบหมาย");
-      expect(filtered).toContain('href="/app/patients/assigned"');
       expect(filtered).toContain("ลองเปลี่ยนคำค้นหา");
     }
   });
@@ -126,7 +131,7 @@ describe("assigned patient operational directory", () => {
     const html = render(null, "กรุณาตรวจสอบคำค้นหา");
     expect(html).toContain("ไม่สามารถค้นหาได้");
     expect(html).toContain("กรุณาตรวจสอบคำค้นหา");
-    expect(html).toContain("ล้างการค้นหาและตัวกรอง");
+    expect(html).toContain(">ล้างทั้งหมด</a>");
     expect(html).not.toContain("พบ 51");
     expect(html).not.toContain("relationship-1");
   });
@@ -217,13 +222,16 @@ describe("layout contract — M5-1 assigned patients (below lg only)", () => {
     expect(badge?.closest(".max-lg\\:hidden")).not.toBeNull();
   });
 
-  it("puts the lookup type beside the value and the status on the next row", () => {
+  it("keeps NAME and the search field available while the secondary filter is collapsed", () => {
     const host = document.createElement("div");
     host.innerHTML = render();
-    const form = host.querySelector('form[action="/app/patients/assigned"]') as HTMLFormElement;
-
-    expect(form.className).toContain("max-lg:grid-cols-[minmax(0,8rem)_minmax(0,1fr)]");
-    expect(form.querySelector('select[name="classification"]')?.closest("label")?.className).toContain("max-lg:col-span-full");
-    expect(form.closest("section")?.className).toContain("sm:max-lg:p-4");
+    const search = host.querySelector<HTMLFormElement>('form[aria-label="ค้นหาผู้ป่วย"]');
+    const filters = host.querySelector<HTMLFormElement>('form[aria-label="ตัวกรองผู้ป่วยที่รับผิดชอบ"]');
+    expect(search?.closest("[hidden]")).toBeNull();
+    expect(search?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value).toBe("NAME");
+    expect(search?.querySelector('input[type="search"]')).not.toBeNull();
+    expect(search?.querySelector('select[name="classification"]')).toBeNull();
+    expect(filters?.closest("[hidden]")).not.toBeNull();
+    expect(search?.closest("section")?.className).toContain("sm:max-lg:p-4");
   });
 });

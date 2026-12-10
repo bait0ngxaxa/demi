@@ -40,12 +40,12 @@ function render(pageResult: PatientDirectoryPage = result): string {
   return renderToStaticMarkup(<PatientDirectoryView
     scopes={[directScope, { ...directScope, hospitalId: "44444444-4444-4444-8444-444444444444", hospitalName: "โรงพยาบาล ข" }]}
     selectedScope={directScope}
-    lookupType={result.lookupType}
-    value={result.value}
+    lookupType={pageResult.lookupType}
+    value={pageResult.value}
     result={pageResult}
     errorMessage={null}
-    classificationFilter={result.classificationFilter}
-    selfRegistrationFilter={result.selfRegistrationFilter}
+    classificationFilter={pageResult.classificationFilter}
+    selfRegistrationFilter={pageResult.selfRegistrationFilter}
     classificationCounts={{ total: 26, risk: 8, diabetes: 3, unclassified: 15 }}
   />);
 }
@@ -115,7 +115,7 @@ describe("Hospital patient directory", () => {
 
     it("lays each row out on fixed grid tracks from the workspace container breakpoint", () => {
       const [row] = rows();
-      expect(row).toContain("grid gap-4 @2xl/workspace:grid-cols-[minmax(0,1fr)_12rem_9rem] @2xl/workspace:items-start @2xl/workspace:gap-x-8");
+      expect(row).toContain("grid min-w-0 flex-1 gap-4 @2xl/workspace:grid-cols-[minmax(0,1fr)_12rem_9rem] @2xl/workspace:items-start @2xl/workspace:gap-x-8");
       expect(row).toContain("grid grid-cols-2 gap-4 @2xl/workspace:contents");
       expect(row).not.toMatch(/grid-cols-\[[^\]]*auto/u);
     });
@@ -142,6 +142,20 @@ describe("Hospital patient directory", () => {
       expect(unclassified).not.toContain("ลงทะเบียนเองเมื่อ");
       expect(columnStructure(selfRegistered ?? "")).toBe(columnStructure(unclassified ?? ""));
     });
+  });
+
+  it.each([
+    ["", "ALL", "ยังไม่มีผู้ป่วยในโรงพยาบาลนี้"],
+    ["สมชาย", "ALL", "ไม่พบผู้ป่วยตามคำค้นหา"],
+    ["", "DIABETES", "ไม่พบผู้ป่วยตามตัวกรอง"],
+    ["สมชาย", "DIABETES", "ไม่พบผู้ป่วยตามเงื่อนไขที่เลือก"],
+  ] as const)("describes empty results for %j with %s and keeps the hospital summary", (value, classificationFilter, message) => {
+    const html = render({ ...result, items: [], lookupType: "NAME", value, classificationFilter, selfRegistrationFilter: "ALL", total: 0, totalPages: 1 });
+    expect(html).toContain(message);
+    expect(html).toContain("ภาพรวมผู้ป่วยของโรงพยาบาล");
+    expect(html).toContain("ผลการค้นหา");
+    expect(html).toContain('role="status">พบ 0 รายการ');
+    expect(html).toContain(">26</dd>");
   });
 
   it("no longer carries the former service task mode (CT-2: /app/services)", () => {
