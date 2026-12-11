@@ -23,6 +23,11 @@ export function getCurrentDocumentLiffApp(): LiffBrowserApp | null {
   return currentDocumentApp;
 }
 
+/** Test seam only: a fresh document has not reported any LIFF app yet. */
+export function resetCurrentDocumentLiffAppForTests(): void {
+  currentDocumentApp = null;
+}
+
 export function browserSessionStore(): Storage | null {
   try {
     return window.sessionStorage;

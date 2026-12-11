@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   clearProtectedContinuationAttempts,
   clearWorkspaceLiffEntryAttempts,
+  closeWorkspaceLiffWindow,
   hasWorkspaceLiffInitialization,
   initializeWorkspaceLiff,
   isLineLoginReturnSearch,
@@ -276,5 +277,37 @@ describe("Workspace LIFF reachability refresh request", () => {
     expect(fetcher).not.toHaveBeenCalled();
     sendWorkspaceLiffReachabilityRefresh(sdk, refreshStore(), fetcher);
     expect(fetcher).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Workspace LIFF close action", () => {
+  function sdkDouble(inClient: boolean, closeWindow?: () => void): WorkspaceLiffSdk {
+    return { id: null, isInClient: () => inClient, init: vi.fn().mockResolvedValue(undefined), ...(closeWindow ? { closeWindow } : {}) };
+  }
+
+  it("closes the window only inside the LINE client, without initializing", async () => {
+    const closeWindow = vi.fn();
+    const sdk = sdkDouble(true, closeWindow);
+    await closeWorkspaceLiffWindow(async () => sdk);
+    expect(closeWindow).toHaveBeenCalledOnce();
+    expect(sdk.init).not.toHaveBeenCalled();
+  });
+
+  it("does nothing in an external browser", async () => {
+    const closeWindow = vi.fn();
+    const sdk = sdkDouble(false, closeWindow);
+    await closeWorkspaceLiffWindow(async () => sdk);
+    expect(closeWindow).not.toHaveBeenCalled();
+    expect(sdk.init).not.toHaveBeenCalled();
+  });
+
+  it("tolerates a missing or throwing closeWindow and a rejecting loader", async () => {
+    const missing = sdkDouble(true);
+    await expect(closeWorkspaceLiffWindow(async () => missing)).resolves.toBeUndefined();
+    const throwing = sdkDouble(true, () => { throw new Error("Not supported"); });
+    await expect(closeWorkspaceLiffWindow(async () => throwing)).resolves.toBeUndefined();
+    await expect(closeWorkspaceLiffWindow(async () => { throw new Error("Module failed"); })).resolves.toBeUndefined();
+    expect(missing.init).not.toHaveBeenCalled();
+    expect(throwing.init).not.toHaveBeenCalled();
   });
 });

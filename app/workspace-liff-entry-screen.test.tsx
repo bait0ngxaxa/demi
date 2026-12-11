@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getArtwork } from "@/lib/artwork/registry";
 import { SLOW_LOADING_HINT } from "@/components/line/use-slow-loading-hint";
+import { AttentionGlyph } from "@/components/ui/glyphs";
 
 import { WorkspaceLiffEntryScreen, type WorkspaceLiffEntryState } from "./workspace-liff-entry";
 
@@ -23,8 +25,16 @@ const states: readonly { state: WorkspaceLiffEntryState; title: string; body: st
 let root: Root;
 let container: HTMLDivElement;
 
-function render(state: WorkspaceLiffEntryState): void {
-  act(() => root.render(<WorkspaceLiffEntryScreen state={state} />));
+const CONTROLS = "a,button,input,select,textarea,form,[tabindex],[role=button],[role=link],[href],[onclick]";
+const ATTENTION_GLYPH_SHAPES = new DOMParser().parseFromString(renderToStaticMarkup(<AttentionGlyph />), "text/html").querySelector("svg")?.innerHTML;
+
+function render(state: WorkspaceLiffEntryState, onClose?: () => void): void {
+  act(() => root.render(<WorkspaceLiffEntryScreen state={state} onClose={onClose} />));
+}
+
+/** The decorative mark block: the aria-hidden wrapper around the workspace artwork. */
+function mark(): Element | null {
+  return container.querySelector("img")?.parentElement ?? null;
 }
 
 beforeEach(() => {
@@ -61,13 +71,40 @@ describe("Workspace LIFF entry presentation", () => {
     expect(status?.textContent).toBe(`${title}${body}`);
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
-    // Busy states keep the real progress mark; failures replace it with a static attention mark.
-    expect(Boolean(container.querySelector(".motion-safe\\:animate-spin"))).toBe(busy);
-    const decorative = status?.firstElementChild;
-    expect(decorative?.getAttribute("aria-hidden")).toBe("true");
-    expect(decorative?.querySelector("svg") !== null).toBe(!busy);
-    // No retry, reload, continue, close or link control may interrupt SDK work or recreate a loop.
-    expect(container.querySelectorAll("a,button,input,select,textarea,form,[tabindex],[role=button],[role=link],[href],[onclick]")).toHaveLength(0);
+    // Busy states keep exactly one spinning progress arc; failures replace it with a static attention badge.
+    expect(container.querySelectorAll(".motion-safe\\:animate-spin")).toHaveLength(busy ? 1 : 0);
+    const glyphs = [...container.querySelectorAll("svg")].filter((svg) => svg.innerHTML === ATTENTION_GLYPH_SHAPES);
+    expect(glyphs).toHaveLength(busy ? 0 : 1);
+    // The mark is decorative and outside the live region, so it is never announced.
+    expect(mark()?.getAttribute("aria-hidden")).toBe("true");
+    for (const svg of container.querySelectorAll("svg")) {
+      expect(mark()?.contains(svg)).toBe(true);
+      expect(status?.contains(svg)).toBe(false);
+    }
+    // Without a close action no retry, reload, continue, close or link control may interrupt SDK work or recreate a loop.
+    expect(container.querySelectorAll(CONTROLS)).toHaveLength(0);
+  });
+
+  it.each(states.filter(({ busy }) => busy))("$state renders no control even when a close action is supplied", ({ state }) => {
+    const onClose = vi.fn();
+    render(state, onClose);
+    expect(container.querySelectorAll(CONTROLS)).toHaveLength(0);
+  });
+
+  it.each(states.filter(({ busy }) => !busy))("$state offers one close action outside the live region when supplied", ({ state, title, body }) => {
+    const onClose = vi.fn();
+    render(state, onClose);
+    const controls = container.querySelectorAll(CONTROLS);
+    expect(controls).toHaveLength(1);
+    const button = controls[0];
+    expect(button?.tagName).toBe("BUTTON");
+    expect(button?.getAttribute("type")).toBe("button");
+    expect(button?.textContent).toBe("ปิดหน้านี้");
+    expect(button?.closest('[role="status"]')).toBeNull();
+    // The announced text never includes the control.
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(`${title}${body}`);
+    act(() => { (button as HTMLButtonElement).click(); });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it.each(states)("$state shows only the neutral, decorative Workspace entry artwork", ({ state }) => {
@@ -79,10 +116,11 @@ describe("Workspace LIFF entry presentation", () => {
     expect(image?.getAttribute("src")).toMatch(/^\/assets\/artwork\/[a-z-]+\.svg$/u);
     expect(image?.getAttribute("alt")).toBe("");
     expect(image?.getAttribute("aria-hidden")).toBe("true");
-    expect(image?.getAttribute("width")).toBe("40");
-    expect(image?.getAttribute("height")).toBe("40");
-    expect(image?.closest("header")?.textContent).toBe("DEMI");
+    expect(image?.getAttribute("width")).toBe("72");
+    expect(image?.getAttribute("height")).toBe("72");
+    expect(image?.parentElement?.getAttribute("aria-hidden")).toBe("true");
     expect(image?.closest('[role="status"]')).toBeNull();
+    expect(container.querySelector("header")).toBeNull();
   });
 
   it.each(states.filter(({ busy }) => busy))("$state reveals the slow-loading hint only after its existing five-second wait", ({ state }) => {
@@ -118,5 +156,19 @@ describe("Workspace LIFF entry presentation", () => {
       expect(text).not.toMatch(/โรงพยาบาล|ผู้ป่วย|อสม|นัดหมาย|ยา|token|@/u);
       expect(container.innerHTML).not.toMatch(/data-(?:user|actor|role|hospital|patient)/u);
     }
+  });
+});
+
+describe("layout contract — ENTRY-A (DESIGN.md Loading)", () => {
+  it.each(states)("$state has no card wrapper and shows the DEMI wordmark from lg only", ({ state }) => {
+    render(state);
+    const main = container.querySelector("main");
+    const section = container.querySelector("section");
+    expect(main?.className).not.toMatch(/rounded-panel|shadow-surface/u);
+    expect(section?.className).not.toMatch(/rounded-panel|shadow-surface|(?:^|\s)border(?:\s|-)/u);
+    const wordmark = [...container.querySelectorAll("p")].find((element) => element.textContent === "DEMI");
+    expect(wordmark?.parentElement).toBe(main);
+    expect(wordmark?.classList.contains("hidden")).toBe(true);
+    expect(wordmark?.classList.contains("lg:flex")).toBe(true);
   });
 });
