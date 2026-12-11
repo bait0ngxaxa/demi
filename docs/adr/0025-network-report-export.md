@@ -15,7 +15,7 @@ A Parent Hospital reports to its funders for itself and its network ("พื้�
 | Scope | One workbook for the Parent and its whole network, or only the network Hospitals the exporter selects |
 | Who | ACTIVE OWNER **or** ACTIVE MEMBER of the ACTIVE Parent (network role PARENT). No grant: `networkPatientReadGrantedAt` and `reportExportGrantedAt` play no role. Standing rule: OWNER and MEMBER have the same rights except Hospital and user management |
 | Content | Patient-level rows of every selected Hospital, with audit and an explicit confirmation step |
-| Format | One .xlsx from the customer template `docs/Dashboard App Demi.xlsx` (Q1 A) |
+| Format | One .xlsx from the customer template `docs/Dashboard App Demi.xlsx` (Q1 A); since 2026-12-11 this is report template v2 (see Amendment) |
 | Size | At most 5,000 Programs in total per file |
 | Unchanged | RPT-32 nine-value Child summary export; Platform ADMIN single selected-Hospital export (no multi-Hospital ADMIN export) |
 
@@ -45,3 +45,7 @@ A Parent Hospital reports to its funders for itself and its network ("พื้�
 - A Parent MEMBER gains `INCLUDE_ENDED` in this export only; the single-Hospital MEMBER export stays ACTIVE-cohort.
 - The preview counts each Hospital with the single-export summary queries (three per Hospital per cohort); networks of hundreds of Children make the page slower but stay correct.
 - Hospital names may appear in a conflict message for an id that is not in the network; names are not Patient data.
+
+## Amendment 2026-12-11 — report template v2
+
+The Product Owner approved report template v2 ([WB_ALIGNMENT_DECISIONS.md, Report template v2](../requirements/WB_ALIGNMENT_DECISIONS.md#report-template-v2-2026-12-11)), which replaces `docs/Dashboard App Demi.xlsx`. `Dashboard ภาพรวม` is unchanged. The native columns of `รายงานการจัดบริการ` now end at BZ (78, was BM/65), so on that sheet the round report columns start at CA (79) and the "หน่วยบริการ" column follows them at CJ (88, was BW). It is still appended after the round report columns and no native column moves; the Dashboard "หน่วยบริการ" column stays at BA. Every writer is still shared with the single-Hospital workbook.

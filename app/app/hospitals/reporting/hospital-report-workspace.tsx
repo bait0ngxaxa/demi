@@ -71,15 +71,6 @@ function factText<T extends number | string>(fact: HospitalReportFact<T>): strin
   return "ยังไม่พร้อมใช้งาน";
 }
 
-function unavailableText(reason: HospitalReportProgramRow["unavailable"][keyof HospitalReportProgramRow["unavailable"]]): string {
-  switch (reason) {
-    case "SOURCE_MISSING": return "ไม่มีแหล่งข้อมูลในระบบ";
-    case "CLINICAL_SEMANTICS_UNAPPROVED": return "มีข้อมูลต้นทาง แต่ความหมายหรือหน่วยยังไม่ได้รับรอง";
-    case "NOT_PROGRAM_SCOPED": return "ข้อมูลที่มีไม่ได้ผูกกับโปรแกรมนี้";
-    case "DERIVATION_UNAPPROVED": return "ยังไม่มีสูตรคำนวณที่ได้รับรอง";
-  }
-}
-
 // D9: Patient self-reported; "ไม่มีบันทึก" when no entry with a duration falls in the 28-day window.
 function weeklyExerciseText(fact: HospitalReportFact<number>): string {
   return fact.state === "RECORDED" ? `${fact.value.toLocaleString("th-TH")} นาที (ผู้ป่วยบันทึกเอง)` : "ไม่มีบันทึก";
@@ -425,9 +416,6 @@ function ServiceProgramBody({
           <h3 className="mb-3 font-semibold text-text" id={`service-followup-${program.patientProgramId}`}>บริการ 3 เป็นต้นไป · การติดตามผลและความคืบหน้า</h3>
           {program.followups.items.length === 0 ? <p className="text-sm text-text-muted">ยังไม่มีบันทึกติดตามผลในโปรแกรมนี้</p> : <ol><>{program.followups.items.map((followup) => <ServiceFollowup followup={followup} key={followup.id} />)}</></ol>}
           {program.followups.hasMore ? <p className="mt-3 text-sm text-text-muted">แสดง {program.followups.items.length} จาก {program.followups.totalCount} รายการ · {allowProgramDetail ? "ดูทั้งหมดในรายละเอียดโปรแกรมหรือไฟล์ Excel" : "ดูรายการทั้งหมดได้ในไฟล์ Excel"}</p> : null}
-          <ul className="mt-4 space-y-1 text-sm text-text-muted">
-            <li>ผลลัพธ์ที่ได้: {unavailableText(program.unavailable.outcome)}</li>
-          </ul>
         </section>
       </div>
 

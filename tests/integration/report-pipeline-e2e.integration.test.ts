@@ -501,10 +501,10 @@ describe("report pipeline end to end (P1 Part D)", () => {
 
     const identity = ["ทดสอบสมชาย", `รายงาน${suffix}`, `HN-${suffix}`, 4, `ทดสอบอสม ทดสอบ${suffix}`, startedOn];
     expect(dashboard.columnCount).toBe(52);
-    expect(service.columnCount).toBe(74);
+    expect(service.columnCount).toBe(87);
     expect(dashboard.getCell("AR8").text).toBe("ครั้งเพิ่มเติม (จำนวน)");
     expect(dashboard.getCell("AR9").value).toBe(0);
-    expect(service.getCell("BN9").value).toBe(0);
+    expect(service.getCell("CA9").value).toBe(0);
     expect(dashboard.getCell("AS9").text).toContain("ผู้ป่วยบันทึกเอง 0");
     expect(dashboard.getCell("AS9").text).toContain("ยังไม่ได้ทำเมื่อจบบริการ 0");
     expect(cells(dashboard, 9, 1, 43)).toEqual([
@@ -522,20 +522,24 @@ describe("report pipeline end to end (P1 Part D)", () => {
       completedOn, 14, 6.9, 118, 72, 27.8, 88, 128, 82,
     ]);
 
-    expect(cells(service, 9, 1, 65)).toEqual([
+    // Report template v2 (A–BZ).
+    expect(cells(service, 9, 1, 78)).toEqual([
       1, ...identity, completedOn,
       // Before DTX/BW, PAM, PROMs, confidence ruler, exercise before; After DTX/BW, exercise after; follow-ups > 70%.
       // R2: PAM score = the PAM total; PROMs = มีปัญหา/ไม่มีปัญหา (Q6).
       180, 80, 15, "ไม่มีปัญหา", 5, null, 118, 72, null, 2,
-      // Service 1 marks (✓ = ทำ): floating chart and routine of round 1, dream card of round 3.
-      check, null, check, null, check, null,
-      // Round 2 first Goal Plan: reduce meal (มี), food change (ไม่มี), food days, exercise (มี), exercise days, weekly minutes.
-      check, null, null, check, 5, check, null, 3, 90,
-      // Follow-ups 1–4: date, achieved days, rate, outcome (no source: empty), ปรับ/ไม่ปรับ pair, มี/ไม่มี obstacle pair.
-      today, 4, 0.5, null, null, check, check, null,
-      today, 7, 0.88, null, check, null, null, check,
-      today, 9, 1, null, null, check, null, check,
-      today, 4, 0.44, null, null, check, null, check,
+      // Round 1 (✓ = ทำ): floating chart, routine; ทางเลือกสุขภาพ A/B/C and เป้าหมายสุขภาพเล็กๆ have no source (PR2).
+      check, null, check, null, null, null, null, null, null,
+      // Round 2: ปรับแผนใหม่ (no source, PR2); first Goal Plan food goal (มี) and days, exercise goal (มี) and days.
+      null, null, check, null, 5, check, null, 3,
+      // Round 3: date, ทบทวนแผน (R2-F answered: ทำ), obstacle (มี), ความฝันของฉัน (ทำ), food / exercise days,
+      // rate, outcome (4/8 = 0.5 ปานกลาง).
+      today, check, null, check, null, check, null, 3, 1, 0.5, "ปานกลาง",
+      // Round 4: date, ทบทวนแผน, food / exercise days, rate, outcome (7/8 ดีมาก), ปรับ, no obstacle, ทางเลือกสุขภาพ (PR2).
+      today, check, null, 5, 2, 0.88, "ดีมาก", check, null, null, check, null, null, null,
+      // Rounds 5–6: date, food / exercise days, rate, outcome, ไม่ปรับ, no obstacle.
+      today, 5, 4, 1, "ดีมาก", null, check, null, check,
+      today, 4, 0, 0.44, "ปรับปรุง", null, check, null, check,
     ]);
 
     // Exactly one Program row: the rest of the template's data-entry grid stays empty (Dashboard rows 10–29,
@@ -544,8 +548,8 @@ describe("report pipeline end to end (P1 Part D)", () => {
       for (let rowNumber = 10; rowNumber <= gridEnd + 1; rowNumber += 1) expect(sheet.getRow(rowNumber).getCell(1).value ?? null).toBeNull();
       expect(sheet.getRow(gridEnd + 2).getCell(1).value ?? null).toBeNull();
     }
-    expect(service.getCell("AH31").value).toBe("หมายเหตุ");
-    expect(service.getCell("AI35").value).toContain("ติดตามประมาณ 2-4 ครั้ง/โปรแกรม");
+    expect(service.getCell("AJ31").value).toBe("หมายเหตุ");
+    expect(service.getCell("AJ37").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
     for (const sheet of [dashboard, service]) {
       sheet.eachRow((row) => row.eachCell((cell) => expect(String(cell.value ?? "")).not.toContain("ทดสอบนอกโปรแกรม")));
     }
