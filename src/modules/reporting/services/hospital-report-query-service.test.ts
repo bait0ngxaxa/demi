@@ -89,6 +89,10 @@ function followupRecord(roundNumber: number): Record<string, unknown> {
     recordedAt: new Date(`2026-08-${String(17 + roundNumber).padStart(2, "0")}T05:00:00.000Z`),
     serviceDate: new Date(`2026-08-${String(16 + roundNumber).padStart(2, "0")}T00:00:00.000Z`),
     planAdjusted: roundNumber % 2 === 0,
+    // R2-F answered on Follow-up 1 only; later ones are pre-R2 records (D5 fallback on planAdjusted).
+    followedPlan: roundNumber === 1 ? true : null,
+    reflectionNote: roundNumber === 1 ? "เดินได้ตามแผน" : null,
+    sourceGoalPlanId: "55555555-5555-4555-8555-555555555555",
     hasObstacle: false,
     weight: null,
     waistCircumference: null,
@@ -98,10 +102,17 @@ function followupRecord(roundNumber: number): Record<string, unknown> {
     sourceGoalPlan: {
       templateKey: "demi-goals",
       templateVersion: "legacy-prototype-v1",
-      items: [{ activityCode: "exercise_walk", targetDays: 4 }],
+      items: [
+        { activityCode: "exercise_walk", targetDays: 4 },
+        { activityCode: "stop_sweet", targetDays: 3 },
+        { activityCode: "reduce_rice", targetDays: 5 },
+      ],
     },
     activityProgress: [
       { goalActivityCode: "exercise_walk", status: FollowupActivityProgressStatus.PARTIAL, achievedDays: 3 },
+      { goalActivityCode: "stop_sweet", status: FollowupActivityProgressStatus.DONE, achievedDays: 2 },
+      // NOT_APPLICABLE leaves the rate and the food days.
+      { goalActivityCode: "reduce_rice", status: FollowupActivityProgressStatus.NOT_APPLICABLE, achievedDays: null },
     ],
   };
 }
@@ -257,8 +268,14 @@ describe("Hospital reporting query service", () => {
       serviceDate: "2026-08-17",
       planAdjusted: false,
       hasObstacle: false,
-      achievement: { achievedDays: 3, targetDays: 4, ratePercent: 75, aboveThreshold: true },
+      achievement: { achievedDays: 5, targetDays: 7, ratePercent: 71, aboveThreshold: true },
+      // V2-D3: food + exercise = achievedDays; V2-D4: R2-F answered with a reflection.
+      achievedDaysByCategory: { food: 2, exercise: 3 },
+      planReviewed: true,
     });
+    // Follow-up 2 is a pre-R2 record: D5 "ปรับแผน" answered.
+    expect(result.page.items[0]?.followups.items[1]).toMatchObject({ planReviewed: true });
+    expect(JSON.stringify(result)).not.toContain("เดินได้ตามแผน");
     expect(database.patientProgram.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         patientHospitalRelationship: { is: { hospitalId: hospitalAId, endedAt: null } },
@@ -603,7 +620,7 @@ describe("Hospital reporting query service", () => {
         cvdRiskScore: { state: "RECORDED", value: 12.5 },
       },
     });
-    expect(row?.unavailable).toEqual({ outcome: "SOURCE_MISSING" });
+    expect(row).not.toHaveProperty("unavailable");
     // A legacy combined screening answers both columns and keeps its PROMs total.
     expect(row?.screening).toEqual({
       pam: { state: "PRESENT", value: { submittedAt: "2026-08-17T03:00:00.000Z", score: 15 } },

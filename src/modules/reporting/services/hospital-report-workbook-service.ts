@@ -15,7 +15,11 @@ import ExcelJS from "exceljs";
 import { hospitalDisplayNames } from "@/modules/hospital-hierarchy/presentation/hospital-display-names";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
-import { summarizeFollowupAchievements } from "@/modules/followups/domain/followup-achievement";
+import {
+  FOLLOWUP_OUTCOME_LABELS,
+  followupAchievementOutcome,
+  summarizeFollowupAchievements,
+} from "@/modules/followups/domain/followup-achievement";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { PROMS_RESULT_LABELS } from "@/modules/screening/presentation/screening-labels";
 import { ValidationError } from "@/shared/errors/application-error";
@@ -57,9 +61,9 @@ const DATA_START_ROW = 9;
 const DASHBOARD_FOLLOWUPS_PER_ROW = 4;
 const SERVICE_FOLLOWUPS_PER_ROW = 4;
 const EXCEL_CELL_TEXT_LIMIT = 32_767;
-// Owner decision BR-03: "การลดมื้ออาหาร" is the reduce-rice/starch goal; other FOOD goals are "การเปลี่ยนอาหาร".
-const REDUCE_MEAL_ACTIVITY_CODE = "reduce_rice";
-const GOAL_TARGET_MINUTES_UNIT = "minutes";
+/** Last native column of each template sheet (Dashboard AQ; service sheet BZ in report template v2). */
+const DASHBOARD_TEMPLATE_WIDTH = 43;
+const SERVICE_TEMPLATE_WIDTH = 78;
 
 /**
  * The workbook's single representation of "no value": an empty cell, whatever the reason (not recorded,
@@ -271,7 +275,7 @@ function programContinuationGroups(
 function copyDataStyle(sheet: ExcelJS.Worksheet, rowNumber: number, width: number): void {
   const row = sheet.getRow(rowNumber);
   const templateRow = sheet.getRow(DATA_START_ROW);
-  const templateWidth = sheet.name === DASHBOARD_SHEET_NAME ? 43 : 65;
+  const templateWidth = sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_TEMPLATE_WIDTH : SERVICE_TEMPLATE_WIDTH;
   if (rowNumber <= 29 && rowNumber <= sheet.rowCount) {
     for (let column = templateWidth + 1; column <= width; column += 1) {
       const templateCell = templateRow.getCell(templateWidth);
@@ -410,7 +414,7 @@ function writeDashboardRows(sheet: ExcelJS.Worksheet, programs: readonly Hospita
 
   groups.forEach(({ program, followups, continuation }, index) => {
     const rowNumber = DATA_START_ROW + index;
-    copyDataStyle(sheet, rowNumber, 43);
+    copyDataStyle(sheet, rowNumber, DASHBOARD_TEMPLATE_WIDTH);
     const row = sheet.getRow(rowNumber);
     const identity = programIdentity(program);
     const startsProgram = index === 0 || groups[index - 1]?.program.patientProgramId !== program.patientProgramId;
@@ -515,63 +519,122 @@ function maxTargetDays(items: HospitalReportGoalPlan["items"]): WorkbookCellValu
   return items.length === 0 ? NO_VALUE : Math.max(...items.map((item) => item.targetDays));
 }
 
-function weeklyExerciseMinutes(items: HospitalReportGoalPlan["items"]): WorkbookCellValue {
-  if (items.length === 0) return NO_VALUE;
-  let total = 0;
-  for (const item of items) {
-    if (
-      item.targetValue.state !== "RECORDED" ||
-      item.targetUnit.state !== "RECORDED" ||
-      item.targetUnit.value !== GOAL_TARGET_MINUTES_UNIT
-    ) {
-      return NO_VALUE;
-    }
-    total += item.targetDays * item.targetValue.value;
-  }
-  return total;
+/**
+ * Report template v2 (V2-D1), sheet รายงานการจัดบริการ. Pair columns name their first column (ทำ/มี/ปรับ); the
+ * second (ไม่ทำ/ไม่มี/ไม่ปรับ) is the next one.
+ */
+const SERVICE_ROUND_ONE_COLUMNS = {
+  floatingChart: 19, // S–T
+  routine: 21, // U–V
+  healthChoice: [23, 24, 25], // W–Y, no source yet (PR2)
+  smallHealthGoal: 26, // Z–AA, no source yet (PR2)
+} as const;
+
+const SERVICE_ROUND_TWO_COLUMNS = {
+  planAdjustment: 28, // AB–AC, no source yet (PR2)
+  foodGoal: 30, // AD–AE
+  foodTargetDays: 32, // AF
+  exerciseGoal: 33, // AG–AH
+  exerciseTargetDays: 35, // AI
+} as const;
+
+/** ความฝันของฉัน in the round-3 block (V2-D5); a Program-level presence, not Follow-up-derived (V2-D9). */
+const SERVICE_DREAM_CARD_COLUMN = 41; // AO–AP
+/** ทางเลือกสุขภาพ A / B / C in the round-4 block, no source yet (PR2). */
+const SERVICE_ROUND_FOUR_HEALTH_CHOICE_COLUMNS = [58, 59, 60] as const; // BF–BH
+
+type ServiceFollowupColumns = {
+  date: number;
+  /** ทบทวนแผน pair; v2 has it in rounds 3 and 4 only. */
+  planReview: number | null;
+  achievedDaysFood: number;
+  achievedDaysExercise: number;
+  rate: number;
+  outcome: number;
+  /** ปรับแผนใหม่ pair; v2 has none in round 3. */
+  planAdjusted: number | null;
+  obstacle: number;
+};
+
+/** Follow-up 1–4 = rounds 3–6, each block mapped explicitly from the template (no offset arithmetic). */
+const SERVICE_FOLLOWUP_COLUMNS: Readonly<Record<number, ServiceFollowupColumns>> = {
+  // Round 3: AJ, AK–AL, AM–AN, (AO–AP dream card), AQ, AR, AS, AT
+  1: { date: 36, planReview: 37, obstacle: 39, achievedDaysFood: 43, achievedDaysExercise: 44, rate: 45, outcome: 46, planAdjusted: null },
+  // Round 4: AU, AV–AW, AX, AY, AZ, BA, BB–BC, BD–BE, (BF–BH)
+  2: { date: 47, planReview: 48, achievedDaysFood: 50, achievedDaysExercise: 51, rate: 52, outcome: 53, planAdjusted: 54, obstacle: 56 },
+  // Round 5: BI, BJ, BK, BL, BM, BN–BO, BP–BQ
+  3: { date: 61, planReview: null, achievedDaysFood: 62, achievedDaysExercise: 63, rate: 64, outcome: 65, planAdjusted: 66, obstacle: 68 },
+  // Round 6: BR, BS, BT, BU, BV, BW–BX, BY–BZ
+  4: { date: 70, planReview: null, achievedDaysFood: 71, achievedDaysExercise: 72, rate: 73, outcome: 74, planAdjusted: 75, obstacle: 77 },
+};
+
+/** Template cells with no DEMI source yet (V2-D7): always empty and listed on คำอธิบาย. */
+const SERVICE_NO_SOURCE_COLUMNS: readonly number[] = [
+  ...SERVICE_ROUND_ONE_COLUMNS.healthChoice,
+  SERVICE_ROUND_ONE_COLUMNS.smallHealthGoal,
+  SERVICE_ROUND_ONE_COLUMNS.smallHealthGoal + 1,
+  SERVICE_ROUND_TWO_COLUMNS.planAdjustment,
+  SERVICE_ROUND_TWO_COLUMNS.planAdjustment + 1,
+  ...SERVICE_ROUND_FOUR_HEALTH_CHOICE_COLUMNS,
+];
+
+function pairColumns(column: number | null): number[] {
+  return column === null ? [] : [column, column + 1];
 }
 
-// Round 2 (Goal Plan) cells Y–AG from the Program's first Goal Plan, per Owner decision BR-03.
+/** Every Follow-up-derived cell of one block (AS-D3 / V2-D9). */
+function serviceFollowupCellColumns(columns: ServiceFollowupColumns): number[] {
+  return [
+    columns.date,
+    ...pairColumns(columns.planReview),
+    columns.achievedDaysFood,
+    columns.achievedDaysExercise,
+    columns.rate,
+    columns.outcome,
+    ...pairColumns(columns.planAdjusted),
+    ...pairColumns(columns.obstacle),
+  ];
+}
+
+// Round 2 (Goal Plan) from the Program's first Goal Plan (BR-03); v2 has one food presence pair (V2-D6).
 function writeRoundTwoGoalCells(row: ExcelJS.Row, program: HospitalReportProgramRow): void {
   const plan = firstGoalPlan(program);
   if (plan === null) return;
   const foodItems = plan.items.filter((item) => item.category === "FOOD");
   const exerciseItems = plan.items.filter((item) => item.category === "EXERCISE");
-  const hasReduceMeal = foodItems.some((item) => item.activityCode === REDUCE_MEAL_ACTIVITY_CODE);
-  const hasFoodChange = foodItems.some((item) => item.activityCode !== REDUCE_MEAL_ACTIVITY_CODE);
 
-  setPresenceCells(row, 25, hasReduceMeal);
-  setPresenceCells(row, 27, hasFoodChange);
-  row.getCell(29).value = maxTargetDays(foodItems);
-  setPresenceCells(row, 30, exerciseItems.length > 0);
-  row.getCell(32).value = maxTargetDays(exerciseItems);
-  row.getCell(33).value = weeklyExerciseMinutes(exerciseItems);
+  setPresenceCells(row, SERVICE_ROUND_TWO_COLUMNS.foodGoal, foodItems.length > 0);
+  row.getCell(SERVICE_ROUND_TWO_COLUMNS.foodTargetDays).value = maxTargetDays(foodItems);
+  setPresenceCells(row, SERVICE_ROUND_TWO_COLUMNS.exerciseGoal, exerciseItems.length > 0);
+  row.getCell(SERVICE_ROUND_TWO_COLUMNS.exerciseTargetDays).value = maxTargetDays(exerciseItems);
 }
 
-/** First column of the service sheet block of Follow-up 1-4 (rounds 3-6). */
-function serviceFollowupBaseColumn(followupNumber: number): number {
-  return 34 + (followupNumber - 1) * 8;
+// V2-D2: ผลลัพธ์ที่ได้ from the Follow-up's BR-04 ratio; empty when the achievement cannot be computed.
+function outcomeCell(followup: HospitalReportFollowup): WorkbookCellValue {
+  const outcome = followupAchievementOutcome(followup.achievement);
+  return outcome === null ? NO_VALUE : FOLLOWUP_OUTCOME_LABELS[outcome];
 }
 
-// "ผลลัพธ์ที่ได้" (BR-05): no outcome vocabulary exists, so the column is always empty and listed on คำอธิบาย.
-const SERVICE_FOLLOWUP_OUTCOME_OFFSET = 3;
-
-function writeServiceFollowupCells(
-  row: ExcelJS.Row,
-  program: HospitalReportProgramRow,
-  followups: readonly HospitalReportFollowup[],
-): void {
+function writeServiceFollowupCells(row: ExcelJS.Row, followups: readonly HospitalReportFollowup[]): void {
   followups.forEach((followup) => {
-    if (followup.roundNumber > 4) return;
-    const baseColumn = serviceFollowupBaseColumn(followup.roundNumber);
-    row.getCell(baseColumn).value = followupDate(followup);
-    setExcelDate(row, baseColumn);
-    row.getCell(baseColumn + 1).value = followup.achievement?.achievedDays ?? NO_VALUE;
-    writeAchievementRateCell(row, baseColumn + 2, followup);
-    row.getCell(baseColumn + SERVICE_FOLLOWUP_OUTCOME_OFFSET).value = unavailableCell(program.unavailable.outcome);
-    setAnswerCells(row, baseColumn + 4, followup.planAdjusted);
-    setAnswerCells(row, baseColumn + 6, followup.hasObstacle);
+    const columns = SERVICE_FOLLOWUP_COLUMNS[followup.roundNumber];
+    if (columns === undefined) return;
+    row.getCell(columns.date).value = followupDate(followup);
+    setExcelDate(row, columns.date);
+    // V2-D4: written only for an existing Follow-up; ทำ when the round page's ทบทวนแผน rule holds.
+    if (columns.planReview !== null) setPairCells(row, columns.planReview, followup.planReviewed);
+    // V2-D3: the days split by category; food + exercise is the BR-04 achievedDays.
+    row.getCell(columns.achievedDaysFood).value = followup.achievedDaysByCategory.food ?? NO_VALUE;
+    row.getCell(columns.achievedDaysExercise).value = followup.achievedDaysByCategory.exercise ?? NO_VALUE;
+    writeAchievementRateCell(row, columns.rate, followup);
+    row.getCell(columns.outcome).value = outcomeCell(followup);
+    if (columns.planAdjusted !== null) setAnswerCells(row, columns.planAdjusted, followup.planAdjusted);
+    setAnswerCells(row, columns.obstacle, followup.hasObstacle);
   });
+}
+
+function writeServiceNoSourceCells(row: ExcelJS.Row): void {
+  for (const column of SERVICE_NO_SOURCE_COLUMNS) row.getCell(column).value = unavailableCell("SOURCE_MISSING");
 }
 
 function writeServiceRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalReportProgramRow[]): void {
@@ -580,7 +643,7 @@ function writeServiceRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalR
 
   groups.forEach(({ program, followups, continuation }, index) => {
     const rowNumber = DATA_START_ROW + index;
-    copyDataStyle(sheet, rowNumber, 65);
+    copyDataStyle(sheet, rowNumber, SERVICE_TEMPLATE_WIDTH);
     const row = sheet.getRow(rowNumber);
     const identity = programIdentity(program);
     const priorProgramId = groups[index - 1]?.program.patientProgramId;
@@ -606,24 +669,26 @@ function writeServiceRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalR
     row.getCell(16).value = finalMeasurementCell(program, "weight");
     row.getCell(17).value = weeklyExerciseCell(program, "after");
     row.getCell(18).value = achievementOver70Cell(program);
+    writeServiceNoSourceCells(row);
     if (continuation === 1) {
       // Owner decision BR-02: "ทำ" means the Service 1 activity has a record in DEMI.
-      setPresenceCells(row, 19, serviceOnePresence(program, "floatingChart"));
-      setPresenceCells(row, 21, serviceOnePresence(program, "dreamCard"));
-      setPresenceCells(row, 23, serviceOnePresence(program, "routine"));
+      setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.floatingChart, serviceOnePresence(program, "floatingChart"));
+      setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.routine, serviceOnePresence(program, "routine"));
+      setPresenceCells(row, SERVICE_DREAM_CARD_COLUMN, serviceOnePresence(program, "dreamCard"));
       writeRoundTwoGoalCells(row, program);
     }
-    writeServiceFollowupCells(row, program, followups);
+    writeServiceFollowupCells(row, followups);
     if (continuation === 1) writeServiceNoFollowupCells(row, program);
   });
 }
 
-// AS-D3: every Follow-up-derived cell of a completed round 3-6 that ended without its Follow-up is empty.
+// AS-D3 / V2-D9: every Follow-up-derived cell of a completed round 3-6 that ended without its Follow-up is empty.
 function writeServiceNoFollowupCells(row: ExcelJS.Row, program: HospitalReportProgramRow): void {
   for (let roundNumber = 3; roundNumber <= 6; roundNumber += 1) {
     if (!roundEndedWithoutFollowup(roundReport(program, roundNumber))) continue;
-    const baseColumn = serviceFollowupBaseColumn(roundNumber - 2);
-    for (const offset of [0, 1, 2, 4, 5, 6, 7]) row.getCell(baseColumn + offset).value = NO_VALUE;
+    const columns = SERVICE_FOLLOWUP_COLUMNS[roundNumber - 2];
+    if (columns === undefined) continue;
+    for (const column of serviceFollowupCellColumns(columns)) row.getCell(column).value = NO_VALUE;
   }
 }
 
@@ -684,6 +749,7 @@ function extraFollowupLine(followup: HospitalReportFollowup): string {
     bloodPressureSegment(followup.measurements),
     textSegment("จำนวนวันที่ทำได้", followup.achievement?.achievedDays ?? NO_VALUE),
     textSegment("ผลสำเร็จ", followup.achievement ? `${followup.achievement.ratePercent}%` : NO_VALUE),
+    textSegment("ผลลัพธ์", outcomeCell(followup)),
     answerSegment("ปรับแผน", followup.planAdjusted, ["ปรับ", "ไม่ปรับ"]),
     answerSegment("อุปสรรค", followup.hasObstacle, ["มี", "ไม่มี"]),
   ])}`;
@@ -693,7 +759,7 @@ const ROUND_REPORT_HEADER_ROW = 8;
 const ROUND_REPORT_HEADERS = ["ครั้งเพิ่มเติม (จำนวน)", ...Array.from({ length: 6 }, (_, index) => `ครั้งที่ ${index + 1} · รายการในแผน`), "รายละเอียดครั้งเพิ่มเติม", "การติดตามครั้งเพิ่มเติม"];
 
 function roundReportStartColumn(sheet: ExcelJS.Worksheet): number {
-  return sheet.name === DASHBOARD_SHEET_NAME ? 44 : 66;
+  return (sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_TEMPLATE_WIDTH : SERVICE_TEMPLATE_WIDTH) + 1;
 }
 
 /** Append after the native columns; their positions and clinical meanings stay fixed. */
@@ -782,7 +848,7 @@ function columnHeaderText(sheet: ExcelJS.Worksheet, column: number, headerRows: 
   return texts.filter((text, index) => texts.indexOf(text) === index).join(" · ");
 }
 
-/** Every cell written from unavailableCell for every Program: the classification facts and the outcome columns. */
+/** Every cell written from unavailableCell for every Program: the classification facts and the no-source columns. */
 function neverFilledCells({ dashboardSheet, serviceSheet }: TemplateWorkbook): NeverFilledCell[] {
   const classification = [dashboardSheet, serviceSheet].flatMap((sheet) =>
     (CLASSIFICATION_FACT_CELLS[sheet.name] ?? []).map(({ valueAddress, label }) => ({
@@ -791,15 +857,12 @@ function neverFilledCells({ dashboardSheet, serviceSheet }: TemplateWorkbook): N
       header: label,
     })),
   );
-  const outcome = Array.from({ length: SERVICE_FOLLOWUPS_PER_ROW }, (_, index) => {
-    const column = serviceFollowupBaseColumn(index + 1) + SERVICE_FOLLOWUP_OUTCOME_OFFSET;
-    return {
-      sheetName: serviceSheet.name,
-      address: serviceSheet.getColumn(column).letter,
-      header: columnHeaderText(serviceSheet, column, [5, 6, 7, 8]),
-    };
-  });
-  return [...classification, ...outcome];
+  const noSource = SERVICE_NO_SOURCE_COLUMNS.map((column) => ({
+    sheetName: serviceSheet.name,
+    address: serviceSheet.getColumn(column).letter,
+    header: columnHeaderText(serviceSheet, column, [5, 6, 7, 8]),
+  }));
+  return [...classification, ...noSource];
 }
 
 /** Appended last; the template sheets keep their layout. */

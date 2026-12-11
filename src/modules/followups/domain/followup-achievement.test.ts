@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { computeFollowupAchievement } from "./followup-achievement";
+import {
+  FOLLOWUP_OUTCOME_LABELS,
+  computeFollowupAchievement,
+  followupAchievementOutcome,
+} from "./followup-achievement";
 
 const targets = [
   { activityCode: "stop_sweet", targetDays: 4 },
@@ -71,5 +75,30 @@ describe("computeFollowupAchievement", () => {
         [{ activityCode: "a", targetDays: 0 }],
       ),
     ).toBeNull();
+  });
+});
+
+describe("followupAchievementOutcome (V2-D2)", () => {
+  it.each([
+    [4999, 10000, "IMPROVE", "ปรับปรุง"],
+    [5000, 10000, "MODERATE", "ปานกลาง"],
+    [7999, 10000, "MODERATE", "ปานกลาง"],
+    [8000, 10000, "EXCELLENT", "ดีมาก"],
+    [10, 10, "EXCELLENT", "ดีมาก"],
+    [12, 10, "EXCELLENT", "ดีมาก"],
+  ] as const)("bands %i / %i as %s", (achievedDays, targetDays, outcome, label) => {
+    const result = followupAchievementOutcome({ achievedDays, targetDays });
+    expect(result).toBe(outcome);
+    expect(result === null ? null : FOLLOWUP_OUTCOME_LABELS[result]).toBe(label);
+  });
+
+  it("uses the exact ratio, not the rounded percent", () => {
+    // 199/250 = 79.6% rounds to 80% but stays ปานกลาง; 99/200 rounds to 50% but stays ปรับปรุง.
+    expect(followupAchievementOutcome({ achievedDays: 199, targetDays: 250 })).toBe("MODERATE");
+    expect(followupAchievementOutcome({ achievedDays: 99, targetDays: 200 })).toBe("IMPROVE");
+  });
+
+  it("has no outcome without a computable achievement", () => {
+    expect(followupAchievementOutcome(null)).toBeNull();
   });
 });

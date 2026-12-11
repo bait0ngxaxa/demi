@@ -107,7 +107,9 @@ function program(id: string, status: PatientProgramStatus): HospitalReportProgra
         serviceDate: "2026-08-18",
         planAdjusted: false,
         hasObstacle: true,
+        planReviewed: true,
         achievement: { achievedDays: 2, targetDays: 3, ratePercent: 67, aboveThreshold: false },
+        achievedDaysByCategory: { food: null, exercise: 2 },
         measurements: {
           bloodSugar: { state: "RECORDED", value: 98 },
           weight: { state: "NOT_RECORDED" },
@@ -125,9 +127,6 @@ function program(id: string, status: PatientProgramStatus): HospitalReportProgra
     screening: { pam: { state: "MISSING" }, proms: { state: "MISSING" } },
     illnessDuration: { state: "NOT_RECORDED" },
     weeklyExercise: { before: { state: "RECORDED", value: 37.5 }, after: { state: "NOT_RECORDED" } },
-    unavailable: {
-      outcome: "SOURCE_MISSING",
-    },
   };
 }
 
@@ -264,11 +263,12 @@ describe("Hospital reporting dashboard presentation", () => {
     expect(markup).toContain("เวลาออกกำลังกายต่อสัปดาห์: ไม่มีการประเมินหลังจบโปรแกรม");
     expect(markup).toContain("จำนวนครั้งที่ผลสำเร็จมากกว่า 70%: ดูได้ในไฟล์ Excel (แสดงการติดตามไม่ครบในหน้านี้)");
     expect(markup).toContain("ครั้งที่ 1");
-    expect(markup).toContain("วันที่ทำได้ / อัตราความสำเร็จ: 2/3 วัน · 67%");
+    expect(markup).toContain("วันที่ทำได้ / อัตราความสำเร็จ: 2/3 วัน · 67% · ผลลัพธ์ ปานกลาง");
     expect(markup).toContain("ปรับแผนใหม่: ไม่ปรับ · อุปสรรค: มี");
     expect(markup).toContain("บันทึกว่าทำได้บางส่วน");
     expect(markup).not.toContain("ไม่ใช่คะแนนผลสำเร็จ");
-    expect(markup).toContain("ผลลัพธ์ที่ได้: ไม่มีแหล่งข้อมูลในระบบ");
+    // V2-D2: the outcome is derived per Follow-up, so the old "no source" line is gone.
+    expect(markup).not.toContain("ผลลัพธ์ที่ได้: ไม่มีแหล่งข้อมูลในระบบ");
     expect(markup).toContain("ส่งออก Excel");
   });
 

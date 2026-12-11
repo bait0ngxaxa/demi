@@ -26,7 +26,9 @@ function program(index: number, givenName: string, followupCount = 0): HospitalR
     serviceDate: null,
     planAdjusted: null,
     hasObstacle: null,
+    planReviewed: false,
     achievement: null,
+    achievedDaysByCategory: { food: null, exercise: null },
     measurements: {
       bloodSugar: { state: "RECORDED" as const, value: followupIndex + 100 },
       weight: { state: "NOT_RECORDED" as const },
@@ -65,7 +67,6 @@ function program(index: number, givenName: string, followupCount = 0): HospitalR
     screening: { pam: { state: "MISSING" }, proms: { state: "MISSING" } },
     illnessDuration: { state: "NOT_RECORDED" },
     weeklyExercise: { before: { state: "NOT_RECORDED" }, after: { state: "NOT_RECORDED" } },
-    unavailable: { outcome: "SOURCE_MISSING" },
   };
 }
 
@@ -127,7 +128,7 @@ describe("ADR-0025 network report workbook", () => {
       programs: dataset.hospitals.flatMap(({ programs }) => programs),
     }));
 
-    for (const [name, lastExistingColumn] of [[DASHBOARD, 52], [SERVICE, 74]] as const) {
+    for (const [name, lastExistingColumn] of [[DASHBOARD, 52], [SERVICE, 87]] as const) {
       const networkSheet = sheet(network, name);
       const singleSheet = sheet(single, name);
       expect(singleSheet.columnCount).toBe(lastExistingColumn);
@@ -146,7 +147,7 @@ describe("ADR-0025 network report workbook", () => {
   it("groups rows by Hospital in dataset order with continuous numbering and labels every row", async () => {
     const workbook = await load(await generateNetworkReportWorkbook(networkDataset()));
 
-    for (const [name, unitColumn] of [[DASHBOARD, "BA"], [SERVICE, "BW"]] as const) {
+    for (const [name, unitColumn] of [[DASHBOARD, "BA"], [SERVICE, "CJ"]] as const) {
       const target = sheet(workbook, name);
       expect([9, 10, 11, 12].map((row) => target.getCell(`B${row}`).value)).toEqual(["แม่หนึ่ง", "แม่หนึ่ง", "แม่สอง", "ลูกหนึ่ง"]);
       expect([9, 10, 11, 12].map((row) => target.getCell(`A${row}`).value)).toEqual([1, "", 2, 3]);

@@ -37,11 +37,17 @@ const STARTED_AT = "2026-07-01T03:00:00.000Z";
 const COMPLETED_AT = "2026-10-01T03:00:00.000Z";
 
 // Follow-ups 1–4 carry the new structured facts; Follow-up 5 is a legacy record without them.
-const ACHIEVED_DAYS = [3, 2, 3, 1] as const;
-const FOLLOWUP_TARGET_DAYS = 3;
+// Days achieved per Follow-up as [food (stop_sweet, target 4), exercise (exercise_walk, target 3)]:
+// 7/7 = 1.0 ดีมาก, 4/7 ≈ 0.57 ปานกลาง, 6/7 ≈ 0.86 ดีมาก, 2/7 ≈ 0.29 ปรับปรุง (V2-D2).
+const ACHIEVED_DAYS_BY_CATEGORY = [[4, 3], [2, 2], [3, 3], [1, 1]] as const;
+const OUTCOMES = ["ดีมาก", "ปานกลาง", "ดีมาก", "ปรับปรุง"] as const;
+// V2-D4: Follow-up 2 did not review its plan.
+const PLAN_REVIEWED = [true, false, true, true] as const;
+const FOLLOWUP_TARGET_DAYS = 7;
 
 function followupAt(index: number): HospitalReportFollowup {
-  const achievedDays = ACHIEVED_DAYS[index];
+  const days = ACHIEVED_DAYS_BY_CATEGORY[index];
+  const achievedDays = days === undefined ? undefined : days[0] + days[1];
   const recordedAt = `2026-0${7 + Math.floor(index / 2)}-${index % 2 === 0 ? "10" : "24"}T03:00:00.000Z`;
   return {
     id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(index + 1).padStart(12, "0")}`,
@@ -51,6 +57,8 @@ function followupAt(index: number): HospitalReportFollowup {
     serviceDate: achievedDays === undefined ? null : `2026-0${7 + Math.floor(index / 2)}-${index % 2 === 0 ? "09" : "23"}`,
     planAdjusted: achievedDays === undefined ? null : index % 2 === 1,
     hasObstacle: achievedDays === undefined ? null : index === 3,
+    planReviewed: PLAN_REVIEWED[index] ?? false,
+    achievedDaysByCategory: { food: days?.[0] ?? null, exercise: days?.[1] ?? null },
     achievement: achievedDays === undefined
       ? null
       : {
@@ -66,12 +74,10 @@ function followupAt(index: number): HospitalReportFollowup {
       systolicBloodPressure: { state: "NOT_RECORDED" },
       diastolicBloodPressure: { state: "NOT_RECORDED" },
     },
-    activityProgress: [{
-      activityCode: "exercise_walk",
-      activityLabel: "เดินออกกำลังกาย",
-      status: "DONE",
-      achievedDays: achievedDays ?? null,
-    }],
+    activityProgress: [
+      { activityCode: "stop_sweet", activityLabel: "ลดหวาน", status: "DONE", achievedDays: days?.[0] ?? null },
+      { activityCode: "exercise_walk", activityLabel: "เดินออกกำลังกาย", status: "DONE", achievedDays: days?.[1] ?? null },
+    ],
   };
 }
 
@@ -206,9 +212,6 @@ function goldenProgram(): HospitalReportProgramRow {
     },
     illnessDuration: { state: "RECORDED", value: 9 },
     weeklyExercise: { before: { state: "RECORDED", value: 37.5 }, after: { state: "RECORDED", value: 150 } },
-    unavailable: {
-      outcome: "SOURCE_MISSING",
-    },
   };
 }
 
@@ -287,39 +290,56 @@ const DASHBOARD_ROW_9: readonly ColumnContract[] = [
   ["AQ", 80, "SOURCE_READY"],
 ];
 
+type ServiceFollowupField =
+  | "date" | "reviewed" | "notReviewed" | "food" | "exercise" | "rate" | "outcome"
+  | "adjusted" | "notAdjusted" | "obstacle" | "noObstacle";
+
+// Report template v2 blocks of Follow-ups 1–4 (rounds 3–6); ความฝันของฉัน and ทางเลือกสุขภาพ are pinned separately.
+const SERVICE_FOLLOWUP_BLOCKS: readonly (readonly (readonly [string, ServiceFollowupField])[])[] = [
+  [["AJ", "date"], ["AK", "reviewed"], ["AL", "notReviewed"], ["AM", "obstacle"], ["AN", "noObstacle"],
+    ["AQ", "food"], ["AR", "exercise"], ["AS", "rate"], ["AT", "outcome"]],
+  [["AU", "date"], ["AV", "reviewed"], ["AW", "notReviewed"], ["AX", "food"], ["AY", "exercise"], ["AZ", "rate"],
+    ["BA", "outcome"], ["BB", "adjusted"], ["BC", "notAdjusted"], ["BD", "obstacle"], ["BE", "noObstacle"]],
+  [["BI", "date"], ["BJ", "food"], ["BK", "exercise"], ["BL", "rate"], ["BM", "outcome"],
+    ["BN", "adjusted"], ["BO", "notAdjusted"], ["BP", "obstacle"], ["BQ", "noObstacle"]],
+  [["BR", "date"], ["BS", "food"], ["BT", "exercise"], ["BU", "rate"], ["BV", "outcome"],
+    ["BW", "adjusted"], ["BX", "notAdjusted"], ["BY", "obstacle"], ["BZ", "noObstacle"]],
+];
+
+const answer = (value: boolean | null): [CellValue, CellValue] =>
+  value === null ? [null, null] : value ? [CHECK, null] : [null, CHECK];
+
+function followupFieldValue(followup: HospitalReportFollowup, slot: number, field: ServiceFollowupField): CellValue {
+  switch (field) {
+    case "date":
+      return dateToken(followup.serviceDate === null ? followup.recordedAt : `${followup.serviceDate}T00:00:00.000Z`);
+    case "reviewed": return answer(followup.planReviewed)[0];
+    case "notReviewed": return answer(followup.planReviewed)[1];
+    case "food": return ACHIEVED_DAYS_BY_CATEGORY[slot]?.[0] ?? null;
+    case "exercise": return ACHIEVED_DAYS_BY_CATEGORY[slot]?.[1] ?? null;
+    case "rate": return rateCell(followup);
+    case "outcome": return OUTCOMES[slot] ?? null;
+    case "adjusted": return answer(followup.planAdjusted)[0];
+    case "notAdjusted": return answer(followup.planAdjusted)[1];
+    case "obstacle": return answer(followup.hasObstacle)[0];
+    case "noObstacle": return answer(followup.hasObstacle)[1];
+  }
+}
+
 function followupServiceColumns(row: 9 | 10): ColumnContract[] {
-  const blocks = [
-    ["AH", "AI", "AJ", "AK", "AL", "AM", "AN", "AO"],
-    ["AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AW"],
-    ["AX", "AY", "AZ", "BA", "BB", "BC", "BD", "BE"],
-    ["BF", "BG", "BH", "BI", "BJ", "BK", "BL", "BM"],
-  ] as const;
   const followups = row === 9 ? FOLLOWUPS.slice(0, 4) : [];
-  return blocks.flatMap((block, slot): ColumnContract[] => {
+  return SERVICE_FOLLOWUP_BLOCKS.flatMap((block, slot): ColumnContract[] => {
     const followup = followups[slot];
-    if (!followup) {
-      return block.map((column): ColumnContract => [
-        column,
-        null,
-        column === block[3] ? "SOURCE_MISSING" : "SOURCE_READY",
-      ]);
-    }
-    const answer = (value: boolean | null): [CellValue, CellValue] =>
-      value === null ? [null, null] : value ? [CHECK, null] : [null, CHECK];
-    const [adjusted, notAdjusted] = answer(followup.planAdjusted);
-    const [obstacle, noObstacle] = answer(followup.hasObstacle);
-    return [
-      [block[0], dateToken(followup.serviceDate === null ? followup.recordedAt : `${followup.serviceDate}T00:00:00.000Z`), "SOURCE_READY"],
-      [block[1], followup.achievement?.achievedDays ?? null, "SOURCE_READY"],
-      [block[2], rateCell(followup), "SOURCE_READY"],
-      [block[3], null, "SOURCE_MISSING"],
-      [block[4], adjusted, "SOURCE_READY"],
-      [block[5], notAdjusted, "SOURCE_READY"],
-      [block[6], obstacle, "SOURCE_READY"],
-      [block[7], noObstacle, "SOURCE_READY"],
-    ];
+    return block.map(([column, field]): ColumnContract => [
+      column,
+      followup ? followupFieldValue(followup, slot, field) : null,
+      "SOURCE_READY",
+    ]);
   });
 }
+
+// V2-D7: no DEMI source yet (PR2); always empty.
+const SERVICE_NO_SOURCE_COLUMNS = ["W", "X", "Y", "Z", "AA", "AB", "AC", "BF", "BG", "BH"] as const;
 
 const SERVICE_ROW_9: readonly ColumnContract[] = [
   ["A", 1, "SOURCE_READY"],
@@ -340,22 +360,24 @@ const SERVICE_ROW_9: readonly ColumnContract[] = [
   ["O", 108, "SOURCE_READY"],
   ["P", 69, "SOURCE_READY"],
   ["Q", 150, "SOURCE_READY"],
+  // 100% and 86% are above 70%.
   ["R", 2, "SOURCE_READY"],
+  // Round 1: กราฟวัดลอยจม, ตารางกิจวัตร.
   ["S", CHECK, "SOURCE_READY"],
   ["T", null, "SOURCE_READY"],
-  ["U", null, "SOURCE_READY"],
-  ["V", CHECK, "SOURCE_READY"],
-  ["W", CHECK, "SOURCE_READY"],
-  ["X", null, "SOURCE_READY"],
-  ["Y", null, "SOURCE_READY"],
-  ["Z", CHECK, "SOURCE_READY"],
-  ["AA", CHECK, "SOURCE_READY"],
-  ["AB", null, "SOURCE_READY"],
-  ["AC", 4, "SOURCE_READY"],
+  ["U", CHECK, "SOURCE_READY"],
+  ["V", null, "SOURCE_READY"],
+  ...SERVICE_NO_SOURCE_COLUMNS.map((column): ColumnContract => [column, null, "SOURCE_MISSING"]),
+  // Round 2: food goal (มี, max 4 days), exercise goal (มี, max 3 days).
   ["AD", CHECK, "SOURCE_READY"],
   ["AE", null, "SOURCE_READY"],
-  ["AF", 3, "SOURCE_READY"],
-  ["AG", 90, "SOURCE_READY"],
+  ["AF", 4, "SOURCE_READY"],
+  ["AG", CHECK, "SOURCE_READY"],
+  ["AH", null, "SOURCE_READY"],
+  ["AI", 3, "SOURCE_READY"],
+  // V2-D5: ความฝันของฉัน in the round-3 block; the golden Program has no dream card.
+  ["AO", null, "SOURCE_READY"],
+  ["AP", CHECK, "SOURCE_READY"],
   ...followupServiceColumns(9),
 ];
 
@@ -410,11 +432,12 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
       "คำอธิบาย",
     ]);
     expect(dashboard.columnCount).toBe(52);
-    expect(service.columnCount).toBe(74);
+    expect(service.columnCount).toBe(87);
     expect(dashboard.getCell("AR8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
-    expect(service.getCell("BN8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
+    // Report template v2 ends at BZ; the round report columns start at CA.
+    expect(service.getCell("CA8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
     expect(dashboard.getCell("AZ9").text).toContain("ครั้งที่ 7");
-    expect(service.getCell("BV9").text).toContain("ครั้งที่ 7");
+    expect(service.getCell("CI9").text).toContain("ครั้งที่ 7");
   });
 
   it("pins every Dashboard ภาพรวม customer column A–AQ and keeps round 7 out of the first six round columns", () => {
@@ -427,8 +450,9 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
     }
   });
 
-  it("pins every รายงานการจัดบริการ customer column A–BM and keeps round 7 out of the first six round columns", () => {
-    expect(SERVICE_ROW_9).toHaveLength(65);
+  it("pins every รายงานการจัดบริการ customer column A–BZ and keeps round 7 out of the first six round columns", () => {
+    expect(SERVICE_ROW_9).toHaveLength(78);
+    expect(new Set(SERVICE_ROW_9.map(([column]) => column)).size).toBe(78);
     for (const [column, expected] of SERVICE_ROW_9) {
       expect(normalizedCell(service, `${column}9`), `รายงานการจัดบริการ!${column}9`).toEqual(expected);
     }
@@ -436,6 +460,8 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
       expect(normalizedCell(service, `${column}10`), `รายงานการจัดบริการ!${column}10`).toEqual(expected);
     }
     expect(normalizedCell(service, "A10")).toBeNull();
+    // Program-level presence cells are written on the Program's first row only.
+    for (const column of ["S", "U", "AD", "AG", "AO", "AP"]) expect(normalizedCell(service, `${column}10`), column).toBeNull();
     expect(normalizedCell(service, "B10")).toBe("สมหญิง");
     expect(normalizedCell(service, "D10")).toBe("HN-0001");
   });
@@ -453,7 +479,7 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
     const templateDashboard = sheetOrThrow(template, "Dashboard ภาพรวม");
     const templateService = sheetOrThrow(template, "รายงานการจัดบริการ");
     expect(headerValues(dashboard, [4, 5, 6, 7], 43)).toEqual(headerValues(templateDashboard, [4, 5, 6, 7], 43));
-    expect(headerValues(service, [5, 6, 7, 8], 65)).toEqual(headerValues(templateService, [5, 6, 7, 8], 65));
+    expect(headerValues(service, [5, 6, 7, 8], 78)).toEqual(headerValues(templateService, [5, 6, 7, 8], 78));
   });
 
   it("places Hospital, case-count and classification facts in each sheet's native header rows", () => {
@@ -485,7 +511,10 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
 
   it("keeps native customer notes in place and adds no generated note or detail sections", () => {
     const templateService = sheetOrThrow(template, "รายงานการจัดบริการ");
-    for (const address of ["AH31", "AI31", "AK32", "AI33", "AI34", "AI35", "AH37"]) {
+    // Report template v2 keeps only AJ31 (หมายเหตุ) and AJ37 below the data grid.
+    expect(normalizedCell(templateService, "AJ31")).toBe("หมายเหตุ");
+    expect(normalizedCell(templateService, "AJ37")).not.toBeNull();
+    for (const address of ["AJ31", "AJ37"]) {
       expect(normalizedCell(service, address), address).toEqual(normalizedCell(templateService, address));
     }
 
@@ -505,7 +534,44 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
       SOURCE_READY: count("SOURCE_READY"),
       DECISION_OPEN: count("DECISION_OPEN"),
       SOURCE_MISSING: count("SOURCE_MISSING"),
-    }).toEqual({ SOURCE_READY: 104, DECISION_OPEN: 0, SOURCE_MISSING: 4 });
+    }).toEqual({ SOURCE_READY: 111, DECISION_OPEN: 0, SOURCE_MISSING: 10 });
+  });
+
+  it("never overwrites template columns A–BZ outside the header facts and the data rows", () => {
+    const templateService = sheetOrThrow(template, "รายงานการจัดบริการ");
+    for (const rowNumber of [5, 6, 7, 8, 31, 32, 33, 34, 35, 36, 37]) {
+      for (let column = 1; column <= 78; column += 1) {
+        const address = service.getCell(rowNumber, column).address;
+        expect(service.getCell(rowNumber, column).value ?? null, address)
+          .toEqual(templateService.getCell(rowNumber, column).value ?? null);
+      }
+    }
+  });
+
+  it("splits the achieved days by category so food + exercise is the BR-04 achieved days (V2-D3)", () => {
+    for (const [slot, [foodColumn, exerciseColumn]] of [["AQ", "AR"], ["AX", "AY"], ["BJ", "BK"], ["BS", "BT"]].entries()) {
+      const food = normalizedCell(service, `${foodColumn}9`);
+      const exercise = normalizedCell(service, `${exerciseColumn}9`);
+      expect(typeof food === "number" && typeof exercise === "number" ? food + exercise : null)
+        .toBe(FOLLOWUPS[slot]?.achievement?.achievedDays);
+    }
+  });
+
+  it("writes ผลลัพธ์ที่ได้ from the rate band and ทบทวนแผน from the round page rule (V2-D2, V2-D4)", () => {
+    expect(["AT9", "BA9", "BM9", "BV9"].map((address) => normalizedCell(service, address)))
+      .toEqual(["ดีมาก", "ปานกลาง", "ดีมาก", "ปรับปรุง"]);
+    expect([normalizedCell(service, "AK9"), normalizedCell(service, "AL9")]).toEqual([CHECK, null]);
+    expect([normalizedCell(service, "AV9"), normalizedCell(service, "AW9")]).toEqual([null, CHECK]);
+  });
+
+  it("lists the no-source columns on คำอธิบาย, and no longer ผลลัพธ์ที่ได้ (V2-D7)", () => {
+    const explanation = sheetOrThrow(generated, "คำอธิบาย");
+    const listed = explanation.getSheetValues().flatMap((row) => {
+      if (!Array.isArray(row) || row[1] !== "รายงานการจัดบริการ") return [];
+      return [String(row[2])];
+    });
+    expect(listed).toEqual(["D3", "D4", ...SERVICE_NO_SOURCE_COLUMNS]);
+    expect(explanation.getSheetValues().flat(2).join(" ")).not.toContain("ผลลัพธ์ที่ได้");
   });
 });
 
@@ -625,14 +691,15 @@ describe("customer workbook golden columns for the staff-entered Achieve score (
     expect(dashboard.getCell("Y9").value).toBeCloseTo(0.9, 10);
     expect(normalizedCell(dashboard, "AB9")).toEqual(followupTwo ? rateCell(followupTwo) : null);
     // The service sheet keeps the computed Follow-up rate.
-    expect(normalizedCell(service, "AJ9")).toEqual(followupOne ? rateCell(followupOne) : null);
+    expect(normalizedCell(service, "AS9")).toEqual(followupOne ? rateCell(followupOne) : null);
   });
 
   it("leaves every Follow-up cell of a completed round without its Follow-up empty", () => {
     for (const column of ["AC", "AD", "AE"]) {
       expect(dashboard.getCell(`${column}9`).value ?? null, `Dashboard ภาพรวม!${column}9`).toBeNull();
     }
-    for (const column of ["AX", "AY", "AZ", "BA", "BB", "BC", "BD", "BE"]) {
+    // Round 5 = Follow-up block 3 (BI–BQ).
+    for (const column of ["BI", "BJ", "BK", "BL", "BM", "BN", "BO", "BP", "BQ"]) {
       expect(service.getCell(`${column}9`).value ?? null, `รายงานการจัดบริการ!${column}9`).toBeNull();
     }
   });
@@ -641,9 +708,26 @@ describe("customer workbook golden columns for the staff-entered Achieve score (
     for (const column of ["AF", "AG", "AH"]) {
       expect(normalizedCell(dashboard, `${column}9`), `Dashboard ภาพรวม!${column}9`).toBeNull();
     }
-    for (const column of ["BF", "BG", "BH", "BJ", "BL"]) {
+    for (const column of ["BR", "BS", "BT", "BU", "BV", "BW", "BX", "BY", "BZ"]) {
       expect(normalizedCell(service, `${column}9`), `รายงานการจัดบริการ!${column}9`).toBeNull();
     }
+  });
+
+  it("blanks every new Follow-up-derived cell of round 3 but keeps ความฝันของฉัน (V2-D9)", async () => {
+    const program: HospitalReportProgramRow = {
+      ...goldenProgram(),
+      serviceOne: { ...goldenProgram().serviceOne, dreamCard: { state: "PRESENT", value: { recordedAt: "2026-07-20T03:00:00.000Z" } } },
+      followups: { totalCount: 0, items: [], hasMore: false },
+      rounds: [round(1, true, null, null), round(2, true, null, null), round(3, true, null, null)],
+    };
+    const sheet = sheetOrThrow(await loadWorkbook(await generateHospitalReportWorkbook(
+      { ...goldenDataset(), programs: [program] },
+      new Date("2026-10-12T03:00:00.000Z"),
+    )), "รายงานการจัดบริการ");
+    for (const column of ["AJ", "AK", "AL", "AM", "AN", "AQ", "AR", "AS", "AT"]) {
+      expect(normalizedCell(sheet, `${column}9`), column).toBeNull();
+    }
+    expect([normalizedCell(sheet, "AO9"), normalizedCell(sheet, "AP9")]).toEqual([CHECK, null]);
   });
 
   it("includes the score in the extra-round detail", () => {

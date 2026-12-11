@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
-import { followupAchievementThresholdLabel } from "@/modules/followups/presentation/followup-achievement-summary";
+import {
+  followupAchievementOutcomeText,
+  followupAchievementThresholdLabel,
+} from "@/modules/followups/presentation/followup-achievement-summary";
 import { isFollowupRound } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
 import { RoundPlanEditor, PlanItemControl } from "./round-plan-editor";
@@ -215,6 +218,7 @@ function FollowupSummaryCard({ context }: { context: StepContext }): React.JSX.E
                     <StatusBadge variant={summary.achievement.aboveThreshold ? "success" : "neutral"}>
                       {followupAchievementThresholdLabel(summary.achievement)}
                     </StatusBadge>
+                    <span>{followupAchievementOutcomeText(summary.achievement)}</span>
                   </span>
                 </SummaryValue>
               </>

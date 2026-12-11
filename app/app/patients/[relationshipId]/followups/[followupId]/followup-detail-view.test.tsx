@@ -90,7 +90,7 @@ describe("Program Follow-up detail", () => {
     expect(html).toContain("1 จาก 3 วัน");
     expect(html).toContain("อัตราความสำเร็จตามเป้า");
     // (4 + 1) / (4 + 3) = 71%.
-    expect(html).toContain("ทำได้ 5 จาก 7 วัน · อัตราความสำเร็จ 71%");
+    expect(html).toContain("ทำได้ 5 จาก 7 วัน · อัตราความสำเร็จ 71% · ผลลัพธ์ ปานกลาง");
     expect(html).toContain("เกิน 70%");
     expect(html).toContain("ปรับแผน");
     expect(html).toContain("มีอุปสรรค");

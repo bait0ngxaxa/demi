@@ -26,6 +26,7 @@ import type {
   HospitalReportingPageProjection,
 } from "@/modules/reporting/projections/hospital-report-projection";
 import { summarizeFollowupAchievements } from "@/modules/followups/domain/followup-achievement";
+import { followupAchievementOutcomeText } from "@/modules/followups/presentation/followup-achievement-summary";
 import { PROMS_RESULT_LABELS } from "@/modules/screening/presentation/screening-labels";
 import type { HospitalReportCohort, HospitalReportTargetSelection } from "@/modules/reporting/schemas/hospital-report-schemas";
 import type { HospitalReportingHospital } from "@/modules/reporting/services/hospital-report-access-service";
@@ -68,15 +69,6 @@ function factText<T extends number | string>(fact: HospitalReportFact<T>): strin
   }
   if (fact.state === "NOT_RECORDED") return "ยังไม่บันทึก";
   return "ยังไม่พร้อมใช้งาน";
-}
-
-function unavailableText(reason: HospitalReportProgramRow["unavailable"][keyof HospitalReportProgramRow["unavailable"]]): string {
-  switch (reason) {
-    case "SOURCE_MISSING": return "ไม่มีแหล่งข้อมูลในระบบ";
-    case "CLINICAL_SEMANTICS_UNAPPROVED": return "มีข้อมูลต้นทาง แต่ความหมายหรือหน่วยยังไม่ได้รับรอง";
-    case "NOT_PROGRAM_SCOPED": return "ข้อมูลที่มีไม่ได้ผูกกับโปรแกรมนี้";
-    case "DERIVATION_UNAPPROVED": return "ยังไม่มีสูตรคำนวณที่ได้รับรอง";
-  }
 }
 
 // D9: Patient self-reported; "ไม่มีบันทึก" when no entry with a duration falls in the 28-day window.
@@ -320,7 +312,9 @@ function answerText(answer: boolean | null, yes: string, no: string): string {
 
 function achievementText(followup: HospitalReportFollowup): string {
   if (followup.achievement === null) return "ไม่มีข้อมูลจำนวนวันที่ทำได้ที่คำนวณได้";
-  return `${followup.achievement.achievedDays}/${followup.achievement.targetDays} วัน · ${followup.achievement.ratePercent}%`;
+  const rate = `${followup.achievement.achievedDays}/${followup.achievement.targetDays} วัน · ${followup.achievement.ratePercent}%`;
+  const outcome = followupAchievementOutcomeText(followup.achievement);
+  return outcome === null ? rate : `${rate} · ${outcome}`;
 }
 
 function achievementOver70Text(program: HospitalReportProgramRow): string {
@@ -422,9 +416,6 @@ function ServiceProgramBody({
           <h3 className="mb-3 font-semibold text-text" id={`service-followup-${program.patientProgramId}`}>บริการ 3 เป็นต้นไป · การติดตามผลและความคืบหน้า</h3>
           {program.followups.items.length === 0 ? <p className="text-sm text-text-muted">ยังไม่มีบันทึกติดตามผลในโปรแกรมนี้</p> : <ol><>{program.followups.items.map((followup) => <ServiceFollowup followup={followup} key={followup.id} />)}</></ol>}
           {program.followups.hasMore ? <p className="mt-3 text-sm text-text-muted">แสดง {program.followups.items.length} จาก {program.followups.totalCount} รายการ · {allowProgramDetail ? "ดูทั้งหมดในรายละเอียดโปรแกรมหรือไฟล์ Excel" : "ดูรายการทั้งหมดได้ในไฟล์ Excel"}</p> : null}
-          <ul className="mt-4 space-y-1 text-sm text-text-muted">
-            <li>ผลลัพธ์ที่ได้: {unavailableText(program.unavailable.outcome)}</li>
-          </ul>
         </section>
       </div>
 

@@ -58,8 +58,18 @@ export type HospitalReportFollowup = {
   serviceDate: string | null;
   planAdjusted: boolean | null;
   hasObstacle: boolean | null;
+  /**
+   * V2-D4: ทบทวนแผน, the round page's HEALTH_PLAN_REVIEW rule (followupReviewedPlan): linked to its source Goal
+   * Plan and R2-F answered, or for Follow-ups before R2, D5 "ปรับแผน" answered.
+   */
+  planReviewed: boolean;
   /** Owner decision BR-04; null when the Follow-up has no Goal Plan or incomplete achieved days. */
   achievement: FollowupAchievement | null;
+  /**
+   * V2-D3: achievement.achievedDays split by the source Goal Plan template's activity category (applicable
+   * activities only); null when the achievement is not computable or the category has no applicable activity.
+   */
+  achievedDaysByCategory: { food: number | null; exercise: number | null };
   measurements: HospitalReportMeasurementSet;
   activityProgress: readonly {
     activityCode: string;
@@ -155,9 +165,6 @@ export type HospitalReportProgramRow = {
   weeklyExercise: {
     before: HospitalReportFact<number>;
     after: HospitalReportFact<number>;
-  };
-  unavailable: {
-    outcome: HospitalReportUnavailableReason;
   };
 };
 
@@ -365,7 +372,31 @@ export const HOSPITAL_REPORT_UNAVAILABLE_FIELDS = {
     limitation: "Follow-ups recorded before these answers were captured show as not recorded.",
   },
   outcome: {
+    coverage: "DERIVED_V2_D2",
+    source: "Band of the exact BR-04 ratio achievedDays / targetDays of each Follow-up (report template v2)",
+    limitation:
+      "Below 0.5 ปรับปรุง, from 0.5 below 0.8 ปานกลาง, 0.8 and above ดีมาก (V2-D2). A Follow-up whose achievement cannot be computed has no outcome.",
+  },
+  achievedDaysByCategory: {
+    coverage: "DERIVED_V2_D3",
+    source: "BR-04 achieved days of applicable activities, split by the source Goal Plan template category FOOD / EXERCISE",
+    limitation: "Empty when the achievement cannot be computed or the category has no applicable activity.",
+  },
+  planReview: {
+    coverage: "DERIVED_V2_D4",
+    source: "PatientFollowup source Goal Plan + followedPlan / reflectionNote (R2-F), or planAdjusted before R2 (D5)",
+    limitation: "Written for rounds 3 and 4 only, and only when the round's Follow-up exists.",
+  },
+  healthChoice: {
     coverage: "SOURCE_MISSING",
-    reason: "The Owner outcome vocabulary (BR-05) has not been supplied.",
+    reason: "ทางเลือกสุขภาพ A / B / C (rounds 1 and 4) has no definition yet (report template v2, PR2).",
+  },
+  smallHealthGoal: {
+    coverage: "SOURCE_MISSING",
+    reason: "เป้าหมายสุขภาพเล็กๆ ทำ/ไม่ทำ (round 1) has no definition yet (report template v2, PR2).",
+  },
+  goalPlanAdjustment: {
+    coverage: "SOURCE_MISSING",
+    reason: "ปรับแผนใหม่ ปรับ/ไม่ปรับ of round 2 has no definition yet (report template v2, PR2).",
   },
 } as const;

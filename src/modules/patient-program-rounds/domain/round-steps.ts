@@ -411,17 +411,7 @@ function stepEvidence(
         return facts.firstGoalPlan;
       }
 
-      if (!followup || !followup.goalPlanLinked) {
-        return null;
-      }
-
-      // R2-F: ทำตามแผนได้/ไม่ได้ answered and "เกิดอะไรขึ้นบ้าง?" not blank.
-      if (followup.followedPlan !== null) {
-        return followup.reflectionAnswered ? followup : null;
-      }
-
-      // Follow-ups recorded before R2 have no followedPlan and keep D5: "ปรับแผน" answered.
-      return followup.planAdjusted !== null ? followup : null;
+      return followup && followupReviewedPlan(followup) ? followup : null;
     case "HEALTHY_PLAN":
       // Interim rule: false = current plan confirmed; true = a new plan adjusted from that Follow-up.
       if (!followup || followup.planAdjusted === null) {
@@ -432,6 +422,19 @@ function stepEvidence(
     default:
       return null;
   }
+}
+
+/**
+ * ทบทวนแผน (HEALTH_PLAN_REVIEW of rounds 3+) is done by a Follow-up linked to its source Goal Plan that answers
+ * R2-F: ทำตามแผนได้/ไม่ได้ and a non-blank "เกิดอะไรขึ้นบ้าง?". Follow-ups recorded before R2 have no followedPlan
+ * and keep D5: "ปรับแผน" answered. The round page and the report (V2-D4) both use this rule.
+ */
+export function followupReviewedPlan(
+  followup: Pick<RoundFollowupFact, "goalPlanLinked" | "followedPlan" | "reflectionAnswered" | "planAdjusted">,
+): boolean {
+  if (!followup.goalPlanLinked) return false;
+  if (followup.followedPlan !== null) return followup.reflectionAnswered;
+  return followup.planAdjusted !== null;
 }
 
 /** A round's status over `plan`: active items in position order; removed items are ignored. */

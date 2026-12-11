@@ -21,13 +21,14 @@ import { z } from "zod";
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
-import { computeFollowupAchievement } from "@/modules/followups/domain/followup-achievement";
+import { computeFollowupAchievement, type FollowupAchievement } from "@/modules/followups/domain/followup-achievement";
 import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/body-mass-index";
+import { followupReviewedPlan } from "@/modules/patient-program-rounds/domain/round-steps";
 import {
   DREAM_CARD_ROUND,
   SERVICE_ONE_HOME_ROUND,
 } from "@/modules/patient-program-rounds/domain/round-catalog";
-import { getGoalTemplate } from "@/modules/goals/domain/goal-templates";
+import { getGoalTemplate, type GoalActivityCategory } from "@/modules/goals/domain/goal-templates";
 import { serviceDateToUtcDate, toServiceDateOnly } from "@/shared/time/service-date";
 import {
   ApplicationError,
@@ -293,6 +294,9 @@ const reportProgramFollowupSelect = {
     recordedAt: true,
     serviceDate: true,
     planAdjusted: true,
+    followedPlan: true,
+    reflectionNote: true,
+    sourceGoalPlanId: true,
     hasObstacle: true,
     weight: true,
     waistCircumference: true,
@@ -554,12 +558,33 @@ function toGoalPlan(record: {
   };
 }
 
+/**
+ * V2-D3: achieved days of the applicable (not NOT_APPLICABLE) activities of one category; null when the
+ * Follow-up has no computable achievement or no applicable activity of that category.
+ */
+function achievedDaysOfCategory(
+  achievement: FollowupAchievement | null,
+  progress: readonly { goalActivityCode: string; status: string; achievedDays: number | null }[],
+  categoryOf: (activityCode: string) => GoalActivityCategory | null,
+  category: GoalActivityCategory,
+): number | null {
+  if (achievement === null) return null;
+  const applicable = progress.filter(
+    (row) => row.status !== "NOT_APPLICABLE" && categoryOf(row.goalActivityCode) === category,
+  );
+  if (applicable.length === 0) return null;
+  return applicable.reduce((total, row) => total + (row.achievedDays ?? 0), 0);
+}
+
 function toFollowup(record: {
   id: string;
   roundNumber: number;
   recordedAt: Date;
   serviceDate: Date | null;
   planAdjusted: boolean | null;
+  followedPlan: boolean | null;
+  reflectionNote: string | null;
+  sourceGoalPlanId: string | null;
   hasObstacle: boolean | null;
   weight: number | null;
   waistCircumference: number | null;
@@ -580,6 +605,11 @@ function toFollowup(record: {
   const template = record.sourceGoalPlan
     ? getGoalTemplate(record.sourceGoalPlan.templateKey, record.sourceGoalPlan.templateVersion)
     : null;
+  const achievement = record.sourceGoalPlan
+    ? computeFollowupAchievement(record.activityProgress, record.sourceGoalPlan.items)
+    : null;
+  const categoryOf = (activityCode: string): GoalActivityCategory | null =>
+    template?.activities.find((activity) => activity.code === activityCode)?.category ?? null;
   return {
     id: record.id,
     roundNumber: record.roundNumber,
@@ -587,9 +617,18 @@ function toFollowup(record: {
     serviceDate: record.serviceDate ? record.serviceDate.toISOString().slice(0, 10) : null,
     planAdjusted: record.planAdjusted,
     hasObstacle: record.hasObstacle,
-    achievement: record.sourceGoalPlan
-      ? computeFollowupAchievement(record.activityProgress, record.sourceGoalPlan.items)
-      : null,
+    // V2-D4: the round page's ทบทวนแผน rule; the reflection text itself never leaves this function.
+    planReviewed: followupReviewedPlan({
+      goalPlanLinked: record.sourceGoalPlanId !== null,
+      followedPlan: record.followedPlan,
+      reflectionAnswered: Boolean(record.reflectionNote?.trim()),
+      planAdjusted: record.planAdjusted,
+    }),
+    achievement,
+    achievedDaysByCategory: {
+      food: achievedDaysOfCategory(achievement, record.activityProgress, categoryOf, "FOOD"),
+      exercise: achievedDaysOfCategory(achievement, record.activityProgress, categoryOf, "EXERCISE"),
+    },
     measurements: toMeasurementSet(record),
     activityProgress: record.activityProgress.map((item) => ({
       activityCode: item.goalActivityCode,
@@ -830,9 +869,6 @@ function toHospitalReportProgramRow(
     screening: toProgramScreeningReport(record.screeningAssessments),
     illnessDuration: toFact(illnessDuration(relationship.healthHistory?.diagnosisYear)),
     weeklyExercise,
-    unavailable: {
-      outcome: "SOURCE_MISSING",
-    },
   };
 }
 
