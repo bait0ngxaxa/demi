@@ -80,7 +80,7 @@ export function WorkspaceLiffEntryScreen({
           )}
         </div>
         <div className="mt-7 flex max-w-[18.75rem] flex-col items-center gap-2 lg:max-w-[27.5rem]" role="status" aria-live="polite">
-          <h1 id="workspace-liff-status" className="text-[1.375rem] leading-[1.3] tracking-[-0.01em] lg:text-[1.625rem]">{current.title}</h1>
+          <h1 id="workspace-liff-status" className="text-[1.375rem] lg:text-[1.625rem]">{current.title}</h1>
           <p className="type-readable text-base text-muted">{current.body}</p>
           {showSlowHint ? <p className="mt-3 rounded-[14px] bg-info-soft px-4 py-2.5 text-sm text-info">{SLOW_LOADING_HINT}</p> : null}
         </div>
