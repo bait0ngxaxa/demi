@@ -51,6 +51,10 @@ describe("การติดตาม tab", () => {
     expect(rows[0]?.textContent).toContain("เกิน 70%");
     expect(rows[0]?.textContent).toContain("ปรับแผน: ไม่ปรับ · อุปสรรค: มี");
     expect(rows[1]?.textContent).toContain("48%");
+    // V2-D2: 72% is ปานกลาง, 48% is ปรับปรุง; an unscorable Follow-up has no outcome.
+    expect(rows[0]?.textContent).toContain("ผลลัพธ์ ปานกลาง");
+    expect(rows[1]?.textContent).toContain("ผลลัพธ์ ปรับปรุง");
+    expect(rows[2]?.textContent).not.toContain("ผลลัพธ์");
     expect(rows[1]?.textContent).not.toContain("70%");
     expect(rows[2]?.textContent).toBe("ก่อนเริ่มโปรแกรม · ติดตาม 17 พฤศจิกายน 2569");
     expect(rows[0]?.querySelector("a")?.getAttribute("href")).toBe(`/app/personal/care/${relationshipId}/followups/f4`);

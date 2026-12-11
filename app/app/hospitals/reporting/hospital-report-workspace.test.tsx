@@ -264,7 +264,7 @@ describe("Hospital reporting dashboard presentation", () => {
     expect(markup).toContain("เวลาออกกำลังกายต่อสัปดาห์: ไม่มีการประเมินหลังจบโปรแกรม");
     expect(markup).toContain("จำนวนครั้งที่ผลสำเร็จมากกว่า 70%: ดูได้ในไฟล์ Excel (แสดงการติดตามไม่ครบในหน้านี้)");
     expect(markup).toContain("ครั้งที่ 1");
-    expect(markup).toContain("วันที่ทำได้ / อัตราความสำเร็จ: 2/3 วัน · 67%");
+    expect(markup).toContain("วันที่ทำได้ / อัตราความสำเร็จ: 2/3 วัน · 67% · ผลลัพธ์ ปานกลาง");
     expect(markup).toContain("ปรับแผนใหม่: ไม่ปรับ · อุปสรรค: มี");
     expect(markup).toContain("บันทึกว่าทำได้บางส่วน");
     expect(markup).not.toContain("ไม่ใช่คะแนนผลสำเร็จ");

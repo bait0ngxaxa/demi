@@ -213,12 +213,12 @@ describe("Program follow-up progress and success rate (D1/D2)", () => {
     expect(summaryText()).toBe("กรอกให้ครบทุกกิจกรรมเพื่อดูอัตราความสำเร็จ");
     setValue("#progress-achieved-days-stop_sweet", "2");
     // (3 + 2) / (4 + 3) = 71%, strictly above 70%.
-    expect(summaryText()).toBe("ทำได้ 5 จาก 7 วัน · อัตราความสำเร็จ 71%เกิน 70%");
+    expect(summaryText()).toBe("ทำได้ 5 จาก 7 วัน · อัตราความสำเร็จ 71% · ผลลัพธ์ ปานกลางเกิน 70%");
     setValue("#progress-achieved-days-stop_sweet", "1");
-    expect(summaryText()).toBe("ทำได้ 4 จาก 7 วัน · อัตราความสำเร็จ 57%ไม่เกิน 70%");
+    expect(summaryText()).toBe("ทำได้ 4 จาก 7 วัน · อัตราความสำเร็จ 57% · ผลลัพธ์ ปานกลางไม่เกิน 70%");
     // NOT_APPLICABLE leaves both sums and needs no days.
     setValue("#progress-status-stop_sweet", "NOT_APPLICABLE");
-    expect(summaryText()).toBe("ทำได้ 3 จาก 4 วัน · อัตราความสำเร็จ 75%เกิน 70%");
+    expect(summaryText()).toBe("ทำได้ 3 จาก 4 วัน · อัตราความสำเร็จ 75% · ผลลัพธ์ ปานกลางเกิน 70%");
 
     setValue("#followup-weight", "70");
     setValue("#followup-waist", "80");
@@ -228,7 +228,7 @@ describe("Program follow-up progress and success rate (D1/D2)", () => {
     openReview();
     const dialog = container.querySelector("dialog");
     expect(dialog?.textContent).toContain("วันที่ติดตาม");
-    expect(dialog?.textContent).toContain("อัตราความสำเร็จตามเป้าทำได้ 3 จาก 4 วัน · อัตราความสำเร็จ 75%เกิน 70%");
+    expect(dialog?.textContent).toContain("อัตราความสำเร็จตามเป้าทำได้ 3 จาก 4 วัน · อัตราความสำเร็จ 75% · ผลลัพธ์ ปานกลางเกิน 70%");
   });
 
   it("labels the date วันที่ติดตาม for Program Follow-ups only", () => {

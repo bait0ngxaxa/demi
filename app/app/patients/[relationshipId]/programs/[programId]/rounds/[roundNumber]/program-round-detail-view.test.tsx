@@ -159,6 +159,8 @@ describe("round page follow-up card (rounds 3+)", () => {
     expect(html).toContain("6 จาก 7 วัน");
     expect(html).toContain("86%");
     expect(html).toContain("เกิน 70%");
+    // V2-D2: 6/7 is at least 0.8.
+    expect(html).toContain("ผลลัพธ์ ดีมาก");
     expect(html).toContain("ไม่ปรับแผน");
     expect(html).toContain("มีอุปสรรค");
     expect(html).toContain(`href="/app/patients/${relationshipId}/programs/${programId}/followups/${followupId}"`);

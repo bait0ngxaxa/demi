@@ -26,6 +26,7 @@ import type {
   HospitalReportingPageProjection,
 } from "@/modules/reporting/projections/hospital-report-projection";
 import { summarizeFollowupAchievements } from "@/modules/followups/domain/followup-achievement";
+import { followupAchievementOutcomeText } from "@/modules/followups/presentation/followup-achievement-summary";
 import { PROMS_RESULT_LABELS } from "@/modules/screening/presentation/screening-labels";
 import type { HospitalReportCohort, HospitalReportTargetSelection } from "@/modules/reporting/schemas/hospital-report-schemas";
 import type { HospitalReportingHospital } from "@/modules/reporting/services/hospital-report-access-service";
@@ -320,7 +321,9 @@ function answerText(answer: boolean | null, yes: string, no: string): string {
 
 function achievementText(followup: HospitalReportFollowup): string {
   if (followup.achievement === null) return "ไม่มีข้อมูลจำนวนวันที่ทำได้ที่คำนวณได้";
-  return `${followup.achievement.achievedDays}/${followup.achievement.targetDays} วัน · ${followup.achievement.ratePercent}%`;
+  const rate = `${followup.achievement.achievedDays}/${followup.achievement.targetDays} วัน · ${followup.achievement.ratePercent}%`;
+  const outcome = followupAchievementOutcomeText(followup.achievement);
+  return outcome === null ? rate : `${rate} · ${outcome}`;
 }
 
 function achievementOver70Text(program: HospitalReportProgramRow): string {

@@ -26,6 +26,30 @@ export type FollowupAchievement = {
   aboveThreshold: boolean;
 };
 
+/**
+ * Report template v2 decision V2-D2: "ผลลัพธ์ที่ได้" is a band of the exact BR-04 ratio achievedDays / targetDays
+ * (never the rounded percent): below 0.5 ปรับปรุง, from 0.5 below 0.8 ปานกลาง, 0.8 and above ดีมาก.
+ */
+export type FollowupOutcome = "IMPROVE" | "MODERATE" | "EXCELLENT";
+
+export const FOLLOWUP_OUTCOME_LABELS: Readonly<Record<FollowupOutcome, string>> = {
+  IMPROVE: "ปรับปรุง",
+  MODERATE: "ปานกลาง",
+  EXCELLENT: "ดีมาก",
+};
+
+/** No computable achievement (null) or no target days has no outcome. */
+export function followupAchievementOutcome(
+  achievement: Pick<FollowupAchievement, "achievedDays" | "targetDays"> | null,
+): FollowupOutcome | null {
+  if (achievement === null || achievement.targetDays <= 0) return null;
+  const { achievedDays, targetDays } = achievement;
+  // Integer cross-multiplication keeps the band boundaries exact.
+  if (achievedDays * 2 < targetDays) return "IMPROVE";
+  if (achievedDays * 5 < targetDays * 4) return "MODERATE";
+  return "EXCELLENT";
+}
+
 export type FollowupAchievementSummary = {
   scoredCount: number;
   aboveThresholdCount: number;
