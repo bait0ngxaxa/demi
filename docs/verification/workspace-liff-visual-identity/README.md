@@ -1,5 +1,7 @@
 # Phase VI.6 Workspace LIFF visual verification
 
+> Superseded 2026-12-10: the entry-state table below records the pre-ENTRY-A screen (see [DESIGN.md](../../../DESIGN.md) Loading → Workspace entry screen).
+
 Baseline: `main` at `98c194f0fa637abefb6300d548ab4f8ee184b3dd` (Phase VI.5, PR #82), with 22 canonical SVGs. Workspace LIFF remains transport only ([ADR-0031](../../adr/0031-workspace-liff-for-operational-line-entries.md)). Operational LINE entries still open the existing `/app/...` routes, and there is no LIFF route tree, dashboard or design system.
 
 ## Entry-state inventory

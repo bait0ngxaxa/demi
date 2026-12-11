@@ -71,11 +71,11 @@ The public Workspace LIFF entry (`WorkspaceLiffEntryScreen` in [the root entry](
 
 | Entry presentation | States | Treatment |
 | --- | --- | --- |
-| Brand header | All eight | 40 px `workspace-entry` beside the DEMI wordmark. Decorative (`alt=""`, `aria-hidden`), outside the status region |
-| Progress | `CONTINUING`, `INITIALIZING`, `REDIRECTING` | Existing `LoadingIndicator`, `aria-busy="true"`, quiet `line` panel border and the existing five-second slow-loading hint |
-| Failure or unavailable | `INIT_FAILED`, `UNAVAILABLE`, `NAVIGATION_INVALID`, `LOOP_STOPPED`, `CONTINUATION_FAILED` | Static attention glyph on `warning-soft` in the indicator slot, a 1 px `warning/30` panel border and no busy state |
+| Brand mark (ENTRY-A, 2026-12-10) | All eight | 64 px `workspace-entry` (72 px from `lg`) centred on a 120 px `surface` disc (136 px from `lg`) with a 3 px `line` border; no card. Decorative (`alt=""`, `aria-hidden`), outside the status region. The "DEMI" wordmark sits at the bottom of the screen from `lg` only |
+| Progress | `CONTINUING`, `INITIALIZING`, `REDIRECTING` | A quarter `brand` arc spinning on the disc's border track (`motion-safe:animate-spin`), `aria-busy="true"` and the existing five-second slow-loading hint |
+| Failure or unavailable | `INIT_FAILED`, `UNAVAILABLE`, `NAVIGATION_INVALID`, `LOOP_STOPPED`, `CONTINUATION_FAILED` | No arc; a 38 px `warning-soft` attention badge with a 3 px `canvas` border at the disc's bottom right, and no busy state. A "ปิดหน้านี้" button (`liff.closeWindow()`) appears only when this document's SDK reported the LINE client |
 
-The copy, live region, heading association, panel structure, readable width and absence of controls are unchanged. All five failure states share one restrained warning treatment, keeping their existing meanings and adding no categories. The SVG is a static same-origin file under `/assets/artwork/`. Proxy treats it as a static asset before the document rewrite. The Home grid, Work tools, workspace headers, sidebar, bottom navigation and Account LIFF keep their existing presentation. See [the verification record](../verification/workspace-liff-visual-identity/README.md).
+The copy, live region and heading association are unchanged; ENTRY-A (2026-12-10) removed the panel and added a "ปิดหน้านี้" control shown only in error states inside the LINE client. All five failure states share one restrained warning treatment, keeping their existing meanings and adding no categories. The SVG is a static same-origin file under `/assets/artwork/`. Proxy treats it as a static asset before the document rewrite. The Home grid, Work tools, workspace headers, sidebar, bottom navigation and Account LIFF keep their existing presentation. See [the verification record](../verification/workspace-liff-visual-identity/README.md).
 
 ## Phase VI.7 Workspace headers
 
@@ -141,7 +141,7 @@ Dependency direction is **canonical semantic identity → presentation variant �
 | LINE Rich Menu | Full | Renderer placement geometry | Catalog action intent and menu role |
 | Home shortcuts | Full | 56 px below `lg`, 40 px for desktop Patient cards | Projected destination, including meaningful query or fragment |
 | Work tool rows | Full | 32 px | Projected destination in an operational group |
-| Workspace LIFF entry | Full | 40 px | Public entry state always uses `workspace-entry` |
+| Workspace LIFF entry | Full | 64 px, 72 px from `lg` | Public entry state always uses `workspace-entry` |
 | HomeHero | Full | 48 px, 56 px from `sm` | Trusted Personal or Work context |
 | PageHeader | Full | 40 px, 48 px from `lg` | Explicit module opt-in |
 | Mobile root AppHeader | Full | 32 px in a 56 px bar | Personal workspace only |

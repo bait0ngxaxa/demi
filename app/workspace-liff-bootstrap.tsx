@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { recordCurrentLiffBrowserEntry, recordCurrentWorkspaceInitResult } from "@/components/line/liff-browser-context-store";
+import { getCurrentDocumentLiffApp, recordCurrentLiffBrowserEntry, recordCurrentWorkspaceInitResult } from "@/components/line/liff-browser-context-store";
 import { clearWorkspaceLiffHandoff, consumeWorkspaceLiffHandoff, isWorkspaceLiffHistoryEntry, markWorkspaceLiffHistoryEntry, prepareWorkspaceLiffSdkReturn } from "@/components/line/workspace-liff-document";
 import { isLinePlatformParameterName } from "@/modules/line/domain/line-navigation-intents";
 import { hasLiffCredentialFragment } from "@/modules/line/domain/line-workspace-liff-entry";
 
 import { WorkspaceLiffEntryScreen, type WorkspaceLiffEntryState } from "./workspace-liff-entry";
-import { clearWorkspaceLiffEntryAttempts, decideDocumentProtectedContinuation, hasWorkspaceLiffInitialization, isLineLoginReturnSearch, loadWorkspaceLiffSdk, readyWorkspaceLiffSdk, sendWorkspaceLiffReachabilityRefresh, sessionAttemptStore, startWorkspaceLiffEntry, type WorkspaceLiffSdkLoader } from "./workspace-liff-gateway";
+import { clearWorkspaceLiffEntryAttempts, closeWorkspaceLiffWindow, decideDocumentProtectedContinuation, hasWorkspaceLiffInitialization, isLineLoginReturnSearch, loadWorkspaceLiffSdk, readyWorkspaceLiffSdk, sendWorkspaceLiffReachabilityRefresh, sessionAttemptStore, startWorkspaceLiffEntry, type WorkspaceLiffSdkLoader } from "./workspace-liff-gateway";
 
 /**
  * Proxy rewrites document GETs to this public shell. The protected tree
@@ -26,6 +26,8 @@ export function WorkspaceLiffBootstrap({
 }): React.JSX.Element {
   const router = useRouter();
   const [state, setState] = useState<WorkspaceLiffEntryState>("CONTINUING");
+  // Decided when an error is shown: only this document's SDK reporting the LINE client makes closeWindow() usable.
+  const [closable, setClosable] = useState(false);
   const continued = useRef(false);
 
   useEffect(() => {
@@ -34,6 +36,10 @@ export function WorkspaceLiffBootstrap({
       return;
     }
     let active = true;
+    const fail = (next: WorkspaceLiffEntryState): void => {
+      setClosable(getCurrentDocumentLiffApp() === "WORKSPACE");
+      setState(next);
+    };
     const initializeDocument = async (): Promise<Awaited<ReturnType<typeof startWorkspaceLiffEntry>> | "ORDINARY" | "CONTINUATION_FAILED"> => {
       // A failed protected RSC request makes Next.js reload this same URL. Stop a
       // persistent failure before another SDK init or RSC request; a rendered tree clears it.
@@ -76,21 +82,21 @@ export function WorkspaceLiffBootstrap({
         if (sdk) sendWorkspaceLiffReachabilityRefresh(sdk, sessionAttemptStore());
       } else if (result === "CONTINUATION_FAILED") {
         clearWorkspaceLiffHandoff();
-        setState("CONTINUATION_FAILED");
+        fail("CONTINUATION_FAILED");
       } else {
         // A timeout cannot cancel a later SDK redirect. Actual rejection can.
         if (!liffId || !hasWorkspaceLiffInitialization(liffId)) clearWorkspaceLiffHandoff();
         recordCurrentWorkspaceInitResult("FAILED");
-        setState(result === "LOOP_STOPPED" ? "LOOP_STOPPED" : "INIT_FAILED");
+        fail(result === "LOOP_STOPPED" ? "LOOP_STOPPED" : "INIT_FAILED");
       }
     });
     return () => { active = false; };
   }, [liffId, load, router]);
 
-  // Timeout cannot cancel the SDK: recovery uses LINE's own close/reopen UI.
+  // Timeout cannot cancel the SDK: recovery is close and reopen from LINE, never a retry or reload here.
   return (
     <>
-      <WorkspaceLiffEntryScreen state={state} />
+      <WorkspaceLiffEntryScreen state={state} onClose={closable ? () => void closeWorkspaceLiffWindow(load) : undefined} />
       <noscript><p className="px-4 pb-8 text-center text-ink">กรุณาเปิด JavaScript เพื่อใช้งาน DEMI</p></noscript>
     </>
   );

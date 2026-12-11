@@ -3,6 +3,7 @@ import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetCurrentDocumentLiffAppForTests } from "@/components/line/liff-browser-context-store";
 import { markWorkspaceLiffHistoryEntry, prepareWorkspaceLiffHandoff } from "@/components/line/workspace-liff-document";
 import { WorkspaceLiffBootstrap } from "./workspace-liff-bootstrap";
 import { resetWorkspaceLiffInitializationForTests } from "./workspace-liff-gateway";
@@ -16,6 +17,7 @@ let container: HTMLDivElement;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   resetWorkspaceLiffInitializationForTests();
+  resetCurrentDocumentLiffAppForTests();
   mocks.refresh.mockReset();
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/app/personal/medications?liff.hback=2&lineAppVersion=14.19.1");
@@ -66,7 +68,9 @@ describe("Workspace document navigation gate", () => {
     await act(async () => root.render(<WorkspaceLiffBootstrap liffId={ID} load={async () => ({ id: null, isInClient: () => true, init })} />));
     await act(async () => { await vi.advanceTimersByTimeAsync(10_001); });
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
-    expect(container.querySelector("a,button")).toBeNull();
+    // No retry, reload or link: only LINE's own close inside the LINE client (decision E1/E2).
+    expect(container.querySelector("a")).toBeNull();
+    expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["ปิดหน้านี้"]);
     expect(mocks.refresh).not.toHaveBeenCalled();
     expect(init).toHaveBeenCalledOnce();
   });
@@ -223,5 +227,49 @@ describe("Workspace LIFF background reachability refresh", () => {
     expect(mocks.refresh).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(mocks.refresh.mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[0] ?? 0);
+  });
+});
+
+describe("Workspace document close action", () => {
+  function closeButton(): HTMLButtonElement | null {
+    return [...container.querySelectorAll("button")].find((button) => button.textContent === "ปิดหน้านี้") ?? null;
+  }
+
+  it("offers LINE's close inside the LINE client after init fails, without initializing again", async () => {
+    prepareWorkspaceLiffHandoff(ID, "/app/personal/medications");
+    const init = vi.fn(async () => { throw new Error("Provider rejected initialization"); });
+    const closeWindow = vi.fn();
+    const load = vi.fn(async () => ({ id: null, isInClient: () => true, init, closeWindow }));
+    await act(async () => root.render(<WorkspaceLiffBootstrap liffId={ID} load={load} />));
+    expect(container.querySelector("h1")?.textContent).toBe("เปิดผ่าน LINE ไม่สำเร็จ");
+    const button = closeButton();
+    expect(button).not.toBeNull();
+    expect(container.querySelectorAll("a,button")).toHaveLength(1);
+    await act(async () => { button?.click(); });
+    expect(closeWindow).toHaveBeenCalledOnce();
+    expect(init).toHaveBeenCalledOnce();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+
+  it("offers no close outside the LINE client", async () => {
+    prepareWorkspaceLiffHandoff(ID, "/app/personal/medications");
+    const closeWindow = vi.fn();
+    await act(async () => root.render(<WorkspaceLiffBootstrap liffId={ID} load={async () => ({
+      id: null, isInClient: () => false, init: async () => { throw new Error("Provider rejected initialization"); }, closeWindow,
+    })} />));
+    expect(container.querySelector("h1")?.textContent).toBe("เปิดผ่าน LINE ไม่สำเร็จ");
+    expect(container.querySelector("a,button")).toBeNull();
+  });
+
+  it("offers no close when the entry loop stops before the SDK is loaded", async () => {
+    window.history.replaceState(null, "", "/app/personal/medications?liff.hback=2&code=synthetic&liffClientId=1234567890");
+    prepareWorkspaceLiffHandoff(ID, "/app/personal/medications");
+    const now = Date.now();
+    window.sessionStorage.setItem("demi.line.workspace.entryAttempts", JSON.stringify([now - 4, now - 3, now - 2, now - 1]));
+    const load = vi.fn();
+    await act(async () => root.render(<WorkspaceLiffBootstrap liffId={ID} load={load} />));
+    expect(container.querySelector("h1")?.textContent).toBe("เปิดผ่าน LINE ซ้ำหลายครั้ง");
+    expect(load).not.toHaveBeenCalled();
+    expect(container.querySelector("a,button")).toBeNull();
   });
 });

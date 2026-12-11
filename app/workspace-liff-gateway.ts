@@ -14,11 +14,28 @@ export type WorkspaceLiffSdk = {
   getIDToken?(): string | null;
   /** Available after `liff.init()` resolves in the LIFF browser. */
   getAccessToken?(): string | null;
+  /** Callable before `liff.init()` (SDK ≥ 2.4.0); LINE does not guarantee it in an external browser. */
+  closeWindow?(): void;
 };
 
 export type WorkspaceLiffSdkLoader = () => Promise<WorkspaceLiffSdk>;
 
 export const loadWorkspaceLiffSdk: WorkspaceLiffSdkLoader = async () => (await import("@line/liff")).default;
+
+/**
+ * The error screen's "close this page" action inside the LINE client. It reuses
+ * this document's already-loaded SDK module and never calls `liff.init()`.
+ * Every failure is ignored: the user stays on the same screen, whose copy
+ * already explains how to close and reopen from LINE.
+ */
+export async function closeWorkspaceLiffWindow(load: WorkspaceLiffSdkLoader): Promise<void> {
+  try {
+    const sdk = await load();
+    if (sdk.isInClient()) sdk.closeWindow?.();
+  } catch {
+    // Closing is best effort; the screen's instructions still apply.
+  }
+}
 
 export const WORKSPACE_LIFF_INIT_TIMEOUT_MS = 10_000;
 

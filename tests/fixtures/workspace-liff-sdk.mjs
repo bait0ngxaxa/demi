@@ -8,6 +8,7 @@ const sdk = {
   getContext: () => ({ viewType: "full" }),
   getIDToken: () => null,
   getAccessToken: () => null,
+  closeWindow: () => { void window.__liffEvent("sdk:close-window", location.pathname + location.search); },
   async init({ liffId }) {
     sdk.id = liffId;
     await window.__liffEvent("init:start", location.pathname + location.search, liffId);
