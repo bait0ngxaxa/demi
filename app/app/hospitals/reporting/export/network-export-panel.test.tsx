@@ -14,9 +14,9 @@ const childBId = "11111111-1111-4111-8111-000000000003";
 
 function preview(programs: [number, number, number], cohort: "ACTIVE" | "INCLUDE_ENDED" = "ACTIVE"): NetworkReportExportPreview {
   const hospitals = [
-    { id: parentId, hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย", kind: "PARENT" as const, createdAt: new Date("2026-01-05T00:00:00.000Z"), relationships: 10, relationshipsWithoutProgram: 1, programs: programs[0] },
-    { id: childAId, hospitalCode: "C-002", name: "รพ.สต.บ้านกลาง", kind: "CHILD" as const, createdAt: new Date("2026-01-05T00:00:00.000Z"), relationships: 4, relationshipsWithoutProgram: 0, programs: programs[1] },
-    { id: childBId, hospitalCode: "C-003", name: "รพ.สต.หนองน้ำ", kind: "CHILD" as const, createdAt: new Date("2026-01-05T00:00:00.000Z"), relationships: 2, relationshipsWithoutProgram: 2, programs: programs[2] },
+    { id: parentId, hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย", kind: "PARENT" as const, createdAt: new Date("2026-01-05T00:00:00.000Z"), relationships: 10, relationshipsWithoutProgram: 1, programs: programs[0], diabetes: 6, risk: 3 },
+    { id: childAId, hospitalCode: "C-002", name: "รพ.สต.บ้านกลาง", kind: "CHILD" as const, createdAt: new Date("2026-01-05T00:00:00.000Z"), relationships: 4, relationshipsWithoutProgram: 0, programs: programs[1], diabetes: 0, risk: 2 },
+    { id: childBId, hospitalCode: "C-003", name: "รพ.สต.หนองน้ำ", kind: "CHILD" as const, createdAt: new Date("2026-01-05T00:00:00.000Z"), relationships: 2, relationshipsWithoutProgram: 2, programs: programs[2], diabetes: 1, risk: 0 },
   ];
   return {
     parent: { id: parentId, hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย" },
@@ -24,7 +24,7 @@ function preview(programs: [number, number, number], cohort: "ACTIVE" | "INCLUDE
     accessBasis: "MEMBER",
     maxPrograms: 5_000,
     hospitals,
-    totals: { relationships: 16, relationshipsWithoutProgram: 3, programs: programs[0] + programs[1] + programs[2] },
+    totals: { relationships: 16, relationshipsWithoutProgram: 3, programs: programs[0] + programs[1] + programs[2], diabetes: 7, risk: 5 },
   };
 }
 
@@ -96,7 +96,9 @@ describe("ADR-0025 network export selection", () => {
     mount(preview([30, 8, 0]));
     act(() => labelled("เลือกหน่วยบริการ").click());
 
-    expect(container.textContent).toContain("4 เคส · 8 โปรแกรม");
+    // C-D3: each Hospital's DM / Pre-DM relationship counts next to its other counts.
+    expect(container.textContent).toContain("4 เคส · 8 โปรแกรม · เบาหวาน (DM) 0 · กลุ่มเสี่ยง (Pre-DM) 2");
+    expect(container.textContent).toContain("10 เคส · 30 โปรแกรม · เบาหวาน (DM) 6 · กลุ่มเสี่ยง (Pre-DM) 3");
     expect(container.textContent).not.toMatch(/รหัส|C-002|P-001/u);
     expect(totals()).toEqual(["3 แห่ง", "16", "38"]);
 

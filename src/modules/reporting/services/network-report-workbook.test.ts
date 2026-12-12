@@ -75,23 +75,31 @@ function program(index: number, givenName: string, followupCount = 0): HospitalR
   };
 }
 
-function counts(relationships: number, active: number, completed: number, withoutProgram: number): HospitalReportingSummary {
+function counts(
+  relationships: number,
+  active: number,
+  completed: number,
+  withoutProgram: number,
+  diabetes = 0,
+  risk = 0,
+): HospitalReportingSummary {
   return {
     patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: relationships },
     relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: withoutProgram },
     programs: { grain: "PATIENT_PROGRAM", total: active + completed, active, completed },
+    classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes, risk },
   };
 }
 
 const parentSection: NetworkReportingSection = {
   hospital: { id: "11111111-1111-4111-8111-000000000001", hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย", createdAt: new Date("2026-01-05T00:00:00.000Z"), kind: "PARENT" },
-  counts: counts(3, 2, 0, 1),
+  counts: counts(3, 2, 0, 1, 2, 1),
   // Five Follow-ups: the first Program spans two rows on both sheets.
   programs: [program(1, "แม่หนึ่ง", 5), program(2, "แม่สอง")],
 };
 const childSection: NetworkReportingSection = {
   hospital: { id: "11111111-1111-4111-8111-000000000002", hospitalCode: "C-002", name: "รพ.สต.ลูกข่าย ก", createdAt: new Date("2026-01-05T00:00:00.000Z"), kind: "CHILD" },
-  counts: counts(1, 1, 0, 0),
+  counts: counts(1, 1, 0, 0, 0, 1),
   programs: [program(3, "ลูกหนึ่ง")],
 };
 
@@ -99,7 +107,7 @@ function networkDataset(): NetworkReportingDataset {
   return {
     parent: { id: parentSection.hospital.id, hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย" },
     cohort: "ACTIVE",
-    counts: counts(4, 3, 0, 1),
+    counts: counts(4, 3, 0, 1, 2, 2),
     hospitals: [parentSection, childSection],
   };
 }
@@ -176,7 +184,9 @@ describe("ADR-0025 network report workbook", () => {
     expect(dashboard.getCell("B2").value).toBe(4);
     expect(dashboard.getCell("F2").value).toBe(3);
     expect(dashboard.getCell("B3").value).toBe(1);
-    expect(dashboard.getCell("D2").value ?? null).toBeNull();
+    // C-D3: DM / Pre-DM are the network totals, summed per relationship.
+    expect([dashboard.getCell("D2").value, dashboard.getCell("D3").value]).toEqual([2, 2]);
+    expect([service.getCell("D3").value, service.getCell("D4").value]).toEqual([2, 2]);
     expect(service.getCell("B3").value).toBe(4);
     expect(service.getCell("F4").value).toBe("3 / 0");
   });
@@ -187,10 +197,10 @@ describe("ADR-0025 network report workbook", () => {
     const rows = [1, 2, 3, 4].map((row) => (summary.getRow(row).values as unknown[]).slice(1));
 
     expect(rows).toEqual([
-      ["หน่วยบริการ", "ประเภท", "จำนวนเคส", "Program ทั้งหมด", "ACTIVE", "COMPLETED", "ความสัมพันธ์ที่ยังไม่มี Program"],
-      ["โรงพยาบาลแม่ข่าย", "แม่ข่าย", 3, 2, 2, 0, 1],
-      ["รพ.สต.ลูกข่าย ก", "ลูกข่าย", 1, 1, 1, 0, 0],
-      ["รวม", "", 4, 3, 3, 0, 1],
+      ["หน่วยบริการ", "ประเภท", "จำนวนเคส", "Program ทั้งหมด", "ACTIVE", "COMPLETED", "ความสัมพันธ์ที่ยังไม่มี Program", "เบาหวาน (DM)", "กลุ่มเสี่ยง (Pre-DM)"],
+      ["โรงพยาบาลแม่ข่าย", "แม่ข่าย", 3, 2, 2, 0, 1, 2, 1],
+      ["รพ.สต.ลูกข่าย ก", "ลูกข่าย", 1, 1, 1, 0, 0, 0, 1],
+      ["รวม", "", 4, 3, 3, 0, 1, 2, 2],
     ]);
     expect(summary.rowCount).toBe(4);
     expect(JSON.stringify(rows)).not.toContain("แม่หนึ่ง");

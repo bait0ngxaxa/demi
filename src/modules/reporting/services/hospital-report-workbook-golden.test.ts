@@ -233,6 +233,7 @@ function goldenDataset(): HospitalReportingDataset {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
       programs: { grain: "PATIENT_PROGRAM", total: 1, active: 0, completed: 1 },
+      classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 1, risk: 0 },
     },
     programs: [goldenProgram()],
   };
@@ -587,14 +588,20 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
     expect([normalizedCell(service, "AV9"), normalizedCell(service, "AW9")]).toEqual([null, CHECK]);
   });
 
-  it("lists only DM / Pre-DM on คำอธิบาย, and no longer ผลลัพธ์ที่ได้ or the booklet columns (V2-D7, G-D8)", () => {
+  it("writes the DM / Pre-DM header counts, 0 included, and lists no never-filled cell on คำอธิบาย (C-D4)", () => {
+    const dashboard = sheetOrThrow(generated, "Dashboard ภาพรวม");
+    expect([normalizedCell(dashboard, "C2"), normalizedCell(dashboard, "D2")]).toEqual(["เบาหวาน (DM)", 1]);
+    expect([normalizedCell(dashboard, "C3"), normalizedCell(dashboard, "D3")]).toEqual(["กลุ่มเสี่ยง (Pre-DM)", 0]);
+    expect([normalizedCell(service, "C3"), normalizedCell(service, "D3")]).toEqual(["เบาหวาน (DM)", 1]);
+    expect([normalizedCell(service, "C4"), normalizedCell(service, "D4")]).toEqual(["กลุ่มเสี่ยง (Pre-DM)", 0]);
+
     const explanation = sheetOrThrow(generated, "คำอธิบาย");
-    const listed = explanation.getSheetValues().flatMap((row) => {
-      if (!Array.isArray(row) || row[1] !== "รายงานการจัดบริการ") return [];
-      return [String(row[2])];
-    });
-    expect(listed).toEqual(["D3", "D4"]);
-    expect(explanation.getSheetValues().flat(2).join(" ")).not.toContain("ผลลัพธ์ที่ได้");
+    const listed = explanation.getSheetValues().flatMap((row) =>
+      Array.isArray(row) && (row[1] === "รายงานการจัดบริการ" || row[1] === "Dashboard ภาพรวม") ? [String(row[2])] : []);
+    expect(listed).toEqual([]);
+    const text = explanation.getSheetValues().flat(2).join(" ");
+    expect(text).not.toContain("ผลลัพธ์ที่ได้");
+    expect(text).toContain("ผู้ป่วยที่ยังไม่ระบุกลุ่มไม่ถูกนับ");
   });
 });
 

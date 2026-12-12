@@ -126,6 +126,7 @@ function dataset(): HospitalReportingDataset {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
       programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },
+      classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 1 },
     },
     programs: [
       program({ id: activeProgramId, status: PatientProgramStatus.ACTIVE, followups: 7 }),
@@ -180,7 +181,10 @@ describe("Hospital reporting customer workbook export", () => {
     expect(dashboard.getCell("A1").value).not.toContain("DEMO-A");
     expect(dashboard.getCell("B2").value).toBe(1);
     expect(dashboard.getCell("C2").value).toBe("เบาหวาน (DM)");
-    expect(dashboard.getCell("D2").value ?? null).toBeNull();
+    // C-D4: DM / Pre-DM counts from the dataset; zero is written as 0, not left empty.
+    expect([dashboard.getCell("D2").value, dashboard.getCell("D3").value]).toEqual([0, 1]);
+    expect([service.getCell("C3").value, service.getCell("D3").value]).toEqual(["เบาหวาน (DM)", 0]);
+    expect([service.getCell("C4").value, service.getCell("D4").value]).toEqual(["กลุ่มเสี่ยง (Pre-DM)", 1]);
     expect(dashboard.columnCount).toBe(52);
     expect(dashboard.getCell("B9").value).toBe("สมชาย");
     expect(dashboard.getCell("C9").value).toBe("ใจดี");
@@ -369,10 +373,7 @@ describe("Hospital reporting workbook blanks", () => {
     // Identity: name, family name, HN, illness duration, current อสม. assignment.
     for (const sheet of [dashboard, service]) {
       for (const column of ["B", "C", "D", "E", "F"]) expect(emptyValue(sheet, `${column}9`), `${sheet.name}!${column}9`).toBeNull();
-      expect(emptyValue(sheet, "D2")).toBeNull();
     }
-    expect(emptyValue(service, "D3")).toBeNull();
-    expect(emptyValue(service, "D4")).toBeNull();
     // Dashboard: Baseline H–P, rounds 1–2 vitals and score, round 5 ended without Follow-up, end date, Final Assessment AJ–AQ.
     for (const column of ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "AC", "AD", "AE", "AI", "AJ", "AK", "AL", "AM", "AN", "AO", "AP", "AQ"]) {
       expect(emptyValue(dashboard, `${column}9`), `Dashboard!${column}9`).toBeNull();
@@ -497,7 +498,7 @@ describe("Hospital reporting workbook check marks and explanation sheet", () => 
     expect(extraFollowups).not.toContain(CHECK);
   });
 
-  it("appends the explanation sheet last and lists exactly the never-filled cells: DM / Pre-DM only (G-D8)", async () => {
+  it("appends the explanation sheet last with no never-filled list and the DM / Pre-DM line (C-D4)", async () => {
     const workbook = await loadWorkbook(dataset());
     const names = workbook.worksheets.map(({ name }) => name);
     expect(names.at(-1)).toBe("คำอธิบาย");
@@ -507,22 +508,15 @@ describe("Hospital reporting workbook check marks and explanation sheet", () => 
     const rows = Array.from({ length: sheet.rowCount }, (_, index) => (sheet.getRow(index + 1).values as unknown[]).slice(1));
     expect(rows[2]?.[0]).toBe("ช่องว่าง");
     expect(rows[3]?.[0]).toBe(CHECK);
-    const listStart = rows.findIndex((row) => row[0] === "แผ่นงาน") + 1;
-    expect(listStart).toBeGreaterThan(0);
-    expect(rows.slice(listStart)).toEqual([
-      ["Dashboard ภาพรวม", "D2", "เบาหวาน (DM)"],
-      ["Dashboard ภาพรวม", "D3", "กลุ่มเสี่ยง (Pre-DM)"],
-      ["รายงานการจัดบริการ", "D3", "เบาหวาน (DM)"],
-      ["รายงานการจัดบริการ", "D4", "กลุ่มเสี่ยง (Pre-DM)"],
+    expect(rows[4]).toEqual([
+      "DM / Pre-DM",
+      "",
+      "จำนวนเบาหวาน (DM) และกลุ่มเสี่ยง (Pre-DM) นับจากกลุ่มผู้ป่วยปัจจุบันที่บันทึกในระบบ ผู้ป่วยที่ยังไม่ระบุกลุ่มไม่ถูกนับ",
     ]);
-
-    // Every listed cell is empty in the data the workbook exported.
-    const service = workbook.getWorksheet("รายงานการจัดบริการ");
-    const dashboard = workbook.getWorksheet("Dashboard ภาพรวม");
-    if (!service || !dashboard) throw new Error("Expected report sheets to exist");
-    for (const [target, address] of [[dashboard, "D2"], [dashboard, "D3"], [service, "D3"], [service, "D4"]] as const) {
-      expect(target.getCell(address).value ?? null, `${target.name}!${address}`).toBeNull();
-    }
+    expect(rows).toHaveLength(5);
+    const text = JSON.stringify(rows);
+    expect(text).not.toContain("แผ่นงาน");
+    expect(text).not.toContain("ว่างเสมอ");
   });
 });
 

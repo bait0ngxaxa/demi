@@ -49,3 +49,7 @@ A Parent Hospital reports to its funders for itself and its network ("พื้�
 ## Amendment 2026-12-11 — report template v2
 
 The Product Owner approved report template v2 ([WB_ALIGNMENT_DECISIONS.md, Report template v2](../requirements/WB_ALIGNMENT_DECISIONS.md#report-template-v2-2026-12-11)), which replaces `docs/Dashboard App Demi.xlsx`. `Dashboard ภาพรวม` is unchanged. The native columns of `รายงานการจัดบริการ` now end at BZ (78, was BM/65), so on that sheet the round report columns start at CA (79) and the "หน่วยบริการ" column follows them at CJ (88, was BW). It is still appended after the round report columns and no native column moves; the Dashboard "หน่วยบริการ" column stays at BA. Every writer is still shared with the single-Hospital workbook.
+
+## Amendment 2026-12-12 — DM / Pre-DM header counts
+
+The header and `สรุปรายหน่วยบริการ` rows now carry “เบาหวาน (DM)” / “กลุ่มเสี่ยง (Pre-DM)” counts per Hospital (appended after the existing summary columns), and the network total sums them per relationship like `จำนวนเคส` ([C-D3](../requirements/WB_ALIGNMENT_DECISIONS.md#report-dm--pre-dm-header-counts-2026-12-12)); the preview lists them per Hospital, so it now reads five summary queries per Hospital per cohort (was three).

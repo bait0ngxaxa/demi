@@ -95,6 +95,7 @@ const page: HospitalReportingPageProjection = {
     patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
     relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
     programs: { grain: "PATIENT_PROGRAM", total: 0, active: 0, completed: 0 },
+    classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 },
   },
   serviceProcess: {
     programsWithRoutineRecord: { grain: "PATIENT_PROGRAM", value: 0 },

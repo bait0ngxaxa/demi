@@ -148,6 +148,7 @@ function page(items: HospitalReportProgramRow[], total = items.length): Hospital
         active: items.filter(({ lifecycle }) => lifecycle.status === PatientProgramStatus.ACTIVE).length,
         completed: items.filter(({ lifecycle }) => lifecycle.status === PatientProgramStatus.COMPLETED).length,
       },
+      classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 1, risk: 0 },
     },
     serviceProcess: {
       programsWithRoutineRecord: { grain: "PATIENT_PROGRAM", value: 0 },
@@ -198,7 +199,11 @@ describe("Hospital reporting dashboard presentation", () => {
     expect(markup).toContain("รายงานการจัดบริการ");
     expect(markup).toContain("รายการผู้ป่วยในโรงพยาบาล");
     expect(markup).toContain("รายการผู้ป่วยที่ยังไม่มีโปรแกรม");
-    expect(markup).toContain("ยังสรุปไม่ได้");
+    // C-D5: two metrics with one shared hint in place of the old unavailable tile.
+    expect(markup).not.toContain("ยังสรุปไม่ได้");
+    expect(markup).toContain("เบาหวาน (DM)");
+    expect(markup).toContain("กลุ่มเสี่ยง (Pre-DM)");
+    expect(markup.split("นับตามกลุ่มผู้ป่วยปัจจุบัน ผู้ป่วยที่ยังไม่ระบุกลุ่มไม่นับ")).toHaveLength(3);
     expect(markup).toContain("ก่อนเริ่ม · ข้อมูลตั้งต้น");
     expect(markup).toContain("ระหว่างโปรแกรม · การติดตามผล");
     expect(markup).toContain("หลังจบโปรแกรม · การประเมินครั้งสุดท้าย");

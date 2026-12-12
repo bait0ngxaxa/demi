@@ -1,6 +1,6 @@
 # งานที่ยังเหลือของ DEMI
 
-- **ปรับปรุง:** 2026-12-12 — Booklet guideline PR2b
+- **ปรับปรุง:** 2026-12-12 — Report DM / Pre-DM header counts
 - **หลักฐาน:** [canonical register](./BUSINESS_FLOW_GAP_CANONICAL.md), [decision register §EC-2026-11-07](./WB_ALIGNMENT_DECISIONS.md#ec-2026-11-07), source/tests ที่อ้างในแต่ละแถว และคำยืนยัน Product Owner ในงาน Final Engineering Cleanup
 - **วิธีอ่าน:** implementation, เนื้อหาภายนอก, หลักฐาน operations และ governance เป็นคนละเรื่อง คำยืนยัน Product Owner ไม่ใช่ผล automated tests หรือหลักฐาน production
 
@@ -12,7 +12,9 @@
 
 Work navigation และโครงสร้าง UI ตาม role ปัจจุบันได้รับการยอมรับ ไม่ค้างงานออกแบบให้เหมือน Canva เดิม แนวทาง clinical/defaults ปัจจุบันได้รับการยอมรับเช่นกัน ไม่ค้างการออกแบบ PAM/PROMs หรือ health path ใหม่ Product Owner รายงานว่า cross-role และ mobile/LINE ผ่านการทดสอบ/ใช้งาน แต่ยังไม่มี logs, อุปกรณ์, environment หรือ artifacts รายกรณีในหลักฐานที่ส่งมาครั้งนี้
 
-**Booklet guideline PR2b (ปิดการปรับตามสมุด):** แผนครั้งที่ 2–3 ใช้แบบฟอร์ม **แผน “ดูแลตนเอง” ของฉัน ใน 1 เดือน** (สมุด p.15) ครั้งที่ 4+ ใช้แบบ 3 เดือน, เพิ่ม **การเปลี่ยนแปลงของฉัน** ในครั้งที่ 1 และ 5 และชื่อจุดเวลา **ทบทวนเส้นทาง** ตามสมุด p.47 ([G-D10..G-D14](./WB_ALIGNMENT_DECISIONS.md#booklet-guideline-2026-12-11), [handoff](../phases/BOOKLET_GUIDELINE_PR2B_HANDOFF.md)). รายการจากสมุดไม่มีค้าง ช่องว่างรายงานที่ยังเหลือคือจำนวน **DM / Pre-DM** ในหัวรายงานเท่านั้น
+**Booklet guideline PR2b (ปิดการปรับตามสมุด):** แผนครั้งที่ 2–3 ใช้แบบฟอร์ม **แผน “ดูแลตนเอง” ของฉัน ใน 1 เดือน** (สมุด p.15) ครั้งที่ 4+ ใช้แบบ 3 เดือน, เพิ่ม **การเปลี่ยนแปลงของฉัน** ในครั้งที่ 1 และ 5 และชื่อจุดเวลา **ทบทวนเส้นทาง** ตามสมุด p.47 ([G-D10..G-D14](./WB_ALIGNMENT_DECISIONS.md#booklet-guideline-2026-12-11), [handoff](../phases/BOOKLET_GUIDELINE_PR2B_HANDOFF.md)). รายการจากสมุดไม่มีค้าง
+
+**2026-12-12:** จำนวน **เบาหวาน (DM)** และ **กลุ่มเสี่ยง (Pre-DM)** ในหัวรายงานมีค่าแล้วตามนิยามของ Product Owner ([C-D1..C-D5](./WB_ALIGNMENT_DECISIONS.md#report-dm--pre-dm-header-counts-2026-12-12), [handoff](../phases/REPORT_DM_PREDM_COUNTS_HANDOFF.md)). Template รายงาน v2 ไม่มีช่องที่ยังไม่มีแหล่งข้อมูลเหลืออยู่
 
 ## เนื้อหาภายนอกที่ยังไม่ยืนยันว่าได้รับ
 
@@ -20,7 +22,7 @@ Work navigation และโครงสร้าง UI ตาม role ปัจ
 | --- | --- | --- |
 | ถ้อยคำ/เกณฑ์ PAM/PROMs ฉบับทางการและคำแนะนำผู้ประเมิน | CARE-01/02, C-03 · ลูกค้า/ผู้รับผิดชอบ clinical | คง CONTENT_PENDING เฉพาะ official source content ที่ยังไม่มีหลักฐานรับมอบ การยอมรับ behavior/defaults รวม Q1/Q6 ไม่ใช่การส่งมอบข้อความ/เกณฑ์ใหม่ ห้ามแต่งหรือเปลี่ยน scoring ใน cleanup นี้ |
 | ~~รายการคำ “ผลลัพธ์ที่ได้”~~ | CARE-15, WB-PD-02, C-02 · ลูกค้า | ปิด 2026-12-11 ด้วย template v2 (V2-D2) |
-| สถานะ DM / Pre-DM ในรายงาน v2 | V2-D7 · ลูกค้า/Product Owner | ยังคงเว้นว่างตามกติกาที่อนุมัติและระบุไว้ในแผ่น `คำอธิบาย` |
+| ~~สถานะ DM / Pre-DM ในรายงาน v2~~ | V2-D7 · ลูกค้า/Product Owner | ปิด 2026-12-12 ด้วยนิยาม Product Owner (C-D1) และ C-D2..C-D5 |
 | Terms, Privacy และข้อความความยินยอมฉบับจริง | ACCOUNT-01/02/05/09/10, G-01 · หน่วยงาน/DPO | Software มีแล้วตาม ADR-0028; ฉบับปัจจุบันยังเป็น placeholder ที่ระบุชัด การรับ acceptance/consent ไม่ใช่การอนุมัติฐานกฎหมายหรือ disclosure |
 
 C-01 / WB-PD-01 เดิมที่รอแบบฟอร์มเส้นทางสุขภาพถูกแทนที่สำหรับ behavior ที่ใช้อยู่ด้วย SR-D9 และ CARE-25: timeline สัญญาณชีพครั้งที่ 1–6 และการยืนยันทบทวน ไม่ได้อ้างว่าได้รับเอกสารทางการใหม่ หากลูกค้าจะส่งเอกสารเพิ่มเติมให้เก็บเป็น external input แยกจาก implementation ที่ยอมรับแล้ว ไม่สร้างฟอร์มหรือ scoring ทดแทนเอง

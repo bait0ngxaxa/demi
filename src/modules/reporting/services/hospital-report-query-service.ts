@@ -10,6 +10,7 @@ import { Buffer } from "node:buffer";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import {
   HospitalStatus,
+  PatientClassificationType,
   PatientProgramStatus,
   Prisma,
   Role,
@@ -59,6 +60,7 @@ import type {
   HospitalReportRecord,
   HospitalReportingDataset,
   HospitalReportingPageProjection,
+  HospitalReportingRelationshipSummary,
   HospitalReportingServiceProcessSummary,
   HospitalReportingSummary,
   NetworkReportingDataset,
@@ -513,7 +515,7 @@ function toFact<T extends number | string>(value: T | null): HospitalReportFact<
   return value === null ? { state: "NOT_RECORDED" } : { state: "RECORDED", value };
 }
 
-function toUnavailable<T>(reason: "SOURCE_MISSING" | "CLINICAL_SEMANTICS_UNAPPROVED" | "NOT_PROGRAM_SCOPED" | "DERIVATION_UNAPPROVED"): HospitalReportFact<T> {
+function toUnavailable<T>(reason: "SOURCE_MISSING" | "CLINICAL_SEMANTICS_UNAPPROVED" | "NOT_PROGRAM_SCOPED"): HospitalReportFact<T> {
   return { state: "UNAVAILABLE", reason };
 }
 
@@ -960,11 +962,42 @@ async function countProgramRelatedRows(
   return counts;
 }
 
+/** C-D2: a relationship of the report cohort whose Patient profile is currently classified as `classification`. */
+const classifiedRelationshipWhere = (
+  relationshipWhere: Prisma.PatientHospitalRelationshipWhereInput,
+  classification: PatientClassificationType,
+): Prisma.PatientHospitalRelationshipWhereInput => ({
+  ...relationshipWhere,
+  patientProfile: { is: { patientClassification: { is: { classification } } } },
+});
+
+/** C-D1..C-D3: the same cohort as จำนวนเคส, plus each relationship's Patient's current classification. */
 async function loadSummary(
   database: HospitalReportQueryDatabase,
   hospitalId: string,
   cohort: HospitalReportCohort = "ACTIVE",
 ): Promise<HospitalReportingSummary> {
+  const relationshipWhere = reportRelationshipWhere(hospitalId, cohort);
+  const [relationships, diabetes, risk] = await Promise.all([
+    loadRelationshipSummary(database, hospitalId, cohort),
+    database.patientHospitalRelationship.count({
+      where: classifiedRelationshipWhere(relationshipWhere, PatientClassificationType.DIABETES),
+    }),
+    database.patientHospitalRelationship.count({
+      where: classifiedRelationshipWhere(relationshipWhere, PatientClassificationType.RISK),
+    }),
+  ]);
+  return {
+    ...relationships,
+    classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes, risk },
+  };
+}
+
+async function loadRelationshipSummary(
+  database: HospitalReportQueryDatabase,
+  hospitalId: string,
+  cohort: HospitalReportCohort = "ACTIVE",
+): Promise<HospitalReportingRelationshipSummary> {
   const relationshipWhere = reportRelationshipWhere(hospitalId, cohort);
   const [relationshipCount, relationshipsWithoutProgram, programGroups] = await Promise.all([
     database.patientHospitalRelationship.count({ where: relationshipWhere }),
@@ -1021,7 +1054,7 @@ async function loadServiceProcessSummary(
 }
 
 type ParentChildHospitalReportingSourceSnapshot = {
-  dashboard: HospitalReportingSummary;
+  dashboard: HospitalReportingRelationshipSummary;
   serviceProcess: HospitalReportingServiceProcessSummary;
 };
 
@@ -1032,7 +1065,7 @@ async function loadParentChildHospitalReportingSourceSnapshot(
   // This exact-Child active cohort is not a historical Parent disclosure filter: access follows only the current
   // active network association (ADR-0016), so a former Parent loses the report immediately.
   const [dashboard, serviceProcess] = await Promise.all([
-    loadSummary(database, hospitalId),
+    loadRelationshipSummary(database, hospitalId),
     loadServiceProcessSummary(database, hospitalId),
   ]);
 
@@ -1815,7 +1848,7 @@ export async function getHospitalReportExportPreview(
         transaction,
         cohort,
       );
-      const summary = await loadSummary(transaction, access.hospital.id, cohort);
+      const summary = await loadRelationshipSummary(transaction, access.hospital.id, cohort);
       return {
         hospital: { id: access.hospital.id, name: access.hospital.name },
         cohort,
@@ -1847,6 +1880,12 @@ function sumReportingSummaries(summaries: readonly HospitalReportingSummary[]): 
       total: total((summary) => summary.programs.total),
       active: total((summary) => summary.programs.active),
       completed: total((summary) => summary.programs.completed),
+    },
+    // C-D3: per relationship, so a Patient related to two network Hospitals counts once in each.
+    classifications: {
+      grain: "PATIENT_HOSPITAL_RELATIONSHIP",
+      diabetes: total((summary) => summary.classifications.diabetes),
+      risk: total((summary) => summary.classifications.risk),
     },
   };
 }
@@ -1917,7 +1956,12 @@ export type NetworkReportExportPreviewHospital = NetworkReportingHospital & {
   relationships: number;
   relationshipsWithoutProgram: number;
   programs: number;
+  /** C-D3: relationships whose Patient is currently classified DIABETES (DM) / RISK (Pre-DM). */
+  diabetes: number;
+  risk: number;
 };
+
+type NetworkReportExportPreviewCountKey = "relationships" | "relationshipsWithoutProgram" | "programs" | "diabetes" | "risk";
 
 export type NetworkReportExportPreview = {
   parent: { id: string; hospitalCode: string; name: string };
@@ -1926,7 +1970,7 @@ export type NetworkReportExportPreview = {
   maxPrograms: number;
   /** Every eligible target: the Parent first, then Children by name. */
   hospitals: NetworkReportExportPreviewHospital[];
-  totals: { relationships: number; relationshipsWithoutProgram: number; programs: number };
+  totals: Record<NetworkReportExportPreviewCountKey, number>;
 };
 
 /** ADR-0025: per-Hospital counts the network workbook would hold, under the same access as the export. */
@@ -1949,9 +1993,11 @@ export async function getNetworkReportExportPreview(
           relationships: summary.patientHospitalRelationships.value,
           relationshipsWithoutProgram: summary.relationshipsWithoutProgram.value,
           programs: summary.programs.total,
+          diabetes: summary.classifications.diabetes,
+          risk: summary.classifications.risk,
         });
       }
-      const total = (key: "relationships" | "relationshipsWithoutProgram" | "programs"): number =>
+      const total = (key: NetworkReportExportPreviewCountKey): number =>
         hospitals.reduce((sum, hospital) => sum + hospital[key], 0);
       return {
         parent: access.parent,
@@ -1963,6 +2009,8 @@ export async function getNetworkReportExportPreview(
           relationships: total("relationships"),
           relationshipsWithoutProgram: total("relationshipsWithoutProgram"),
           programs: total("programs"),
+          diabetes: total("diabetes"),
+          risk: total("risk"),
         },
       };
     });
