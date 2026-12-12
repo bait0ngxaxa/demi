@@ -295,12 +295,23 @@ function ServiceOne({ program }: { program: HospitalReportProgramRow }): React.J
     { key: "routine", label: "ตารางกิจวัตร" },
     { key: "confidence", label: "บันทึกคะแนนความมั่นใจ" },
   ];
+  // G-D8: the booklet records listed the same way (record presence, recorded time).
+  const { booklet } = program;
+  const bookletRecords: readonly { key: string; label: string; record: { state: "PRESENT"; value: { recordedAt: string } } | { state: "MISSING" } }[] = [
+    { key: "healthChoice1", label: "ทางเลือกสุขภาพ (ครั้งที่ 1)", record: booklet.healthChoice.round1 },
+    { key: "microHabit", label: "เป้าหมายพฤติกรรมเล็กๆ (ครั้งที่ 1)", record: booklet.microHabit },
+    { key: "planReview", label: "ทบทวนแผนสุขภาพ (ครั้งที่ 2)", record: booklet.planReview },
+    { key: "healthChoice4", label: "ทางเลือกสุขภาพ (ครั้งที่ 4)", record: booklet.healthChoice.round4 },
+  ];
+  const rows = [
+    ...services.map(({ key, label }) => ({ key: String(key), label, record: program.serviceOne[key] as { state: "PRESENT"; value: { recordedAt: string } } | { state: "MISSING" } })),
+    ...bookletRecords,
+  ];
   return (
     <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
-      {services.map(({ key, label }) => {
-        const record = program.serviceOne[key];
-        return <div className="min-w-0" key={key}><dt className="text-sm text-text-muted">{label}</dt><dd className="mt-1 font-medium">{recordText(record)}</dd>{record.state === "PRESENT" ? <dd className="mt-1 text-xs text-text-muted">บันทึกเมื่อ {displayDateTime(record.value.recordedAt)}</dd> : null}</div>;
-      })}
+      {rows.map(({ key, label, record }) => (
+        <div className="min-w-0" key={key}><dt className="text-sm text-text-muted">{label}</dt><dd className="mt-1 font-medium">{recordText(record)}</dd>{record.state === "PRESENT" ? <dd className="mt-1 text-xs text-text-muted">บันทึกเมื่อ {displayDateTime(record.value.recordedAt)}</dd> : null}</div>
+      ))}
     </dl>
   );
 }

@@ -5,6 +5,9 @@ import {
   patientProgramServiceOneConfidenceRequestSchema,
   patientProgramServiceOneDreamCardRequestSchema,
   patientProgramServiceOneFloatingChartRequestSchema,
+  patientProgramServiceOneHealthChoiceRequestSchema,
+  patientProgramServiceOneMicroHabitRequestSchema,
+  patientProgramServiceOnePlanReviewRequestSchema,
   patientProgramServiceOneRoutineRequestSchema,
 } from "./patient-program-service-one-schemas";
 
@@ -161,5 +164,59 @@ describe("Patient Program Service 1 schemas", () => {
         improvementPlan: "  ",
       }),
     ).toEqual({ patientProgramId, roundNumber: 1, score: 5, improvementPlan: null });
+  });
+});
+
+describe("booklet record schemas (G-D2..G-D4)", () => {
+  const base = { patientProgramId, roundNumber: 1 };
+
+  it("ทางเลือกสุขภาพ requires only the choice, accepts UNDECIDED and orders the channels", () => {
+    expect(patientProgramServiceOneHealthChoiceRequestSchema.parse({ ...base, choice: "UNDECIDED", contactChannels: [] })).toEqual({
+      ...base, choice: "UNDECIDED", importantNow: null, concerns: null, helperName: null, nextTalkDate: null, contactChannels: [],
+    });
+    expect(patientProgramServiceOneHealthChoiceRequestSchema.parse({
+      ...base, choice: "A", importantNow: "  ครอบครัว  ", concerns: "", helperName: "ลูกสาว", nextTalkDate: "2026-12-25", contactChannels: ["OSM", "UNIT"],
+    })).toMatchObject({ importantNow: "ครอบครัว", concerns: null, nextTalkDate: "2026-12-25", contactChannels: ["UNIT", "OSM"] });
+    for (const invalid of [
+      { ...base, contactChannels: [] },
+      { ...base, choice: "D", contactChannels: [] },
+      { ...base, choice: "A", contactChannels: ["LINE", "LINE"] },
+      { ...base, choice: "A", contactChannels: ["EMAIL"] },
+      { ...base, choice: "A", contactChannels: [], importantNow: "ก".repeat(1001) },
+      { ...base, choice: "A", contactChannels: [], helperName: "ก".repeat(121) },
+      { ...base, choice: "A", contactChannels: [], nextTalkDate: "2026-02-30" },
+      { ...base, choice: "A", contactChannels: [], extra: true },
+    ]) {
+      expect(patientProgramServiceOneHealthChoiceRequestSchema.safeParse(invalid).success, JSON.stringify(invalid).slice(0, 80)).toBe(false);
+    }
+  });
+
+  it("เป้าหมายพฤติกรรมเล็กๆ requires the goal and the date; ทำสัญญาใจ defaults to not made", () => {
+    expect(patientProgramServiceOneMicroHabitRequestSchema.parse({ ...base, goal: " ดื่มกาแฟดำ ", targetDate: "2027-01-10" })).toEqual({
+      ...base, goal: "ดื่มกาแฟดำ", targetDate: "2027-01-10", contractMade: false, companionName: null,
+    });
+    for (const invalid of [
+      { ...base, goal: " ", targetDate: "2027-01-10" },
+      { ...base, goal: "ก".repeat(501), targetDate: "2027-01-10" },
+      { ...base, goal: "เดิน" },
+      { ...base, goal: "เดิน", targetDate: "2027-01-10", contractMade: "true" },
+      { ...base, goal: "เดิน", targetDate: "2027-01-10", companionName: "ก".repeat(121) },
+    ]) {
+      expect(patientProgramServiceOneMicroHabitRequestSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
+  it("round-2 ทบทวนแผนสุขภาพ requires both answers and เกิดอะไรขึ้นบ้าง?", () => {
+    const review = { ...base, roundNumber: 2, followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: false };
+    expect(patientProgramServiceOnePlanReviewRequestSchema.parse(review)).toEqual({ ...review, adjustmentNote: null });
+    for (const invalid of [
+      { ...review, followedPlan: undefined },
+      { ...review, planAdjusted: "false" },
+      { ...review, whatHappened: "  " },
+      { ...review, whatHappened: "ก".repeat(1001) },
+      { ...review, adjustmentNote: "ก".repeat(1001) },
+    ]) {
+      expect(patientProgramServiceOnePlanReviewRequestSchema.safeParse(invalid).success).toBe(false);
+    }
   });
 });

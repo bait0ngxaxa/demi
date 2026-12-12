@@ -221,8 +221,8 @@ function baselineFactCell(
   return program.baseline.state === "MISSING" ? NO_VALUE : factCell(program.baseline.value[key]);
 }
 
-// D8 + R1-E: the Before ruler is the round-1 ไม้บรรทัดวัดใจ (0-10); skipped or missing = not recorded.
-function roundOneConfidenceCell(program: HospitalReportProgramRow): WorkbookCellValue {
+// D8 + G-D7: the Before ruler is the Program's earliest-round ไม้บรรทัดวัดใจ (0-10); none = not recorded.
+function earliestConfidenceCell(program: HospitalReportProgramRow): WorkbookCellValue {
   const confidence = program.serviceOne.confidence;
   return confidence.state === "PRESENT" ? confidence.value.score : NO_VALUE;
 }
@@ -526,12 +526,12 @@ function maxTargetDays(items: HospitalReportGoalPlan["items"]): WorkbookCellValu
 const SERVICE_ROUND_ONE_COLUMNS = {
   floatingChart: 19, // S–T
   routine: 21, // U–V
-  healthChoice: [23, 24, 25], // W–Y, no source yet (PR2)
-  smallHealthGoal: 26, // Z–AA, no source yet (PR2)
+  healthChoice: [23, 24, 25], // W–Y ทาง A / B / C (G-D8)
+  smallHealthGoal: 26, // Z–AA เป้าหมายพฤติกรรมเล็กๆ ทำ/ไม่ทำ (G-D8)
 } as const;
 
 const SERVICE_ROUND_TWO_COLUMNS = {
-  planAdjustment: 28, // AB–AC, no source yet (PR2)
+  planAdjustment: 28, // AB–AC round-2 ทบทวนแผนสุขภาพ ปรับ/ไม่ปรับ (G-D8)
   foodGoal: 30, // AD–AE
   foodTargetDays: 32, // AF
   exerciseGoal: 33, // AG–AH
@@ -540,7 +540,7 @@ const SERVICE_ROUND_TWO_COLUMNS = {
 
 /** ความฝันของฉัน in the round-3 block (V2-D5); a Program-level presence, not Follow-up-derived (V2-D9). */
 const SERVICE_DREAM_CARD_COLUMN = 41; // AO–AP
-/** ทางเลือกสุขภาพ A / B / C in the round-4 block, no source yet (PR2). */
+/** ทางเลือกสุขภาพ A / B / C in the round-4 block (G-D8); not Follow-up-derived, so AS-D3 never blanks it (V2-D9). */
 const SERVICE_ROUND_FOUR_HEALTH_CHOICE_COLUMNS = [58, 59, 60] as const; // BF–BH
 
 type ServiceFollowupColumns = {
@@ -568,15 +568,36 @@ const SERVICE_FOLLOWUP_COLUMNS: Readonly<Record<number, ServiceFollowupColumns>>
   4: { date: 70, planReview: null, achievedDaysFood: 71, achievedDaysExercise: 72, rate: 73, outcome: 74, planAdjusted: 75, obstacle: 77 },
 };
 
-/** Template cells with no DEMI source yet (V2-D7): always empty and listed on คำอธิบาย. */
-const SERVICE_NO_SOURCE_COLUMNS: readonly number[] = [
-  ...SERVICE_ROUND_ONE_COLUMNS.healthChoice,
-  SERVICE_ROUND_ONE_COLUMNS.smallHealthGoal,
-  SERVICE_ROUND_ONE_COLUMNS.smallHealthGoal + 1,
-  SERVICE_ROUND_TWO_COLUMNS.planAdjustment,
-  SERVICE_ROUND_TWO_COLUMNS.planAdjustment + 1,
-  ...SERVICE_ROUND_FOUR_HEALTH_CHOICE_COLUMNS,
-];
+const HEALTH_CHOICE_COLUMN_OPTIONS = ["A", "B", "C"] as const;
+
+/**
+ * G-D8: ✓ in the column of the chosen path (A / B / C), centered like the pair columns; ขอไปคิด/ปรึกษาครอบครัวก่อน
+ * (UNDECIDED) or no record leaves all three empty.
+ */
+function setHealthChoiceCells(
+  row: ExcelJS.Row,
+  columns: readonly number[],
+  record: HospitalReportProgramRow["booklet"]["healthChoice"]["round1"],
+): void {
+  const choice = record.state === "PRESENT" ? record.value.choice : null;
+  HEALTH_CHOICE_COLUMN_OPTIONS.forEach((option, index) => {
+    const column = columns[index];
+    if (column === undefined) return;
+    const cell = row.getCell(column);
+    cell.value = choice === option ? CHECK_MARK : NO_VALUE;
+    cell.style = { ...cell.style, alignment: { ...cell.style.alignment, horizontal: "center", vertical: "middle" } };
+  });
+}
+
+// G-D8: the booklet records, written on the Program's first row only (none is Follow-up-derived, V2-D9).
+function writeBookletCells(row: ExcelJS.Row, program: HospitalReportProgramRow): void {
+  const { booklet } = program;
+  setHealthChoiceCells(row, SERVICE_ROUND_ONE_COLUMNS.healthChoice, booklet.healthChoice.round1);
+  // BR-02: a round-1 record is ทำ, none is ไม่ทำ.
+  setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.smallHealthGoal, booklet.microHabit.state === "PRESENT");
+  setAnswerCells(row, SERVICE_ROUND_TWO_COLUMNS.planAdjustment, booklet.planReview.state === "PRESENT" ? booklet.planReview.value.planAdjusted : null);
+  setHealthChoiceCells(row, SERVICE_ROUND_FOUR_HEALTH_CHOICE_COLUMNS, booklet.healthChoice.round4);
+}
 
 function pairColumns(column: number | null): number[] {
   return column === null ? [] : [column, column + 1];
@@ -633,10 +654,6 @@ function writeServiceFollowupCells(row: ExcelJS.Row, followups: readonly Hospita
   });
 }
 
-function writeServiceNoSourceCells(row: ExcelJS.Row): void {
-  for (const column of SERVICE_NO_SOURCE_COLUMNS) row.getCell(column).value = unavailableCell("SOURCE_MISSING");
-}
-
 function writeServiceRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalReportProgramRow[]): void {
   const groups = programContinuationGroups(programs, SERVICE_FOLLOWUPS_PER_ROW);
   let programNumber = 0;
@@ -663,18 +680,18 @@ function writeServiceRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalR
     row.getCell(10).value = baselineMeasurementCell(program, "weight");
     row.getCell(11).value = pamScoreCell(program);
     row.getCell(12).value = promsCell(program);
-    row.getCell(13).value = roundOneConfidenceCell(program);
+    row.getCell(13).value = earliestConfidenceCell(program);
     row.getCell(14).value = weeklyExerciseCell(program, "before");
     row.getCell(15).value = finalMeasurementCell(program, "bloodSugar");
     row.getCell(16).value = finalMeasurementCell(program, "weight");
     row.getCell(17).value = weeklyExerciseCell(program, "after");
     row.getCell(18).value = achievementOver70Cell(program);
-    writeServiceNoSourceCells(row);
     if (continuation === 1) {
       // Owner decision BR-02: "ทำ" means the Service 1 activity has a record in DEMI.
       setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.floatingChart, serviceOnePresence(program, "floatingChart"));
       setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.routine, serviceOnePresence(program, "routine"));
       setPresenceCells(row, SERVICE_DREAM_CARD_COLUMN, serviceOnePresence(program, "dreamCard"));
+      writeBookletCells(row, program);
       writeRoundTwoGoalCells(row, program);
     }
     writeServiceFollowupCells(row, followups);
@@ -840,29 +857,15 @@ function writeTemplateSheets(
 
 type NeverFilledCell = { sheetName: string; address: string; header: string };
 
-/** Distinct header texts of one column, top to bottom (merged header cells repeat their value). */
-function columnHeaderText(sheet: ExcelJS.Worksheet, column: number, headerRows: readonly number[]): string {
-  const texts = headerRows
-    .map((rowNumber) => sheet.getCell(rowNumber, column).text.trim())
-    .filter((text) => text.length > 0);
-  return texts.filter((text, index) => texts.indexOf(text) === index).join(" · ");
-}
-
-/** Every cell written from unavailableCell for every Program: the classification facts and the no-source columns. */
+/** Every cell written from unavailableCell for every Program: the classification facts (DM / Pre-DM, G-D8). */
 function neverFilledCells({ dashboardSheet, serviceSheet }: TemplateWorkbook): NeverFilledCell[] {
-  const classification = [dashboardSheet, serviceSheet].flatMap((sheet) =>
+  return [dashboardSheet, serviceSheet].flatMap((sheet) =>
     (CLASSIFICATION_FACT_CELLS[sheet.name] ?? []).map(({ valueAddress, label }) => ({
       sheetName: sheet.name,
       address: valueAddress,
       header: label,
     })),
   );
-  const noSource = SERVICE_NO_SOURCE_COLUMNS.map((column) => ({
-    sheetName: serviceSheet.name,
-    address: serviceSheet.getColumn(column).letter,
-    header: columnHeaderText(serviceSheet, column, [5, 6, 7, 8]),
-  }));
-  return [...classification, ...noSource];
 }
 
 /** Appended last; the template sheets keep their layout. */

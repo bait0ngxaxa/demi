@@ -24,6 +24,7 @@ vi.mock("@/components/ui/mobile-top-bar", () => ({
 
 import { resolveMobileScreenKind } from "@/components/app-shell/mobile-screen-kind";
 import { resolveUpTarget } from "@/components/app-shell/up-navigation";
+import { toFollowupRoundNumber } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { roundGuideline, roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
 import {
   buildProgramRoundDetail,
@@ -72,6 +73,9 @@ function program(completedRounds: readonly number[], overrides: Record<string, u
     serviceOneFloatingCharts: [],
     serviceOneDreamCards: [],
     serviceOneConfidences: [],
+    serviceOneHealthChoices: [],
+    serviceOneMicroHabits: [],
+    serviceOnePlanReviews: [],
     goalPlans: [{
       id: planId,
       roundNumber: 1,
@@ -225,5 +229,79 @@ describe("M5-3 round step page as a mobile flow (R2)", () => {
       expect(heading?.closest("section")?.className).toContain("sm:max-lg:p-4");
       expect(host.querySelector(".space-y-6")?.className).toContain("max-lg:pt-4");
     });
+  });
+});
+
+function renderStepCode(record: ProgramRoundRecord, roundNumber: number, code: string): HTMLElement {
+  const detail = buildProgramRoundDetail(record, roundNumber, { displayName: "สมชาย ผู้ป่วย" }, { canManage: true });
+  const index = detail.status.steps.findIndex((step) => step.code === code);
+  if (index < 0) throw new Error(`Missing ${code} step in round ${roundNumber}`);
+  return renderStep(record, roundNumber, index);
+}
+
+function linkTexts(host: HTMLElement): string[] {
+  return [...host.querySelectorAll("a")].map((link) => link.textContent ?? "");
+}
+
+describe("แผนสุขภาพดีของฉัน step by round (G-D5)", () => {
+  const programPath = `/app/patients/${relationshipId}/programs/${programId}`;
+  const roundFourFollowup = (planAdjusted: boolean) => ({ ...recordedFollowup, roundNumber: toFollowupRoundNumber(4), planAdjusted });
+
+  it("round 4 without a Follow-up offers the Follow-up entry, not the first plan", () => {
+    const host = renderStepCode(program([1, 2, 3]), 4, "HEALTHY_PLAN");
+
+    expect(host.textContent).toContain("ตอบในแบบบันทึกการติดตามผลของครั้งนี้ว่า “ปรับแผน” หรือใช้แผนเดิม");
+    expect(linkTexts(host)).not.toContain("ดูแผนสุขภาพที่บันทึก");
+    expect(linkTexts(host)).not.toContain("สร้างแผนสุขภาพ");
+  });
+
+  it("round 4 after “ปรับแผน” without an adjusted plan creates one from the Follow-up", () => {
+    const host = renderStepCode(program([1, 2, 3], { followups: [roundFourFollowup(true)] }), 4, "HEALTHY_PLAN");
+    const create = [...host.querySelectorAll("a")].find((link) => link.textContent === "สร้างแผนสุขภาพดีของฉัน");
+
+    expect(create?.getAttribute("href")).toContain(`${programPath}/goals/new?sourceFollowupId=${followupId}&`);
+    expect(linkTexts(host)).not.toContain("ดูแผนสุขภาพที่บันทึก");
+  });
+
+  it("round 4 that keeps the plan confirms ยืนยันใช้แผนเดิม", () => {
+    const host = renderStepCode(program([1, 2, 3], { followups: [roundFourFollowup(false)] }), 4, "HEALTHY_PLAN");
+
+    expect(host.textContent).toContain("ยืนยันใช้แผนเดิม");
+    expect(linkTexts(host)).toContain("ดูแผนปัจจุบัน");
+  });
+
+  it("round 2 HEALTHY_PLAN still shows or creates the first Goal Plan", () => {
+    const withPlan = renderStepCode(program([1]), 2, "HEALTHY_PLAN");
+    expect(linkTexts(withPlan)).toContain("ดูแผนสุขภาพที่บันทึก");
+
+    const withoutPlan = renderStepCode(program([1], { goalPlans: [] }), 2, "HEALTHY_PLAN");
+    expect(linkTexts(withoutPlan)).toContain("สร้างแผนสุขภาพ");
+  });
+
+  it("a legacy round-2 HEALTH_PLAN_REVIEW (GOAL_PLAN) still shows or creates the first Goal Plan", () => {
+    const legacy = (overrides: Record<string, unknown> = {}): ProgramRoundRecord => {
+      const record = program([1], overrides);
+      const legacyItems = ["VITALS", "ROUTINE", "HEALTH_PLAN_REVIEW"].map((stepCode, index) => ({
+        id: `plan-2-legacy-${stepCode}`,
+        stepCode,
+        customTitle: null,
+        origin: "GUIDELINE",
+        doneNote: null,
+        position: index + 1,
+        removedAt: null,
+        doneAt: null,
+        doneByUser: null,
+      }));
+      return {
+        ...record,
+        rounds: record.rounds.map((round) => (round.roundNumber === 2 ? { ...round, planItems: legacyItems } : round)),
+      } as unknown as ProgramRoundRecord;
+    };
+    const legacyStep = buildProgramRoundDetail(legacy(), 2, { displayName: "สมชาย ผู้ป่วย" }, { canManage: true })
+      .status.steps.find((step) => step.code === "HEALTH_PLAN_REVIEW");
+    expect(legacyStep?.kind).toBe("GOAL_PLAN");
+
+    expect(linkTexts(renderStepCode(legacy(), 2, "HEALTH_PLAN_REVIEW"))).toContain("ดูแผนสุขภาพที่บันทึก");
+    expect(linkTexts(renderStepCode(legacy({ goalPlans: [] }), 2, "HEALTH_PLAN_REVIEW"))).toContain("สร้างแผนสุขภาพ");
   });
 });

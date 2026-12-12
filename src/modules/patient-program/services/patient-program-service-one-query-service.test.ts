@@ -1,7 +1,10 @@
 import { roundGuideline } from "@/modules/patient-program-rounds/domain/round-steps";
 import { describe, expect, it } from "vitest";
 
+import { emptyBookletProjection } from "../../../../tests/support/service-one-booklet";
+
 import {
+  earliestConfidenceRound,
   toPatientProgramServiceOneProjection,
   toPatientProgramServiceOneReportProjection,
   toPatientProgramServiceOneRounds,
@@ -47,6 +50,9 @@ function record(overrides: Partial<PatientProgramServiceOneRecord> = {}): Patien
     serviceOneFloatingCharts: [],
     serviceOneDreamCards: [],
     serviceOneConfidences: [],
+    serviceOneHealthChoices: [],
+    serviceOneMicroHabits: [],
+    serviceOnePlanReviews: [],
     ...overrides,
   };
 }
@@ -83,6 +89,7 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
         evidence: null,
       },
       confidence: { recorded: false, recordedAt: null, recordedBy: null, score: null, improvementPlan: null },
+      ...emptyBookletProjection(),
     });
   });
 
@@ -125,13 +132,63 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
     const rounds = toPatientProgramServiceOneRounds(record(), Array.from({ length: 6 }, (_, index) => ({ roundNumber: index + 1, planItems: roundGuideline(index + 1).map((step) => ({ stepCode: step.code })) })));
 
     expect(rounds.map((round) => [round.roundNumber, round.listedTools])).toEqual([
-      [1, ["routine", "floatingChart", "confidence"]],
-      [2, ["routine", "confidence"]],
-      [3, ["dreamCard", "confidence"]],
-      [4, ["routine", "floatingChart", "confidence"]],
+      [1, ["routine", "floatingChart", "healthChoice", "microHabit"]],
+      [2, ["confidence", "microHabit", "planReview"]],
+      [3, ["dreamCard", "confidence", "microHabit"]],
+      [4, ["routine", "floatingChart", "healthChoice", "microHabit"]],
       [5, ["routine"]],
       [6, ["confidence"]],
     ]);
+  });
+
+  it("projects the booklet records of their round and the round-1 plan round 2 reviews (G-D2..G-D4)", () => {
+    const routine = {
+      roundNumber: 1,
+      recordedAt,
+      recordedByUser,
+      routineDate: new Date("2026-08-16T00:00:00.000Z"),
+      entries: [
+        { timeText: "06:00", activity: "ตื่นนอน", adjustment: "แกว่งแขน 15 นาที" },
+        { timeText: null, activity: "ทานข้าว", adjustment: null },
+      ],
+      serviceOneArtifactAssociation: null,
+    };
+    const microHabit = {
+      roundNumber: 1,
+      recordedAt,
+      recordedByUser,
+      goal: "ดื่มกาแฟดำ",
+      targetDate: new Date("2026-09-01T00:00:00.000Z"),
+      contractMade: true,
+      companionName: "ลูกสาว",
+      serviceOneArtifactAssociation: null,
+    };
+    const source = record({
+      serviceOneRoutines: [routine],
+      serviceOneMicroHabits: [microHabit],
+      serviceOneHealthChoices: [{
+        roundNumber: 4, recordedAt, recordedByUser, choice: "C", importantNow: null, concerns: "กลัวน้ำตาลต่ำ", helperName: null,
+        nextTalkDate: null, contactChannels: ["LINE", "OSM"], serviceOneArtifactAssociation: null,
+      }],
+    });
+
+    expect(toPatientProgramServiceOneProjection(source, 1)).toMatchObject({
+      microHabit: { recorded: true, goal: "ดื่มกาแฟดำ", contractMade: true, companionName: "ลูกสาว" },
+      healthChoice: { recorded: false },
+      planReview: { recorded: false, roundOnePlan: null },
+    });
+    expect(toPatientProgramServiceOneProjection(source, 4).healthChoice).toMatchObject({ recorded: true, choice: "C", contactChannels: ["LINE", "OSM"] });
+    expect(toPatientProgramServiceOneProjection(source, 2).planReview.roundOnePlan).toEqual({
+      microHabitGoal: "ดื่มกาแฟดำ",
+      microHabitTargetDate: new Date("2026-09-01T00:00:00.000Z"),
+      routineAdjustments: [{ timeText: "06:00", activity: "ตื่นนอน", adjustment: "แกว่งแขน 15 นาที" }],
+    });
+  });
+
+  it("finds the earliest ruler round, the one the report's Before uses (G-D7)", () => {
+    expect(earliestConfidenceRound(record())).toBeNull();
+    expect(earliestConfidenceRound(record({ serviceOneConfidences: [confidence(3, 4), confidence(2, 7)] }))).toBe(2);
+    expect(earliestConfidenceRound(record({ serviceOneConfidences: [confidence(1, 5), confidence(2, 7)] }))).toBe(1);
   });
 
   it("projects a round 4 chart beside round 1 scores without merging the wellbeing ruler", () => {
@@ -210,7 +267,7 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
     });
   });
 
-  it("reports round 1 for the Before columns and round 3 for the dream card (R1-E)", () => {
+  it("reports round 1 for the Before columns, the earliest ruler (G-D7) and round 3 for the dream card (R1-E)", () => {
     const projection = toPatientProgramServiceOneReportProjection(
       record({
         serviceOneConfidences: [confidence(1, 0), confidence(3, 9)],
@@ -270,5 +327,13 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
       associatedAt: evidenceAssociatedAt,
     });
     expect(JSON.stringify(projection)).not.toContain("storageObjectKey");
+  });
+});
+
+describe("report Before ruler (G-D7)", () => {
+  it("reads the round-2 ruler for a booklet-guideline Program and the round-1 ruler for an older one", () => {
+    expect(toPatientProgramServiceOneReportProjection(record({ serviceOneConfidences: [confidence(2, 7), confidence(3, 9)] })).confidence).toMatchObject({ recorded: true, score: 7 });
+    expect(toPatientProgramServiceOneReportProjection(record({ serviceOneConfidences: [confidence(1, 2), confidence(2, 7)] })).confidence).toMatchObject({ recorded: true, score: 2 });
+    expect(toPatientProgramServiceOneReportProjection(record()).confidence.recorded).toBe(false);
   });
 });

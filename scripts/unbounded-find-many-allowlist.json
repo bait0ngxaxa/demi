@@ -1766,13 +1766,6 @@
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
     "function": "loadHospitalReportingPage",
-    "target": "patientProgram.serviceOneConfidences",
-    "occurrence": 1,
-    "reason": "One Patient program's own Service One confidence records."
-  },
-  {
-    "file": "src/modules/reporting/services/hospital-report-query-service.ts",
-    "function": "loadHospitalReportingPage",
     "target": "patientProgram.roundVitals",
     "occurrence": 1,
     "reason": "One Patient program's own round vitals."
@@ -1825,13 +1818,6 @@
     "target": "patientProgram.serviceOneDreamCards",
     "occurrence": 1,
     "reason": "One Patient program's own Service One dream cards."
-  },
-  {
-    "file": "src/modules/reporting/services/hospital-report-query-service.ts",
-    "function": "loadExportProgramRecords",
-    "target": "patientProgram.serviceOneConfidences",
-    "occurrence": 1,
-    "reason": "One Patient program's own Service One confidence records."
   },
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",

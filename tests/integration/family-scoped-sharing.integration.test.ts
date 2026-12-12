@@ -93,6 +93,9 @@ async function clear(): Promise<void> {
   await clearProgramRoundCompletions();
   await db.patientProgramRoundVitals.deleteMany();
   await db.patientProgramServiceOneConfidence.deleteMany();
+  await db.patientProgramServiceOneHealthChoice.deleteMany();
+  await db.patientProgramServiceOneMicroHabit.deleteMany();
+  await db.patientProgramServiceOnePlanReview.deleteMany();
   await clearLegalRecords(db);
   await db.auditEvent.deleteMany();
   await db.appointmentLineNotification.deleteMany();
@@ -131,7 +134,8 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
     const { doctor } = await addCareData(f);
     const program = await db.patientProgram.create({ data: { patientHospitalRelationshipId: f.relationshipA, createdByUserId: doctor.userId } });
     await openProgramRound(program.id, 1);
-    await db.patientProgramServiceOneConfidence.create({ data: { patientProgramId: program.id, roundNumber: 1, recordedByUserId: f.patient.userId, score: 8, improvementPlan: "ข้อความส่วนตัว" } });
+    // G-D6: round 1 lists เป้าหมายพฤติกรรมเล็กๆ (patient-recordable) by the booklet guideline.
+    await db.patientProgramServiceOneMicroHabit.create({ data: { patientProgramId: program.id, roundNumber: 1, recordedByUserId: f.patient.userId, goal: "ข้อความส่วนตัว", targetDate: now } });
     await db.patientProgramRoundVitals.create({ data: { patientProgramId: program.id, patientHospitalRelationshipId: f.relationshipA, roundNumber: 1, recordedByUserId: doctor.userId, submissionNonce: randomUUID(), serviceDate: now, weight: 70 } });
     const { caregiver, invitation } = await oneStepAdd(f, { relationshipLabel: "CHILD" });
     const { relationshipId } = await acceptCaregiverInvitation(caregiver, invitation.plaintextToken, deps);
@@ -145,8 +149,8 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
     const services = summary.healthPlan?.serviceProgress;
     expect(services).toHaveLength(2);
     const service = services?.find(({ relationshipId: id }) => id === f.relationshipA);
-    // Existing round facts derive HEALTH_PATH from the vitals row, even while VITALS remains partial.
-    expect(service?.currentRound).toMatchObject({ number: 1, doneItems: 2 });
+    // The patient's micro-habit is done while VITALS remains partial (G-D6: round 1 no longer derives HEALTH_PATH).
+    expect(service?.currentRound).toMatchObject({ number: 1, doneItems: 1 });
     expect(service?.currentRound?.steps.some(({ status, evidence }) => status === "DONE" && evidence?.byPatient === true)).toBe(true);
     // FR-7: the partial staff vitals record keeps VITALS with staff/อสม.
     expect(service?.currentRound?.steps.find(({ code }) => code === "VITALS")?.status).toBe("TODO");

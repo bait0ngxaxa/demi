@@ -193,7 +193,7 @@ describe("Patient Program service", () => {
         openedAt: startedAt,
         openedByUserId: actorUserId,
         planItems: {
-          create: ["VITALS", "KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART", "CONFIDENCE_RULER", "ROUTINE", "HEALTH_PATH"].map(
+          create: ["VITALS", "KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART", "ROUTINE", "HEALTH_CHOICE", "MICRO_HABIT"].map(
             (stepCode, index) => ({ stepCode, position: index + 1, origin: "GUIDELINE", createdAt: startedAt }),
           ),
         },

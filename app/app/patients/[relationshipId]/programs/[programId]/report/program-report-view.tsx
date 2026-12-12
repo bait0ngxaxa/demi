@@ -497,6 +497,9 @@ function ServiceOneSection({
         />
         <ServiceOneActivityCard activity={report.serviceOne.dreamCard} title="การ์ดความฝัน (Dream Card)" />
         <ServiceOneActivityCard activity={report.serviceOne.confidence} title="ไม้บรรทัดวัดใจ (Confidence)" />
+        <ServiceOneActivityCard activity={report.serviceOne.healthChoice} title="ทางเลือกสุขภาพ (ครั้งที่ 1)" />
+        <ServiceOneActivityCard activity={report.serviceOne.microHabit} title="เป้าหมายพฤติกรรมเล็กๆ (ครั้งที่ 1)" />
+        <ServiceOneActivityCard activity={report.serviceOne.planReview} title="ทบทวนแผนสุขภาพ (ครั้งที่ 2)" />
       </ul>
     </ReportSection>
   );

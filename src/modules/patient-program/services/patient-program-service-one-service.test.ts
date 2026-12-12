@@ -27,6 +27,9 @@ vi.mock("./patient-program-access-service", () => ({
 import {
   recordPatientProgramServiceOneConfidence,
   recordPatientProgramServiceOneFloatingChart,
+  recordPatientProgramServiceOneHealthChoice,
+  recordPatientProgramServiceOneMicroHabit,
+  recordPatientProgramServiceOnePlanReview,
   recordPatientProgramServiceOneRoutine,
   type PatientProgramServiceOneDatabase,
 } from "./patient-program-service-one-service";
@@ -91,6 +94,17 @@ function activeProgram(overrides: Record<string, unknown> = {}): Record<string, 
   };
 }
 
+type BookletDelegate = { findUnique: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+
+/** A booklet record table (G-D2..G-D4): nothing recorded yet; create echoes the data with server fields. */
+function bookletDelegate(): BookletDelegate {
+  return {
+    findUnique: vi.fn().mockResolvedValue(null),
+    create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: recordId, ...data })),
+    update: vi.fn(),
+  };
+}
+
 function createDatabase(input: {
   program?: Record<string, unknown>;
   routine?: Record<string, unknown> | null;
@@ -120,6 +134,9 @@ function createDatabase(input: {
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
     };
+    patientProgramServiceOneHealthChoice: BookletDelegate;
+    patientProgramServiceOneMicroHabit: BookletDelegate;
+    patientProgramServiceOnePlanReview: BookletDelegate;
     patientProgramRoundActivity: {
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
@@ -163,6 +180,9 @@ function createDatabase(input: {
       findUnique: vi.fn().mockResolvedValue(null),
       create: vi.fn(),
     },
+    patientProgramServiceOneHealthChoice: bookletDelegate(),
+    patientProgramServiceOneMicroHabit: bookletDelegate(),
+    patientProgramServiceOnePlanReview: bookletDelegate(),
     patientProgramRoundActivity: {
       findUnique: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: "77777777-7777-4777-8777-777777777777" }),
@@ -488,5 +508,92 @@ describe("Patient Program Service 1 service", () => {
       ),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(transaction.patientProgram.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("booklet records (G-D2..G-D4)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockedAudit.mockResolvedValue(undefined);
+    mockedProgramAccess.mockResolvedValue(access);
+  });
+
+  it("records ทางเลือกสุขภาพ in round 1 with its ledger link and audit", async () => {
+    const { database, transaction } = createDatabase();
+
+    await expect(recordPatientProgramServiceOneHealthChoice(actor, {
+      patientProgramId: programId, roundNumber: 1, choice: "B", importantNow: "อยากเล่นกับหลาน", nextTalkDate: "2026-12-25", contactChannels: ["LINE"],
+    }, { database })).resolves.toMatchObject({ activity: "HEALTH_CHOICE", operation: "RECORDED", roundNumber: 1, recordedByUserId: actorUserId });
+    expect(transaction.patientProgramServiceOneHealthChoice.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        patientProgramId: programId, roundNumber: 1, choice: "B", nextTalkDate: new Date("2026-12-25T00:00:00.000Z"), contactChannels: ["LINE"], recordedByUserId: actorUserId,
+      }),
+    }));
+    expect(transaction.patientProgramRoundActivity.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ toolCode: "HEALTH_CHOICE", source: "PLANNED", linkedRecordType: "SERVICE_ONE_HEALTH_CHOICE", linkedRecordId: recordId }),
+    }));
+    expect(mockedAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "patient_program.service_one.health_choice_recorded" }), expect.anything());
+  });
+
+  it("refuses ทางเลือกสุขภาพ in a round whose plan does not list it", async () => {
+    const { database, transaction } = createDatabase({ completedRounds: [1] });
+
+    await expect(recordPatientProgramServiceOneHealthChoice(actor, { patientProgramId: programId, roundNumber: 2, choice: "A", contactChannels: [] }, { database }))
+      .rejects.toThrow(new RoundConflictError("รายการนี้ไม่อยู่ในแผนของครั้งที่ 2"));
+    expect(transaction.patientProgramServiceOneHealthChoice.create).not.toHaveBeenCalled();
+  });
+
+  it("records เป้าหมายพฤติกรรมเล็กๆ in rounds 1-4 and refuses a different answer without a new request", async () => {
+    const { database, transaction } = createDatabase({ completedRounds: [1, 2] });
+
+    await expect(recordPatientProgramServiceOneMicroHabit(actor, {
+      patientProgramId: programId, roundNumber: 3, goal: "ดื่มกาแฟดำ", targetDate: "2026-09-01", contractMade: true,
+    }, { database })).resolves.toMatchObject({ activity: "MICRO_HABIT", operation: "RECORDED", roundNumber: 3 });
+    expect(transaction.patientProgramServiceOneMicroHabit.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ goal: "ดื่มกาแฟดำ", targetDate: new Date("2026-09-01T00:00:00.000Z"), contractMade: true, companionName: null }),
+    }));
+
+    const recorded = createDatabase();
+    recorded.transaction.patientProgramServiceOneMicroHabit.findUnique.mockResolvedValue({
+      id: recordId, patientProgramId: programId, roundNumber: 1, recordedByUserId: actorUserId, recordedAt,
+      goal: "ดื่มกาแฟดำ", targetDate: new Date("2026-09-01T00:00:00.000Z"), contractMade: false, companionName: null,
+    });
+    await expect(recordPatientProgramServiceOneMicroHabit(actor, { patientProgramId: programId, roundNumber: 1, goal: "ดื่มกาแฟดำ", targetDate: "2026-09-01" }, { database: recorded.database }))
+      .resolves.toMatchObject({ operation: "ALREADY_RECORDED" });
+    await expect(recordPatientProgramServiceOneMicroHabit(actor, { patientProgramId: programId, roundNumber: 1, goal: "เดิน", targetDate: "2026-09-01" }, { database: recorded.database }))
+      .rejects.toBeInstanceOf(ConflictError);
+    expect(recorded.transaction.patientProgramServiceOneMicroHabit.create).not.toHaveBeenCalled();
+  });
+
+  it("records the round-2 plan review and links it as round 2's ทบทวนแผนสุขภาพ", async () => {
+    const { database, transaction } = createDatabase({ completedRounds: [1] });
+
+    await expect(recordPatientProgramServiceOnePlanReview(actor, {
+      patientProgramId: programId, roundNumber: 2, followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: true, adjustmentNote: "ลดหวาน",
+    }, { database })).resolves.toMatchObject({ activity: "PLAN_REVIEW", operation: "RECORDED", roundNumber: 2 });
+    expect(transaction.patientProgramRoundActivity.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ toolCode: "HEALTH_PLAN_REVIEW", source: "PLANNED", linkedRecordType: "SERVICE_ONE_PLAN_REVIEW" }),
+    }));
+  });
+
+  it("refuses the plan review outside round 2", async () => {
+    const { database, transaction } = createDatabase({ completedRounds: [1, 2] });
+
+    await expect(recordPatientProgramServiceOnePlanReview(actor, {
+      patientProgramId: programId, roundNumber: 3, followedPlan: false, whatHappened: "ไม่ได้ทำ", planAdjusted: false,
+    }, { database })).rejects.toBeInstanceOf(ValidationError);
+    expect(transaction.patientProgramServiceOnePlanReview.create).not.toHaveBeenCalled();
+  });
+
+  it("never falls back to Patient self-recording for the plan review (staff and assigned อสม. only)", async () => {
+    mockedProgramAccess.mockRejectedValue(new ForbiddenError());
+    const patient: ActorContext = { ...actor, roles: [Role.PATIENT], hospitalMemberships: [], osmHospitalRelationships: [] };
+    const { database, transaction } = createDatabase({ completedRounds: [1] });
+
+    await expect(recordPatientProgramServiceOnePlanReview(patient, {
+      patientProgramId: programId, roundNumber: 2, followedPlan: true, whatHappened: "ทำได้", planAdjusted: false,
+    }, { database })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(transaction.patientProgram.findFirst).not.toHaveBeenCalled();
+    expect(transaction.patientProgramServiceOnePlanReview.create).not.toHaveBeenCalled();
   });
 });

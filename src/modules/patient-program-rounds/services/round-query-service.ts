@@ -466,6 +466,8 @@ const PER_ROUND_TOOL_RECORDS = {
   ROUTINE: "serviceOneRoutines",
   FLOATING_CHART: "serviceOneFloatingCharts",
   DREAM_CARD: "serviceOneDreamCards",
+  HEALTH_CHOICE: "serviceOneHealthChoices",
+  MICRO_HABIT: "serviceOneMicroHabits",
 } as const satisfies Record<PerRoundToolCode, keyof ProgramRoundRecord>;
 
 /** Which vitals measurements of a record hold a value. */
@@ -531,6 +533,7 @@ export function buildProgramRoundFacts(
   }
 
   const firstGoalPlan = program.goalPlans[0] ?? null;
+  const roundTwoPlanReview = program.serviceOnePlanReviews[0] ?? null;
   const pathReview = program.roundActivities.find(
     (entry) => entry.roundNumber >= MIN_HEALTH_PATH_REVIEW_ROUND && entry.toolCode === "HEALTH_PATH",
   );
@@ -560,6 +563,7 @@ export function buildProgramRoundFacts(
     followups,
     tools,
     firstGoalPlan: firstGoalPlan ? evidence(firstGoalPlan.createdAt, firstGoalPlan.createdByUser) : null,
+    roundTwoPlanReview: roundTwoPlanReview ? evidence(roundTwoPlanReview.recordedAt, roundTwoPlanReview.recordedByUser) : null,
     healthPathReviewed: pathReview ? evidence(pathReview.performedAt, pathReview.recordedByUser) : null,
     completions: Object.fromEntries(
       program.roundCompletions.map((completion) => [
@@ -915,7 +919,7 @@ export function buildProgramRoundDetail(
       dateOfBirth: patient.dateOfBirth ?? null,
     },
     status,
-    planChoices: Object.values(ROUND_ITEM_CATALOG).map((item) => ({ code: item.code, label: item.code === "CUSTOM" ? "อื่น ๆ (กำหนดเอง)" : item.label, unavailableReason: roundPlanItemUnavailableReason(facts, roundNumber, item.code), recommended: roundGuideline(roundNumber).some((step) => step.code === item.code) && !status.steps.some((step) => step.code === item.code) })),
+    planChoices: Object.values(ROUND_ITEM_CATALOG).filter((item) => !item.retired).map((item) => ({ code: item.code, label: item.code === "CUSTOM" ? "อื่น ๆ (กำหนดเอง)" : item.label, unavailableReason: roundPlanItemUnavailableReason(facts, roundNumber, item.code), recommended: roundGuideline(roundNumber).some((step) => step.code === item.code) && !status.steps.some((step) => step.code === item.code) })),
     vitals: buildRoundVitalsView(program, roundNumber, options),
     staffRecordedSteps: staffRecordedRoundSteps(program, roundNumber),
     vitalsForm: {

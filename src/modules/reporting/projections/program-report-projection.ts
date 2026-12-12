@@ -97,6 +97,10 @@ export type ProgramReportServiceOneProjection = {
   floatingChart: ProgramReportServiceOneActivity;
   dreamCard: ProgramReportServiceOneActivity;
   confidence: ProgramReportServiceOneActivity;
+  /** G-D2/G-D3: round 1; G-D4: the round-2 plan review. */
+  healthChoice: ProgramReportServiceOneActivity;
+  microHabit: ProgramReportServiceOneActivity;
+  planReview: ProgramReportServiceOneActivity;
 };
 
 export type ProgramReportGoalPlanItem = {
@@ -461,6 +465,9 @@ function toServiceOneProjection(
     routine: toServiceOneActivity(source.routine),
     floatingChart: toServiceOneActivity(source.floatingChart),
     dreamCard: toServiceOneActivity(source.dreamCard),
+    healthChoice: toServiceOneActivity(source.healthChoice),
+    microHabit: toServiceOneActivity(source.microHabit),
+    planReview: toServiceOneActivity(source.planReview),
     confidence: toServiceOneActivity({
       recorded: source.confidence.recorded,
       recordedAt: source.confidence.recordedAt,

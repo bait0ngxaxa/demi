@@ -31,6 +31,9 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
   associatePatientProgramServiceOneArtifactAction: vi.fn(),
   recordPatientProgramServiceOneConfidenceAction: vi.fn(),
   recordPatientProgramServiceOneDreamCardAction: vi.fn(),
+  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
+  recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
+  recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
   recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
   recordPatientProgramServiceOneRoutineAction: vi.fn(),
 }));
@@ -89,6 +92,9 @@ function record(overrides: Record<string, unknown> = {}): ProgramRoundRecord {
     serviceOneFloatingCharts: [],
     serviceOneDreamCards: [],
     serviceOneConfidences: [],
+    serviceOneHealthChoices: [],
+    serviceOneMicroHabits: [],
+    serviceOnePlanReviews: [],
     goalPlans: [],
     followups: [],
     finalAssessment: null,
@@ -112,9 +118,9 @@ function renderDetail(
 }
 
 it("labels patient-recorded evidence in the staff round timeline", () => {
-  const markup = renderDetail(1, "CONFIDENCE_RULER", {
+  const markup = renderDetail(1, "HEALTH_CHOICE", {
     patientHospitalRelationship: { patientProfile: { person: { user: { id: "patient-user" } } } },
-    serviceOneConfidences: [{ roundNumber: 1, score: 8, improvementPlan: null, recordedAt: at, recordedByUser: { id: "patient-user", person: { givenName: "ผู้ป่วย", familyName: null } } }],
+    serviceOneHealthChoices: [{ roundNumber: 1, choice: "B", importantNow: null, concerns: null, helperName: null, nextTalkDate: null, contactChannels: [], recordedAt: at, recordedByUser: { id: "patient-user", person: { givenName: "ผู้ป่วย", familyName: null } }, serviceOneArtifactAssociation: null }],
   });
   expect(markup).toContain("ผู้ป่วยบันทึกเอง");
   expect(markup).not.toContain("คุณบันทึกแล้ว");
@@ -227,13 +233,40 @@ describe("round stepper (SR-D7)", () => {
   });
 
   it("links Goal Plan and Follow-up steps with a returnTo the target page accepts", () => {
-    const goal = renderDetail(2, "HEALTH_PLAN_REVIEW", { roundCompletions: [completion(1)] });
-    const returnTo = encodeURIComponent(`${roundPath(2)}?after=HEALTH_PLAN_REVIEW`);
+    // G-D5: round 2's "แผนดูแลตนเองใน 1 เดือน" item creates the first Goal Plan.
+    const goal = renderDetail(2, "HEALTHY_PLAN", { roundCompletions: [completion(1)] });
+    const returnTo = encodeURIComponent(`${roundPath(2)}?after=HEALTHY_PLAN`);
+    expect(goal).toContain("แผนดูแลตนเองใน 1 เดือน");
     expect(goal).toContain(`/programs/${programId}/goals/new?returnTo=${returnTo}`);
-    expect(parseRoundReturnPath(`${roundPath(2)}?after=HEALTH_PLAN_REVIEW`)).toBe(`${roundPath(2)}?after=HEALTH_PLAN_REVIEW`);
+    expect(parseRoundReturnPath(`${roundPath(2)}?after=HEALTHY_PLAN`)).toBe(`${roundPath(2)}?after=HEALTHY_PLAN`);
 
     const followup = renderDetail(3, "VITALS", { roundCompletions: [completion(1), completion(2)] });
     expect(followup).toContain(`/programs/${programId}/followups/new?returnTo=`);
+  });
+
+  it("records round 2 ทบทวนแผนสุขภาพ in its own staff form beside the round-1 plan (G-D4)", () => {
+    const markup = renderDetail(2, "HEALTH_PLAN_REVIEW", {
+      roundCompletions: [completion(1)],
+      serviceOneMicroHabits: [{ roundNumber: 1, goal: "ดื่มกาแฟดำ", targetDate: at, contractMade: true, companionName: null, recordedAt: at, recordedByUser: recorder, serviceOneArtifactAssociation: null }],
+    });
+
+    expect(markup).toContain("แผนจากครั้งที่ 1");
+    expect(markup).toContain("ดื่มกาแฟดำ");
+    expect(markup).toContain("เกิดอะไรขึ้นบ้าง?");
+    expect(markup).toContain('name="followedPlan"');
+    expect(markup).toContain('name="planAdjusted"');
+    expect(markup).toContain("ทำได้บ้างบางวัน");
+    expect(markup).not.toContain("/followups/new");
+  });
+
+  it("points the round-2 completion blocker at its Goal Plan item (owner rule 2026-11-14, G-D5)", () => {
+    const markup = renderDetail(2, "SUMMARY", {
+      roundCompletions: [completion(1)],
+      serviceOneConfidences: [{ roundNumber: 2, score: 6, improvementPlan: null, recordedAt: at, recordedByUser: recorder }],
+    });
+
+    expect(markup).toContain("ต้องสร้างแผนสุขภาพก่อนจบบริการครั้งที่ 2");
+    expect(markup).toContain(`${roundPath(2)}?step=HEALTHY_PLAN`);
   });
 
   it("shows a skipped step with its reason and an unskip control", () => {
@@ -247,8 +280,9 @@ describe("round stepper (SR-D7)", () => {
     expect(markup).toContain("ยกเลิกการข้าม");
   });
 
-  it("derives เส้นทางสุขภาพ from round 1 vitals without a form (SR-D9)", () => {
+  it("keeps เส้นทางสุขภาพ derived from round 1 vitals in a plan that still holds it (SR-D9, G-D6)", () => {
     const markup = renderDetail(1, "HEALTH_PATH", {
+      rounds: [{ roundNumber: 1, planItems: [{ id: "plan-1-HEALTH_PATH", stepCode: "HEALTH_PATH", customTitle: null, position: 1, removedAt: null, doneAt: null, doneByUser: null }] }],
       roundVitals: [{
         id: "v1", roundNumber: 1, serviceDate: at, recordedAt: at, weight: 70, heightCm: 160, waistCircumference: 90,
         systolicBloodPressure: 130, diastolicBloodPressure: 85, bloodSugar: 110, recordedByUser: recorder,

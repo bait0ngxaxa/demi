@@ -149,7 +149,17 @@ function goldenProgram(): HospitalReportProgramRow {
       routine: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z" } },
       floatingChart: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z" } },
       dreamCard: { state: "MISSING" },
-      confidence: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z", score: 6 } },
+      // G-D7: the earliest-round ruler (round 2 by the booklet guideline).
+      confidence: { state: "PRESENT", value: { recordedAt: "2026-07-09T03:00:00.000Z", score: 6, roundNumber: 2 } },
+    },
+    // G-D8: ทาง B in round 1, a round-1 micro-habit, round 2 adjusted the plan, ทาง C in round 4.
+    booklet: {
+      healthChoice: {
+        round1: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z", choice: "B" } },
+        round4: { state: "PRESENT", value: { recordedAt: "2026-07-30T03:00:00.000Z", choice: "C" } },
+      },
+      microHabit: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z" } },
+      planReview: { state: "PRESENT", value: { recordedAt: "2026-07-09T03:00:00.000Z", planAdjusted: true } },
     },
     goalPlans: {
       totalCount: 1,
@@ -338,8 +348,19 @@ function followupServiceColumns(row: 9 | 10): ColumnContract[] {
   });
 }
 
-// V2-D7: no DEMI source yet (PR2); always empty.
-const SERVICE_NO_SOURCE_COLUMNS = ["W", "X", "Y", "Z", "AA", "AB", "AC", "BF", "BG", "BH"] as const;
+// G-D8: the booklet columns (report template v2 PR2), written on the Program's first row only.
+const SERVICE_BOOKLET_COLUMNS: readonly ColumnContract[] = [
+  ["W", null, "SOURCE_READY"],
+  ["X", CHECK, "SOURCE_READY"],
+  ["Y", null, "SOURCE_READY"],
+  ["Z", CHECK, "SOURCE_READY"],
+  ["AA", null, "SOURCE_READY"],
+  ["AB", CHECK, "SOURCE_READY"],
+  ["AC", null, "SOURCE_READY"],
+  ["BF", null, "SOURCE_READY"],
+  ["BG", null, "SOURCE_READY"],
+  ["BH", CHECK, "SOURCE_READY"],
+];
 
 const SERVICE_ROW_9: readonly ColumnContract[] = [
   ["A", 1, "SOURCE_READY"],
@@ -354,7 +375,7 @@ const SERVICE_ROW_9: readonly ColumnContract[] = [
   ["J", 74.5, "SOURCE_READY"],
   ["K", 15, "SOURCE_READY"],
   ["L", 18, "SOURCE_READY"],
-  // D8: confidence ruler 0-10 from the round-1 ruler (R1-E); D9: self-reported exercise minutes per week.
+  // D8 + G-D7: confidence ruler 0-10 from the earliest-round ruler; D9: self-reported exercise minutes per week.
   ["M", 6, "SOURCE_READY"],
   ["N", 37.5, "SOURCE_READY"],
   ["O", 108, "SOURCE_READY"],
@@ -367,7 +388,7 @@ const SERVICE_ROW_9: readonly ColumnContract[] = [
   ["T", null, "SOURCE_READY"],
   ["U", CHECK, "SOURCE_READY"],
   ["V", null, "SOURCE_READY"],
-  ...SERVICE_NO_SOURCE_COLUMNS.map((column): ColumnContract => [column, null, "SOURCE_MISSING"]),
+  ...SERVICE_BOOKLET_COLUMNS,
   // Round 2: food goal (มี, max 4 days), exercise goal (มี, max 3 days).
   ["AD", CHECK, "SOURCE_READY"],
   ["AE", null, "SOURCE_READY"],
@@ -461,7 +482,9 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
     }
     expect(normalizedCell(service, "A10")).toBeNull();
     // Program-level presence cells are written on the Program's first row only.
-    for (const column of ["S", "U", "AD", "AG", "AO", "AP"]) expect(normalizedCell(service, `${column}10`), column).toBeNull();
+    for (const column of ["S", "U", "AD", "AG", "AO", "AP", ...SERVICE_BOOKLET_COLUMNS.map(([letter]) => letter)]) {
+      expect(normalizedCell(service, `${column}10`), column).toBeNull();
+    }
     expect(normalizedCell(service, "B10")).toBe("สมหญิง");
     expect(normalizedCell(service, "D10")).toBe("HN-0001");
   });
@@ -534,7 +557,7 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
       SOURCE_READY: count("SOURCE_READY"),
       DECISION_OPEN: count("DECISION_OPEN"),
       SOURCE_MISSING: count("SOURCE_MISSING"),
-    }).toEqual({ SOURCE_READY: 111, DECISION_OPEN: 0, SOURCE_MISSING: 10 });
+    }).toEqual({ SOURCE_READY: 121, DECISION_OPEN: 0, SOURCE_MISSING: 0 });
   });
 
   it("never overwrites template columns A–BZ outside the header facts and the data rows", () => {
@@ -564,13 +587,13 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
     expect([normalizedCell(service, "AV9"), normalizedCell(service, "AW9")]).toEqual([null, CHECK]);
   });
 
-  it("lists the no-source columns on คำอธิบาย, and no longer ผลลัพธ์ที่ได้ (V2-D7)", () => {
+  it("lists only DM / Pre-DM on คำอธิบาย, and no longer ผลลัพธ์ที่ได้ or the booklet columns (V2-D7, G-D8)", () => {
     const explanation = sheetOrThrow(generated, "คำอธิบาย");
     const listed = explanation.getSheetValues().flatMap((row) => {
       if (!Array.isArray(row) || row[1] !== "รายงานการจัดบริการ") return [];
       return [String(row[2])];
     });
-    expect(listed).toEqual(["D3", "D4", ...SERVICE_NO_SOURCE_COLUMNS]);
+    expect(listed).toEqual(["D3", "D4"]);
     expect(explanation.getSheetValues().flat(2).join(" ")).not.toContain("ผลลัพธ์ที่ได้");
   });
 });

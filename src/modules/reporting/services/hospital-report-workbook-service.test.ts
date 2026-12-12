@@ -82,7 +82,12 @@ function program(input: { id: string; status: PatientProgramStatus; followups?: 
       floatingChart: { state: "MISSING" },
       dreamCard: { state: "MISSING" },
       // R1-E: the Before ruler (column M) is the round-1 ไม้บรรทัดวัดใจ, not the Baseline score.
-      confidence: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z", score: 6 } },
+      confidence: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z", score: 6, roundNumber: 1 } },
+    },
+    booklet: {
+      healthChoice: { round1: { state: "MISSING" }, round4: { state: "MISSING" } },
+      microHabit: { state: "MISSING" },
+      planReview: { state: "MISSING" },
     },
     goalPlans: {
       totalCount: 1,
@@ -292,9 +297,6 @@ describe("Hospital reporting customer workbook export", () => {
   });
 });
 
-// The template's round-2 header cell (its text, as the explanation sheet copies it).
-const ROUND_TWO_HEADER = "บริการครั้งที่ 2 : ทำแผนสุขภาพ เป้าหมายเล็กๆที่ตั้งไว้";
-
 // Every explanatory text the workbook used to write for a missing, not-recorded or unavailable value.
 const REMOVED_PLACEHOLDERS = [
   "ยังไม่บันทึก",
@@ -375,10 +377,12 @@ describe("Hospital reporting workbook blanks", () => {
     for (const column of ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "AC", "AD", "AE", "AI", "AJ", "AK", "AL", "AM", "AN", "AO", "AP", "AQ"]) {
       expect(emptyValue(dashboard, `${column}9`), `Dashboard!${column}9`).toBeNull();
     }
-    // Service: end date, Baseline, PAM/PROMs, ruler, exercise, Final Assessment, >70% count, no-source columns,
-    // Goal Plan, Follow-up gaps, and round 5 ended without its Follow-up (BI–BQ). Follow-up 1 exists and did not
-    // review its plan, so AL is ไม่ทำ (V2-D4).
-    for (const column of ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI", "AK", "AM", "AN", "AQ", "AR", "AS", "AT", "AX", "AY", "AZ", "BA", "BB", "BC", "BD", "BE", "BI", "BJ", "BK", "BL", "BM", "BN", "BO", "BP", "BQ"]) {
+    // Service: end date, Baseline, PAM/PROMs, ruler, exercise, Final Assessment, >70% count, booklet choices and
+    // round-2 review without a record (G-D8), Goal Plan, Follow-up gaps, and round 5 ended without its Follow-up
+    // (BI–BQ). Follow-up 1 exists and did not review its plan, so AL is ไม่ทำ (V2-D4). No micro-habit is ไม่ทำ (AA).
+    expect(emptyValue(service, "Z9")).toBeNull();
+    expect(emptyValue(service, "AA9")).toBe("\u2713");
+    for (const column of ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "W", "X", "Y", "AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI", "AK", "AM", "AN", "AQ", "AR", "AS", "AT", "AX", "AY", "AZ", "BA", "BB", "BC", "BD", "BE", "BI", "BJ", "BK", "BL", "BM", "BN", "BO", "BP", "BQ"]) {
       expect(emptyValue(service, `${column}9`), `Service!${column}9`).toBeNull();
     }
     // Rounds never opened, and the Follow-up list after round 4 has two items but no measurements beyond DTX.
@@ -493,7 +497,7 @@ describe("Hospital reporting workbook check marks and explanation sheet", () => 
     expect(extraFollowups).not.toContain(CHECK);
   });
 
-  it("appends the explanation sheet last and lists exactly the never-filled cells", async () => {
+  it("appends the explanation sheet last and lists exactly the never-filled cells: DM / Pre-DM only (G-D8)", async () => {
     const workbook = await loadWorkbook(dataset());
     const names = workbook.worksheets.map(({ name }) => name);
     expect(names.at(-1)).toBe("คำอธิบาย");
@@ -510,23 +514,99 @@ describe("Hospital reporting workbook check marks and explanation sheet", () => 
       ["Dashboard ภาพรวม", "D3", "กลุ่มเสี่ยง (Pre-DM)"],
       ["รายงานการจัดบริการ", "D3", "เบาหวาน (DM)"],
       ["รายงานการจัดบริการ", "D4", "กลุ่มเสี่ยง (Pre-DM)"],
-      ...["A", "B", "C"].map((option, index) => ["รายงานการจัดบริการ", ["W", "X", "Y"][index], `บริการครั้งที่ 1: รู้จักตัวเอง · ทางเลือกสุขภาพ · ${option}`]),
-      ["รายงานการจัดบริการ", "Z", "บริการครั้งที่ 1: รู้จักตัวเอง · เป้าหมายสุขภาพเล็กๆ · ทำ"],
-      ["รายงานการจัดบริการ", "AA", "บริการครั้งที่ 1: รู้จักตัวเอง · เป้าหมายสุขภาพเล็กๆ · ไม่ทำ"],
-      ["รายงานการจัดบริการ", "AB", `${ROUND_TWO_HEADER} · ปรับแผนใหม่ · ปรับ`],
-      ["รายงานการจัดบริการ", "AC", `${ROUND_TWO_HEADER} · ปรับแผนใหม่ · ไม่ปรับ`],
-      ...["A", "B", "C"].map((option, index) => ["รายงานการจัดบริการ", ["BF", "BG", "BH"][index], `บริการครั้งที่ 4 : ติดตามการฝึกซ้อมพฤติกรรม · ทางเลือกสุขภาพ · ${option}`]),
     ]);
 
     // Every listed cell is empty in the data the workbook exported.
     const service = workbook.getWorksheet("รายงานการจัดบริการ");
     const dashboard = workbook.getWorksheet("Dashboard ภาพรวม");
     if (!service || !dashboard) throw new Error("Expected report sheets to exist");
-    for (const column of ["W", "X", "Y", "Z", "AA", "AB", "AC", "BF", "BG", "BH"]) {
-      for (const rowNumber of [9, 10, 11]) expect(service.getCell(`${column}${rowNumber}`).value ?? null, `${column}${rowNumber}`).toBeNull();
-    }
     for (const [target, address] of [[dashboard, "D2"], [dashboard, "D3"], [service, "D3"], [service, "D4"]] as const) {
       expect(target.getCell(address).value ?? null, `${target.name}!${address}`).toBeNull();
     }
+  });
+});
+
+describe("Hospital reporting workbook booklet columns (G-D7, G-D8)", () => {
+  const CHECK = "\u2713";
+  const recordedAt = "2026-07-02T03:00:00.000Z";
+  type Choice = "A" | "B" | "C" | "UNDECIDED" | null;
+
+  function withBooklet(input: { round1: Choice; round4: Choice; microHabit: boolean; planAdjusted: boolean | null }): HospitalReportProgramRow {
+    const record = program({ id: activeProgramId, status: PatientProgramStatus.ACTIVE, followups: 1 });
+    const choice = (value: Choice) => (value === null ? { state: "MISSING" as const } : { state: "PRESENT" as const, value: { recordedAt, choice: value } });
+    return {
+      ...record,
+      booklet: {
+        healthChoice: { round1: choice(input.round1), round4: choice(input.round4) },
+        microHabit: input.microHabit ? { state: "PRESENT", value: { recordedAt } } : { state: "MISSING" },
+        planReview: input.planAdjusted === null ? { state: "MISSING" } : { state: "PRESENT", value: { recordedAt, planAdjusted: input.planAdjusted } },
+      },
+    };
+  }
+
+  async function serviceRow(record: HospitalReportProgramRow): Promise<(address: string) => unknown> {
+    const { service } = await loadSheets({ ...dataset(), programs: [record] });
+    return (address) => service.getCell(address).value ?? null;
+  }
+
+  it.each([
+    ["A", [CHECK, null, null]],
+    ["B", [null, CHECK, null]],
+    ["C", [null, null, CHECK]],
+    ["UNDECIDED", [null, null, null]],
+    [null, [null, null, null]],
+  ] as const)("marks ทางเลือกสุขภาพ %s in W–Y and BF–BH", async (choice, expected) => {
+    const cell = await serviceRow(withBooklet({ round1: choice, round4: choice, microHabit: false, planAdjusted: null }));
+
+    expect(["W9", "X9", "Y9"].map(cell)).toEqual(expected);
+    expect(["BF9", "BG9", "BH9"].map(cell)).toEqual(expected);
+  });
+
+  it("reports the two rounds independently and centers the mark like the pair columns", async () => {
+    const { service } = await loadSheets({ ...dataset(), programs: [withBooklet({ round1: "A", round4: "C", microHabit: true, planAdjusted: true })] });
+
+    expect(["W9", "X9", "Y9", "BF9", "BG9", "BH9"].map((address) => service.getCell(address).value ?? null)).toEqual([CHECK, null, null, null, null, CHECK]);
+    expect(service.getCell("W9").alignment).toMatchObject({ horizontal: "center", vertical: "middle" });
+    expect(service.getCell("BH9").alignment).toMatchObject({ horizontal: "center", vertical: "middle" });
+  });
+
+  it.each([
+    [true, [CHECK, null]],
+    [false, [null, CHECK]],
+  ] as const)("marks the round-1 micro-habit presence %s in Z–AA (BR-02)", async (present, expected) => {
+    const cell = await serviceRow(withBooklet({ round1: null, round4: null, microHabit: present, planAdjusted: null }));
+
+    expect(["Z9", "AA9"].map(cell)).toEqual(expected);
+  });
+
+  it.each([
+    [true, [CHECK, null]],
+    [false, [null, CHECK]],
+    [null, [null, null]],
+  ] as const)("marks the round-2 review planAdjusted %s in AB–AC", async (planAdjusted, expected) => {
+    const cell = await serviceRow(withBooklet({ round1: null, round4: null, microHabit: false, planAdjusted }));
+
+    expect(["AB9", "AC9"].map(cell)).toEqual(expected);
+  });
+
+  it("writes the booklet cells on the Program's first row only", async () => {
+    const record = withBooklet({ round1: "B", round4: "A", microHabit: true, planAdjusted: false });
+    const [first] = record.followups.items;
+    if (!first) throw new Error("Expected a Follow-up");
+    const followups = Array.from({ length: 5 }, (_, index) => ({ ...first, roundNumber: index + 1 }));
+    const { service } = await loadSheets({ ...dataset(), programs: [{ ...record, followups: { totalCount: 5, hasMore: false, items: followups } }] });
+
+    // Row 10 is the Program's continuation row (Follow-up 5).
+    expect(service.getCell("B10").value ?? null).not.toBeNull();
+    for (const column of ["W", "X", "Y", "Z", "AA", "AB", "AC", "BF", "BG", "BH"]) {
+      expect(service.getCell(`${column}10`).value ?? null, column).toBeNull();
+    }
+  });
+
+  it("writes the Before ruler (M) from the earliest-round ruler the query selected", async () => {
+    const record = program({ id: activeProgramId, status: PatientProgramStatus.ACTIVE });
+    const cell = await serviceRow({ ...record, serviceOne: { ...record.serviceOne, confidence: { state: "PRESENT", value: { recordedAt, score: 3, roundNumber: 2 } } } });
+
+    expect(cell("M9")).toBe(3);
   });
 });

@@ -98,6 +98,9 @@ function coreRecord(overrides: Record<string, unknown> = {}): Record<string, unk
     serviceOneFloatingCharts: [],
     serviceOneDreamCards: [],
     serviceOneConfidences: [],
+    serviceOneHealthChoices: [],
+    serviceOneMicroHabits: [],
+    serviceOnePlanReviews: [],
     ...overrides,
   };
 }

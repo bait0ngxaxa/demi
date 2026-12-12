@@ -80,6 +80,10 @@ A round's plan is stored when the round opens, not computed from the guideline w
 - Idempotency: the row only carries the latest token, so each accepted request also writes its audit event with the nonce and a request hash. This includes a request that leaves the value unchanged. The audit action joins the partial unique index `AuditEvent_round_plan_submission_nonce_key`. A retried request answers `ALREADY_RECORDED` and never reapplies its value after a later correction. A nonce reused with other data, or by another user, is a conflict.
 - The coverage registry entry `achieveScore` is `SOURCE_BACKED_STAFF_ENTERED_DERIVED_FALLBACK`. The former `unavailable.achievementRate` (`DERIVATION_UNAPPROVED`) is removed.
 
+## Amendment — Booklet guideline (G-D1..G-D9, 2026-12-11)
+
+The customer's booklets ("แนวทางการทำงาน อสม." and "สมุดสุขภาพ DiActive Journey") replace the Canva boxes as the source of `ROUND_GUIDELINES` (G-D6, see [WB_ALIGNMENT_DECISIONS.md](../requirements/WB_ALIGNMENT_DECISIONS.md#booklet-guideline-2026-12-11)). New per-round items `HEALTH_CHOICE` and `MICRO_HABIT` follow the dream-card path (plan-required trigger, one result per round, evidence photo). Round 2's `HEALTH_PLAN_REVIEW` is answered by its own staff record (`PatientProgramServiceOnePlanReview`, CHECK round 2) and round 2 lists `HEALTHY_PLAN` ("แผนดูแลตนเองใน 1 เดือน") for the first Goal Plan; the round-2 Goal Plan guard is unchanged. `HEALTH_PATH` is retired from the guideline and from "Add" but kept for history. Plans are materialized when a round opens, so opened rounds keep their plans; migration 20261124100000 is unchanged and its FR-1 tests compare a frozen copy of the guideline at that migration.
+
 ## Consequences
 
 - Every round fact now needs an opened round. Writers that bypass the services (tests, scripts) must open the round first; test/maintenance cleanup deletes plan items and rounds under the purge switch.

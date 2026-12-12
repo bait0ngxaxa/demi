@@ -1,9 +1,14 @@
 import "server-only";
 
-import { Prisma } from "@prisma/client";
+import type {
+  PatientProgramHealthChoiceContactChannel,
+  PatientProgramHealthChoiceOption,
+  Prisma,
+} from "@prisma/client";
 
 import {
   DREAM_CARD_ROUND,
+  PLAN_REVIEW_RECORD_ROUND,
   SERVICE_ONE_HOME_ROUND,
 } from "@/modules/patient-program-rounds/domain/round-catalog";
 import type { RoundStepCode } from "@/modules/patient-program-rounds/domain/round-steps";
@@ -92,6 +97,48 @@ export const patientProgramServiceOneSelect = {
       recordedByUser: recordedByUserSelect,
     },
   },
+  // G-D2/G-D3/G-D4 (booklet guideline 2026-12-11).
+  serviceOneHealthChoices: {
+    orderBy: { roundNumber: "asc" },
+    select: {
+      roundNumber: true,
+      choice: true,
+      importantNow: true,
+      concerns: true,
+      helperName: true,
+      nextTalkDate: true,
+      contactChannels: true,
+      recordedAt: true,
+      recordedByUser: recordedByUserSelect,
+      serviceOneArtifactAssociation: artifactAssociationSelect,
+    },
+  },
+  serviceOneMicroHabits: {
+    orderBy: { roundNumber: "asc" },
+    select: {
+      roundNumber: true,
+      goal: true,
+      targetDate: true,
+      contractMade: true,
+      companionName: true,
+      recordedAt: true,
+      recordedByUser: recordedByUserSelect,
+      serviceOneArtifactAssociation: artifactAssociationSelect,
+    },
+  },
+  serviceOnePlanReviews: {
+    orderBy: { roundNumber: "asc" },
+    select: {
+      roundNumber: true,
+      followedPlan: true,
+      whatHappened: true,
+      planAdjusted: true,
+      adjustmentNote: true,
+      recordedAt: true,
+      recordedByUser: recordedByUserSelect,
+      serviceOneArtifactAssociation: artifactAssociationSelect,
+    },
+  },
 } satisfies Prisma.PatientProgramSelect;
 
 export type PatientProgramServiceOneRecord = Prisma.PatientProgramGetPayload<{
@@ -148,12 +195,57 @@ export type PatientProgramServiceOneProjection = {
     score: number | null;
     improvementPlan: string | null;
   };
+  /** G-D2: ทางเลือกสุขภาพ (rounds 1 and 4 by the guideline). */
+  healthChoice: PatientProgramServiceOneActivityProjection & {
+    choice: PatientProgramHealthChoiceOption | null;
+    importantNow: string | null;
+    concerns: string | null;
+    helperName: string | null;
+    nextTalkDate: Date | null;
+    contactChannels: readonly PatientProgramHealthChoiceContactChannel[];
+    evidence: PatientProgramServiceOneEvidenceProjection | null;
+  };
+  /** G-D3: เป้าหมายพฤติกรรมเล็กๆ (rounds 1-4 by the guideline). */
+  microHabit: PatientProgramServiceOneActivityProjection & {
+    goal: string | null;
+    targetDate: Date | null;
+    contractMade: boolean | null;
+    companionName: string | null;
+    evidence: PatientProgramServiceOneEvidenceProjection | null;
+  };
+  /** G-D4: round 2 ทบทวนแผนสุขภาพ, with the round-1 plan it reviews (round 2 only). */
+  planReview: PatientProgramServiceOneActivityProjection & {
+    followedPlan: boolean | null;
+    whatHappened: string | null;
+    planAdjusted: boolean | null;
+    adjustmentNote: string | null;
+    evidence: PatientProgramServiceOneEvidenceProjection | null;
+    roundOnePlan: PatientProgramServiceOneRoundOnePlan | null;
+  };
 };
+
+/** G-D4: the round-1 behaviour plan round 2 reviews (read only): the micro-habit and the routine adjustments. */
+export type PatientProgramServiceOneRoundOnePlan = {
+  microHabitGoal: string | null;
+  microHabitTargetDate: Date | null;
+  routineAdjustments: readonly { timeText: string | null; activity: string; adjustment: string }[];
+};
+
+export const SERVICE_ONE_LISTED_TOOLS = [
+  ["routine", "ROUTINE"],
+  ["floatingChart", "FLOATING_CHART"],
+  ["dreamCard", "DREAM_CARD"],
+  ["confidence", "CONFIDENCE_RULER"],
+  ["healthChoice", "HEALTH_CHOICE"],
+  ["microHabit", "MICRO_HABIT"],
+] as const;
+
+export type PatientProgramServiceOneListedTool = (typeof SERVICE_ONE_LISTED_TOOLS)[number][0] | "planReview";
 
 export type PatientProgramServiceOneRoundProjection = PatientProgramServiceOneProjection & {
   roundNumber: number;
-  /** Tools this round's checklist lists (SR-D8). */
-  listedTools: readonly ("routine" | "floatingChart" | "dreamCard" | "confidence")[];
+  /** Tools this round's checklist lists (SR-D8); planReview = round 2's ทบทวนแผนสุขภาพ (G-D4). */
+  listedTools: readonly PatientProgramServiceOneListedTool[];
 };
 
 export function withoutPatientProgramServiceOneRecorders<
@@ -165,6 +257,9 @@ export function withoutPatientProgramServiceOneRecorders<
     floatingChart: { ...projection.floatingChart, recordedBy: null },
     dreamCard: { ...projection.dreamCard, recordedBy: null },
     confidence: { ...projection.confidence, recordedBy: null },
+    healthChoice: { ...projection.healthChoice, recordedBy: null },
+    microHabit: { ...projection.microHabit, recordedBy: null },
+    planReview: { ...projection.planReview, recordedBy: null },
   };
 }
 
@@ -266,6 +361,27 @@ function toFloatingChartScores(
   };
 }
 
+/** G-D4: what round 2 reviews; null outside round 2. */
+function toRoundOnePlan(
+  record: PatientProgramServiceOneRecord | null | undefined,
+  roundNumber: number,
+): PatientProgramServiceOneRoundOnePlan | null {
+  if (roundNumber !== PLAN_REVIEW_RECORD_ROUND) {
+    return null;
+  }
+
+  const microHabit = inRound(record?.serviceOneMicroHabits, SERVICE_ONE_HOME_ROUND);
+  const routine = inRound(record?.serviceOneRoutines, SERVICE_ONE_HOME_ROUND);
+
+  return {
+    microHabitGoal: microHabit?.goal ?? null,
+    microHabitTargetDate: microHabit?.targetDate ?? null,
+    routineAdjustments: (routine?.entries ?? []).flatMap((entry) =>
+      entry.adjustment ? [{ timeText: entry.timeText, activity: entry.activity, adjustment: entry.adjustment }] : [],
+    ),
+  };
+}
+
 export function toPatientProgramServiceOneProjection(
   record: PatientProgramServiceOneRecord | null | undefined,
   roundNumber: number,
@@ -275,6 +391,9 @@ export function toPatientProgramServiceOneProjection(
   const roundOneFloatingChart = inRound(record?.serviceOneFloatingCharts, 1);
   const dreamCard = inRound(record?.serviceOneDreamCards, roundNumber);
   const confidence = inRound(record?.serviceOneConfidences, roundNumber);
+  const healthChoice = inRound(record?.serviceOneHealthChoices, roundNumber);
+  const microHabit = inRound(record?.serviceOneMicroHabits, roundNumber);
+  const planReview = inRound(record?.serviceOnePlanReviews, roundNumber);
 
   return {
     routine: {
@@ -303,6 +422,33 @@ export function toPatientProgramServiceOneProjection(
       score: confidence?.score ?? null,
       improvementPlan: confidence?.improvementPlan ?? null,
     },
+    healthChoice: {
+      ...toActivityProjection(healthChoice),
+      choice: healthChoice?.choice ?? null,
+      importantNow: healthChoice?.importantNow ?? null,
+      concerns: healthChoice?.concerns ?? null,
+      helperName: healthChoice?.helperName ?? null,
+      nextTalkDate: healthChoice?.nextTalkDate ?? null,
+      contactChannels: healthChoice?.contactChannels ?? [],
+      evidence: toEvidenceProjection(healthChoice),
+    },
+    microHabit: {
+      ...toActivityProjection(microHabit),
+      goal: microHabit?.goal ?? null,
+      targetDate: microHabit?.targetDate ?? null,
+      contractMade: microHabit?.contractMade ?? null,
+      companionName: microHabit?.companionName ?? null,
+      evidence: toEvidenceProjection(microHabit),
+    },
+    planReview: {
+      ...toActivityProjection(planReview),
+      followedPlan: planReview?.followedPlan ?? null,
+      whatHappened: planReview?.whatHappened ?? null,
+      planAdjusted: planReview?.planAdjusted ?? null,
+      adjustmentNote: planReview?.adjustmentNote ?? null,
+      evidence: toEvidenceProjection(planReview),
+      roundOnePlan: toRoundOnePlan(record, roundNumber),
+    },
   };
 }
 
@@ -313,34 +459,49 @@ export function toPatientProgramServiceOneRounds(
 ): PatientProgramServiceOneRoundProjection[] {
   return rounds.map(({ roundNumber, planItems }) => ({
     roundNumber,
-    listedTools: (
-      [
-        ["routine", "ROUTINE"],
-        ["floatingChart", "FLOATING_CHART"],
-        ["dreamCard", "DREAM_CARD"],
-        ["confidence", "CONFIDENCE_RULER"],
-      ] as const
-    )
-      .filter(([, code]) => planItems.some((item) => item.stepCode === code))
-      .map(([key]) => key),
+    listedTools: [
+      ...SERVICE_ONE_LISTED_TOOLS
+        .filter(([, code]) => planItems.some((item) => item.stepCode === code))
+        .map(([key]) => key),
+      ...(roundNumber === PLAN_REVIEW_RECORD_ROUND && planItems.some((item) => item.stepCode === "HEALTH_PLAN_REVIEW")
+        ? (["planReview"] as const)
+        : []),
+    ],
     ...toPatientProgramServiceOneProjection(record, roundNumber),
   })).filter((round) => round.listedTools.length > 0);
 }
 
 /**
- * R1-E: the report's Service 1 "Before" view: routine, floating chart and ruler from round 1, the dream
- * card from round 3 (SR-D11). A skipped tool has no record and so reports as not done.
+ * G-D7: the round of the Program's earliest ไม้บรรทัดวัดใจ (round 2 by the booklet guideline, round 1 for older
+ * Programs); null without one. The report's Before value and its coverage counts use this one rule.
+ */
+export function earliestConfidenceRound(record: Pick<PatientProgramServiceOneRecord, "serviceOneConfidences"> | null | undefined): number | null {
+  const rounds = (record?.serviceOneConfidences ?? []).map((confidence) => confidence.roundNumber);
+
+  return rounds.length === 0 ? null : Math.min(...rounds);
+}
+
+/**
+ * R1-E: the report's Service 1 "Before" view: routine, floating chart, ทางเลือกสุขภาพ and เป้าหมายพฤติกรรมเล็กๆ
+ * from round 1, the ruler from its earliest round (G-D7), the round-2 plan review (G-D4) and the dream card from
+ * round 3 (SR-D11). A skipped tool has no record and so reports as not done.
  */
 export function toPatientProgramServiceOneReportProjection(
   record: PatientProgramServiceOneRecord | null | undefined,
 ): PatientProgramServiceOneProjection {
+  const rulerRound = earliestConfidenceRound(record);
+
   return {
     ...toPatientProgramServiceOneProjection(record, SERVICE_ONE_HOME_ROUND),
     dreamCard: toPatientProgramServiceOneProjection(record, DREAM_CARD_ROUND).dreamCard,
+    confidence: toPatientProgramServiceOneProjection(record, rulerRound ?? SERVICE_ONE_HOME_ROUND).confidence,
+    planReview: toPatientProgramServiceOneProjection(record, PLAN_REVIEW_RECORD_ROUND).planReview,
   };
 }
 
 export const patientProgramServiceOneQueryInternals = {
+  earliestConfidenceRound,
+  toRoundOnePlan,
   patientProgramServiceOneSelect,
   toActivityProjection,
   toDisplayName,

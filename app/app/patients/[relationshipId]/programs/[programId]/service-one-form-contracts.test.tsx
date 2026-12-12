@@ -10,6 +10,9 @@ import {
   patientProgramServiceOneConfidenceRequestSchema,
   patientProgramServiceOneDreamCardRequestSchema,
   patientProgramServiceOneFloatingChartRequestSchema,
+  patientProgramServiceOneHealthChoiceRequestSchema,
+  patientProgramServiceOneMicroHabitRequestSchema,
+  patientProgramServiceOnePlanReviewRequestSchema,
   patientProgramServiceOneRoutineRequestSchema,
 } from "@/modules/patient-program/schemas/patient-program-service-one-schemas";
 import type { PatientProgramServiceOneProjection } from "@/modules/patient-program/services/patient-program-service-one-query-service";
@@ -18,11 +21,17 @@ import {
   buildConfidenceInput,
   buildDreamCardInput,
   buildFloatingChartInput,
+  buildHealthChoiceInput,
+  buildMicroHabitInput,
+  buildPlanReviewInput,
   buildRoutineInput,
   SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS,
   SERVICE_ONE_CONFIDENCE_FORM_FIELDS,
   SERVICE_ONE_DREAM_CARD_FORM_FIELDS,
   SERVICE_ONE_FLOATING_CHART_FORM_FIELDS,
+  SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS,
+  SERVICE_ONE_MICRO_HABIT_FORM_FIELDS,
+  SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS,
   SERVICE_ONE_ROUTINE_FORM_FIELDS,
 } from "@/modules/patient-program/transport/service-one-form-input";
 
@@ -35,12 +44,16 @@ import {
   settleForm,
   submitForm,
 } from "../../../../../../tests/support/form-contract";
+import { emptyBookletProjection } from "../../../../../../tests/support/service-one-booklet";
 
 const actions = vi.hoisted(() => ({
   associate: vi.fn(),
   confidence: vi.fn(),
   dream: vi.fn(),
   floating: vi.fn(),
+  healthChoice: vi.fn(),
+  microHabit: vi.fn(),
+  planReview: vi.fn(),
   routine: vi.fn(),
   router: { push: vi.fn(), refresh: vi.fn() },
 }));
@@ -51,6 +64,9 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
   recordPatientProgramServiceOneConfidenceAction: actions.confidence,
   recordPatientProgramServiceOneDreamCardAction: actions.dream,
   recordPatientProgramServiceOneFloatingChartAction: actions.floating,
+  recordPatientProgramServiceOneHealthChoiceAction: actions.healthChoice,
+  recordPatientProgramServiceOneMicroHabitAction: actions.microHabit,
+  recordPatientProgramServiceOnePlanReviewAction: actions.planReview,
   recordPatientProgramServiceOneRoutineAction: actions.routine,
 }));
 // The image optimizer needs a real canvas; the association payload does not depend on it.
@@ -70,6 +86,7 @@ const serviceOne: PatientProgramServiceOneProjection = {
   floatingChart: { ...unrecorded, summary: null, scores: null, roundOneScores: null, evidence: null },
   dreamCard: { ...unrecorded, description: null, dream: null, obstacle: null, weeklyGoal: null, evidence: null },
   confidence: { ...unrecorded, score: null, improvementPlan: null },
+  ...emptyBookletProjection(),
 };
 
 beforeAll(() => {
@@ -78,7 +95,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const action of [actions.confidence, actions.dream, actions.floating, actions.routine]) {
+  for (const action of [actions.confidence, actions.dream, actions.floating, actions.routine, actions.healthChoice, actions.microHabit, actions.planReview]) {
     action.mockResolvedValue({ status: "IDLE" });
   }
 });
@@ -109,6 +126,30 @@ function fillRoutine(container: HTMLElement): void {
   setFieldValue(rowInputs[0] ?? null, "06:00");
   setFieldValue(rowInputs[1] ?? null, "เดินรอบหมู่บ้าน");
   setFieldValue(rowInputs[2] ?? null, "เพิ่มเป็น 30 นาที");
+  submit(container);
+}
+
+function fillHealthChoice(container: HTMLElement): void {
+  setFieldValue(container.querySelector('[name="importantNow"]'), "อยากเล่นกับหลานได้");
+  clickElement(container.querySelector('input[name="choice"][value="B"]'));
+  setFieldValue(container.querySelector('[name="helperName"]'), "ลูกสาว");
+  setFieldValue(container.querySelector('[name="nextTalkDate"]'), "2026-12-25");
+  clickElement(container.querySelector('input[name="contactChannels"][value="LINE"]'));
+  clickElement(container.querySelector('input[name="contactChannels"][value="OSM"]'));
+  submit(container);
+}
+
+function fillMicroHabit(container: HTMLElement): void {
+  setFieldValue(container.querySelector('[name="goal"]'), "ตื่นมาแกว่งแขน 15 นาที");
+  setFieldValue(container.querySelector('[name="targetDate"]'), "2027-01-10");
+  clickElement(container.querySelector('input[name="contractMade"]'));
+  submit(container);
+}
+
+function fillPlanReview(container: HTMLElement): void {
+  setFieldValue(container.querySelector('[name="whatHappened"]'), "ทำได้บ้างบางวัน");
+  clickElement(container.querySelector('input[name="followedPlan"][value="true"]'));
+  clickElement(container.querySelector('input[name="planAdjusted"][value="false"]'));
   submit(container);
 }
 
@@ -203,6 +244,50 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     })).toMatchObject({ score: 7, improvementPlan: "ลองเดินเพิ่มวันเสาร์" });
   });
 
+  it("ทางเลือกสุขภาพ posts the choice, the texts and every checked channel (G-D2)", async () => {
+    const payload = await captureSubmittedFormData({ render: () => renderTool("healthChoice"), action: actions.healthChoice, interact: fillHealthChoice });
+
+    expect(expectFormContract(payload, {
+      fields: SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS,
+      repeatable: ["contactChannels"],
+      parse: buildHealthChoiceInput,
+      schema: patientProgramServiceOneHealthChoiceRequestSchema,
+    })).toMatchObject({ choice: "B", importantNow: "อยากเล่นกับหลานได้", helperName: "ลูกสาว", concerns: null, nextTalkDate: "2026-12-25", contactChannels: ["LINE", "OSM"] });
+  });
+
+  it("ทางเลือกสุขภาพ shows the booklet comparison read only above the choice", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(renderTool("healthChoice"));
+
+    expect(root.textContent).toContain("เบาหวานดูแลได้หลายทาง — มาเลือกทางที่เหมาะกับชีวิตคุณด้วยกัน");
+    expect([...root.querySelectorAll("table thead th")].map((cell) => cell.textContent)).toEqual([
+      "ทาง A · ยาเป็นหลัก",
+      "ทาง B · ยา + ปรับการกินอยู่",
+      "ทาง C · ปรับการกินอยู่อย่างจริงจัง เพื่อมีโอกาสหยุดยา",
+    ]);
+    expect([...root.querySelectorAll('input[name="choice"]')].map((input) => input.getAttribute("value"))).toEqual(["A", "B", "C", "UNDECIDED"]);
+  });
+
+  it("เป้าหมายพฤติกรรมเล็กๆ posts the goal, the date and ทำสัญญาใจ (G-D3)", async () => {
+    const payload = await captureSubmittedFormData({ render: () => renderTool("microHabit"), action: actions.microHabit, interact: fillMicroHabit });
+
+    expect(expectFormContract(payload, {
+      fields: SERVICE_ONE_MICRO_HABIT_FORM_FIELDS,
+      parse: buildMicroHabitInput,
+      schema: patientProgramServiceOneMicroHabitRequestSchema,
+    })).toMatchObject({ goal: "ตื่นมาแกว่งแขน 15 นาที", targetDate: "2027-01-10", contractMade: true, companionName: null });
+  });
+
+  it("round-2 ทบทวนแผนสุขภาพ posts both answers and เกิดอะไรขึ้นบ้าง? (G-D4)", async () => {
+    const payload = await captureSubmittedFormData({ render: () => renderTool("planReview", ids.nonce, 2), action: actions.planReview, interact: fillPlanReview });
+
+    expect(expectFormContract(payload, {
+      fields: SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS,
+      parse: buildPlanReviewInput,
+      schema: patientProgramServiceOnePlanReviewRequestSchema,
+    })).toMatchObject({ roundNumber: 2, followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: false, adjustmentNote: null });
+  });
+
   it("evidence attachment posts the association the server accepts after the upload", async () => {
     actions.associate.mockResolvedValue({ status: "SUCCESS", result: { operation: "ASSOCIATED" } });
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ artifactId: ids.artifact }), { status: 201 }));
@@ -282,10 +367,13 @@ const TOOL_INTERACTIONS: Record<ServiceOneToolKey, { action: ReturnType<typeof v
       submit(container);
     },
   },
+  healthChoice: { action: actions.healthChoice, interact: fillHealthChoice },
+  microHabit: { action: actions.microHabit, interact: fillMicroHabit },
+  planReview: { action: actions.planReview, interact: fillPlanReview },
 };
 
 describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
-  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence"];
+  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit"];
   const withSticky = (tool: ServiceOneToolKey): React.JSX.Element => (
     <ServiceOneToolStep
       canManage

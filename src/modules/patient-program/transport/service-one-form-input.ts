@@ -7,7 +7,12 @@ export const SERVICE_ONE_ROUTINE_FORM_FIELDS: ReadonlySet<string> = new Set(["pa
 export const SERVICE_ONE_FLOATING_CHART_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "summary", ...FLOATING_CHART_SCORE_FIELDS]);
 export const SERVICE_ONE_DREAM_CARD_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "dream", "obstacle", "weeklyGoal"]);
 export const SERVICE_ONE_CONFIDENCE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "score", "improvementPlan"]);
+export const SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "choice", "importantNow", "concerns", "helperName", "nextTalkDate", "contactChannels"]);
+export const SERVICE_ONE_MICRO_HABIT_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "goal", "targetDate", "contractMade", "companionName"]);
+export const SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "followedPlan", "whatHappened", "planAdjusted", "adjustmentNote"]);
 export const SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "activity", "patientEvidenceArtifactId"]);
+/** G-D2: "ทาง:" is a group of checkboxes, so this one field may repeat. */
+const CHECKBOX_GROUP_FIELDS: ReadonlySet<string> = new Set(["contactChannels"]);
 
 function getSingleString(formData: FormData, field: string): string | undefined {
   const values = formData.getAll(field);
@@ -37,7 +42,7 @@ function hasUnexpectedOrDuplicateFields(formData: FormData, allowedFields: Reado
       continue;
     }
 
-    if (!allowedFields.has(key) || seen.has(key)) {
+    if (!allowedFields.has(key) || (seen.has(key) && !CHECKBOX_GROUP_FIELDS.has(key))) {
       return true;
     }
 
@@ -45,6 +50,29 @@ function hasUnexpectedOrDuplicateFields(formData: FormData, allowedFields: Reado
   }
 
   return false;
+}
+
+/** "true" / "false" radio answers; anything else (or a missing answer) stays undefined for the schema to refuse. */
+function getSingleBoolean(formData: FormData, field: string): boolean | undefined {
+  const value = getSingleString(formData, field);
+  return value === "true" ? true : value === "false" ? false : undefined;
+}
+
+/** A checkbox: absent = false, "true" = true; any other value is refused by the schema. */
+function getCheckbox(formData: FormData, field: string): boolean | string {
+  const values = formData.getAll(field);
+  if (values.length === 0) return false;
+  return values.length === 1 && values[0] === "true" ? true : "invalid";
+}
+
+/** An optional date input: an empty value is no date. */
+function getOptionalDate(formData: FormData, field: string): string | null | undefined {
+  const value = getSingleString(formData, field);
+  return value === "" ? null : value;
+}
+
+function getAllStrings(formData: FormData, field: string): unknown[] {
+  return formData.getAll(field);
 }
 
 function parseJsonField(formData: FormData, field: string): unknown {
@@ -133,5 +161,55 @@ export function buildArtifactAssociationInput(formData: FormData): unknown {
     roundNumber: getSingleInteger(formData, "roundNumber"),
     activity: getSingleString(formData, "activity"),
     patientEvidenceArtifactId: getSingleString(formData, "patientEvidenceArtifactId"),
+  };
+}
+
+export function buildHealthChoiceInput(formData: FormData): unknown {
+  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS)) {
+    return null;
+  }
+
+  return {
+    patientProgramId: getSingleString(formData, "patientProgramId"),
+    roundNumber: getSingleInteger(formData, "roundNumber"),
+    submissionNonce: getSingleString(formData, "submissionNonce"),
+    choice: getSingleString(formData, "choice"),
+    importantNow: getSingleString(formData, "importantNow"),
+    concerns: getSingleString(formData, "concerns"),
+    helperName: getSingleString(formData, "helperName"),
+    nextTalkDate: getOptionalDate(formData, "nextTalkDate"),
+    contactChannels: getAllStrings(formData, "contactChannels"),
+  };
+}
+
+export function buildMicroHabitInput(formData: FormData): unknown {
+  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_MICRO_HABIT_FORM_FIELDS)) {
+    return null;
+  }
+
+  return {
+    patientProgramId: getSingleString(formData, "patientProgramId"),
+    roundNumber: getSingleInteger(formData, "roundNumber"),
+    submissionNonce: getSingleString(formData, "submissionNonce"),
+    goal: getSingleString(formData, "goal"),
+    targetDate: getSingleString(formData, "targetDate"),
+    contractMade: getCheckbox(formData, "contractMade"),
+    companionName: getSingleString(formData, "companionName"),
+  };
+}
+
+export function buildPlanReviewInput(formData: FormData): unknown {
+  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS)) {
+    return null;
+  }
+
+  return {
+    patientProgramId: getSingleString(formData, "patientProgramId"),
+    roundNumber: getSingleInteger(formData, "roundNumber"),
+    submissionNonce: getSingleString(formData, "submissionNonce"),
+    followedPlan: getSingleBoolean(formData, "followedPlan"),
+    whatHappened: getSingleString(formData, "whatHappened"),
+    planAdjusted: getSingleBoolean(formData, "planAdjusted"),
+    adjustmentNote: getSingleString(formData, "adjustmentNote"),
   };
 }

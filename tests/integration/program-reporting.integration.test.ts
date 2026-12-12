@@ -59,6 +59,9 @@ async function clearDatabase(): Promise<void> {
   await prisma.patientProgramRoundVitals.deleteMany();
   await prisma.patientProgramServiceOneArtifactAssociation.deleteMany();
   await prisma.patientProgramServiceOneConfidence.deleteMany();
+  await prisma.patientProgramServiceOneHealthChoice.deleteMany();
+  await prisma.patientProgramServiceOneMicroHabit.deleteMany();
+  await prisma.patientProgramServiceOnePlanReview.deleteMany();
   await prisma.patientProgramServiceOneDreamCard.deleteMany();
   await prisma.patientProgramServiceOneFloatingChart.deleteMany();
   await prisma.patientProgramServiceOneRoutineEntry.deleteMany();
