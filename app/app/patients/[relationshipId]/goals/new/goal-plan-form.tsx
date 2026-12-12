@@ -16,7 +16,8 @@ import type {
   GoalActivityDefinition,
   GoalTemplate,
 } from "@/modules/goals/domain/goal-templates";
-import { BOOKLET_PLAN_TEXT, getGoalActivity } from "@/modules/goals/domain/goal-templates";
+import type { GoalPlanHorizon } from "@/modules/goals/domain/goal-plan-horizon";
+import { BOOKLET_ONE_MONTH_PLAN_TEXT, BOOKLET_PLAN_TEXT, getGoalActivity } from "@/modules/goals/domain/goal-templates";
 import { getGoalTargetUnitLabel } from "@/modules/goals/presentation/goal-labels";
 import type { GoalPatientSummary } from "@/modules/goals/services/goal-access-service";
 import {
@@ -56,6 +57,8 @@ type GoalPlanFormProps = {
   patient: GoalPatientSummary;
   /** The booklet template (R2-E); new plans are always created with it. */
   template: GoalTemplate;
+  /** G-D10: the server-derived booklet form (1-month in Program rounds 2-3); never sent back by the form. */
+  planHorizon: GoalPlanHorizon;
   latestScreening: GoalScreeningContextForForm | null;
   submissionNonce: string;
 };
@@ -207,9 +210,11 @@ export function GoalPlanForm({
   scope,
   patient,
   template,
+  planHorizon,
   latestScreening,
   submissionNonce,
 }: GoalPlanFormProps): React.JSX.Element {
+  const oneMonth = planHorizon === "ONE_MONTH";
   const router = useRouter();
   const relationshipId = scope.relationshipId;
   const programId = scope.kind === "program" ? scope.patientProgramId : null;
@@ -233,6 +238,7 @@ export function GoalPlanForm({
   });
   const [items, setItems] = useState<FormItem[]>([]);
   const [problemsAfterOneMonth, setProblemsAfterOneMonth] = useState("");
+  const [other, setOther] = useState({ planText: "", startDate: "" });
   const [patientSignatureName, setPatientSignatureName] = useState("");
   const [witnessSignatureName, setWitnessSignatureName] = useState("");
   const locked = pending || unknownOutcome || state.status === "SUCCESS";
@@ -266,6 +272,8 @@ export function GoalPlanForm({
     customText: customGoal.trim() || null,
   };
   const hasGoal = Object.values(goals).some((value) => value !== null);
+  const otherChosen = other.planText.trim() !== "";
+  const noTrackedSection = sections.food.notSet && sections.exercise.notSet;
   const goalInputsValid = NUMERIC_GOALS.every(
     ({ key, max }) => goalValues[key].trim() === "" || parseGoalValue(goalValues[key], max) !== null,
   );
@@ -278,7 +286,11 @@ export function GoalPlanForm({
     const activity = getGoalActivity(template, item.activityCode);
     return Boolean(activity && item.targetDays >= 1 && item.targetDays <= 7 && isTargetValid(activity, item));
   });
-  const formComplete = hasGoal && goalInputsValid && sectionsComplete && items.length > 0 && itemsValid;
+  // G-D11: the 1-month plan needs one of food, exercise or "อื่นๆ" (a start date only with its text); the 3-month
+  // plan keeps a goal and at least one activity.
+  const formComplete = oneMonth
+    ? sectionsComplete && itemsValid && (!noTrackedSection || otherChosen)
+    : hasGoal && goalInputsValid && sectionsComplete && items.length > 0 && itemsValid;
 
   function toggleActivity(activity: GoalActivityDefinition): void {
     setItems((current) =>
@@ -314,7 +326,9 @@ export function GoalPlanForm({
     };
   });
   const serializedBooklet = {
-    goals,
+    goals: oneMonth
+      ? { weightLossKg: null, waistCm: null, bloodSugarMgDl: null, hba1cPercent: null, customText: null }
+      : goals,
     food: {
       notSet: sections.food.notSet,
       planText: sections.food.notSet ? null : sections.food.planText,
@@ -325,7 +339,8 @@ export function GoalPlanForm({
       planText: sections.exercise.notSet ? null : sections.exercise.planText,
       startDate: sections.exercise.notSet ? null : sections.exercise.startDate || null,
     },
-    problemsAfterOneMonth: problemsAfterOneMonth || null,
+    other: oneMonth && otherChosen ? { planText: other.planText, startDate: other.startDate || null } : null,
+    problemsAfterOneMonth: oneMonth ? null : problemsAfterOneMonth || null,
     patientSignatureName: patientSignatureName || null,
     witnessSignatureName: witnessSignatureName || null,
   };
@@ -362,7 +377,7 @@ export function GoalPlanForm({
             ? "สร้างแผนสุขภาพรอบใหม่ในโปรแกรมนี้ โดยรอบเดิมจะยังคงเป็นประวัติอ่านได้"
             : "สร้างแผนสุขภาพและกิจกรรมในประวัติการดูแลของโรงพยาบาลนี้"
         }
-        title={template.label}
+        title={oneMonth ? BOOKLET_ONE_MONTH_PLAN_TEXT.heading : template.label}
       />
 
       <form action={action} className="space-y-6 pt-8">
@@ -427,7 +442,7 @@ export function GoalPlanForm({
           </Panel>
         ) : null}
 
-        <Panel>
+        {oneMonth ? null : <Panel>
           <fieldset disabled={locked}>
             <legend className="text-xl font-semibold tracking-[-0.02em]">{BOOKLET_PLAN_TEXT.goalsHeading}</legend>
             <div className="mt-5 space-y-4">
@@ -463,10 +478,17 @@ export function GoalPlanForm({
               <p className="mt-4 text-sm text-text-muted">ยังไม่ได้เลือกเป้าหมาย กรอกอย่างน้อย 1 ข้อ</p>
             ) : null}
           </fieldset>
-        </Panel>
+        </Panel>}
 
         <Panel>
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">{BOOKLET_PLAN_TEXT.planHeading}</h2>
+          {oneMonth ? (
+            <>
+              <h2 className="text-xl font-semibold tracking-[-0.02em]">{BOOKLET_ONE_MONTH_PLAN_TEXT.heading}</h2>
+              <p className="mt-1 text-sm text-text-muted">{BOOKLET_ONE_MONTH_PLAN_TEXT.subheading}</p>
+            </>
+          ) : (
+            <h2 className="text-xl font-semibold tracking-[-0.02em]">{BOOKLET_PLAN_TEXT.planHeading}</h2>
+          )}
           <div className="mt-6 space-y-8">
             {SECTIONS.map(({ key, category, label }) => {
               const section = sections[key];
@@ -560,20 +582,57 @@ export function GoalPlanForm({
                 </fieldset>
               );
             })}
+            {oneMonth ? (
+              <fieldset className="border-t border-border pt-6" disabled={locked}>
+                <legend className="text-lg font-semibold text-text">{BOOKLET_ONE_MONTH_PLAN_TEXT.other}</legend>
+                <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+                  <label className="block space-y-2 text-sm font-semibold">
+                    <span>{BOOKLET_ONE_MONTH_PLAN_TEXT.sectionText} … (ไม่บังคับ)</span>
+                    <textarea
+                      className={textareaClassName}
+                      maxLength={1000}
+                      onChange={(event) => setOther((current) => ({ ...current, planText: event.target.value }))}
+                      value={other.planText}
+                    />
+                  </label>
+                  <label className="block space-y-2 text-sm font-semibold">
+                    <span>{BOOKLET_ONE_MONTH_PLAN_TEXT.sectionStart} …</span>
+                    <input
+                      aria-describedby="goal-plan-other-start-help"
+                      className={fieldClassName}
+                      disabled={!otherChosen}
+                      onChange={(event) => setOther((current) => ({ ...current, startDate: event.target.value }))}
+                      type="date"
+                      value={other.startDate}
+                    />
+                    <span className="block text-xs font-normal text-text-subtle" id="goal-plan-other-start-help">
+                      ระบุได้เมื่อกรอก “{BOOKLET_ONE_MONTH_PLAN_TEXT.sectionText} …” แล้ว
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+            ) : null}
           </div>
+          {oneMonth && noTrackedSection ? (
+            <p className="mt-6 rounded-control border border-border bg-surface-muted px-4 py-3 text-sm leading-6 text-text-muted">
+              {BOOKLET_ONE_MONTH_PLAN_TEXT.noAchievementRateNote}
+            </p>
+          ) : null}
         </Panel>
 
         <Panel>
           <fieldset className="space-y-5" disabled={locked}>
-            <label className="block space-y-2 text-sm font-semibold">
-              <span>{BOOKLET_PLAN_TEXT.problemsAfterOneMonth} … (ไม่บังคับ)</span>
-              <textarea
-                className={textareaClassName}
-                maxLength={2000}
-                onChange={(event) => setProblemsAfterOneMonth(event.target.value)}
-                value={problemsAfterOneMonth}
-              />
-            </label>
+            {oneMonth ? null : (
+              <label className="block space-y-2 text-sm font-semibold">
+                <span>{BOOKLET_PLAN_TEXT.problemsAfterOneMonth} … (ไม่บังคับ)</span>
+                <textarea
+                  className={textareaClassName}
+                  maxLength={2000}
+                  onChange={(event) => setProblemsAfterOneMonth(event.target.value)}
+                  value={problemsAfterOneMonth}
+                />
+              </label>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block space-y-2 text-sm font-semibold">
                 <span>

@@ -1,7 +1,13 @@
 import { StatusBadge } from "@/components/ui/status-badge";
 
 import type { RoundHealthPathRow, RoundVitalsView } from "../services/round-query-service";
-import { formatRoundDate, formatRoundNumber, HEALTH_PATH_TIMEPOINT_LABELS } from "./round-labels";
+import {
+  formatRoundDate,
+  formatRoundNumber,
+  HEALTH_PATH_START_LABEL,
+  HEALTH_PATH_TIMELINE_NOTE,
+  HEALTH_PATH_TIMEPOINT_LABELS,
+} from "./round-labels";
 import { bloodPressureBand, bloodSugarBand, type VitalsBand } from "./vitals-bands";
 
 function BandBadge({ band }: { band: VitalsBand | null }): React.JSX.Element | null {
@@ -61,23 +67,30 @@ export function RoundVitalsValues({
   );
 }
 
-/** R2-H / SR-D9: ทบทวนเส้นทาง — the booklet timepoints, derived from each round's vitals (display only). */
+/**
+ * R2-H / SR-D9 / G-D14: ทบทวนเส้นทาง — the booklet p.47 timepoints, derived from each round's vitals (display only),
+ * from the "จุดเริ่มต้น" marker, with the booklet note below.
+ */
 export function HealthPathTimeline({ rows }: { rows: readonly RoundHealthPathRow[] }): React.JSX.Element {
   return (
-    <ol className="divide-y divide-border rounded-control border border-border">
-      {rows.map((row) => (
-        <li className="space-y-3 px-4 py-4" key={row.roundNumber}>
-          <p className="font-semibold text-text">
-            {HEALTH_PATH_TIMEPOINT_LABELS[row.roundNumber]}
-            <span className="ml-2 text-sm font-normal text-text-muted">ครั้งที่ {row.roundNumber}</span>
-          </p>
-          {row.vitals ? (
-            <RoundVitalsValues vitals={row.vitals} />
-          ) : (
-            <p className="text-sm text-text-muted">ยังไม่มีสัญญาณชีพ</p>
-          )}
-        </li>
-      ))}
-    </ol>
+    <div className="space-y-3">
+      <ol className="divide-y divide-border rounded-control border border-border">
+        <li className="px-4 py-3 text-sm font-semibold text-text-muted">{HEALTH_PATH_START_LABEL}</li>
+        {rows.map((row) => (
+          <li className="space-y-3 px-4 py-4" key={row.roundNumber}>
+            <p className="font-semibold text-text">
+              {HEALTH_PATH_TIMEPOINT_LABELS[row.roundNumber]}
+              <span className="ml-2 text-sm font-normal text-text-muted">ครั้งที่ {row.roundNumber}</span>
+            </p>
+            {row.vitals ? (
+              <RoundVitalsValues vitals={row.vitals} />
+            ) : (
+              <p className="text-sm text-text-muted">ยังไม่มีสัญญาณชีพ</p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm leading-6 text-text-muted">{HEALTH_PATH_TIMELINE_NOTE}</p>
+    </div>
   );
 }

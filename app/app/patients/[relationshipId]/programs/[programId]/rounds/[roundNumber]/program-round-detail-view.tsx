@@ -68,6 +68,7 @@ const TOOL_KEYS: Partial<Record<RoundStepState["code"], ServiceOneToolKey>> = {
   DREAM_CARD: "dreamCard",
   HEALTH_CHOICE: "healthChoice",
   MICRO_HABIT: "microHabit",
+  MY_CHANGE: "myChange",
 };
 
 const linkClassName = "font-semibold text-brand-strong underline decoration-brand-muted underline-offset-4";

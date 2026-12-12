@@ -193,6 +193,7 @@ function createDatabase() {
         serviceOneConfidences: [{ recordedAt, score: 10, improvementPlan: "gated" }],
         serviceOneHealthChoices: [{ recordedAt }],
         serviceOneMicroHabits: [],
+        serviceOneMyChanges: [],
         serviceOnePlanReviews: [],
         finalAssessment: {
           recordedAt,
@@ -433,6 +434,7 @@ describe("Patient SELF care read projections", () => {
       { label: "Confidence", recordedAt },
       { label: "ทางเลือกสุขภาพ", recordedAt },
       { label: "เป้าหมายพฤติกรรมเล็กๆ", recordedAt: null },
+      { label: "การเปลี่ยนแปลงของฉัน", recordedAt: null },
       { label: "ทบทวนแผนสุขภาพ", recordedAt: null },
     ]);
     expect(result.goalPlans[0]).toMatchObject({
@@ -874,6 +876,7 @@ describe("Patient SELF care read projections", () => {
       serviceOneConfidences: [],
       serviceOneHealthChoices: [],
       serviceOneMicroHabits: [],
+      serviceOneMyChanges: [],
       serviceOnePlanReviews: [],
       goalPlans: [],
       followups: [],
@@ -887,7 +890,7 @@ describe("Patient SELF care read projections", () => {
     );
     expect(result.rounds).toHaveLength(6);
     // Vitals (7 items) and the routine (1); G-D6: round 1 no longer lists the derived health path.
-    expect(result.overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 8, totalItems: 14 });
+    expect(result.overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 8, totalItems: 15 });
     expect(result.rounds[0]?.vitals).toMatchObject({ weight: 72, bmi: 26.4, recordedByDisplayName: null });
     expect(result.rounds[0]?.canManage).toBe(false);
     expect(result.overview.after.state).toBe("RECORDED");

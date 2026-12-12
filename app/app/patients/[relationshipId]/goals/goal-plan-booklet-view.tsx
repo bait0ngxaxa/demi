@@ -1,5 +1,5 @@
 import { Panel } from "@/components/ui/panel";
-import { BOOKLET_PLAN_TEXT } from "@/modules/goals/domain/goal-templates";
+import { BOOKLET_ONE_MONTH_PLAN_TEXT, BOOKLET_PLAN_TEXT } from "@/modules/goals/domain/goal-templates";
 import { getGoalTargetUnitLabel } from "@/modules/goals/presentation/goal-labels";
 import type { GoalPlanDetail } from "@/modules/goals/services/goal-query-service";
 
@@ -26,7 +26,10 @@ function goalLines(booklet: Booklet): string[] {
   ];
 }
 
-/** R2-E: แผน "สุขภาพดี" ของฉัน, read only, in booklet order. */
+/**
+ * R2-E: แผน "สุขภาพดี" ของฉัน, read only, in booklet order. G-D12: a 1-month plan shows the booklet p.15 form
+ * (no goals and no "หลังลองทำไปแล้ว 1 เดือน", with "อื่นๆ").
+ */
 export function GoalPlanBookletView({
   booklet,
   items,
@@ -38,10 +41,11 @@ export function GoalPlanBookletView({
     { key: "food", label: BOOKLET_PLAN_TEXT.food, category: "FOOD", value: booklet.food },
     { key: "exercise", label: BOOKLET_PLAN_TEXT.exercise, category: "EXERCISE", value: booklet.exercise },
   ] as const;
+  const oneMonth = booklet.horizon === "ONE_MONTH";
 
   return (
     <>
-      <Panel>
+      {oneMonth ? null : <Panel>
         <h2 className="text-xl font-semibold tracking-[-0.02em]">{BOOKLET_PLAN_TEXT.goalsHeading}</h2>
         <ul className="mt-4 space-y-2 text-sm leading-6 text-text">
           {goalLines(booklet).map((line) => (
@@ -51,10 +55,12 @@ export function GoalPlanBookletView({
             </li>
           ))}
         </ul>
-      </Panel>
+      </Panel>}
 
       <Panel>
-        <h2 className="text-xl font-semibold tracking-[-0.02em]">{BOOKLET_PLAN_TEXT.planHeading}</h2>
+        <h2 className="text-xl font-semibold tracking-[-0.02em]">
+          {oneMonth ? BOOKLET_ONE_MONTH_PLAN_TEXT.heading : BOOKLET_PLAN_TEXT.planHeading}
+        </h2>
         <div className="mt-5 divide-y divide-border border-y border-border">
           {sections.map(({ key, label, category, value }) => {
             const sectionItems = items.filter((item) => item.activityCategory === category);
@@ -90,14 +96,33 @@ export function GoalPlanBookletView({
               </section>
             );
           })}
+          {oneMonth ? (
+            <section className="py-5">
+              <h3 className="font-semibold text-text">{BOOKLET_ONE_MONTH_PLAN_TEXT.other}</h3>
+              {booklet.other ? (
+                <>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-text">
+                    {BOOKLET_ONE_MONTH_PLAN_TEXT.sectionText} {booklet.other.planText}
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-text-muted">
+                    {BOOKLET_ONE_MONTH_PLAN_TEXT.sectionStart} {booklet.other.startDate ? formatServiceDate(booklet.other.startDate) : "ไม่ได้ระบุ"}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-text-muted">{BOOKLET_ONE_MONTH_PLAN_TEXT.sectionNotSet}</p>
+              )}
+            </section>
+          ) : null}
         </div>
         <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <dt className="text-sm text-text-muted">{BOOKLET_PLAN_TEXT.problemsAfterOneMonth}</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text">
-              {booklet.problemsAfterOneMonth ?? "ไม่ได้ระบุ"}
-            </dd>
-          </div>
+          {oneMonth ? null : (
+            <div className="sm:col-span-2">
+              <dt className="text-sm text-text-muted">{BOOKLET_PLAN_TEXT.problemsAfterOneMonth}</dt>
+              <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text">
+                {booklet.problemsAfterOneMonth ?? "ไม่ได้ระบุ"}
+              </dd>
+            </div>
+          )}
           <div>
             <dt className="text-sm text-text-muted">
               {BOOKLET_PLAN_TEXT.patientSignature[0]} … {BOOKLET_PLAN_TEXT.patientSignature[1]}

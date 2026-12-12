@@ -1,6 +1,6 @@
 # งานที่ยังเหลือของ DEMI
 
-- **ปรับปรุง:** 2026-12-12 — Booklet guideline PR2a
+- **ปรับปรุง:** 2026-12-12 — Booklet guideline PR2b
 - **หลักฐาน:** [canonical register](./BUSINESS_FLOW_GAP_CANONICAL.md), [decision register §EC-2026-11-07](./WB_ALIGNMENT_DECISIONS.md#ec-2026-11-07), source/tests ที่อ้างในแต่ละแถว และคำยืนยัน Product Owner ในงาน Final Engineering Cleanup
 - **วิธีอ่าน:** implementation, เนื้อหาภายนอก, หลักฐาน operations และ governance เป็นคนละเรื่อง คำยืนยัน Product Owner ไม่ใช่ผล automated tests หรือหลักฐาน production
 
@@ -12,7 +12,7 @@
 
 Work navigation และโครงสร้าง UI ตาม role ปัจจุบันได้รับการยอมรับ ไม่ค้างงานออกแบบให้เหมือน Canva เดิม แนวทาง clinical/defaults ปัจจุบันได้รับการยอมรับเช่นกัน ไม่ค้างการออกแบบ PAM/PROMs หรือ health path ใหม่ Product Owner รายงานว่า cross-role และ mobile/LINE ผ่านการทดสอบ/ใช้งาน แต่ยังไม่มี logs, อุปกรณ์, environment หรือ artifacts รายกรณีในหลักฐานที่ส่งมาครั้งนี้
 
-งานต่อใน PR2b คือแบบฟอร์มตามสมุดของ **แผนดูแลตนเองใน 1 เดือน** ครั้งที่ 2 ตาม G-D5 ใน PR2a รายการนี้ใช้ Goal Plan แรกของ Program และต้องมีแผนก่อนจบครั้งที่ 2 ดู [handoff](../phases/BOOKLET_GUIDELINE_PR2A_HANDOFF.md)
+**Booklet guideline PR2b (ปิดการปรับตามสมุด):** แผนครั้งที่ 2–3 ใช้แบบฟอร์ม **แผน “ดูแลตนเอง” ของฉัน ใน 1 เดือน** (สมุด p.15) ครั้งที่ 4+ ใช้แบบ 3 เดือน, เพิ่ม **การเปลี่ยนแปลงของฉัน** ในครั้งที่ 1 และ 5 และชื่อจุดเวลา **ทบทวนเส้นทาง** ตามสมุด p.47 ([G-D10..G-D14](./WB_ALIGNMENT_DECISIONS.md#booklet-guideline-2026-12-11), [handoff](../phases/BOOKLET_GUIDELINE_PR2B_HANDOFF.md)). รายการจากสมุดไม่มีค้าง ช่องว่างรายงานที่ยังเหลือคือจำนวน **DM / Pre-DM** ในหัวรายงานเท่านั้น
 
 ## เนื้อหาภายนอกที่ยังไม่ยืนยันว่าได้รับ
 

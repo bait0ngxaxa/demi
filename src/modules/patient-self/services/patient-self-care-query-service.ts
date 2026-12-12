@@ -35,6 +35,7 @@ import {
   followupIdSchema,
   followupRelationshipIdSchema,
 } from "@/modules/followups/schemas/followup-schemas";
+import { goalPlanTitle } from "@/modules/goals/domain/goal-plan-horizon";
 import { getGoalActivity, getGoalTemplate } from "@/modules/goals/domain/goal-templates";
 import { GOAL_READ_CAPABILITY } from "@/modules/goals/policies/goal-policy";
 import {
@@ -187,7 +188,7 @@ export type PatientSelfCareJourney = {
 
 /** SR-D8: Service 1 tools are recorded per round; this shows the latest recorded time of each tool. */
 export type PatientSelfServiceOneActivity = {
-  label: "Routine" | "Floating Chart" | "Dream Card" | "Confidence" | "ทางเลือกสุขภาพ" | "เป้าหมายพฤติกรรมเล็กๆ" | "ทบทวนแผนสุขภาพ";
+  label: "Routine" | "Floating Chart" | "Dream Card" | "Confidence" | "ทางเลือกสุขภาพ" | "เป้าหมายพฤติกรรมเล็กๆ" | "การเปลี่ยนแปลงของฉัน" | "ทบทวนแผนสุขภาพ";
   recordedAt: Date | null;
 };
 
@@ -339,6 +340,7 @@ const goalPlanHistorySelect = {
   primaryGoalCode: true,
   templateKey: true,
   templateVersion: true,
+  planHorizon: true,
   patientProgram: {
     select: {
       status: true,
@@ -373,6 +375,7 @@ const programDetailSelect = {
   serviceOneConfidences: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   serviceOneHealthChoices: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   serviceOneMicroHabits: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  serviceOneMyChanges: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   serviceOnePlanReviews: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   finalAssessment: {
     select: {
@@ -394,6 +397,7 @@ const goalPlanDetailSelect = {
   weeklyNote: true,
   templateKey: true,
   templateVersion: true,
+  planHorizon: true,
   patientProgram: {
     select: {
       status: true,
@@ -634,7 +638,7 @@ function toGoalPlanHistoryItem(record: GoalPlanHistoryRecord): PatientSelfGoalPl
     goalPlanId: record.id,
     roundNumber: record.roundNumber,
     createdAt: record.createdAt,
-    primaryGoalLabel: primaryGoal.label,
+    primaryGoalLabel: goalPlanTitle(template, primaryGoal.label, record.planHorizon),
     program: getProgramContext(record.patientProgram),
   };
 }
@@ -956,6 +960,7 @@ export async function getOwnPatientProgramDetail(
         { label: "Confidence", recordedAt: program.serviceOneConfidences[0]?.recordedAt ?? null },
         { label: "ทางเลือกสุขภาพ", recordedAt: program.serviceOneHealthChoices[0]?.recordedAt ?? null },
         { label: "เป้าหมายพฤติกรรมเล็กๆ", recordedAt: program.serviceOneMicroHabits[0]?.recordedAt ?? null },
+        { label: "การเปลี่ยนแปลงของฉัน", recordedAt: program.serviceOneMyChanges[0]?.recordedAt ?? null },
         { label: "ทบทวนแผนสุขภาพ", recordedAt: program.serviceOnePlanReviews[0]?.recordedAt ?? null },
       ],
       goalPlans: goalPlanResults.items.map(toGoalPlanHistoryItem),
@@ -1103,7 +1108,7 @@ export async function getOwnPatientGoalPlanDetail(
       relationship,
       roundNumber: record.roundNumber,
       createdAt: record.createdAt,
-      primaryGoalLabel: primaryGoal.label,
+      primaryGoalLabel: goalPlanTitle(template, primaryGoal.label, record.planHorizon),
       program: getProgramContext(record.patientProgram),
       primaryGoalNote: record.primaryGoalNote,
       weeklyNote: record.weeklyNote,

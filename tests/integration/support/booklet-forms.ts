@@ -24,6 +24,23 @@ export function bookletGoalPayload(overrides: Record<string, unknown> = {}): Rec
   return { items: BOOKLET_GOAL_ITEMS, booklet: bookletPlan(), ...overrides };
 }
 
+/**
+ * G-D11: a 1-month plan (Program rounds 2-3: the first plan and a round-3 adjustment): food and exercise with
+ * their activity items, no goals and no "หลังลองทำไปแล้ว 1 เดือน". The server sets the horizon from the round.
+ */
+export function oneMonthPlan(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return bookletPlan({
+    goals: { weightLossKg: null, waistCm: null, bloodSugarMgDl: null, hba1cPercent: null, customText: null },
+    other: null,
+    ...overrides,
+  });
+}
+
+/** The payload part of a 1-month Goal Plan request (no scope or nonce). */
+export function oneMonthGoalPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { items: BOOKLET_GOAL_ITEMS, booklet: oneMonthPlan(), ...overrides };
+}
+
 /** A dated life table with one row (R2-G). */
 export function routineTable(routineDate = "2026-10-20"): Record<string, unknown> {
   return {
@@ -64,4 +81,14 @@ export function withDefaults<A, I, D, T>(
 ): (actor: A, input: I, dependencies?: D) => Promise<T> {
   return (actor, input, dependencies) =>
     service(actor, (typeof input === "object" && input !== null ? { ...defaults, ...input } : input) as I, dependencies);
+}
+
+/** G-D13: การเปลี่ยนแปลงของฉัน of round 1 ("ปัจจุบัน" and "อนาคต"). */
+export function myChangeRoundOne(currentText = "เหนื่อยง่าย ปวดเข่า"): Record<string, unknown> {
+  return { currentText, futureText: "เดินแล้วไม่เจ็บเข่า" };
+}
+
+/** G-D13: การเปลี่ยนแปลงของฉัน of round 5 ("3 เดือนต่อมา"). */
+export function myChangeRoundFive(threeMonthsLaterText = "รอบเอวลดลง น้ำหนักลดลง"): Record<string, unknown> {
+  return { threeMonthsLaterText };
 }

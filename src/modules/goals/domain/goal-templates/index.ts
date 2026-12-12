@@ -17,7 +17,7 @@ export type {
   GoalTemplate,
 } from "./types";
 
-export { BOOKLET_PLAN_TEXT, BOOKLET_PRIMARY_GOAL_CODE } from "./booklet-v1";
+export { BOOKLET_ONE_MONTH_PLAN_TEXT, BOOKLET_PLAN_TEXT, BOOKLET_PRIMARY_GOAL_CODE } from "./booklet-v1";
 
 export const GOAL_TEMPLATE_KEY = "demi-goals" as const;
 /** R2-E: new plans use the booklet template; legacy-prototype-v1 plans stay readable. */

@@ -86,6 +86,7 @@ async function cleanFixture(fixture: Fixture): Promise<void> {
     await prisma.patientProgramServiceOneConfidence.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientProgramServiceOneHealthChoice.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientProgramServiceOneMicroHabit.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramServiceOneMyChange.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientProgramServiceOnePlanReview.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientFinalAssessment.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientGoalPlan.updateMany({

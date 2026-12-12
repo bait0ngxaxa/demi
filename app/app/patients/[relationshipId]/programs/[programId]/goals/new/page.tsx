@@ -61,13 +61,16 @@ export default async function NewProgramGoalPlanPage({
   const parsedSourceFollowupId = goalPlanSourceFollowupIdSchema.safeParse(
     Array.isArray(query.sourceFollowupId) ? query.sourceFollowupId[0] : query.sourceFollowupId,
   );
+  const sourceFollowupId = parsedSourceFollowupId.success ? parsedSourceFollowupId.data : null;
   let programDetail;
   let context;
 
   try {
     programDetail = await getPatientProgramDetail(actor, relationshipId, programId);
+    // G-D10: the Follow-up's round sets the plan's horizon (1-month form in rounds 2-3).
     context = await getGoalPlanCreateContextForProgram(actor, programDetail.programId, {
       requestedScreeningId,
+      sourceFollowupId,
     });
   } catch (error: unknown) {
     if (error instanceof NotFoundError) {
@@ -103,9 +106,10 @@ export default async function NewProgramGoalPlanPage({
         kind: "program",
         patientProgramId: context.patientProgramId,
         relationshipId,
-        sourceFollowupId: parsedSourceFollowupId.success ? parsedSourceFollowupId.data : null,
+        sourceFollowupId,
         returnTo: parseRoundReturnPath(query.returnTo),
       }}
+      planHorizon={context.planHorizon}
       submissionNonce={randomUUID()}
       template={context.template}
     />

@@ -14,6 +14,7 @@ vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({ co
 vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({ associatePatientProgramServiceOneArtifactAction: vi.fn(), recordPatientProgramServiceOneConfidenceAction: vi.fn(), recordPatientProgramServiceOneDreamCardAction: vi.fn(),
  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
  recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
+ recordPatientProgramServiceOneMyChangeAction: vi.fn(),
  recordPatientProgramServiceOnePlanReviewAction: vi.fn(), recordPatientProgramServiceOneFloatingChartAction: vi.fn(), recordPatientProgramServiceOneRoutineAction: vi.fn() }));
 vi.mock("@/modules/screening/transport/server-actions", () => ({ submitScreeningAction: vi.fn() }));
 

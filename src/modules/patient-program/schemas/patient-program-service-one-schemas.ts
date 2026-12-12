@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { MAX_PROGRAM_ROUNDS } from "@/modules/patient-program-rounds/domain/round-catalog";
+import {
+  MAX_PROGRAM_ROUNDS,
+  MY_CHANGE_FIRST_ROUND,
+  MY_CHANGE_LATER_ROUND,
+} from "@/modules/patient-program-rounds/domain/round-catalog";
 
 import { patientEvidenceArtifactIdSchema } from "@/modules/patient-evidence/schemas/patient-evidence-schemas";
 import { serviceDateSchema } from "@/shared/time/service-date";
@@ -15,6 +19,8 @@ export const ROUTINE_TEXT_MAX_LENGTH = 500;
 export const BOOKLET_TEXT_MAX_LENGTH = 1_000;
 export const BOOKLET_NAME_MAX_LENGTH = 120;
 export const MICRO_HABIT_GOAL_MAX_LENGTH = 500;
+/** G-D13: each การเปลี่ยนแปลงของฉัน text (DB VARCHAR(1000) + CHECK). */
+export const MY_CHANGE_TEXT_MAX_LENGTH = 1_000;
 
 /** G-D2: "ฉันเลือก" ทาง A / ทาง B / ทาง C / ขอไปคิด/ปรึกษาครอบครัวก่อน. */
 export const HEALTH_CHOICE_OPTIONS = ["A", "B", "C", "UNDECIDED"] as const;
@@ -69,6 +75,7 @@ export const patientProgramServiceOneActivitySchema = z.enum([
   "HEALTH_CHOICE",
   "MICRO_HABIT",
   "PLAN_REVIEW",
+  "MY_CHANGE",
 ]);
 
 /**
@@ -83,6 +90,7 @@ export const patientProgramServiceOneArtifactActivitySchema = z.enum([
   "HEALTH_CHOICE",
   "MICRO_HABIT",
   "PLAN_REVIEW",
+  "MY_CHANGE",
 ]);
 
 export type PatientProgramServiceOneActivity = z.output<
@@ -201,6 +209,32 @@ export const patientProgramServiceOnePlanReviewRequestSchema = z
   })
   .strict();
 
+/**
+ * G-D13: การเปลี่ยนแปลงของฉัน. Round 1 requires "ปัจจุบัน" and "อนาคต"; round 5 requires "3 เดือนต่อมา"; the other
+ * texts of the round stay empty. Any other round is refused (DB CHECK as well).
+ */
+export const patientProgramServiceOneMyChangeRequestSchema = z
+  .object({
+    patientProgramId: patientProgramIdSchema,
+    roundNumber: serviceOneRoundNumberSchema,
+    submissionNonce: z.string().uuid().optional(),
+    currentText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
+    futureText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
+    threeMonthsLaterText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    const valid = value.roundNumber === MY_CHANGE_FIRST_ROUND
+      ? value.currentText !== null && value.futureText !== null && value.threeMonthsLaterText === null
+      : value.roundNumber === MY_CHANGE_LATER_ROUND
+        ? value.currentText === null && value.futureText === null && value.threeMonthsLaterText !== null
+        : false;
+
+    if (!valid) {
+      context.addIssue({ code: "custom", message: "การเปลี่ยนแปลงของฉันไม่ตรงกับครั้งบริการ", path: ["roundNumber"] });
+    }
+  });
+
 export const patientProgramServiceOneArtifactAssociationRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
@@ -229,6 +263,9 @@ export type PatientProgramServiceOneHealthChoiceRequest = z.output<
 >;
 export type PatientProgramServiceOneMicroHabitRequest = z.output<
   typeof patientProgramServiceOneMicroHabitRequestSchema
+>;
+export type PatientProgramServiceOneMyChangeRequest = z.output<
+  typeof patientProgramServiceOneMyChangeRequestSchema
 >;
 export type PatientProgramServiceOnePlanReviewRequest = z.output<
   typeof patientProgramServiceOnePlanReviewRequestSchema

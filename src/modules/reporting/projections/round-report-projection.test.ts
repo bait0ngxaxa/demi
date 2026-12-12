@@ -4,7 +4,7 @@ import { completedExtraRounds, projectRoundReports, roundAchieveScore, roundEnde
 
 const now = new Date("2026-10-28T00:00:00Z");
 function facts(count: number): ProgramRoundFacts {
-  const result: ProgramRoundFacts = { programActive: true, preferredName: null, screenings: { PAM: null, PROMS: null }, roundVitals: {}, followups: {}, tools: { CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: {}, MICRO_HABIT: {} }, firstGoalPlan: null, healthPathReviewed: null, completions: {}, skips: {}, rounds: {} };
+  const result: ProgramRoundFacts = { programActive: true, preferredName: null, screenings: { PAM: null, PROMS: null }, roundVitals: {}, followups: {}, tools: { CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: {}, MICRO_HABIT: {}, MY_CHANGE: {} }, firstGoalPlan: null, healthPathReviewed: null, completions: {}, skips: {}, rounds: {} };
   for (let round = 1; round <= count; round += 1) {
     const done: RoundPlanItemFact = { id: `done-${round}`, stepCode: "CUSTOM", customTitle: "ทำแล้ว", position: 1, removed: false, done: { at: now, byDisplayName: null, byPatient: true } };
     result.rounds[round] = { planItems: [done, { ...done, id: `todo-${round}`, position: 2, done: null }, { ...done, id: `removed-${round}`, position: 3, removed: true }] };

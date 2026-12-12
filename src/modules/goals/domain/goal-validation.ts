@@ -6,6 +6,7 @@ import {
   type GoalPlanBookletInput,
   type GoalPlanSubmitRequest,
 } from "../schemas/goal-schemas";
+import type { GoalPlanHorizon } from "./goal-plan-horizon";
 import { BOOKLET_PRIMARY_GOAL_CODE, getGoalActivity } from "./goal-templates";
 import type { GoalActivityCategory, GoalActivityDefinition, GoalTemplate } from "./goal-templates";
 
@@ -17,8 +18,9 @@ export type ValidatedGoalPlanItem = {
   sortOrder: number;
 };
 
-/** R2-E: the booklet fields of a booklet-v1 plan, as stored on PatientGoalPlan. */
+/** R2-E / G-D10..G-D11: the booklet fields of a booklet-v1 plan, as stored on PatientGoalPlan. */
 export type ValidatedGoalPlanBooklet = {
+  planHorizon: GoalPlanHorizon;
   goalWeightLossKg: number | null;
   goalWaistCm: number | null;
   goalBloodSugarMgDl: number | null;
@@ -30,6 +32,8 @@ export type ValidatedGoalPlanBooklet = {
   exercisePlanText: string | null;
   exerciseStartDate: Date | null;
   exerciseNotSet: boolean;
+  otherPlanText: string | null;
+  otherStartDate: Date | null;
   problemsAfterOneMonth: string | null;
   patientSignatureName: string | null;
   witnessSignatureName: string | null;
@@ -113,25 +117,13 @@ const BOOKLET_SECTIONS = [
 ] as const satisfies readonly (readonly ["food" | "exercise", GoalActivityCategory])[];
 
 /**
- * R2-E: at least one goal; each section has its text and at least one activity item of its category,
- * or is marked "ไม่ได้ตั้งเป้า" with neither text, start date nor items.
+ * A chosen food or exercise section has its text and at least one activity item of its category; one marked
+ * "ไม่ได้ตั้งเป้า" has neither text, start date nor items (R2-E, kept by G-D11).
  */
-function validateBooklet(
+function validateBookletSections(
   booklet: GoalPlanBookletInput,
   items: readonly { category: GoalActivityCategory }[],
-): ValidatedGoalPlanBooklet {
-  const goals = booklet.goals;
-  const hasGoal =
-    goals.weightLossKg !== null ||
-    goals.waistCm !== null ||
-    goals.bloodSugarMgDl !== null ||
-    goals.hba1cPercent !== null ||
-    goals.customText !== null;
-
-  if (!hasGoal) {
-    throw new ValidationError("เลือกเป้าหมาย “สุขภาพดี” อย่างน้อย 1 ข้อ");
-  }
-
+): void {
   for (const [section, category] of BOOKLET_SECTIONS) {
     const value = booklet[section];
     const sectionItems = items.filter((item) => item.category === category).length;
@@ -144,8 +136,63 @@ function validateBooklet(
       throw new ValidationError("กรอก “โดย ฉันจะ …” และเลือกกิจกรรมอย่างน้อย 1 รายการ หรือเลือก “ไม่ได้ตั้งเป้า”");
     }
   }
+}
+
+function hasBookletGoal(goals: GoalPlanBookletInput["goals"]): boolean {
+  return (
+    goals.weightLossKg !== null ||
+    goals.waistCm !== null ||
+    goals.bloodSugarMgDl !== null ||
+    goals.hba1cPercent !== null ||
+    goals.customText !== null
+  );
+}
+
+/**
+ * R2-E (THREE_MONTH, booklet p.33): at least one goal and at least one activity item; no "อื่นๆ".
+ * G-D11 (ONE_MONTH, booklet p.15): no goals and no "หลังลองทำไปแล้ว 1 เดือน ฉันพบปัญหา"; at least one of food,
+ * exercise or "อื่นๆ" is chosen. "อื่นๆ" is chosen by its text; its start date needs the text.
+ */
+function validateBooklet(
+  booklet: GoalPlanBookletInput,
+  items: readonly { category: GoalActivityCategory }[],
+  horizon: GoalPlanHorizon,
+): ValidatedGoalPlanBooklet {
+  const goals = booklet.goals;
+  const other = booklet.other;
+
+  if (other && other.planText === null && other.startDate !== null) {
+    throw new ValidationError("ระบุ “โดย ฉันจะ …” ของหัวข้ออื่นๆ ก่อนระบุวันเริ่ม");
+  }
+
+  const otherChosen = other !== null && other.planText !== null;
+
+  if (horizon === "ONE_MONTH") {
+    if (hasBookletGoal(goals) || booklet.problemsAfterOneMonth !== null) {
+      throw new ValidationError("Goal Plan data does not match the 1-month booklet plan");
+    }
+
+    if (booklet.food.notSet && booklet.exercise.notSet && !otherChosen) {
+      throw new ValidationError("เลือกแผนดูแลตนเองอย่างน้อย 1 ข้อ");
+    }
+  } else {
+    if (other !== null && (other.planText !== null || other.startDate !== null)) {
+      throw new ValidationError("Goal Plan data does not match the 3-month booklet plan");
+    }
+
+    if (!hasBookletGoal(goals)) {
+      throw new ValidationError("เลือกเป้าหมาย “สุขภาพดี” อย่างน้อย 1 ข้อ");
+    }
+
+    if (items.length === 0) {
+      throw new ValidationError("Goal Plan data is invalid");
+    }
+  }
+
+  validateBookletSections(booklet, items);
 
   return {
+    planHorizon: horizon,
     goalWeightLossKg: goals.weightLossKg,
     goalWaistCm: goals.waistCm,
     goalBloodSugarMgDl: goals.bloodSugarMgDl,
@@ -157,15 +204,22 @@ function validateBooklet(
     exercisePlanText: booklet.exercise.planText,
     exerciseStartDate: booklet.exercise.startDate ? serviceDateToUtcDate(booklet.exercise.startDate) : null,
     exerciseNotSet: booklet.exercise.notSet,
+    otherPlanText: otherChosen ? other.planText : null,
+    otherStartDate: otherChosen && other.startDate ? serviceDateToUtcDate(other.startDate) : null,
     problemsAfterOneMonth: booklet.problemsAfterOneMonth,
     patientSignatureName: booklet.patientSignatureName,
     witnessSignatureName: booklet.witnessSignatureName,
   };
 }
 
+/**
+ * `horizon` is the server-derived plan horizon (G-D10); it applies to booklet plans only and is never taken
+ * from the client.
+ */
 export function validateGoalPlanInput(
   input: unknown,
   template: GoalTemplate,
+  horizon: GoalPlanHorizon = "THREE_MONTH",
 ): ValidatedGoalPlan {
   const parsed = goalPlanSubmitRequestSchema.safeParse(input);
 
@@ -180,7 +234,7 @@ export function validateGoalPlanInput(
     if (data.primaryGoalCode !== undefined || data.primaryGoalNote?.trim() || data.weeklyNote?.trim() || !data.booklet) {
       throw new ValidationError("Goal Plan data does not match the booklet template");
     }
-  } else if (data.booklet || data.primaryGoalCode === undefined) {
+  } else if (data.booklet || data.primaryGoalCode === undefined || data.items.length === 0) {
     throw new ValidationError("Goal Plan data does not match the template");
   }
 
@@ -217,7 +271,7 @@ export function validateGoalPlanInput(
     primaryGoalNote: normalizeOptionalText(data.primaryGoalNote),
     weeklyNote: normalizeOptionalText(data.weeklyNote),
     items,
-    booklet: template.booklet && data.booklet ? validateBooklet(data.booklet, categories) : null,
+    booklet: template.booklet && data.booklet ? validateBooklet(data.booklet, categories, horizon) : null,
   };
 }
 

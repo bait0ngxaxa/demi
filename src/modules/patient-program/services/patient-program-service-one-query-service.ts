@@ -8,6 +8,8 @@ import type {
 
 import {
   DREAM_CARD_ROUND,
+  MY_CHANGE_FIRST_ROUND,
+  MY_CHANGE_LATER_ROUND,
   PLAN_REVIEW_RECORD_ROUND,
   SERVICE_ONE_HOME_ROUND,
 } from "@/modules/patient-program-rounds/domain/round-catalog";
@@ -126,6 +128,19 @@ export const patientProgramServiceOneSelect = {
       serviceOneArtifactAssociation: artifactAssociationSelect,
     },
   },
+  // G-D13: การเปลี่ยนแปลงของฉัน (rounds 1 and 5).
+  serviceOneMyChanges: {
+    orderBy: { roundNumber: "asc" },
+    select: {
+      roundNumber: true,
+      currentText: true,
+      futureText: true,
+      threeMonthsLaterText: true,
+      recordedAt: true,
+      recordedByUser: recordedByUserSelect,
+      serviceOneArtifactAssociation: artifactAssociationSelect,
+    },
+  },
   serviceOnePlanReviews: {
     orderBy: { roundNumber: "asc" },
     select: {
@@ -213,6 +228,17 @@ export type PatientProgramServiceOneProjection = {
     companionName: string | null;
     evidence: PatientProgramServiceOneEvidenceProjection | null;
   };
+  /**
+   * G-D13: การเปลี่ยนแปลงของฉัน. Round 1 holds currentText/futureText, round 5 threeMonthsLaterText; round 5 also
+   * carries the round-1 texts so the three panels read as one journey.
+   */
+  myChange: PatientProgramServiceOneActivityProjection & {
+    currentText: string | null;
+    futureText: string | null;
+    threeMonthsLaterText: string | null;
+    evidence: PatientProgramServiceOneEvidenceProjection | null;
+    roundOne: { currentText: string | null; futureText: string | null } | null;
+  };
   /** G-D4: round 2 ทบทวนแผนสุขภาพ, with the round-1 plan it reviews (round 2 only). */
   planReview: PatientProgramServiceOneActivityProjection & {
     followedPlan: boolean | null;
@@ -238,6 +264,7 @@ export const SERVICE_ONE_LISTED_TOOLS = [
   ["confidence", "CONFIDENCE_RULER"],
   ["healthChoice", "HEALTH_CHOICE"],
   ["microHabit", "MICRO_HABIT"],
+  ["myChange", "MY_CHANGE"],
 ] as const;
 
 export type PatientProgramServiceOneListedTool = (typeof SERVICE_ONE_LISTED_TOOLS)[number][0] | "planReview";
@@ -259,6 +286,7 @@ export function withoutPatientProgramServiceOneRecorders<
     confidence: { ...projection.confidence, recordedBy: null },
     healthChoice: { ...projection.healthChoice, recordedBy: null },
     microHabit: { ...projection.microHabit, recordedBy: null },
+    myChange: { ...projection.myChange, recordedBy: null },
     planReview: { ...projection.planReview, recordedBy: null },
   };
 }
@@ -394,6 +422,8 @@ export function toPatientProgramServiceOneProjection(
   const healthChoice = inRound(record?.serviceOneHealthChoices, roundNumber);
   const microHabit = inRound(record?.serviceOneMicroHabits, roundNumber);
   const planReview = inRound(record?.serviceOnePlanReviews, roundNumber);
+  const myChange = inRound(record?.serviceOneMyChanges, roundNumber);
+  const roundOneMyChange = roundNumber === MY_CHANGE_LATER_ROUND ? inRound(record?.serviceOneMyChanges, MY_CHANGE_FIRST_ROUND) : null;
 
   return {
     routine: {
@@ -439,6 +469,16 @@ export function toPatientProgramServiceOneProjection(
       contractMade: microHabit?.contractMade ?? null,
       companionName: microHabit?.companionName ?? null,
       evidence: toEvidenceProjection(microHabit),
+    },
+    myChange: {
+      ...toActivityProjection(myChange),
+      currentText: myChange?.currentText ?? null,
+      futureText: myChange?.futureText ?? null,
+      threeMonthsLaterText: myChange?.threeMonthsLaterText ?? null,
+      evidence: toEvidenceProjection(myChange),
+      roundOne: roundNumber === MY_CHANGE_LATER_ROUND
+        ? { currentText: roundOneMyChange?.currentText ?? null, futureText: roundOneMyChange?.futureText ?? null }
+        : null,
     },
     planReview: {
       ...toActivityProjection(planReview),

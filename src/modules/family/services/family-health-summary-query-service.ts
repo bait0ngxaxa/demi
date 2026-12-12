@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma, Role, type AppointmentStatus, type AppointmentType } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { goalPlanTitle } from "@/modules/goals/domain/goal-plan-horizon";
 import { getGoalActivity, getGoalTemplate } from "@/modules/goals/domain/goal-templates";
 import { fromMedicationTimeCarrier } from "@/modules/medications/domain/medication-local-time";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
@@ -122,7 +123,7 @@ export async function getFamilyHealthSummary(
           where: ongoingHospitalWhere, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: HOSPITAL_LIMIT,
           select: { ...serviceProgressRelationshipSelect, goalPlans: {
             orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1,
-            select: { roundNumber: true, createdAt: true, templateKey: true, templateVersion: true, primaryGoalCode: true,
+            select: { roundNumber: true, createdAt: true, templateKey: true, templateVersion: true, planHorizon: true, primaryGoalCode: true,
               goalWeightLossKg: true, goalWaistCm: true, goalBloodSugarMgDl: true, goalHba1cPercent: true,
               items: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { activityCode: true, targetDays: true, targetValue: true, targetUnit: true } } },
           } },
@@ -175,7 +176,7 @@ export async function getFamilyHealthSummary(
           const primaryGoal = template?.primaryGoals.find((goal) => goal.code === plan.primaryGoalCode);
           if (!template || !primaryGoal) throw new InfrastructureError("The historical Goal Plan template is unavailable");
           return {
-            hospitalName: row.hospital.name, roundNumber: plan.roundNumber, createdAt: plan.createdAt, primaryGoalLabel: primaryGoal.label,
+            hospitalName: row.hospital.name, roundNumber: plan.roundNumber, createdAt: plan.createdAt, primaryGoalLabel: goalPlanTitle(template, primaryGoal.label, plan.planHorizon),
             targets: { weightLossKg: plan.goalWeightLossKg, waistCm: plan.goalWaistCm, bloodSugarMgDl: plan.goalBloodSugarMgDl, hba1cPercent: plan.goalHba1cPercent },
             activities: plan.items.map((item) => {
               const activity = getGoalActivity(template, item.activityCode);

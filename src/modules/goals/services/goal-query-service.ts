@@ -37,6 +37,8 @@ import {
   type GoalActivityCategory,
   type GoalTemplate,
 } from "../domain/goal-templates";
+import { goalPlanHorizonForProgramRound, goalPlanTitle, type GoalPlanHorizon } from "../domain/goal-plan-horizon";
+import { resolveGoalPlanHorizon } from "./goal-plan-horizon-resolver";
 import { GOAL_PLAN_CAPABILITY, GOAL_READ_CAPABILITY } from "../policies/goal-policy";
 import {
   goalPlanIdSchema,
@@ -56,6 +58,8 @@ export type GoalQueryDependencies = {
 
 export type GoalPlanCreateDependencies = GoalQueryDependencies & {
   requestedScreeningId?: unknown;
+  /** Program plans: the Follow-up that chose "ปรับแผน"; it sets the plan's horizon (G-D10). */
+  sourceFollowupId?: string | null;
 };
 
 export type GoalScreeningContext = ScreeningSummary;
@@ -89,6 +93,8 @@ export type GoalPlanCreateContext = {
   patient: GoalPatientSummary;
   latestScreening: GoalScreeningContext | null;
   template: GoalTemplate;
+  /** G-D10: the booklet form of the new plan, derived on the server as the create service does. */
+  planHorizon: GoalPlanHorizon;
 };
 
 export type GoalPlanProgramCreateContext = GoalPlanCreateContext & {
@@ -108,6 +114,8 @@ export type GoalPlanItemDetail = {
 
 /** R2-E: the booklet fields of a booklet-v1 plan. Dates are calendar dates (YYYY-MM-DD). */
 export type GoalPlanBookletDetail = {
+  /** G-D10: which booklet form the plan was made with. */
+  horizon: GoalPlanHorizon;
   goals: {
     weightLossKg: number | null;
     waistCm: number | null;
@@ -117,6 +125,8 @@ export type GoalPlanBookletDetail = {
   };
   food: { notSet: boolean; planText: string | null; startDate: string | null };
   exercise: { notSet: boolean; planText: string | null; startDate: string | null };
+  /** G-D11: "อื่นๆ" of a 1-month plan; null when not chosen. */
+  other: { planText: string; startDate: string | null } | null;
   problemsAfterOneMonth: string | null;
   patientSignatureName: string | null;
   witnessSignatureName: string | null;
@@ -179,6 +189,7 @@ const goalHistorySelect = {
   primaryGoalCode: true,
   templateKey: true,
   templateVersion: true,
+  planHorizon: true,
   sourceScreeningAssessmentId: true,
   createdByUser: {
     select: {
@@ -205,6 +216,7 @@ const goalDetailSelect = {
   weeklyNote: true,
   templateKey: true,
   templateVersion: true,
+  planHorizon: true,
   sourceScreeningAssessmentId: true,
   goalWeightLossKg: true,
   goalWaistCm: true,
@@ -217,6 +229,8 @@ const goalDetailSelect = {
   exercisePlanText: true,
   exerciseStartDate: true,
   exerciseNotSet: true,
+  otherPlanText: true,
+  otherStartDate: true,
   problemsAfterOneMonth: true,
   patientSignatureName: true,
   witnessSignatureName: true,
@@ -260,6 +274,7 @@ const goalPlanReferenceSelect = {
   weeklyNote: true,
   templateKey: true,
   templateVersion: true,
+  planHorizon: true,
   items: {
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     select: {
@@ -341,14 +356,15 @@ function getHistoricalTemplate(templateKey: string, templateVersion: string): Go
   return template;
 }
 
-function getPrimaryGoalLabel(template: GoalTemplate, primaryGoalCode: string): string {
+/** G-D12: a 1-month booklet plan is titled with the 1-month booklet heading. */
+function getPrimaryGoalLabel(template: GoalTemplate, primaryGoalCode: string, horizon: GoalPlanHorizon): string {
   const goal = template.primaryGoals.find((candidate) => candidate.code === primaryGoalCode);
 
   if (!goal) {
     throw new InfrastructureError("The historical primary Goal is unavailable");
   }
 
-  return goal.label;
+  return goalPlanTitle(template, goal.label, horizon);
 }
 
 function assertHistoricalItems(template: GoalTemplate, records: Array<{ activityCode: string }>): void {
@@ -372,7 +388,7 @@ function toHistoryItem(
     createdAt: record.createdAt,
     createdByDisplayName: toDisplayName(record.createdByUser.person),
     primaryGoalCode: record.primaryGoalCode,
-    primaryGoalLabel: getPrimaryGoalLabel(template, record.primaryGoalCode),
+    primaryGoalLabel: getPrimaryGoalLabel(template, record.primaryGoalCode, record.planHorizon),
     activityCount: record._count.items,
     templateKey: record.templateKey,
     templateVersion: record.templateVersion,
@@ -390,6 +406,7 @@ function toBookletDetail(record: GoalDetailRecord, template: GoalTemplate): Goal
   }
 
   return {
+    horizon: record.planHorizon,
     goals: {
       weightLossKg: record.goalWeightLossKg,
       waistCm: record.goalWaistCm,
@@ -407,6 +424,9 @@ function toBookletDetail(record: GoalDetailRecord, template: GoalTemplate): Goal
       planText: record.exercisePlanText,
       startDate: toDateOnly(record.exerciseStartDate),
     },
+    other: record.otherPlanText
+      ? { planText: record.otherPlanText, startDate: toDateOnly(record.otherStartDate) }
+      : null,
     problemsAfterOneMonth: record.problemsAfterOneMonth,
     patientSignatureName: record.patientSignatureName,
     witnessSignatureName: record.witnessSignatureName,
@@ -429,7 +449,7 @@ function toDetail(
     createdAt: record.createdAt,
     createdByDisplayName: toDisplayName(record.createdByUser.person),
     primaryGoalCode: record.primaryGoalCode,
-    primaryGoalLabel: getPrimaryGoalLabel(template, record.primaryGoalCode),
+    primaryGoalLabel: getPrimaryGoalLabel(template, record.primaryGoalCode, record.planHorizon),
     primaryGoalNote: record.primaryGoalNote,
     weeklyNote: record.weeklyNote,
     templateKey: record.templateKey,
@@ -481,7 +501,7 @@ function toGoalPlanReference(record: GoalPlanReferenceRecord): AccessibleGoalPla
     roundNumber: record.roundNumber,
     createdAt: record.createdAt,
     primaryGoalCode: record.primaryGoalCode,
-    primaryGoalLabel: getPrimaryGoalLabel(template, record.primaryGoalCode),
+    primaryGoalLabel: getPrimaryGoalLabel(template, record.primaryGoalCode, record.planHorizon),
     primaryGoalNote: record.primaryGoalNote,
     weeklyNote: record.weeklyNote,
     items: record.items.map((item) => {
@@ -703,6 +723,7 @@ export async function getGoalPlanCreateContext(
       patient: access.patient,
       latestScreening,
       template,
+      planHorizon: goalPlanHorizonForProgramRound(null),
     };
   } catch (error: unknown) {
     if (error instanceof ApplicationError) {
@@ -826,6 +847,11 @@ export async function getGoalPlanCreateContextForProgram(
       patient: toGoalPatientSummary(access),
       latestScreening,
       template,
+      planHorizon: await resolveGoalPlanHorizon(
+        database,
+        normalizedProgramId,
+        dependencies.sourceFollowupId?.toLowerCase() ?? null,
+      ),
     };
   } catch (error: unknown) {
     if (error instanceof ApplicationError) {

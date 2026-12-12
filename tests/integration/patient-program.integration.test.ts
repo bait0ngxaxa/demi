@@ -60,7 +60,7 @@ import {
   openGoalPlanRound,
   openProgramRound,
 } from "./support/program-rounds";
-import { bookletGoalPayload, bookletPlan, dreamCard, routineTable, withDefaults } from "./support/booklet-forms";
+import { bookletPlan, dreamCard, oneMonthGoalPayload, oneMonthPlan, routineTable, withDefaults } from "./support/booklet-forms";
 import { withProgramGoalPlan } from "./support/program-followups";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 
@@ -115,6 +115,7 @@ async function clearDatabase(): Promise<void> {
   await prisma.patientProgramServiceOneConfidence.deleteMany();
   await prisma.patientProgramServiceOneHealthChoice.deleteMany();
   await prisma.patientProgramServiceOneMicroHabit.deleteMany();
+  await prisma.patientProgramServiceOneMyChange.deleteMany();
   await prisma.patientProgramServiceOnePlanReview.deleteMany();
   await prisma.patientProgramServiceOneDreamCard.deleteMany();
   await prisma.patientProgramServiceOneFloatingChart.deleteMany();
@@ -335,7 +336,8 @@ function goalProgramInput(
     patientProgramId,
     submissionNonce: randomUUID(),
     sourceScreeningAssessmentId: null,
-    ...bookletGoalPayload(),
+    // G-D10: Program plans of rounds 2-3 (every plan of these tests) use the 1-month form.
+    ...oneMonthGoalPayload(),
     ...overrides,
   };
 }
@@ -1346,7 +1348,7 @@ describe("Phase 15B.0 Patient Program PostgreSQL workflow", () => {
     );
     const goalA2 = await createGoalPlanForProgram(
       owner.actor,
-      goalProgramInput(programA.patientProgramId, { booklet: bookletPlan({ problemsAfterOneMonth: "ทำได้ไม่ครบ" }) }),
+      goalProgramInput(programA.patientProgramId, { booklet: oneMonthPlan({ other: { planText: "นอนก่อนสี่ทุ่ม", startDate: null } }) }),
     );
     const followupA1 = await createFollowupForProgram(
       owner.actor,

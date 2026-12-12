@@ -26,6 +26,7 @@ import {
   patientProgramServiceOneArtifactAssociationRequestSchema,
   patientProgramServiceOneHealthChoiceRequestSchema,
   patientProgramServiceOneMicroHabitRequestSchema,
+  patientProgramServiceOneMyChangeRequestSchema,
   patientProgramServiceOnePlanReviewRequestSchema,
   patientProgramServiceOneRoutineRequestSchema,
   type PatientProgramServiceOneActivity as PatientProgramServiceOneActivitySchema,
@@ -36,12 +37,14 @@ import {
   type PatientProgramServiceOneFloatingChartRequest,
   type PatientProgramServiceOneHealthChoiceRequest,
   type PatientProgramServiceOneMicroHabitRequest,
+  type PatientProgramServiceOneMyChangeRequest,
   type PatientProgramServiceOnePlanReviewRequest,
   type PatientProgramServiceOneRoutineRequest,
 } from "../schemas/patient-program-service-one-schemas";
 import {
   GOAL_PLAN_ROUND,
   isFollowupRound,
+  isMyChangeRound,
   isValidRoundNumber,
   PLAN_REVIEW_RECORD_ROUND,
   toFollowupRoundNumber,
@@ -179,6 +182,17 @@ const microHabitMutationSelect = {
   companionName: true,
 } satisfies Prisma.PatientProgramServiceOneMicroHabitSelect;
 
+const myChangeMutationSelect = {
+  id: true,
+  patientProgramId: true,
+  roundNumber: true,
+  recordedByUserId: true,
+  recordedAt: true,
+  currentText: true,
+  futureText: true,
+  threeMonthsLaterText: true,
+} satisfies Prisma.PatientProgramServiceOneMyChangeSelect;
+
 const planReviewMutationSelect = {
   id: true,
   patientProgramId: true,
@@ -203,6 +217,7 @@ const artifactAssociationSelect = {
   healthChoiceId: true,
   microHabitId: true,
   planReviewId: true,
+  myChangeId: true,
   createdAt: true,
 } satisfies Prisma.PatientProgramServiceOneArtifactAssociationSelect;
 
@@ -362,6 +377,10 @@ function getArtifactAssociationActivity(
     return "PLAN_REVIEW";
   }
 
+  if (association.myChangeId !== null) {
+    return "MY_CHANGE";
+  }
+
   throw new InfrastructureError("Service 1 evidence association is invalid");
 }
 
@@ -387,6 +406,8 @@ function getActivityAssociationWhere(
       return { ...base, microHabitId: activityRecordId };
     case "PLAN_REVIEW":
       return { ...base, planReviewId: activityRecordId };
+    case "MY_CHANGE":
+      return { ...base, myChangeId: activityRecordId };
   }
 }
 
@@ -411,6 +432,8 @@ async function findActivityRecord(
       return transaction.patientProgramServiceOneMicroHabit.findUnique({ where, select: { id: true } });
     case "PLAN_REVIEW":
       return transaction.patientProgramServiceOnePlanReview.findUnique({ where, select: { id: true } });
+    case "MY_CHANGE":
+      return transaction.patientProgramServiceOneMyChange.findUnique({ where, select: { id: true } });
     case "GOAL_PLAN":
       // R2-E: the round's plan: the Program's first plan (round 2) or the plan adjusted from the round's
       // Follow-up.
@@ -449,6 +472,7 @@ const ACTIVITY_TOOL_CODES: Readonly<Record<PatientProgramServiceOneActivity, Sin
   HEALTH_CHOICE: "HEALTH_CHOICE",
   MICRO_HABIT: "MICRO_HABIT",
   PLAN_REVIEW: "HEALTH_PLAN_REVIEW",
+  MY_CHANGE: "MY_CHANGE",
 };
 
 function assertToolRound(roundNumber: number): void {
@@ -574,6 +598,7 @@ async function associateArtifactInTransaction(
       healthChoiceId: input.activity === "HEALTH_CHOICE" ? activityRecord.id : null,
       microHabitId: input.activity === "MICRO_HABIT" ? activityRecord.id : null,
       planReviewId: input.activity === "PLAN_REVIEW" ? activityRecord.id : null,
+      myChangeId: input.activity === "MY_CHANGE" ? activityRecord.id : null,
       createdAt: now,
     },
     select: artifactAssociationSelect,
@@ -613,7 +638,7 @@ async function linkServiceOneRoundActivity(
   transaction: Prisma.TransactionClient,
   context: ActivePatientProgramMutationContext,
   input: {
-    toolCode: "ROUTINE" | "FLOATING_CHART" | "DREAM_CARD" | "CONFIDENCE_RULER" | "HEALTH_CHOICE" | "MICRO_HABIT" | "HEALTH_PLAN_REVIEW";
+    toolCode: "ROUTINE" | "FLOATING_CHART" | "DREAM_CARD" | "CONFIDENCE_RULER" | "HEALTH_CHOICE" | "MICRO_HABIT" | "MY_CHANGE" | "HEALTH_PLAN_REVIEW";
     linkedRecordType:
       | "SERVICE_ONE_ROUTINE"
       | "SERVICE_ONE_FLOATING_CHART"
@@ -621,7 +646,8 @@ async function linkServiceOneRoundActivity(
       | "SERVICE_ONE_CONFIDENCE"
       | "SERVICE_ONE_HEALTH_CHOICE"
       | "SERVICE_ONE_MICRO_HABIT"
-      | "SERVICE_ONE_PLAN_REVIEW";
+      | "SERVICE_ONE_PLAN_REVIEW"
+      | "SERVICE_ONE_MY_CHANGE";
     linkedRecordId: string;
     performedAt: Date;
     roundNumber: number;
@@ -1197,6 +1223,88 @@ async function recordMicroHabitInTransaction(
   return toMutationResult("MICRO_HABIT", "RECORDED", record, access.target.hospitalId, access.patient.patientHospitalRelationshipId);
 }
 
+/** G-D13: การเปลี่ยนแปลงของฉัน in rounds 1 and 5, recorded like the dream card. */
+async function recordMyChangeInTransaction(
+  transaction: Prisma.TransactionClient,
+  actor: ActorContext,
+  input: PatientProgramServiceOneMyChangeRequest,
+  now: Date,
+): Promise<PatientProgramServiceOneMutationResult> {
+  const context = await lockActivePatientProgram(
+    transaction,
+    actor,
+    input.patientProgramId.toLowerCase(),
+    { stepCode: "MY_CHANGE", roundNumber: input.roundNumber },
+  );
+  const { access, program } = context;
+  const receipt = await findRoundRecordingReceipt(transaction, context, input, "MY_CHANGE");
+
+  if (!isMyChangeRound(input.roundNumber)) {
+    throw new ValidationError("การเปลี่ยนแปลงของฉันบันทึกได้ในครั้งที่ 1 และ 5");
+  }
+
+  const existing = await transaction.patientProgramServiceOneMyChange.findUnique({
+    where: { patientProgramId_roundNumber: { patientProgramId: program.id, roundNumber: input.roundNumber } },
+    select: myChangeMutationSelect,
+  });
+
+  if (receipt && existing) return toMutationResult("MY_CHANGE", "ALREADY_RECORDED", existing, access.target.hospitalId, access.patient.patientHospitalRelationshipId);
+  if (receipt && !existing) throw new ConflictError("ไม่พบรายการที่บันทึกไว้ของคำขอนี้");
+  assertPatientMayRecordOver(context, existing);
+  if (existing && !input.submissionNonce) {
+    if (
+      existing.currentText !== input.currentText ||
+      existing.futureText !== input.futureText ||
+      existing.threeMonthsLaterText !== input.threeMonthsLaterText
+    ) {
+      throw new ConflictError("การเปลี่ยนแปลงของฉันถูกบันทึกแล้วและไม่สามารถแก้ไขในรอบนี้ได้");
+    }
+
+    return toMutationResult("MY_CHANGE", "ALREADY_RECORDED", existing, access.target.hospitalId, access.patient.patientHospitalRelationshipId);
+  }
+
+  await assertRoundWritable(transaction, program.id, input.roundNumber);
+  await assertToolInPlan(transaction, program.id, "MY_CHANGE", input.roundNumber);
+
+  const values = {
+    recordedByUserId: access.actor.userId,
+    recordedAt: now,
+    currentText: input.currentText,
+    futureText: input.futureText,
+    threeMonthsLaterText: input.threeMonthsLaterText,
+  };
+  const record = existing
+    ? await transaction.patientProgramServiceOneMyChange.update({ where: { id: existing.id }, data: values, select: myChangeMutationSelect })
+    : await transaction.patientProgramServiceOneMyChange.create({
+      data: { patientProgramId: program.id, roundNumber: input.roundNumber, ...values },
+      select: myChangeMutationSelect,
+    });
+
+  await linkServiceOneRoundActivity(transaction, context, {
+    toolCode: "MY_CHANGE",
+    linkedRecordType: "SERVICE_ONE_MY_CHANGE",
+    linkedRecordId: record.id,
+    performedAt: now,
+    roundNumber: input.roundNumber,
+  });
+
+  await auditRecordedActivity(transaction, {
+    action: "patient_program.service_one.my_change_recorded",
+    resourceType: "PatientProgramServiceOneMyChange",
+    resourceId: record.id,
+    activity: "MY_CHANGE",
+    patientProgramId: program.id,
+    patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
+    hospitalId: access.target.hospitalId,
+    actorUserId: access.actor.userId,
+    roundNumber: input.roundNumber,
+  });
+
+  await recordRoundRecordingReceipt(transaction, context, input, "MY_CHANGE", record.id);
+
+  return toMutationResult("MY_CHANGE", "RECORDED", record, access.target.hospitalId, access.patient.patientHospitalRelationshipId);
+}
+
 /**
  * G-D4: round 2 ทบทวนแผนสุขภาพ. Staff and the assigned อสม. only (STAFF_REVIEW): the Program is locked with the
  * manage capability and without the patient self-recording path, so a Patient or caregiver is refused.
@@ -1434,6 +1542,32 @@ export async function recordPatientProgramServiceOneMicroHabit(
   }
 }
 
+export async function recordPatientProgramServiceOneMyChange(
+  actor: ActorContext | null | undefined,
+  input: unknown,
+  dependencies: PatientProgramServiceOneServiceDependencies = {},
+): Promise<PatientProgramServiceOneMutationResult> {
+  const parsed = patientProgramServiceOneMyChangeRequestSchema.safeParse(input);
+
+  if (!parsed.success) {
+    throw new ValidationError("My change Service 1 data is invalid");
+  }
+
+  if (!actor) {
+    throw new ForbiddenError();
+  }
+
+  try {
+    return await runSerializable(
+      getDatabase(dependencies),
+      (transaction) => recordMyChangeInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
+      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+    );
+  } catch (error: unknown) {
+    throw normalizeDatabaseError(error);
+  }
+}
+
 export async function recordPatientProgramServiceOnePlanReview(
   actor: ActorContext | null | undefined,
   input: unknown,
@@ -1500,6 +1634,7 @@ export const patientProgramServiceOneInternals = {
   isRetryableTransactionError,
   lockActiveProgram: lockActivePatientProgram,
   microHabitMutationSelect,
+  myChangeMutationSelect,
   normalizeDatabaseError,
   patientProgramLifecycleSelect,
   planReviewMutationSelect,
@@ -1508,6 +1643,7 @@ export const patientProgramServiceOneInternals = {
   recordFloatingChartInTransaction,
   recordHealthChoiceInTransaction,
   recordMicroHabitInTransaction,
+  recordMyChangeInTransaction,
   recordPlanReviewInTransaction,
   recordRoutineInTransaction,
   routineMutationSelect,

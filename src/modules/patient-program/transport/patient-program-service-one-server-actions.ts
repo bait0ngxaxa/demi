@@ -13,6 +13,7 @@ import {
   patientProgramServiceOneFloatingChartRequestSchema,
   patientProgramServiceOneHealthChoiceRequestSchema,
   patientProgramServiceOneMicroHabitRequestSchema,
+  patientProgramServiceOneMyChangeRequestSchema,
   patientProgramServiceOnePlanReviewRequestSchema,
   patientProgramServiceOneRoutineRequestSchema,
 } from "../schemas/patient-program-service-one-schemas";
@@ -22,6 +23,7 @@ import {
   recordPatientProgramServiceOneFloatingChart,
   recordPatientProgramServiceOneHealthChoice,
   recordPatientProgramServiceOneMicroHabit,
+  recordPatientProgramServiceOneMyChange,
   recordPatientProgramServiceOnePlanReview,
   recordPatientProgramServiceOneRoutine,
   associatePatientProgramServiceOneArtifact,
@@ -40,6 +42,7 @@ import {
   buildFloatingChartInput,
   buildHealthChoiceInput,
   buildMicroHabitInput,
+  buildMyChangeInput,
   buildPlanReviewInput,
   buildRoutineInput,
 } from "./service-one-form-input";
@@ -304,6 +307,29 @@ export async function recordPatientProgramServiceOneMicroHabitAction(
   try {
     const actor = await getProtectedApplicationActor();
     const result = await recordPatientProgramServiceOneMicroHabit(actor, parsed.data);
+    revalidatePatientProgramServiceOnePaths(
+      result.patientHospitalRelationshipId,
+      result.patientProgramId,
+    );
+    return toSuccessState(result);
+  } catch (error: unknown) {
+    return { status: "ERROR", ...mapServiceOneError(error) };
+  }
+}
+
+export async function recordPatientProgramServiceOneMyChangeAction(
+  _previousState: PatientProgramServiceOneActionState,
+  formData: FormData,
+): Promise<PatientProgramServiceOneActionState> {
+  const parsed = patientProgramServiceOneMyChangeRequestSchema.safeParse(buildMyChangeInput(formData));
+
+  if (!parsed.success) {
+    return { status: "ERROR", ...mapServiceOneError(new ApplicationError("VALIDATION", "invalid")) };
+  }
+
+  try {
+    const actor = await getProtectedApplicationActor();
+    const result = await recordPatientProgramServiceOneMyChange(actor, parsed.data);
     revalidatePatientProgramServiceOnePaths(
       result.patientHospitalRelationshipId,
       result.patientProgramId,

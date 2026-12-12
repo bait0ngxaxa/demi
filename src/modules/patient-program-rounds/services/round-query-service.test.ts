@@ -86,6 +86,7 @@ function program(overrides: Record<string, unknown> = {}): ProgramRoundRecord {
     serviceOneConfidences: [],
     serviceOneHealthChoices: [],
     serviceOneMicroHabits: [],
+    serviceOneMyChanges: [],
     serviceOnePlanReviews: [],
     goalPlans: [],
     followups: [],
@@ -189,11 +190,11 @@ describe("round overview read model (SR-D1)", () => {
     const overview = buildProgramRoundsOverview(program());
 
     expect(overview.rounds.map((round) => [round.roundNumber, round.state, round.totalItems])).toEqual([
-      [1, "NOT_STARTED", 14],
+      [1, "NOT_STARTED", 15],
       [2, "LOCKED", 11],
       [3, "LOCKED", 11],
       [4, "LOCKED", 13],
-      [5, "LOCKED", 9],
+      [5, "LOCKED", 10],
       [6, "LOCKED", 10],
     ]);
     expect(overview.rounds[0]?.title).toBe("ครั้งที่ 1 · รู้จักตัวเอง");
@@ -205,7 +206,7 @@ describe("round overview read model (SR-D1)", () => {
   it("shows one recorded item as กำลังทำ 1/y, never complete", () => {
     const overview = buildProgramRoundsOverview(program({ serviceOneHealthChoices: [tool(1, { choice: "B", contactChannels: [] })] }));
 
-    expect(overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 1, totalItems: 14, completedAt: null });
+    expect(overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 1, totalItems: 15, completedAt: null });
   });
 
   it("counts the vitals step as items 1-7 and a skip as resolved", () => {
@@ -262,8 +263,9 @@ describe("round detail read model", () => {
       "ROUTINE",
       "HEALTH_CHOICE",
       "MICRO_HABIT",
+      "MY_CHANGE",
     ]);
-    expect(stepStatuses(program({ roundVitals: [vitals(1)] }), 1)).toMatchObject({ VITALS: "DONE", HEALTH_CHOICE: "TODO", MICRO_HABIT: "TODO" });
+    expect(stepStatuses(program({ roundVitals: [vitals(1)] }), 1)).toMatchObject({ VITALS: "DONE", HEALTH_CHOICE: "TODO", MICRO_HABIT: "TODO", MY_CHANGE: "TODO" });
   });
 
   it("loads which vitals measurements each round recorded into the shared facts", () => {

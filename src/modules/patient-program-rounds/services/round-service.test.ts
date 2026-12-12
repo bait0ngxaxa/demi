@@ -143,6 +143,7 @@ function programRecord(overrides: Record<string, unknown> = {}, completedRounds:
     serviceOneConfidences: [],
     serviceOneHealthChoices: [],
     serviceOneMicroHabits: [],
+    serviceOneMyChanges: [],
     serviceOnePlanReviews: [],
     goalPlans: [],
     followups: [],
@@ -665,7 +666,7 @@ describe("step skips (SR-D3)", () => {
 
 describe("round completion (SR-D1/SR-D4)", () => {
   const completion = { patientProgramId: programId, roundNumber: 5, submissionNonce: nonce };
-  const allSkipped = ["VITALS", "HEALTH_PLAN_REVIEW", "ROUTINE"].map((stepCode) => ({
+  const allSkipped = ["VITALS", "HEALTH_PLAN_REVIEW", "ROUTINE", "MY_CHANGE"].map((stepCode) => ({
     roundNumber: 5, planItemId: planItemId(5, stepCode), stepCode, reasonCode: "PATIENT_DECLINED", note: null, createdAt: now, skippedByUser: recorder,
   }));
   const before = [1, 2, 3, 4];
@@ -700,7 +701,7 @@ describe("round completion (SR-D1/SR-D4)", () => {
     expect(mockedAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "patient_program_round.completed",
-        metadata: expect.objectContaining({ roundNumber: 5, doneSteps: 1, skippedSteps: 2, notDoneSteps: 0 }),
+        metadata: expect.objectContaining({ roundNumber: 5, doneSteps: 1, skippedSteps: 3, notDoneSteps: 0 }),
       }),
       expect.anything(),
     );

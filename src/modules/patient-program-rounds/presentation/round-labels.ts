@@ -80,12 +80,18 @@ export function buildRoundAfterStepPath(
 
 export { ROUND_SUMMARY_STEP };
 
-/** R2-H: the booklet timepoints of the health path, by round. */
+/** G-D14: the timepoints of booklet p.47 "ทบทวนเส้นทาง", by round (the OSM guide's day numbers are not used). */
 export const HEALTH_PATH_TIMEPOINT_LABELS: Readonly<Record<number, string>> = {
-  1: "จุดเริ่มต้น",
+  1: "1 สัปดาห์",
   2: "2 สัปดาห์",
-  3: "1 เดือน",
-  4: "2 เดือน",
-  5: "3 เดือน",
-  6: "6 เดือน",
+  3: "3 สัปดาห์",
+  4: "4 สัปดาห์",
+  5: "2 เดือน",
+  6: "5–6 เดือน",
 };
+
+/** G-D14: the marker before round 1 on the timeline; it is not a round's label. */
+export const HEALTH_PATH_START_LABEL = "จุดเริ่มต้น";
+
+/** G-D14: the booklet note under the timeline. */
+export const HEALTH_PATH_TIMELINE_NOTE = "หมายเหตุ: ไม่ต้องเจาะน้ำตาลทุกครั้ง แต่ให้บันทึกทุกครั้งที่เจาะ";

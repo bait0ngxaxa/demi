@@ -3,7 +3,7 @@
 // GOAL_PLAN_PROGRAM_FORM_FIELDS, the build*Input parsers and the request schemas accept.
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { BOOKLET_PLAN_TEXT, bookletV1GoalTemplate } from "@/modules/goals/domain/goal-templates/booklet-v1";
+import { BOOKLET_ONE_MONTH_PLAN_TEXT, BOOKLET_PLAN_TEXT, bookletV1GoalTemplate } from "@/modules/goals/domain/goal-templates/booklet-v1";
 import { goalPlanProgramSubmitRequestSchema, goalPlanSubmitRequestSchema } from "@/modules/goals/schemas/goal-schemas";
 import {
   buildProgramSubmissionInput,
@@ -79,9 +79,25 @@ function fillBookletPlan(container: HTMLElement): void {
   submitForm(form, findButton(container, /บันทึก/u));
 }
 
-function renderForm(scope: GoalPlanFormScope) {
+/** G-D11: only "อื่นๆ"; food and exercise are marked "ไม่ได้ตั้งเป้า". */
+function fillOneMonthOtherOnly(container: HTMLElement): void {
+  for (const label of [BOOKLET_PLAN_TEXT.food, BOOKLET_PLAN_TEXT.exercise]) {
+    const checkbox = [...section(container, label).querySelectorAll("label")]
+      .find((node) => node.textContent?.trim() === BOOKLET_PLAN_TEXT.sectionNotSet)
+      ?.querySelector('input[type="checkbox"]') ?? null;
+    clickElement(checkbox);
+  }
+  expect(container.textContent).toContain(BOOKLET_ONE_MONTH_PLAN_TEXT.noAchievementRateNote);
+  const other = section(container, BOOKLET_ONE_MONTH_PLAN_TEXT.other);
+  setFieldValue(other.querySelector("textarea"), "นอนก่อนสี่ทุ่ม");
+  setFieldValue(other.querySelector('input[type="date"]'), "2026-12-20");
+  submitForm(container.querySelector("form"), findButton(container, /บันทึก/u));
+}
+
+function renderForm(scope: GoalPlanFormScope, planHorizon: "ONE_MONTH" | "THREE_MONTH" = "THREE_MONTH") {
   return (
     <GoalPlanForm
+      planHorizon={planHorizon}
       latestScreening={{ screeningAssessmentId: ids.screening, submittedAt: "2026-10-01T03:00:00.000Z", outcome: { kind: "PROMS", hasProblem: false, problemItemKeys: [], itemScores: {} } }}
       patient={patient}
       scope={scope}
@@ -143,5 +159,30 @@ describe("Goal plan form ↔ goal plan server actions", () => {
       parse: buildProgramSubmissionInput,
       schema: goalPlanProgramSubmitRequestSchema,
     })).toMatchObject({ patientProgramId: ids.program, sourceFollowupId: null });
+  });
+
+  it("1-month plan posts only อื่นๆ, no goals and no items (G-D11)", async () => {
+    actions.program.mockResolvedValue({ status: "IDLE" });
+    const payload = await captureSubmittedFormData({
+      render: () => renderForm({ kind: "program", relationshipId: ids.relationship, patientProgramId: ids.program }, "ONE_MONTH"),
+      action: actions.program,
+      interact: fillOneMonthOtherOnly,
+    });
+
+    expect(expectFormContract(payload, {
+      fields: GOAL_PLAN_PROGRAM_FORM_FIELDS,
+      notPosted: legacyOnlyFields,
+      parse: buildProgramSubmissionInput,
+      schema: goalPlanProgramSubmitRequestSchema,
+    })).toMatchObject({
+      items: [],
+      booklet: {
+        goals: { weightLossKg: null, waistCm: null, bloodSugarMgDl: null, hba1cPercent: null, customText: null },
+        food: { notSet: true },
+        exercise: { notSet: true },
+        other: { planText: "นอนก่อนสี่ทุ่ม", startDate: "2026-12-20" },
+        problemsAfterOneMonth: null,
+      },
+    });
   });
 });

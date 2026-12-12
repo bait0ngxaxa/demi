@@ -47,7 +47,18 @@ const goalPlanBookletSectionSchema = z
   })
   .strict();
 
-/** R2-E: แผน "สุขภาพดี" ของฉัน (template booklet-v1). Cross-field rules live in goal-validation. */
+/** G-D11: "อื่นๆ (ไม่จำเป็นต้องเกี่ยวกับโรคเบาหวาน)" of the 1-month plan: free text only, no activity items. */
+const goalPlanBookletOtherSchema = z
+  .object({
+    planText: optionalBookletText(GOAL_PLAN_BOOKLET_TEXT_MAX_LENGTH),
+    startDate: serviceDateSchema.nullable(),
+  })
+  .strict();
+
+/**
+ * R2-E: แผน "สุขภาพดี" ของฉัน (template booklet-v1); G-D11: the 1-month plan uses the same shape with no goals and
+ * an "อื่นๆ" section. The server sets the horizon; cross-field rules live in goal-validation.
+ */
 export const goalPlanBookletSchema = z
   .object({
     goals: z
@@ -62,6 +73,7 @@ export const goalPlanBookletSchema = z
       .strict(),
     food: goalPlanBookletSectionSchema,
     exercise: goalPlanBookletSectionSchema,
+    other: goalPlanBookletOtherSchema.nullable().optional().transform((value) => value ?? null),
     problemsAfterOneMonth: optionalBookletText(GOAL_PLAN_BOOKLET_PROBLEMS_MAX_LENGTH),
     patientSignatureName: optionalBookletText(GOAL_PLAN_SIGNATURE_NAME_MAX_LENGTH),
     witnessSignatureName: optionalBookletText(GOAL_PLAN_SIGNATURE_NAME_MAX_LENGTH),
@@ -82,7 +94,8 @@ const goalPlanPayloadSchema = z
       .nullable()
       .optional(),
     weeklyNote: z.string().max(GOAL_PLAN_WEEKLY_NOTE_MAX_LENGTH).nullable().optional(),
-    items: z.array(goalPlanItemSchema).min(1).max(GOAL_PLAN_MAX_ITEMS),
+    // G-D11: a 1-month plan may hold only "อื่นๆ"; goal-validation requires items for every other plan.
+    items: z.array(goalPlanItemSchema).max(GOAL_PLAN_MAX_ITEMS),
     booklet: goalPlanBookletSchema.nullable().optional(),
   })
   .strict();

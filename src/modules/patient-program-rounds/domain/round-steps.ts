@@ -1,4 +1,4 @@
-import { GOAL_PLAN_ROUND, MIN_HEALTH_PATH_REVIEW_ROUND, PLAN_REVIEW_RECORD_ROUND } from "./round-catalog";
+import { GOAL_PLAN_ROUND, isMyChangeRound, MIN_HEALTH_PATH_REVIEW_ROUND, PLAN_REVIEW_RECORD_ROUND } from "./round-catalog";
 import type {
   PatientProgramRoundSkipReason,
   PatientProgramRoundStepCode,
@@ -138,6 +138,8 @@ export const ROUND_ITEM_CATALOG: Readonly<Record<RoundStepCode, RoundItemCatalog
   HEALTH_CHOICE: catalogEntry("HEALTH_CHOICE", "ทางเลือกสุขภาพ", "PER_ROUND_TOOL", PER_ROUND),
   // G-D3: booklet "เส้นทางสุขภาพ — 1. เป้าหมายพฤติกรรมเล็กๆ (Micro-habits Tracker)", rounds 1-4.
   MICRO_HABIT: catalogEntry("MICRO_HABIT", "เส้นทางสุขภาพ · เป้าหมายพฤติกรรมเล็กๆ", "PER_ROUND_TOOL", PER_ROUND),
+  // G-D13: booklet p.58 "การเปลี่ยนแปลงของฉัน — บันทึกการเดินทางของฉัน", rounds 1 and 5 only (MY_CHANGE_ROUNDS).
+  MY_CHANGE: catalogEntry("MY_CHANGE", "การเปลี่ยนแปลงของฉัน", "PER_ROUND_TOOL", PER_ROUND),
 };
 
 /** A guideline step: the catalog entry, with this round's kind and label when they differ. */
@@ -155,6 +157,7 @@ const ROUTINE_STEP = guidelineStep("ROUTINE");
 const FLOATING_CHART_STEP = guidelineStep("FLOATING_CHART");
 const HEALTH_CHOICE_STEP = guidelineStep("HEALTH_CHOICE");
 const MICRO_HABIT_STEP = guidelineStep("MICRO_HABIT");
+const MY_CHANGE_STEP = guidelineStep("MY_CHANGE");
 
 /** G-D5: round 2 lists the Program's first Goal Plan as its own item. */
 export const ROUND_TWO_HEALTHY_PLAN_LABEL = "แผนดูแลตนเองใน 1 เดือน";
@@ -174,6 +177,8 @@ export const ROUND_GUIDELINES: Readonly<Record<number, readonly RoundStepDefinit
     ROUTINE_STEP,
     HEALTH_CHOICE_STEP,
     MICRO_HABIT_STEP,
+    // G-D13: "ปัจจุบัน" and "อนาคต".
+    MY_CHANGE_STEP,
   ],
   // G-D4/G-D5: round 2 reviews the round-1 plan in its own record and makes the first Goal Plan as its own item.
   2: [
@@ -186,7 +191,8 @@ export const ROUND_GUIDELINES: Readonly<Record<number, readonly RoundStepDefinit
   // SR-D11: ความฝันของฉัน belongs to round 3.
   3: [VITALS_STEP, PLAN_REVIEW_STEP, RULER_STEP, guidelineStep("DREAM_CARD"), MICRO_HABIT_STEP],
   4: [VITALS_STEP, PLAN_REVIEW_STEP, FLOATING_CHART_STEP, ROUTINE_STEP, MICRO_HABIT_STEP, HEALTH_CHOICE_STEP, guidelineStep("HEALTHY_PLAN")],
-  5: [VITALS_STEP, PLAN_REVIEW_STEP, ROUTINE_STEP],
+  // G-D13: "3 เดือนต่อมา".
+  5: [VITALS_STEP, PLAN_REVIEW_STEP, ROUTINE_STEP, MY_CHANGE_STEP],
   6: [VITALS_STEP, guidelineStep("HEALTH_PATH_REVIEW"), PLAN_REVIEW_STEP, RULER_STEP],
 };
 
@@ -200,7 +206,7 @@ export function isStepInGuideline(roundNumber: number, stepCode: string): boolea
 }
 
 /** Per-round tools (SR-D8); a result needs an active plan item of its round (DB trigger). */
-export type PerRoundToolCode = "CONFIDENCE_RULER" | "ROUTINE" | "FLOATING_CHART" | "DREAM_CARD" | "HEALTH_CHOICE" | "MICRO_HABIT";
+export type PerRoundToolCode = "CONFIDENCE_RULER" | "ROUTINE" | "FLOATING_CHART" | "DREAM_CARD" | "HEALTH_CHOICE" | "MICRO_HABIT" | "MY_CHANGE";
 
 export const ROUND_SKIP_REASON_LABELS: Readonly<Record<PatientProgramRoundSkipReason, string>> = {
   PATIENT_DECLINED: "ผู้ป่วยปฏิเสธ",
@@ -431,6 +437,7 @@ function stepEvidence(
     case "DREAM_CARD":
     case "HEALTH_CHOICE":
     case "MICRO_HABIT":
+    case "MY_CHANGE":
       return facts.tools[definition.code][roundNumber] ?? null;
     case "HEALTH_PATH":
       return facts.roundVitals[1] ?? null;
@@ -538,6 +545,9 @@ export function computeRoundStatus(
 
 export const ROUND_SUMMARY_STEP = "SUMMARY" as const;
 
+/** G-D13: การเปลี่ยนแปลงของฉัน belongs to rounds 1 and 5 (DB CHECK). */
+export const MY_CHANGE_UNAVAILABLE_REASON = "การเปลี่ยนแปลงของฉันบันทึกได้ในครั้งที่ 1 และ 5";
+
 /** Shared by plan writers and the editor's disabled choices. Authorization is checked separately. */
 export function roundPlanItemUnavailableReason(facts: ProgramRoundFacts, roundNumber: number, stepCode: RoundStepCode): string | null {
   const current = computeRoundStatus(facts, roundNumber, roundPlan(facts, roundNumber));
@@ -547,6 +557,7 @@ export function roundPlanItemUnavailableReason(facts: ProgramRoundFacts, roundNu
     return otherRound !== roundNumber && computeRoundStatus(facts, otherRound, roundPlan(facts, otherRound)).steps.some((step) => step.code === stepCode && step.status === "DONE");
   })) return "รายการนี้ทำแล้วในโปรแกรมนี้";
   if (ROUND_ITEM_CATALOG[stepCode].retired) return "รายการนี้ไม่อยู่ในแนวทางการจัดบริการแล้ว";
+  if (stepCode === "MY_CHANGE" && !isMyChangeRound(roundNumber)) return MY_CHANGE_UNAVAILABLE_REASON;
   // G-D4/G-D5: round 2 makes the first Goal Plan and reviews the round-1 plan without one.
   if (roundNumber !== GOAL_PLAN_ROUND && ["HEALTH_PLAN_REVIEW", "HEALTHY_PLAN"].includes(stepCode) && !facts.firstGoalPlan) return "ต้องมีแผนสุขภาพก่อนเพิ่มรายการนี้";
   if (stepCode === "HEALTH_PATH_REVIEW" && (roundNumber < MIN_HEALTH_PATH_REVIEW_ROUND || !facts.roundVitals[1])) return "ทบทวนเส้นทางสุขภาพได้ตั้งแต่ครั้งที่ 6 และต้องมีสัญญาณชีพครั้งที่ 1";

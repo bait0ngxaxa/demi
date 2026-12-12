@@ -95,6 +95,7 @@ async function clear(): Promise<void> {
   await db.patientProgramServiceOneConfidence.deleteMany();
   await db.patientProgramServiceOneHealthChoice.deleteMany();
   await db.patientProgramServiceOneMicroHabit.deleteMany();
+  await db.patientProgramServiceOneMyChange.deleteMany();
   await db.patientProgramServiceOnePlanReview.deleteMany();
   await clearLegalRecords(db);
   await db.auditEvent.deleteMany();

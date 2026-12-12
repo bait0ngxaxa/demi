@@ -33,7 +33,7 @@ import { submitScreening } from "@/modules/screening/services/screening-service"
 import { createSupportReport } from "@/modules/support/services/support-report-service";
 import { completeWorkforceActivation } from "@/modules/workforce/services/workforce-service";
 
-import { BOOKLET_GOAL_ITEMS, bookletGoalPayload } from "../integration/support/booklet-forms";
+import { BOOKLET_GOAL_ITEMS, bookletGoalPayload, oneMonthGoalPayload } from "../integration/support/booklet-forms";
 import { accountCreationLegalFields, currentLegalAcceptance } from "../integration/support/legal";
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
 import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
@@ -281,7 +281,7 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
   await closeRoundWithCustomItem(owner.actor, programId, 1);
   // Round 2 is the Program's first Goal Plan (GOAL_PLAN_ROUND); completing round 2 opens round 3.
   const goalPlan = await createGoalPlanForProgram(owner.actor, {
-    patientProgramId: programId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null, ...bookletGoalPayload(),
+    patientProgramId: programId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null, ...oneMonthGoalPayload(),
   });
   await completePatientProgramRound(owner.actor, { patientProgramId: programId, roundNumber: 2, submissionNonce: randomUUID() });
   // Round 3 is the first Program Follow-up; it reports every activity of the plan (D1/D2).

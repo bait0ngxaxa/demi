@@ -217,3 +217,92 @@ describe("R2-E booklet Goal Plan validation", () => {
     expect(() => validateGoalPlanInput(bookletInput({ booklet: undefined }), getCurrentGoalTemplate())).toThrow(ValidationError);
   });
 });
+
+const NO_GOALS = { weightLossKg: null, waistCm: null, bloodSugarMgDl: null, hba1cPercent: null, customText: null };
+const NOT_SET = { notSet: true, planText: null, startDate: null };
+
+/** G-D11: a 1-month plan payload (no goals, no problemsAfterOneMonth). */
+function oneMonthInput(overrides: Record<string, unknown> = {}, booklet: Record<string, unknown> = {}): Record<string, unknown> {
+  return bookletInput(overrides, { goals: NO_GOALS, ...booklet });
+}
+
+describe("G-D11 1-month and G-D10 horizon booklet validation", () => {
+  it("stores the server horizon; a 3-month plan is the default", () => {
+    expect(validateGoalPlanInput(bookletInput(), getCurrentGoalTemplate()).booklet?.planHorizon).toBe("THREE_MONTH");
+    expect(validateGoalPlanInput(oneMonthInput(), getCurrentGoalTemplate(), "ONE_MONTH").booklet).toMatchObject({
+      planHorizon: "ONE_MONTH",
+      goalWeightLossKg: null,
+      otherPlanText: null,
+      otherStartDate: null,
+    });
+  });
+
+  it("accepts a 1-month plan with only อื่นๆ and no activity items", () => {
+    expect(
+      validateGoalPlanInput(
+        oneMonthInput({ items: [] }, { food: NOT_SET, exercise: NOT_SET, other: { planText: "  นอนก่อนสี่ทุ่ม  ", startDate: "2026-12-20" } }),
+        getCurrentGoalTemplate(),
+        "ONE_MONTH",
+      ),
+    ).toMatchObject({
+      items: [],
+      booklet: { otherPlanText: "นอนก่อนสี่ทุ่ม", otherStartDate: new Date("2026-12-20T00:00:00.000Z"), foodNotSet: true, exerciseNotSet: true },
+    });
+  });
+
+  it("requires at least one of food, exercise or อื่นๆ on a 1-month plan", () => {
+    expect(() =>
+      validateGoalPlanInput(oneMonthInput({ items: [] }, { food: NOT_SET, exercise: NOT_SET }), getCurrentGoalTemplate(), "ONE_MONTH"),
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateGoalPlanInput(
+        oneMonthInput({ items: [] }, { food: NOT_SET, exercise: NOT_SET, other: { planText: "   ", startDate: null } }),
+        getCurrentGoalTemplate(),
+        "ONE_MONTH",
+      ),
+    ).toThrow(ValidationError);
+  });
+
+  it("keeps the food/exercise rule when chosen on a 1-month plan", () => {
+    expect(() =>
+      validateGoalPlanInput(
+        oneMonthInput({ items: [{ activityCode: "cardio", targetDays: 3, targetValue: 30, targetUnit: "minutes" }] }),
+        getCurrentGoalTemplate(),
+        "ONE_MONTH",
+      ),
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateGoalPlanInput(oneMonthInput({}, { food: { notSet: false, planText: null, startDate: null } }), getCurrentGoalTemplate(), "ONE_MONTH"),
+    ).toThrow(ValidationError);
+  });
+
+  it("refuses goals or problemsAfterOneMonth on a 1-month plan", () => {
+    expect(() => validateGoalPlanInput(bookletInput(), getCurrentGoalTemplate(), "ONE_MONTH")).toThrow(ValidationError);
+    expect(() =>
+      validateGoalPlanInput(oneMonthInput({}, { problemsAfterOneMonth: "ลืมกินยา" }), getCurrentGoalTemplate(), "ONE_MONTH"),
+    ).toThrow(ValidationError);
+  });
+
+  it("refuses อื่นๆ on a 3-month plan, and a 3-month plan without items", () => {
+    expect(() =>
+      validateGoalPlanInput(bookletInput({}, { other: { planText: "นอนก่อนสี่ทุ่ม", startDate: null } }), getCurrentGoalTemplate()),
+    ).toThrow(ValidationError);
+    expect(() =>
+      validateGoalPlanInput(bookletInput({ items: [] }, { food: NOT_SET, exercise: NOT_SET }), getCurrentGoalTemplate()),
+    ).toThrow(ValidationError);
+  });
+
+  it("refuses an อื่นๆ start date without its text", () => {
+    expect(() =>
+      validateGoalPlanInput(
+        oneMonthInput({}, { other: { planText: null, startDate: "2026-12-20" } }),
+        getCurrentGoalTemplate(),
+        "ONE_MONTH",
+      ),
+    ).toThrow(ValidationError);
+  });
+
+  it("still requires items on a legacy-template plan", () => {
+    expect(() => validateGoalPlanInput(validInput({ items: [] }), getPrototypeGoalTemplate())).toThrow(ValidationError);
+  });
+});

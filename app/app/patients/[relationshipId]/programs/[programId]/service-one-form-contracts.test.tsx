@@ -12,6 +12,7 @@ import {
   patientProgramServiceOneFloatingChartRequestSchema,
   patientProgramServiceOneHealthChoiceRequestSchema,
   patientProgramServiceOneMicroHabitRequestSchema,
+  patientProgramServiceOneMyChangeRequestSchema,
   patientProgramServiceOnePlanReviewRequestSchema,
   patientProgramServiceOneRoutineRequestSchema,
 } from "@/modules/patient-program/schemas/patient-program-service-one-schemas";
@@ -23,6 +24,7 @@ import {
   buildFloatingChartInput,
   buildHealthChoiceInput,
   buildMicroHabitInput,
+  buildMyChangeInput,
   buildPlanReviewInput,
   buildRoutineInput,
   SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS,
@@ -31,6 +33,7 @@ import {
   SERVICE_ONE_FLOATING_CHART_FORM_FIELDS,
   SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS,
   SERVICE_ONE_MICRO_HABIT_FORM_FIELDS,
+  SERVICE_ONE_MY_CHANGE_FORM_FIELDS,
   SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS,
   SERVICE_ONE_ROUTINE_FORM_FIELDS,
 } from "@/modules/patient-program/transport/service-one-form-input";
@@ -53,6 +56,7 @@ const actions = vi.hoisted(() => ({
   floating: vi.fn(),
   healthChoice: vi.fn(),
   microHabit: vi.fn(),
+  myChange: vi.fn(),
   planReview: vi.fn(),
   routine: vi.fn(),
   router: { push: vi.fn(), refresh: vi.fn() },
@@ -66,6 +70,7 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
   recordPatientProgramServiceOneFloatingChartAction: actions.floating,
   recordPatientProgramServiceOneHealthChoiceAction: actions.healthChoice,
   recordPatientProgramServiceOneMicroHabitAction: actions.microHabit,
+  recordPatientProgramServiceOneMyChangeAction: actions.myChange,
   recordPatientProgramServiceOnePlanReviewAction: actions.planReview,
   recordPatientProgramServiceOneRoutineAction: actions.routine,
 }));
@@ -95,7 +100,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const action of [actions.confidence, actions.dream, actions.floating, actions.routine, actions.healthChoice, actions.microHabit, actions.planReview]) {
+  for (const action of [actions.confidence, actions.dream, actions.floating, actions.routine, actions.healthChoice, actions.microHabit, actions.myChange, actions.planReview]) {
     action.mockResolvedValue({ status: "IDLE" });
   }
 });
@@ -143,6 +148,12 @@ function fillMicroHabit(container: HTMLElement): void {
   setFieldValue(container.querySelector('[name="goal"]'), "ตื่นมาแกว่งแขน 15 นาที");
   setFieldValue(container.querySelector('[name="targetDate"]'), "2027-01-10");
   clickElement(container.querySelector('input[name="contractMade"]'));
+  submit(container);
+}
+
+function fillMyChangeRoundOne(container: HTMLElement): void {
+  setFieldValue(container.querySelector('[name="currentText"]'), "เหนื่อยง่าย ปวดเข่า");
+  setFieldValue(container.querySelector('[name="futureText"]'), "เดินแล้วไม่เจ็บเข่า");
   submit(container);
 }
 
@@ -278,6 +289,51 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     })).toMatchObject({ goal: "ตื่นมาแกว่งแขน 15 นาที", targetDate: "2027-01-10", contractMade: true, companionName: null });
   });
 
+  it("การเปลี่ยนแปลงของฉัน posts ปัจจุบัน and อนาคต in round 1 (G-D13)", async () => {
+    const payload = await captureSubmittedFormData({ render: () => renderTool("myChange"), action: actions.myChange, interact: fillMyChangeRoundOne });
+
+    expect(expectFormContract(payload, {
+      fields: SERVICE_ONE_MY_CHANGE_FORM_FIELDS,
+      notPosted: ["threeMonthsLaterText"],
+      parse: buildMyChangeInput,
+      schema: patientProgramServiceOneMyChangeRequestSchema,
+    })).toMatchObject({ roundNumber: 1, currentText: "เหนื่อยง่าย ปวดเข่า", futureText: "เดินแล้วไม่เจ็บเข่า", threeMonthsLaterText: null });
+  });
+
+  it("การเปลี่ยนแปลงของฉัน in round 5 shows round 1 read only and posts 3 เดือนต่อมา only (G-D13)", async () => {
+    const roundFive: PatientProgramServiceOneProjection = {
+      ...serviceOne,
+      myChange: { ...serviceOne.myChange, roundOne: { currentText: "เหนื่อยง่าย ปวดเข่า", futureText: "เดินแล้วไม่เจ็บเข่า" } },
+    };
+    const render = () => (
+      <ServiceOneToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={5} serviceOne={roundFive} submissionNonce={ids.nonce} tool="myChange" />
+    );
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(render());
+    const context = root.querySelector('section[aria-label="การเปลี่ยนแปลงของฉันจากครั้งที่ 1"]');
+
+    expect(context?.textContent).toContain("เหนื่อยง่าย ปวดเข่า");
+    expect(context?.textContent).toContain("เดินแล้วไม่เจ็บเข่า");
+    expect(root.querySelector('textarea[name="currentText"]')).toBeNull();
+    expect(root.querySelector('textarea[name="threeMonthsLaterText"]')?.getAttribute("placeholder")).toBe("เช่น รอบเอวลดลง น้ำหนักลดลง มีแต่คนชมว่าสวยขึ้น");
+
+    const payload = await captureSubmittedFormData({
+      render,
+      action: actions.myChange,
+      interact: (container) => {
+        setFieldValue(container.querySelector('[name="threeMonthsLaterText"]'), "รอบเอวลดลง");
+        submit(container);
+      },
+    });
+
+    expect(expectFormContract(payload, {
+      fields: SERVICE_ONE_MY_CHANGE_FORM_FIELDS,
+      notPosted: ["currentText", "futureText"],
+      parse: buildMyChangeInput,
+      schema: patientProgramServiceOneMyChangeRequestSchema,
+    })).toMatchObject({ roundNumber: 5, currentText: null, futureText: null, threeMonthsLaterText: "รอบเอวลดลง" });
+  });
+
   it("round-2 ทบทวนแผนสุขภาพ posts both answers and เกิดอะไรขึ้นบ้าง? (G-D4)", async () => {
     const payload = await captureSubmittedFormData({ render: () => renderTool("planReview", ids.nonce, 2), action: actions.planReview, interact: fillPlanReview });
 
@@ -369,11 +425,12 @@ const TOOL_INTERACTIONS: Record<ServiceOneToolKey, { action: ReturnType<typeof v
   },
   healthChoice: { action: actions.healthChoice, interact: fillHealthChoice },
   microHabit: { action: actions.microHabit, interact: fillMicroHabit },
+  myChange: { action: actions.myChange, interact: fillMyChangeRoundOne },
   planReview: { action: actions.planReview, interact: fillPlanReview },
 };
 
 describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
-  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit"];
+  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit", "myChange"];
   const withSticky = (tool: ServiceOneToolKey): React.JSX.Element => (
     <ServiceOneToolStep
       canManage

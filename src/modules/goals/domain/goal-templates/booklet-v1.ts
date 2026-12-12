@@ -40,3 +40,19 @@ export const BOOKLET_PLAN_TEXT = {
   patientSignature: ["ลงชื่อ", "(ฉัน)"],
   witnessSignature: ["ลงชื่อ", "(พยาน)"],
 } as const;
+
+/** G-D11: booklet p.15 แผน “ดูแลตนเอง” ของฉัน ใน 1 เดือน (verbatim; food/exercise as BOOKLET_PLAN_TEXT). */
+export const BOOKLET_ONE_MONTH_PLAN_TEXT = {
+  heading: "แผน “ดูแลตนเอง” ของฉัน ใน 1 เดือน",
+  subheading: "(เลือกอย่างน้อย 1 ข้อ)",
+  food: BOOKLET_PLAN_TEXT.food,
+  exercise: BOOKLET_PLAN_TEXT.exercise,
+  other: "อื่นๆ (ไม่จำเป็นต้องเกี่ยวกับโรคเบาหวาน)",
+  sectionText: BOOKLET_PLAN_TEXT.sectionText,
+  sectionStart: BOOKLET_PLAN_TEXT.sectionStart,
+  sectionNotSet: BOOKLET_PLAN_TEXT.sectionNotSet,
+  patientSignature: BOOKLET_PLAN_TEXT.patientSignature,
+  witnessSignature: BOOKLET_PLAN_TEXT.witnessSignature,
+  /** Shown when neither food nor exercise is chosen (BR-04 has no applicable activity then). */
+  noAchievementRateNote: "ถ้าไม่ตั้งเป้าอาหารหรือการออกกำลังกาย ระบบจะคำนวณอัตราความสำเร็จในการติดตามไม่ได้",
+} as const;

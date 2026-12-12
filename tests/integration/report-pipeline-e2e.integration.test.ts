@@ -12,7 +12,7 @@ import { currentBuddhistYear } from "@/modules/patient-hospital-profile/schemas/
 import { toServiceDateOnly } from "@/shared/time/service-date";
 
 import { createTemplateUpload, type ImportTestHospital, type TemplateRow } from "./support/patient-import-template-upload";
-import { bookletPlan } from "./support/booklet-forms";
+import { bookletPlan, oneMonthPlan } from "./support/booklet-forms";
 import { clearProgramRoundCompletions } from "./support/program-rounds";
 
 /**
@@ -165,6 +165,7 @@ async function cleanup(): Promise<void> {
   await prisma.patientProgramServiceOneConfidence.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientProgramServiceOneHealthChoice.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientProgramServiceOneMicroHabit.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramServiceOneMyChange.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientProgramServiceOnePlanReview.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientFollowupActivityProgress.deleteMany({ where: { followup: programWhere } });
   await prisma.patientGoalPlan.updateMany({ where: programWhere, data: { sourceFollowupId: null } });
@@ -317,6 +318,15 @@ describe("report pipeline end to end (P1 Part D)", () => {
         patientProgramId: programId, roundNumber, goal: "ทดสอบแกว่งแขน 15 นาที", targetDate: today, contractMade: "true",
       })), `round ${roundNumber} micro-habit`);
     };
+    // G-D13: การเปลี่ยนแปลงของฉัน, rounds 1 and 5 (not a report column).
+    const myChange = async (roundNumber: number): Promise<void> => {
+      const texts = roundNumber === 1
+        ? { currentText: "ทดสอบเหนื่อยง่าย", futureText: "ทดสอบเดินไม่เจ็บเข่า" }
+        : { threeMonthsLaterText: "ทดสอบรอบเอวลดลง" };
+      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneMyChangeAction(IDLE, form({
+        patientProgramId: programId, roundNumber, ...texts,
+      })), `round ${roundNumber} my change`);
+    };
     const routine = async (roundNumber: number): Promise<void> => {
       expectSuccess(await serviceOneActions.recordPatientProgramServiceOneRoutineAction(IDLE, form({
         patientProgramId: programId,
@@ -355,6 +365,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
     // G-D6: round 1 chooses ทาง B and sets a micro-habit; the ruler moved to round 2.
     await healthChoice(1, "B");
     await microHabit(1);
+    await myChange(1);
     await completeRound(1);
 
     // Round 2: vitals, the round-2 plan review (ปรับแผน), the first Goal Plan (แผนดูแลตนเองใน 1 เดือน) and ruler.
@@ -365,7 +376,8 @@ describe("report pipeline end to end (P1 Part D)", () => {
     const firstPlan = expectSuccess(await submitGoalPlanForProgramAction(IDLE, form({
       patientProgramId: programId,
       submissionNonce: randomUUID(),
-      booklet: JSON.stringify(bookletPlan()),
+      // G-D10: the round-2 plan is the 1-month plan; the round-4 adjusted plan below keeps the 3-month form.
+      booklet: JSON.stringify(oneMonthPlan()),
       items: JSON.stringify([
         { activityCode: "reduce_rice", targetDays: 5 },
         { activityCode: "cardio", targetDays: 3, targetValue: 30, targetUnit: "minutes" },
@@ -435,6 +447,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
       { goalActivityCode: "cardio", status: "DONE", achievedDays: 4 },
     ] });
     await routine(5);
+    await myChange(5);
     await completeRound(5);
     await followup({ sourceGoalPlanId: adjustedPlanId, bloodSugar: 125, weight: 74, planAdjusted: false, hasObstacle: false, progress: [
       { goalActivityCode: "reduce_rice", status: "DONE", achievedDays: 4 },
