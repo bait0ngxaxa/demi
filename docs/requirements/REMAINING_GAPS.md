@@ -1,6 +1,6 @@
 # งานที่ยังเหลือของ DEMI
 
-- **ปรับปรุง:** 2026-11-07 — current-HEAD reconciliation หลัง engineering query cleanup
+- **ปรับปรุง:** 2026-12-12 — Booklet guideline PR2a
 - **หลักฐาน:** [canonical register](./BUSINESS_FLOW_GAP_CANONICAL.md), [decision register §EC-2026-11-07](./WB_ALIGNMENT_DECISIONS.md#ec-2026-11-07), source/tests ที่อ้างในแต่ละแถว และคำยืนยัน Product Owner ในงาน Final Engineering Cleanup
 - **วิธีอ่าน:** implementation, เนื้อหาภายนอก, หลักฐาน operations และ governance เป็นคนละเรื่อง คำยืนยัน Product Owner ไม่ใช่ผล automated tests หรือหลักฐาน production
 
@@ -8,9 +8,11 @@
 
 **2026-12-11:** “ผลลัพธ์ที่ได้” (`CARE-15`, `WB-PD-02`, `RELEASE_GATE C-02`) ปิดแล้ว — template รายงาน v2 ที่ Product Owner อนุมัติกำหนดเกณฑ์จากอัตราความสำเร็จ (ปรับปรุง < 50%, ปานกลาง 50–80%, ดีมาก ≥ 80%; [V2-D2](./WB_ALIGNMENT_DECISIONS.md#report-template-v2-2026-12-11)) รายงานและแอปแสดงผลลัพธ์ตามเกณฑ์นี้แล้ว
 
-ช่องว่าง reporting ที่เหลือคือช่องใหม่ของ template v2 ที่ยังไม่มีนิยาม (PR2): **ทางเลือกสุขภาพ A / B / C** (ครั้งที่ 1 และ 4), **เป้าหมายสุขภาพเล็กๆ ทำ/ไม่ทำ** (ครั้งที่ 1) และ **ปรับแผนใหม่ของครั้งที่ 2** ช่องเหล่านี้ว่างและอยู่ในแผ่น `คำอธิบาย` ห้ามสร้างค่าหรือเกณฑ์ขึ้นเอง
+**Booklet guideline PR2a:** ปิดช่องรายงาน v2 ตาม [G-D8](./WB_ALIGNMENT_DECISIONS.md#booklet-guideline-2026-12-11) ด้วยบันทึกจริง ได้แก่ **ทางเลือกสุขภาพ A / B / C** ครั้งที่ 1 และ 4, **เป้าหมายพฤติกรรมเล็กๆ ทำ/ไม่ทำ** ครั้งที่ 1 และ **ปรับแผนใหม่** ครั้งที่ 2 แผ่น `คำอธิบาย` เหลือเฉพาะ DM / Pre-DM ตาม V2-D7
 
 Work navigation และโครงสร้าง UI ตาม role ปัจจุบันได้รับการยอมรับ ไม่ค้างงานออกแบบให้เหมือน Canva เดิม แนวทาง clinical/defaults ปัจจุบันได้รับการยอมรับเช่นกัน ไม่ค้างการออกแบบ PAM/PROMs หรือ health path ใหม่ Product Owner รายงานว่า cross-role และ mobile/LINE ผ่านการทดสอบ/ใช้งาน แต่ยังไม่มี logs, อุปกรณ์, environment หรือ artifacts รายกรณีในหลักฐานที่ส่งมาครั้งนี้
+
+งานต่อใน PR2b คือแบบฟอร์มตามสมุดของ **แผนดูแลตนเองใน 1 เดือน** ครั้งที่ 2 ตาม G-D5 ใน PR2a รายการนี้ใช้ Goal Plan แรกของ Program และต้องมีแผนก่อนจบครั้งที่ 2 ดู [handoff](../phases/BOOKLET_GUIDELINE_PR2A_HANDOFF.md)
 
 ## เนื้อหาภายนอกที่ยังไม่ยืนยันว่าได้รับ
 
@@ -18,7 +20,7 @@ Work navigation และโครงสร้าง UI ตาม role ปัจ
 | --- | --- | --- |
 | ถ้อยคำ/เกณฑ์ PAM/PROMs ฉบับทางการและคำแนะนำผู้ประเมิน | CARE-01/02, C-03 · ลูกค้า/ผู้รับผิดชอบ clinical | คง CONTENT_PENDING เฉพาะ official source content ที่ยังไม่มีหลักฐานรับมอบ การยอมรับ behavior/defaults รวม Q1/Q6 ไม่ใช่การส่งมอบข้อความ/เกณฑ์ใหม่ ห้ามแต่งหรือเปลี่ยน scoring ใน cleanup นี้ |
 | ~~รายการคำ “ผลลัพธ์ที่ได้”~~ | CARE-15, WB-PD-02, C-02 · ลูกค้า | ปิด 2026-12-11 ด้วย template v2 (V2-D2) |
-| นิยามช่อง template v2 ที่ยังว่าง | Report template v2 PR2 · ลูกค้า/Product Owner | ทางเลือกสุขภาพ A/B/C, เป้าหมายสุขภาพเล็กๆ, ปรับแผนใหม่ครั้งที่ 2 |
+| สถานะ DM / Pre-DM ในรายงาน v2 | V2-D7 · ลูกค้า/Product Owner | ยังคงเว้นว่างตามกติกาที่อนุมัติและระบุไว้ในแผ่น `คำอธิบาย` |
 | Terms, Privacy และข้อความความยินยอมฉบับจริง | ACCOUNT-01/02/05/09/10, G-01 · หน่วยงาน/DPO | Software มีแล้วตาม ADR-0028; ฉบับปัจจุบันยังเป็น placeholder ที่ระบุชัด การรับ acceptance/consent ไม่ใช่การอนุมัติฐานกฎหมายหรือ disclosure |
 
 C-01 / WB-PD-01 เดิมที่รอแบบฟอร์มเส้นทางสุขภาพถูกแทนที่สำหรับ behavior ที่ใช้อยู่ด้วย SR-D9 และ CARE-25: timeline สัญญาณชีพครั้งที่ 1–6 และการยืนยันทบทวน ไม่ได้อ้างว่าได้รับเอกสารทางการใหม่ หากลูกค้าจะส่งเอกสารเพิ่มเติมให้เก็บเป็น external input แยกจาก implementation ที่ยอมรับแล้ว ไม่สร้างฟอร์มหรือ scoring ทดแทนเอง
