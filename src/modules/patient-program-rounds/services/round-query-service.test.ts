@@ -84,6 +84,9 @@ function program(overrides: Record<string, unknown> = {}): ProgramRoundRecord {
     serviceOneFloatingCharts: [],
     serviceOneDreamCards: [],
     serviceOneConfidences: [],
+    serviceOneHealthChoices: [],
+    serviceOneMicroHabits: [],
+    serviceOnePlanReviews: [],
     goalPlans: [],
     followups: [],
     finalAssessment: null,
@@ -187,9 +190,9 @@ describe("round overview read model (SR-D1)", () => {
 
     expect(overview.rounds.map((round) => [round.roundNumber, round.state, round.totalItems])).toEqual([
       [1, "NOT_STARTED", 14],
-      [2, "LOCKED", 10],
-      [3, "LOCKED", 10],
-      [4, "LOCKED", 12],
+      [2, "LOCKED", 11],
+      [3, "LOCKED", 11],
+      [4, "LOCKED", 13],
       [5, "LOCKED", 9],
       [6, "LOCKED", 10],
     ]);
@@ -200,7 +203,7 @@ describe("round overview read model (SR-D1)", () => {
   });
 
   it("shows one recorded item as กำลังทำ 1/y, never complete", () => {
-    const overview = buildProgramRoundsOverview(program({ serviceOneConfidences: [tool(1)] }));
+    const overview = buildProgramRoundsOverview(program({ serviceOneHealthChoices: [tool(1, { choice: "B", contactChannels: [] })] }));
 
     expect(overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 1, totalItems: 14, completedAt: null });
   });
@@ -215,8 +218,8 @@ describe("round overview read model (SR-D1)", () => {
       }),
     );
 
-    // Vitals (7) + derived เส้นทางสุขภาพ (1) + skipped PAM (1).
-    expect(overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 9 });
+    // Vitals (7) + skipped PAM (1); G-D6: round 1 no longer lists the derived เส้นทางสุขภาพ.
+    expect(overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 8 });
   });
 
   it("is complete only with a completion row, and opens the next round", () => {
@@ -248,7 +251,7 @@ describe("round overview read model (SR-D1)", () => {
 });
 
 describe("round detail read model", () => {
-  it("lists round 1 steps in checklist order; เส้นทางสุขภาพ is derived from round 1 vitals (SR-D9)", () => {
+  it("lists round 1 steps in the booklet guideline order (G-D6)", () => {
     const empty = buildProgramRoundDetail(program(), 1, patient, staff);
     expect(empty.status.steps.map((step) => step.code)).toEqual([
       "VITALS",
@@ -256,13 +259,11 @@ describe("round detail read model", () => {
       "PAM",
       "PROMS",
       "FLOATING_CHART",
-      "CONFIDENCE_RULER",
       "ROUTINE",
-      "HEALTH_PATH",
+      "HEALTH_CHOICE",
+      "MICRO_HABIT",
     ]);
-    expect(empty.status.steps.find((step) => step.code === "HEALTH_PATH")?.status).toBe("TODO");
-
-    expect(stepStatuses(program({ roundVitals: [vitals(1)] }), 1)).toMatchObject({ VITALS: "DONE", HEALTH_PATH: "DONE" });
+    expect(stepStatuses(program({ roundVitals: [vitals(1)] }), 1)).toMatchObject({ VITALS: "DONE", HEALTH_CHOICE: "TODO", MICRO_HABIT: "TODO" });
   });
 
   it("loads which vitals measurements each round recorded into the shared facts", () => {
@@ -320,13 +321,13 @@ describe("round detail read model", () => {
 
   it("lets a recorded result replace a skip (SR-D3)", () => {
     const record = program({
-      serviceOneConfidences: [tool(1)],
+      serviceOneMicroHabits: [tool(1, { goal: "ดื่มกาแฟดำ", targetDate: at, contractMade: false, companionName: null })],
       roundStepSkips: [
-        { roundNumber: 1, planItemId: "plan-1-CONFIDENCE_RULER", stepCode: "CONFIDENCE_RULER", reasonCode: "PATIENT_UNABLE", note: null, createdAt: at, skippedByUser: recorder },
+        { roundNumber: 1, planItemId: "plan-1-MICRO_HABIT", stepCode: "MICRO_HABIT", reasonCode: "PATIENT_UNABLE", note: null, createdAt: at, skippedByUser: recorder },
       ],
     });
 
-    expect(stepStatuses(record, 1).CONFIDENCE_RULER).toBe("DONE");
+    expect(stepStatuses(record, 1).MICRO_HABIT).toBe("DONE");
   });
 
   it("keeps per-round results apart: a round 2 ruler is not the round 1 ruler (SR-D8)", () => {
@@ -357,10 +358,13 @@ describe("round detail read model", () => {
     ).toBe(false);
   });
 
-  it("derives round 2 ทบทวนแผนสุขภาพ from the first Goal Plan and rounds 3-6 from the Follow-up (D4/D5)", () => {
+  it("derives round 2 ทบทวนแผนสุขภาพ from its review record, its Goal Plan item from the first Goal Plan, rounds 3-6 from the Follow-up (G-D4/G-D5, D5)", () => {
     const base = { roundCompletions: [completion(1), completion(2)], goalPlans: [goalPlan(1, planId)] };
 
-    expect(stepStatuses(program(base), 2).HEALTH_PLAN_REVIEW).toBe("DONE");
+    expect(stepStatuses(program(base), 2)).toMatchObject({ HEALTH_PLAN_REVIEW: "TODO", HEALTHY_PLAN: "DONE" });
+    const reviewed = program({ ...base, serviceOnePlanReviews: [tool(2, { followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: false, adjustmentNote: null })] });
+    expect(stepStatuses(reviewed, 2)).toMatchObject({ HEALTH_PLAN_REVIEW: "DONE", HEALTHY_PLAN: "DONE" });
+    expect(buildProgramRoundDetail(reviewed, 2, patient, staff).serviceOne.planReview).toMatchObject({ recorded: true, followedPlan: true, planAdjusted: false });
     expect(stepStatuses(program({ ...base, followups: [followup(1)] }), 3)).toMatchObject({
       VITALS: "DONE",
       HEALTH_PLAN_REVIEW: "DONE",

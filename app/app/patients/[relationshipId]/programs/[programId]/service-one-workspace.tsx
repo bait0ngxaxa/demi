@@ -20,6 +20,9 @@ import {
   recordPatientProgramServiceOneConfidenceAction,
   recordPatientProgramServiceOneDreamCardAction,
   recordPatientProgramServiceOneFloatingChartAction,
+  recordPatientProgramServiceOneHealthChoiceAction,
+  recordPatientProgramServiceOneMicroHabitAction,
+  recordPatientProgramServiceOnePlanReviewAction,
   recordPatientProgramServiceOneRoutineAction,
 } from "@/modules/patient-program/transport/patient-program-service-one-server-actions";
 import {
@@ -37,7 +40,12 @@ import type {
   PatientProgramServiceOneRoundProjection,
 } from "@/modules/patient-program/services/patient-program-service-one-query-service";
 import {
+  BOOKLET_NAME_MAX_LENGTH,
+  BOOKLET_TEXT_MAX_LENGTH,
   FLOATING_CHART_DIMENSIONS,
+  HEALTH_CHOICE_CONTACT_CHANNELS,
+  HEALTH_CHOICE_OPTIONS,
+  MICRO_HABIT_GOAL_MAX_LENGTH,
   ROUTINE_MAX_ENTRIES,
   type PatientProgramServiceOneActivity,
   type PatientProgramServiceOneArtifactActivity,
@@ -48,6 +56,23 @@ import {
   FloatingChartComparison,
   FloatingChartVisualization,
 } from "@/modules/patient-program/presentation/floating-chart-display";
+import {
+  HEALTH_CHOICE_CONTACT_CHANNEL_LABELS,
+  HEALTH_CHOICE_FIELD_LABELS,
+  HEALTH_CHOICE_OPTION_LABELS,
+  HEALTH_CHOICE_PATHS,
+  HEALTH_CHOICE_SUBTITLE,
+  HEALTH_CHOICE_TITLE,
+  MICRO_HABIT_EXAMPLES,
+  MICRO_HABIT_FIELD_LABELS,
+  MICRO_HABIT_HEADING,
+  MICRO_HABIT_SUBHEADING,
+  PLAN_REVIEW_ADJUSTED_LABELS,
+  PLAN_REVIEW_FIELD_LABELS,
+  PLAN_REVIEW_FOLLOWED_HINT,
+  PLAN_REVIEW_FOLLOWED_LABELS,
+  PLAN_REVIEW_GUIDANCE,
+} from "@/modules/patient-program/presentation/booklet-texts";
 
 type ServiceOneActivityKey = PatientProgramServiceOneActivity;
 
@@ -1139,7 +1164,409 @@ function ConfidenceCard({
   );
 }
 
-export type ServiceOneToolKey = "routine" | "floatingChart" | "dreamCard" | "confidence";
+/** A selectable row (radio or checkbox) at the 44px touch floor; the native input stays the focus target. */
+const choiceRowClassName =
+  "flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft has-[:checked]:border-action-primary has-[:checked]:bg-brand-soft has-[:checked]:text-brand-strong has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-focus-ring";
+const choiceInputClassName = "size-4 shrink-0 accent-action-primary";
+
+function useServiceOneAction(
+  serverAction: (state: PatientProgramServiceOneActionState, formData: FormData) => Promise<PatientProgramServiceOneActionState>,
+  nextHref: string | null | undefined,
+) {
+  const router = useRouter();
+  const result = useMutationActionState<PatientProgramServiceOneActionState, FormData>(
+    serverAction,
+    initialPatientProgramServiceOneActionState,
+  );
+  const [state] = result;
+
+  useEffect(() => {
+    // SR-D7: inside the round stepper a saved result moves on to the next step.
+    if (state.status === "SUCCESS" && nextHref) {
+      router.push(nextHref);
+      return;
+    }
+
+    if (state.status === "SUCCESS" || (state.status === "ERROR" && state.code === "CONFLICT")) {
+      router.refresh();
+    }
+  }, [nextHref, router, state]);
+
+  return result;
+}
+
+function RecordedValues({ rows }: { rows: readonly { label: string; value: string | null }[] }): React.JSX.Element {
+  return (
+    <dl className="mt-4 space-y-3 border-t border-border pt-4">
+      {rows.map((row) =>
+        row.value ? (
+          <div key={row.label}>
+            <dt className="text-sm text-text-muted">{row.label}</dt>
+            <dd className="mt-1 break-words whitespace-pre-wrap text-text">{row.value}</dd>
+          </div>
+        ) : null,
+      )}
+    </dl>
+  );
+}
+
+function formatDateOnly(value: Date | null): string | null {
+  return value === null ? null : formatServiceDate(value);
+}
+
+/** G-D2: the booklet comparison, read only: stacked per path below sm, a table from sm. */
+export function HealthChoiceComparison(): React.JSX.Element {
+  return (
+    <div className="mt-4 space-y-3">
+      <p className="font-semibold text-text">{HEALTH_CHOICE_TITLE}</p>
+      <p className="text-sm leading-6 text-text-muted">{HEALTH_CHOICE_SUBTITLE}</p>
+      <ul aria-label="เปรียบเทียบทางเลือกสุขภาพ" className="space-y-2 sm:hidden">
+        {HEALTH_CHOICE_PATHS.map((choicePath) => (
+          <li className="rounded-control border border-border px-3 py-3" key={choicePath.option}>
+            <p className="text-sm font-semibold text-text">{choicePath.title}</p>
+            <dl className="mt-2 space-y-2 text-sm">
+              {choicePath.rows.map((row) => (
+                <div key={row.label}>
+                  <dt className="text-text-muted">{row.label}</dt>
+                  <dd className="text-text">{row.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <ScrollRegion label="ตารางเปรียบเทียบทางเลือกสุขภาพ เลื่อนดูได้" className="overflow-x-auto max-sm:hidden">
+        <table className="w-full min-w-[40rem] text-left text-sm">
+          <thead>
+            <tr>
+              <td className="py-2 pr-3" />
+              {HEALTH_CHOICE_PATHS.map((choicePath) => (
+                <th className="py-2 pr-3 align-bottom font-semibold text-text" key={choicePath.option} scope="col">{choicePath.title}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {HEALTH_CHOICE_PATHS[0].rows.map((row, rowIndex) => (
+              <tr key={row.label}>
+                <th className="py-2 pr-3 align-top font-semibold text-text-muted" scope="row">{row.label}</th>
+                {HEALTH_CHOICE_PATHS.map((choicePath) => (
+                  <td className="py-2 pr-3 align-top text-text" key={choicePath.option}>{choicePath.rows[rowIndex]?.text}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
+    </div>
+  );
+}
+
+/** G-D2: the recorded ทางเลือกสุขภาพ, read only (staff, patient and report views). */
+export function healthChoiceRows(activity: PatientProgramServiceOneProjection["healthChoice"]): { label: string; value: string | null }[] {
+  return [
+    { label: HEALTH_CHOICE_FIELD_LABELS.choice, value: activity.choice ? HEALTH_CHOICE_OPTION_LABELS[activity.choice] : null },
+    { label: HEALTH_CHOICE_FIELD_LABELS.importantNow, value: activity.importantNow },
+    { label: HEALTH_CHOICE_FIELD_LABELS.concerns, value: activity.concerns },
+    { label: HEALTH_CHOICE_FIELD_LABELS.helperName, value: activity.helperName },
+    { label: HEALTH_CHOICE_FIELD_LABELS.nextTalkDate, value: formatDateOnly(activity.nextTalkDate) },
+    {
+      label: HEALTH_CHOICE_FIELD_LABELS.contactChannels,
+      value: activity.contactChannels.length > 0 ? activity.contactChannels.map((channel) => HEALTH_CHOICE_CONTACT_CHANNEL_LABELS[channel]).join(" / ") : null,
+    },
+  ];
+}
+
+type BookletCardProps = {
+  canManage: boolean;
+  patientMode?: boolean;
+  stickySubmit?: boolean;
+  submissionNonce?: string;
+  nextHref?: string | null;
+  programId: string;
+  relationshipId: string;
+  roundNumber: number;
+};
+
+function HealthChoiceCard({
+  activity,
+  canManage,
+  patientMode = false,
+  stickySubmit = false,
+  submissionNonce,
+  nextHref,
+  programId,
+  relationshipId,
+  roundNumber,
+}: BookletCardProps & { activity: PatientProgramServiceOneProjection["healthChoice"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOneHealthChoiceAction, nextHref);
+  const disabled = pending || unknownOutcome;
+
+  return (
+    <ActivityCard activity={activity} description="เลือกทางดูแลเบาหวานที่เหมาะกับชีวิตตอนนี้" id="HEALTH_CHOICE" title="ทางเลือกสุขภาพ">
+      <HealthChoiceComparison />
+      {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
+        <form className="mt-5 space-y-5 border-t border-border pt-5" action={action} onSubmit={submitPreservingInput(action)}>
+          <input name="patientProgramId" type="hidden" value={programId} />
+          <input name="roundNumber" type="hidden" value={roundNumber} />
+          {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-important">
+            <span>{HEALTH_CHOICE_FIELD_LABELS.importantNow} (ไม่บังคับ)</span>
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.importantNow ?? ""} disabled={disabled} id="service-one-health-choice-important" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="importantNow" rows={3} />
+          </label>
+          <fieldset>
+            <legend className="text-sm font-semibold text-text">{HEALTH_CHOICE_FIELD_LABELS.choice}</legend>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {HEALTH_CHOICE_OPTIONS.map((option) => (
+                <label className={choiceRowClassName} key={option}>
+                  <input className={choiceInputClassName} defaultChecked={activity.choice === option} disabled={disabled} name="choice" required type="radio" value={option} />
+                  <span>{HEALTH_CHOICE_OPTION_LABELS[option]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-concerns">
+            <span>{HEALTH_CHOICE_FIELD_LABELS.concerns} (ไม่บังคับ)</span>
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.concerns ?? ""} disabled={disabled} id="service-one-health-choice-concerns" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="concerns" rows={3} />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-helper">
+              <span>{HEALTH_CHOICE_FIELD_LABELS.helperName} (ไม่บังคับ)</span>
+              <input className={inputClassName} defaultValue={activity.helperName ?? ""} disabled={disabled} id="service-one-health-choice-helper" maxLength={BOOKLET_NAME_MAX_LENGTH} name="helperName" type="text" />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-next">
+              <span>{HEALTH_CHOICE_FIELD_LABELS.nextTalkDate} (ไม่บังคับ)</span>
+              <input className={inputClassName} defaultValue={activity.nextTalkDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="service-one-health-choice-next" name="nextTalkDate" type="date" />
+            </label>
+          </div>
+          <fieldset>
+            <legend className="text-sm font-semibold text-text">{HEALTH_CHOICE_FIELD_LABELS.contactChannels} (ไม่บังคับ เลือกได้หลายทาง)</legend>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {HEALTH_CHOICE_CONTACT_CHANNELS.map((channel) => (
+                <label className={choiceRowClassName} key={channel}>
+                  <input className={choiceInputClassName} defaultChecked={activity.contactChannels.includes(channel)} disabled={disabled} name="contactChannels" type="checkbox" value={channel} />
+                  <span>{HEALTH_CHOICE_CONTACT_CHANNEL_LABELS[channel]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <ToolSubmitRow sticky={stickySubmit}>
+            <Button disabled={disabled} loading={pending} size="compact" type="submit">
+              {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+            </Button>
+          </ToolSubmitRow>
+        </form>
+      ) : (
+        <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
+      )}
+      {activity.recorded ? <RecordedValues rows={healthChoiceRows(activity)} /> : null}
+      <ActionFeedback state={state} />
+      <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      {!patientMode ? <EvidenceAttachmentControl
+        activityKey="HEALTH_CHOICE"
+        canManage={canManage}
+        evidence={activity.evidence}
+        label="ทางเลือกสุขภาพ"
+        programId={programId}
+        recorded={activity.recorded}
+        relationshipId={relationshipId}
+        roundNumber={roundNumber}
+      /> : null}
+    </ActivityCard>
+  );
+}
+
+/** G-D3: the recorded เป้าหมายพฤติกรรมเล็กๆ, read only. */
+export function microHabitRows(activity: PatientProgramServiceOneProjection["microHabit"]): { label: string; value: string | null }[] {
+  return [
+    { label: MICRO_HABIT_FIELD_LABELS.goal, value: activity.goal },
+    { label: MICRO_HABIT_FIELD_LABELS.targetDate, value: formatDateOnly(activity.targetDate) },
+    { label: MICRO_HABIT_FIELD_LABELS.contractMade, value: activity.contractMade === null ? null : activity.contractMade ? "ทำแล้ว" : "ยังไม่ได้ทำ" },
+    { label: MICRO_HABIT_FIELD_LABELS.companionName, value: activity.companionName },
+  ];
+}
+
+function MicroHabitCard({
+  activity,
+  canManage,
+  patientMode = false,
+  stickySubmit = false,
+  submissionNonce,
+  nextHref,
+  programId,
+  relationshipId,
+  roundNumber,
+}: BookletCardProps & { activity: PatientProgramServiceOneProjection["microHabit"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOneMicroHabitAction, nextHref);
+  const disabled = pending || unknownOutcome;
+
+  return (
+    <ActivityCard activity={activity} description={`${MICRO_HABIT_HEADING} · ${MICRO_HABIT_SUBHEADING}`} id="MICRO_HABIT" title="เป้าหมายพฤติกรรมเล็กๆ">
+      {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
+        <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
+          <input name="patientProgramId" type="hidden" value={programId} />
+          <input name="roundNumber" type="hidden" value={roundNumber} />
+          {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-micro-habit-goal">
+            <span>{MICRO_HABIT_FIELD_LABELS.goal}</span>
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.goal ?? ""} disabled={disabled} id="service-one-micro-habit-goal" maxLength={MICRO_HABIT_GOAL_MAX_LENGTH} name="goal" required rows={3} />
+            <span className="block text-xs font-normal leading-5 text-text-muted">ตัวอย่าง: {MICRO_HABIT_EXAMPLES.join(" · ")}</span>
+          </label>
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-micro-habit-date">
+            <span>{MICRO_HABIT_FIELD_LABELS.targetDate}</span>
+            <input className={inputClassName} defaultValue={activity.targetDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="service-one-micro-habit-date" name="targetDate" required type="date" />
+          </label>
+          <label className={choiceRowClassName}>
+            <input className={choiceInputClassName} defaultChecked={activity.contractMade === true} disabled={disabled} name="contractMade" type="checkbox" value="true" />
+            <span>{MICRO_HABIT_FIELD_LABELS.contractMade}</span>
+          </label>
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-micro-habit-companion">
+            <span>{MICRO_HABIT_FIELD_LABELS.companionName} (ไม่บังคับ)</span>
+            <input className={inputClassName} defaultValue={activity.companionName ?? ""} disabled={disabled} id="service-one-micro-habit-companion" maxLength={BOOKLET_NAME_MAX_LENGTH} name="companionName" type="text" />
+          </label>
+          <ToolSubmitRow sticky={stickySubmit}>
+            <Button disabled={disabled} loading={pending} size="compact" type="submit">
+              {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+            </Button>
+          </ToolSubmitRow>
+        </form>
+      ) : (
+        <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
+      )}
+      {activity.recorded ? <RecordedValues rows={microHabitRows(activity)} /> : null}
+      <ActionFeedback state={state} />
+      <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      {!patientMode ? <EvidenceAttachmentControl
+        activityKey="MICRO_HABIT"
+        canManage={canManage}
+        evidence={activity.evidence}
+        label="เป้าหมายพฤติกรรมเล็กๆ"
+        programId={programId}
+        recorded={activity.recorded}
+        relationshipId={relationshipId}
+        roundNumber={roundNumber}
+      /> : null}
+    </ActivityCard>
+  );
+}
+
+/** G-D4: the recorded round-2 plan review, read only. */
+export function planReviewRows(activity: PatientProgramServiceOneProjection["planReview"]): { label: string; value: string | null }[] {
+  return [
+    { label: PLAN_REVIEW_FIELD_LABELS.followedPlan, value: activity.followedPlan === null ? null : PLAN_REVIEW_FOLLOWED_LABELS[`${activity.followedPlan}`] },
+    { label: PLAN_REVIEW_FIELD_LABELS.whatHappened, value: activity.whatHappened },
+    { label: PLAN_REVIEW_FIELD_LABELS.planAdjusted, value: activity.planAdjusted === null ? null : PLAN_REVIEW_ADJUSTED_LABELS[`${activity.planAdjusted}`] },
+    { label: PLAN_REVIEW_FIELD_LABELS.adjustmentNote, value: activity.adjustmentNote },
+  ];
+}
+
+/** G-D4: the round-1 plan round 2 reviews (micro-habit and routine adjustments), read only. */
+function RoundOnePlanContext({ plan }: { plan: PatientProgramServiceOneProjection["planReview"]["roundOnePlan"] }): React.JSX.Element | null {
+  if (!plan) {
+    return null;
+  }
+
+  return (
+    <section aria-label="แผนจากครั้งที่ 1" className="mt-4 space-y-3 rounded-control border border-border px-4 py-3 text-sm">
+      <p className="font-semibold text-text">แผนจากครั้งที่ 1</p>
+      <div>
+        <p className="text-text-muted">เป้าหมายพฤติกรรมเล็กๆ</p>
+        <p className="mt-0.5 break-words text-text">
+          {plan.microHabitGoal ?? "ไม่มีบันทึก"}
+          {plan.microHabitTargetDate ? ` · ถึงวันที่ ${formatServiceDate(plan.microHabitTargetDate)}` : ""}
+        </p>
+      </div>
+      <div>
+        <p className="text-text-muted">การปรับพฤติกรรม (ตารางชีวิตของฉัน)</p>
+        {plan.routineAdjustments.length > 0 ? (
+          <ul className="mt-1 space-y-1">
+            {plan.routineAdjustments.map((entry, index) => (
+              <li className="break-words text-text" key={`${index}-${entry.activity}`}>
+                {entry.timeText ? `${entry.timeText} · ` : ""}{entry.activity}: {entry.adjustment}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-0.5 text-text">ไม่มีบันทึก</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PlanReviewCard({
+  activity,
+  canManage,
+  stickySubmit = false,
+  submissionNonce,
+  nextHref,
+  programId,
+  relationshipId,
+  roundNumber,
+}: BookletCardProps & { activity: PatientProgramServiceOneProjection["planReview"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOnePlanReviewAction, nextHref);
+  const disabled = pending || unknownOutcome;
+  const answers = [
+    { name: "followedPlan", legend: PLAN_REVIEW_FIELD_LABELS.followedPlan, labels: PLAN_REVIEW_FOLLOWED_LABELS, value: activity.followedPlan, hint: PLAN_REVIEW_FOLLOWED_HINT },
+    { name: "planAdjusted", legend: PLAN_REVIEW_FIELD_LABELS.planAdjusted, labels: PLAN_REVIEW_ADJUSTED_LABELS, value: activity.planAdjusted, hint: null },
+  ] as const;
+
+  return (
+    <ActivityCard activity={activity} description={PLAN_REVIEW_GUIDANCE} id="PLAN_REVIEW" title="ทบทวนแผนสุขภาพ">
+      <RoundOnePlanContext plan={activity.roundOnePlan} />
+      {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
+        <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
+          <input name="patientProgramId" type="hidden" value={programId} />
+          <input name="roundNumber" type="hidden" value={roundNumber} />
+          {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-plan-review-what">
+            <span>{PLAN_REVIEW_FIELD_LABELS.whatHappened}</span>
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.whatHappened ?? ""} disabled={disabled} id="service-one-plan-review-what" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="whatHappened" required rows={3} />
+          </label>
+          {answers.map((answer) => (
+            <fieldset key={answer.name}>
+              <legend className="text-sm font-semibold text-text">{answer.legend}</legend>
+              {answer.hint ? <p className="mt-1 text-xs leading-5 text-text-muted">{answer.hint}</p> : null}
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {(["true", "false"] as const).map((value) => (
+                  <label className={choiceRowClassName} key={value}>
+                    <input className={choiceInputClassName} defaultChecked={answer.value !== null && `${answer.value}` === value} disabled={disabled} name={answer.name} required type="radio" value={value} />
+                    <span>{answer.labels[value]}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-plan-review-note">
+            <span>{PLAN_REVIEW_FIELD_LABELS.adjustmentNote} (ไม่บังคับ)</span>
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.adjustmentNote ?? ""} disabled={disabled} id="service-one-plan-review-note" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="adjustmentNote" rows={3} />
+          </label>
+          <ToolSubmitRow sticky={stickySubmit}>
+            <Button disabled={disabled} loading={pending} size="compact" type="submit">
+              {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+            </Button>
+          </ToolSubmitRow>
+        </form>
+      ) : (
+        <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
+      )}
+      {activity.recorded ? <RecordedValues rows={planReviewRows(activity)} /> : null}
+      <ActionFeedback state={state} />
+      <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      <EvidenceAttachmentControl
+        activityKey="PLAN_REVIEW"
+        canManage={canManage}
+        evidence={activity.evidence}
+        label="ทบทวนแผนสุขภาพ"
+        programId={programId}
+        recorded={activity.recorded}
+        relationshipId={relationshipId}
+        roundNumber={roundNumber}
+      />
+    </ActivityCard>
+  );
+}
+
+export type ServiceOneToolKey = "routine" | "floatingChart" | "dreamCard" | "confidence" | "healthChoice" | "microHabit" | "planReview";
 
 /** R1-D: one per-round Service 1 tool, embedded as a step of the round stepper. */
 export function ServiceOneToolStep({
@@ -1184,6 +1611,15 @@ export function ServiceOneToolStep({
     case "confidence":
       form = <ConfidenceCard {...shared} activity={display.confidence} />;
       break;
+    case "healthChoice":
+      form = <HealthChoiceCard {...shared} activity={display.healthChoice} relationshipId={relationshipId} />;
+      break;
+    case "microHabit":
+      form = <MicroHabitCard {...shared} activity={display.microHabit} relationshipId={relationshipId} />;
+      break;
+    case "planReview":
+      form = <PlanReviewCard {...shared} activity={display.planReview} relationshipId={relationshipId} />;
+      break;
   }
   return <div className="space-y-4">{canManage && !patientMode && serviceOne[tool].recorded && !editing ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>บันทึกใหม่</Button> : null}{form}</div>;
 }
@@ -1193,6 +1629,9 @@ const TOOL_LABELS: Readonly<Record<ServiceOneToolKey, string>> = {
   floatingChart: "กราฟวัดลอยจม",
   dreamCard: "ความฝันของฉัน",
   confidence: "ไม้บรรทัดวัดใจ",
+  healthChoice: "ทางเลือกสุขภาพ",
+  microHabit: "เป้าหมายพฤติกรรมเล็กๆ",
+  planReview: "ทบทวนแผนสุขภาพ",
 };
 
 function toolDetail(round: PatientProgramServiceOneRoundProjection, tool: ServiceOneToolKey): string | null {
@@ -1202,6 +1641,18 @@ function toolDetail(round: PatientProgramServiceOneRoundProjection, tool: Servic
 
   if (tool === "floatingChart") {
     return round.floatingChart.summary;
+  }
+
+  if (tool === "healthChoice") {
+    return round.healthChoice.choice ? HEALTH_CHOICE_OPTION_LABELS[round.healthChoice.choice] : null;
+  }
+
+  if (tool === "microHabit") {
+    return round.microHabit.goal;
+  }
+
+  if (tool === "planReview") {
+    return round.planReview.followedPlan === null ? null : PLAN_REVIEW_FOLLOWED_LABELS[`${round.planReview.followedPlan}`];
   }
 
   return tool === "dreamCard" ? (round.dreamCard.dream ?? round.dreamCard.description) : null;

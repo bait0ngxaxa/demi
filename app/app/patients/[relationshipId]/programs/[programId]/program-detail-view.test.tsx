@@ -22,11 +22,15 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
   associatePatientProgramServiceOneArtifactAction: vi.fn(),
   recordPatientProgramServiceOneConfidenceAction: vi.fn(),
   recordPatientProgramServiceOneDreamCardAction: vi.fn(),
+  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
+  recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
+  recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
   recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
   recordPatientProgramServiceOneRoutineAction: vi.fn(),
 }));
 
 import { PatientProgramDetailView } from "./program-detail-view";
+import { emptyBookletProjection } from "../../../../../../tests/support/service-one-booklet";
 import { CompletedPatientPrograms, PatientProgramView } from "../patient-program-view";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
@@ -51,6 +55,7 @@ const detail: PatientProgramDetail = {
     floatingChart: { ...activity, summary: null, scores: null, roundOneScores: null, evidence: null },
     dreamCard: { ...activity, description: null, dream: null, obstacle: null, weeklyGoal: null, evidence: null },
     confidence: { ...activity, score: null, improvementPlan: null },
+    ...emptyBookletProjection(),
   }],
 };
 const goalPatient = { ...patient, patientProfileId: "55555555-5555-4555-8555-555555555555", hospitalName: patient.hospital.name };

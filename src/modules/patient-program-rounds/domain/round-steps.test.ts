@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { planDrivenMigrationGuidelineCodes } from "../../../../tests/support/plan-driven-migration-guideline";
+
 import { calculateBodyMassIndex } from "./body-mass-index";
 import {
   FIRST_FOLLOWUP_ROUND,
@@ -19,6 +21,8 @@ import {
 } from "./round-catalog";
 import {
   ROUND_GOAL_PLAN_REQUIRED_MESSAGE,
+  ROUND_TWO_HEALTHY_PLAN_LABEL,
+  roundPlanItemUnavailableReason,
   computeRoundStatus as computeRoundStatusOverPlan,
   isRoundOpenForWrites,
   nextRoundStep,
@@ -62,7 +66,7 @@ function facts(overrides: Partial<ProgramRoundFacts> = {}): ProgramRoundFacts {
     screenings: { PAM: null, PROMS: null },
     roundVitals: {},
     followups: {},
-    tools: { CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {} },
+    tools: { CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: {}, MICRO_HABIT: {} },
     firstGoalPlan: null,
     healthPathReviewed: null,
     completions: {},
@@ -130,38 +134,55 @@ describe("round numbering (WB-DF-01, SR-D13, ADR-0022)", () => {
   });
 });
 
-describe("round guideline (Canva ผลการจัดบริการ, 2026-10-21)", () => {
-  it("lists the checklist steps of each round in order", () => {
+describe("round guideline (booklet guideline G-D6, 2026-12-11)", () => {
+  it("lists the checklist steps of each round in order (pins the current guideline)", () => {
     const codes = (round: number) => roundGuideline(round).map((step) => step.code);
 
-    expect(codes(1)).toEqual(["VITALS", "KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART", "CONFIDENCE_RULER", "ROUTINE", "HEALTH_PATH"]);
-    expect(codes(2)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "CONFIDENCE_RULER", "ROUTINE"]);
-    expect(codes(3)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "CONFIDENCE_RULER", "DREAM_CARD"]);
-    expect(codes(4)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "FLOATING_CHART", "CONFIDENCE_RULER", "ROUTINE", "HEALTHY_PLAN"]);
+    expect(codes(1)).toEqual(["VITALS", "KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART", "ROUTINE", "HEALTH_CHOICE", "MICRO_HABIT"]);
+    expect(codes(2)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "CONFIDENCE_RULER", "MICRO_HABIT", "HEALTHY_PLAN"]);
+    expect(codes(3)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "CONFIDENCE_RULER", "DREAM_CARD", "MICRO_HABIT"]);
+    expect(codes(4)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "FLOATING_CHART", "ROUTINE", "MICRO_HABIT", "HEALTH_CHOICE", "HEALTHY_PLAN"]);
     expect(codes(5)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "ROUTINE"]);
     expect(codes(6)).toEqual(["VITALS", "HEALTH_PATH_REVIEW", "HEALTH_PLAN_REVIEW", "CONFIDENCE_RULER"]);
     expect(codes(7)).toEqual([]);
     expect(Object.keys(ROUND_GUIDELINES).map(Number)).toEqual(GUIDELINE_ROUND_NUMBERS);
+    // G-D6: the vitals-derived เส้นทางสุขภาพ is in no guideline any more.
+    expect(GUIDELINE_ROUND_NUMBERS.some((round) => codes(round).includes("HEALTH_PATH"))).toBe(false);
   });
 
-  it("counts the checklist items 14/10/10/12/9/10 with items 1-7 in the vitals step", () => {
+  it("gives round 2 its own plan review and its own Goal Plan item (G-D4, G-D5)", () => {
+    const round2 = roundGuideline(2);
+
+    expect(round2.find((step) => step.code === "HEALTH_PLAN_REVIEW")?.kind).toBe("PLAN_REVIEW_RECORD");
+    expect(round2.find((step) => step.code === "HEALTHY_PLAN")).toMatchObject({ kind: "GOAL_PLAN", label: ROUND_TWO_HEALTHY_PLAN_LABEL, items: [ROUND_TWO_HEALTHY_PLAN_LABEL] });
+    expect(ROUND_TWO_HEALTHY_PLAN_LABEL).toBe("แผนดูแลตนเองใน 1 เดือน");
+    // Round 4 keeps its label and interim rule.
+    expect(roundGuideline(4).find((step) => step.code === "HEALTHY_PLAN")?.label).toBe("แผนสุขภาพดีของฉัน");
+    expect(ROUND_ITEM_CATALOG.MICRO_HABIT.label).toBe("เส้นทางสุขภาพ · เป้าหมายพฤติกรรมเล็กๆ");
+    expect(ROUND_ITEM_CATALOG.HEALTH_CHOICE.label).toBe("ทางเลือกสุขภาพ");
+  });
+
+  it("counts the checklist items 14/11/11/13/9/10 with items 1-7 in the vitals step", () => {
     const totals = GUIDELINE_ROUND_NUMBERS.map((round) =>
       roundGuideline(round).reduce((total, step) => total + step.items.length, 0),
     );
 
-    expect(totals).toEqual([14, 10, 10, 12, 9, 10]);
+    expect(totals).toEqual([14, 11, 11, 13, 9, 10]);
     expect(roundGuideline(1)[0]?.items).toEqual(["ชื่อ-สกุล", "อาชีพ", "น้ำหนัก", "ส่วนสูง", "รอบเอว", "ค่าน้ำตาล", "ความดัน"]);
     expect(GUIDELINE_ROUND_NUMBERS.every((round) => roundGuideline(round).every((step) => step.skippable))).toBe(true);
   });
 
-  it("seeds the per-round tools in the guideline rounds (SR-D8/D11)", () => {
-    const rounds = (tool: "CONFIDENCE_RULER" | "ROUTINE" | "FLOATING_CHART" | "DREAM_CARD") =>
+  it("seeds the per-round tools in the guideline rounds (SR-D8/D11, G-D6)", () => {
+    const rounds = (tool: RoundStepCode) =>
       GUIDELINE_ROUND_NUMBERS.filter((round) => roundGuideline(round).some((step) => step.code === tool));
 
-    expect(rounds("CONFIDENCE_RULER")).toEqual([1, 2, 3, 4, 6]);
-    expect(rounds("ROUTINE")).toEqual([1, 2, 4, 5]);
+    expect(rounds("CONFIDENCE_RULER")).toEqual([2, 3, 6]);
+    expect(rounds("ROUTINE")).toEqual([1, 4, 5]);
     expect(rounds("FLOATING_CHART")).toEqual([1, 4]);
     expect(rounds("DREAM_CARD")).toEqual([3]);
+    expect(rounds("HEALTH_CHOICE")).toEqual([1, 4]);
+    expect(rounds("MICRO_HABIT")).toEqual([1, 2, 3, 4]);
+    expect(rounds("HEALTHY_PLAN")).toEqual([2, 4]);
   });
 
   it("classifies ledger tools by the round's active plan on the server (FR-1b)", () => {
@@ -172,6 +193,8 @@ describe("round guideline (Canva ผลการจัดบริการ, 202
     expect(roundActivitySourceFor(6, "HEALTH_PATH", planOf(6))).toBe("PLANNED");
     expect(roundActivitySourceFor(3, "DREAM_CARD", planOf(3))).toBe("PLANNED");
     expect(roundActivitySourceFor(1, "DREAM_CARD", planOf(1))).toBe("EXTRA");
+    expect(roundActivitySourceFor(1, "HEALTH_CHOICE", planOf(1))).toBe("PLANNED");
+    expect(roundActivitySourceFor(2, "HEALTH_PLAN_REVIEW", planOf(2))).toBe("PLANNED");
     // A step added to a plan is PLANNED, also after the guideline rounds; a tool not in the plan is EXTRA.
     expect(roundActivitySourceFor(5, "PAM", [...planOf(5), "PAM"])).toBe("PLANNED");
     expect(roundActivitySourceFor(7, "CONFIDENCE_RULER", ["CONFIDENCE_RULER"])).toBe("PLANNED");
@@ -190,10 +213,10 @@ describe("round status (SR-D1, SR-D5)", () => {
   });
 
   it("allows completion with one DONE item, but never with only skipped items", () => {
-    const one = computeRoundStatus(facts({ tools: { CONFIDENCE_RULER: { 5: evidence }, ROUTINE: { 5: evidence }, FLOATING_CHART: {}, DREAM_CARD: {} } }), 1);
+    const one = computeRoundStatus(facts({ tools: { CONFIDENCE_RULER: { 5: evidence }, ROUTINE: { 5: evidence }, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: { 5: evidence }, MICRO_HABIT: {} } }), 1);
     expect(one).toMatchObject({ state: "NOT_STARTED", resolvedItems: 0 });
 
-    const started = computeRoundStatus(facts({ tools: { CONFIDENCE_RULER: { 1: evidence }, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {} } }), 1);
+    const started = computeRoundStatus(facts({ tools: { CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: { 1: evidence }, MICRO_HABIT: {} } }), 1);
     expect(started).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 1, totalItems: 14, canComplete: true });
 
     const skips = roundGuideline(5).map((step) => ({ planItemId: `item-5-${step.code}`, stepCode: step.code, reasonCode: "PATIENT_DECLINED" as const, note: null, at: evidence.at, byDisplayName: null }));
@@ -204,7 +227,7 @@ describe("round status (SR-D1, SR-D5)", () => {
   });
 
   it("D2: round 2 cannot end without the Program's Goal Plan, whatever its items say", () => {
-    const round2 = { completions: { 1: completed }, tools: { CONFIDENCE_RULER: { 2: evidence }, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {} } };
+    const round2 = { completions: { 1: completed }, tools: { CONFIDENCE_RULER: { 2: evidence }, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: {}, MICRO_HABIT: {} } };
     expect(computeRoundStatus(facts(round2), 2)).toMatchObject({
       writable: true,
       canComplete: false,
@@ -212,7 +235,7 @@ describe("round status (SR-D1, SR-D5)", () => {
     });
     expect(computeRoundStatus(facts({ ...round2, firstGoalPlan: evidence }), 2)).toMatchObject({ canComplete: true, completionBlockedReason: null });
     // Other rounds and an already completed round 2 are never blocked by it.
-    expect(computeRoundStatus(facts({ tools: { CONFIDENCE_RULER: { 1: evidence }, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {} } }), 1)).toMatchObject({ canComplete: true, completionBlockedReason: null });
+    expect(computeRoundStatus(facts({ tools: { CONFIDENCE_RULER: {}, ROUTINE: { 1: evidence }, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: {}, MICRO_HABIT: {} } }), 1)).toMatchObject({ canComplete: true, completionBlockedReason: null });
     expect(computeRoundStatus(facts({ completions: { 1: completed, 2: completed } }), 2).completionBlockedReason).toBeNull();
   });
 
@@ -232,8 +255,8 @@ describe("vitals step: items 1-7 need every measurement", () => {
       evidence: null,
       missingMeasurements: ["heightCm", "waistCircumference", "bloodSugar", "systolicBloodPressure", "diastolicBloodPressure"],
     });
-    // The health path starting point still derives from whatever round 1 recorded (SR-D9).
-    expect(status.steps.find((step) => step.code === "HEALTH_PATH")?.status).toBe("DONE");
+    // G-D6: the vitals-derived health path is no longer in the round-1 guideline.
+    expect(status.steps.find((step) => step.code === "HEALTH_PATH")).toBeUndefined();
   });
 
   it("is DONE with every measurement, including height in rounds 1-2", () => {
@@ -344,14 +367,15 @@ describe("stepper navigation (SR-D7)", () => {
 
     expect(nextRoundStep(steps, null)).toBe("KNOW_SELF");
     expect(nextRoundStep(steps, "VITALS")).toBe("KNOW_SELF");
-    expect(nextRoundStep(steps, "ROUTINE")).toBe("KNOW_SELF");
+    expect(nextRoundStep(steps, "ROUTINE")).toBe("HEALTH_CHOICE");
+    expect(nextRoundStep(steps, "MICRO_HABIT")).toBe("KNOW_SELF");
     expect(nextRoundStep(steps, "PAM")).toBe("PROMS");
 
     const done = computeRoundStatus(
       facts({
         completions: { 1: completed, 2: completed, 3: completed, 4: completed },
         followups: { 5: followup(followupVitals) },
-        tools: { CONFIDENCE_RULER: {}, ROUTINE: { 5: evidence }, FLOATING_CHART: {}, DREAM_CARD: {} },
+        tools: { CONFIDENCE_RULER: {}, ROUTINE: { 5: evidence }, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: {}, MICRO_HABIT: {} },
       }),
       5,
     ).steps;
@@ -366,6 +390,7 @@ describe("round item catalog (ADR-0022)", () => {
     expect(codes).toEqual([
       "VITALS", "KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART", "CONFIDENCE_RULER", "ROUTINE",
       "HEALTH_PATH", "HEALTH_PLAN_REVIEW", "DREAM_CARD", "HEALTHY_PLAN", "HEALTH_PATH_REVIEW", "CUSTOM",
+      "HEALTH_CHOICE", "MICRO_HABIT",
     ]);
     expect(codes.every((code) => ROUND_ITEM_CATALOG[code].code === code && ROUND_ITEM_CATALOG[code].label.length > 0)).toBe(true);
     expect(codes.every((code) => ROUND_ITEM_CATALOG[code].skippable)).toBe(true);
@@ -379,6 +404,7 @@ describe("round item catalog (ADR-0022)", () => {
     // FR-D4a: what the patient may record in their own open round.
     expect(flagged("patientRecordable")).toEqual([
       "VITALS", "KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART", "CONFIDENCE_RULER", "ROUTINE", "DREAM_CARD", "CUSTOM",
+      "HEALTH_CHOICE", "MICRO_HABIT",
     ]);
     expect(flagged("staffOnly")).toEqual(["HEALTH_PLAN_REVIEW", "HEALTHY_PLAN", "HEALTH_PATH_REVIEW"]);
     expect(codes.filter((code) => ROUND_ITEM_CATALOG[code].oncePerProgram && ROUND_ITEM_CATALOG[code].repeatable)).toEqual([]);
@@ -391,16 +417,18 @@ describe("round item catalog (ADR-0022)", () => {
 
       expect(new Set(steps.map((step) => step.code)).size).toBe(steps.length);
       for (const step of steps) {
+        // G-D5: round 2 names its Goal Plan item "แผนดูแลตนเองใน 1 เดือน"; every other step uses the catalog label.
+        const label = round === 2 && step.code === "HEALTHY_PLAN" ? ROUND_TWO_HEALTHY_PLAN_LABEL : ROUND_ITEM_CATALOG[step.code].label;
         expect(step).toMatchObject({
-          label: ROUND_ITEM_CATALOG[step.code].label,
-          items: ROUND_ITEM_CATALOG[step.code].items,
+          label,
+          items: label === ROUND_ITEM_CATALOG[step.code].label ? ROUND_ITEM_CATALOG[step.code].items : [label],
         });
         expect(step.code).not.toBe("CUSTOM");
       }
     }
 
-    // Round 2 answers ทบทวนแผนสุขภาพ with the Program's first Goal Plan; other rounds with their Follow-up.
-    expect(roundGuideline(2).find((step) => step.code === "HEALTH_PLAN_REVIEW")?.kind).toBe("GOAL_PLAN");
+    // Round 2 answers ทบทวนแผนสุขภาพ with its own record (G-D4); other rounds with their Follow-up.
+    expect(roundGuideline(2).find((step) => step.code === "HEALTH_PLAN_REVIEW")?.kind).toBe("PLAN_REVIEW_RECORD");
     expect(roundGuideline(3).find((step) => step.code === "HEALTH_PLAN_REVIEW")?.kind).toBe("FOLLOWUP_REVIEW");
   });
 
@@ -408,7 +436,7 @@ describe("round item catalog (ADR-0022)", () => {
     expect(ROUND_SKIP_REASON_LABELS.NOT_DONE_AT_CLOSE).toBe("ยังไม่ได้ทำเมื่อจบบริการ");
   });
 
-  it("is seeded by the migration exactly as the guideline (anti-drift)", () => {
+  it("was seeded by migration 20261124100000 exactly as the guideline frozen at that migration (anti-drift)", () => {
     const migration = readFileSync(
       resolve(process.cwd(), "prisma/migrations/20261124100000_plan_driven_service_rounds/migration.sql"),
       "utf8",
@@ -422,12 +450,57 @@ describe("round item catalog (ADR-0022)", () => {
       Number(match[2]),
       match[3],
     ]);
+    // The applied migration is never edited; the current guideline is pinned by the tests above (G-D6).
     const guideline = GUIDELINE_ROUND_NUMBERS.flatMap((round) =>
-      roundGuideline(round).map((step, index) => [round, index + 1, step.code]),
+      planDrivenMigrationGuidelineCodes(round).map((code, index) => [round, index + 1, code]),
     );
 
     expect(seeded.length).toBeGreaterThan(0);
     expect(seeded).toEqual(guideline);
+  });
+});
+
+describe("booklet records in the round status (G-D2..G-D5)", () => {
+  const opened = Object.fromEntries(GUIDELINE_ROUND_NUMBERS.map((round) => [round, { planItems: guidelinePlan(round) }]));
+  const step = (status: ReturnType<typeof computeRoundStatus>, code: RoundStepCode) => status.steps.find((candidate) => candidate.code === code);
+  const tools = (overrides: Partial<ProgramRoundFacts["tools"]> = {}): ProgramRoundFacts["tools"] => ({
+    CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: {}, HEALTH_CHOICE: {}, MICRO_HABIT: {}, ...overrides,
+  });
+
+  it("answers ทางเลือกสุขภาพ and เป้าหมายพฤติกรรมเล็กๆ from their own round's record only", () => {
+    const status = computeRoundStatus(facts({ rounds: opened, tools: tools({ HEALTH_CHOICE: { 1: evidence }, MICRO_HABIT: { 2: evidence } }) }), 1);
+
+    expect(step(status, "HEALTH_CHOICE")?.status).toBe("DONE");
+    expect(step(status, "MICRO_HABIT")?.status).toBe("TODO");
+  });
+
+  it("answers round 2 ทบทวนแผนสุขภาพ with its review record and แผนดูแลตนเองใน 1 เดือน with the first Goal Plan", () => {
+    const base = { rounds: opened, completions: { 1: completed } };
+    const none = computeRoundStatus(facts(base), 2);
+    expect(step(none, "HEALTH_PLAN_REVIEW")?.status).toBe("TODO");
+    expect(step(none, "HEALTHY_PLAN")?.status).toBe("TODO");
+
+    const reviewed = computeRoundStatus(facts({ ...base, roundTwoPlanReview: evidence }), 2);
+    expect(step(reviewed, "HEALTH_PLAN_REVIEW")?.status).toBe("DONE");
+    // The first Goal Plan no longer answers the review; it answers its own item.
+    const planned = computeRoundStatus(facts({ ...base, firstGoalPlan: evidence }), 2);
+    expect(step(planned, "HEALTH_PLAN_REVIEW")?.status).toBe("TODO");
+    expect(step(planned, "HEALTHY_PLAN")?.status).toBe("DONE");
+  });
+
+  it("keeps round 2 blocked without a Goal Plan even when the review is done (owner rule 2026-11-14, G-D5)", () => {
+    const status = computeRoundStatus(facts({ rounds: opened, completions: { 1: completed }, roundTwoPlanReview: evidence }), 2);
+
+    expect(status).toMatchObject({ canComplete: false, completionBlockedReason: ROUND_GOAL_PLAN_REQUIRED_MESSAGE });
+  });
+
+  it("offers neither the retired เส้นทางสุขภาพ nor a Goal Plan requirement in round 2 when adding items", () => {
+    const base = facts({ rounds: { ...opened, 2: { planItems: [] }, 3: { planItems: [] } }, completions: { 1: completed } });
+
+    expect(roundPlanItemUnavailableReason(base, 2, "HEALTH_PATH")).toBe("รายการนี้ไม่อยู่ในแนวทางการจัดบริการแล้ว");
+    expect(roundPlanItemUnavailableReason(base, 2, "HEALTHY_PLAN")).toBeNull();
+    expect(roundPlanItemUnavailableReason(base, 2, "HEALTH_PLAN_REVIEW")).toBeNull();
+    expect(roundPlanItemUnavailableReason(base, 3, "HEALTH_PLAN_REVIEW")).toBe("ต้องมีแผนสุขภาพก่อนเพิ่มรายการนี้");
   });
 });
 
@@ -443,6 +516,18 @@ describe("round status over plans (ADR-0022)", () => {
     item({ stepCode: "CUSTOM", position, customTitle: title, done });
   const withPlan = (roundNumber: number, planItems: RoundPlanItemFact[], overrides: Partial<ProgramRoundFacts> = {}) =>
     facts({ ...overrides, rounds: { ...openedGuidelineRounds, [roundNumber]: { planItems } } });
+
+  it("keeps the first Goal Plan as evidence for the review in a pre-booklet round 2", () => {
+    const plan = [
+      item({ stepCode: "HEALTH_PLAN_REVIEW", position: 2, origin: "GUIDELINE" }),
+      item({ stepCode: "ROUTINE", position: 4, origin: "GUIDELINE", removed: true }),
+    ];
+    const status = computeRoundStatus(withPlan(2, plan, { firstGoalPlan: evidence }), 2);
+
+    expect(status.steps).toMatchObject([
+      { code: "HEALTH_PLAN_REVIEW", kind: "GOAL_PLAN", status: "DONE", evidence },
+    ]);
+  });
 
   it("iterates the active plan by position and ignores removed items", () => {
     const plan = [
@@ -505,7 +590,8 @@ describe("round status over plans (ADR-0022)", () => {
       [null, "VITALS"],
       [null, "HEALTH_PLAN_REVIEW"],
       [null, "CONFIDENCE_RULER"],
-      [null, "ROUTINE"],
+      [null, "MICRO_HABIT"],
+      [null, "HEALTHY_PLAN"],
     ]);
     // Not opened: never writable, even after round 1 is completed.
     expect(computeRoundStatus({ ...unopened, completions: { 1: completed } }, 2)).toMatchObject({ writable: false, canComplete: false });
@@ -517,7 +603,7 @@ describe("round status over plans (ADR-0022)", () => {
     const status = computeRoundStatus(
       withPlan(7, [item({ stepCode: "HEALTH_PLAN_REVIEW", position: 1 }), item({ stepCode: "DREAM_CARD", position: 2 })], {
         completions: opened,
-        tools: { CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: { 7: evidence } },
+        tools: { CONFIDENCE_RULER: {}, ROUTINE: {}, FLOATING_CHART: {}, DREAM_CARD: { 7: evidence }, HEALTH_CHOICE: {}, MICRO_HABIT: {} },
       }),
       7,
     );

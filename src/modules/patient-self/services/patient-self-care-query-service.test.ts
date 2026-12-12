@@ -191,6 +191,9 @@ function createDatabase() {
         serviceOneFloatingCharts: [],
         serviceOneDreamCards: [{ recordedAt }],
         serviceOneConfidences: [{ recordedAt, score: 10, improvementPlan: "gated" }],
+        serviceOneHealthChoices: [{ recordedAt }],
+        serviceOneMicroHabits: [],
+        serviceOnePlanReviews: [],
         finalAssessment: {
           recordedAt,
           weight: 68,
@@ -428,6 +431,9 @@ describe("Patient SELF care read projections", () => {
       { label: "Floating Chart", recordedAt: null },
       { label: "Dream Card", recordedAt },
       { label: "Confidence", recordedAt },
+      { label: "ทางเลือกสุขภาพ", recordedAt },
+      { label: "เป้าหมายพฤติกรรมเล็กๆ", recordedAt: null },
+      { label: "ทบทวนแผนสุขภาพ", recordedAt: null },
     ]);
     expect(result.goalPlans[0]).toMatchObject({
       goalPlanId,
@@ -866,6 +872,9 @@ describe("Patient SELF care read projections", () => {
       serviceOneFloatingCharts: [],
       serviceOneDreamCards: [],
       serviceOneConfidences: [],
+      serviceOneHealthChoices: [],
+      serviceOneMicroHabits: [],
+      serviceOnePlanReviews: [],
       goalPlans: [],
       followups: [],
       finalAssessment: { serviceDate: null, recordedAt, recordedBy: recorder },
@@ -877,8 +886,8 @@ describe("Patient SELF care read projections", () => {
       expect.objectContaining({ where: { id: programId, patientHospitalRelationshipId: relationshipId } }),
     );
     expect(result.rounds).toHaveLength(6);
-    // Vitals (7 items), the derived health path (1) and the routine (1).
-    expect(result.overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 9, totalItems: 14 });
+    // Vitals (7 items) and the routine (1); G-D6: round 1 no longer lists the derived health path.
+    expect(result.overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 8, totalItems: 14 });
     expect(result.rounds[0]?.vitals).toMatchObject({ weight: 72, bmi: 26.4, recordedByDisplayName: null });
     expect(result.rounds[0]?.canManage).toBe(false);
     expect(result.overview.after.state).toBe("RECORDED");

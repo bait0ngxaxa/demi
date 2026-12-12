@@ -11,6 +11,15 @@ export const DREAM_CARD_FIELD_MAX_LENGTH = 1_000;
 export const ROUTINE_MAX_ENTRIES = 24;
 export const ROUTINE_TIME_MAX_LENGTH = 20;
 export const ROUTINE_TEXT_MAX_LENGTH = 500;
+/** G-D2/G-D3/G-D4 field lengths (booklet guideline 2026-12-11; DB VARCHAR + CHECK). */
+export const BOOKLET_TEXT_MAX_LENGTH = 1_000;
+export const BOOKLET_NAME_MAX_LENGTH = 120;
+export const MICRO_HABIT_GOAL_MAX_LENGTH = 500;
+
+/** G-D2: "ฉันเลือก" ทาง A / ทาง B / ทาง C / ขอไปคิด/ปรึกษาครอบครัวก่อน. */
+export const HEALTH_CHOICE_OPTIONS = ["A", "B", "C", "UNDECIDED"] as const;
+/** G-D2: "ทาง:" มาที่หน่วย / LINE / โทร / อสม. */
+export const HEALTH_CHOICE_CONTACT_CHANNELS = ["UNIT", "LINE", "PHONE", "OSM"] as const;
 
 export const FLOATING_CHART_DIMENSIONS = [
   { field: "familyScore", label: "ครอบครัว" },
@@ -57,14 +66,23 @@ export const patientProgramServiceOneActivitySchema = z.enum([
   "FLOATING_CHART",
   "DREAM_CARD",
   "CONFIDENCE",
+  "HEALTH_CHOICE",
+  "MICRO_HABIT",
+  "PLAN_REVIEW",
 ]);
 
-/** Records an evidence photo can be attached to; GOAL_PLAN = the signed plan page (R2-E). */
+/**
+ * Records an evidence photo can be attached to; GOAL_PLAN = the signed plan page (R2-E); the booklet records
+ * (G-D9) as the dream card.
+ */
 export const patientProgramServiceOneArtifactActivitySchema = z.enum([
   "ROUTINE",
   "FLOATING_CHART",
   "DREAM_CARD",
   "GOAL_PLAN",
+  "HEALTH_CHOICE",
+  "MICRO_HABIT",
+  "PLAN_REVIEW",
 ]);
 
 export type PatientProgramServiceOneActivity = z.output<
@@ -138,6 +156,51 @@ export const patientProgramServiceOneConfidenceRequestSchema = z
   })
   .strict();
 
+/** G-D2: ทางเลือกสุขภาพ; only the choice is required. Channels are a set (duplicates are refused). */
+export const patientProgramServiceOneHealthChoiceRequestSchema = z
+  .object({
+    patientProgramId: patientProgramIdSchema,
+    roundNumber: serviceOneRoundNumberSchema,
+    submissionNonce: z.string().uuid().optional(),
+    choice: z.enum(HEALTH_CHOICE_OPTIONS),
+    importantNow: optionalTrimmedText(BOOKLET_TEXT_MAX_LENGTH),
+    concerns: optionalTrimmedText(BOOKLET_TEXT_MAX_LENGTH),
+    helperName: optionalTrimmedText(BOOKLET_NAME_MAX_LENGTH),
+    nextTalkDate: serviceDateSchema.nullable().optional().transform((value) => value ?? null),
+    contactChannels: z
+      .array(z.enum(HEALTH_CHOICE_CONTACT_CHANNELS))
+      .max(HEALTH_CHOICE_CONTACT_CHANNELS.length)
+      .refine((channels) => new Set(channels).size === channels.length)
+      .transform((channels) => HEALTH_CHOICE_CONTACT_CHANNELS.filter((channel) => channels.includes(channel))),
+  })
+  .strict();
+
+/** G-D3: เป้าหมายพฤติกรรมเล็กๆ: the goal and the date are required; "ทำสัญญาใจ" defaults to not made. */
+export const patientProgramServiceOneMicroHabitRequestSchema = z
+  .object({
+    patientProgramId: patientProgramIdSchema,
+    roundNumber: serviceOneRoundNumberSchema,
+    submissionNonce: z.string().uuid().optional(),
+    goal: z.string().trim().min(1).max(MICRO_HABIT_GOAL_MAX_LENGTH),
+    targetDate: serviceDateSchema,
+    contractMade: z.boolean().default(false),
+    companionName: optionalTrimmedText(BOOKLET_NAME_MAX_LENGTH),
+  })
+  .strict();
+
+/** G-D4: round 2 ทบทวนแผนสุขภาพ: both answers and "เกิดอะไรขึ้นบ้าง?" are required (the round is checked in the service). */
+export const patientProgramServiceOnePlanReviewRequestSchema = z
+  .object({
+    patientProgramId: patientProgramIdSchema,
+    roundNumber: serviceOneRoundNumberSchema,
+    submissionNonce: z.string().uuid().optional(),
+    followedPlan: z.boolean(),
+    whatHappened: z.string().trim().min(1).max(BOOKLET_TEXT_MAX_LENGTH),
+    planAdjusted: z.boolean(),
+    adjustmentNote: optionalTrimmedText(BOOKLET_TEXT_MAX_LENGTH),
+  })
+  .strict();
+
 export const patientProgramServiceOneArtifactAssociationRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
@@ -160,6 +223,15 @@ export type PatientProgramServiceOneDreamCardRequest = z.output<
 >;
 export type PatientProgramServiceOneConfidenceRequest = z.output<
   typeof patientProgramServiceOneConfidenceRequestSchema
+>;
+export type PatientProgramServiceOneHealthChoiceRequest = z.output<
+  typeof patientProgramServiceOneHealthChoiceRequestSchema
+>;
+export type PatientProgramServiceOneMicroHabitRequest = z.output<
+  typeof patientProgramServiceOneMicroHabitRequestSchema
+>;
+export type PatientProgramServiceOnePlanReviewRequest = z.output<
+  typeof patientProgramServiceOnePlanReviewRequestSchema
 >;
 export type PatientProgramServiceOneArtifactAssociationRequest = z.output<
   typeof patientProgramServiceOneArtifactAssociationRequestSchema

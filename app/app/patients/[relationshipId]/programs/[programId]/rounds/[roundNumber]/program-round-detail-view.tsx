@@ -66,6 +66,8 @@ const TOOL_KEYS: Partial<Record<RoundStepState["code"], ServiceOneToolKey>> = {
   ROUTINE: "routine",
   FLOATING_CHART: "floatingChart",
   DREAM_CARD: "dreamCard",
+  HEALTH_CHOICE: "healthChoice",
+  MICRO_HABIT: "microHabit",
 };
 
 const linkClassName = "font-semibold text-brand-strong underline decoration-brand-muted underline-offset-4";
@@ -261,7 +263,8 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
     patientProgramId: detail.patientProgramId,
     roundNumber: detail.roundNumber,
   };
-  const toolKey = TOOL_KEYS[step.code];
+  // G-D4: round 2's ทบทวนแผนสุขภาพ is its own staff record, shown like a per-round tool.
+  const toolKey = step.kind === "PLAN_REVIEW_RECORD" ? "planReview" : TOOL_KEYS[step.code];
 
   if (toolKey) {
     return (
@@ -276,6 +279,22 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
         stickySubmit
         tool={toolKey}
       />
+    );
+  }
+
+  if (step.kind === "GOAL_PLAN") {
+    return detail.goalPlan.firstGoalPlanId ? (
+      <Link className={linkClassName} href={`${programPath}/goals/${encodeURIComponent(detail.goalPlan.firstGoalPlanId)}`}>
+        ดูแผนสุขภาพที่บันทึก
+      </Link>
+    ) : editable ? (
+      <div className="space-y-2">
+        <Link className={stepCtaClassName} href={`${programPath}/goals/new?${buildRoundReturnQuery(nextHref)}`}>
+          สร้างแผนสุขภาพ
+        </Link>
+      </div>
+    ) : (
+      <p className="text-sm text-text-muted">ยังไม่มีแผนสุขภาพ</p>
     );
   }
 
@@ -434,22 +453,6 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
         </div>
       );
     case "HEALTH_PLAN_REVIEW":
-      if (step.kind === "GOAL_PLAN") {
-        return detail.goalPlan.firstGoalPlanId ? (
-          <Link className={linkClassName} href={`${programPath}/goals/${encodeURIComponent(detail.goalPlan.firstGoalPlanId)}`}>
-            ดูแผนสุขภาพที่บันทึก
-          </Link>
-        ) : editable ? (
-          <div className="space-y-2">
-            <Link className={stepCtaClassName} href={`${programPath}/goals/new?${buildRoundReturnQuery(nextHref)}`}>
-              สร้างแผนสุขภาพ
-            </Link>
-          </div>
-        ) : (
-          <p className="text-sm text-text-muted">ยังไม่มีแผนสุขภาพ</p>
-        );
-      }
-
       return (
         <div className="space-y-4">
           {detail.planFollowUp && detail.planFollowUp.dueItems.length > 0 ? (
@@ -575,7 +578,15 @@ function RoundSummary({ context }: { context: StepContext }): React.JSX.Element 
       ) : status.completionBlockedReason && context.editable ? (
         <Alert variant="warning">
           {status.completionBlockedReason}{" "}
-          <Link className={linkClassName} href={`${context.programPath}/goals/new?${buildRoundReturnQuery(context.roundPath)}`}>
+          {/* G-D5: the blocker points at round 2's own Goal Plan item when the plan lists it. */}
+          <Link
+            className={linkClassName}
+            href={
+              status.steps.some((step) => step.code === "HEALTHY_PLAN")
+                ? buildRoundStepPath(detail.patientHospitalRelationshipId, detail.patientProgramId, detail.roundNumber, "HEALTHY_PLAN")
+                : `${context.programPath}/goals/new?${buildRoundReturnQuery(context.roundPath)}`
+            }
+          >
             สร้างแผนสุขภาพ
           </Link>
         </Alert>

@@ -15,7 +15,10 @@ import type { PatientSelfProgramRounds } from "@/modules/patient-self/services/p
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(), useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false] }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({ completePatientProgramRoundAction: vi.fn(), recordPatientProgramRoundProfileAction: vi.fn(), recordPatientProgramRoundReviewAction: vi.fn(), recordPatientProgramRoundVitalsAction: vi.fn(), skipPatientProgramRoundStepAction: vi.fn(), unskipPatientProgramRoundStepAction: vi.fn(), addRoundPlanItemAction: vi.fn(), removeRoundPlanItemAction: vi.fn(), markCustomItemDoneAction: vi.fn(), unmarkCustomItemDoneAction: vi.fn(), addProgramRoundAction: vi.fn() }));
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({ associatePatientProgramServiceOneArtifactAction: vi.fn(), recordPatientProgramServiceOneConfidenceAction: vi.fn(), recordPatientProgramServiceOneDreamCardAction: vi.fn(), recordPatientProgramServiceOneFloatingChartAction: vi.fn(), recordPatientProgramServiceOneRoutineAction: vi.fn() }));
+vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({ associatePatientProgramServiceOneArtifactAction: vi.fn(), recordPatientProgramServiceOneConfidenceAction: vi.fn(), recordPatientProgramServiceOneDreamCardAction: vi.fn(),
+ recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
+ recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
+ recordPatientProgramServiceOnePlanReviewAction: vi.fn(), recordPatientProgramServiceOneFloatingChartAction: vi.fn(), recordPatientProgramServiceOneRoutineAction: vi.fn() }));
 vi.mock("@/modules/screening/transport/server-actions", () => ({ submitScreeningAction: vi.fn() }));
 
 import { PatientSelfProgramRoundsView } from "./patient-self-program-rounds-view";
@@ -92,6 +95,9 @@ const record = {
   ],
   serviceOneDreamCards: [],
   serviceOneConfidences: [],
+  serviceOneHealthChoices: [],
+  serviceOneMicroHabits: [],
+  serviceOnePlanReviews: [],
   goalPlans: [],
   followups: [
     {
@@ -154,6 +160,8 @@ describe("Patient self recording UI (FR-4)", () => {
     const rounds = openedRounds([]) as unknown as ProgramRoundRecord["rounds"];
     rounds[0].planItems.push({ id: "custom-1", stepCode: "CUSTOM", customTitle: "เดินรอบบ้าน", position: 10, removedAt: null, origin: "ADDED", doneAt: null, doneByUser: null, doneNote: null });
     rounds[0].planItems.push({ id: "dream-1", stepCode: "DREAM_CARD", customTitle: null, position: 9, removedAt: null, origin: "ADDED", doneAt: null, doneByUser: null, doneNote: null });
+    // A staff-only item (a plan opened before G-D6 kept เส้นทางสุขภาพ).
+    rounds[0].planItems.push({ id: "path-1", stepCode: "HEALTH_PATH", customTitle: null, position: 11, removedAt: null, origin: "GUIDELINE", doneAt: null, doneByUser: null, doneNote: null });
     return { ...record, rounds, roundCompletions: [], roundStepSkips: [], followups: [], serviceOneFloatingCharts: [], serviceOneConfidences: [] };
   }
   function render(program: ProgramRoundRecord, canSelfRecord: boolean): string {
@@ -164,7 +172,8 @@ describe("Patient self recording UI (FR-4)", () => {
   it("opens the shared allowed forms without staff guidance or forbidden controls", () => {
     const markup = render(currentProgram(), true);
     expect(markup).toContain("ครั้งบริการปัจจุบัน");
-    for (const name of ["weight", "preferredName", "instrument", "score", "entries", "familyScore", "dream", "note"]) expect(markup).toContain(`name="${name}"`);
+    // G-D6: round 1 lists ทางเลือกสุขภาพ (choice) and เป้าหมายพฤติกรรมเล็กๆ (goal), both patient-recordable.
+    for (const name of ["weight", "preferredName", "instrument", "choice", "goal", "entries", "familyScore", "dream", "note"]) expect(markup).toContain(`name="${name}"`);
     expect(markup).toContain('value="PAM"');
     expect(markup).toContain('value="PROMS"');
     expect(markup).toContain("ทำแล้ว");
@@ -184,7 +193,7 @@ describe("Patient self recording UI (FR-4)", () => {
   it("shows own provenance without ever exposing staff recorder names", () => {
     const program = currentProgram();
     program.patientHospitalRelationship = { ...program.patientHospitalRelationship, patientProfile: { person: { user: { id: "patient-user" } } } };
-    program.serviceOneConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: { id: "patient-user", person: { givenName: "ชื่อผู้ป่วย", familyName: null } }, score: 7, improvementPlan: null }];
+    program.serviceOneHealthChoices = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: { id: "patient-user", person: { givenName: "ชื่อผู้ป่วย", familyName: null } }, choice: "B", importantNow: null, concerns: null, helperName: null, nextTalkDate: null, contactChannels: [], serviceOneArtifactAssociation: null }];
     const markup = render(program, true);
     expect(markup).toContain("คุณบันทึกแล้ว");
     expect(markup).not.toContain("ชื่อผู้ป่วย");

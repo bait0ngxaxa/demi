@@ -72,6 +72,9 @@ function program(completedRounds: readonly number[], overrides: Record<string, u
     serviceOneFloatingCharts: [],
     serviceOneDreamCards: [],
     serviceOneConfidences: [],
+    serviceOneHealthChoices: [],
+    serviceOneMicroHabits: [],
+    serviceOnePlanReviews: [],
     goalPlans: [{
       id: planId,
       roundNumber: 1,

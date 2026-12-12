@@ -11,12 +11,18 @@ import {
   patientProgramServiceOneArtifactAssociationRequestSchema,
   patientProgramServiceOneDreamCardRequestSchema,
   patientProgramServiceOneFloatingChartRequestSchema,
+  patientProgramServiceOneHealthChoiceRequestSchema,
+  patientProgramServiceOneMicroHabitRequestSchema,
+  patientProgramServiceOnePlanReviewRequestSchema,
   patientProgramServiceOneRoutineRequestSchema,
 } from "../schemas/patient-program-service-one-schemas";
 import {
   recordPatientProgramServiceOneConfidence,
   recordPatientProgramServiceOneDreamCard,
   recordPatientProgramServiceOneFloatingChart,
+  recordPatientProgramServiceOneHealthChoice,
+  recordPatientProgramServiceOneMicroHabit,
+  recordPatientProgramServiceOnePlanReview,
   recordPatientProgramServiceOneRoutine,
   associatePatientProgramServiceOneArtifact,
   type PatientProgramServiceOneArtifactAssociationResult,
@@ -32,6 +38,9 @@ import {
   buildConfidenceInput,
   buildDreamCardInput,
   buildFloatingChartInput,
+  buildHealthChoiceInput,
+  buildMicroHabitInput,
+  buildPlanReviewInput,
   buildRoutineInput,
 } from "./service-one-form-input";
 
@@ -249,6 +258,75 @@ export async function recordPatientProgramServiceOneConfidenceAction(
   try {
     const actor = await getProtectedApplicationActor();
     const result = await recordPatientProgramServiceOneConfidence(actor, parsed.data);
+    revalidatePatientProgramServiceOnePaths(
+      result.patientHospitalRelationshipId,
+      result.patientProgramId,
+    );
+    return toSuccessState(result);
+  } catch (error: unknown) {
+    return { status: "ERROR", ...mapServiceOneError(error) };
+  }
+}
+
+export async function recordPatientProgramServiceOneHealthChoiceAction(
+  _previousState: PatientProgramServiceOneActionState,
+  formData: FormData,
+): Promise<PatientProgramServiceOneActionState> {
+  const parsed = patientProgramServiceOneHealthChoiceRequestSchema.safeParse(buildHealthChoiceInput(formData));
+
+  if (!parsed.success) {
+    return { status: "ERROR", ...mapServiceOneError(new ApplicationError("VALIDATION", "invalid")) };
+  }
+
+  try {
+    const actor = await getProtectedApplicationActor();
+    const result = await recordPatientProgramServiceOneHealthChoice(actor, parsed.data);
+    revalidatePatientProgramServiceOnePaths(
+      result.patientHospitalRelationshipId,
+      result.patientProgramId,
+    );
+    return toSuccessState(result);
+  } catch (error: unknown) {
+    return { status: "ERROR", ...mapServiceOneError(error) };
+  }
+}
+
+export async function recordPatientProgramServiceOneMicroHabitAction(
+  _previousState: PatientProgramServiceOneActionState,
+  formData: FormData,
+): Promise<PatientProgramServiceOneActionState> {
+  const parsed = patientProgramServiceOneMicroHabitRequestSchema.safeParse(buildMicroHabitInput(formData));
+
+  if (!parsed.success) {
+    return { status: "ERROR", ...mapServiceOneError(new ApplicationError("VALIDATION", "invalid")) };
+  }
+
+  try {
+    const actor = await getProtectedApplicationActor();
+    const result = await recordPatientProgramServiceOneMicroHabit(actor, parsed.data);
+    revalidatePatientProgramServiceOnePaths(
+      result.patientHospitalRelationshipId,
+      result.patientProgramId,
+    );
+    return toSuccessState(result);
+  } catch (error: unknown) {
+    return { status: "ERROR", ...mapServiceOneError(error) };
+  }
+}
+
+export async function recordPatientProgramServiceOnePlanReviewAction(
+  _previousState: PatientProgramServiceOneActionState,
+  formData: FormData,
+): Promise<PatientProgramServiceOneActionState> {
+  const parsed = patientProgramServiceOnePlanReviewRequestSchema.safeParse(buildPlanReviewInput(formData));
+
+  if (!parsed.success) {
+    return { status: "ERROR", ...mapServiceOneError(new ApplicationError("VALIDATION", "invalid")) };
+  }
+
+  try {
+    const actor = await getProtectedApplicationActor();
+    const result = await recordPatientProgramServiceOnePlanReview(actor, parsed.data);
     revalidatePatientProgramServiceOnePaths(
       result.patientHospitalRelationshipId,
       result.patientProgramId,

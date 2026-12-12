@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PatientProgramStatus } from "@prisma/client";
 import type { PatientProgramDetail } from "../services/patient-program-query-service";
 import type { PatientProgramServiceOneProjection } from "../services/patient-program-service-one-query-service";
+import { emptyBookletProjection } from "../../../../tests/support/service-one-booklet";
 import { replacePatientEvidenceFile } from "../../patient-evidence/client/patient-evidence-upload-payload";
 
 const mockedUseActionState = vi.hoisted(() => vi.fn());
@@ -26,6 +27,9 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
   associatePatientProgramServiceOneArtifactAction: vi.fn(),
   recordPatientProgramServiceOneConfidenceAction: vi.fn(),
   recordPatientProgramServiceOneDreamCardAction: vi.fn(),
+  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
+  recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
+  recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
   recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
   recordPatientProgramServiceOneRoutineAction: vi.fn(),
 }));
@@ -68,6 +72,7 @@ function serviceOne(overrides: Partial<ServiceOne> = {}): ServiceOne {
     floatingChart: { ...activity(), summary: null, scores: null, roundOneScores: null, evidence: null },
     dreamCard: { ...activity(), description: null, dream: null, obstacle: null, weeklyGoal: null, evidence: null },
     confidence: { ...activity(), score: null, improvementPlan: null },
+    ...emptyBookletProjection(),
     ...overrides,
   };
 }

@@ -362,6 +362,9 @@ enum PatientProgramRoundToolCode {
   HEALTH_PLAN_REVIEW
   HEALTHY_PLAN
   HEALTH_PATH
+  // G-D2/G-D3 (booklet guideline 2026-12-11).
+  HEALTH_CHOICE
+  MICRO_HABIT
 }
 
 enum PatientProgramRoundActivitySource {
@@ -381,6 +384,25 @@ enum PatientProgramRoundLinkedRecordType {
   SERVICE_ONE_DREAM_CARD
   SERVICE_ONE_CONFIDENCE
   GOAL_PLAN
+  SERVICE_ONE_HEALTH_CHOICE
+  SERVICE_ONE_MICRO_HABIT
+  SERVICE_ONE_PLAN_REVIEW
+}
+
+// G-D2: ทางเลือกสุขภาพ "ฉันเลือก" (booklet p.8 / p.32).
+enum PatientProgramHealthChoiceOption {
+  A
+  B
+  C
+  UNDECIDED
+}
+
+// G-D2: "ทาง:" มาที่หน่วย / LINE / โทร / อสม.
+enum PatientProgramHealthChoiceContactChannel {
+  UNIT
+  LINE
+  PHONE
+  OSM
 }
 
 enum PatientProgramRoundStepCode {
@@ -398,6 +420,9 @@ enum PatientProgramRoundStepCode {
   HEALTH_PATH_REVIEW
   // ADR-0022 (FR-D2): a staff-written free-text plan item.
   CUSTOM
+  // G-D2/G-D3 (booklet guideline 2026-12-11).
+  HEALTH_CHOICE
+  MICRO_HABIT
 }
 
 // ADR-0022: a round seeded from the guideline (rounds 1-6) or added after it (rounds 7-12, FR-D3).
@@ -628,6 +653,9 @@ model User {
   patientProgramServiceOneFloatingChartsRecorded PatientProgramServiceOneFloatingChart[] @relation("PatientProgramServiceOneFloatingChartRecordedBy")
   patientProgramServiceOneDreamCardsRecorded PatientProgramServiceOneDreamCard[] @relation("PatientProgramServiceOneDreamCardRecordedBy")
   patientProgramServiceOneConfidencesRecorded PatientProgramServiceOneConfidence[] @relation("PatientProgramServiceOneConfidenceRecordedBy")
+  patientProgramServiceOneHealthChoicesRecorded PatientProgramServiceOneHealthChoice[] @relation("PatientProgramServiceOneHealthChoiceRecordedBy")
+  patientProgramServiceOneMicroHabitsRecorded PatientProgramServiceOneMicroHabit[] @relation("PatientProgramServiceOneMicroHabitRecordedBy")
+  patientProgramServiceOnePlanReviewsRecorded PatientProgramServiceOnePlanReview[] @relation("PatientProgramServiceOnePlanReviewRecordedBy")
   auditEvents AuditEvent[]
   lineAccountBindings LineAccountBinding[]
   lineAccountActionIntents LineAccountActionIntent[]
@@ -1761,6 +1789,9 @@ model PatientProgram {
   serviceOneFloatingCharts    PatientProgramServiceOneFloatingChart[]
   serviceOneDreamCards        PatientProgramServiceOneDreamCard[]
   serviceOneConfidences       PatientProgramServiceOneConfidence[]
+  serviceOneHealthChoices     PatientProgramServiceOneHealthChoice[]
+  serviceOneMicroHabits       PatientProgramServiceOneMicroHabit[]
+  serviceOnePlanReviews       PatientProgramServiceOnePlanReview[]
   serviceOneArtifactAssociations PatientProgramServiceOneArtifactAssociation[]
   screeningAssessments        ScreeningAssessment[]       @relation("PatientProgramScreening")
   roundActivities             PatientProgramRoundActivity[]
@@ -2073,6 +2104,85 @@ model PatientProgramServiceOneConfidence {
   @@unique([patientProgramId, roundNumber])
 }
 
+// G-D2 (booklet guideline 2026-12-11): ทางเลือกสุขภาพ, guideline rounds 1 and 4. One result per round whose
+// active plan lists HEALTH_CHOICE (DB trigger), like the dream card.
+model PatientProgramServiceOneHealthChoice {
+  id               String   @id @default(uuid()) @db.Uuid
+  patientProgramId String   @db.Uuid
+  roundNumber      Int
+  recordedByUserId String   @db.Uuid
+  recordedAt       DateTime @default(now()) @db.Timestamptz(3)
+  choice           PatientProgramHealthChoiceOption
+  // "สิ่งที่สำคัญกับฉันตอนนี้ คือ"
+  importantNow     String?  @db.VarChar(1000)
+  // "สิ่งที่ยังกังวล / อยากถาม"
+  concerns         String?  @db.VarChar(1000)
+  // "ผู้ช่วยของฉัน"
+  helperName       String?  @db.VarChar(120)
+  // "คุยกันอีกครั้ง วันที่"
+  nextTalkDate     DateTime? @db.Date
+  contactChannels  PatientProgramHealthChoiceContactChannel[] @default([])
+
+  patientProgram PatientProgram @relation(fields: [patientProgramId], references: [id], onDelete: Restrict)
+  recordedByUser  User           @relation("PatientProgramServiceOneHealthChoiceRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  serviceOneArtifactAssociation PatientProgramServiceOneArtifactAssociation? @relation("PatientProgramServiceOneHealthChoiceArtifact")
+
+  @@index([recordedByUserId, recordedAt])
+  @@unique([id, patientProgramId])
+  @@unique([patientProgramId, roundNumber])
+}
+
+// G-D3: เส้นทางสุขภาพ · เป้าหมายพฤติกรรมเล็กๆ (Micro-habits Tracker), guideline rounds 1-4.
+model PatientProgramServiceOneMicroHabit {
+  id               String   @id @default(uuid()) @db.Uuid
+  patientProgramId String   @db.Uuid
+  roundNumber      Int
+  recordedByUserId String   @db.Uuid
+  recordedAt       DateTime @default(now()) @db.Timestamptz(3)
+  // "เป้าหมายของฉันคือ..."
+  goal             String   @db.VarChar(500)
+  // "จะทำให้ได้ถึงวันที่"
+  targetDate       DateTime @db.Date
+  // "ทำสัญญาใจ"
+  contractMade     Boolean  @default(false)
+  // "ผู้ร่วมทาง"
+  companionName    String?  @db.VarChar(120)
+
+  patientProgram PatientProgram @relation(fields: [patientProgramId], references: [id], onDelete: Restrict)
+  recordedByUser  User           @relation("PatientProgramServiceOneMicroHabitRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  serviceOneArtifactAssociation PatientProgramServiceOneArtifactAssociation? @relation("PatientProgramServiceOneMicroHabitArtifact")
+
+  @@index([recordedByUserId, recordedAt])
+  @@unique([id, patientProgramId])
+  @@unique([patientProgramId, roundNumber])
+}
+
+// G-D4: round 2 "ทบทวนแผนสุขภาพ" of the round-1 behaviour plan; staff and the assigned อสม. only. Round 2 only
+// (CHECK), so one per Program.
+model PatientProgramServiceOnePlanReview {
+  id               String   @id @default(uuid()) @db.Uuid
+  patientProgramId String   @db.Uuid
+  roundNumber      Int
+  recordedByUserId String   @db.Uuid
+  recordedAt       DateTime @default(now()) @db.Timestamptz(3)
+  // ทำตามแผนได้ / ทำตามแผนไม่ได้
+  followedPlan     Boolean
+  // "เกิดอะไรขึ้นบ้าง?"
+  whatHappened     String   @db.VarChar(1000)
+  // ปรับแผน: ปรับ / ไม่ปรับ
+  planAdjusted     Boolean
+  // "พูดคุย ให้ความรู้ ปรับแผน"
+  adjustmentNote   String?  @db.VarChar(1000)
+
+  patientProgram PatientProgram @relation(fields: [patientProgramId], references: [id], onDelete: Restrict)
+  recordedByUser  User           @relation("PatientProgramServiceOnePlanReviewRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  serviceOneArtifactAssociation PatientProgramServiceOneArtifactAssociation? @relation("PatientProgramServiceOnePlanReviewArtifact")
+
+  @@index([recordedByUserId, recordedAt])
+  @@unique([id, patientProgramId])
+  @@unique([patientProgramId, roundNumber])
+}
+
 model PatientEvidenceArtifact {
   id                            String   @id @default(uuid()) @db.Uuid
   patientHospitalRelationshipId String   @db.Uuid
@@ -2109,6 +2219,10 @@ model PatientProgramServiceOneArtifactAssociation {
   dreamCardId                   String?  @db.Uuid
   // R2-E: photo of the signed แผน "สุขภาพดี" page of a Program Goal Plan.
   goalPlanId                    String?  @db.Uuid
+  // G-D9: photos of the paper booklet pages of the booklet records.
+  healthChoiceId                String?  @db.Uuid
+  microHabitId                  String?  @db.Uuid
+  planReviewId                  String?  @db.Uuid
   createdAt                     DateTime @default(now()) @db.Timestamptz(3)
 
   patientProgram         PatientProgram                         @relation(fields: [patientProgramId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict)
@@ -2117,11 +2231,17 @@ model PatientProgramServiceOneArtifactAssociation {
   floatingChart          PatientProgramServiceOneFloatingChart?  @relation("PatientProgramServiceOneFloatingChartArtifact", fields: [floatingChartId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
   dreamCard             PatientProgramServiceOneDreamCard?       @relation("PatientProgramServiceOneDreamCardArtifact", fields: [dreamCardId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
   goalPlan              PatientGoalPlan?                         @relation("PatientGoalPlanSignedPageArtifact", fields: [goalPlanId, patientProgramId, patientHospitalRelationshipId], references: [id, patientProgramId, patientHospitalRelationshipId], onDelete: Restrict)
+  healthChoice          PatientProgramServiceOneHealthChoice?    @relation("PatientProgramServiceOneHealthChoiceArtifact", fields: [healthChoiceId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
+  microHabit            PatientProgramServiceOneMicroHabit?      @relation("PatientProgramServiceOneMicroHabitArtifact", fields: [microHabitId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
+  planReview            PatientProgramServiceOnePlanReview?      @relation("PatientProgramServiceOnePlanReviewArtifact", fields: [planReviewId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
 
   @@unique([routineId, patientProgramId])
   @@unique([floatingChartId, patientProgramId])
   @@unique([dreamCardId, patientProgramId])
   @@unique([goalPlanId, patientProgramId, patientHospitalRelationshipId])
+  @@unique([healthChoiceId, patientProgramId])
+  @@unique([microHabitId, patientProgramId])
+  @@unique([planReviewId, patientProgramId])
   @@unique([patientEvidenceArtifactId, patientHospitalRelationshipId])
   @@index([patientProgramId, createdAt])
   @@index([patientHospitalRelationshipId, createdAt])

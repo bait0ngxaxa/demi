@@ -37,6 +37,21 @@ export function dreamCard(dream = "อยากเล่นกับหลาน
   return { dream, obstacle: null, weeklyGoal: "เดินเล่นกับหลานวันละ 10 นาที" };
 }
 
+/** G-D3: เป้าหมายพฤติกรรมเล็กๆ (booklet p.9). */
+export function microHabit(goal = "ตื่นมาแกว่งแขน 15 นาที"): Record<string, unknown> {
+  return { goal, targetDate: "2026-12-31", contractMade: true, companionName: null };
+}
+
+/** G-D2: ทางเลือกสุขภาพ (booklet p.8 / p.32). */
+export function healthChoice(choice: "A" | "B" | "C" | "UNDECIDED" = "B"): Record<string, unknown> {
+  return { choice, importantNow: "อยากเล่นกับหลานได้นาน", contactChannels: ["OSM"] };
+}
+
+/** G-D4: the round-2 ทบทวนแผนสุขภาพ. */
+export function planReview(planAdjusted = true): Record<string, unknown> {
+  return { followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted, adjustmentNote: planAdjusted ? "ลดหวานเพิ่ม" : null };
+}
+
 /** A booklet PAM screening answer set (total 10, กลุ่มทั่วไป). */
 export function pamScreeningResponses(): Record<string, unknown> {
   return { instrument: "PAM", responses: { answers: { "pam-1": 2, "pam-2": 2, "pam-3": 2, "pam-4": 2, "pam-5": 2 } } };

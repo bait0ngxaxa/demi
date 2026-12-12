@@ -85,7 +85,8 @@ const recordPatientProgramServiceOneFloatingChart = inRound(
   withDefaults(serviceOne.recordPatientProgramServiceOneFloatingChart, floatingChartScores),
   () => 1,
 );
-const recordPatientProgramServiceOneConfidence = inRound(serviceOne.recordPatientProgramServiceOneConfidence, () => 1);
+// G-D6: the booklet guideline lists ไม้บรรทัดวัดใจ from round 2 (no longer in round 1).
+const recordPatientProgramServiceOneConfidence = inRound(serviceOne.recordPatientProgramServiceOneConfidence, () => 2);
 const recordPatientProgramServiceOneDreamCard = inRound(
   withDefaults(serviceOne.recordPatientProgramServiceOneDreamCard, { weeklyGoal: dreamCard().weeklyGoal }),
   () => 3,
@@ -112,6 +113,9 @@ async function clearDatabase(): Promise<void> {
   await prisma.patientProgramRoundVitals.deleteMany();
   await prisma.patientProgramServiceOneArtifactAssociation.deleteMany();
   await prisma.patientProgramServiceOneConfidence.deleteMany();
+  await prisma.patientProgramServiceOneHealthChoice.deleteMany();
+  await prisma.patientProgramServiceOneMicroHabit.deleteMany();
+  await prisma.patientProgramServiceOnePlanReview.deleteMany();
   await prisma.patientProgramServiceOneDreamCard.deleteMany();
   await prisma.patientProgramServiceOneFloatingChart.deleteMany();
   await prisma.patientProgramServiceOneRoutineEntry.deleteMany();
@@ -799,6 +803,8 @@ describe("Phase 15B.0 Patient Program PostgreSQL workflow", () => {
     expect(roundResults(detail, 1)).toMatchObject({
       routine: { recorded: true },
       floatingChart: { recorded: true, summary: "สรุปจากกราฟ" },
+    });
+    expect(roundResults(detail, 2)).toMatchObject({
       confidence: { recorded: true, score: 0, improvementPlan: "แผนสะท้อนผล" },
     });
     expect(roundResults(detail, 3)).toMatchObject({
@@ -1276,7 +1282,7 @@ describe("Phase 15B.0 Patient Program PostgreSQL workflow", () => {
       prisma.patientProgramServiceOneConfidence.create({
         data: {
           patientProgramId: opened.patientProgramId,
-          roundNumber: 1,
+          roundNumber: 2,
           recordedByUserId: owner.userId,
           score: 6,
         },
@@ -1287,11 +1293,13 @@ describe("Phase 15B.0 Patient Program PostgreSQL workflow", () => {
     const secondProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: secondPatient.relationshipId,
     });
+    // Round 2 lists the ruler, so only the score CHECK can refuse this row.
+    await openProgramRound(secondProgram.patientProgramId, 2);
     await expect(
       prisma.patientProgramServiceOneConfidence.create({
         data: {
           patientProgramId: secondProgram.patientProgramId,
-          roundNumber: 1,
+          roundNumber: 2,
           recordedByUserId: owner.userId,
           score: 11,
         },

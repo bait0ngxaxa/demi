@@ -21,6 +21,8 @@ const TOOL_KEYS: Partial<Record<RoundStepState["code"], ServiceOneToolKey>> = {
   ROUTINE: "routine",
   FLOATING_CHART: "floatingChart",
   DREAM_CARD: "dreamCard",
+  HEALTH_CHOICE: "healthChoice",
+  MICRO_HABIT: "microHabit",
 };
 
 /** Only record forms are composed here; every service independently proves SELF scope. */
