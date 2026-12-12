@@ -8,7 +8,6 @@ import {
 } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
-import { SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS } from "../domain/self-registration-schemas";
 import {
   isPatientRelationshipOpenForSelfRegistration,
   selfRegistrationEligibilityInternals,
@@ -21,7 +20,6 @@ type PatientProfile = NonNullable<UserState["person"]["patientProfile"]>;
 type PatientRelationship = PatientProfile["hospitalRelationships"][number];
 
 const now = new Date("2026-10-22T03:00:00.000Z");
-const createdAt = new Date("2026-10-10T03:00:00.000Z");
 const hospital = { status: HospitalStatus.ACTIVE, selfRegistrationEnabled: true };
 
 function membership(input: Partial<Membership> = {}): Membership {
@@ -30,7 +28,6 @@ function membership(input: Partial<Membership> = {}): Membership {
     hospitalId: "hospital-1",
     membershipType: MembershipType.MEMBER,
     status: MembershipStatus.PROVISIONED,
-    createdAt,
     selfRegisteredAt: null,
     hospital,
     ...input,
@@ -42,7 +39,6 @@ function osmRelationship(input: Partial<OsmRelationship> = {}): OsmRelationship 
     id: "osm-1",
     hospitalId: "hospital-1",
     status: MembershipStatus.PROVISIONED,
-    createdAt,
     selfRegisteredAt: null,
     hospital,
     ...input,
@@ -53,7 +49,6 @@ function patientRelationship(input: Partial<PatientRelationship> = {}): PatientR
   return {
     id: "patient-relationship-1",
     hospitalId: "hospital-1",
-    createdAt,
     endedAt: null,
     selfRegisteredAt: null,
     hospital,
@@ -82,28 +77,21 @@ function evaluate(value: UserState | null, identityKeyHash: string | null = "ide
     value,
     identityKeyHash,
     { givenName: "สมชาย", familyName: "ทดสอบ" },
-    now,
   );
 }
 
 describe("isPatientRelationshipOpenForSelfRegistration", () => {
-  it("admits an open, not yet self-registered relationship created within the window at an ACTIVE Hospital", () => {
-    expect(isPatientRelationshipOpenForSelfRegistration(patientRelationship(), now)).toBe(true);
-    expect(isPatientRelationshipOpenForSelfRegistration(
-      patientRelationship({ createdAt: new Date(now.getTime() - SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS) }),
-      now,
-    )).toBe(true);
+  it("admits an open, not yet self-registered relationship at an ACTIVE Hospital with self-registration on", () => {
+    expect(isPatientRelationshipOpenForSelfRegistration(patientRelationship())).toBe(true);
   });
 
   it.each([
-    ["created outside the window", { createdAt: new Date(now.getTime() - SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS - 1) }],
-    ["created after now", { createdAt: new Date(now.getTime() + 1) }],
     ["ended", { endedAt: now }],
-    ["already self-registered", { selfRegisteredAt: createdAt }],
+    ["already self-registered", { selfRegisteredAt: now }],
     ["at a Hospital with self-registration off", { hospital: { ...hospital, selfRegistrationEnabled: false } }],
     ["at a Hospital that is not ACTIVE", { hospital: { ...hospital, status: HospitalStatus.SUSPENDED } }],
   ] as const)("refuses a relationship %s", (_label, change) => {
-    expect(isPatientRelationshipOpenForSelfRegistration(patientRelationship(change), now)).toBe(false);
+    expect(isPatientRelationshipOpenForSelfRegistration(patientRelationship(change))).toBe(false);
   });
 });
 
@@ -146,8 +134,6 @@ describe("self-registration eligibility", () => {
     ["invited membership", user({ roles: [{ role: Role.HOSPITAL }], memberships: [membership({ status: MembershipStatus.INVITED })] })],
     ["inactive Hospital", user({ roles: [{ role: Role.HOSPITAL }], memberships: [membership({ hospital: { ...hospital, status: HospitalStatus.SUSPENDED } })] })],
     ["disabled Hospital switch", user({ roles: [{ role: Role.HOSPITAL }], memberships: [membership({ hospital: { ...hospital, selfRegistrationEnabled: false } })] })],
-    ["older than 30 days", user({ roles: [{ role: Role.HOSPITAL }], memberships: [membership({ createdAt: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000 - 1) })] })],
-    ["future-dated relationship", user({ roles: [{ role: Role.HOSPITAL }], memberships: [membership({ createdAt: new Date(now.getTime() + 1) })] })],
     ["mapped credential", user({ roles: [{ role: Role.HOSPITAL }], memberships: [membership()], authSubject: "provider-subject" })],
     ["quarantined workforce claim", user({
       roles: [{ role: Role.HOSPITAL }],

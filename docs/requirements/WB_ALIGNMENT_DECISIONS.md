@@ -66,13 +66,14 @@ Decision Register ที่บันทึกตามที่ Product Owner �
 
 | Decision | ข้อกำหนดที่นำไปใช้ |
 | --- | --- |
-| SR-D1 — Eligibility | ตรวจที่ lookup และ completion: User ยัง PROVISIONED และไม่เคยมี credential, ไม่มี claim/quarantine ค้าง, ไม่มี OWNER membership หรือ ADMIN, และมี relationship PROVISIONED ที่เข้าเกณฑ์ (MEMBER/OSM/Patient ที่ยังไม่สิ้นสุด) ใน Hospital ACTIVE ที่เปิด switch และ record อายุไม่เกิน 30 วัน; ทุกกรณีที่ไม่เข้าเกณฑ์ตอบ NOT_FOUND เหมือนกัน |
+| SR-D1 — Eligibility | ตรวจที่ lookup และ completion: User ยัง PROVISIONED และไม่เคยมี credential, ไม่มี claim/quarantine ค้าง, ไม่มี OWNER membership หรือ ADMIN, และมี relationship PROVISIONED ที่เข้าเกณฑ์ (MEMBER/OSM/Patient ที่ยังไม่สิ้นสุด) ใน Hospital ACTIVE ที่เปิด switch ~~และ record อายุไม่เกิน 30 วัน~~ (ยกเลิกโดย SR-D8, 2026-12-12); ทุกกรณีที่ไม่เข้าเกณฑ์ตอบ NOT_FOUND เหมือนกัน |
 | SR-D2 — Hospital setting | switch “อนุญาตให้ลงทะเบียนเองด้วยเลขบัตร” ค่าเริ่มต้นเปิด; แก้ได้เฉพาะ OWNER โดยมี audit; ปิดแล้วมีผลทันที |
 | SR-D3 — Rate limits | บันทึกขีดจำกัดแบบ persisted ต่อ IP hash, national-ID hash และยอดรวม; เมื่อเกินให้ข้อความ retry ทั่วไปโดยไม่บอกผลการค้นหา |
 | SR-D4 — Completion evidence | หลังสำเร็จ roster แสดงวันที่ลงทะเบียนเองและ OWNER ตรวจกรองได้; audit `self_registration.*` ไม่มี PII; ใช้ roster badge เพราะยังไม่มี in-app inbox สำหรับเหตุการณ์นี้ |
 | SR-D5 — Active account | แจ้ง “บัญชีนี้เปิดใช้งานแล้ว” พร้อมลิงก์ `/login`, `/recover` และข้อความให้ติดต่อโรงพยาบาลทันทีหากไม่ใช่เจ้าของ |
 | SR-D6 — Pre-password disclosure | แสดงเฉพาะชื่อที่ mask แล้ว ห้ามแสดงชื่อโรงพยาบาล HN บทบาท หรือช่องทางติดต่อ |
 | SR-D7 — Public responses | ผลธุรกิจมี FOUND, NOT_FOUND และ ALREADY_ACTIVE; unknown/ineligible ใช้ข้อความและ status เดียวกัน; rate-limit ใช้ข้อความ “ลองใหม่ภายหลัง” |
+| SR-D8 — No eligibility window (Product Owner, 2026-12-12, risk accepted) | SR-D1 ไม่ต้องการให้ record อายุไม่เกิน 30 วันอีกต่อไป: record ที่เข้าเกณฑ์ข้ออื่นลงทะเบียนเองได้ทุกเมื่อหลังโรงพยาบาลเพิ่มบุคคล. เกณฑ์อื่นของ SR-D1 คงเดิมทุกข้อ (User PROVISIONED ไม่มี credential/auth subject, ไม่มี claim/quarantine ค้าง, ไม่มี OWNER/ADMIN, มี relationship MEMBER/OSM/Patient ที่ยังไม่สิ้นสุดและยังไม่ลงทะเบียนเอง, Hospital ACTIVE ที่เปิด switch, NOT_FOUND เดียวกันทุกกรณี). ความเสี่ยงที่ยอมรับ: record ที่ไม่มีใครมารับจะถูกรับได้โดยใครก็ตามที่มีเลขบัตรของบุคคลนั้น ตราบที่ switch ของโรงพยาบาลเปิดอยู่. การควบคุมที่เหลือ: rate limit (SR-D3), switch ของ OWNER (SR-D2), badge “ลงทะเบียนเอง” ใน roster (SR-D4) และ “บัญชีนี้ไม่ใช่เจ้าของจริง” (UM-1). ดู [ADR-0020 amendment 2026-12-12](../adr/0020-self-registration-by-national-id.md#amendment-2026-12-12--no-eligibility-window) |
 
 **ชื่อสำหรับยืนยันตนเอง (Product Owner feedback 2026-12-12).** ชื่อแบบ `maskPersonName` (“สุร*** ทอ***”) ทำให้คนจริงบอกไม่ได้ว่าเป็นบันทึกของตนเอง ขั้นยืนยันชื่อจึงไม่ได้ทำหน้าที่ แก้ SR-D6 เฉพาะรูปแบบชื่อ ([ADR-0020 amendment 2026-12-12](../adr/0020-self-registration-by-national-id.md#amendment-2026-12-12--self-confirmation-name))
 

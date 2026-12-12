@@ -57,10 +57,7 @@ import {
   type PatientActivationCredentialGenerator,
 } from "./activation-token-service";
 import { assertCurrentSelfRegistrationEligibility } from "@/modules/self-registration/services/self-registration-eligibility";
-import {
-  SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS,
-  type SelfRegistrationRelationship,
-} from "@/modules/self-registration/domain/self-registration-schemas";
+import { type SelfRegistrationRelationship } from "@/modules/self-registration/domain/self-registration-schemas";
 import {
   assertAccountCreationLegalIsCurrent,
   recordAccountCreationLegal,
@@ -1010,7 +1007,6 @@ async function claimPatientActivation(
           const eligibility = await assertCurrentSelfRegistrationEligibility(transaction, {
             userId: activation.userId,
             relationships: activation.selfRegistrationRelationships,
-            now,
           });
           const suppliedIdentityHash = hashIdentityReference({
             namespace: THAI_NATIONAL_IDENTITY_NAMESPACE,
@@ -1283,7 +1279,6 @@ async function finalizePatientActivationLocally(
         const eligibility = await assertCurrentSelfRegistrationEligibility(transaction, {
           userId: claim.userId,
           relationships: activation.selfRegistrationRelationships,
-          now,
           expectedAuthSubject: authSubject,
           ignoreActivation: { kind: "PATIENT", id: activation.id },
         });
@@ -1296,10 +1291,6 @@ async function finalizePatientActivationLocally(
             id: { in: selfRegistrationRelationships.map(({ id }) => id) },
             endedAt: null,
             selfRegisteredAt: null,
-            createdAt: {
-              gte: new Date(now.getTime() - SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS),
-              lte: now,
-            },
             hospital: { status: HospitalStatus.ACTIVE, selfRegistrationEnabled: true },
           },
           data: { selfRegisteredAt: now },

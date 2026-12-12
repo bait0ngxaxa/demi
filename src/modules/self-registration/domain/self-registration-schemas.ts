@@ -4,7 +4,6 @@ import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema"
 import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
 import { legalAcceptanceInputSchema, legalChannelSchema } from "@/modules/legal/schemas/legal-schemas";
 
-export const SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 export const SELF_REGISTRATION_CAPABILITY_TTL_MS = 10 * 60 * 1000;
 export const selfRegistrationListFilterSchema = z.enum(["ALL", "SELF_REGISTERED"]);
 

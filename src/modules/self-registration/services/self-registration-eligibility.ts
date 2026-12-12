@@ -13,7 +13,6 @@ import { hasConflictingWorkforceRelationships } from "@/modules/identity/service
 import { ConflictError } from "@/shared/errors/application-error";
 
 import {
-  SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS,
   selfRegistrationRelationshipsSchema,
   type SelfRegistrationRelationship,
 } from "../domain/self-registration-schemas";
@@ -29,7 +28,6 @@ const selfRegistrationUserSelect = {
       hospitalId: true,
       membershipType: true,
       status: true,
-      createdAt: true,
       selfRegisteredAt: true,
       hospital: { select: { status: true, selfRegistrationEnabled: true } },
     },
@@ -39,7 +37,6 @@ const selfRegistrationUserSelect = {
       id: true,
       hospitalId: true,
       status: true,
-      createdAt: true,
       selfRegisteredAt: true,
       hospital: { select: { status: true, selfRegistrationEnabled: true } },
     },
@@ -53,7 +50,6 @@ const selfRegistrationUserSelect = {
             select: {
               id: true,
               hospitalId: true,
-              createdAt: true,
               endedAt: true,
               selfRegisteredAt: true,
               hospital: { select: { status: true, selfRegistrationEnabled: true } },
@@ -94,32 +90,24 @@ export type SelfRegistrationEligibility =
       relationships: SelfRegistrationRelationship[];
     };
 
-function isRecent(createdAt: Date, now: Date): boolean {
-  const age = now.getTime() - createdAt.getTime();
-  return age >= 0 && age <= SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS;
-}
-
 export type PatientSelfRegistrationRelationshipState = {
-  createdAt: Date;
   endedAt: Date | null;
   selfRegisteredAt: Date | null;
   hospital: { status: HospitalStatus; selfRegistrationEnabled: boolean };
 };
 
 /**
- * The relationship-level rule for Patient self-registration: an open care relationship, created within
- * SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS, not yet self-registered, at an ACTIVE Hospital with self-registration on.
- * The account-level rules (PROVISIONED user, PATIENT role, no first-credential operation in progress) are separate.
+ * The relationship-level rule for Patient self-registration: an open care relationship, not yet self-registered, at
+ * an ACTIVE Hospital with self-registration on. There is no age limit on the relationship (SR-D8). The account-level
+ * rules (PROVISIONED user, PATIENT role, no first-credential operation in progress) are separate.
  */
 export function isPatientRelationshipOpenForSelfRegistration(
   relationship: PatientSelfRegistrationRelationshipState,
-  now: Date,
 ): boolean {
   return relationship.endedAt === null &&
     relationship.selfRegisteredAt === null &&
     relationship.hospital.status === HospitalStatus.ACTIVE &&
-    relationship.hospital.selfRegistrationEnabled &&
-    isRecent(relationship.createdAt, now);
+    relationship.hospital.selfRegistrationEnabled;
 }
 
 type SelfRegistrationEligibilityOptions = {
@@ -148,7 +136,7 @@ function hasUnresolvedFirstCredentialOperation(
   );
 }
 
-function eligibleRelationships(user: SelfRegistrationUser, now: Date): SelfRegistrationRelationship[] {
+function eligibleRelationships(user: SelfRegistrationUser): SelfRegistrationRelationship[] {
   const relationships: SelfRegistrationRelationship[] = [];
   const hasHospitalRole = user.roles.some(({ role }) => role === Role.HOSPITAL);
   const hasOsmRole = user.roles.some(({ role }) => role === Role.OSM);
@@ -161,8 +149,7 @@ function eligibleRelationships(user: SelfRegistrationUser, now: Date): SelfRegis
       membership.selfRegisteredAt === null &&
       hasHospitalRole &&
       membership.hospital.status === HospitalStatus.ACTIVE &&
-      membership.hospital.selfRegistrationEnabled &&
-      isRecent(membership.createdAt, now)
+      membership.hospital.selfRegistrationEnabled
     ) {
       relationships.push({ kind: "HOSPITAL_MEMBER", id: membership.id, hospitalId: membership.hospitalId });
     }
@@ -174,8 +161,7 @@ function eligibleRelationships(user: SelfRegistrationUser, now: Date): SelfRegis
       relationship.selfRegisteredAt === null &&
       hasOsmRole &&
       relationship.hospital.status === HospitalStatus.ACTIVE &&
-      relationship.hospital.selfRegistrationEnabled &&
-      isRecent(relationship.createdAt, now)
+      relationship.hospital.selfRegistrationEnabled
     ) {
       relationships.push({ kind: "OSM", id: relationship.id, hospitalId: relationship.hospitalId });
     }
@@ -184,7 +170,7 @@ function eligibleRelationships(user: SelfRegistrationUser, now: Date): SelfRegis
   const patientProfile = user.person.patientProfile;
   if (patientProfile && hasPatientRole) {
     for (const relationship of patientProfile.hospitalRelationships) {
-      if (isPatientRelationshipOpenForSelfRegistration(relationship, now)) {
+      if (isPatientRelationshipOpenForSelfRegistration(relationship)) {
         relationships.push({ kind: "PATIENT", id: relationship.id, hospitalId: relationship.hospitalId });
       }
     }
@@ -207,7 +193,6 @@ function readEligibility(
   user: SelfRegistrationUser | null,
   identityKeyHash: string | null,
   names: { givenName: string | null; familyName: string | null },
-  now: Date,
   options: SelfRegistrationEligibilityOptions = {},
 ): SelfRegistrationEligibility {
   if (!user || !identityKeyHash || isOwnerOrAdmin(user)) return { outcome: "NOT_FOUND" };
@@ -229,7 +214,7 @@ function readEligibility(
 
   if (hasConflictingWorkforceRelationships(user.memberships, user.osmHospitalRelationships)) return { outcome: "NOT_FOUND" };
 
-  const relationships = eligibleRelationships(user, now);
+  const relationships = eligibleRelationships(user);
   if (relationships.length === 0) return { outcome: "NOT_FOUND" };
   return {
     outcome: "ELIGIBLE",
@@ -244,7 +229,6 @@ function readEligibility(
 export async function evaluateSelfRegistrationByIdentityHash(
   transaction: Prisma.TransactionClient,
   identityKeyHash: string,
-  now: Date,
 ): Promise<SelfRegistrationEligibility> {
   const person = await transaction.person.findUnique({
     where: { identityKeyHash },
@@ -255,13 +239,12 @@ export async function evaluateSelfRegistrationByIdentityHash(
       user: { select: selfRegistrationUserSelect },
     },
   });
-  return readEligibility(person?.user ?? null, person?.identityKeyHash ?? null, person ?? { givenName: null, familyName: null }, now);
+  return readEligibility(person?.user ?? null, person?.identityKeyHash ?? null, person ?? { givenName: null, familyName: null });
 }
 
 export async function evaluateSelfRegistrationByUserId(
   transaction: Prisma.TransactionClient,
   userId: string,
-  now: Date,
   options: SelfRegistrationEligibilityOptions = {},
 ): Promise<SelfRegistrationEligibility> {
   const user = await transaction.user.findUnique({
@@ -282,7 +265,6 @@ export async function evaluateSelfRegistrationByUserId(
     user,
     user?.person.identityKeyHash ?? null,
     { givenName: user?.person.givenName ?? null, familyName: user?.person.familyName ?? null },
-    now,
     options,
   );
 }
@@ -304,12 +286,11 @@ export async function assertCurrentSelfRegistrationEligibility(
   input: {
     userId: string;
     relationships: unknown;
-    now: Date;
     expectedAuthSubject?: string;
     ignoreActivation?: SelfRegistrationEligibilityOptions["ignoreActivation"];
   },
 ): Promise<Extract<SelfRegistrationEligibility, { outcome: "ELIGIBLE" }>> {
-  const result = await evaluateSelfRegistrationByUserId(transaction, input.userId, input.now, {
+  const result = await evaluateSelfRegistrationByUserId(transaction, input.userId, {
     expectedAuthSubject: input.expectedAuthSubject,
     ignoreActivation: input.ignoreActivation,
   });
@@ -322,7 +303,6 @@ export async function assertCurrentSelfRegistrationEligibility(
 export const selfRegistrationEligibilityInternals = {
   eligibleRelationships,
   hasUnresolvedFirstCredentialOperation,
-  isRecent,
   readEligibility,
   selfRegistrationRelationshipsMatch,
 };
