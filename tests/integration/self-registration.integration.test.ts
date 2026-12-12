@@ -263,8 +263,7 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
 
     for (const [index, testCase] of cases.entries()) {
       const target = await createTarget(hospital.id, { kinds: testCase.kinds });
-      const eligibilityNow = await getDatabaseNow();
-      const eligibility = await prisma.$transaction((transaction) => evaluateSelfRegistrationByUserId(transaction, target.userId, eligibilityNow));
+      const eligibility = await prisma.$transaction((transaction) => evaluateSelfRegistrationByUserId(transaction, target.userId));
       expect(eligibility).toMatchObject({ outcome: "ELIGIBLE" });
       const lookup = await lookupFound(target.nationalId, `198.51.100.${index + 1}`);
       // N-D1: full given name, family name as its first two graphemes.
@@ -315,18 +314,44 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
     expect(patients.items.some(({ patientHospitalRelationshipId }) => patientTarget.patientRelationshipIds.includes(patientHospitalRelationshipId))).toBe(true);
   });
 
+  it("completes for MEMBER, OSM and Patient records the Hospital added a year ago (SR-D8: no eligibility window)", async () => {
+    const hospital = await createHospital();
+    const yearAgo = new Date((await getDatabaseNow()).getTime() - 365 * 24 * 60 * 60 * 1000);
+    const kinds: readonly TargetKind[] = ["MEMBER", "OSM", "PATIENT"];
+
+    for (const [index, kind] of kinds.entries()) {
+      const target = await createTarget(hospital.id, { kinds: [kind], createdAt: yearAgo });
+      const lookup = await lookupFound(target.nationalId, `198.51.100.${200 + index}`);
+      await completePublicSelfRegistration({
+        token: lookup.capability,
+        nationalId: target.nationalId,
+        password: PASSWORD,
+        passwordConfirmation: PASSWORD,
+        nameConfirmed: true, ...LEGAL,
+      }, { now: () => lookup.now, provisionIdentity: provisioner() });
+
+      await expect(prisma.user.findUnique({ where: { id: target.userId }, select: { status: true, authSubject: true } }))
+        .resolves.toMatchObject({ status: UserStatus.ACTIVE, authSubject: expect.any(String) });
+      const selfRegisteredAt = [
+        ...(await prisma.hospitalMembership.findMany({ where: { id: { in: target.membershipIds } }, select: { selfRegisteredAt: true } })),
+        ...(await prisma.osmHospitalRelationship.findMany({ where: { id: { in: target.osmIds } }, select: { selfRegisteredAt: true } })),
+        ...(await prisma.patientHospitalRelationship.findMany({ where: { id: { in: target.patientRelationshipIds } }, select: { selfRegisteredAt: true } })),
+      ];
+      expect(selfRegisteredAt).toHaveLength(1);
+      expect(selfRegisteredAt[0]?.selfRegisteredAt).toBeInstanceOf(Date);
+    }
+  });
+
   it("returns identical NOT_FOUND status and body for unknown and ineligible records", async () => {
     const activeHospital = await createHospital();
     const activeOwner = await createOwner(activeHospital.id);
     const disabledHospital = await createHospital({ selfRegistrationEnabled: false });
-    const oldDate = new Date((await getDatabaseNow()).getTime() - 31 * 24 * 60 * 60 * 1000);
     const targets = [
       await createTarget(activeHospital.id, { kinds: ["MEMBER"], membershipType: MembershipType.OWNER }),
       await createTarget(activeHospital.id, { kinds: [], roles: [Role.ADMIN] }),
       await createTarget(activeHospital.id, { kinds: ["MEMBER"], membershipStatus: MembershipStatus.SUSPENDED }),
       await createTarget(activeHospital.id, { kinds: ["MEMBER"], membershipStatus: MembershipStatus.ENDED }),
       await createTarget(activeHospital.id, { kinds: ["PATIENT"], patientEndedAt: new Date() }),
-      await createTarget(activeHospital.id, { kinds: ["MEMBER"], createdAt: oldDate }),
       await createTarget(disabledHospital.id, { kinds: ["MEMBER"] }),
     ];
     const quarantined = await createTarget(activeHospital.id, { kinds: ["MEMBER"] });
@@ -358,7 +383,7 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
       return { status: response.status, body: await response.json() };
     }));
 
-    expect(responses).toHaveLength(10);
+    expect(responses).toHaveLength(9);
     expect(new Set(responses.map(({ status }) => status))).toEqual(new Set([200]));
     expect(new Set(responses.map(({ body }) => JSON.stringify(body)))).toEqual(new Set([
       JSON.stringify({ outcome: "NOT_FOUND", message: "ไม่พบข้อมูลในระบบ กรุณาติดต่อโรงพยาบาลที่ดูแลคุณ" }),

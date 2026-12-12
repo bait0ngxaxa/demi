@@ -137,7 +137,6 @@ import {
   type AccountCreationLegalInput,
 } from "@/modules/legal/services/account-creation-legal-service";
 import {
-  SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS,
   selfRegistrationRelationshipsSchema,
   type SelfRegistrationRelationship,
 } from "@/modules/self-registration/domain/self-registration-schemas";
@@ -3480,7 +3479,6 @@ async function claimWorkforceActivation(
           await assertCurrentSelfRegistrationEligibility(transaction, {
             userId: activation.userId,
             relationships: activation.selfRegistrationRelationships,
-            now,
           });
         }
 
@@ -3614,15 +3612,10 @@ async function finalizeWorkforceActivationLocally(
         const eligibility = await assertCurrentSelfRegistrationEligibility(transaction, {
           userId: claim.userId,
           relationships: activation.selfRegistrationRelationships,
-          now,
           expectedAuthSubject: authSubject,
           ignoreActivation: { kind: "WORKFORCE", id: activation.id },
         });
         selfRegistrationRelationships = eligibility.relationships;
-        const eligibleCreatedAt = {
-          gte: new Date(now.getTime() - SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS),
-          lte: now,
-        };
         const staffRelationships = selfRegistrationRelationships.filter(({ kind }) => kind === "HOSPITAL_MEMBER");
         const osmRelationships = selfRegistrationRelationships.filter(({ kind }) => kind === "OSM");
         const patientRelationships = selfRegistrationRelationships.filter(({ kind }) => kind === "PATIENT");
@@ -3634,7 +3627,6 @@ async function finalizeWorkforceActivationLocally(
                 membershipType: MembershipType.MEMBER,
                 status: MembershipStatus.PROVISIONED,
                 selfRegisteredAt: null,
-                createdAt: eligibleCreatedAt,
                 hospital: { status: HospitalStatus.ACTIVE, selfRegistrationEnabled: true },
               },
               data: { status: MembershipStatus.ACTIVE, selfRegisteredAt: now },
@@ -3647,7 +3639,6 @@ async function finalizeWorkforceActivationLocally(
                 userId: claim.userId,
                 status: MembershipStatus.PROVISIONED,
                 selfRegisteredAt: null,
-                createdAt: eligibleCreatedAt,
                 hospital: { status: HospitalStatus.ACTIVE, selfRegistrationEnabled: true },
               },
               data: { status: MembershipStatus.ACTIVE, selfRegisteredAt: now },
@@ -3659,7 +3650,6 @@ async function finalizeWorkforceActivationLocally(
                 id: { in: patientRelationships.map(({ id }) => id) },
                 endedAt: null,
                 selfRegisteredAt: null,
-                createdAt: eligibleCreatedAt,
                 hospital: { status: HospitalStatus.ACTIVE, selfRegistrationEnabled: true },
               },
               data: { selfRegisteredAt: now },

@@ -211,7 +211,7 @@ export async function lookupPublicSelfRegistration(
       }
 
       await lockFirstCredentialOperation(transaction, userId);
-      const eligibility = await evaluateSelfRegistrationByIdentityHash(transaction, identityKeyHash, now);
+      const eligibility = await evaluateSelfRegistrationByIdentityHash(transaction, identityKeyHash);
       if (eligibility.outcome === "NOT_FOUND") {
         return { outcome: "NOT_FOUND", message: SELF_REGISTRATION_NOT_FOUND_MESSAGE };
       }

@@ -41,7 +41,7 @@ export type PatientHospitalRelationshipReopenPreview = {
  * - ACTIVE: the Patient already has an ACTIVE account.
  * - ACCOUNT_SUSPENDED: the Patient's User exists but is SUSPENDED; it must be restored through the existing account
  *   process (the reopen restores no account and offers no self-registration or activation link for it).
- * - SELF_REGISTRATION_OPEN: the self-registration rule still admits this relationship (created within the window).
+ * - SELF_REGISTRATION_OPEN: the self-registration rule still admits this relationship (no age limit, SR-D8).
  * - ACTIVATION_LINK_REQUIRED: neither; the Hospital must issue an activation link.
  */
 export type PatientHospitalRelationshipReopenPatientAccount =
@@ -138,13 +138,12 @@ async function findEndedRelationship(
 async function readPatientAccount(
   transaction: Prisma.TransactionClient,
   relationship: EndedRelationship,
-  now: Date,
 ): Promise<PatientHospitalRelationshipReopenPatientAccount> {
   if (relationship.accountActive) return "ACTIVE";
   if (relationship.accountSuspended) return "ACCOUNT_SUSPENDED";
   if (relationship.userId === null) return "ACTIVATION_LINK_REQUIRED";
 
-  const eligibility = await evaluateSelfRegistrationByUserId(transaction, relationship.userId, now);
+  const eligibility = await evaluateSelfRegistrationByUserId(transaction, relationship.userId);
   const open = eligibility.outcome === "ELIGIBLE" &&
     eligibility.relationships.some(({ kind, id }) => kind === "PATIENT" && id === relationship.id);
   return open ? "SELF_REGISTRATION_OPEN" : "ACTIVATION_LINK_REQUIRED";
@@ -229,7 +228,7 @@ export async function reopenPatientHospitalRelationship(
         data: { endedAt: null, endedByUserId: null, endReason: null },
       });
       if (reopened.count !== 1) throw new ConflictError("Patient care relationship changed");
-      const patientAccount = await readPatientAccount(transaction, relationship, now);
+      const patientAccount = await readPatientAccount(transaction, relationship);
 
       // Free-text reasons stay in the history table, never in audit metadata.
       await recordAuditEvent({

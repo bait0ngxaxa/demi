@@ -14,7 +14,6 @@ import {
   reopenPatientHospitalRelationship,
 } from "@/modules/patient-hospital-relationship/services/patient-hospital-relationship-reopen-service";
 import { PatientProvisioningConflictError } from "@/modules/patient-provisioning/services/patient-provisioning-transaction";
-import { SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS } from "@/modules/self-registration/domain/self-registration-schemas";
 import { ApplicationError, ConflictError, ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
 
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
@@ -130,7 +129,8 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
       .toEqual({ maskedName: expect.any(String), endedAt });
     const result = await reopenPatientHospitalRelationship(f.admin, reopenInput(f), dependencies);
 
-    expect(result).toMatchObject({ relationshipId: f.relationshipId, hospitalId: f.hospitalId, reopenedAt, patientAccount: "ACTIVATION_LINK_REQUIRED" });
+    // The fixture Patient is PROVISIONED at a Hospital with self-registration on; SR-D8 sets no age limit.
+    expect(result).toMatchObject({ relationshipId: f.relationshipId, hospitalId: f.hospitalId, reopenedAt, patientAccount: "SELF_REGISTRATION_OPEN" });
     expect(result.maskedName).not.toContain("สมหญิง");
     expect(await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.relationshipId } }))
       .toMatchObject({ endedAt: null, endedByUserId: null, endReason: null });
@@ -162,27 +162,24 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
     expect(await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.otherRelationshipId } })).toMatchObject({ endedAt: null });
   });
 
-  it("tells the admin the Patient can still self-register when the relationship is inside the self-registration window", async () => {
+  it("tells the admin the Patient can still self-register, however long ago the relationship was created (SR-D8)", async () => {
     const f = await fixture();
     const { createdAt } = await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.relationshipId }, select: { createdAt: true } });
-    const insideWindow = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000);
+    const aYearLater = new Date(createdAt.getTime() + 365 * 24 * 60 * 60 * 1000);
 
-    const result = await reopenPatientHospitalRelationship(f.admin, reopenInput(f), { database: db, now: () => insideWindow });
+    const result = await reopenPatientHospitalRelationship(f.admin, reopenInput(f), { database: db, now: () => aYearLater });
 
-    expect(result).toMatchObject({ relationshipId: f.relationshipId, reopenedAt: insideWindow, patientAccount: "SELF_REGISTRATION_OPEN" });
-    // The window and the eligibility rule are unchanged: the reopen only reports them.
+    expect(result).toMatchObject({ relationshipId: f.relationshipId, reopenedAt: aYearLater, patientAccount: "SELF_REGISTRATION_OPEN" });
+    // The eligibility rule is unchanged: the reopen only reports it.
     expect(await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.relationshipId } }))
       .toMatchObject({ createdAt, selfRegisteredAt: null, endedAt: null });
   });
 
-  it.each([
-    ["outside the self-registration window", false, SELF_REGISTRATION_ELIGIBILITY_WINDOW_MS + 24 * 60 * 60 * 1000],
-    ["at a Hospital with self-registration off", true, 24 * 60 * 60 * 1000],
-  ] as const)("tells the admin an activation link is needed for a relationship %s", async (_label, disableSelfRegistration, age) => {
+  it("tells the admin an activation link is needed for a relationship at a Hospital with self-registration off", async () => {
     const f = await fixture();
-    if (disableSelfRegistration) await db.hospital.update({ where: { id: f.hospitalId }, data: { selfRegistrationEnabled: false } });
+    await db.hospital.update({ where: { id: f.hospitalId }, data: { selfRegistrationEnabled: false } });
     const { createdAt } = await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.relationshipId }, select: { createdAt: true } });
-    const now = new Date(createdAt.getTime() + age);
+    const now = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000);
 
     const result = await reopenPatientHospitalRelationship(f.admin, reopenInput(f), { database: db, now: () => now });
 
@@ -204,7 +201,7 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
     expect(result).toMatchObject({ patientAccount: "ACTIVE" });
   });
 
-  it("reports a SUSPENDED account as ACCOUNT_SUSPENDED, inside the self-registration window too, and restores nothing", async () => {
+  it("reports a SUSPENDED account as ACCOUNT_SUSPENDED, even where self-registration is open, and restores nothing", async () => {
     const f = await fixture();
     const relationship = await db.patientHospitalRelationship.findUniqueOrThrow({
       where: { id: f.relationshipId },
