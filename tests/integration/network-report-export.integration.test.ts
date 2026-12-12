@@ -4,6 +4,7 @@ import {
   HospitalStatus,
   MembershipStatus,
   MembershipType,
+  PatientClassificationType,
   PatientProgramStatus,
   Role,
   UserStatus,
@@ -160,6 +161,7 @@ async function cleanup(): Promise<void> {
   await db.auditEvent.deleteMany({ where: { actorUserId: { in: users } } });
   await db.patientHospitalHealthHistory.deleteMany({ where: { relationship: relationshipWhere } });
   await db.patientHospitalRelationship.deleteMany({ where: relationshipWhere });
+  await db.patientClassification.deleteMany({ where: { patientProfile: { personId: { in: people } } } });
   await db.patientProfile.deleteMany({ where: { personId: { in: people } } });
   await db.hospitalServiceAreaEligibility.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitals } } });
@@ -191,6 +193,11 @@ async function audits(actor: ActorContext): Promise<Array<{ action: string; reso
   });
 }
 
+const SUMMARY_HEADERS = [
+  "หน่วยบริการ", "ประเภท", "จำนวนเคส", "Program ทั้งหมด", "ACTIVE", "COMPLETED", "ความสัมพันธ์ที่ยังไม่มี Program",
+  "เบาหวาน (DM)", "กลุ่มเสี่ยง (Pre-DM)",
+] as const;
+
 const all = (f: Fixture, cohort?: "INCLUDE_ENDED"): Record<string, unknown> => ({
   parentHospitalId: f.parent.id,
   hospitalIds: "ALL",
@@ -217,14 +224,16 @@ describe("ADR-0025 network report export / PostgreSQL", () => {
         single.counts.programs.active,
         single.counts.programs.completed,
         single.counts.relationshipsWithoutProgram.value,
+        single.counts.classifications.diabetes,
+        single.counts.classifications.risk,
       ];
     };
     expect(await summaryRows(buffer)).toEqual([
-      ["หน่วยบริการ", "ประเภท", "จำนวนเคส", "Program ทั้งหมด", "ACTIVE", "COMPLETED", "ความสัมพันธ์ที่ยังไม่มี Program"],
+      [...SUMMARY_HEADERS],
       [f.parent.name, "แม่ข่าย", ...await singleCounts(f.parent.id, f.parentOwner)],
       [f.childA.name, "ลูกข่าย", ...await singleCounts(f.childA.id, f.childOwner)],
       [f.childB.name, "ลูกข่าย", ...await singleCounts(f.childB.id, f.childBOwner)],
-      ["รวม", "", 3, 2, 2, 0, 1],
+      ["รวม", "", 3, 2, 2, 0, 1, 0, 0],
     ]);
 
     const events = await audits(exporter);
@@ -251,13 +260,59 @@ describe("ADR-0025 network report export / PostgreSQL", () => {
     expect(JSON.stringify(events)).not.toContain("ผู้ป่วย");
   });
 
+  it("counts a Patient classified once in each network Hospital it relates to, and twice in the total (C-D3)", async () => {
+    const f = await fixture();
+    // The Parent's Patient is DIABETES and also related to Child A; the ended Child A Patient is RISK.
+    const parentRelationship = await db.patientHospitalRelationship.findFirstOrThrow({
+      where: { hospitalId: f.parent.id },
+      select: { patientProfileId: true },
+    });
+    await db.patientHospitalRelationship.create({
+      data: { patientProfileId: parentRelationship.patientProfileId, hospitalId: f.childA.id, hospitalNumber: "NX-SHARED" },
+    });
+    await db.patientClassification.create({
+      data: { patientProfileId: parentRelationship.patientProfileId, classification: PatientClassificationType.DIABETES, updatedByUserId: f.parentOwner.userId },
+    });
+    const ended = await db.patientHospitalRelationship.findFirstOrThrow({
+      where: { hospitalId: f.childA.id, endedAt: { not: null } },
+      select: { patientProfileId: true },
+    });
+    await db.patientClassification.create({
+      data: { patientProfileId: ended.patientProfileId, classification: PatientClassificationType.RISK, updatedByUserId: f.childOwner.userId },
+    });
+
+    const active = await summaryRows((await exportNetworkReportWorkbook(f.parentOwner, all(f))).buffer);
+    expect(active[0]).toEqual([...SUMMARY_HEADERS]);
+    expect(active.slice(1).map((row) => [row[0], ...row.slice(-2)])).toEqual([
+      [f.parent.name, 1, 0],
+      [f.childA.name, 1, 0],
+      [f.childB.name, 0, 0],
+      ["รวม", 2, 0],
+    ]);
+    const history = await summaryRows((await exportNetworkReportWorkbook(f.parentOwner, all(f, "INCLUDE_ENDED"))).buffer);
+    expect(history.slice(1).map((row) => [row[0], ...row.slice(-2)])).toEqual([
+      [f.parent.name, 1, 0],
+      [f.childA.name, 1, 1],
+      [f.childB.name, 0, 0],
+      ["รวม", 2, 1],
+    ]);
+
+    const preview = await getNetworkReportExportPreview(f.parentOwner, { parentHospitalId: f.parent.id });
+    expect(preview.hospitals.map(({ id, diabetes, risk }) => [id, diabetes, risk])).toEqual([
+      [f.parent.id, 1, 0],
+      [f.childA.id, 1, 0],
+      [f.childB.id, 0, 0],
+    ]);
+    expect(preview.totals).toMatchObject({ diabetes: 2, risk: 0 });
+  });
+
   it("exports only the selected subset, in Parent-then-name order, and allows INCLUDE_ENDED for a MEMBER", async () => {
     const f = await fixture();
 
     const subset = await exportNetworkReportWorkbook(f.parentMember, { parentHospitalId: f.parent.id, hospitalIds: [f.childA.id] });
     const subsetRows = await summaryRows(subset.buffer);
     expect(subsetRows.slice(1).map((row) => row[0])).toEqual([f.childA.name, "รวม"]);
-    expect(subsetRows[1]?.slice(2)).toEqual([1, 1, 1, 0, 0]);
+    expect(subsetRows[1]?.slice(2)).toEqual([1, 1, 1, 0, 0, 0, 0]);
 
     const history = await exportNetworkReportWorkbook(f.parentMember, {
       parentHospitalId: f.parent.id,
@@ -266,7 +321,7 @@ describe("ADR-0025 network report export / PostgreSQL", () => {
     });
     const historyRows = await summaryRows(history.buffer);
     expect(historyRows.slice(1).map((row) => row[0])).toEqual([f.parent.name, f.childA.name, "รวม"]);
-    expect(historyRows[2]?.slice(2)).toEqual([2, 2, 1, 1, 0]);
+    expect(historyRows[2]?.slice(2)).toEqual([2, 2, 1, 1, 0, 0, 0]);
 
     const events = await audits(f.parentMember);
     expect(events.filter(({ action }) => action === "hospital_reporting.network_export.prepared").map(({ metadata }) => metadata))

@@ -267,7 +267,9 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
       const eligibility = await prisma.$transaction((transaction) => evaluateSelfRegistrationByUserId(transaction, target.userId, eligibilityNow));
       expect(eligibility).toMatchObject({ outcome: "ELIGIBLE" });
       const lookup = await lookupFound(target.nationalId, `198.51.100.${index + 1}`);
-      expect(lookup.maskedName).toContain("***");
+      // N-D1: full given name, family name as its first two graphemes.
+      expect(lookup.maskedName).toBe("สมชาย นา***");
+      expect(lookup.maskedName).not.toContain("นามสกุลลับ");
       expect(JSON.stringify(lookup)).not.toContain(target.nationalId);
       expect(JSON.stringify(lookup)).not.toContain(hospital.name);
 

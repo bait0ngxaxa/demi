@@ -7,6 +7,7 @@ import {
   HospitalStatus,
   MembershipStatus,
   MembershipType,
+  PatientClassificationType,
   PatientProgramRoundPlanItemOrigin,
   PatientProgramRoundStepCode,
   PatientProgramStatus,
@@ -24,6 +25,7 @@ import { getProgramReportingProjection } from "@/modules/reporting/services/prog
 import {
   exportGlobalAdminHospitalReportingWorkbook,
   exportHospitalReportingWorkbook,
+  generateHospitalReportWorkbook,
 } from "@/modules/reporting/services/hospital-report-workbook-service";
 import {
   getGlobalAdminHospitalReportingDatasetForExport,
@@ -101,6 +103,7 @@ async function cleanFixture(fixture: Fixture): Promise<void> {
   if (fixture.baselineIds.length > 0) await prisma.patientBaseline.deleteMany({ where: { id: { in: fixture.baselineIds } } });
   if (fixture.relationshipIds.length > 0) await prisma.patientHospitalHealthHistory.deleteMany({ where: { relationship: { id: { in: fixture.relationshipIds } } } });
   if (fixture.relationshipIds.length > 0) await prisma.patientHospitalRelationship.deleteMany({ where: { id: { in: fixture.relationshipIds } } });
+  if (fixture.profileIds.length > 0) await prisma.patientClassification.deleteMany({ where: { patientProfileId: { in: fixture.profileIds } } });
   if (fixture.profileIds.length > 0) await prisma.patientProfile.deleteMany({ where: { id: { in: fixture.profileIds } } });
   if (fixture.hospitalIds.length > 0) {
     // Disposable DB only: bypass the append-only history trigger for this cleanup transaction's fixture rows.
@@ -541,6 +544,60 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     await expect(getHospitalReportingPage(owner.actor, { hospitalId: hospital.id, pageSize: 3, search: "UX-", cursor: `${first.page.nextCursor}x` })).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it("counts DM / Pre-DM per relationship of the report cohort from the current classification (C-D1..C-D4)", async () => {
+    const fixture = newFixture();
+    currentFixture = fixture;
+    const hospital = await createHospital(fixture, { name: "โรงพยาบาลนับกลุ่ม" });
+    const otherHospital = await createHospital(fixture, { name: "โรงพยาบาลอื่น" });
+    const owner = await createActor(fixture, { role: Role.HOSPITAL, hospital });
+    const classify = async (patientProfileId: string, classification: PatientClassificationType): Promise<void> => {
+      await prisma.patientClassification.create({ data: { patientProfileId, classification, updatedByUserId: owner.userId } });
+    };
+    const patient = async (name: string, classification: PatientClassificationType | null, hospitalId = hospital.id) => {
+      const profile = await createPatientProfile(fixture, name);
+      if (classification) await classify(profile.id, classification);
+      return createRelationship(fixture, profile.id, hospitalId, `CLS-${name}`);
+    };
+
+    await patient("dm-1", PatientClassificationType.DIABETES);
+    await patient("dm-2", PatientClassificationType.DIABETES);
+    await patient("risk-1", PatientClassificationType.RISK);
+    await patient("unclassified", null);
+    const endedRisk = await patient("risk-ended", PatientClassificationType.RISK);
+    await prisma.patientHospitalRelationship.update({
+      where: { id: endedRisk.id },
+      data: { endedAt: new Date(), endedByUserId: owner.userId, endReason: "สิ้นสุดการดูแลใน fixture" },
+    });
+    // Another Hospital's classified relationship is never counted here.
+    await patient("other-dm", PatientClassificationType.DIABETES, otherHospital.id);
+
+    const active = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id });
+    expect(active.counts.patientHospitalRelationships.value).toBe(4);
+    expect(active.counts.classifications).toEqual({ grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 2, risk: 1 });
+
+    const history = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id, cohort: "INCLUDE_ENDED" });
+    expect(history.counts.patientHospitalRelationships.value).toBe(5);
+    expect(history.counts.classifications).toEqual({ grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 2, risk: 2 });
+
+    // The exported header holds the same numbers: Dashboard D2/D3, service sheet D3/D4.
+    const dataset = await getHospitalReportingDatasetForExport(owner.actor, { hospitalId: hospital.id });
+    expect(dataset.counts.classifications).toEqual(active.counts.classifications);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await generateHospitalReportWorkbook(dataset) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    const dashboard = workbook.getWorksheet("Dashboard ภาพรวม");
+    const service = workbook.getWorksheet("รายงานการจัดบริการ");
+    expect([dashboard?.getCell("D2").value, dashboard?.getCell("D3").value]).toEqual([2, 1]);
+    expect([service?.getCell("D3").value, service?.getCell("D4").value]).toEqual([2, 1]);
+
+    // A Hospital whose only Patient is unclassified counts 0 in both, not an empty value.
+    const unclassifiedHospital = await createHospital(fixture, { name: "โรงพยาบาลยังไม่ระบุกลุ่ม" });
+    const unclassifiedOwner = await createActor(fixture, { role: Role.HOSPITAL, hospital: unclassifiedHospital });
+    await patient("only-unclassified", null, unclassifiedHospital.id);
+    const empty = await getHospitalReportingPage(unclassifiedOwner.actor, { hospitalId: unclassifiedHospital.id });
+    expect(empty.counts.patientHospitalRelationships.value).toBe(1);
+    expect(empty.counts.classifications).toEqual({ grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 });
+  });
+
   it("keeps one row per exact Program, isolates Hospital scope, and rechecks distinct Owner reporting access", async () => {
     const fixture = newFixture();
     currentFixture = fixture;
@@ -611,6 +668,7 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 2 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },
+      classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 },
     });
     expect(page.page.items.some(({ patientHospitalRelationshipId }) => patientHospitalRelationshipId === relationshipWithoutProgram.id)).toBe(false);
     expect(page.page.items.map(({ patientProgramId }) => patientProgramId).sort()).toEqual([activeProgram.id, completedProgram.id].sort());
@@ -1213,6 +1271,7 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
       programs: { grain: "PATIENT_PROGRAM", total: 1, active: 1, completed: 0 },
+      classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 },
     });
 
     const parentChildProjection = await getParentChildHospitalReportingPage(multiParentOwner, {
@@ -1302,10 +1361,14 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     })).rejects.toBeInstanceOf(NotFoundError);
 
     const directChildReport = await getHospitalReportingPage(childOwner.actor, { hospitalId: child.id });
-    expect(parentChildProjection.content.dashboard.value).toEqual(directChildReport.counts);
+    // ADR-0013 allowlist: the Parent sees the same relationship and Program counts, but not the DM / Pre-DM counts.
+    const { classifications: directClassifications, ...directRelationshipCounts } = directChildReport.counts;
+    expect(directClassifications).toEqual({ grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 });
+    expect(parentChildProjection.content.dashboard.value).toEqual(directRelationshipCounts);
+    expect(parentChildProjection.content.dashboard.value).not.toHaveProperty("classifications");
     // The direct OWNER dashboard reuses the exact-Child record-presence predicates for the same ACTIVE cohort.
     expect(directChildReport.serviceProcess).toEqual(parentChildProjection.content.serviceProcess.value);
-    expect(directChildReport.counts).toEqual({
+    expect(directRelationshipCounts).toEqual({
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 3 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },

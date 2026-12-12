@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import type { HospitalReportCohort } from "@/modules/reporting/schemas/hospital-report-schemas";
 import type { NetworkReportExportPreview } from "@/modules/reporting/services/hospital-report-query-service";
 import { hospitalDisplayNames } from "@/modules/hospital-hierarchy/presentation/hospital-display-names";
+import { REPORT_DIABETES_LABEL, REPORT_RISK_LABEL } from "@/modules/reporting/presentation/patient-classification-report-labels";
 
 import { downloadReportFile } from "../report-download";
 
@@ -170,7 +171,8 @@ export function NetworkExportPanel({
                         <StatusBadge variant={hospital.kind === "PARENT" ? "info" : "neutral"}>{hospital.kind === "PARENT" ? "แม่ข่าย" : "ลูกข่าย"}</StatusBadge>
                       </span>
                       <span className="mt-1 block text-sm tabular-nums text-text-muted">
-                        {numberFormat(hospital.relationships)} เคส · {numberFormat(hospital.programs)} โปรแกรม
+                        {numberFormat(hospital.relationships)} เคส · {numberFormat(hospital.programs)} โปรแกรม · {REPORT_DIABETES_LABEL}{" "}
+                        {numberFormat(hospital.diabetes)} · {REPORT_RISK_LABEL} {numberFormat(hospital.risk)}
                       </span>
                     </span>
                   </label>

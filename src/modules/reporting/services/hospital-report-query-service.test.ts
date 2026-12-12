@@ -174,6 +174,8 @@ function createDatabase(input: {
   programs?: Record<string, unknown>[];
   relationshipCount?: number;
   relationshipsWithoutProgram?: number;
+  diabetesCount?: number;
+  riskCount?: number;
   followupCount?: number;
   goalPlanCount?: number;
   exerciseEntries?: Record<string, unknown>[];
@@ -195,9 +197,15 @@ function createDatabase(input: {
       ]),
     },
     patientHospitalRelationship: {
-      count: vi.fn()
-        .mockResolvedValueOnce(input.relationshipCount ?? 2)
-        .mockResolvedValueOnce(input.relationshipsWithoutProgram ?? 1),
+      count: vi.fn(({ where }: { where: Record<string, unknown> }) => {
+        // C-D2: DM / Pre-DM filter the relationship's Patient profile's current classification.
+        const classification = (where.patientProfile as { is?: { patientClassification?: { is?: { classification?: string } } } } | undefined)
+          ?.is?.patientClassification?.is?.classification;
+        if (classification === "DIABETES") return Promise.resolve(input.diabetesCount ?? 1);
+        if (classification === "RISK") return Promise.resolve(input.riskCount ?? 0);
+        if ("programs" in where) return Promise.resolve(input.relationshipsWithoutProgram ?? 1);
+        return Promise.resolve(input.relationshipCount ?? 2);
+      }),
     },
     patientGoalPlan: {
       groupBy: vi.fn().mockResolvedValue(
@@ -254,7 +262,18 @@ describe("Hospital reporting query service", () => {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 2 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },
+      classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 1, risk: 0 },
     });
+    // C-D2: the same exact-Hospital ACTIVE cohort as จำนวนเคส, narrowed to the current classification.
+    for (const classification of ["DIABETES", "RISK"]) {
+      expect(database.patientHospitalRelationship.count).toHaveBeenCalledWith({
+        where: {
+          hospitalId: hospitalAId,
+          endedAt: null,
+          patientProfile: { is: { patientClassification: { is: { classification } } } },
+        },
+      });
+    }
     expect(result.page.items[0]?.baseline).toMatchObject({
       state: "PRESENT",
       value: { measurements: { weight: { state: "RECORDED", value: 0 }, bloodSugar: { state: "NOT_RECORDED" } } },

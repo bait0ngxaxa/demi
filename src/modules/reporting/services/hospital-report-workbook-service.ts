@@ -24,6 +24,12 @@ import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { PROMS_RESULT_LABELS } from "@/modules/screening/presentation/screening-labels";
 import { ValidationError } from "@/shared/errors/application-error";
 
+import {
+  REPORT_CLASSIFICATION_EXPLANATION,
+  REPORT_DIABETES_LABEL,
+  REPORT_RISK_LABEL,
+} from "../presentation/patient-classification-report-labels";
+
 import type {
   HospitalReportFact,
   HospitalReportFollowup,
@@ -338,22 +344,24 @@ function clearReportBody(sheet: ExcelJS.Worksheet, endRow: number): void {
   }
 }
 
-/** Header facts DEMI has no approved definition for (DM / Pre-DM): always empty, listed on คำอธิบาย. */
-const CLASSIFICATION_FACT_CELLS: Readonly<Record<string, readonly { labelAddress: string; valueAddress: string; label: string }[]>> = {
+type ClassificationKey = keyof Omit<HospitalReportingSummary["classifications"], "grain">;
+
+/** C-D4: the DM / Pre-DM header counts (C-D1..C-D3); label cells keep the template wording. */
+const CLASSIFICATION_FACT_CELLS: Readonly<Record<string, readonly { labelAddress: string; valueAddress: string; label: string; key: ClassificationKey }[]>> = {
   [DASHBOARD_SHEET_NAME]: [
-    { labelAddress: "C2", valueAddress: "D2", label: "เบาหวาน (DM)" },
-    { labelAddress: "C3", valueAddress: "D3", label: "กลุ่มเสี่ยง (Pre-DM)" },
+    { labelAddress: "C2", valueAddress: "D2", label: REPORT_DIABETES_LABEL, key: "diabetes" },
+    { labelAddress: "C3", valueAddress: "D3", label: REPORT_RISK_LABEL, key: "risk" },
   ],
   [SERVICE_SHEET_NAME]: [
-    { labelAddress: "C3", valueAddress: "D3", label: "เบาหวาน (DM)" },
-    { labelAddress: "C4", valueAddress: "D4", label: "กลุ่มเสี่ยง (Pre-DM)" },
+    { labelAddress: "C3", valueAddress: "D3", label: REPORT_DIABETES_LABEL, key: "diabetes" },
+    { labelAddress: "C4", valueAddress: "D4", label: REPORT_RISK_LABEL, key: "risk" },
   ],
 };
 
-function setClassificationFacts(sheet: ExcelJS.Worksheet): void {
-  for (const { labelAddress, valueAddress, label } of CLASSIFICATION_FACT_CELLS[sheet.name] ?? []) {
+function setClassificationFacts(sheet: ExcelJS.Worksheet, counts: HospitalReportingSummary["classifications"]): void {
+  for (const { labelAddress, valueAddress, label, key } of CLASSIFICATION_FACT_CELLS[sheet.name] ?? []) {
     sheet.getCell(labelAddress).value = label;
-    sheet.getCell(valueAddress).value = unavailableCell("DERIVATION_UNAPPROVED");
+    sheet.getCell(valueAddress).value = counts[key];
   }
 }
 
@@ -362,7 +370,7 @@ function setHeaderFacts(
   dataset: Pick<HospitalReportingDataset, "hospital" | "counts">,
   hospitalLabel = `โรงพยาบาล: ${assertCellText(dataset.hospital.name)}`,
 ): void {
-  setClassificationFacts(sheet);
+  setClassificationFacts(sheet, dataset.counts.classifications);
   if (sheet.name === SERVICE_SHEET_NAME) {
     sheet.getCell("A2").value = hospitalLabel;
     sheet.getCell("A3").value = "จำนวนเคส";
@@ -855,20 +863,10 @@ function writeTemplateSheets(
   writeRoundReportColumns(serviceSheet, dataset.programs);
 }
 
-type NeverFilledCell = { sheetName: string; address: string; header: string };
-
-/** Every cell written from unavailableCell for every Program: the classification facts (DM / Pre-DM, G-D8). */
-function neverFilledCells({ dashboardSheet, serviceSheet }: TemplateWorkbook): NeverFilledCell[] {
-  return [dashboardSheet, serviceSheet].flatMap((sheet) =>
-    (CLASSIFICATION_FACT_CELLS[sheet.name] ?? []).map(({ valueAddress, label }) => ({
-      sheetName: sheet.name,
-      address: valueAddress,
-      header: label,
-    })),
-  );
-}
-
-/** Appended last; the template sheets keep their layout. */
+/**
+ * Appended last; the template sheets keep their layout. Since C-D4 every template cell has a source, so there is
+ * no never-filled list.
+ */
 function writeExplanationSheet(template: TemplateWorkbook): void {
   const sheet = template.workbook.addWorksheet(EXPLANATION_SHEET_NAME);
   sheet.columns = [{ width: 24 }, { width: 12 }, { width: 70 }];
@@ -877,12 +875,7 @@ function writeExplanationSheet(template: TemplateWorkbook): void {
   sheet.addRow(["ช่องว่าง", "", "ไม่มีการบันทึกข้อมูล หรือระบบคำนวณค่านั้นไม่ได้ (ค่า 0 คือค่าที่บันทึกเป็น 0)"]);
   const markRow = sheet.addRow([CHECK_MARK, "", "ตัวเลือกที่ตรงกับข้อมูลในคอลัมน์คู่ (ทำ/ไม่ทำ, มี/ไม่มี, ปรับ/ไม่ปรับ); ถ้าไม่ทราบคำตอบ ทั้งสองช่องว่าง"]);
   markRow.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
-  sheet.addRow([]);
-  sheet.addRow(["ช่องที่ระบบยังไม่มีแหล่งข้อมูล จึงว่างเสมอ (ไม่ใช่การลืมบันทึกของเจ้าหน้าที่)"]).font = { bold: true };
-  sheet.addRow(["แผ่นงาน", "ช่อง", "หัวข้อ"]).font = { bold: true };
-  for (const { sheetName, address, header } of neverFilledCells(template)) {
-    sheet.addRow([sheetName, address, assertCellText(header)]);
-  }
+  sheet.addRow(["DM / Pre-DM", "", REPORT_CLASSIFICATION_EXPLANATION]);
   sheet.eachRow((row) => {
     row.getCell(3).alignment = { vertical: "top", wrapText: true };
   });
@@ -952,6 +945,8 @@ const NETWORK_SUMMARY_HEADERS = [
   "ACTIVE",
   "COMPLETED",
   "ความสัมพันธ์ที่ยังไม่มี Program",
+  REPORT_DIABETES_LABEL,
+  REPORT_RISK_LABEL,
 ] as const;
 
 function summaryRowValues(counts: HospitalReportingSummary): number[] {
@@ -961,6 +956,8 @@ function summaryRowValues(counts: HospitalReportingSummary): number[] {
     counts.programs.active,
     counts.programs.completed,
     counts.relationshipsWithoutProgram.value,
+    counts.classifications.diabetes,
+    counts.classifications.risk,
   ];
 }
 
@@ -971,8 +968,8 @@ function writeNetworkSummarySheet(
   labels: ReadonlyMap<string, string>,
 ): void {
   const sheet = workbook.addWorksheet(NETWORK_SUMMARY_SHEET_NAME);
-  const lastColumn = NETWORK_SUMMARY_HEADERS.length - 1;
-  sheet.columns = NETWORK_SUMMARY_HEADERS.map((_, index) => ({ width: index === 0 ? 44 : index === lastColumn ? 30 : 16 }));
+  const wideColumn = NETWORK_SUMMARY_HEADERS.indexOf("ความสัมพันธ์ที่ยังไม่มี Program");
+  sheet.columns = NETWORK_SUMMARY_HEADERS.map((_, index) => ({ width: index === 0 ? 44 : index === wideColumn ? 30 : 18 }));
   sheet.addRow([...NETWORK_SUMMARY_HEADERS]).font = { bold: true };
   for (const section of dataset.hospitals) {
     sheet.addRow([

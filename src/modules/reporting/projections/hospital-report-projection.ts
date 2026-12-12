@@ -13,8 +13,7 @@ import type { HospitalReportCohort, HospitalReportFilters } from "@/modules/repo
 export type HospitalReportUnavailableReason =
   | "SOURCE_MISSING"
   | "CLINICAL_SEMANTICS_UNAPPROVED"
-  | "NOT_PROGRAM_SCOPED"
-  | "DERIVATION_UNAPPROVED";
+  | "NOT_PROGRAM_SCOPED";
 
 export type HospitalReportFact<T> =
   | { state: "RECORDED"; value: T }
@@ -208,10 +207,19 @@ export type HospitalReportingPageProjection = {
   };
 };
 
-export type HospitalReportingSummary = {
+/** The ADR-0013 Parent-to-Child dashboard values: relationships and Programs, no classification. */
+export type HospitalReportingRelationshipSummary = {
   patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP"; value: number };
   relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP"; value: number };
   programs: { grain: "PATIENT_PROGRAM"; total: number; active: number; completed: number };
+};
+
+export type HospitalReportingSummary = HospitalReportingRelationshipSummary & {
+  /**
+   * C-D1/C-D2: relationships of the same cohort as patientHospitalRelationships whose Patient profile's current
+   * PatientClassification is DIABETES (DM) or RISK (Pre-DM). Unclassified Patients are in neither count.
+   */
+  classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP"; diabetes: number; risk: number };
 };
 
 export type ParentChildHospitalReportingSection<T> = {
@@ -239,7 +247,7 @@ export type ParentChildHospitalReportingProjection = {
   hospital: { id: string; name: string };
   content: {
     state: "AVAILABLE";
-    dashboard: ParentChildHospitalReportingSection<HospitalReportingSummary>;
+    dashboard: ParentChildHospitalReportingSection<HospitalReportingRelationshipSummary>;
     serviceProcess: ParentChildHospitalReportingSection<ParentChildHospitalReportingServiceProcessSummary>;
   };
 };
@@ -412,6 +420,13 @@ export const HOSPITAL_REPORT_UNAVAILABLE_FIELDS = {
     coverage: "SOURCE_BACKED_RECORD_PRESENCE",
     source: "PatientProgramServiceOneMicroHabit of round 1 (G-D3, G-D8)",
     limitation: "BR-02 presence: a record is ทำ, none is ไม่ทำ; the Program's first row only.",
+  },
+  patientClassificationCounts: {
+    coverage: "SOURCE_BACKED_APPROVED_C_D1",
+    source:
+      "PatientClassification.classification (current) of each PatientHospitalRelationship's Patient profile, in the report cohort: DIABETES = เบาหวาน (DM), RISK = กลุ่มเสี่ยง (Pre-DM)",
+    limitation:
+      "Counted per Patient-Hospital relationship (C-D2); unclassified Patients are in neither count, so DM + Pre-DM can be below จำนวนเคส. Current classification only, not PatientClassificationHistory. The network total sums the Hospitals (C-D3).",
   },
   goalPlanAdjustment: {
     coverage: "SOURCE_BACKED_NEW_RECORDS",

@@ -14,7 +14,7 @@ This is an explicit, narrow exception to the first-credential ownership proof de
 
 ## Decision
 
-The public flow has three identity outcomes: `FOUND` (continue with a short-lived capability and masked-name confirmation), `NOT_FOUND` (including every ineligible case), and `ALREADY_ACTIVE`. Rate-limited or unavailable service returns a generic retry message. The page discloses no Hospital, HN, role, contact data or unmasked name before password setup.
+The public flow has three identity outcomes: `FOUND` (continue with a short-lived capability and masked-name confirmation), `NOT_FOUND` (including every ineligible case), and `ALREADY_ACTIVE`. Rate-limited or unavailable service returns a generic retry message. The page discloses no Hospital, HN, role or contact data before password setup, and discloses only the self-confirmation name (full given name, masked family name; amended 2026-12-12).
 
 Eligibility is checked at lookup and again at completion. A person must have a PROVISIONED User with no auth subject or prior credential, no unresolved claim/reconciliation quarantine, and at least one eligible PROVISIONED relationship at an ACTIVE Hospital with self-registration enabled. Eligible relationships are MEMBER, OSM, and non-ended Patient relationships pending activation, created within the preceding 30 days. Any OWNER membership, ADMIN role, suspended/ended relationship, existing active invitation account, or other ineligible state returns the same NOT_FOUND response. A Hospital OWNER can disable the setting immediately; it defaults on.
 
@@ -61,3 +61,7 @@ No destructive migration is made. `PatientAccessRequest`, its enums, columns, an
 ## Cross-reference — REC-1 mediated reset and takeover reclaim (2026-10-22)
 
 [ADR-0012](0012-global-credential-recovery-proof.md) adds a narrowly scoped OWNER/ADMIN-mediated reset for credentialed accounts, including self-registered accounts and suspended accounts under suspected-takeover locks. It requires recorded identity verification, the target's own National ID and a new password, and the existing claim/provider/finalize quarantine. This cross-reference does not make National ID a general ownership proof or enable any other recovery path.
+
+## Amendment 2026-12-12 — self-confirmation name
+
+Owner feedback: with both name parts masked to two graphemes ("สุร*** ทอ***") a real person cannot tell whether the record is theirs, so the name confirmation does not protect against registering into someone else's record. The `FOUND` lookup and the activation-link preview now show the self-confirmation name: the full given name and the family name as its first two graphemes + "***", always hiding at least one grapheme ([N-D1..N-D3](../requirements/WB_ALIGNMENT_DECISIONS.md#sr-1-การลงทะเบียนเองด้วยเลขบัตร-product-owner-2026-10-22)). Rationale: the lookup still needs the 13-digit national ID and the SR-D3 rate limits are unchanged; the family name stays masked and no Hospital, HN, role or contact data is shown; a full given name without the family name adds little to the FOUND/NOT_FOUND disclosure already accepted, and it makes the confirmation usable. Staff-facing masks (printed slips, the ADMIN reopen preview, the workforce handoff) are unchanged.

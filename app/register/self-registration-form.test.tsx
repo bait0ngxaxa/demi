@@ -134,7 +134,7 @@ describe("public self-registration form", () => {
 
   it("shows only a masked name before password entry", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }),
+      response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }),
     );
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -144,7 +144,10 @@ describe("public self-registration form", () => {
     setInput(idInput, nationalId());
     await submitForm();
 
-    expect(container.textContent).toContain("สม*** ใจ***");
+    expect(container.textContent).toContain("สมชาย ใจ***");
+    // N-D3: the hint tells a person what to do when the name is not theirs.
+    expect(container.textContent).toContain("ถ้าไม่ใช่ชื่อของคุณ อย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาลที่ดูแลคุณ");
+    expect(container.textContent).not.toContain("ตรวจสอบชื่อก่อนตั้งรหัสผ่าน");
     expect(container.textContent).toContain("ยืนยันว่าชื่อที่แสดงเป็นชื่อของฉัน");
     expect(container.textContent).not.toContain("โรงพยาบาลทดสอบ");
     expect(container.textContent).not.toContain("HN-");
@@ -212,7 +215,7 @@ describe("public self-registration form", () => {
 
   it("shows password requirements and places a confirmation mismatch beside its field", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }),
+      response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }),
     );
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -257,7 +260,7 @@ describe("public self-registration form", () => {
   }
 
   it("LG-D4: requires the Terms + Privacy box and offers no consents (ADR-0028)", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }));
+    const fetchMock = vi.fn().mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }));
     await reachPasswordStep(fetchMock);
     expect(container.querySelector<HTMLInputElement>('input[name="acceptLegal"]')?.required).toBe(true);
     expect(container.querySelectorAll('input[name^="consent."]')).toHaveLength(0);
@@ -270,7 +273,7 @@ describe("public self-registration form", () => {
 
   it("keeps the capability and asks again when a newer legal version was published", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockResolvedValueOnce(response({ status: "ERROR", code: "LEGAL_VERSION_CHANGED", message: "x" }, 409));
     await reachPasswordStep(fetchMock);
     await submitForm();
@@ -282,7 +285,7 @@ describe("public self-registration form", () => {
 
   it("shows a durable completion only after a successful response and clears the form", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockResolvedValueOnce(response({ status: "SUCCESS" }));
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -325,7 +328,7 @@ describe("public self-registration form", () => {
 
   it("treats a lost completion response as unconfirmed and prevents a duplicate request", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockRejectedValueOnce(new TypeError("Failed to fetch"));
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -354,7 +357,7 @@ describe("public self-registration form", () => {
 
   it("shows a focused generic validation summary and preserves correctable values on HTTP 400", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockResolvedValueOnce(response({ status: "ERROR", message: "internal detail" }, 400));
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -388,7 +391,7 @@ describe("public self-registration form", () => {
   it("checks only length on the client and shows the server's password policy reason beside the field", async () => {
     const reason = "รหัสผ่านนี้ถูกใช้บ่อยหรือเดาง่ายเกินไป กรุณาตั้งรหัสผ่านอื่น";
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockResolvedValueOnce(response({ status: "ERROR", code: "PASSWORD_POLICY_REJECTED", message: reason }, 400));
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -420,7 +423,7 @@ describe("public self-registration form", () => {
 
   it("treats a success body paired with HTTP 400 as unconfirmed", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockResolvedValueOnce(response({ status: "SUCCESS" }, 400));
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -446,7 +449,7 @@ describe("public self-registration form", () => {
 
   it("does not claim success for a rejected completion", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockResolvedValueOnce(response({ status: "ERROR", message: "not available" }, 409));
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -473,7 +476,7 @@ describe("public self-registration form", () => {
 
   it("treats a malformed completion response as unconfirmed", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สม*** ใจ***" }))
+      .mockResolvedValueOnce(response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" }))
       .mockResolvedValueOnce({
         ok: true,
         status: 200,

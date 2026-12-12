@@ -14,7 +14,7 @@ import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { lockFirstCredentialOperation } from "@/modules/identity/services/first-credential-serialization";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
-import { maskPersonName } from "@/modules/workforce/services/activation-identity";
+import { maskPersonNameForSelfConfirmation } from "@/modules/workforce/services/activation-identity";
 import {
   generateWorkforceActivationCredential,
   hashWorkforceActivationToken,
@@ -239,7 +239,7 @@ export async function lookupPublicSelfRegistration(
       return {
         outcome: "FOUND",
         capability,
-        maskedName: maskPersonName(eligibility.givenName, eligibility.familyName),
+        maskedName: maskPersonNameForSelfConfirmation(eligibility.givenName, eligibility.familyName),
       };
     });
   } catch (error: unknown) {

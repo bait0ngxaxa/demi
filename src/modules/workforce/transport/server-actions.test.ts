@@ -397,14 +397,14 @@ describe("workforce Server Actions", () => {
 
   it("exposes only the masked name, purpose and invited Hospital name from a preview", async () => {
     mockedPreviewWorkforceActivation.mockResolvedValue({
-      maskedName: "สม*** ใจ***",
+      maskedName: "สมชาย ใจ***",
       purpose: "RESET",
       hospitalName: null,
     });
 
     await expect(previewWorkforceActivationAction("one-time-token")).resolves.toEqual({
       status: "SUCCESS",
-      maskedName: "สม*** ใจ***",
+      maskedName: "สมชาย ใจ***",
       purpose: "RESET",
       hospitalName: null,
     });

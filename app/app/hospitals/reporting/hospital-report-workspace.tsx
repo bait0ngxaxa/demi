@@ -28,6 +28,11 @@ import type {
 import { summarizeFollowupAchievements } from "@/modules/followups/domain/followup-achievement";
 import { followupAchievementOutcomeText } from "@/modules/followups/presentation/followup-achievement-summary";
 import { PROMS_RESULT_LABELS } from "@/modules/screening/presentation/screening-labels";
+import {
+  REPORT_CLASSIFICATION_HINT,
+  REPORT_DIABETES_LABEL,
+  REPORT_RISK_LABEL,
+} from "@/modules/reporting/presentation/patient-classification-report-labels";
 import type { HospitalReportCohort, HospitalReportTargetSelection } from "@/modules/reporting/schemas/hospital-report-schemas";
 import type { HospitalReportingHospital } from "@/modules/reporting/services/hospital-report-access-service";
 import type { ParentChildHospitalReportTargetGroup } from "@/modules/reporting/services/parent-child-hospital-report-access-service";
@@ -630,17 +635,14 @@ export function HospitalReportWorkspace({
           </div>
         )}
 
-        <dl aria-label="ตัวเลขสรุปของรายงาน" className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 @3xl/workspace:grid-cols-3 @7xl/workspace:grid-cols-6">
+        <dl aria-label="ตัวเลขสรุปของรายงาน" className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 @3xl/workspace:grid-cols-4 @7xl/workspace:grid-cols-7">
           <SummaryMetric hint="นับแยกตามโรงพยาบาล ผู้ป่วยคนเดียวกันอาจมีมากกว่าหนึ่งรายการ" label="รายการผู้ป่วยในโรงพยาบาล" value={page.counts.patientHospitalRelationships.value} />
           <SummaryMetric hint="ผู้ป่วยหนึ่งคนอาจมีหลายโปรแกรม" label="โปรแกรมทั้งหมด" value={page.counts.programs.total} />
           <SummaryMetric label="โปรแกรมที่กำลังดำเนิน" value={page.counts.programs.active} />
           <SummaryMetric label="โปรแกรมที่สิ้นสุดแล้ว" value={page.counts.programs.completed} />
           <SummaryMetric hint="นับรายการผู้ป่วยที่ยังไม่มีโปรแกรมในโรงพยาบาลนี้" label="รายการผู้ป่วยที่ยังไม่มีโปรแกรม" value={page.counts.relationshipsWithoutProgram.value} />
-          <div className="min-w-0 rounded-panel border border-border bg-surface p-4 sm:p-5">
-            <dt className="text-sm text-text-muted">DM / Pre-DM</dt>
-            <dd className="mt-1 font-semibold text-text">ยังสรุปไม่ได้</dd>
-            <p className="mt-1 text-xs text-text-muted">ไม่มีนิยามและตัวหารที่ได้รับรองสำหรับรายงานนี้</p>
-          </div>
+          <SummaryMetric hint={REPORT_CLASSIFICATION_HINT} label={REPORT_DIABETES_LABEL} value={page.counts.classifications.diabetes} />
+          <SummaryMetric hint={REPORT_CLASSIFICATION_HINT} label={REPORT_RISK_LABEL} value={page.counts.classifications.risk} />
         </dl>
       </section>
 

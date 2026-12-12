@@ -181,7 +181,10 @@ async function cleanup(): Promise<void> {
   await prisma.patientActivation.deleteMany({ where: { hospitalId: { in: hospitalIds } } });
   await prisma.patientHospitalRelationship.deleteMany({ where: { id: { in: relationshipIds } } });
   const patientUserIds = relationships.flatMap((relationship) => relationship.patientProfile.person.user?.id ?? []);
-  await prisma.patientProfile.deleteMany({ where: { id: { in: relationships.map((relationship) => relationship.patientProfileId) } } });
+  const profileIds = relationships.map((relationship) => relationship.patientProfileId);
+  await prisma.patientClassificationHistory.deleteMany({ where: { patientProfileId: { in: profileIds } } });
+  await prisma.patientClassification.deleteMany({ where: { patientProfileId: { in: profileIds } } });
+  await prisma.patientProfile.deleteMany({ where: { id: { in: profileIds } } });
   const allUserIds = [...userIds, ...patientUserIds];
   await prisma.auditEvent.deleteMany({ where: { OR: [{ actorUserId: { in: allUserIds } }, { resourceId: { in: [...hospitalIds, ...relationshipIds] } }] } });
   await prisma.osmHospitalRelationship.deleteMany({ where: { hospitalId: { in: hospitalIds } } });
@@ -230,6 +233,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
         givenName: "ทดสอบสมชาย",
         familyName: `รายงาน${suffix}`,
         hospitalNumber: `HN-${suffix}`,
+        diabetesClassification: "เบาหวาน",
         weight: 80,
         height: 160,
         waistCircumference: 95,
@@ -526,10 +530,11 @@ describe("report pipeline end to end (P1 Part D)", () => {
     const roundAchieveScoreNotRecorded = null;
     const check = "\u2713";
 
-    // Header counts: both relationships are counted, only the Program becomes a row.
+    // Header counts: both relationships are counted, only the Program becomes a row. DM / Pre-DM come from the
+    // imported classification (C-D1/C-D2): the Program Patient is เบาหวาน, the other is unclassified, so Pre-DM is 0.
     for (const [sheet, countRow] of [[dashboard, 2], [service, 3]] as const) {
-      expect(cells(sheet, countRow, 1, 6)).toEqual(["จำนวนเคส", 2, "เบาหวาน (DM)", null, "Program ทั้งหมด", 1]);
-      expect(cells(sheet, countRow + 1, 1, 6)).toEqual(["ความสัมพันธ์ผู้ป่วยที่ยังไม่มี Program", 1, "กลุ่มเสี่ยง (Pre-DM)", null, "Program ACTIVE / COMPLETED", "0 / 1"]);
+      expect(cells(sheet, countRow, 1, 6)).toEqual(["จำนวนเคส", 2, "เบาหวาน (DM)", 1, "Program ทั้งหมด", 1]);
+      expect(cells(sheet, countRow + 1, 1, 6)).toEqual(["ความสัมพันธ์ผู้ป่วยที่ยังไม่มี Program", 1, "กลุ่มเสี่ยง (Pre-DM)", 0, "Program ACTIVE / COMPLETED", "0 / 1"]);
     }
 
     const identity = ["ทดสอบสมชาย", `รายงาน${suffix}`, `HN-${suffix}`, 4, `ทดสอบอสม ทดสอบ${suffix}`, startedOn];

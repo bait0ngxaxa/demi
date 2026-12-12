@@ -28,6 +28,18 @@ export function maskPersonName(
   return [maskNamePart(givenName), maskNamePart(familyName)].filter(Boolean).join(" ") || MASK;
 }
 
+/**
+ * N-D1: the name a person sees when confirming their own record (self-registration lookup, activation-link
+ * preview). The given name is shown in full so the person can recognise it; the family name keeps the
+ * `maskPersonName` rule (at most 2 graphemes, at least one hidden). Staff-facing masks stay `maskPersonName` (N-D2).
+ */
+export function maskPersonNameForSelfConfirmation(
+  givenName: string | null | undefined,
+  familyName: string | null | undefined,
+): string {
+  return [(givenName ?? "").trim(), maskNamePart(familyName)].filter(Boolean).join(" ") || MASK;
+}
+
 export function matchesPersonNationalId(
   personIdentityKeyHash: string,
   nationalId: string,
