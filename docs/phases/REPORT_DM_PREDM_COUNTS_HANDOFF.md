@@ -30,3 +30,17 @@
 
 - Unit: golden (D2/D3, D3/D4 รวม 0; `คำอธิบาย` ไม่มีรายการ), workbook service, network workbook (หัวและแผ่นสรุป), registry, query service (predicate cohort + classification), หน้ารายงานโรงพยาบาล, หน้าส่งออกเครือข่าย
 - Integration (PostgreSQL): `hospital-reporting.integration.test.ts` — DIABETES/RISK/ไม่ระบุกลุ่ม, ความสัมพันธ์ที่สิ้นสุดไม่นับใน ACTIVE และนับใน INCLUDE_ENDED, โรงพยาบาลอื่นไม่นับ, โรงพยาบาลที่ไม่มีผู้ป่วยระบุกลุ่มได้ 0, ค่าในไฟล์ตรงกับหน้าจอ; สรุปลูกข่ายของแม่ข่ายไม่มีสองค่านี้. `network-report-export.integration.test.ts` — ผู้ป่วยที่ระบุกลุ่มครั้งเดียวแต่อยู่สองหน่วยนับหนึ่งครั้งในแต่ละหน่วยและสองครั้งในผลรวม, preview ตรงกับไฟล์. `report-pipeline-e2e.integration.test.ts` — ผู้ป่วยที่นำเข้าเป็น “เบาหวาน” ผ่านไฟล์นำเข้า และอีกคนไม่ระบุกลุ่ม: หัวรายงาน DM 1 / Pre-DM 0
+
+## Part B — ชื่อสำหรับยืนยันตนเอง (N-D1..N-D3)
+
+Product Owner feedback 2026-12-12: ชื่อแบบ “สุร*** ทอ***” ทำให้คนจริงบอกไม่ได้ว่าเป็นบันทึกของตนเอง ดู [N-D1..N-D3](../requirements/WB_ALIGNMENT_DECISIONS.md#sr-1-การลงทะเบียนเองด้วยเลขบัตร-product-owner-2026-10-22) และ [ADR-0020 amendment 2026-12-12](../adr/0020-self-registration-by-national-id.md#amendment-2026-12-12--self-confirmation-name)
+
+| เรื่อง | กติกา |
+| --- | --- |
+| N-D1 | `maskPersonNameForSelfConfirmation` (`src/modules/workforce/services/activation-identity.ts`): ชื่อเต็ม + นามสกุล `min(2, length - 1)` grapheme + “***” (“สุรชัย ทองดี” → “สุรชัย ทอ***”). ใช้ที่ผล FOUND ของ `/register` (`self-registration-service.ts`) และ `previewWorkforceActivation` |
+| N-D2 | ใบเปิดใช้งาน, preview การเปิดการดูแลอีกครั้งของ ADMIN และ handoff ของ workforce คง `maskPersonName` |
+| N-D3 | `/register`: “ถ้าไม่ใช่ชื่อของคุณ อย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาลที่ดูแลคุณ” แทน “ตรวจสอบชื่อก่อนตั้งรหัสผ่าน”; preview ลิงก์เปิดใช้งานไม่มีขั้นยืนยันชื่อจึงไม่เปลี่ยนข้อความ |
+
+ถ้ามีแต่ชื่อและไม่มีนามสกุล ผลคือชื่อเต็มอย่างเดียว (prompt ไม่ได้กำหนดกรณีนี้)
+
+Tests: `activation-identity.test.ts` (รูปแบบใหม่, นามสกุล 1 / 2 grapheme, สระ/วรรณยุกต์ไม่แยก, ไม่มีชื่อ/ไม่มีทั้งคู่, `maskPersonName` เดิม), `self-registration-form.test.tsx` (ข้อความใหม่), `self-registration.integration.test.ts` (FOUND = “สมชาย นา***”; NOT_FOUND / ALREADY_ACTIVE เดิม), `workforce-onboarding-v2.integration.test.ts` (preview = “สมชาย ใจ***”, ใบเปิดใช้งานคง “สม*** ใจ***”), `patient-care-reopen.integration.test.ts` เดิม

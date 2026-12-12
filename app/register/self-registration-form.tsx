@@ -492,7 +492,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
         <p>
           ชื่อที่พบ: <span className="font-semibold">{maskedName}</span>
         </p>
-        <p className="mt-1">ตรวจสอบชื่อก่อนตั้งรหัสผ่าน</p>
+        <p className="mt-1">ถ้าไม่ใช่ชื่อของคุณ อย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาลที่ดูแลคุณ</p>
       </Alert>
 
       <div className="space-y-2">

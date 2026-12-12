@@ -127,6 +127,7 @@ import {
 import {
   matchesPersonNationalId,
   maskPersonName,
+  maskPersonNameForSelfConfirmation,
   WORKFORCE_MAX_FAILED_VERIFICATIONS,
 } from "./activation-identity";
 import { assertCurrentSelfRegistrationEligibility } from "@/modules/self-registration/services/self-registration-eligibility";
@@ -3424,7 +3425,8 @@ export async function previewWorkforceActivation(
       return hospital?.name ?? null;
     });
     return {
-      maskedName: maskPersonName(activation.user.person.givenName, activation.user.person.familyName),
+      // N-D1: the link's recipient confirms this is their own account.
+      maskedName: maskPersonNameForSelfConfirmation(activation.user.person.givenName, activation.user.person.familyName),
       purpose: activation.purpose,
       hospitalName,
     };

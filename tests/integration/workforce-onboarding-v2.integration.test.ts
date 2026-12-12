@@ -389,7 +389,8 @@ describe("workforce onboarding v2 PostgreSQL workflow", () => {
       const preview = await previewWorkforceActivation(pending.token);
 
       // Only a platform ADMIN Parent OWNER invitation names its Hospital (ADR-0024).
-      expect(preview).toEqual({ maskedName: "สม*** ใจ***", purpose: "ACTIVATION", hospitalName: null });
+      // N-D1: the recipient confirms their own account, so the given name is shown in full.
+      expect(preview).toEqual({ maskedName: "สมชาย ใจ***", purpose: "ACTIVATION", hospitalName: null });
       expect(JSON.stringify(preview)).not.toContain(pending.nationalId);
       expect(JSON.stringify(preview)).not.toContain("ใจดีมาก");
 
@@ -1144,6 +1145,7 @@ describe("workforce onboarding v2 PostgreSQL workflow", () => {
       for (const slip of result.slips) {
         const original = people.find(({ userId }) => userId === slip.userId)!;
 
+        // N-D2: printed slips are staff-facing and keep maskPersonName.
         expect(slip.maskedName).toBe("สม*** ใจ***");
         expect(slip.hospitalName).toBe(hospital.name);
         expect(slip.activationExpiresAt.toISOString()).toBe("2026-10-17T03:00:00.000Z");

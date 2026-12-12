@@ -74,6 +74,14 @@ Decision Register ที่บันทึกตามที่ Product Owner �
 | SR-D6 — Pre-password disclosure | แสดงเฉพาะชื่อที่ mask แล้ว ห้ามแสดงชื่อโรงพยาบาล HN บทบาท หรือช่องทางติดต่อ |
 | SR-D7 — Public responses | ผลธุรกิจมี FOUND, NOT_FOUND และ ALREADY_ACTIVE; unknown/ineligible ใช้ข้อความและ status เดียวกัน; rate-limit ใช้ข้อความ “ลองใหม่ภายหลัง” |
 
+**ชื่อสำหรับยืนยันตนเอง (Product Owner feedback 2026-12-12).** ชื่อแบบ `maskPersonName` (“สุร*** ทอ***”) ทำให้คนจริงบอกไม่ได้ว่าเป็นบันทึกของตนเอง ขั้นยืนยันชื่อจึงไม่ได้ทำหน้าที่ แก้ SR-D6 เฉพาะรูปแบบชื่อ ([ADR-0020 amendment 2026-12-12](../adr/0020-self-registration-by-national-id.md#amendment-2026-12-12--self-confirmation-name))
+
+| Decision | ข้อกำหนดที่นำไปใช้ |
+| --- | --- |
+| N-D1 — Self-confirmation format | หน้าที่บุคคลยืนยันบันทึกของตนเอง (ผล lookup ของ `/register` และ preview ของลิงก์เปิดใช้งาน) แสดงชื่อเต็มและนามสกุล 2 grapheme แรก + “***” โดยซ่อนนามสกุลอย่างน้อย 1 grapheme เสมอ (`min(2, length - 1)`): “สุรชัย ทองดี” → “สุรชัย ทอ***”; ไม่มีชื่อ → นามสกุลที่ mask เท่านั้น; ไม่มีทั้งคู่ → “***”. ฟังก์ชัน `maskPersonNameForSelfConfirmation` ข้าง `maskPersonName` ใช้ `Intl.Segmenter("th", { granularity: "grapheme" })` เดียวกัน |
+| N-D2 — Staff-facing masks unchanged | ใบเปิดใช้งานที่พิมพ์, preview การเปิดการดูแลอีกครั้งของ ADMIN และ handoff ของ workforce คง `maskPersonName` / mask เดิม |
+| N-D3 — Wording on `/register` | “ตรวจสอบชื่อก่อนตั้งรหัสผ่าน” → “ถ้าไม่ใช่ชื่อของคุณ อย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาลที่ดูแลคุณ”; คง “ยืนยันว่าชื่อที่แสดงเป็นชื่อของฉัน”. preview ของลิงก์เปิดใช้งานไม่มีขั้นยืนยันชื่อ จึงไม่มีข้อความนี้ |
+
 **ก-25 / production gate:** ผล found/not-found เปิดเผยว่าบุคคลถูกลงทะเบียนไว้กับโรงพยาบาล และกรณีผู้ป่วยเปิดเผยการเข้าร่วมโครงการ NCD ซึ่งเป็นข้อมูลสุขภาพตาม PDPA ม.26. หน่วยงานพันธมิตรต้องรับทราบความเสี่ยงและอนุมัติก่อนใช้ข้อมูลจริง บันทึกเป็น RELEASE_GATE G-01. Risk acceptance ของ Product Owner ไม่ถือเป็นการอนุมัติจากหน่วยงาน.
 
 ## SR-2. เลิกคำขอใช้บัญชีผู้ป่วย (Product Owner, 2026-10-22)
