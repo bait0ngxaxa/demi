@@ -314,14 +314,17 @@ describe("round stepper (SR-D7)", () => {
     expect(answered).toContain("instrument=PROMS");
   });
 
-  it("labels the six health path timepoints in round 6 (R2-H)", () => {
-    const markup = renderDetail(6, "HEALTH_PATH_REVIEW", {
+  it("labels the six health path timepoints of booklet p.47 in round 6, from จุดเริ่มต้น, with the booklet note (G-D14)", () => {
+    const root = parseMarkup(renderDetail(6, "HEALTH_PATH_REVIEW", {
       roundCompletions: [1, 2, 3, 4, 5].map(completion),
-    });
+    }));
+    const timeline = [...root.querySelectorAll("ol")].find((list) => list.firstElementChild?.textContent === "จุดเริ่มต้น");
+    const labels = [...(timeline?.querySelectorAll("li > p.font-semibold") ?? [])].map((label) => label.firstChild?.textContent);
 
-    for (const label of ["จุดเริ่มต้น", "2 สัปดาห์", "1 เดือน", "2 เดือน", "3 เดือน", "6 เดือน"]) {
-      expect(markup).toContain(label);
-    }
+    expect(labels).toEqual(["1 สัปดาห์", "2 สัปดาห์", "3 สัปดาห์", "4 สัปดาห์", "2 เดือน", "5–6 เดือน"]);
+    expect(timeline?.nextElementSibling?.textContent).toBe("หมายเหตุ: ไม่ต้องเจาะน้ำตาลทุกครั้ง แต่ให้บันทึกทุกครั้งที่เจาะ");
+    // The OSM guide's day numbers are not used.
+    expect(root.textContent).not.toContain("3 เดือน");
   });
 
   it("lists every item on the summary and offers completion with one DONE item", () => {
