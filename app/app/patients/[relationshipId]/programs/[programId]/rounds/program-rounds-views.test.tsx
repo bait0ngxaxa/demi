@@ -33,6 +33,7 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
   recordPatientProgramServiceOneDreamCardAction: vi.fn(),
   recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
   recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
+  recordPatientProgramServiceOneMyChangeAction: vi.fn(),
   recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
   recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
   recordPatientProgramServiceOneRoutineAction: vi.fn(),
@@ -94,6 +95,7 @@ function record(overrides: Record<string, unknown> = {}): ProgramRoundRecord {
     serviceOneConfidences: [],
     serviceOneHealthChoices: [],
     serviceOneMicroHabits: [],
+    serviceOneMyChanges: [],
     serviceOnePlanReviews: [],
     goalPlans: [],
     followups: [],
@@ -163,9 +165,9 @@ describe("round stepper (SR-D7)", () => {
     const editable = parseMarkup(renderDetail(1, "PAM"));
     const details = editable.querySelector("details");
     expect(details?.hasAttribute("open")).toBe(false);
-    expect(details?.querySelector("summary")?.textContent).toContain("ขั้นตอนที่ 3/9 · PAM · ยังไม่ได้บันทึก");
+    expect(details?.querySelector("summary")?.textContent).toContain("ขั้นตอนที่ 3/10 · PAM · ยังไม่ได้บันทึก");
     const timeline = details?.querySelector('ol[aria-label="ขั้นตอนของครั้งนี้"]');
-    expect(timeline?.querySelectorAll("li")).toHaveLength(9);
+    expect(timeline?.querySelectorAll("li")).toHaveLength(10);
     expect(timeline?.querySelector("li")?.textContent).toContain("สัญญาณชีพ");
     expect(timeline?.querySelector('[aria-current="step"]')?.getAttribute("href")).toBe(`${roundPath(1)}?step=PAM`);
     expect(timeline?.querySelector("li:last-child")?.textContent).toContain("สรุปและจบบริการครั้งที่ 1");
@@ -191,7 +193,7 @@ describe("round stepper (SR-D7)", () => {
     expect(markup).toContain('name="occupation"');
     expect(markup).toContain('name="profileVersion"');
     expect(markup).toContain("ข้ามรายการนี้");
-    expect(markup).toContain("0/8 รายการในแผน");
+    expect(markup).toContain("0/9 รายการในแผน");
     expect(markup).toContain('aria-current="step"');
     expect(markup).toContain(`${roundPath(1)}?after=VITALS`);
   });
@@ -324,7 +326,7 @@ describe("round stepper (SR-D7)", () => {
 
   it("lists every item on the summary and offers completion with one DONE item", () => {
     const pending = renderDetail(5, "SUMMARY", { roundCompletions: [1, 2, 3, 4].map(completion) });
-    expect(pending).toContain("ยังไม่ได้ทำ 3 รายการ");
+    expect(pending).toContain("ยังไม่ได้ทำ 4 รายการ");
     expect(pending).not.toContain("จบบริการครั้งที่ 5</button>");
 
     const skips = ["VITALS", "HEALTH_PLAN_REVIEW", "ROUTINE"].map((stepCode) => ({

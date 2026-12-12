@@ -468,6 +468,7 @@ const PER_ROUND_TOOL_RECORDS = {
   DREAM_CARD: "serviceOneDreamCards",
   HEALTH_CHOICE: "serviceOneHealthChoices",
   MICRO_HABIT: "serviceOneMicroHabits",
+  MY_CHANGE: "serviceOneMyChanges",
 } as const satisfies Record<PerRoundToolCode, keyof ProgramRoundRecord>;
 
 /** Which vitals measurements of a record hold a value. */

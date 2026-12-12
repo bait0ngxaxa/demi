@@ -82,3 +82,13 @@ export function withDefaults<A, I, D, T>(
   return (actor, input, dependencies) =>
     service(actor, (typeof input === "object" && input !== null ? { ...defaults, ...input } : input) as I, dependencies);
 }
+
+/** G-D13: การเปลี่ยนแปลงของฉัน of round 1 ("ปัจจุบัน" and "อนาคต"). */
+export function myChangeRoundOne(currentText = "เหนื่อยง่าย ปวดเข่า"): Record<string, unknown> {
+  return { currentText, futureText: "เดินแล้วไม่เจ็บเข่า" };
+}
+
+/** G-D13: การเปลี่ยนแปลงของฉัน of round 5 ("3 เดือนต่อมา"). */
+export function myChangeRoundFive(threeMonthsLaterText = "รอบเอวลดลง น้ำหนักลดลง"): Record<string, unknown> {
+  return { threeMonthsLaterText };
+}

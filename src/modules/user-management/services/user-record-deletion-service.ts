@@ -120,6 +120,7 @@ export const userRelationRules = {
   patientProgramServiceOneConfidencesRecorded: "EMPTY",
   patientProgramServiceOneHealthChoicesRecorded: "EMPTY",
   patientProgramServiceOneMicroHabitsRecorded: "EMPTY",
+  patientProgramServiceOneMyChangesRecorded: "EMPTY",
   patientProgramServiceOnePlanReviewsRecorded: "EMPTY",
   auditEvents: "EMPTY",
   lineAccountBindings: "EMPTY",

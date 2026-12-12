@@ -29,6 +29,7 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
   recordPatientProgramServiceOneDreamCardAction: vi.fn(),
   recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
   recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
+  recordPatientProgramServiceOneMyChangeAction: vi.fn(),
   recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
   recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
   recordPatientProgramServiceOneRoutineAction: vi.fn(),

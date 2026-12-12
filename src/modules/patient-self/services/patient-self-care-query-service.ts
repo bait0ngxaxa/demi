@@ -188,7 +188,7 @@ export type PatientSelfCareJourney = {
 
 /** SR-D8: Service 1 tools are recorded per round; this shows the latest recorded time of each tool. */
 export type PatientSelfServiceOneActivity = {
-  label: "Routine" | "Floating Chart" | "Dream Card" | "Confidence" | "ทางเลือกสุขภาพ" | "เป้าหมายพฤติกรรมเล็กๆ" | "ทบทวนแผนสุขภาพ";
+  label: "Routine" | "Floating Chart" | "Dream Card" | "Confidence" | "ทางเลือกสุขภาพ" | "เป้าหมายพฤติกรรมเล็กๆ" | "การเปลี่ยนแปลงของฉัน" | "ทบทวนแผนสุขภาพ";
   recordedAt: Date | null;
 };
 
@@ -375,6 +375,7 @@ const programDetailSelect = {
   serviceOneConfidences: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   serviceOneHealthChoices: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   serviceOneMicroHabits: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  serviceOneMyChanges: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   serviceOnePlanReviews: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   finalAssessment: {
     select: {
@@ -959,6 +960,7 @@ export async function getOwnPatientProgramDetail(
         { label: "Confidence", recordedAt: program.serviceOneConfidences[0]?.recordedAt ?? null },
         { label: "ทางเลือกสุขภาพ", recordedAt: program.serviceOneHealthChoices[0]?.recordedAt ?? null },
         { label: "เป้าหมายพฤติกรรมเล็กๆ", recordedAt: program.serviceOneMicroHabits[0]?.recordedAt ?? null },
+        { label: "การเปลี่ยนแปลงของฉัน", recordedAt: program.serviceOneMyChanges[0]?.recordedAt ?? null },
         { label: "ทบทวนแผนสุขภาพ", recordedAt: program.serviceOnePlanReviews[0]?.recordedAt ?? null },
       ],
       goalPlans: goalPlanResults.items.map(toGoalPlanHistoryItem),

@@ -52,6 +52,7 @@ function record(overrides: Partial<PatientProgramServiceOneRecord> = {}): Patien
     serviceOneConfidences: [],
     serviceOneHealthChoices: [],
     serviceOneMicroHabits: [],
+    serviceOneMyChanges: [],
     serviceOnePlanReviews: [],
     ...overrides,
   };
@@ -132,11 +133,11 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
     const rounds = toPatientProgramServiceOneRounds(record(), Array.from({ length: 6 }, (_, index) => ({ roundNumber: index + 1, planItems: roundGuideline(index + 1).map((step) => ({ stepCode: step.code })) })));
 
     expect(rounds.map((round) => [round.roundNumber, round.listedTools])).toEqual([
-      [1, ["routine", "floatingChart", "healthChoice", "microHabit"]],
+      [1, ["routine", "floatingChart", "healthChoice", "microHabit", "myChange"]],
       [2, ["confidence", "microHabit", "planReview"]],
       [3, ["dreamCard", "confidence", "microHabit"]],
       [4, ["routine", "floatingChart", "healthChoice", "microHabit"]],
-      [5, ["routine"]],
+      [5, ["routine", "myChange"]],
       [6, ["confidence"]],
     ]);
   });

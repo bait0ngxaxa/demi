@@ -19,6 +19,14 @@ export const GUIDELINE_ROUND_NUMBERS: readonly number[] = Array.from(
 export const SERVICE_ONE_HOME_ROUND = 1;
 /** G-D2: ทางเลือกสุขภาพ is chosen in round 1 and chosen again in round 4 (OSM guide). */
 export const HEALTH_CHOICE_ROUNDS = [1, 4] as const;
+/** G-D13: การเปลี่ยนแปลงของฉัน: "ปัจจุบัน"/"อนาคต" in round 1, "3 เดือนต่อมา" in round 5 (DB CHECK). */
+export const MY_CHANGE_ROUNDS = [1, 5] as const;
+export const MY_CHANGE_FIRST_ROUND = 1;
+export const MY_CHANGE_LATER_ROUND = 5;
+
+export function isMyChangeRound(roundNumber: number): boolean {
+  return (MY_CHANGE_ROUNDS as readonly number[]).includes(roundNumber);
+}
 /** G-D4: round 2 reviews the round-1 behaviour plan in its own record (no Follow-up in round 2). */
 export const PLAN_REVIEW_RECORD_ROUND = 2;
 /** SR-D11: ความฝันของฉัน is recorded in round 3. */
@@ -68,6 +76,7 @@ export const ROUND_TOOLS: Readonly<Record<PatientProgramRoundToolCode, RoundTool
   HEALTH_PATH: { code: "HEALTH_PATH", label: "เส้นทางสุขภาพ" },
   HEALTH_CHOICE: { code: "HEALTH_CHOICE", label: "ทางเลือกสุขภาพ" },
   MICRO_HABIT: { code: "MICRO_HABIT", label: "เส้นทางสุขภาพ · เป้าหมายพฤติกรรมเล็กๆ" },
+  MY_CHANGE: { code: "MY_CHANGE", label: "การเปลี่ยนแปลงของฉัน" },
 };
 
 /**
@@ -90,6 +99,7 @@ export const SERVICE_ONE_TOOL_LINKED_RECORD_TYPES: Readonly<
   CONFIDENCE_RULER: "SERVICE_ONE_CONFIDENCE",
   HEALTH_CHOICE: "SERVICE_ONE_HEALTH_CHOICE",
   MICRO_HABIT: "SERVICE_ONE_MICRO_HABIT",
+  MY_CHANGE: "SERVICE_ONE_MY_CHANGE",
   // G-D4: the round-2 plan review record; rounds 3+ review the plan in their Follow-up (no ledger row).
   HEALTH_PLAN_REVIEW: "SERVICE_ONE_PLAN_REVIEW",
 };

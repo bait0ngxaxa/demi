@@ -95,3 +95,24 @@ export const PLAN_REVIEW_ADJUSTED_LABELS = { true: "ปรับ", false: "ไ�
 export const PLAN_REVIEW_FOLLOWED_HINT = "ถ้าผู้ป่วยบอกว่า “ทำได้บ้างบางวัน” ให้ถือว่า “ทำได้”";
 export const PLAN_REVIEW_GUIDANCE =
   "เน้นชื่นชมในความพยายาม ทำความเข้าใจว่าทำไมผู้ป่วยถึงทำตามแผนได้หรือไม่ได้";
+
+/** G-D13: การเปลี่ยนแปลงของฉัน — บันทึกการเดินทางของฉัน (booklet p.58 and the OSM guide), rounds 1 and 5. */
+export const MY_CHANGE_TITLE = "การเปลี่ยนแปลงของฉัน";
+export const MY_CHANGE_SUBTITLE = "บันทึกการเดินทางของฉัน";
+export const MY_CHANGE_FIELDS = {
+  currentText: {
+    label: "ปัจจุบัน",
+    hint: "ถ่ายรูป หรือเขียนถึงตัวเองในปัจจุบัน",
+    example: "ใส่เสื้อผ้าตัวโปรดไม่ได้ เหนื่อยง่าย ปวดเข่า เดินลำบาก",
+  },
+  futureText: {
+    label: "อนาคต",
+    hint: "วางเป้าหมายความฝันในเรื่องสุขภาพ โดยใช้ภาพหรือเขียนแรงบันดาลใจ",
+    example: "ได้ใส่เสื้อผ้าตัวโปรดไปเที่ยว เดินแล้วไม่เจ็บเข่า และเหนื่อยน้อยลง",
+  },
+  threeMonthsLaterText: {
+    label: "3 เดือนต่อมา",
+    hint: "ถ่ายรูป หรือเขียนถึงการเปลี่ยนแปลง",
+    example: "รอบเอวลดลง น้ำหนักลดลง มีแต่คนชมว่าสวยขึ้น",
+  },
+} as const;

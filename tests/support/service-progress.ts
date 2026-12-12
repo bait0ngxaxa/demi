@@ -19,7 +19,7 @@ export function progressProgram(): ProgramRoundRecord {
     initialBaseline: null,
     roundVitals: [], roundActivities: [], roundCompletions: [], roundStepSkips: [], screeningAssessments: [],
     serviceOneRoutines: [], serviceOneFloatingCharts: [], serviceOneDreamCards: [], serviceOneConfidences: [],
-    serviceOneHealthChoices: [], serviceOneMicroHabits: [], serviceOnePlanReviews: [],
+    serviceOneHealthChoices: [], serviceOneMicroHabits: [], serviceOneMyChanges: [], serviceOnePlanReviews: [],
     goalPlans: [], followups: [], finalAssessment: null,
     rounds: [{ roundNumber: 1, planItems: planDrivenMigrationGuidelineCodes(1).map((stepCode, index) => ({
       id: `plan-${stepCode}`, stepCode, customTitle: null, position: index + 1, origin: "GUIDELINE",

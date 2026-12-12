@@ -9,6 +9,8 @@ export const SERVICE_ONE_DREAM_CARD_FORM_FIELDS: ReadonlySet<string> = new Set([
 export const SERVICE_ONE_CONFIDENCE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "score", "improvementPlan"]);
 export const SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "choice", "importantNow", "concerns", "helperName", "nextTalkDate", "contactChannels"]);
 export const SERVICE_ONE_MICRO_HABIT_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "goal", "targetDate", "contractMade", "companionName"]);
+/** G-D13: round 1 posts currentText and futureText; round 5 posts threeMonthsLaterText. */
+export const SERVICE_ONE_MY_CHANGE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "currentText", "futureText", "threeMonthsLaterText"]);
 export const SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "followedPlan", "whatHappened", "planAdjusted", "adjustmentNote"]);
 export const SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "activity", "patientEvidenceArtifactId"]);
 /** G-D2: "ทาง:" is a group of checkboxes, so this one field may repeat. */
@@ -195,6 +197,21 @@ export function buildMicroHabitInput(formData: FormData): unknown {
     targetDate: getSingleString(formData, "targetDate"),
     contractMade: getCheckbox(formData, "contractMade"),
     companionName: getSingleString(formData, "companionName"),
+  };
+}
+
+export function buildMyChangeInput(formData: FormData): unknown {
+  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_MY_CHANGE_FORM_FIELDS)) {
+    return null;
+  }
+
+  return {
+    patientProgramId: getSingleString(formData, "patientProgramId"),
+    roundNumber: getSingleInteger(formData, "roundNumber"),
+    submissionNonce: getSingleString(formData, "submissionNonce"),
+    currentText: getSingleString(formData, "currentText"),
+    futureText: getSingleString(formData, "futureText"),
+    threeMonthsLaterText: getSingleString(formData, "threeMonthsLaterText"),
   };
 }
 

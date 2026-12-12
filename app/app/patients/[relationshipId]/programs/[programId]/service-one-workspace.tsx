@@ -22,6 +22,7 @@ import {
   recordPatientProgramServiceOneFloatingChartAction,
   recordPatientProgramServiceOneHealthChoiceAction,
   recordPatientProgramServiceOneMicroHabitAction,
+  recordPatientProgramServiceOneMyChangeAction,
   recordPatientProgramServiceOnePlanReviewAction,
   recordPatientProgramServiceOneRoutineAction,
 } from "@/modules/patient-program/transport/patient-program-service-one-server-actions";
@@ -46,6 +47,7 @@ import {
   HEALTH_CHOICE_CONTACT_CHANNELS,
   HEALTH_CHOICE_OPTIONS,
   MICRO_HABIT_GOAL_MAX_LENGTH,
+  MY_CHANGE_TEXT_MAX_LENGTH,
   ROUTINE_MAX_ENTRIES,
   type PatientProgramServiceOneActivity,
   type PatientProgramServiceOneArtifactActivity,
@@ -67,6 +69,9 @@ import {
   MICRO_HABIT_FIELD_LABELS,
   MICRO_HABIT_HEADING,
   MICRO_HABIT_SUBHEADING,
+  MY_CHANGE_FIELDS,
+  MY_CHANGE_SUBTITLE,
+  MY_CHANGE_TITLE,
   PLAN_REVIEW_ADJUSTED_LABELS,
   PLAN_REVIEW_FIELD_LABELS,
   PLAN_REVIEW_FOLLOWED_HINT,
@@ -1449,6 +1454,108 @@ function MicroHabitCard({
   );
 }
 
+type MyChangeField = keyof typeof MY_CHANGE_FIELDS;
+
+/** G-D13: the recorded การเปลี่ยนแปลงของฉัน of this round, read only. */
+export function myChangeRows(activity: PatientProgramServiceOneProjection["myChange"]): { label: string; value: string | null }[] {
+  return [
+    { label: MY_CHANGE_FIELDS.currentText.label, value: activity.currentText },
+    { label: MY_CHANGE_FIELDS.futureText.label, value: activity.futureText },
+    { label: MY_CHANGE_FIELDS.threeMonthsLaterText.label, value: activity.threeMonthsLaterText },
+  ];
+}
+
+/** G-D13: round 5 reads round 1's "ปัจจุบัน" and "อนาคต" above its own entry, as one journey. */
+function MyChangeRoundOneContext({ roundOne }: { roundOne: PatientProgramServiceOneProjection["myChange"]["roundOne"] }): React.JSX.Element | null {
+  if (!roundOne) {
+    return null;
+  }
+
+  return (
+    <section aria-label="การเปลี่ยนแปลงของฉันจากครั้งที่ 1" className="mt-4 space-y-3 rounded-control border border-border px-4 py-3 text-sm">
+      <p className="font-semibold text-text">จากครั้งที่ 1</p>
+      {(["currentText", "futureText"] as const).map((field) => (
+        <div key={field}>
+          <p className="text-text-muted">{MY_CHANGE_FIELDS[field].label}</p>
+          <p className="mt-0.5 break-words whitespace-pre-wrap text-text">{roundOne[field] ?? "ไม่มีบันทึก"}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function MyChangeCard({
+  activity,
+  canManage,
+  patientMode = false,
+  stickySubmit = false,
+  submissionNonce,
+  nextHref,
+  programId,
+  relationshipId,
+  roundNumber,
+}: BookletCardProps & { activity: PatientProgramServiceOneProjection["myChange"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOneMyChangeAction, nextHref);
+  const disabled = pending || unknownOutcome;
+  // Round 1 records ปัจจุบัน and อนาคต; round 5 records 3 เดือนต่อมา (MY_CHANGE_ROUNDS).
+  const fields: readonly MyChangeField[] = activity.roundOne ? ["threeMonthsLaterText"] : ["currentText", "futureText"];
+
+  return (
+    <ActivityCard activity={activity} description={MY_CHANGE_SUBTITLE} id="MY_CHANGE" title={MY_CHANGE_TITLE}>
+      <MyChangeRoundOneContext roundOne={activity.roundOne} />
+      {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
+        <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
+          <input name="patientProgramId" type="hidden" value={programId} />
+          <input name="roundNumber" type="hidden" value={roundNumber} />
+          {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
+          {fields.map((field) => {
+            const id = `service-one-my-change-${field}`;
+
+            return (
+              <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={id} key={field}>
+                <span>{MY_CHANGE_FIELDS[field].label}</span>
+                <span className="block text-xs font-normal leading-5 text-text-muted" id={`${id}-hint`}>{MY_CHANGE_FIELDS[field].hint}</span>
+                <textarea
+                  aria-describedby={`${id}-hint`}
+                  className={`${inputClassName} min-h-24 py-3`}
+                  defaultValue={activity[field] ?? ""}
+                  disabled={disabled}
+                  id={id}
+                  maxLength={MY_CHANGE_TEXT_MAX_LENGTH}
+                  name={field}
+                  placeholder={`เช่น ${MY_CHANGE_FIELDS[field].example}`}
+                  required
+                  rows={3}
+                />
+              </label>
+            );
+          })}
+          <ToolSubmitRow sticky={stickySubmit}>
+            <Button disabled={disabled} loading={pending} size="compact" type="submit">
+              {pending ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+            </Button>
+          </ToolSubmitRow>
+        </form>
+      ) : (
+        <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
+      )}
+      {activity.recorded ? <RecordedValues rows={myChangeRows(activity)} /> : null}
+      <ActionFeedback state={state} />
+      <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      {!patientMode ? <EvidenceAttachmentControl
+        activityKey="MY_CHANGE"
+        canManage={canManage}
+        evidence={activity.evidence}
+        label={MY_CHANGE_TITLE}
+        programId={programId}
+        recorded={activity.recorded}
+        relationshipId={relationshipId}
+        roundNumber={roundNumber}
+      /> : null}
+    </ActivityCard>
+  );
+}
+
 /** G-D4: the recorded round-2 plan review, read only. */
 export function planReviewRows(activity: PatientProgramServiceOneProjection["planReview"]): { label: string; value: string | null }[] {
   return [
@@ -1566,7 +1673,7 @@ function PlanReviewCard({
   );
 }
 
-export type ServiceOneToolKey = "routine" | "floatingChart" | "dreamCard" | "confidence" | "healthChoice" | "microHabit" | "planReview";
+export type ServiceOneToolKey = "routine" | "floatingChart" | "dreamCard" | "confidence" | "healthChoice" | "microHabit" | "myChange" | "planReview";
 
 /** R1-D: one per-round Service 1 tool, embedded as a step of the round stepper. */
 export function ServiceOneToolStep({
@@ -1617,6 +1724,9 @@ export function ServiceOneToolStep({
     case "microHabit":
       form = <MicroHabitCard {...shared} activity={display.microHabit} relationshipId={relationshipId} />;
       break;
+    case "myChange":
+      form = <MyChangeCard {...shared} activity={display.myChange} relationshipId={relationshipId} />;
+      break;
     case "planReview":
       form = <PlanReviewCard {...shared} activity={display.planReview} relationshipId={relationshipId} />;
       break;
@@ -1631,6 +1741,7 @@ const TOOL_LABELS: Readonly<Record<ServiceOneToolKey, string>> = {
   confidence: "ไม้บรรทัดวัดใจ",
   healthChoice: "ทางเลือกสุขภาพ",
   microHabit: "เป้าหมายพฤติกรรมเล็กๆ",
+  myChange: "การเปลี่ยนแปลงของฉัน",
   planReview: "ทบทวนแผนสุขภาพ",
 };
 
@@ -1649,6 +1760,10 @@ function toolDetail(round: PatientProgramServiceOneRoundProjection, tool: Servic
 
   if (tool === "microHabit") {
     return round.microHabit.goal;
+  }
+
+  if (tool === "myChange") {
+    return round.myChange.threeMonthsLaterText ?? round.myChange.currentText;
   }
 
   if (tool === "planReview") {

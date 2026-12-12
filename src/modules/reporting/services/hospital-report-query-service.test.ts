@@ -159,6 +159,7 @@ function programRecord(input: {
     serviceOneConfidences: [],
     serviceOneHealthChoices: [],
     serviceOneMicroHabits: [],
+    serviceOneMyChanges: [],
     serviceOnePlanReviews: [],
     finalAssessment: input.finalAssessment ?? null,
     roundVitals: input.roundVitals ?? [],

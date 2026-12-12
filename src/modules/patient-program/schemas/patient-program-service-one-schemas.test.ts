@@ -7,6 +7,7 @@ import {
   patientProgramServiceOneFloatingChartRequestSchema,
   patientProgramServiceOneHealthChoiceRequestSchema,
   patientProgramServiceOneMicroHabitRequestSchema,
+  patientProgramServiceOneMyChangeRequestSchema,
   patientProgramServiceOnePlanReviewRequestSchema,
   patientProgramServiceOneRoutineRequestSchema,
 } from "./patient-program-service-one-schemas";
@@ -218,5 +219,33 @@ describe("booklet record schemas (G-D2..G-D4)", () => {
     ]) {
       expect(patientProgramServiceOnePlanReviewRequestSchema.safeParse(invalid).success).toBe(false);
     }
+  });
+});
+
+describe("G-D13 การเปลี่ยนแปลงของฉัน request", () => {
+  const program = { patientProgramId: "11111111-1111-4111-8111-111111111111" };
+  const parse = (input: Record<string, unknown>) => patientProgramServiceOneMyChangeRequestSchema.safeParse({ ...program, ...input });
+
+  it("requires ปัจจุบัน and อนาคต in round 1 and trims them", () => {
+    expect(parse({ roundNumber: 1, currentText: " เหนื่อยง่าย ", futureText: "เดินไม่เจ็บเข่า" })).toMatchObject({
+      success: true,
+      data: { roundNumber: 1, currentText: "เหนื่อยง่าย", futureText: "เดินไม่เจ็บเข่า", threeMonthsLaterText: null },
+    });
+    expect(parse({ roundNumber: 1, currentText: "เหนื่อยง่าย", futureText: "  " }).success).toBe(false);
+    expect(parse({ roundNumber: 1, currentText: "เหนื่อยง่าย", futureText: "เดิน", threeMonthsLaterText: "รอบเอวลดลง" }).success).toBe(false);
+  });
+
+  it("requires only 3 เดือนต่อมา in round 5", () => {
+    expect(parse({ roundNumber: 5, threeMonthsLaterText: "รอบเอวลดลง" })).toMatchObject({ success: true, data: { currentText: null, futureText: null } });
+    expect(parse({ roundNumber: 5 }).success).toBe(false);
+    expect(parse({ roundNumber: 5, currentText: "เหนื่อยง่าย", threeMonthsLaterText: "รอบเอวลดลง" }).success).toBe(false);
+  });
+
+  it("refuses every other round and texts over 1000 characters", () => {
+    for (const roundNumber of [2, 3, 4, 6, 7]) {
+      expect(parse({ roundNumber, currentText: "ก", futureText: "ข" }).success).toBe(false);
+      expect(parse({ roundNumber, threeMonthsLaterText: "ค" }).success).toBe(false);
+    }
+    expect(parse({ roundNumber: 5, threeMonthsLaterText: "ก".repeat(1001) }).success).toBe(false);
   });
 });
