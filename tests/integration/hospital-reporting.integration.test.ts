@@ -485,13 +485,13 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
       return id;
     };
     // Service 1 records: two rows for one Program count once; an ended relationship counts only with history;
-    // a round-2 routine is not the reported round-1 result; another Hospital's record never counts.
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(1), roundNumber: 1, recordedByUserId: owner.userId } });
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(1), roundNumber: 2, recordedByUserId: owner.userId } });
+    // a round-4 routine is not the reported round-1 result; another Hospital's record never counts.
+    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(4), roundNumber: 1, recordedByUserId: owner.userId } });
+    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(4), roundNumber: 4, recordedByUserId: owner.userId } });
     await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(8), roundNumber: 1, recordedByUserId: owner.userId } });
     await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(9), roundNumber: 1, recordedByUserId: owner.userId } });
     await prisma.patientProgramServiceOneFloatingChart.create({ data: { patientProgramId: programAt(2), roundNumber: 1, recordedByUserId: owner.userId } });
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(3), roundNumber: 2, recordedByUserId: owner.userId } });
+    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(3), roundNumber: 4, recordedByUserId: owner.userId } });
     const active = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id });
     expect(active.roundProgress).toEqual({ rounds: [1, 1, 1, 1, 1, 1, 1], afterRecorded: 1, completed: 2 });
     expect(active.serviceProcess).toEqual({

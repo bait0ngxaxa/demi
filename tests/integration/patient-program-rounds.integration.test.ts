@@ -784,6 +784,7 @@ describe("Program service rounds: must-complete flow (Phase R1)", () => {
     await expect(
       prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programId, roundNumber: 3, recordedByUserId: fixture.osm.userId } }),
     ).rejects.toThrow();
+    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 2, score: 6 });
     await expect(
       prisma.patientProgramServiceOneConfidence.create({ data: { patientProgramId: programId, roundNumber: 2, recordedByUserId: fixture.osm.userId, score: 1 } }),
     ).rejects.toMatchObject({ code: "P2002" });
@@ -947,12 +948,13 @@ describe("Program service rounds: must-complete flow (Phase R1)", () => {
       missingMeasurements: ["waistCircumference", "bloodSugar", "systolicBloodPressure", "diastolicBloodPressure"],
     });
 
-    // Every other step resolved: completion is still refused while the vitals step is open.
+    // Skipping every other step leaves no DONE item while the vitals are incomplete.
     const detail = await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, programId, "1");
     for (const step of detail.status.steps.filter((candidate) => candidate.status === "TODO" && candidate.code !== "VITALS")) {
       await skipPatientProgramRoundStep(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, stepCode: step.code, reasonCode: "PATIENT_UNABLE" });
     }
-    expect((await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, programId, "1")).status.canComplete).toBe(true);
+    expect((await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, programId, "1")).status.canComplete).toBe(false);
+    await expect(completePatientProgramRound(fixture.osm.actor, completion(programId, 1))).rejects.toBeInstanceOf(RoundConflictError);
 
     // FR-D4a: a new recording may correct values before close; supplements keep the other values.
     await expect(recordPatientProgramRoundVitals(fixture.osm.actor, vitalsInput(programId, { weight: 75, waistCircumference: null, systolicBloodPressure: null, diastolicBloodPressure: null, bloodSugar: null }))).resolves.toMatchObject({ operation: "RECORDED" });
@@ -2312,6 +2314,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     const added = await addRoundPlanItem(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, submissionNonce: nonce, stepCode: "CUSTOM", customTitle: "เดินรอบบ้าน" });
     expect(added).toMatchObject({ operation: "RECORDED" });
     expect(await prisma.patientProgramRoundPlanItem.findUniqueOrThrow({ where: { id: added.planItemId } })).toMatchObject({ customTitle: "เดินรอบบ้าน" });
+    await addRoundPlanItem(fixture.osm.actor, { ...request(fixture), stepCode: "CONFIDENCE_RULER" });
     const recordingNonce = randomUUID();
     await prisma.auditEvent.create({ data: { actorUserId: patient.userId, action: "patient_program.unrelated", resourceType: "Unrelated", resourceId: fixture.programId, metadata: { submissionNonce: recordingNonce, requestHash: "unrelated" } } });
     await expect(recordPatientProgramServiceOneConfidence(patient, { patientProgramId: fixture.programId, roundNumber: 1, submissionNonce: recordingNonce, score: 6 })).resolves.toMatchObject({ operation: "RECORDED" });
