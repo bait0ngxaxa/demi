@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { getFollowupDetailForProgram } from "@/modules/followups/services/followup-query-service";
 import { createFollowupForProgram as createFollowupForProgramService } from "@/modules/followups/services/followup-service";
 import { createGoalPlanForProgram } from "@/modules/goals/services/goal-service";
 import {
@@ -55,7 +56,8 @@ import { getHospitalReportingDatasetForExport } from "@/modules/reporting/servic
 import { submitScreening } from "@/modules/screening/services/screening-service";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 
-import { bookletGoalPayload, dreamCard, healthChoice, microHabit, planReview, routineTable } from "./support/booklet-forms";
+import { dreamCard, healthChoice, microHabit, planReview, routineTable } from "./support/booklet-forms";
+import { bookletGoalPayload, oneMonthGoalPayload, oneMonthPlan } from "./support/booklet-forms";
 import { RoundConflictError } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ROUND_GOAL_PLAN_REQUIRED_MESSAGE, ROUND_ITEM_CATALOG, roundGuideline, type RoundStepCode } from "@/modules/patient-program-rounds/domain/round-steps";
 import { planDrivenMigrationGuidelineCodes } from "../support/plan-driven-migration-guideline";
@@ -316,7 +318,7 @@ function goalInput(programId: string, overrides: Record<string, unknown> = {}): 
     patientProgramId: programId,
     submissionNonce: randomUUID(),
     sourceScreeningAssessmentId: null,
-    ...bookletGoalPayload(),
+    ...oneMonthGoalPayload(),
     ...overrides,
   };
 }
@@ -880,7 +882,8 @@ describe("Program service rounds: must-complete flow (Phase R1)", () => {
       expect(await stepStatus(fixture, 4, "HEALTHY_PLAN")).toBe(planAdjusted ? "TODO" : "DONE");
 
       if (planAdjusted) {
-        await createGoalPlanForProgram(fixture.osm.actor, goalInput(programId, { sourceFollowupId: followup.followupId }));
+        // G-D10: a round-4 adjustment makes the 3-month plan.
+        await createGoalPlanForProgram(fixture.osm.actor, goalInput(programId, { ...bookletGoalPayload(), sourceFollowupId: followup.followupId }));
         expect(await stepStatus(fixture, 4, "HEALTHY_PLAN")).toBe("DONE");
       }
 
@@ -2192,7 +2195,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
       () => completePatientProgramRound(patient, request(fixture)),
       () => addProgramRound(patient, { patientProgramId: fixture.programId, submissionNonce: randomUUID() }),
       () => recordPatientProgramRoundReview(patient, reviewInput(fixture.programId, 1, "HEALTH_PATH")),
-      () => createGoalPlanForProgram(patient, { patientProgramId: fixture.programId, submissionNonce: randomUUID(), ...bookletGoalPayload() }),
+      () => createGoalPlanForProgram(patient, { patientProgramId: fixture.programId, submissionNonce: randomUUID(), ...oneMonthGoalPayload() }),
       () => createPatientFinalAssessment(patient, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", weight: 70 }),
     ]) await expectDenied(operation());
     for (const roles of [[Role.CAREGIVER], [Role.HOSPITAL], [Role.OSM]]) {
@@ -2665,4 +2668,74 @@ describe("Booklet guideline records (G-D2..G-D5, PostgreSQL)", () => {
     await recordPatientProgramServiceOnePlanReview(fixture.osm.actor, { ...scope(fixture, 2), ...planReview() });
     expect(await prisma.patientProgramServiceOnePlanReview.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ recordedByUserId: fixture.osm.userId, roundNumber: 2 });
   }, 20_000);
+});
+
+describe("Booklet 1-month and 3-month Goal Plans (G-D10/G-D11, PostgreSQL)", () => {
+  beforeAll(async () => { await prisma.$connect(); await clearDatabase(); });
+  afterEach(clearDatabase);
+  afterAll(async () => { await prisma.$disconnect(); });
+
+  const horizonOf = async (goalPlanId: string) =>
+    (await prisma.patientGoalPlan.findUniqueOrThrow({ where: { id: goalPlanId }, select: { planHorizon: true } })).planHorizon;
+
+  it("saves the round-2 and round-3 plans as ONE_MONTH and a round-4 adjusted plan as THREE_MONTH through the service", async () => {
+    const fixture = await createFixture("horizon-rounds");
+    await openProgramRound(fixture.programId, 2);
+    // The client never chooses the horizon: a 3-month payload in round 2 is refused.
+    await expect(createGoalPlanForProgram(fixture.osm.actor, goalInput(fixture.programId, bookletGoalPayload())))
+      .rejects.toBeInstanceOf(ValidationError);
+    const first = await createGoalPlanForProgram(fixture.osm.actor, goalInput(fixture.programId));
+    expect(await horizonOf(first.goalPlanId)).toBe("ONE_MONTH");
+
+    await openProgramRound(fixture.programId, 3);
+    const roundThree = await createFollowupForProgram(fixture.osm.actor, followupInput(fixture.programId, { planAdjusted: true }));
+    const revised = await createGoalPlanForProgram(fixture.osm.actor, goalInput(fixture.programId, {
+      sourceFollowupId: roundThree.followupId,
+      booklet: oneMonthPlan({ other: { planText: "นอนก่อนสี่ทุ่ม", startDate: "2026-09-01" } }),
+    }));
+    expect(await prisma.patientGoalPlan.findUniqueOrThrow({ where: { id: revised.goalPlanId }, select: { planHorizon: true, otherPlanText: true, otherStartDate: true, goalWeightLossKg: true } }))
+      .toEqual({ planHorizon: "ONE_MONTH", otherPlanText: "นอนก่อนสี่ทุ่ม", otherStartDate: new Date("2026-09-01T00:00:00.000Z"), goalWeightLossKg: null });
+
+    await openProgramRound(fixture.programId, 4);
+    const roundFour = await createFollowupForProgram(fixture.osm.actor, followupInput(fixture.programId, { planAdjusted: true }));
+    await expect(createGoalPlanForProgram(fixture.osm.actor, goalInput(fixture.programId, { sourceFollowupId: roundFour.followupId })))
+      .rejects.toBeInstanceOf(ValidationError);
+    const threeMonth = await createGoalPlanForProgram(fixture.osm.actor, goalInput(fixture.programId, {
+      ...bookletGoalPayload(),
+      sourceFollowupId: roundFour.followupId,
+    }));
+    expect(await horizonOf(threeMonth.goalPlanId)).toBe("THREE_MONTH");
+  }, 20_000);
+
+  it("computes the round-3 Follow-up rate against a 1-month plan with food and exercise items", async () => {
+    const fixture = await createFixture("horizon-rate");
+    await openRoundWithGoalPlan(fixture, 3);
+    const followup = await createFollowupForProgram(fixture.osm.actor, followupInput(fixture.programId, {
+      activityProgress: [
+        { goalActivityCode: "stop_sweet", status: "DONE", achievedDays: 4 },
+        { goalActivityCode: "cardio", status: "PARTIAL", achievedDays: 1 },
+      ],
+    }));
+
+    await expect(getFollowupDetailForProgram(fixture.osm.actor, fixture.programId, followup.followupId)).resolves.toMatchObject({
+      achievement: { achievedDays: 5, targetDays: 7, ratePercent: 71 },
+    });
+  });
+
+  it("enforces the horizon columns in the database", async () => {
+    const fixture = await createFixture("horizon-checks");
+    await openProgramRound(fixture.programId, 2);
+    const plan = await createGoalPlanForProgram(fixture.osm.actor, goalInput(fixture.programId));
+    const update = (data: Record<string, unknown>) => prisma.patientGoalPlan.update({ where: { id: plan.goalPlanId }, data });
+
+    await expect(update({ goalWeightLossKg: 3 })).rejects.toThrow(/PatientGoalPlan_horizon_check/u);
+    await expect(update({ problemsAfterOneMonth: "ลืมกินยา" })).rejects.toThrow(/PatientGoalPlan_horizon_check/u);
+    await expect(update({ otherStartDate: new Date("2026-09-01") })).rejects.toThrow(/PatientGoalPlan_other_check/u);
+    await expect(update({ otherPlanText: " นอน " })).rejects.toThrow(/PatientGoalPlan_other_check/u);
+    await expect(update({ otherPlanText: "นอนก่อนสี่ทุ่ม", otherStartDate: new Date("2026-09-01") })).resolves.toMatchObject({ otherPlanText: "นอนก่อนสี่ทุ่ม" });
+    await expect(update({ planHorizon: "THREE_MONTH" })).rejects.toThrow(/PatientGoalPlan_horizon_check/u);
+    // Plans made before G-D10 default to the 3-month form.
+    expect((await prisma.$queryRaw<{ column_default: string }[]>`SELECT column_default FROM information_schema.columns WHERE table_name = 'PatientGoalPlan' AND column_name = 'planHorizon'`)[0]?.column_default)
+      .toMatch(/THREE_MONTH/u);
+  });
 });

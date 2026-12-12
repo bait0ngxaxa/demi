@@ -35,6 +35,7 @@ import {
   followupIdSchema,
   followupRelationshipIdSchema,
 } from "@/modules/followups/schemas/followup-schemas";
+import { goalPlanTitle } from "@/modules/goals/domain/goal-plan-horizon";
 import { getGoalActivity, getGoalTemplate } from "@/modules/goals/domain/goal-templates";
 import { GOAL_READ_CAPABILITY } from "@/modules/goals/policies/goal-policy";
 import {
@@ -339,6 +340,7 @@ const goalPlanHistorySelect = {
   primaryGoalCode: true,
   templateKey: true,
   templateVersion: true,
+  planHorizon: true,
   patientProgram: {
     select: {
       status: true,
@@ -394,6 +396,7 @@ const goalPlanDetailSelect = {
   weeklyNote: true,
   templateKey: true,
   templateVersion: true,
+  planHorizon: true,
   patientProgram: {
     select: {
       status: true,
@@ -634,7 +637,7 @@ function toGoalPlanHistoryItem(record: GoalPlanHistoryRecord): PatientSelfGoalPl
     goalPlanId: record.id,
     roundNumber: record.roundNumber,
     createdAt: record.createdAt,
-    primaryGoalLabel: primaryGoal.label,
+    primaryGoalLabel: goalPlanTitle(template, primaryGoal.label, record.planHorizon),
     program: getProgramContext(record.patientProgram),
   };
 }
@@ -1103,7 +1106,7 @@ export async function getOwnPatientGoalPlanDetail(
       relationship,
       roundNumber: record.roundNumber,
       createdAt: record.createdAt,
-      primaryGoalLabel: primaryGoal.label,
+      primaryGoalLabel: goalPlanTitle(template, primaryGoal.label, record.planHorizon),
       program: getProgramContext(record.patientProgram),
       primaryGoalNote: record.primaryGoalNote,
       weeklyNote: record.weeklyNote,

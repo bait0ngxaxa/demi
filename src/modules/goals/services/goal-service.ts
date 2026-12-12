@@ -42,6 +42,7 @@ import {
   type GoalPlanProgramSubmitRequest,
   type GoalPlanSubmitRequest,
 } from "../schemas/goal-schemas";
+import { resolveGoalPlanHorizon } from "./goal-plan-horizon-resolver";
 import {
   resolveGoalAccessContext,
   type GoalAccessContext,
@@ -93,6 +94,7 @@ const DEFAULT_TRANSACTION_RETRIES = 2;
 
 /** R2-E: the booklet columns, in the order of ValidatedGoalPlanBooklet. */
 const BOOKLET_COLUMNS = [
+  "planHorizon",
   "goalWeightLossKg",
   "goalWaistCm",
   "goalBloodSugarMgDl",
@@ -104,6 +106,8 @@ const BOOKLET_COLUMNS = [
   "exercisePlanText",
   "exerciseStartDate",
   "exerciseNotSet",
+  "otherPlanText",
+  "otherStartDate",
   "problemsAfterOneMonth",
   "patientSignatureName",
   "witnessSignatureName",
@@ -380,6 +384,7 @@ async function createInTransaction(
         }
       : input,
     template,
+    await resolveGoalPlanHorizon(transaction, normalizedProgramId, normalizedSourceFollowupId),
   );
   await assertSourceScreeningIsAccessible(transaction, authoritativeActor, validated);
 

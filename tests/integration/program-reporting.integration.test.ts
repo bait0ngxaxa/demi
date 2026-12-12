@@ -34,7 +34,7 @@ import {
   openGoalPlanRound,
   openProgramRound,
 } from "./support/program-rounds";
-import { bookletPlan, dreamCard, routineTable, withDefaults } from "./support/booklet-forms";
+import { bookletPlan, dreamCard, oneMonthPlan, routineTable, withDefaults } from "./support/booklet-forms";
 import { withProgramGoalPlan } from "./support/program-followups";
 import { getProgramReportingProjection } from "@/modules/reporting/services/program-report-query-service";
 import { ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
@@ -246,9 +246,10 @@ function goalInput(patientProgramId: string, customGoal = "เป้าหมา
     patientProgramId,
     submissionNonce: randomUUID(),
     sourceScreeningAssessmentId: null,
-    booklet: bookletPlan({
-      goals: { weightLossKg: null, waistCm: null, bloodSugarMgDl: null, hba1cPercent: null, customText: customGoal },
+    // G-D10: a Program's first plan (round 2) is the 1-month plan.
+    booklet: oneMonthPlan({
       food: { notSet: true, planText: null, startDate: null },
+      other: { planText: customGoal, startDate: null },
     }),
     items: [{ activityCode: "exercise_walk", targetDays: 3, targetValue: 15, targetUnit: "minutes" }],
   };

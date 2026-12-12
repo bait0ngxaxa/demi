@@ -24,6 +24,23 @@ export function bookletGoalPayload(overrides: Record<string, unknown> = {}): Rec
   return { items: BOOKLET_GOAL_ITEMS, booklet: bookletPlan(), ...overrides };
 }
 
+/**
+ * G-D11: a 1-month plan (Program rounds 2-3: the first plan and a round-3 adjustment): food and exercise with
+ * their activity items, no goals and no "หลังลองทำไปแล้ว 1 เดือน". The server sets the horizon from the round.
+ */
+export function oneMonthPlan(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return bookletPlan({
+    goals: { weightLossKg: null, waistCm: null, bloodSugarMgDl: null, hba1cPercent: null, customText: null },
+    other: null,
+    ...overrides,
+  });
+}
+
+/** The payload part of a 1-month Goal Plan request (no scope or nonce). */
+export function oneMonthGoalPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { items: BOOKLET_GOAL_ITEMS, booklet: oneMonthPlan(), ...overrides };
+}
+
 /** A dated life table with one row (R2-G). */
 export function routineTable(routineDate = "2026-10-20"): Record<string, unknown> {
   return {

@@ -77,6 +77,7 @@ export default async function NewGoalPlanPage({
       patient={context.patient}
       scope={{ kind: "relationship", relationshipId }}
       submissionNonce={randomUUID()}
+      planHorizon={context.planHorizon}
       template={context.template}
     />
   );

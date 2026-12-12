@@ -389,6 +389,13 @@ enum PatientProgramRoundLinkedRecordType {
   SERVICE_ONE_PLAN_REVIEW
 }
 
+// G-D10: the booklet form of a Goal Plan. ONE_MONTH = p.15 "แผน “ดูแลตนเอง” ของฉัน ใน 1 เดือน" (Program rounds 2-3);
+// THREE_MONTH = p.33 "แผน “สุขภาพดี” ของฉัน" (rounds 4+, plans outside a Program, and every plan before G-D10).
+enum PatientGoalPlanHorizon {
+  ONE_MONTH
+  THREE_MONTH
+}
+
 // G-D2: ทางเลือกสุขภาพ "ฉันเลือก" (booklet p.8 / p.32).
 enum PatientProgramHealthChoiceOption {
   A
@@ -1511,6 +1518,11 @@ model PatientGoalPlan {
   exerciseStartDate             DateTime? @db.Date
   exerciseNotSet                Boolean?
   problemsAfterOneMonth         String?  @db.VarChar(2000)
+  // G-D10/G-D11: set by the server from the plan's Program round. A 1-month plan has no goals and no
+  // problemsAfterOneMonth; only it has "อื่นๆ (ไม่จำเป็นต้องเกี่ยวกับโรคเบาหวาน)" (DB CHECKs).
+  planHorizon                   PatientGoalPlanHorizon @default(THREE_MONTH)
+  otherPlanText                 String?  @db.VarChar(1000)
+  otherStartDate                DateTime? @db.Date
   patientSignatureName          String?  @db.VarChar(200)
   witnessSignatureName          String?  @db.VarChar(200)
   createdAt                     DateTime @default(now())

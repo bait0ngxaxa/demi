@@ -12,7 +12,7 @@ import { currentBuddhistYear } from "@/modules/patient-hospital-profile/schemas/
 import { toServiceDateOnly } from "@/shared/time/service-date";
 
 import { createTemplateUpload, type ImportTestHospital, type TemplateRow } from "./support/patient-import-template-upload";
-import { bookletPlan } from "./support/booklet-forms";
+import { bookletPlan, oneMonthPlan } from "./support/booklet-forms";
 import { clearProgramRoundCompletions } from "./support/program-rounds";
 
 /**
@@ -365,7 +365,8 @@ describe("report pipeline end to end (P1 Part D)", () => {
     const firstPlan = expectSuccess(await submitGoalPlanForProgramAction(IDLE, form({
       patientProgramId: programId,
       submissionNonce: randomUUID(),
-      booklet: JSON.stringify(bookletPlan()),
+      // G-D10: the round-2 plan is the 1-month plan; the round-4 adjusted plan below keeps the 3-month form.
+      booklet: JSON.stringify(oneMonthPlan()),
       items: JSON.stringify([
         { activityCode: "reduce_rice", targetDays: 5 },
         { activityCode: "cardio", targetDays: 3, targetValue: 30, targetUnit: "minutes" },

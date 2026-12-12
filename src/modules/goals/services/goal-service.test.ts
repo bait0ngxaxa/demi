@@ -52,6 +52,8 @@ const booklet = {
 
 /** The stored booklet columns of `booklet`. */
 const bookletColumns = {
+  // G-D10: a plan outside a Program keeps the 3-month form.
+  planHorizon: "THREE_MONTH",
   goalWeightLossKg: 3,
   goalWaistCm: null,
   goalBloodSugarMgDl: 130,
@@ -63,6 +65,8 @@ const bookletColumns = {
   exercisePlanText: "เดินเร็วหลังอาหารเย็น",
   exerciseStartDate: null,
   exerciseNotSet: false,
+  otherPlanText: null,
+  otherStartDate: null,
   problemsAfterOneMonth: null,
   patientSignatureName: "สมชาย ผู้ป่วย",
   witnessSignatureName: "บันทึกเพื่อคุยกับลูกค้า",
