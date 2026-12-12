@@ -4,7 +4,7 @@ import {
   followupAchievementOutcomeText,
   followupAchievementThresholdLabel,
 } from "@/modules/followups/presentation/followup-achievement-summary";
-import { isFollowupRound } from "@/modules/patient-program-rounds/domain/round-catalog";
+import { GOAL_PLAN_ROUND, isFollowupRound } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
 import { RoundPlanEditor, PlanItemControl } from "./round-plan-editor";
 
@@ -282,7 +282,9 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
     );
   }
 
-  if (step.kind === "GOAL_PLAN") {
+  // The first Goal Plan is round 2 only: its HEALTHY_PLAN (G-D5) or a legacy HEALTH_PLAN_REVIEW seeded as
+  // GOAL_PLAN. HEALTHY_PLAN in rounds 4+ shares the GOAL_PLAN kind but follows the Follow-up flow below.
+  if (step.kind === "GOAL_PLAN" && detail.roundNumber === GOAL_PLAN_ROUND) {
     return detail.goalPlan.firstGoalPlanId ? (
       <Link className={linkClassName} href={`${programPath}/goals/${encodeURIComponent(detail.goalPlan.firstGoalPlanId)}`}>
         ดูแผนสุขภาพที่บันทึก
