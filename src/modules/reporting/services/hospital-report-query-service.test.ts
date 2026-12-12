@@ -157,6 +157,9 @@ function programRecord(input: {
     serviceOneFloatingCharts: [],
     serviceOneDreamCards: [],
     serviceOneConfidences: [],
+    serviceOneHealthChoices: [],
+    serviceOneMicroHabits: [],
+    serviceOnePlanReviews: [],
     finalAssessment: input.finalAssessment ?? null,
     roundVitals: input.roundVitals ?? [],
     screeningAssessments: input.screeningAssessments ?? [],
@@ -346,7 +349,8 @@ describe("Hospital reporting query service", () => {
           patientHospitalRelationship: { is: { hospitalId: hospitalAId, ...(cohort === "ACTIVE" ? { endedAt: null } : {}) } },
           status: { in: [PatientProgramStatus.ACTIVE, PatientProgramStatus.COMPLETED] },
         },
-        { [relation]: { some: { roundNumber: serviceOneRelations[relation] } } },
+        // G-D7: the Before ruler is the earliest-round one, so any ruler counts.
+        { [relation]: { some: relation === "serviceOneConfidences" ? {} : { roundNumber: serviceOneRelations[relation] } } },
       ] } };
     }
 

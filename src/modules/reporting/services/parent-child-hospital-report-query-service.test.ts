@@ -153,13 +153,14 @@ describe("Parent-to-Child Hospital report query", () => {
       status: { in: [PatientProgramStatus.ACTIVE, PatientProgramStatus.COMPLETED] },
     };
     // R1-E: Programs with the reported result: round 1, and round 3 for the dream card.
-    const programsWith = (relation: string, roundNumber: number) => ({
-      where: { AND: [programWhere, { [relation]: { some: { roundNumber } } }] },
+    const programsWith = (relation: string, roundNumber: number | null) => ({
+      where: { AND: [programWhere, { [relation]: { some: roundNumber === null ? {} : { roundNumber } } }] },
     });
     expect(routineCount).toHaveBeenCalledWith(programsWith("serviceOneRoutines", 1));
     expect(floatingChartCount).toHaveBeenCalledWith(programsWith("serviceOneFloatingCharts", 1));
     expect(dreamCardCount).toHaveBeenCalledWith(programsWith("serviceOneDreamCards", 3));
-    expect(confidenceCount).toHaveBeenCalledWith(programsWith("serviceOneConfidences", 1));
+    // G-D7: the earliest-round ruler, so any ruler counts.
+    expect(confidenceCount).toHaveBeenCalledWith(programsWith("serviceOneConfidences", null));
     expect(JSON.stringify(projection)).not.toMatch(/patientProgramId|patientHospitalRelationshipId|hospitalCode|hospitalNumber|displayName|measurement|bloodSugar|goalPlans|followups/iu);
     expect(auditCreate).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({

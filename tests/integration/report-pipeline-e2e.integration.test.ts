@@ -163,6 +163,9 @@ async function cleanup(): Promise<void> {
   await prisma.patientProgramServiceOneFloatingChart.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientProgramServiceOneDreamCard.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientProgramServiceOneConfidence.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramServiceOneHealthChoice.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramServiceOneMicroHabit.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramServiceOnePlanReview.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientFollowupActivityProgress.deleteMany({ where: { followup: programWhere } });
   await prisma.patientGoalPlan.updateMany({ where: programWhere, data: { sourceFollowupId: null } });
   await prisma.patientFollowup.deleteMany({ where: programWhere });
@@ -303,6 +306,17 @@ describe("report pipeline end to end (P1 Part D)", () => {
         patientProgramId: programId, roundNumber, score, improvementPlan: "ทดสอบ",
       })), `round ${roundNumber} ruler`);
     };
+    // G-D2/G-D3: the booklet records, posted through their server actions.
+    const healthChoice = async (roundNumber: number, choice: string): Promise<void> => {
+      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneHealthChoiceAction(IDLE, form({
+        patientProgramId: programId, roundNumber, choice, importantNow: "ทดสอบสิ่งที่สำคัญ", contactChannels: "OSM",
+      })), `round ${roundNumber} health choice`);
+    };
+    const microHabit = async (roundNumber: number): Promise<void> => {
+      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneMicroHabitAction(IDLE, form({
+        patientProgramId: programId, roundNumber, goal: "ทดสอบแกว่งแขน 15 นาที", targetDate: today, contractMade: "true",
+      })), `round ${roundNumber} micro-habit`);
+    };
     const routine = async (roundNumber: number): Promise<void> => {
       expectSuccess(await serviceOneActions.recordPatientProgramServiceOneRoutineAction(IDLE, form({
         patientProgramId: programId,
@@ -338,11 +352,12 @@ describe("report pipeline end to end (P1 Part D)", () => {
     })), "round 1 PROMs");
     expectSuccess(await serviceOneActions.recordPatientProgramServiceOneFloatingChartAction(IDLE, form({ patientProgramId: programId, roundNumber: 1, ...floatingChartScores, summary: "ทดสอบกราฟวัดลอยจม" })), "floating chart");
     await routine(1);
-    // R1-E: the round 1 ruler (5) is the report's Before score, not the Baseline score (6).
-    await ruler(1, 5);
+    // G-D6: round 1 chooses ทาง B and sets a micro-habit; the ruler moved to round 2.
+    await healthChoice(1, "B");
+    await microHabit(1);
     await completeRound(1);
 
-    // Round 2: vitals, the first Goal Plan, ruler and routine.
+    // Round 2: vitals, the round-2 plan review (ปรับแผน), the first Goal Plan (แผนดูแลตนเองใน 1 เดือน) and ruler.
     expectSuccess(await recordPatientProgramRoundVitalsAction(IDLE, form({
       patientProgramId: programId, roundNumber: 2, submissionNonce: randomUUID(), serviceDate: today, weight: 78, heightCm: 161, bloodSugar: 160,
       waistCircumference: 93, systolicBloodPressure: 134, diastolicBloodPressure: 86,
@@ -357,8 +372,12 @@ describe("report pipeline end to end (P1 Part D)", () => {
       ]),
     })), "round 2 Goal Plan");
     const firstPlanId = String(firstPlan.goalPlanId);
-    await ruler(2, 6);
-    await routine(2);
+    expectSuccess(await serviceOneActions.recordPatientProgramServiceOnePlanReviewAction(IDLE, form({
+      patientProgramId: programId, roundNumber: 2, followedPlan: "true", whatHappened: "ทดสอบทำได้บ้างบางวัน", planAdjusted: "true",
+    })), "round 2 plan review");
+    // G-D7: the earliest ruler (round 2, 5) is the report's Before score, not the Baseline score (6) nor round 3's.
+    await ruler(2, 5);
+    await microHabit(2);
     await completeRound(2);
 
     // Rounds 3–6: Follow-ups 1–4; round 4 adjusts the plan, so rounds 5–6 follow the adjusted v2 plan.
@@ -407,8 +426,9 @@ describe("report pipeline end to end (P1 Part D)", () => {
     })), "round 4 adjusted Goal Plan v2");
     const adjustedPlanId = String(adjustedPlan.goalPlanId);
     expectSuccess(await serviceOneActions.recordPatientProgramServiceOneFloatingChartAction(IDLE, form({ patientProgramId: programId, roundNumber: 4, ...floatingChartScores, summary: "ทดสอบกราฟครั้งที่ 4" })), "round 4 floating chart");
-    await ruler(4, 7);
     await routine(4);
+    // G-D2: ทางเลือกสุขภาพ is chosen again in round 4.
+    await healthChoice(4, "C");
     await completeRound(4);
     await followup({ sourceGoalPlanId: adjustedPlanId, bloodSugar: 132, weight: 75, planAdjusted: false, hasObstacle: false, progress: [
       { goalActivityCode: "reduce_rice", status: "DONE", achievedDays: 5 },
@@ -528,15 +548,15 @@ describe("report pipeline end to end (P1 Part D)", () => {
       // Before DTX/BW, PAM, PROMs, confidence ruler, exercise before; After DTX/BW, exercise after; follow-ups > 70%.
       // R2: PAM score = the PAM total; PROMs = มีปัญหา/ไม่มีปัญหา (Q6).
       180, 80, 15, "ไม่มีปัญหา", 5, null, 118, 72, null, 2,
-      // Round 1 (✓ = ทำ): floating chart, routine; ทางเลือกสุขภาพ A/B/C and เป้าหมายสุขภาพเล็กๆ have no source (PR2).
-      check, null, check, null, null, null, null, null, null,
-      // Round 2: ปรับแผนใหม่ (no source, PR2); first Goal Plan food goal (มี) and days, exercise goal (มี) and days.
-      null, null, check, null, 5, check, null, 3,
+      // Round 1 (✓ = ทำ): floating chart, routine; ทางเลือกสุขภาพ ทาง B (G-D8); เป้าหมายพฤติกรรมเล็กๆ (ทำ).
+      check, null, check, null, null, check, null, check, null,
+      // Round 2: the review's ปรับแผนใหม่ (ปรับ); first Goal Plan food goal (มี) and days, exercise goal (มี) and days.
+      check, null, check, null, 5, check, null, 3,
       // Round 3: date, ทบทวนแผน (R2-F answered: ทำ), obstacle (มี), ความฝันของฉัน (ทำ), food / exercise days,
       // rate, outcome (4/8 = 0.5 ปานกลาง).
       today, check, null, check, null, check, null, 3, 1, 0.5, "ปานกลาง",
-      // Round 4: date, ทบทวนแผน, food / exercise days, rate, outcome (7/8 ดีมาก), ปรับ, no obstacle, ทางเลือกสุขภาพ (PR2).
-      today, check, null, 5, 2, 0.88, "ดีมาก", check, null, null, check, null, null, null,
+      // Round 4: date, ทบทวนแผน, food / exercise days, rate, outcome (7/8 ดีมาก), ปรับ, no obstacle, ทางเลือกสุขภาพ ทาง C.
+      today, check, null, 5, 2, 0.88, "ดีมาก", check, null, null, check, null, null, check,
       // Rounds 5–6: date, food / exercise days, rate, outcome, ไม่ปรับ, no obstacle.
       today, 5, 4, 1, "ดีมาก", null, check, null, check,
       today, 4, 0, 0.44, "ปรับปรุง", null, check, null, check,

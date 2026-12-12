@@ -79,6 +79,11 @@ function program(id: string, status: PatientProgramStatus): HospitalReportProgra
       dreamCard: { state: "MISSING" },
       confidence: { state: "MISSING" },
     },
+    booklet: {
+      healthChoice: { round1: { state: "MISSING" }, round4: { state: "MISSING" } },
+      microHabit: { state: "MISSING" },
+      planReview: { state: "MISSING" },
+    },
     goalPlans: {
       totalCount: 1,
       hasMore: false,

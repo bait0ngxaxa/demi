@@ -84,6 +84,9 @@ async function cleanFixture(fixture: Fixture): Promise<void> {
     await prisma.patientProgramServiceOneFloatingChart.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientProgramServiceOneDreamCard.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientProgramServiceOneConfidence.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramServiceOneHealthChoice.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramServiceOneMicroHabit.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramServiceOnePlanReview.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientFinalAssessment.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientGoalPlan.updateMany({
       where: { patientProgramId: { in: programIds }, sourceFollowupId: { not: null } },
@@ -1174,8 +1177,9 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     await prisma.patientProgramServiceOneDreamCard.create({
       data: { patientProgramId: childProgram.id, roundNumber: 3, recordedByUserId: childOwner.userId },
     });
+    // G-D6: the booklet guideline lists ไม้บรรทัดวัดใจ from round 2.
     await prisma.patientProgramServiceOneConfidence.create({
-      data: { patientProgramId: completedChildProgram.id, roundNumber: 1, recordedByUserId: childOwner.userId, score: 5 },
+      data: { patientProgramId: completedChildProgram.id, roundNumber: 2, recordedByUserId: childOwner.userId, score: 5 },
     });
 
     const targets = await listParentChildHospitalReportTargetGroups(
@@ -1408,17 +1412,20 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     await prisma.patientProgramServiceOneDreamCard.create({
       data: { patientProgramId: active.id, roundNumber: 3, recordedByUserId },
     });
-    await prisma.patientProgramServiceOneConfidence.create({
-      data: { patientProgramId: active.id, roundNumber: 1, recordedByUserId, score: 4 },
+    // G-D7: the reported ruler is the earliest-round one, so the active Program counts once for its two rulers.
+    await prisma.patientProgramServiceOneConfidence.createMany({
+      data: [
+        { patientProgramId: active.id, roundNumber: 2, recordedByUserId, score: 4 },
+        { patientProgramId: active.id, roundNumber: 3, recordedByUserId, score: 6 },
+      ],
     });
-    // Decoys outside the reported rounds (routine/confidence round 2, dream card round 1) on two programs: they must not
-    // count, and a wrong round constant would count both, turning each total of 1 into 2. Their rounds must list the
-    // tool, so plan items are ADDED where the guideline plan lacks them, as a staff plan change would.
+    // Decoys outside the reported rounds (routine round 2, dream card round 1) on two programs: they must not count, and
+    // a wrong round constant would count both, turning each total of 1 into 2. Their rounds must list the tool, so plan
+    // items are ADDED where the guideline plan lacks them, as a staff plan change would.
     for (const program of [active, completed]) {
       await prisma.patientProgramRoundPlanItem.createMany({
         data: [
           { roundNumber: 2, stepCode: PatientProgramRoundStepCode.ROUTINE, position: 90 },
-          { roundNumber: 2, stepCode: PatientProgramRoundStepCode.CONFIDENCE_RULER, position: 91 },
           { roundNumber: 1, stepCode: PatientProgramRoundStepCode.DREAM_CARD, position: 92 },
         ].map((item) => ({
           ...item,
@@ -1431,9 +1438,6 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
       });
       await prisma.patientProgramServiceOneRoutine.create({
         data: { patientProgramId: program.id, roundNumber: 2, recordedByUserId },
-      });
-      await prisma.patientProgramServiceOneConfidence.create({
-        data: { patientProgramId: program.id, roundNumber: 2, recordedByUserId, score: 3 },
       });
       await prisma.patientProgramServiceOneDreamCard.create({
         data: { patientProgramId: program.id, roundNumber: 1, recordedByUserId },

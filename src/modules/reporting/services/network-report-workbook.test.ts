@@ -58,6 +58,11 @@ function program(index: number, givenName: string, followupCount = 0): HospitalR
       dreamCard: { state: "MISSING" },
       confidence: { state: "MISSING" },
     },
+    booklet: {
+      healthChoice: { round1: { state: "MISSING" }, round4: { state: "MISSING" } },
+      microHabit: { state: "MISSING" },
+      planReview: { state: "MISSING" },
+    },
     goalPlans: { totalCount: 0, hasMore: false, items: [] },
     followups: { totalCount: followups.length, items: followups, hasMore: false },
     finalAssessment: { state: "MISSING" },

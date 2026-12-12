@@ -14,6 +14,7 @@ import {
   Prisma,
   Role,
   UserStatus,
+  type PatientProgramHealthChoiceOption,
   type PrismaClient,
 } from "@prisma/client";
 import { z } from "zod";
@@ -26,6 +27,8 @@ import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/
 import { followupReviewedPlan } from "@/modules/patient-program-rounds/domain/round-steps";
 import {
   DREAM_CARD_ROUND,
+  HEALTH_CHOICE_ROUNDS,
+  PLAN_REVIEW_RECORD_ROUND,
   SERVICE_ONE_HOME_ROUND,
 } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { getGoalTemplate, type GoalActivityCategory } from "@/modules/goals/domain/goal-templates";
@@ -356,9 +359,28 @@ const reportProgramBaseSelect = {
   serviceOneRoutines: reportProgramServiceOneRoundOneSelect,
   serviceOneFloatingCharts: reportProgramServiceOneRoundOneSelect,
   serviceOneDreamCards: { where: { roundNumber: DREAM_CARD_ROUND }, select: { recordedAt: true } },
+  // G-D7: the Before ruler is the Program's earliest-round result (round 2 by the booklet guideline).
   serviceOneConfidences: {
+    orderBy: { roundNumber: "asc" },
+    take: 1,
+    select: { recordedAt: true, score: true, roundNumber: true },
+  },
+  // G-D8: ทางเลือกสุขภาพ of rounds 1 and 4, เป้าหมายพฤติกรรมเล็กๆ of round 1 and the round-2 plan review.
+  serviceOneHealthChoices: {
+    where: { roundNumber: { in: [...HEALTH_CHOICE_ROUNDS] } },
+    orderBy: { roundNumber: "asc" },
+    take: HEALTH_CHOICE_ROUNDS.length,
+    select: { recordedAt: true, roundNumber: true, choice: true },
+  },
+  serviceOneMicroHabits: {
     where: { roundNumber: SERVICE_ONE_HOME_ROUND },
-    select: { recordedAt: true, score: true },
+    take: 1,
+    select: { recordedAt: true },
+  },
+  serviceOnePlanReviews: {
+    where: { roundNumber: PLAN_REVIEW_RECORD_ROUND },
+    take: 1,
+    select: { recordedAt: true, planAdjusted: true },
   },
   finalAssessment: reportProgramFinalSelect,
   roundVitals: reportProgramRoundVitalsSelect,
@@ -664,6 +686,14 @@ function toServiceOneActivity(record: { recordedAt: Date } | undefined): Hospita
     : { state: "MISSING" };
 }
 
+function toHealthChoiceRecord(
+  record: { recordedAt: Date; choice: PatientProgramHealthChoiceOption } | undefined,
+): HospitalReportProgramRow["booklet"]["healthChoice"]["round1"] {
+  return record
+    ? { state: "PRESENT", value: { recordedAt: record.recordedAt.toISOString(), choice: record.choice } }
+    : { state: "MISSING" };
+}
+
 /** D9: the self-reported exercise average looks back 28 days (4 weeks) before the window end date. */
 const WEEKLY_EXERCISE_WINDOW_DAYS = 28;
 const WEEKLY_EXERCISE_WINDOW_WEEKS = WEEKLY_EXERCISE_WINDOW_DAYS / 7;
@@ -835,6 +865,23 @@ function toHospitalReportProgramRow(
             value: {
               recordedAt: record.serviceOneConfidences[0].recordedAt.toISOString(),
               score: record.serviceOneConfidences[0].score,
+              roundNumber: record.serviceOneConfidences[0].roundNumber,
+            },
+          }
+        : { state: "MISSING" },
+    },
+    booklet: {
+      healthChoice: {
+        round1: toHealthChoiceRecord(record.serviceOneHealthChoices.find((choice) => choice.roundNumber === 1)),
+        round4: toHealthChoiceRecord(record.serviceOneHealthChoices.find((choice) => choice.roundNumber === 4)),
+      },
+      microHabit: toServiceOneActivity(record.serviceOneMicroHabits[0]),
+      planReview: record.serviceOnePlanReviews[0]
+        ? {
+            state: "PRESENT",
+            value: {
+              recordedAt: record.serviceOnePlanReviews[0].recordedAt.toISOString(),
+              planAdjusted: record.serviceOnePlanReviews[0].planAdjusted,
             },
           }
         : { state: "MISSING" },
@@ -949,7 +996,8 @@ async function loadServiceProcessSummary(
   const programWhere = reportHospitalProgramWhere(hospitalId, cohort);
   const [programsWithRoutineRecord, programsWithFloatingChartRecord,
     programsWithDreamCardRecord, programsWithConfidenceRecord] = await Promise.all([
-    // Programs (not per-round rows) with the result the workbook reports: round 1, dream card round 3.
+    // Programs (not per-round rows) with the result the workbook reports: round 1, dream card round 3, and the
+    // earliest-round ruler (G-D7: a Program has one exactly when it has any ruler).
     database.patientProgram.count({
       where: { AND: [programWhere, { serviceOneRoutines: { some: { roundNumber: SERVICE_ONE_HOME_ROUND } } }] },
     }),
@@ -960,7 +1008,7 @@ async function loadServiceProcessSummary(
       where: { AND: [programWhere, { serviceOneDreamCards: { some: { roundNumber: DREAM_CARD_ROUND } } }] },
     }),
     database.patientProgram.count({
-      where: { AND: [programWhere, { serviceOneConfidences: { some: { roundNumber: SERVICE_ONE_HOME_ROUND } } }] },
+      where: { AND: [programWhere, { serviceOneConfidences: { some: {} } }] },
     }),
   ]);
 
@@ -1042,7 +1090,7 @@ async function loadParentChildHospitalReportingSourceSnapshots(
           WHERE s."patientProgramId" = p."id" AND s."roundNumber" = ${DREAM_CARD_ROUND})))::int AS "withDreamCard",
         (count(*) FILTER (WHERE EXISTS (
           SELECT 1 FROM "PatientProgramServiceOneConfidence" s
-          WHERE s."patientProgramId" = p."id" AND s."roundNumber" = ${SERVICE_ONE_HOME_ROUND})))::int AS "withConfidence"
+          WHERE s."patientProgramId" = p."id")))::int AS "withConfidence"
       FROM "PatientProgram" p
       JOIN "PatientHospitalRelationship" r ON r."id" = p."patientHospitalRelationshipId"
       WHERE r."hospitalId" = ANY(${[...hospitalIds]}::uuid[])
