@@ -16,7 +16,8 @@ import { REPORT_DIABETES_LABEL, REPORT_RISK_LABEL } from "@/modules/reporting/pr
 import { downloadReportFile } from "../report-download";
 
 export const NETWORK_EXPORT_ENDPOINT = "/api/v1/hospital/reporting/network/export";
-export const NETWORK_EXPORT_CONFIRMATION = "ไฟล์มีข้อมูลส่วนบุคคลของผู้ป่วยทุกหน่วยบริการที่เลือก";
+// ADR-0037 NID-D7: the file carries national IDs in column D "ID".
+export const NETWORK_EXPORT_CONFIRMATION = "ไฟล์มีข้อมูลส่วนบุคคลของผู้ป่วยทุกหน่วยบริการที่เลือก รวมเลขบัตรประจำตัวประชาชน";
 
 type Scope = "ALL" | "SELECTED";
 

@@ -127,7 +127,7 @@ The current Prisma schema intentionally contains Person, User, UserRole, Hospita
 The current authentication boundary already provides the relevant constraints:
 
 - Login resolves a server-validated identity reference through a keyed hash, then maps Person to User and User to an opaque provider alias.
-- Raw Thai National ID is not stored or sent to the provider.
+- Raw Thai National ID is not stored or sent to the provider. **Amended by [ADR-0037](../adr/0037-encrypted-national-id-for-report-export.md) (2026-12-13):** it is never stored in clear, never sent to the provider and never used for lookup; it is stored only AES-256-GCM encrypted in `PersonNationalIdentity` and decrypted only to write column D "ID" of the exported report workbook. Login, lookup and matching still use only the keyed hash.
 - Only an ACTIVE User with a valid provider mapping resolves to an authorized ActorContext.
 - PROVISIONED, INVITED, SUSPENDED, unmapped, provider-conflicted, and provider-error states fail closed.
 - Login does not create identities, add roles, activate users, or create memberships.

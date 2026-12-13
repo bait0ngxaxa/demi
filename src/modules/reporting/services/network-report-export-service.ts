@@ -15,7 +15,8 @@ import {
 import type { NetworkReportingDataset } from "../projections/hospital-report-projection";
 import { networkReportExportRequestSchema } from "../schemas/hospital-report-schemas";
 import { getNetworkReportingDatasetForExport } from "./hospital-report-query-service";
-import { generateNetworkReportWorkbook } from "./hospital-report-workbook-service";
+import { generateNetworkReportWorkbook, type ReportNationalIds } from "./hospital-report-workbook-service";
+import { loadReportNationalIds } from "./report-national-id-service";
 import { resolveNetworkReportExportContext, type NetworkReportExportContext } from "./network-report-access-service";
 import {
   networkReportExportAuditReasonForError,
@@ -38,12 +39,14 @@ export async function exportNetworkReportWorkbook(
   const database = dependencies.database ?? getPrisma();
   const generatedAt = new Date();
   let dataset: NetworkReportingDataset;
+  let nationalIds: ReportNationalIds;
   let buffer: Buffer;
   let access: NetworkReportExportContext;
   try {
     if (!parsed.success) throw new ValidationError("ข้อมูลคำขอส่งออกรายงานไม่ถูกต้อง");
     dataset = await getNetworkReportingDatasetForExport(actor, parsed.data, { database });
-    buffer = await generateNetworkReportWorkbook(dataset, generatedAt);
+    nationalIds = await loadReportNationalIds(database, dataset.hospitals.flatMap(({ programs }) => programs));
+    buffer = await generateNetworkReportWorkbook(dataset, generatedAt, nationalIds);
     access = await resolveNetworkReportExportContext(actor, {
       parentHospitalId: dataset.parent.id,
       hospitalIds: dataset.hospitals.map(({ hospital }) => hospital.id),
@@ -73,6 +76,7 @@ export async function exportNetworkReportWorkbook(
       cohort: dataset.cohort,
       generatedAt,
       exportReference: randomUUID(),
+      nationalIdCount: nationalIds.size,
     }, database);
   } catch (error: unknown) {
     // No audit, no file: an unaudited disclosure must not reach the browser.

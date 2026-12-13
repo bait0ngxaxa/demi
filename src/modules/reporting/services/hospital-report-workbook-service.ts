@@ -22,6 +22,7 @@ import {
 } from "@/modules/followups/domain/followup-achievement";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { PROMS_RESULT_LABELS } from "@/modules/screening/presentation/screening-labels";
+import { getPrisma } from "@/lib/db/prisma";
 import { ValidationError } from "@/shared/errors/application-error";
 
 import {
@@ -50,6 +51,7 @@ import {
   getHospitalReportingDatasetForExport,
 } from "./hospital-report-query-service";
 import { resolveHospitalReportingAccessContext } from "./hospital-report-access-service";
+import { loadReportNationalIds } from "./report-national-id-service";
 import {
   globalReportingAuditReasonForError,
   recordGlobalReportingAudit,
@@ -102,6 +104,22 @@ function factCell<T extends number | string>(fact: HospitalReportFact<T>): T | N
   if (fact.state === "RECORDED") return fact.value;
   if (fact.state === "NOT_RECORDED") return NO_VALUE;
   return unavailableCell(fact.reason);
+}
+
+/**
+ * ADR-0037: national IDs keyed by `patientHospitalRelationshipId`, decrypted for this export only. Never part of
+ * the report dataset or any read model.
+ */
+export type ReportNationalIds = ReadonlyMap<string, string>;
+const NO_NATIONAL_IDS: ReportNationalIds = new Map();
+/** Template column D "ID" on both sheets (owner requirement 2026-12-12): the national ID, not the HN. */
+const NATIONAL_ID_COLUMN = 4;
+
+/** NID-D7: 13 digits as a text cell, so Excel keeps every digit; empty when unavailable. */
+function setNationalIdCell(row: ExcelJS.Row, program: HospitalReportProgramRow, nationalIds: ReportNationalIds): void {
+  const cell = row.getCell(NATIONAL_ID_COLUMN);
+  cell.value = nationalIds.get(program.patientHospitalRelationshipId) ?? NO_VALUE;
+  cell.style = { ...cell.style, numFmt: "@" };
 }
 
 function toExcelDate(isoDate: string): Date {
@@ -400,7 +418,8 @@ function programIdentity(program: HospitalReportProgramRow): readonly (WorkbookC
     "",
     program.patient.givenName ?? NO_VALUE,
     program.patient.familyName ?? NO_VALUE,
-    factCell(program.patient.hospitalNumber),
+    // Column D "ID": written by setNationalIdCell; the HN is not exported (ADR-0037 NID-D7).
+    NO_VALUE,
     factCell(program.illnessDuration),
     assignmentCell(program),
     toExcelDate(program.lifecycle.startedAt),
@@ -414,7 +433,11 @@ function programEndDateCell(program: HospitalReportProgramRow): Date | NoValue {
     : NO_VALUE;
 }
 
-function writeDashboardRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalReportProgramRow[]): void {
+function writeDashboardRows(
+  sheet: ExcelJS.Worksheet,
+  programs: readonly HospitalReportProgramRow[],
+  nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
+): void {
   const groups = programContinuationGroups(programs, DASHBOARD_FOLLOWUPS_PER_ROW);
   const startColumn = 17;
   const followupStartColumn = startColumn + 6;
@@ -430,7 +453,7 @@ function writeDashboardRows(sheet: ExcelJS.Worksheet, programs: readonly Hospita
     row.getCell(1).value = startsProgram ? programNumber : "";
     row.getCell(2).value = identity[1];
     row.getCell(3).value = identity[2];
-    row.getCell(4).value = identity[3];
+    setNationalIdCell(row, program, nationalIds);
     row.getCell(5).value = identity[4];
     row.getCell(6).value = identity[5];
     row.getCell(7).value = identity[6];
@@ -662,7 +685,11 @@ function writeServiceFollowupCells(row: ExcelJS.Row, followups: readonly Hospita
   });
 }
 
-function writeServiceRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalReportProgramRow[]): void {
+function writeServiceRows(
+  sheet: ExcelJS.Worksheet,
+  programs: readonly HospitalReportProgramRow[],
+  nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
+): void {
   const groups = programContinuationGroups(programs, SERVICE_FOLLOWUPS_PER_ROW);
   let programNumber = 0;
 
@@ -677,7 +704,7 @@ function writeServiceRows(sheet: ExcelJS.Worksheet, programs: readonly HospitalR
     row.getCell(1).value = startsProgram ? programNumber : "";
     row.getCell(2).value = identity[1];
     row.getCell(3).value = identity[2];
-    row.getCell(4).value = identity[3];
+    setNationalIdCell(row, program, nationalIds);
     row.getCell(5).value = identity[4];
     row.getCell(6).value = identity[5];
     row.getCell(7).value = identity[6];
@@ -843,6 +870,7 @@ async function loadTemplateWorkbook(generatedAt: Date): Promise<TemplateWorkbook
 function writeTemplateSheets(
   { dashboardSheet, serviceSheet }: TemplateWorkbook,
   dataset: HospitalReportingDataset,
+  nationalIds: ReportNationalIds,
   hospitalLabel?: string,
 ): void {
   const dashboardTemplateEndRow = templateDataEndRow(dashboardSheet);
@@ -857,8 +885,8 @@ function writeTemplateSheets(
   clearReportBody(serviceSheet, serviceTemplateEndRow + serviceOverflowRowCount);
   setHeaderFacts(dashboardSheet, dataset, hospitalLabel);
   setHeaderFacts(serviceSheet, dataset, hospitalLabel);
-  writeDashboardRows(dashboardSheet, dataset.programs);
-  writeServiceRows(serviceSheet, dataset.programs);
+  writeDashboardRows(dashboardSheet, dataset.programs, nationalIds);
+  writeServiceRows(serviceSheet, dataset.programs, nationalIds);
   writeRoundReportColumns(dashboardSheet, dataset.programs);
   writeRoundReportColumns(serviceSheet, dataset.programs);
 }
@@ -884,9 +912,10 @@ function writeExplanationSheet(template: TemplateWorkbook): void {
 export async function generateHospitalReportWorkbook(
   dataset: HospitalReportingDataset,
   generatedAt: Date = new Date(),
+  nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
 ): Promise<Buffer> {
   const template = await loadTemplateWorkbook(generatedAt);
-  writeTemplateSheets(template, dataset);
+  writeTemplateSheets(template, dataset, nationalIds);
   writeExplanationSheet(template);
 
   return Buffer.from(await template.workbook.xlsx.writeBuffer());
@@ -988,6 +1017,7 @@ function writeNetworkSummarySheet(
 export async function generateNetworkReportWorkbook(
   dataset: NetworkReportingDataset,
   generatedAt: Date = new Date(),
+  nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
 ): Promise<Buffer> {
   const template = await loadTemplateWorkbook(generatedAt);
   writeTemplateSheets(
@@ -998,6 +1028,7 @@ export async function generateNetworkReportWorkbook(
       counts: dataset.counts,
       programs: dataset.hospitals.flatMap(({ programs }) => programs),
     },
+    nationalIds,
     `โรงพยาบาล: ${assertCellText(dataset.parent.name)} และเครือข่าย (${dataset.hospitals.length.toLocaleString("th-TH")} แห่ง)`,
   );
   const labels = serviceUnitLabels(dataset);
@@ -1014,7 +1045,8 @@ export async function exportHospitalReportingWorkbook(
   input: unknown,
 ): Promise<{ buffer: Buffer; generatedAt: Date }> {
   const dataset = await getHospitalReportingDatasetForExport(actor, input);
-  const buffer = await generateHospitalReportWorkbook(dataset);
+  const nationalIds = await loadReportNationalIds(getPrisma(), dataset.programs);
+  const buffer = await generateHospitalReportWorkbook(dataset, new Date(), nationalIds);
   const generatedAt = new Date();
 
   const access = await resolveHospitalReportingAccessContext(
@@ -1034,6 +1066,9 @@ export async function exportHospitalReportingWorkbook(
       outcome: "prepared",
       programCount: dataset.programs.length,
       cohort: dataset.cohort,
+      // ADR-0037 NID-D7: a count only, never a value.
+      includesNationalId: true,
+      nationalIdCount: nationalIds.size,
     },
   });
 
@@ -1056,11 +1091,13 @@ export async function exportGlobalAdminHospitalReportingWorkbook(
   }
 
   let dataset: HospitalReportingDataset;
+  let nationalIds: ReportNationalIds;
   let buffer: Buffer;
   const generatedAt = new Date();
   try {
     dataset = await getGlobalAdminHospitalReportingDatasetForExport(actor, parsed.data);
-    buffer = await generateHospitalReportWorkbook(dataset, generatedAt);
+    nationalIds = await loadReportNationalIds(getPrisma(), dataset.programs);
+    buffer = await generateHospitalReportWorkbook(dataset, generatedAt, nationalIds);
     await resolveGlobalReportingAccessContext(
       actor,
       GLOBAL_REPORTING_CAPABILITIES.export,
@@ -1082,6 +1119,7 @@ export async function exportGlobalAdminHospitalReportingWorkbook(
     capability: GLOBAL_REPORTING_CAPABILITIES.export,
     hospitalId: dataset.hospital.id,
     outcome: "prepared",
+    nationalIdCount: nationalIds.size,
   });
 
   return { buffer, generatedAt, hospitalCode: dataset.hospital.hospitalCode };

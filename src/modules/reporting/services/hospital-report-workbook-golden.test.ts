@@ -33,6 +33,10 @@ const UNAVAILABLE_LABELS = new Set([
 ]);
 
 const programId = "33333333-3333-4333-8333-333333333333";
+const relationshipId = "22222222-2222-4222-8222-222222222222";
+/** ADR-0037: column D "ID" is the national ID (a synthetic test value), never the HN. */
+const NATIONAL_ID = "1000000000009";
+const NATIONAL_IDS: ReadonlyMap<string, string> = new Map([[relationshipId, NATIONAL_ID]]);
 const STARTED_AT = "2026-07-01T03:00:00.000Z";
 const COMPLETED_AT = "2026-10-01T03:00:00.000Z";
 
@@ -112,7 +116,7 @@ function goldenProgram(): HospitalReportProgramRow {
   return {
     rounds: [], extraRoundsCompleted: 0,
     patientProgramId: programId,
-    patientHospitalRelationshipId: "22222222-2222-4222-8222-222222222222",
+    patientHospitalRelationshipId: relationshipId,
     patient: {
       displayName: "สมหญิง รักษ์สุขภาพ",
       givenName: "สมหญิง",
@@ -275,7 +279,7 @@ const DASHBOARD_ROW_9: readonly ColumnContract[] = [
   ["A", 1, "SOURCE_READY"],
   ["B", "สมหญิง", "SOURCE_READY"],
   ["C", "รักษ์สุขภาพ", "SOURCE_READY"],
-  ["D", "HN-0001", "SOURCE_READY"],
+  ["D", NATIONAL_ID, "SOURCE_READY"],
   ["E", 9, "SOURCE_READY"],
   ["F", "อสม. สมศรี", "SOURCE_READY"],
   ["G", dateToken(STARTED_AT), "SOURCE_READY"],
@@ -367,7 +371,7 @@ const SERVICE_ROW_9: readonly ColumnContract[] = [
   ["A", 1, "SOURCE_READY"],
   ["B", "สมหญิง", "SOURCE_READY"],
   ["C", "รักษ์สุขภาพ", "SOURCE_READY"],
-  ["D", "HN-0001", "SOURCE_READY"],
+  ["D", NATIONAL_ID, "SOURCE_READY"],
   ["E", 9, "SOURCE_READY"],
   ["F", "อสม. สมศรี", "SOURCE_READY"],
   ["G", dateToken(STARTED_AT), "SOURCE_READY"],
@@ -440,7 +444,7 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
 
   beforeAll(async () => {
     generated = await loadWorkbook(
-      await generateHospitalReportWorkbook(goldenDataset(), new Date("2026-10-12T03:00:00.000Z")),
+      await generateHospitalReportWorkbook(goldenDataset(), new Date("2026-10-12T03:00:00.000Z"), NATIONAL_IDS),
     );
     dashboard = sheetOrThrow(generated, "Dashboard ภาพรวม");
     service = sheetOrThrow(generated, "รายงานการจัดบริการ");
@@ -487,7 +491,18 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
       expect(normalizedCell(service, `${column}10`), column).toBeNull();
     }
     expect(normalizedCell(service, "B10")).toBe("สมหญิง");
-    expect(normalizedCell(service, "D10")).toBe("HN-0001");
+    expect(normalizedCell(service, "D10")).toBe(NATIONAL_ID);
+  });
+
+  it("writes column D as a 13-digit text cell on both sheets and never the HN (ADR-0037 NID-D7)", () => {
+    for (const sheet of [dashboard, service]) {
+      for (const address of ["D9", "D10"]) {
+        const cell = sheet.getCell(address);
+        expect(cell.value, `${sheet.name}!${address}`).toBe(NATIONAL_ID);
+        expect(cell.numFmt, `${sheet.name}!${address}`).toBe("@");
+      }
+      sheet.eachRow((row) => row.eachCell((cell) => expect(cell.text).not.toContain("HN-0001")));
+    }
   });
 
   it("never shows an unavailable label in any customer column", () => {
@@ -633,7 +648,7 @@ describe("customer workbook golden columns for the booklet forms (R2)", () => {
 
   async function serviceSheet(promsHasProblem: boolean): Promise<ExcelJS.Worksheet> {
     const dataset = { ...goldenDataset(), programs: [bookletProgram(promsHasProblem)] };
-    const generated = await loadWorkbook(await generateHospitalReportWorkbook(dataset, new Date("2026-10-12T03:00:00.000Z")));
+    const generated = await loadWorkbook(await generateHospitalReportWorkbook(dataset, new Date("2026-10-12T03:00:00.000Z"), NATIONAL_IDS));
     return sheetOrThrow(generated, "รายงานการจัดบริการ");
   }
 

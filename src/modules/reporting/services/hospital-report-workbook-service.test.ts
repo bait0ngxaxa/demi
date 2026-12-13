@@ -158,6 +158,29 @@ describe("Hospital reporting customer workbook export", () => {
     expect(dashboard?.getCell("AY9").text).toContain("ผู้ป่วยบันทึกเอง 1");
   });
 
+  it("writes the supplied national ID as text in column D of every row of the Patient (ADR-0037 NID-D7)", async () => {
+    const nationalId = "1000000000009";
+    const bytes = await generateHospitalReportWorkbook(
+      dataset(),
+      new Date("2026-10-11T05:00:00.000Z"),
+      new Map([[relationshipId, nationalId]]),
+    );
+    const workbook = new ExcelJS.Workbook();
+    const workbookBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    if (!(workbookBytes instanceof ArrayBuffer)) throw new Error("Workbook bytes are unavailable");
+    await workbook.xlsx.load(workbookBytes);
+
+    for (const name of ["Dashboard ภาพรวม", "รายงานการจัดบริการ"]) {
+      const sheet = workbook.getWorksheet(name);
+      if (!sheet) throw new Error(`Missing worksheet ${name}`);
+      for (const address of ["D9", "D10", "D11"]) {
+        expect(sheet.getCell(address).value, `${name}!${address}`).toBe(nationalId);
+        expect(sheet.getCell(address).numFmt, `${name}!${address}`).toBe("@");
+      }
+      expect(sheet.getCell("D12").value).toBeNull();
+    }
+  });
+
   it("generates the two customer worksheets, retains zero/missing distinctions and continues all Follow-ups", async () => {
     const bytes = await generateHospitalReportWorkbook(dataset(), new Date("2026-10-11T05:00:00.000Z"));
     const workbook = new ExcelJS.Workbook();
@@ -188,7 +211,9 @@ describe("Hospital reporting customer workbook export", () => {
     expect(dashboard.columnCount).toBe(52);
     expect(dashboard.getCell("B9").value).toBe("สมชาย");
     expect(dashboard.getCell("C9").value).toBe("ใจดี");
-    expect(dashboard.getCell("D9").value).toBe("LOCAL-001");
+    // ADR-0037 NID-D7: no national ID was supplied, so column D is empty, and the HN is never exported.
+    expect(dashboard.getCell("D9").value).toBeNull();
+    expect(dashboard.getCell("D9").numFmt).toBe("@");
     expect(dashboard.getCell("J9").value).toBeNull();
     expect(dashboard.getCell("K9").value).toBe(0);
     // No round vitals recorded for rounds 1-2 in this fixture.
@@ -202,7 +227,7 @@ describe("Hospital reporting customer workbook export", () => {
     expect(dashboard.getCell("AZ9").text).toContain("ครั้งที่ 9");
     expect(dashboard.getCell("A10").value).toBe("");
     expect(dashboard.getCell("B10").value).toBe("สมชาย");
-    expect(dashboard.getCell("D10").value).toBe("LOCAL-001");
+    expect(dashboard.getCell("D10").value).toBeNull();
     expect(dashboard.getCell("A11").value).toBe(2);
     expect(dashboard.getCell("AI9").value).toBeNull();
     expect(dashboard.getCell("AI11").value).toBeInstanceOf(Date);
@@ -218,7 +243,7 @@ describe("Hospital reporting customer workbook export", () => {
     expect(service.getCell("B3").value).toBe(1);
     expect(service.columnCount).toBe(87);
     expect(service.getCell("B9").value).toBe("สมชาย");
-    expect(service.getCell("D9").value).toBe("LOCAL-001");
+    expect(service.getCell("D9").value).toBeNull();
     expect(service.getCell("S8").value).toBe("ทำ");
     expect(service.getCell("T9").value).toBe("\u2713");
     expect(service.getCell("U9").value).toBe("\u2713");
@@ -232,7 +257,10 @@ describe("Hospital reporting customer workbook export", () => {
     expect(service.getCell("AJ11").value).toBeNull();
     expect(service.getCell("A10").value).toBe("");
     expect(service.getCell("B10").value).toBe("สมชาย");
-    expect(service.getCell("D10").value).toBe("LOCAL-001");
+    expect(service.getCell("D10").value).toBeNull();
+    for (const sheet of [dashboard, service]) {
+      sheet.eachRow((row) => row.eachCell((cell) => expect(cell.text).not.toContain("LOCAL-001")));
+    }
     expect(service.getCell("A11").value).toBe(2);
     // D8/D9: confidence ruler 0-10 from the Baseline; self-reported exercise with no entries.
     expect(service.getCell("M9").value).toBe(6);

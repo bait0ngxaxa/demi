@@ -113,6 +113,8 @@ export async function recordGlobalReportingAudit(input: {
   hospitalId?: string;
   outcome: GlobalReportingAuditOutcome;
   reason?: GlobalReportingAuditReason;
+  /** ADR-0037 NID-D7: a prepared export's count of exported national IDs; a number only. */
+  nationalIdCount?: number;
 }): Promise<void> {
   const parsedActorId = input.actorUserId ? hospitalReportHospitalIdSchema.safeParse(input.actorUserId) : null;
   const parsedHospitalId = input.hospitalId ? hospitalReportHospitalIdSchema.safeParse(input.hospitalId) : null;
@@ -129,6 +131,9 @@ export async function recordGlobalReportingAudit(input: {
       capability: input.capability,
       outcome: input.outcome,
       ...(input.reason ? { reason: input.reason } : {}),
+      ...(isExport && input.outcome === "prepared" && input.nationalIdCount !== undefined
+        ? { includesNationalId: true, nationalIdCount: input.nationalIdCount }
+        : {}),
     },
   });
 }
