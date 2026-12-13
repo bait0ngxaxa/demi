@@ -33,6 +33,20 @@ describe("authentication attempt throttle thresholds", () => {
     vi.clearAllMocks();
   });
 
+  it("shares the IP key across a /64 and keeps identity-only checks for invalid addresses", async () => {
+    const findMany = vi.fn<(query: { where: { keyHash: { in: string[] } } }) => Promise<never[]>>().mockResolvedValue([]);
+    const throttle = createAuthAttemptThrottle({
+      database: { authenticationAttemptThrottleBucket: { findMany } } as never, secret: SECRET,
+    });
+    for (const clientIp of ["2001:db8::1", "2001:db8::2", "invalid"]) {
+      await throttle.isBlocked({ ...input, clientIp });
+    }
+    const keys = findMany.mock.calls.map(([query]) => query.where.keyHash.in);
+    expect(keys[0]).toHaveLength(2);
+    expect(keys[1]).toEqual(keys[0]);
+    expect(keys[2]).toEqual(keys[0].slice(0, 1));
+  });
+
   it("caps, blocks and expires each key at its own dimension threshold: five per identity, thirty per IP", async () => {
     expect(AUTH_ATTEMPT_THROTTLE.maxFailures).toEqual({ IDENTITY: 5, IP: 30 });
     const { client, transaction } = database({ failureCount: 1, blockedUntil: null }, { failureCount: 1, blockedUntil: null });

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { rateLimitPrincipalForIp } from "@/shared/http/trusted-client-ip";
+
 import { HospitalServiceAreaFacilityKind, HospitalStatus, MembershipStatus, MembershipType, type Prisma, type PrismaClient } from "@prisma/client";
 
 import { z } from "zod";
@@ -105,7 +107,7 @@ export async function searchOnboardingHospitals(
   dependencies: OnboardingHospitalSearchDependencies = {},
 ): Promise<OnboardingHospitalOption[]> {
   const limiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
-  if (!await limiter.consume("HOSPITAL_SEARCH", client.ipAddress, dependencies.now?.() ?? new Date())) {
+  if (!await limiter.consume("HOSPITAL_SEARCH", rateLimitPrincipalForIp(client.ipAddress), dependencies.now?.() ?? new Date())) {
     throw new OnboardingHospitalSearchRateLimitedError();
   }
 

@@ -119,6 +119,15 @@ function countingLimiter(seed: Partial<Record<`${PublicSelfRegistrationRateLimit
 }
 
 describe("hospital onboarding submission rate limits", () => {
+  it("shares ONBOARD_IP across a /64", async () => {
+    const rateLimiter = { consume: vi.fn().mockResolvedValue(false) };
+    for (const ipAddress of ["2001:db8::1", "2001:db8::2"]) {
+      await expect(submitHospitalOnboarding(validInput, { ipAddress }, { rateLimiter, now: () => NOW }))
+        .rejects.toBeInstanceOf(HospitalOnboardingSubmissionRateLimitedError);
+    }
+    expect(rateLimiter.consume.mock.calls).toEqual(Array(2).fill(["ONBOARD_IP", "2001:db8:0:0::/64", NOW]));
+  });
+
   it("limits each client IP to ten submissions an hour and the platform to two hundred a day", () => {
     expect(PUBLIC_SELF_REGISTRATION_RATE_LIMITS.ONBOARD_IP).toEqual({ limit: 10, windowMs: 60 * 60 * 1000 });
     expect(PUBLIC_SELF_REGISTRATION_RATE_LIMITS.ONBOARD_GLOBAL).toEqual({ limit: 200, windowMs: 24 * 60 * 60 * 1000 });

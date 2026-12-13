@@ -1,5 +1,7 @@
 import "server-only";
 
+import { rateLimitPrincipalForIp } from "@/shared/http/trusted-client-ip";
+
 import {
   HospitalOnboardingApplicationStatus,
   HospitalStatus,
@@ -294,7 +296,7 @@ async function consumeSubmissionLimits(
   }
   const limiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
   const now = dependencies.now?.() ?? new Date();
-  if (!await limiter.consume("ONBOARD_IP", client.ipAddress, now)) {
+  if (!await limiter.consume("ONBOARD_IP", rateLimitPrincipalForIp(client.ipAddress), now)) {
     throw new HospitalOnboardingSubmissionRateLimitedError();
   }
   if (!await limiter.consume("ONBOARD_GLOBAL", "GLOBAL", now)) {

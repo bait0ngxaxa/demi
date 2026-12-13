@@ -1,5 +1,7 @@
 import "server-only";
 
+import { rateLimitPrincipalForIp } from "@/shared/http/trusted-client-ip";
+
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import type { PrismaClient } from "@prisma/client";
@@ -45,7 +47,7 @@ function createThrottleKeys(input: AuthAttemptInput, secret: string): ThrottleKe
     { dimension: "IDENTITY", value: input.identityHash },
   ];
   if (input.clientIp && isIP(input.clientIp)) {
-    principals.push({ dimension: "IP", value: input.clientIp });
+    principals.push({ dimension: "IP", value: rateLimitPrincipalForIp(input.clientIp) });
   }
   return principals.map(({ dimension, value }) => ({
     dimension,
