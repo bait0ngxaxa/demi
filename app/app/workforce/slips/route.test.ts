@@ -1,3 +1,4 @@
+import config from "../../../../next.config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
@@ -79,6 +80,12 @@ describe("activation slips route", () => {
     expect(response.headers.get("x-robots-tag")).toContain("noindex");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    const rules = await config.headers?.();
+    const slipCsp = rules?.find(({ source }) => source === "/app/workforce/slips")
+      ?.headers.find(({ key }) => key === "Content-Security-Policy")?.value;
+    expect(slipCsp).toBe(response.headers.get("content-security-policy"));
+    expect(slipCsp).toContain("style-src 'unsafe-inline'");
+    expect(slipCsp).toContain("script-src 'sha256-");
     expect(mockedIssueSlips).toHaveBeenCalledWith(
       { userId: "owner-1" },
       { targetHospitalId: hospitalId, kind: "OSM", userIds: [userA, userB] },
