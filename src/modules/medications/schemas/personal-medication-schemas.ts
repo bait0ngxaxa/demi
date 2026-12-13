@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { utf16String } from "@/shared/utf16-string";
 import {
   INSTRUCTION_TEXT_MAX_LENGTH, INSTRUCTION_TEXT_RAW_MAX_LENGTH,
   MEDICATION_NAME_MAX_LENGTH, MEDICATION_NAME_RAW_MAX_LENGTH,
@@ -6,12 +7,12 @@ import {
 } from "../domain/personal-medication-definitions";
 
 // Lengths use JavaScript UTF-16 code units, including raw input before normalization.
-const medicationName = z.string().max(MEDICATION_NAME_RAW_MAX_LENGTH)
+const medicationName = utf16String(MEDICATION_NAME_RAW_MAX_LENGTH)
   .transform((value) => value.trim().replace(/\s+/gu, " "))
-  .pipe(z.string().min(1).max(MEDICATION_NAME_MAX_LENGTH));
-const instructionText = z.string().max(INSTRUCTION_TEXT_RAW_MAX_LENGTH).nullable().optional()
+  .pipe(utf16String(MEDICATION_NAME_MAX_LENGTH).min(1));
+const instructionText = utf16String(INSTRUCTION_TEXT_RAW_MAX_LENGTH).nullable().optional()
   .transform((value) => value?.trim() || null)
-  .pipe(z.string().max(INSTRUCTION_TEXT_MAX_LENGTH).nullable());
+  .pipe(utf16String(INSTRUCTION_TEXT_MAX_LENGTH).nullable());
 const versionFields = {
   medicationId: z.string().uuid().transform((value) => value.toLowerCase()),
   expectedUpdatedAt: z.string().max(MEDICATION_VERSION_RAW_MAX_LENGTH).datetime({ offset: true }),

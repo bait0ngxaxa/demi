@@ -1,5 +1,6 @@
 import "server-only";
 
+import { maxHeaderSize } from "node:http";
 import { z } from "zod";
 import { isAuthError } from "@supabase/supabase-js";
 import { getServerSupabaseClient, type ServerSupabaseClientOptions } from "@/lib/auth/supabase-server";
@@ -9,9 +10,10 @@ import { ForbiddenError, InfrastructureError, UnauthenticatedError } from "@/sha
 import { unreconciledAccountRecoveryWhere, unreconciledWorkforceResetWhere } from "./credential-recovery-state";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
+// The provider has already verified the JWT. The audience bound only keeps the schema explicit.
 const claimsSchema = z.object({
   sub: z.string().uuid(), session_id: z.string().uuid(),
-  iss: z.string(), aud: z.union([z.string(), z.array(z.string())]),
+  iss: z.string(), aud: z.union([z.string(), z.array(z.string()).max(maxHeaderSize)]),
   exp: z.number().int().positive(),
 });
 

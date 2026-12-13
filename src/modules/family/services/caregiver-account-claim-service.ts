@@ -1,5 +1,7 @@
 import "server-only";
 
+import { rateLimitPrincipalForIp } from "@/shared/http/trusted-client-ip";
+
 import { randomUUID } from "node:crypto";
 import {
   CaregiverInvitationStatus,
@@ -126,7 +128,7 @@ async function consumeClaimLimits(
   }
 
   const limiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
-  if (!await limiter.consume("CG_CLAIM_IP", ipAddress, now)) throw new CaregiverAccountClaimRateLimitedError();
+  if (!await limiter.consume("CG_CLAIM_IP", rateLimitPrincipalForIp(ipAddress), now)) throw new CaregiverAccountClaimRateLimitedError();
 
   const candidateToken = input && typeof input === "object" && "token" in input
     ? caregiverAccountClaimInputSchema.shape.token.safeParse(input.token)

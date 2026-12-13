@@ -63,6 +63,15 @@ describe("public onboarding Hospital projection", () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
+  it("shares HOSPITAL_SEARCH across a /64", async () => {
+    const rateLimiter = { consume: vi.fn().mockResolvedValue(false) };
+    for (const ipAddress of ["2001:db8::1", "2001:db8::2"]) {
+      await expect(searchOnboardingHospitals("แม่ข่าย", { ipAddress }, { rateLimiter, now: () => NOW }))
+        .rejects.toBeInstanceOf(OnboardingHospitalSearchRateLimitedError);
+    }
+    expect(rateLimiter.consume.mock.calls).toEqual(Array(2).fill(["HOSPITAL_SEARCH", "2001:db8:0:0::/64", NOW]));
+  });
+
   it("rate limits the public search per client before any read", async () => {
     const findMany = vi.fn();
     const database = { hospital: { findMany } } as unknown as OnboardingHospitalDatabase;

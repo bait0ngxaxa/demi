@@ -38,6 +38,20 @@ function emptyDatabase(): { database: PrismaClient; transaction: ReturnType<type
 }
 
 describe("public self-registration lookup rate-limit order", () => {
+  it("shares both lookup and miss budgets across a /64", async () => {
+    const { limiter } = recordingLimiter(false);
+    const { database } = emptyDatabase();
+    for (const ipAddress of ["2001:db8::1", "2001:db8::2"]) {
+      await lookupPublicSelfRegistration({ nationalId: NATIONAL_ID }, { ipAddress }, { database, rateLimiter: limiter, now: () => NOW });
+    }
+    const key = "2001:db8:0:0::/64";
+    expect(vi.mocked(limiter.isExhausted).mock.calls).toEqual(Array(2).fill(["IP_MISS", key, NOW]));
+    for (const category of ["IP", "IP_MISS"]) {
+      expect(vi.mocked(limiter.consume).mock.calls.filter(([name]) => name === category))
+        .toEqual(Array(2).fill([category, key, NOW]));
+    }
+  });
+
   it("refuses an IP_MISS-exhausted IP first, without consuming any budget or opening the lookup", async () => {
     const { limiter, calls } = recordingLimiter(true);
     const { database, transaction } = emptyDatabase();

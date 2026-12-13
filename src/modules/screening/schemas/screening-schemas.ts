@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { promsBookletV1QuestionSet } from "../domain/question-sets/proms-booklet-v1";
+
 export const SCREENING_CONFIDENCE_PLAN_MAX_LENGTH = 1_000;
 
 export const screeningRelationshipIdSchema = z.string().uuid();
@@ -59,7 +61,7 @@ export const promsResultSchema = z
   .object({
     itemScores: z.record(z.string().min(1), z.number().int().min(1).max(5)),
     hasProblem: z.boolean(),
-    problemItemKeys: z.array(z.string().min(1)),
+    problemItemKeys: z.array(z.string().min(1)).max(promsBookletV1QuestionSet.questions.length),
   })
   .strict();
 

@@ -13,7 +13,10 @@ export const selfRegistrationRelationshipSchema = z.object({
   hospitalId: z.uuid(),
 }).strict();
 
-export const selfRegistrationRelationshipsSchema = z.array(selfRegistrationRelationshipSchema).min(1);
+// Storage sanity bound only for a server-written JSONB snapshot (two 36-byte UUIDs per entry).
+// Eligibility checks compare the raw length with current relationships before parsing. This is not an input limit.
+const maxStoredRelationships = Math.floor(2 ** 30 / 72);
+export const selfRegistrationRelationshipsSchema = z.array(selfRegistrationRelationshipSchema).min(1).max(maxStoredRelationships);
 
 export const selfRegistrationLookupSchema = z.object({
   nationalId: thaiNationalIdSchema,

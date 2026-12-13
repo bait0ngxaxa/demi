@@ -4,6 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 
+import { SUPABASE_AUTH_COOKIE_OPTIONS } from "./auth-cookie-options";
 import { getServerEnv } from "@/lib/env/server";
 
 export type ServerSupabaseClientOptions = {
@@ -25,6 +26,7 @@ export async function getServerSupabaseClient(
   const env = getServerEnv();
 
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    cookieOptions: SUPABASE_AUTH_COOKIE_OPTIONS,
     ...(clientOptions.exactSessionDeadline ? { global: { fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       // getSession may otherwise refresh an expired/near-expiry cookie before capture.

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { rateLimitPrincipalForIp } from "@/shared/http/trusted-client-ip";
+
 import {
   PatientActivationPurpose,
   Prisma,
@@ -196,7 +198,8 @@ export async function lookupPublicSelfRegistration(
     value: parsed.data.nationalId,
   });
   const rateLimiter = dependencies.rateLimiter ?? createPublicSelfRegistrationRateLimiter();
-  await consumeLookupLimits(identityKeyHash, context.ipAddress, now, rateLimiter);
+  const ipPrincipal = rateLimitPrincipalForIp(context.ipAddress);
+  await consumeLookupLimits(identityKeyHash, ipPrincipal, now, rateLimiter);
 
   let outcome: SelfRegistrationOutcome;
   try {
@@ -250,7 +253,7 @@ export async function lookupPublicSelfRegistration(
   }
 
   // The miss is already answered; its count only limits later lookups from this IP. A store error still fails closed.
-  if (outcome.outcome === "NOT_FOUND") await rateLimiter.consume("IP_MISS", context.ipAddress, now);
+  if (outcome.outcome === "NOT_FOUND") await rateLimiter.consume("IP_MISS", ipPrincipal, now);
   return outcome;
 }
 

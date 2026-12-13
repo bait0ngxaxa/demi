@@ -11,6 +11,8 @@ import { getLineMenuLayout } from "../rich-menu/layout";
 import { buildLineIntentUrl } from "../services/line-deep-link-builder";
 
 const richMenuSchema = z.object({ richMenuId: z.string() }).passthrough();
+// These arrays describe authenticated LINE API responses. Pagination and menu sizes
+// belong to LINE, so the inbound webhook batch limit does not apply here.
 const richMenuListSchema = z.object({ richmenus: z.array(z.object({ richMenuId: z.string(), name: z.string().optional() }).passthrough()) }).passthrough();
 const aliasListSchema = z.object({ aliases: z.array(z.object({ richMenuAliasId: z.string(), richMenuId: z.string() }).passthrough()) }).passthrough();
 const aliasSchema = z.object({ richMenuAliasId: z.string(), richMenuId: z.string() }).passthrough();

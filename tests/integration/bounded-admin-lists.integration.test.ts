@@ -251,13 +251,15 @@ describe("Public onboarding Hospital search (min 2 characters, 10 results, rate 
 
   it("limits each client with the public rate limiter and fails closed without a client address", async () => {
     const rateLimiter = createPublicSelfRegistrationRateLimiter(db, "integration-rate-limit-secret");
-    const ipAddress = `198.51.100.${Math.floor(Math.random() * 200) + 1}-${randomUUID()}`.slice(0, 64);
+    const suffix = randomUUID().slice(0, 8);
+    const prefix = `2001:db8:${suffix.slice(0, 4)}:${suffix.slice(4)}::`;
+    const ipAddress = prefix + "1";
     const now = new Date();
     const { limit } = PUBLIC_SELF_REGISTRATION_RATE_LIMITS.HOSPITAL_SEARCH;
     for (let attempt = 0; attempt < limit; attempt += 1) {
       await searchOnboardingHospitals(token, { ipAddress }, { rateLimiter, now: () => now });
     }
-    await expect(searchOnboardingHospitals(token, { ipAddress }, { rateLimiter, now: () => now }))
+    await expect(searchOnboardingHospitals(token, { ipAddress: prefix + "2" }, { rateLimiter, now: () => now }))
       .rejects.toBeInstanceOf(OnboardingHospitalSearchRateLimitedError);
     await expect(searchOnboardingHospitals(token, { ipAddress: "" }, { rateLimiter, now: () => now })).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   });
