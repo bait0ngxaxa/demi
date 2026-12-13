@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
 import { NextResponse as NextResponseFactory } from "next/server";
 
+import { SUPABASE_AUTH_COOKIE_OPTIONS } from "./auth-cookie-options";
 import { getServerEnv } from "@/lib/env/server";
 import {
   LINE_QUICK_ACTION_RETURN_TO_HEADER,
@@ -90,6 +91,7 @@ export async function updateSupabaseSession(
   let response = createNextResponse(request, lineQuickActionReturnTo);
 
   const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    cookieOptions: SUPABASE_AUTH_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return request.cookies.getAll();
