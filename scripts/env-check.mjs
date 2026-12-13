@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
@@ -21,6 +21,18 @@ function parseArguments(args) {
   return { strict, file: resolve(files[0]) };
 }
 
+function readableCertificate(value) {
+  const certificate = URL.parse(value)?.searchParams.get("sslcert");
+  if (certificate == null) return true;
+  try {
+    const path = resolve(repositoryRoot, "prisma", certificate);
+    accessSync(path, constants.R_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
   const { strict, file } = parseArguments(process.argv.slice(2));
   if (!existsSync(file)) throw new Error("env file not found");
@@ -39,8 +51,15 @@ async function main() {
   for (const name of Object.keys(process.env)) delete process.env[name];
   Object.assign(process.env, values);
 
-  const report = checkDeploymentEnvironment("production");
-  for (const { name, group, status } of report.variables) {
+  const report = checkDeploymentEnvironment(strict ? "production" : "preview");
+  let failed = !report.valid || (strict && report.placeholders.length > 0);
+  for (const { name, group, status: original } of report.variables) {
+    let status = original;
+    if ((name === "DATABASE_URL" || name === "DIRECT_URL") && values[name] &&
+      original !== "INVALID" && !readableCertificate(values[name])) {
+      status = strict ? "INVALID" : "WARN";
+      if (strict) failed = true;
+    }
     console.log(`${status.padEnd(11)} ${group.padEnd(10)} ${name}`);
   }
   console.log("");
@@ -49,7 +68,6 @@ async function main() {
   const unknown = Object.keys(values).filter((name) => !DEPLOYMENT_ENVIRONMENT_VARIABLES.includes(name) && !retired.includes(name));
   if (unknown.length > 0) console.log(`\nnot read by DEMI (remove): ${unknown.join(", ")}`);
 
-  const failed = !report.valid || (strict && report.placeholders.length > 0);
   if (report.placeholders.length > 0) {
     console.log(`\n${report.placeholders.length} placeholder value(s) must be replaced before deploying${strict ? "" : " (use --strict to fail on them)"}`);
   }

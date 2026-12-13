@@ -6,8 +6,8 @@ const nationalIdKey = Buffer.alloc(32, "n").toString("base64");
 
 const core = {
   NODE_ENV: "production",
-  DATABASE_URL: "postgresql://user:pass@db.example.org:5432/postgres",
-  DIRECT_URL: "postgresql://user:pass@db.example.org:5432/postgres",
+  DATABASE_URL: "postgresql://user:pass@db.example.org:5432/postgres?sslmode=require&sslaccept=strict",
+  DIRECT_URL: "postgresql://user:pass@db.example.org:5432/postgres?sslmode=require&sslaccept=strict",
   IDENTITY_HASH_SECRET: "i".repeat(40),
   DEMI_APP_SIGNING_SECRET: "s".repeat(40),
   NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
@@ -31,6 +31,17 @@ describe("deployment environment check", () => {
     for (const [name, value] of Object.entries(core)) vi.stubEnv(name, value);
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it.each(["DATABASE_URL", "DIRECT_URL"])("requires verified TLS in production for %s", (name) => {
+    for (const query of ["", "?sslmode=require", "?sslaccept=strict", "?sslmode=require&sslaccept=strict&sslmode=prefer"]) {
+      vi.stubEnv(name, "postgresql://localhost/test" + query);
+      expect(status(checkDeploymentEnvironment("production"), name)).toBe("INVALID");
+      expect(checkDeploymentEnvironment("runtime").valid).toBe(false);
+    }
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv(name, "postgresql://localhost/test");
+    expect(checkDeploymentEnvironment("runtime").valid).toBe(true);
+  });
 
   it("accepts the runtime core and checks only that group for readiness", () => {
     const report = checkDeploymentEnvironment("runtime");

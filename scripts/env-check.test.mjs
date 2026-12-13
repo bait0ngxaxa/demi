@@ -40,6 +40,26 @@ const realLike = (text) => text
 describe("npm run env:check", () => {
   afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
+  it.each(["sslmode=prefer", "sslmode=require&sslaccept=strict&sslcert=missing-secret-ca.crt"])(
+    "warns in preview and rejects unsafe database configuration in strict mode (%s)", (query) => {
+      const path = variant("unsafe.env", (text) => realLike(text).replaceAll("sslmode=require&sslaccept=strict", query));
+      const preview = check(path);
+      const strict = check("--strict", path);
+      expect(preview.status).toBe(0);
+      expect(strict.status).toBe(1);
+      for (const name of ["DATABASE_URL", "DIRECT_URL"]) {
+        expect(preview.output).toMatch(new RegExp("WARN +CORE +" + name));
+        expect(strict.output).toMatch(new RegExp("INVALID +CORE +" + name));
+      }
+      expect(preview.output + strict.output).not.toMatch(/missing-secret|Sup3rSecret|postgresql:/u);
+    },
+  );
+
+  it("accepts a readable certificate relative to prisma", () => {
+    const path = variant("readable.env", (text) => realLike(text).replaceAll("sslaccept=strict", "sslaccept=strict&sslcert=schema.prisma"));
+    expect(check("--strict", path).status).toBe(0);
+  });
+
   it("passes on .env.production.example and reports its placeholders", () => {
     const { status, output } = check(example);
     expect(status).toBe(0);

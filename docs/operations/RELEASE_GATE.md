@@ -68,6 +68,7 @@
 | T-21 | Supabase password settings match [ADR-0030](../adr/0030-password-policy-length-8.md) (Minimum password length = 8, Password Requirements = No required characters ตาม `SUPABASE_PRODUCTION.md` §4) และบน production รหัสผ่านตัวอักษรล้วน 8 ตัวที่ไม่อยู่ใน blocklist ตั้งได้ทั้งตอน activation และตอนเปลี่ยนรหัสผ่าน; รหัสที่อยู่ใน blocklist (เช่น `password1`) ถูกปฏิเสธพร้อมเหตุผล | owner | screenshot การตั้งค่า + ผลทดสอบ (ไม่ใส่รหัสผ่านจริงของผู้ใช้) | เปิด |
 | T-22 | Supabase Auth rate limits ยกตาม [`RATE_LIMIT_OPERATIONS.md`](RATE_LIMIT_OPERATIONS.md) §1: `rate_limit_token_refresh` และ `rate_limit_otp` ตามสูตร §1.2; `security_sb_forwarded_for_enabled` ยังเป็น `false`; login ด้วยบัญชีทดสอบสำเร็จ | ผู้ดูแลระบบ | ค่าก่อน/หลังจาก §1.1 (ไม่ใส่ token), ผล Logs → Auth Status = 429 ย้อนหลัง 24 ชม. | เปิด |
 | T-23 | Cloudflare rate limiting rule `demi-public-auth-flood-ceiling` deploy ตาม [`RATE_LIMIT_OPERATIONS.md`](RATE_LIMIT_OPERATIONS.md) §2 (40 คำขอ/10 วินาที/IP, block 10 วินาที, ไม่รวม `/api/line/webhook`) | ผู้ดูแลระบบ | screenshot กฎ, ผล curl §2.3 ที่เห็น 200 แล้วเป็น 429, LINE webhook Verify = Success หลังเปิดกฎ | เปิด |
+| T-24 | ยืนยัน TLS ฐานข้อมูลทั้งสอง URL | ผู้ดูแลระบบ | `env:check --strict` ผ่าน และเมื่อจงใจใช้ CA ผิดบน UAT แอปเชื่อมต่อไม่ได้ จากนั้นคืน CA ที่ถูกต้องและตรวจซ้ำ | เปิด |
 
 ### A.2 Product feature gaps (product backlog)
 

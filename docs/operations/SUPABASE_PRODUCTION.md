@@ -16,13 +16,15 @@
 3. Compute: เริ่มที่ค่า default ของ Pro แล้วดูการใช้งานจริงก่อนปรับ
 4. บันทึก `<PROJECT_REF>` ลงหลักฐานใน `RELEASE_GATE.md`
 
+5. ดาวน์โหลด CA ของฐานข้อมูลจาก Project Settings → Database → SSL Configuration แล้วติดตั้งบน VPS ด้วย `sudo install -o root -g root -m 0644 supabase-ca.crt /etc/demi/supabase-ca.crt` เพิ่ม `sslmode=require&sslaccept=strict&sslcert=/etc/demi/supabase-ca.crt` ในทั้งสอง URL ตาม §2 โดยแทนที่พารามิเตอร์เดิมที่ชื่อซ้ำ
+
 ## 2. Database connection และ network
 
 - Project Settings → Database → **SSL enforcement**: On
 - **Network restrictions**: อนุญาตเฉพาะ `<VPS_PUBLIC_IP>/32` (และ IP ของผู้ดูแลชั่วคราวเฉพาะตอนทำ restore drill)
 - connection string ที่ใช้ใน `/etc/demi/demi.env`:
-  - `DATABASE_URL`: **Session pooler** (port 5432, host `aws-0-<SUPABASE_REGION>.pooler.supabase.com`, user `postgres.<PROJECT_REF>`) ต่อท้าย `?connection_limit=5` server เป็น process เดียวที่รันยาว ไม่ต้องใช้ transaction pooler (6543) ต้องให้ pool ≥ 2 เพราะ scheduler tick ถือ connection หนึ่งไว้สำหรับ lock (E1 §2)
-  - `DIRECT_URL`: Session pooler ตัวเดียวกัน (ไม่ต้องมี `connection_limit`) หรือ Direct connection ถ้า VPS มี IPv6
+  - `DATABASE_URL`: **Session pooler** (port 5432, host `aws-0-<SUPABASE_REGION>.pooler.supabase.com`, user `postgres.<PROJECT_REF>`) ต่อท้าย `?connection_limit=5&sslmode=require&sslaccept=strict&sslcert=/etc/demi/supabase-ca.crt` server เป็น process เดียวที่รันยาว ไม่ต้องใช้ transaction pooler (6543) ต้องให้ pool ≥ 2 เพราะ scheduler tick ถือ connection หนึ่งไว้สำหรับ lock (E1 §2)
+  - `DIRECT_URL`: Session pooler ตัวเดียวกัน (ไม่ต้องมี `connection_limit`) หรือ Direct connection ถ้า VPS มี IPv6 ต่อท้าย `?sslmode=require&sslaccept=strict&sslcert=/etc/demi/supabase-ca.crt`
 - app ต่อด้วย role `postgres` ผ่าน Prisma ต้องอ่าน `_prisma_migrations` ได้ (readiness และ LINE disconnection readiness ใช้ตารางนี้)
 - **JIT ต้องปิด** (`jit = off` เป็นค่าเริ่มต้นของ Supabase ห้ามเปิด) ถ้าเปิด JIT statement ของหน้าจัดบริการ (care tracking) จะเสียเวลา compile ราว 2 วินาทีทุก request เมื่อโรงพยาบาลมีผู้ป่วยตั้งแต่หลักพันคนขึ้นไป (ดู [CARE_TRACKING_PERF.md](../engineering/CARE_TRACKING_PERF.md)) ตรวจด้วย role ที่ app ใช้: `select current_setting('jit');` ต้องได้ `off` และ `select setconfig from pg_db_role_setting where array_to_string(setconfig, ',') ilike '%jit%';` ต้องไม่มีแถวที่ตั้ง `jit=on` หลัง deploy ค่า `checks.jitOff` ของ `/api/health` ต้องเป็น `true` (ตรวจด้วย role ที่แอปใช้จริง)
 

@@ -24,8 +24,8 @@ import {
  */
 
 export type DeploymentVariableGroup = "CORE" | "OPTIONAL" | "RETIRED";
-export type DeploymentVariableStatus = "OK" | "PLACEHOLDER" | "UNSET" | "MISSING" | "INVALID" | "RETIRED";
-export type DeploymentEnvironmentProfile = "runtime" | "production";
+export type DeploymentVariableStatus = "OK" | "WARN" | "PLACEHOLDER" | "UNSET" | "MISSING" | "INVALID" | "RETIRED";
+export type DeploymentEnvironmentProfile = "runtime" | "production" | "preview";
 
 export type DeploymentEnvironmentReport = {
   readonly variables: ReadonlyArray<{ name: string; group: DeploymentVariableGroup; status: DeploymentVariableStatus }>;
@@ -205,11 +205,18 @@ function invalidOptional(): string[] {
   return invalid;
 }
 
+function hasVerifiedTls(value: string): boolean {
+  const params = URL.parse(value)?.searchParams;
+  return params !== undefined && params.getAll("sslmode").length === 1 && params.get("sslmode") === "require" &&
+    params.getAll("sslaccept").length === 1 && params.get("sslaccept") === "strict" &&
+    params.getAll("sslcert").length <= 1 && params.get("sslcert") !== "";
+}
+
 export function checkDeploymentEnvironment(profile: DeploymentEnvironmentProfile): DeploymentEnvironmentReport {
-  const checked: Array<keyof typeof GROUPS> = profile === "production" ? ["CORE", "OPTIONAL"] : ["CORE"];
+  const checked: Array<keyof typeof GROUPS> = profile !== "runtime" ? ["CORE", "OPTIONAL"] : ["CORE"];
   const invalid = new Set([
     ...invalidCore(),
-    ...(profile === "production" ? [...invalidProduction(), ...invalidOptional()] : []),
+    ...(profile !== "runtime" ? [...invalidProduction(), ...invalidOptional()] : []),
   ]);
   const required = new Set<DeploymentVariableGroup>(["CORE"]);
   const configured = checked.flatMap((group) => GROUPS[group].map((name) => {
@@ -218,10 +225,13 @@ export function checkDeploymentEnvironment(profile: DeploymentEnvironmentProfile
     if (value === undefined && !invalid.has(name)) status = "UNSET";
     else if (value === undefined) status = required.has(group) ? "MISSING" : "INVALID";
     else if (invalid.has(name)) status = "INVALID";
-    else status = isPlaceholderValue(value) ? "PLACEHOLDER" : "OK";
+    else if ((name === "DATABASE_URL" || name === "DIRECT_URL") &&
+      (profile !== "runtime" || process.env.NODE_ENV === "production") && !hasVerifiedTls(value)) {
+      status = profile === "preview" ? "WARN" : "INVALID";
+    } else status = isPlaceholderValue(value) ? "PLACEHOLDER" : "OK";
     return { name, group, status };
   }));
-  const retired = profile === "production"
+  const retired = profile !== "runtime"
     ? presentRetiredVariables().map((name) => ({ name, group: "RETIRED" as const, status: "RETIRED" as const }))
     : [];
   const variables = [...configured, ...retired];
