@@ -12,6 +12,7 @@ import { assertPasswordNotPersonal } from "@/modules/auth/domain/password-person
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
+import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { LegalAcceptanceInput } from "@/modules/legal/schemas/legal-schemas";
 import {
@@ -129,6 +130,7 @@ async function createBootstrapIdentity(
   database: PlatformAdminBootstrapDatabase,
   input: {
     identityKeyHash: string;
+    nationalId: string;
     givenName: string;
     familyName: string;
   },
@@ -142,6 +144,12 @@ async function createBootstrapIdentity(
           familyName: input.familyName,
         },
         select: { id: true },
+      });
+      // ADR-0037 NID-D6: the bootstrap identifier is a login identifier; only a 13-digit national ID is stored.
+      await recordPersonNationalId(transaction, {
+        personId: person.id,
+        identityKeyHash: input.identityKeyHash,
+        nationalId: input.nationalId,
       });
 
       const user = await transaction.user.create({
@@ -408,6 +416,7 @@ export async function bootstrapPlatformAdmin(
 
   const identity = await createBootstrapIdentity(database, {
     identityKeyHash,
+    nationalId: parsed.data.nationalId,
     givenName: parsed.data.givenName,
     familyName: parsed.data.familyName,
   });

@@ -34,7 +34,8 @@ const realLike = (text) => text
   .replace("https://prod-origin.placeholder.invalid", "https://demi.example.org")
   .replace("DEMI_LINE_LOGIN_CHANNEL_ID=0000000000", "DEMI_LINE_LOGIN_CHANNEL_ID=1234567890")
   .replace("NEXT_PUBLIC_DEMI_LINE_LIFF_ID=0000000000-placeholder", "NEXT_PUBLIC_DEMI_LINE_LIFF_ID=1234567890-AbCdEfGh")
-  .replace("U00000000000000000000000000000000", "U1234567890abcdef1234567890abcdef");
+  .replace("U00000000000000000000000000000000", "U1234567890abcdef1234567890abcdef")
+  .replace(/^DEMI_NATIONAL_ID_KEYS=.*$/mu, `DEMI_NATIONAL_ID_KEYS=1:${Buffer.alloc(32, 7).toString("base64")}`);
 
 describe("npm run env:check", () => {
   afterAll(() => rmSync(directory, { recursive: true, force: true }));

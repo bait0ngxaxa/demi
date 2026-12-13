@@ -12,7 +12,9 @@ import {
   revokeCaregiverInvitationTakeoverSessionsAfterCommit,
   type CaregiverInvitationTakeoverTask,
 } from "@/modules/account-security/services/caregiver-invitation-takeover-lock";
+import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
+import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { createPatientBaselineInTransaction } from "@/modules/patient-baseline/services/patient-baseline-transaction";
 import { setPatientClassificationInTransaction } from "@/modules/patient-classification/services/patient-classification-transaction";
 import { createImportedPatientHealthHistoryInTransaction } from "@/modules/patient-hospital-profile/services/patient-health-history-service";
@@ -25,7 +27,9 @@ import {
 
 import type { PatientProvisioningImportCandidate } from "../import/patient-import-contract";
 import { readPatientImportProfile } from "../import/patient-import-profile";
+import type { ProvisionPatientInput } from "../schemas/patient-provisioning-schemas";
 import {
+  assertPatientProvisioningActorInDatabase,
   PatientProvisioningConflictError,
   provisionPatientInTransaction,
 } from "./patient-provisioning-transaction";
@@ -56,7 +60,7 @@ import type {
   PatientRosterImportDatabase,
   PatientRosterImportServiceDependencies,
 } from "./patient-roster-import-types";
-import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 export type {
   PatientImportBaselineStatus,
@@ -129,6 +133,38 @@ type PatientRosterImportRowCommit = {
   result: PatientRosterImportRowResult;
   takeoverTask: CaregiverInvitationTakeoverTask | null;
 };
+
+/**
+ * ADR-0037 NID-D6 (verified backfill): a row that names a Patient this Hospital already has writes nothing else,
+ * but stores the national ID of that Person when none is stored yet. The value hashes to the Person, the actor is
+ * re-checked in the transaction, and a failure leaves the row result unchanged.
+ */
+async function backfillExistingPatientNationalId(
+  actor: ActorContext,
+  input: ProvisionPatientInput,
+  dependencies: PatientRosterImportServiceDependencies,
+): Promise<void> {
+  if (input.identity.namespace !== THAI_NATIONAL_IDENTITY_NAMESPACE) return;
+
+  try {
+    await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
+      await assertPatientProvisioningActorInDatabase(transaction, actor.userId, input.targetHospitalId, "BULK");
+      const identityKeyHash = hashIdentityReference(input.identity);
+      const person = await transaction.person.findFirst({
+        where: {
+          identityKeyHash,
+          patientProfile: { is: { hospitalRelationships: { some: { hospitalId: input.targetHospitalId } } } },
+        },
+        select: { id: true },
+      });
+      if (!person) return;
+      await recordPersonNationalId(transaction, { personId: person.id, identityKeyHash, nationalId: input.identity.value });
+    }, dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES);
+  } catch (error: unknown) {
+    if (error instanceof ForbiddenError) throw error;
+    reportUnexpectedError("patient-provisioning.backfillExistingPatientNationalId", error);
+  }
+}
 
 async function importPatientRosterRow(
   actor: ActorContext,
@@ -455,6 +491,9 @@ export async function importPatientRoster(
     const previewResult = getResultStatusForPreview(previewRow);
 
     if (previewResult) {
+      if (previewResult === "ALREADY_EXISTS" && candidate.input) {
+        await backfillExistingPatientNationalId(actor, candidate.input, dependencies);
+      }
       rows.push(toImportResultRow(previewRow, previewResult));
       continue;
     }
@@ -473,6 +512,9 @@ export async function importPatientRoster(
       );
 
       if (isExistingRow(result)) {
+        if (result.existing.classification === "ALREADY_EXISTS") {
+          await backfillExistingPatientNationalId(actor, candidate.input, dependencies);
+        }
         rows.push(
           toImportResultRow(previewRow, result.existing.classification, result.existing.reason),
         );

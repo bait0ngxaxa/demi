@@ -30,7 +30,8 @@ import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
  * registry does not, so an unknown relation always makes the record NOT deletable (fail closed).
  *
  * - OWNER_SIDE: the foreign key this row holds (its parent); never data about the record.
- * - CHECKED: inspected explicitly below (the record itself, or an unmodified import snapshot).
+ * - CHECKED: inspected explicitly below (the record itself, or an unmodified import snapshot), or
+ *   `Person.nationalIdentity` (ADR-0037 NID-D8): the encrypted national ID, deleted with the Person.
  * - EMPTY: any row at all blocks deletion.
  */
 type RelationRule = "OWNER_SIDE" | "CHECKED" | "EMPTY";
@@ -146,6 +147,7 @@ export const personRelationRules = {
   user: "CHECKED",
   patientProfile: "CHECKED",
   patientAccessRequestsResolved: "EMPTY",
+  nationalIdentity: "CHECKED",
 } as const satisfies Record<Relations<Prisma.PersonInclude>, RelationRule>;
 
 export const patientProfileRelationRules = {
@@ -543,6 +545,8 @@ async function deleteRecordInTransaction(transaction: Prisma.TransactionClient, 
   await transaction.patientActivation.deleteMany({ where: { userId: assessment.userId } });
   await transaction.userRole.deleteMany({ where: { userId: assessment.userId } });
   await transaction.user.delete({ where: { id: assessment.userId } });
+  // ADR-0037 NID-D8: explicit, although the foreign key also cascades.
+  await transaction.personNationalIdentity.deleteMany({ where: { personId: assessment.personId } });
   await transaction.person.delete({ where: { id: assessment.personId } });
 }
 

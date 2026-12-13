@@ -22,6 +22,9 @@ const applicationId = "33333333-3333-4333-8333-333333333333";
 const hospitalId = "44444444-4444-4444-8444-444444444444";
 const providerSubject = "55555555-5555-4555-8555-555555555555";
 
+/** ADR-0037: the national ID row written inside the applicant identity transaction. */
+const nationalIdentityUpsert = vi.fn();
+
 function createDatabase(overrides: {
   existingPerson?: boolean;
   existingApplication?: boolean;
@@ -32,6 +35,7 @@ function createDatabase(overrides: {
   notOnboardable?: boolean;
 } = {}): HospitalOnboardingDatabase {
   const statusAtCommit = overrides.statusAtCommit ?? HospitalStatus.PENDING_VERIFICATION;
+  nationalIdentityUpsert.mockReset().mockResolvedValue({ personId });
   const transaction = {
     ...legalTablesMock(),
     hospital: {
@@ -41,6 +45,9 @@ function createDatabase(overrides: {
     person: {
       create: vi.fn().mockResolvedValue({ id: personId }),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    personNationalIdentity: {
+      upsert: nationalIdentityUpsert,
     },
     user: {
       create: vi.fn().mockResolvedValue({ id: userId }),
@@ -187,6 +194,11 @@ describe("hospital onboarding application service", () => {
       userId,
       password: validInput.password,
     });
+    // ADR-0037 NID-D6: the national ID is stored with the new Person, encrypted.
+    expect(nationalIdentityUpsert).toHaveBeenCalledOnce();
+    const [{ create }] = nationalIdentityUpsert.mock.calls[0] as [{ create: Record<string, unknown> }];
+    expect(create).toMatchObject({ personId, keyVersion: 1 });
+    expect(Buffer.from(create.ciphertext as Uint8Array).toString("utf8")).not.toContain(validInput.nationalId);
     expect(database.hospitalOnboardingApplication.findFirst).toHaveBeenCalledWith({
       where: { hospitalId },
       select: { id: true },

@@ -537,7 +537,10 @@ describe("report pipeline end to end (P1 Part D)", () => {
       expect(cells(sheet, countRow + 1, 1, 6)).toEqual(["ความสัมพันธ์ผู้ป่วยที่ยังไม่มี Program", 1, "กลุ่มเสี่ยง (Pre-DM)", 0, "Program ACTIVE / COMPLETED", "0 / 1"]);
     }
 
-    const identity = ["ทดสอบสมชาย", `รายงาน${suffix}`, `HN-${suffix}`, 4, `ทดสอบอสม ทดสอบ${suffix}`, startedOn];
+    // ADR-0037 NID-D7: column D is the imported national ID as a text cell; the HN is not exported.
+    const nationalId = syntheticNationalId(Number.parseInt(suffix, 16) % 1_000_000);
+    for (const sheet of [dashboard, service]) expect(sheet.getCell("D9").numFmt).toBe("@");
+    const identity = ["ทดสอบสมชาย", `รายงาน${suffix}`, nationalId, 4, `ทดสอบอสม ทดสอบ${suffix}`, startedOn];
     expect(dashboard.columnCount).toBe(52);
     expect(service.columnCount).toBe(87);
     expect(dashboard.getCell("AR8").text).toBe("ครั้งเพิ่มเติม (จำนวน)");

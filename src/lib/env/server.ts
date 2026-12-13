@@ -41,6 +41,70 @@ export const serverEnvSchema = z
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+/**
+ * ADR-0037 NID-D4: the national ID keyring. `DEMI_NATIONAL_ID_KEYS` is a comma-separated list of
+ * `version:base64key` entries, each key exactly 32 bytes; `DEMI_NATIONAL_ID_KEY_CURRENT` names the version that
+ * encrypts new rows. Rows are decrypted with the version they were written with, so an old version stays listed
+ * until its rows are re-encrypted. No key may equal IDENTITY_HASH_SECRET or DEMI_APP_SIGNING_SECRET.
+ */
+export const NATIONAL_ID_KEY_BYTES = 32;
+const NATIONAL_ID_KEY_ENTRY = /^([1-9]\d{0,8}):([A-Za-z0-9+/]+={0,2})$/u;
+const NATIONAL_ID_KEYRING_UNAVAILABLE_MESSAGE = "National ID keyring is not configured correctly";
+
+export type NationalIdKeyring = {
+  readonly currentVersion: number;
+  readonly keys: ReadonlyMap<number, Buffer>;
+};
+
+function nationalIdKeyEqualsSecret(entry: { encoded: string; key: Buffer }, secret: string | undefined): boolean {
+  if (secret === undefined) return false;
+  const trimmed = secret.trim();
+  return entry.encoded === trimmed || entry.key.equals(Buffer.from(trimmed, "utf8"));
+}
+
+export const nationalIdKeyringEnvSchema = z
+  .object({
+    DEMI_NATIONAL_ID_KEYS: z.string().trim().min(1).max(4096),
+    DEMI_NATIONAL_ID_KEY_CURRENT: z.string().trim().regex(/^[1-9]\d{0,8}$/u),
+    IDENTITY_HASH_SECRET: z.string().optional(),
+    DEMI_APP_SIGNING_SECRET: z.string().optional(),
+  })
+  .transform((value, context): NationalIdKeyring => {
+    const keys = new Map<number, Buffer>();
+    for (const raw of value.DEMI_NATIONAL_ID_KEYS.split(",")) {
+      const match = NATIONAL_ID_KEY_ENTRY.exec(raw.trim());
+      const version = match ? Number(match[1]) : Number.NaN;
+      const encoded = match?.[2] ?? "";
+      const key = Buffer.from(encoded, "base64");
+      if (!match || key.length !== NATIONAL_ID_KEY_BYTES || key.toString("base64") !== encoded) {
+        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "Each national ID key must be version:base64 of exactly 32 bytes" });
+        return z.NEVER;
+      }
+      if (keys.has(version)) {
+        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "National ID key versions must be unique" });
+        return z.NEVER;
+      }
+      if (
+        nationalIdKeyEqualsSecret({ encoded, key }, value.IDENTITY_HASH_SECRET) ||
+        nationalIdKeyEqualsSecret({ encoded, key }, value.DEMI_APP_SIGNING_SECRET)
+      ) {
+        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "National ID keys must differ from every other secret" });
+        return z.NEVER;
+      }
+      if ([...keys.values()].some((existing) => existing.equals(key))) {
+        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "National ID key versions must hold different keys" });
+        return z.NEVER;
+      }
+      keys.set(version, key);
+    }
+    const currentVersion = Number(value.DEMI_NATIONAL_ID_KEY_CURRENT);
+    if (!keys.has(currentVersion)) {
+      context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEY_CURRENT"], message: "The current national ID key version is not in the keyring" });
+      return z.NEVER;
+    }
+    return { currentVersion, keys };
+  });
+
 export const supabaseAdminEnvSchema = z
   .object({
     NEXT_PUBLIC_SUPABASE_URL: z.url(),
@@ -186,6 +250,32 @@ export function getServerEnv(): ServerEnv {
 
   cachedServerEnv = result.data;
   return cachedServerEnv;
+}
+
+let cachedNationalIdKeyring: NationalIdKeyring | undefined;
+
+/**
+ * ADR-0037: read only by `src/modules/identity/services/national-id-vault.ts`. Fails closed: without a valid
+ * keyring no national ID is written or read, and the error never carries a key or a value.
+ */
+export function getNationalIdKeyring(): NationalIdKeyring {
+  if (cachedNationalIdKeyring) {
+    return cachedNationalIdKeyring;
+  }
+
+  const result = nationalIdKeyringEnvSchema.safeParse({
+    DEMI_NATIONAL_ID_KEYS: process.env.DEMI_NATIONAL_ID_KEYS,
+    DEMI_NATIONAL_ID_KEY_CURRENT: process.env.DEMI_NATIONAL_ID_KEY_CURRENT,
+    IDENTITY_HASH_SECRET: process.env.IDENTITY_HASH_SECRET,
+    DEMI_APP_SIGNING_SECRET: process.env.DEMI_APP_SIGNING_SECRET,
+  });
+
+  if (!result.success) {
+    throw new Error(NATIONAL_ID_KEYRING_UNAVAILABLE_MESSAGE);
+  }
+
+  cachedNationalIdKeyring = result.data;
+  return cachedNationalIdKeyring;
 }
 
 export function getSupabaseAdminEnv(): SupabaseAdminEnv {

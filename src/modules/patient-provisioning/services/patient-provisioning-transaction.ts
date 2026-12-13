@@ -20,6 +20,8 @@ import {
   createIdentityStore,
   resolvePerson,
 } from "@/modules/identity/services/identity-service";
+import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
+import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { userHasWorkforceAuthority } from "@/modules/identity/services/workforce-authority";
 import {
   ConflictError,
@@ -196,6 +198,15 @@ async function resolvePatientPerson(
       "IDENTITY_CONFLICT",
       "The existing Person has conflicting authoritative name data",
     );
+  }
+
+  // ADR-0037 NID-D6: the hospital-proofed national ID, for a new Person or a matched one that has no row yet.
+  if (input.identity.namespace === THAI_NATIONAL_IDENTITY_NAMESPACE) {
+    await recordPersonNationalId(transaction, {
+      personId: resolved.id,
+      identityKeyHash: resolved.identityKeyHash,
+      nationalId: input.identity.value,
+    });
   }
 
   const data: Prisma.PersonUpdateInput = {};

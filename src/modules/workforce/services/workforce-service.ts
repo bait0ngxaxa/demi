@@ -62,6 +62,7 @@ import {
   hashIdentityReference,
   resolvePerson,
 } from "@/modules/identity/services/identity-service";
+import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import {
   ApplicationError,
   ConflictError,
@@ -1125,6 +1126,12 @@ export async function resolveWorkforceGrantee(
     },
     createIdentityStore(transaction),
   );
+  // ADR-0037 NID-D6: the national ID entered by the authorised provisioner, for a new or matched Person.
+  await recordPersonNationalId(transaction, {
+    personId: person.id,
+    identityKeyHash: person.identityKeyHash,
+    nationalId: input.nationalId,
+  });
 
   const granteeSelect = {
     id: true,

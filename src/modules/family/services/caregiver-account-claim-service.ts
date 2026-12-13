@@ -25,6 +25,7 @@ import {
   hashIdentityReference,
   identityKeyHashesMatch,
 } from "@/modules/identity/services/identity-service";
+import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import {
   ConflictError,
   InfrastructureError,
@@ -338,6 +339,12 @@ export async function createCaregiverAccountFromInvitation(
           nameIsSelfAsserted: true,
         },
         select: { id: true },
+      });
+      // ADR-0037 NID-D6: the national ID already matched the invitation's recipient hash above.
+      await recordPersonNationalId(transaction, {
+        personId: person.id,
+        identityKeyHash: personHash,
+        nationalId: parsed.data.nationalId,
       });
       await transaction.user.create({
         data: {

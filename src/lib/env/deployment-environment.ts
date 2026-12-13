@@ -9,6 +9,7 @@ import {
   lineLiffIdEnvSchema,
   lineLoginEnvSchema,
   lineMessagingEnvSchema,
+  nationalIdKeyringEnvSchema,
   patientEvidenceStorageEnvSchema,
   resolveLineWorkspaceLiffId,
   serverEnvSchema,
@@ -46,6 +47,8 @@ const GROUPS: Readonly<Record<Exclude<DeploymentVariableGroup, "RETIRED">, reado
     "SUPABASE_PATIENT_EVIDENCE_BUCKET",
     "DEMI_HOSPITAL_REPORTING_CURSOR_SECRET",
     "DEMI_LINE_PUBLIC_ORIGIN",
+    "DEMI_NATIONAL_ID_KEYS",
+    "DEMI_NATIONAL_ID_KEY_CURRENT",
   ],
   OPTIONAL: [
     "DEMI_ALLOW_TEST_NATIONAL_IDS",
@@ -150,6 +153,9 @@ function invalidCore(): string[] {
       ? ["DEMI_HOSPITAL_REPORTING_CURSOR_SECRET"]
       : []),
     ...(succeeds(getApplicationPublicOrigin) ? [] : ["DEMI_LINE_PUBLIC_ORIGIN"]),
+    // ADR-0037 NID-D4: the keyring parses, the current version exists and no key repeats another secret.
+    ...schemaFailures(nationalIdKeyringEnvSchema, ["DEMI_NATIONAL_ID_KEYS", "DEMI_NATIONAL_ID_KEY_CURRENT", "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET"])
+      .filter((name) => name === "DEMI_NATIONAL_ID_KEYS" || name === "DEMI_NATIONAL_ID_KEY_CURRENT"),
   ];
 }
 
