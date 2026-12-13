@@ -13,7 +13,10 @@ export const selfRegistrationRelationshipSchema = z.object({
   hospitalId: z.uuid(),
 }).strict();
 
-export const selfRegistrationRelationshipsSchema = z.array(selfRegistrationRelationshipSchema).min(1);
+// Server-written JSONB snapshot. Each entry stores two UUID strings (at least
+// 72 bytes) within PostgreSQL's 1 GiB field limit. No business cap on hospitals.
+const maxStoredRelationships = Math.floor(2 ** 30 / 72);
+export const selfRegistrationRelationshipsSchema = z.array(selfRegistrationRelationshipSchema).min(1).max(maxStoredRelationships);
 
 export const selfRegistrationLookupSchema = z.object({
   nationalId: thaiNationalIdSchema,

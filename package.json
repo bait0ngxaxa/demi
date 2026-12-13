@@ -44,7 +44,7 @@
     "test:db:migrate:appointments-populated": "node scripts/integration.mjs migrate:appointments-populated"
   },
   "dependencies": {
-    "@fastify/busboy": "3.2.1",
+    "@fastify/busboy": "3.2.7",
     "@line/liff": "2.31.1",
     "@prisma/client": "^6.19.2",
     "@supabase/ssr": "^0.12.4",
@@ -60,7 +60,7 @@
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "yauzl": "^3.4.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "overrides": {
     "exceljs": {

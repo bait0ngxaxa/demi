@@ -273,8 +273,9 @@ export function selfRegistrationRelationshipsMatch(
   current: readonly SelfRegistrationRelationship[],
   boundValue: unknown,
 ): boolean {
+  if (!Array.isArray(boundValue) || boundValue.length !== current.length) return false;
   const parsed = selfRegistrationRelationshipsSchema.safeParse(boundValue);
-  if (!parsed.success || parsed.data.length !== current.length) return false;
+  if (!parsed.success) return false;
   const currentKeys = new Set(current.map(({ kind, id, hospitalId }) => `${kind}:${id}:${hospitalId}`));
   const boundKeys = new Set(parsed.data.map(({ kind, id, hospitalId }) => `${kind}:${id}:${hospitalId}`));
   return boundKeys.size === parsed.data.length && currentKeys.size === current.length &&

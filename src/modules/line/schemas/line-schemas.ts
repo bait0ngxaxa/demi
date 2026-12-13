@@ -51,7 +51,7 @@ export const lineWebhookEventSchema = z.object({
 
 export const lineWebhookEnvelopeSchema = z.object({
   destination: z.string().regex(/^U[0-9a-f]{32}$/iu),
-  events: z.array(z.unknown()),
+  events: z.array(z.unknown()).max(100),
 }).passthrough();
 
 export type LineIntentActionInput = z.infer<typeof lineIntentActionSchema>;

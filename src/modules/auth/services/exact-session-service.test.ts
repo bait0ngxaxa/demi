@@ -1,3 +1,4 @@
+import { maxHeaderSize } from "node:http";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ client: vi.fn(), owner: vi.fn(), env: vi.fn() }));
@@ -24,6 +25,11 @@ describe("Auth-owned current live exact-session verification", () => {
     expect(auth.getClaims).toHaveBeenCalledWith("captured-jwt"); expect(auth.getUser).toHaveBeenCalledWith("captured-jwt");
     expect(auth.getSession).toHaveBeenCalledOnce();
     await getLiveExactSession(); expect(auth.getUser).toHaveBeenCalledTimes(2);
+  });
+  it("rejects an audience list larger than the session transport", async () => {
+    const auth = provider({ ...claims(), aud: Array.from({ length: maxHeaderSize + 1 }, () => "authenticated") });
+    await expect(getLiveExactSession()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(auth.getUser).not.toHaveBeenCalled();
   });
   it.each([
     { exp: 1 }, { sub: "not-uuid" }, { session_id: "invalid" }, { iss: "https://evil.example/auth/v1" }, { aud: "anon" },
