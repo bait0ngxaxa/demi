@@ -27,6 +27,8 @@ function variant(name, transform) {
 }
 
 const realLike = (text) => text
+  // Certificate tests supply their own path independently of the VPS filesystem.
+  .replaceAll("&sslcert=/etc/demi/supabase-ca.crt", "")
   .replace(/placeholder-project-ref/gu, "abcdefghijklmnopqrst")
   .replace(/placeholder-db-password/gu, "Sup3rSecretDbPass")
   .replace(/placeholder-region/gu, "ap-southeast-1")
@@ -64,6 +66,7 @@ describe("npm run env:check", () => {
     const { status, output } = check(example);
     expect(status).toBe(0);
     expect(output).toMatch(/PLACEHOLDER +CORE +DATABASE_URL/u);
+    expect(output).toMatch(/PLACEHOLDER +CORE +DIRECT_URL/u);
     expect(output).toMatch(/placeholder value\(s\) must be replaced/u);
     expect(output).toContain("env:check passed");
   });

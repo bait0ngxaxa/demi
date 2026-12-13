@@ -51,7 +51,8 @@ export const lineWebhookEventSchema = z.object({
 
 export const lineWebhookEnvelopeSchema = z.object({
   destination: z.string().regex(/^U[0-9a-f]{32}$/iu),
-  events: z.array(z.unknown()).max(100),
+  // No count cap: LINE documents none and a rejected signed batch is lost. Elements are z.unknown() (no per-element issues); the 1 MiB body cap bounds the request.
+  events: z.array(z.unknown()),
 }).passthrough();
 
 export type LineIntentActionInput = z.infer<typeof lineIntentActionSchema>;

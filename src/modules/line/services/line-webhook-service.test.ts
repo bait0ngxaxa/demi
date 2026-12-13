@@ -663,7 +663,7 @@ describe("LINE webhook ingestion", () => {
     ).rejects.toMatchObject({ code: "P2002" });
   });
 
-  it("enforces both the exact local 1 MiB cap and the 100-event limit", async () => {
+  it("enforces the exact local 1 MiB cap and has no event-count cap", async () => {
     const harness = createDatabase();
     const prefix = `{"destination":"${botUserId}","events":[],"future":"`;
     const suffix = `"}`;
@@ -679,10 +679,8 @@ describe("LINE webhook ingestion", () => {
       timestamp: 1_791_254_400_000,
       additive: true,
     }));
-    await expect(processLineWebhookRequest(signedRequest(envelope(futureEvents)), harness.database))
-      .rejects.toMatchObject({ code: "INVALID_LINE_IDENTITY" });
-    const result = await processLineWebhookRequest(signedRequest(envelope(futureEvents.slice(0, 100))), harness.database);
-    expect(result).toEqual({ accepted: 0, duplicates: 0, ignored: 100, bindingIds: [], reactiveWorkItems: [] });
+    const result = await processLineWebhookRequest(signedRequest(envelope(futureEvents)), harness.database);
+    expect(result).toEqual({ accepted: 0, duplicates: 0, ignored: 101, bindingIds: [], reactiveWorkItems: [] });
     expect(harness.transaction.lineWebhookEventReceipt.create).not.toHaveBeenCalled();
   });
 

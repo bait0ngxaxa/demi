@@ -10,7 +10,7 @@ import { ForbiddenError, InfrastructureError, UnauthenticatedError } from "@/sha
 import { unreconciledAccountRecoveryWhere, unreconciledWorkforceResetWhere } from "./credential-recovery-state";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
-// A cookie-carried JWT cannot contain more audience strings than HTTP header bytes.
+// The provider has already verified the JWT. The audience bound only keeps the schema explicit.
 const claimsSchema = z.object({
   sub: z.string().uuid(), session_id: z.string().uuid(),
   iss: z.string(), aud: z.union([z.string(), z.array(z.string()).max(maxHeaderSize)]),

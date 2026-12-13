@@ -56,7 +56,7 @@ async function main() {
   for (const { name, group, status: original } of report.variables) {
     let status = original;
     if ((name === "DATABASE_URL" || name === "DIRECT_URL") && values[name] &&
-      original !== "INVALID" && !readableCertificate(values[name])) {
+      original === "OK" && !readableCertificate(values[name])) {
       status = strict ? "INVALID" : "WARN";
       if (strict) failed = true;
     }
