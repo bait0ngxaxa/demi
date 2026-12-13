@@ -11,6 +11,7 @@ import type { HospitalHierarchyContext } from "@/modules/hospital-hierarchy/serv
 import type { RoundReport } from "@/modules/reporting/projections/round-report-projection";
 
 import { HospitalReportWorkspace } from "./hospital-report-workspace";
+import { personNameMarkup } from "../../../../tests/support/person-name-markup";
 
 const hospitalId = "11111111-1111-4111-8111-111111111111";
 const relationshipId = "22222222-2222-4222-8222-222222222222";
@@ -429,7 +430,7 @@ describe("Hospital reporting dashboard presentation", () => {
     it.each(["overview", "service"])("names the patient once and orders context, rounds, then detail (%s)", (view) => {
       const details = expandedRow(view, [round(1)]);
       const html = details.outerHTML;
-      expect(html.match(/สมชาย ใจดี/gu)).toHaveLength(1);
+      expect(html.split(personNameMarkup("สมชาย ใจดี"))).toHaveLength(2);
       expect(details.querySelector("summary")?.textContent).toContain("สมชาย ใจดี");
       expect(details.querySelectorAll("h2")).toHaveLength(0);
       expect(details.querySelector("h3")?.textContent).toBe("ผลการจัดบริการรายครั้ง");

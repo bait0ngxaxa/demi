@@ -176,6 +176,13 @@ Palette เป็น restrained clinical green: brand ทำหน้าที�
 
 **The Thai-First Rule.** ใช้ภาษาไทยเป็นภาษาหลักของ UI; English ที่คงไว้ควรเป็นคำเทคนิคที่จำเป็นใน source หรือ provider boundary เท่านั้น
 
+**The Person-Name Rule (2026-12-13).** ชื่อคนห้ามขึ้นบรรทัดใหม่กลางคำ ภาษาไทยไม่มีช่องว่างระหว่างคำ browser จึงตัดคำด้วยพจนานุกรม และชื่อคนมักไม่อยู่ในพจนานุกรม เช่น "สุรชัย" ถูกตัดเป็น "สุร|ชัย"
+- ขึ้นบรรทัดใหม่ได้เฉพาะที่ช่องว่างระหว่างส่วนของชื่อ (คำนำหน้า ชื่อ นามสกุล) และระหว่างชื่อกับข้อความรอบข้าง
+- ชื่อส่วนใดส่วนหนึ่งจะตัดภายในได้ก็ต่อเมื่อส่วนนั้นส่วนเดียวกว้างกว่ากล่องที่บรรจุ
+- ชื่อคนที่เป็น heading, page title (`PageHeader titleIsPersonName`) หรือข้อความหลักของการ์ด/แถวรายการที่ขึ้นบรรทัดได้ ใช้ `PersonNameText` (`src/components/ui/person-name-text.tsx`) ซึ่งแสดงแต่ละส่วนเป็น `inline-block max-w-full`
+- heading ที่มีชื่อคนไม่ใช้ `text-balance` เพราะการ balance จะดันจุดตัดเข้าหากลางข้อความ คือกลางชื่อ; คง `break-words` ไว้เป็น fallback กันล้นเท่านั้น
+- แถวที่ตั้งใจตัดเป็นบรรทัดเดียวด้วย `truncate` (ellipsis) ไม่ต้องใช้ เพราะไม่ขึ้นบรรทัดอยู่แล้ว
+
 ## Layout
 
 Application shell ใช้ layout แบบสองพื้นที่เมื่อ viewport ถึง `lg` (1024px): sidebar คงที่กว้าง 17rem หรือ 4.5rem เมื่อย่อ และ main workspace ยืดหยุ่นตามพื้นที่ที่เหลือ ส่วน mobile ใช้ header สูง 4.5rem, bottom tabs และหน้าเมนู `/app/more`

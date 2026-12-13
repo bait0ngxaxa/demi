@@ -38,6 +38,7 @@ vi.mock("@/modules/family/transport/server-actions", () => ({
 import { FamilyInvitationPreview } from "./family-invitation-preview";
 import { metadata } from "./page";
 import { CAREGIVER_RESOURCE_ACCEPTANCE_TEXTS } from "@/modules/family/domain/caregiver-sharing-contract";
+import { personNameMarkup } from "../../../../tests/support/person-name-markup";
 
 function render(): string { return renderToStaticMarkup(<FamilyInvitationPreview legal={accountCreationLegalViewFixture()} />); }
 
@@ -105,7 +106,7 @@ describe("invitation client fragment and preview boundary (Node/SSR)", () => {
   it.each(["PENDING", "ACCEPTED", "REJECTED", "REVOKED", "EXPIRED"] as const)("keeps bounded recipient %s preview and never mutates on render/preview", async (invitationStatus) => {
     harness.preview = { status: "READY", invitation: { invitationStatus, patientDisplayName: "สมชาย ใจดี", expiresAt: "2026-10-02T00:00:00Z", acceptanceContractVersion: "family-delegation-v1", requestedSharing: { relationshipLabel: null, appointmentHospitalCount: 0, appointmentHospitalNames: null, resources: [] } } };
     const markup = render();
-    expect(markup).toContain("สมชาย ใจดี");
+    expect(markup).toContain(personNameMarkup("สมชาย ใจดี"));
     expect(markup.includes("ยอมรับคำเชิญเป็นผู้ดูแล")).toBe(invitationStatus === "PENDING");
     harness.effects[1]?.();
     await Promise.resolve();

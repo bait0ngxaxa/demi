@@ -6,6 +6,7 @@ import { projectApplicationNavigation } from "@/components/app-shell/application
 import { projectHomeTopMenu } from "@/components/home/home-top-menu";
 
 import { PatientPersonalHome } from "./patient-personal-home";
+import { personNameMarkup } from "../../../tests/support/person-name-markup";
 
 vi.mock("next/link", () => ({
   default: ({ prefetch, ...props }: React.ComponentProps<"a"> & { prefetch: boolean }) => (
@@ -64,7 +65,7 @@ describe("Patient Personal Home artwork integration", () => {
       expect(hero.match(/<img [^>]*>/gu)).toEqual([expect.stringContaining('src="/assets/artwork/patient-workspace.svg"')]);
       expect(hero).toMatch(/<img alt="" aria-hidden="true"/u);
       expect(hero.match(/<h1 /gu)).toHaveLength(1);
-      expect(hero).toContain(">สวัสดี, ผู้ป่วย ตัวอย่าง</h1>");
+      expect(hero).toContain(`>สวัสดี, ${personNameMarkup("ผู้ป่วย ตัวอย่าง")}</h1>`);
       // Artwork, greeting, Hospital chip, next appointment: the shortcut grid still follows the hero.
       expect(hero.indexOf("patient-workspace.svg")).toBeLessThan(hero.indexOf("สวัสดี"));
       expect(hero.indexOf("สวัสดี")).toBeLessThan(hero.indexOf("โรงพยาบาลตัวอย่าง"));

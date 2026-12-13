@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { SavedRecordActions, SavedRecordCard } from "../personal/saved-record-card";
 import type {
   FamilyInvitationManagementItem,
@@ -606,7 +607,7 @@ function PatientPerspective({
                 <li className="min-w-0" key={invitation.invitationId}>
                   <SavedRecordCard density="compact">
                     <div className={recordHeaderClassName}>
-                      <h4 className="break-words font-semibold text-text">{formatFamilyParticipantName(invitation.participant, "ไม่ระบุชื่อผู้ดูแล")}</h4>
+                      <h4 className="break-words font-semibold text-text"><PersonNameText name={formatFamilyParticipantName(invitation.participant, "ไม่ระบุชื่อผู้ดูแล")} /></h4>
                       <StatusBadge variant={caregiverInvitationStatusVariant(invitation.status)}>
                         {caregiverInvitationStatusLabel(invitation.status)}
                       </StatusBadge>
@@ -647,7 +648,7 @@ function PatientPerspective({
                 <li className="min-w-0" key={relationship.relationshipId}>
                   <SavedRecordCard density="compact">
                     <div className={recordHeaderClassName}>
-                      <h3 className="break-words font-semibold text-text">{formatFamilyParticipantName(relationship.participant, "ไม่ระบุชื่อผู้ดูแล")}</h3>
+                      <h3 className="break-words font-semibold text-text"><PersonNameText name={formatFamilyParticipantName(relationship.participant, "ไม่ระบุชื่อผู้ดูแล")} /></h3>
                       <StatusBadge variant={caregiverRelationshipStatusVariant(relationship.status)}>
                         {caregiverRelationshipStatusLabel(relationship.status)}
                       </StatusBadge>
@@ -707,7 +708,7 @@ function CaregiverPerspective({
                 <li className="min-w-0" key={invitation.invitationId}>
                   <SavedRecordCard density="compact">
                     <div className={recordHeaderClassName}>
-                      <h4 className="break-words font-semibold text-text">{formatFamilyParticipantName(invitation.participant, "ไม่ระบุชื่อผู้ป่วย")}</h4>
+                      <h4 className="break-words font-semibold text-text"><PersonNameText name={formatFamilyParticipantName(invitation.participant, "ไม่ระบุชื่อผู้ป่วย")} /></h4>
                       <StatusBadge variant={caregiverInvitationStatusVariant(invitation.status)}>
                         {caregiverInvitationStatusLabel(invitation.status)}
                       </StatusBadge>
@@ -747,7 +748,7 @@ function CaregiverPerspective({
                 <li className="min-w-0" key={relationship.relationshipId}>
                   <SavedRecordCard density="compact">
                     <div className={recordHeaderClassName}>
-                      <h4 className="break-words font-semibold text-text">{formatFamilyParticipantName(relationship.participant, "ไม่ระบุชื่อผู้ป่วย")}</h4>
+                      <h4 className="break-words font-semibold text-text"><PersonNameText name={formatFamilyParticipantName(relationship.participant, "ไม่ระบุชื่อผู้ป่วย")} /></h4>
                       <StatusBadge variant={caregiverRelationshipStatusVariant(relationship.status)}>
                         {caregiverRelationshipStatusLabel(relationship.status)}
                       </StatusBadge>

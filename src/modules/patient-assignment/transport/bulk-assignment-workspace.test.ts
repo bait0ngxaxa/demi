@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PatientOsmBulkAssignmentWorkspace } from "../../../../app/app/patients/assign-osm/patient-osm-bulk-assignment-workspace";
 import type { PatientOsmBulkAssignmentActionState } from "./action-state";
+import { personNameMarkup } from "../../../../tests/support/person-name-markup";
 
 const mockedUseActionState = vi.hoisted(() => vi.fn());
 
@@ -67,7 +68,7 @@ describe("Bulk OSM assignment workspace", () => {
     const markup = render({ status: "IDLE" });
 
     for (const name of ["ผู้ป่วย 1", "ผู้ป่วย 2", "ผู้ป่วย 3"]) {
-      expect(markup).toContain(name);
+      expect(markup).toContain(personNameMarkup(name));
     }
 
     expect(markup).toContain("พบ 3 คน");

@@ -8,6 +8,7 @@ import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { PatientLookupForm } from "@/modules/patient-directory/presentation/patient-lookup-form";
 import type { PatientDirectoryLookupType } from "@/modules/patient-directory/schemas/patient-directory-schemas";
 import type { PatientDirectoryItem } from "@/modules/patient-directory/services/patient-directory-query-service";
@@ -108,7 +109,7 @@ export function AppointmentPatientPicker({
                       prefetch={false}
                     >
                       <span className="min-w-0">
-                        <span className="block break-words font-semibold text-text group-hover:text-brand-strong">{item.displayName}</span>
+                        <span className="block break-words font-semibold text-text group-hover:text-brand-strong"><PersonNameText name={item.displayName} /></span>
                         <span className="mt-1 block break-words text-sm text-text-muted [overflow-wrap:anywhere]">{item.hospital.name}{item.hospitalNumber ? ` · HN ${item.hospitalNumber}` : ""}</span>
                       </span>
                       <span className={buttonClassName({ variant: "secondary", size: "compact" })}>เลือกผู้ป่วย</span>

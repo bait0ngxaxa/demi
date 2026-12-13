@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type {
   GoalHistoryItem,
   GoalPlanOverview,
@@ -163,7 +164,7 @@ export function GoalPlanOverviewView({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-2xl font-semibold tracking-[-0.03em] text-text">
-                {overview.patient.displayName}
+                <PersonNameText name={overview.patient.displayName} />
               </h2>
               <p className="mt-1 text-sm leading-6 text-text-muted">{overview.patient.hospital.name}</p>
             </div>

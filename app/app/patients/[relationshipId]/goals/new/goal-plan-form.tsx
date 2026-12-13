@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type {
   GoalActivityDefinition,
   GoalTemplate,
@@ -405,7 +406,7 @@ export function GoalPlanForm({
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <p className="text-sm text-text-muted">ผู้ป่วย</p>
-              <p className="mt-1 text-lg font-semibold text-text">{patient.displayName}</p>
+              <p className="mt-1 text-lg font-semibold text-text"><PersonNameText name={patient.displayName} /></p>
             </div>
             <div>
               <p className="text-sm text-text-muted">โรงพยาบาล</p>

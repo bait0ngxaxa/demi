@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import {
   findPatientsAssignedToOsmInHospital,
@@ -151,6 +152,7 @@ function WorkforceDetailView({
           { label: "รายละเอียดการทำงาน" },
         ]}
         title={detail.displayName}
+        titleIsPersonName
       />
 
       <div className="space-y-6 pt-8">
@@ -159,7 +161,7 @@ function WorkforceDetailView({
             <div>
               <p className="text-sm text-text-muted">{isStaff ? "เจ้าหน้าที่โรงพยาบาล" : "อสม."}</p>
               <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-text">
-                {detail.displayName}
+                <PersonNameText name={detail.displayName} />
               </h2>
             </div>
             <StatusBadge variant={accountStatusVariant(detail.accountStatus)}>

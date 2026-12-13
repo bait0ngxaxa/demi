@@ -19,6 +19,7 @@ import {
 } from "@/modules/patient-self/transport/patient-self-page-context";
 import { PATIENT_ACCESS_UNAVAILABLE } from "@/modules/patient-self/transport/patient-access-unavailable";
 import { ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
+import { personNameMarkup } from "../../../tests/support/person-name-markup";
 
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
 const homeServices = vi.hoisted(() => ({ nextAppointment: vi.fn(), content: vi.fn(), serviceProgress: vi.fn(), medications: vi.fn() }));
@@ -149,7 +150,7 @@ describe("Patient Personal pages", () => {
   it("renders the selected Hospital home with the five customer top-menu entries, local content sections and a contact anchor", async () => {
     const markup = renderToStaticMarkup(await PersonalHomePage());
 
-    expect(markup).toContain("สวัสดี, สมชาย ใจดี");
+    expect(markup).toContain(`สวัสดี, ${personNameMarkup("สมชาย ใจดี")}`);
     expect(markup).toContain("โรงพยาบาล ก");
     expect(markup).not.toContain("โรงพยาบาล ข");
     expect(markup).not.toContain("HN-001");
@@ -365,7 +366,7 @@ describe("Patient Personal pages", () => {
       expect(markup).toContain('href="/app/personal?hospital=44444444-4444-4444-8444-444444444444"');
       expect(markup).not.toContain("ยังไม่มีข่าวสารจาก");
       expect(markup).toContain("ยังไม่มีสื่อความรู้จากโรงพยาบาล ก");
-      expect(markup).toContain("สวัสดี, สมชาย ใจดี");
+      expect(markup).toContain(`สวัสดี, ${personNameMarkup("สมชาย ใจดี")}`);
       expect(markup).toContain('href="/app/personal/appointments?subject=me&amp;tab=history&amp;hospital=44444444-4444-4444-8444-444444444444"');
     });
 
@@ -449,7 +450,7 @@ describe("Patient Personal pages", () => {
       hospitalRelationships: [{ ...completeContext.hospitalRelationships[0], hospitalName }],
     });
     const markup = renderToStaticMarkup(await PersonalHomePage());
-    expect(markup).toContain("สวัสดี, สมชาย");
+    expect(markup).toContain(`สวัสดี, ${personNameMarkup("สมชาย")}`);
     expect(markup).toContain(hospitalName.replace("<script>", "&lt;script&gt;"));
     expect(markup).not.toContain("<script>");
     expect(markup).not.toContain('name="hospital"');

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { PATIENT_BASELINE_LOCKED_NOTICE } from "@/modules/patient-baseline/domain/patient-baseline-edit-lock";
 import type {
   PatientBaselinePatientSummary,
@@ -151,7 +152,7 @@ export function PatientBaselineView({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-2xl font-semibold tracking-[-0.03em] text-text">
-                {patient.displayName}
+                <PersonNameText name={patient.displayName} />
               </h2>
               <p className="mt-1 text-sm leading-6 text-text-muted">{patient.hospital.name}</p>
             </div>

@@ -14,6 +14,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type { PatientBaselinePatientSummary } from "@/modules/patient-baseline/services/patient-baseline-access-service";
 import type { PatientBaselineProjection } from "@/modules/patient-baseline/services/patient-baseline-query-service";
 import {
@@ -361,7 +362,7 @@ export function PatientBaselineForm({
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <p className="text-sm text-text-muted">ผู้ป่วย</p>
-              <p className="mt-1 text-lg font-semibold text-text">{patient.displayName}</p>
+              <p className="mt-1 text-lg font-semibold text-text"><PersonNameText name={patient.displayName} /></p>
             </div>
             <div>
               <p className="text-sm text-text-muted">โรงพยาบาล</p>

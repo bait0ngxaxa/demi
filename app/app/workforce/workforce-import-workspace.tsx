@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { initialWorkforceBulkActionState, type WorkforceBulkActionState } from "@/modules/workforce/transport/action-state";
 import { provisionWorkforceBulkAction } from "@/modules/workforce/transport/server-actions";
 import type { WorkforceHospital, WorkforceListResult, WorkforceListRow } from "@/modules/workforce/services/workforce-service";
@@ -299,7 +300,7 @@ function PendingActivationGroup({
             <label className="flex min-w-0 items-start gap-3">
               <input checked={selected.has(row.userId)} className="mt-1 h-5 w-5 shrink-0" disabled={pending} form={slipFormId} name="userId" onChange={() => toggle(row.userId)} type="checkbox" value={row.userId} />
               <span className="min-w-0">
-                <span className="block font-semibold text-ink">{row.displayName}</span>
+                <span className="block font-semibold text-ink"><PersonNameText name={row.displayName} /></span>
                 <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
                   <StatusBadge variant={row.activationStatus === "PENDING" ? "warning" : "danger"}>{row.activationStatus === "PENDING" ? "รอเปิดใช้งาน" : "ลิงก์หมดอายุ"}</StatusBadge>
                   <span>{row.activationExpiresAt ? `ลิงก์ล่าสุดหมดอายุ ${new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(row.activationExpiresAt)}` : "ยังไม่มีลิงก์ที่ใช้งานได้"}</span>

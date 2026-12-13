@@ -30,6 +30,7 @@ vi.mock("@/modules/appointments/transport/server-actions", () => ({
 
 import AppointmentDetailPage from "./[appointmentId]/page";
 import { ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
+import { personNameMarkup } from "../../../../../tests/support/person-name-markup";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
 const appointmentId = "22222222-2222-4222-8222-222222222222";
@@ -59,7 +60,7 @@ describe("Work appointment journey", () => {
   it("shows exact Patient/Hospital context and distinct operational versus interaction sections", async () => {
     const markup = await render();
     expect(mocks.detail).toHaveBeenCalledWith({ userId: "actor" }, relationshipId, appointmentId);
-    expect(markup).toContain(detail.patient.displayName);
+    expect(markup).toContain(personNameMarkup(detail.patient.displayName));
     expect(markup).toContain(detail.patient.hospital.name);
     expect(markup).toContain("HN-001");
     expect(markup).toContain("ห้องตรวจ ก");

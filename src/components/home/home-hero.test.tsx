@@ -8,7 +8,7 @@ import { HomeHero } from "./home-hero";
 function renderHero(props: Partial<React.ComponentProps<typeof HomeHero>> = {}): HTMLElement {
   const root = document.createElement("div");
   root.innerHTML = renderToStaticMarkup(
-    <HomeHero chip={<p data-chip="">โรงพยาบาลเดมิ</p>} headingId="home-heading" title="สวัสดี, สมหญิง" {...props}>
+    <HomeHero chip={<p data-chip="">โรงพยาบาลเดมิ</p>} headingId="home-heading" name="สมหญิง" title="สวัสดี" {...props}>
       <article data-child="">นัดถัดไป</article>
     </HomeHero>,
   );
@@ -41,6 +41,28 @@ describe("HomeHero", () => {
     expect(Array.from(group?.children ?? [], (child) => child.tagName)).toEqual(["IMG", "H1"]);
     expect(group?.nextElementSibling?.hasAttribute("data-chip")).toBe(true);
     expect(section?.lastElementChild?.hasAttribute("data-child")).toBe(true);
+  });
+
+  describe("person name in the title — Thai names never break inside a word", () => {
+    it("renders the greeting, a comma, then each name part as one whole inline-block", () => {
+      const heading = renderHero({ artwork: "patient-workspace", name: "สุรชัย ทองอยู่" }).querySelector("h1");
+      expect(heading?.textContent).toBe("สวัสดี, สุรชัย ทองอยู่");
+      const parts = Array.from(heading?.querySelectorAll("[data-person-name-part]") ?? []);
+      expect(parts.map((part) => part.textContent)).toEqual(["สุรชัย", "ทองอยู่"]);
+      expect(parts.every((part) => part.classList.contains("inline-block"))).toBe(true);
+    });
+
+    it("does not balance the heading, which would move the break into the name, and keeps break-words as overflow fallback", () => {
+      const heading = renderHero({ name: "สุรชัย ทองอยู่" }).querySelector("h1");
+      expect(heading?.classList).not.toContain("text-balance");
+      expect(heading?.classList).toContain("break-words");
+    });
+
+    it("shows the greeting alone without a name", () => {
+      expect(renderHero({ name: null }).querySelector("h1")?.textContent).toBe("สวัสดี");
+      expect(renderHero({ name: "  " }).querySelector("h1")?.textContent).toBe("สวัสดี");
+      expect(renderHero({ name: undefined, title: "พื้นที่ทำงาน" }).querySelector("h1")?.textContent).toBe("พื้นที่ทำงาน");
+    });
   });
 
   describe("layout contract — Phase VI.7 workspace artwork", () => {

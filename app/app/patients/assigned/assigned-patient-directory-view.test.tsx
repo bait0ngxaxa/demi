@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { PatientAssignedDirectoryPage } from "@/modules/patient-directory/services/patient-directory-query-service";
 
 import { AssignedPatientDirectoryView } from "./assigned-patient-directory-view";
+import { personNameMarkup } from "../../../../tests/support/person-name-markup";
 
 const result: PatientAssignedDirectoryPage = {
   items: [{
@@ -56,7 +57,7 @@ describe("assigned patient operational directory", () => {
     expect(html).toContain('href="/app"');
     expect(html.match(/href="\/app\/patients\/relationship-1"/gu)).toHaveLength(1);
     expect(html).toContain("เปิดผู้ป่วยเพื่อดูแลต่อ");
-    expect(html).toContain("สมชาย ผู้ป่วย");
+    expect(html).toContain(personNameMarkup("สมชาย ผู้ป่วย"));
     expect(html).toContain("โรงพยาบาล: โรงพยาบาล ก");
     expect(html).toContain("HN-001");
     expect(html).toContain("focus-visible:ring-inset");

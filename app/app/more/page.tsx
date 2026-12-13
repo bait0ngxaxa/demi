@@ -14,6 +14,7 @@ import type { ApplicationWorkspaceContext } from "@/components/app-shell/navigat
 import { WorkspaceSwitch } from "@/components/app-shell/workspace-switch";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { getActorDisplayName } from "@/modules/auth/services/actor-display-name-service";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import { getPendingActions, type PendingActionsResult } from "@/modules/pending-actions/services/pending-action-service";
@@ -93,7 +94,7 @@ export default async function MorePage({ searchParams }: MorePageProps): Promise
       )}
 
       <section aria-label="บัญชีผู้ใช้" className="border-b border-border py-6">
-        <p className="text-lg font-semibold text-text">{displayName}</p>
+        <p className="text-lg font-semibold text-text"><PersonNameText name={displayName} /></p>
         <ul aria-label="บทบาทการใช้งาน" className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0">
           {actor.roles.map((role) => (
             <li key={role}>

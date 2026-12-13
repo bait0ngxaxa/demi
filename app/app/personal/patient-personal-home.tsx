@@ -109,7 +109,8 @@ export function PatientPersonalHome({
           />
         )}
         headingId="personal-home-heading"
-        title={displayName ? `สวัสดี, ${displayName}` : "สวัสดี"}
+        name={displayName}
+        title="สวัสดี"
       >
         <HomeNextAppointment nextAppointment={nextAppointment ?? null} />
       </HomeHero>

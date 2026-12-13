@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { PatientDirectoryPage, PatientDirectoryScope } from "@/modules/patient-directory/services/patient-directory-query-service";
 
 import { PatientDirectoryView } from "./patient-directory-view";
+import { personNameMarkup } from "../../../tests/support/person-name-markup";
 
 const hospitalId = "11111111-1111-4111-8111-111111111111";
 const patientId = "22222222-2222-4222-8222-222222222222";
@@ -63,7 +64,7 @@ describe("Hospital patient directory", () => {
 
     expect(html).toContain("รายชื่อผู้ป่วย");
     expect(html).toContain(`href="/app/patients/${patientId}"`);
-    expect(html).toContain("สมชาย ผู้ป่วย");
+    expect(html).toContain(personNameMarkup("สมชาย ผู้ป่วย"));
   });
 
   it("preserves Hospital, search, filters and pagination in directory navigation", () => {

@@ -7,6 +7,7 @@ import type { ArtworkKey } from "@/lib/artwork/registry";
 
 import { classNames } from "./class-names";
 import { MobileTopBar } from "./mobile-top-bar";
+import { PersonNameText } from "./person-name-text";
 
 type PageHeaderBreadcrumb = {
   label: string;
@@ -27,6 +28,11 @@ type PageHeaderProps = {
    * never enters the MobileTopBar, and the header renders exactly as before without it.
    */
   artwork?: ArtworkKey;
+  /**
+   * The title is a person's name: its parts wrap only between words and the heading is not balanced, which would
+   * move the break into the name (DESIGN.md Typography). The mobile top bar keeps its one-line ellipsis.
+   */
+  titleIsPersonName?: boolean;
 };
 
 export function PageHeader({
@@ -38,12 +44,13 @@ export function PageHeader({
   context,
   onBreadcrumbClick,
   artwork,
+  titleIsPersonName = false,
 }: PageHeaderProps): React.JSX.Element {
   const upHref = breadcrumbs?.findLast(({ href }) => Boolean(href))?.href ?? null;
   const breadcrumbFocus = "focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-header-surface";
   const heading = (
-    <h1 className={classNames("text-balance break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl", artwork ? "min-w-0 flex-1" : undefined)}>
-      {title}
+    <h1 className={classNames(titleIsPersonName ? undefined : "text-balance", "break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl", artwork ? "min-w-0 flex-1" : undefined)}>
+      {titleIsPersonName ? <PersonNameText name={title} /> : title}
     </h1>
   );
 
