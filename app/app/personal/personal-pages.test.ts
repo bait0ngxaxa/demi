@@ -163,7 +163,7 @@ describe("Patient Personal pages", () => {
       "/app/personal/wellness",
       "/app/personal?hospital=44444444-4444-4444-8444-444444444444#personal-hospital-contact",
     ]);
-    for (const label of ["ประวัติการนัดหมาย", "ครอบครัวของฉัน", "ยา", "Food &amp; Finess", "ติดต่อเรา"]) {
+    for (const label of ["ประวัติการนัดหมาย", "ครอบครัวของฉัน", "ยา", "Food &amp; Fitness", "ติดต่อเรา"]) {
       expect(topMenu).toContain(label);
     }
     expect(markup).toContain('id="personal-hospital-contact"');

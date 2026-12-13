@@ -13,12 +13,15 @@ export const CUSTOMER_PRIMARY_MENU = [
   { id: "profile", label: "โปรไฟล์", icon: "profile" },
 ] as const satisfies readonly { id: string; label: string; icon: MobileNavigationIcon }[];
 
-/** Customer wording is kept exactly, including "Food & Finess". */
+/**
+ * Customer wording is kept exactly; "Food & Fitness" spelling corrected with owner approval 2026-12-13
+ * (docs/requirements/WB_ALIGNMENT_DECISIONS.md, "UI label correction (2026-12-13)").
+ */
 export const CUSTOMER_TOP_MENU = [
   { id: "appointment-history", label: "ประวัติการนัดหมาย", icon: "appointments" },
   { id: "family", label: "ครอบครัวของฉัน", icon: "family" },
   { id: "medications", label: "ยา", icon: "medications" },
-  { id: "food-fitness", label: "Food & Finess", icon: "wellness" },
+  { id: "food-fitness", label: "Food & Fitness", icon: "wellness" },
   { id: "contact", label: "ติดต่อเรา", icon: "contact" },
 ] as const satisfies readonly { id: string; label: string; icon: MobileNavigationIcon }[];
 

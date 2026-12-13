@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { compareHomeAudits, readHomeAuditRows, validateCurrentHomeAudit } from "./compare-home-visual-audits.mjs";
 import { expectedHomeAuditCases, HOME_AUDIT_ROUTES, HOME_AUDIT_WIDTHS } from "./home-visual-audit-profile.mjs";
+import { withCurrentWellnessLabel } from "../tests/support/reviewed-evidence-labels";
 
 const link = (href, artwork = null, size = 60) => ({ href, text: href, group: null, touchHeight: size, touchWidth: size, artwork });
 const row = (role, viewport, route, homeLinks) => ({ role, viewport, route, status: "ok", homeLinks });
@@ -12,7 +13,8 @@ const audit = (artwork) => ["320", "390"].flatMap((viewport) => [
 ]);
 const expected = audit(true).map(({ role, viewport, route }) => ({ role, viewport, route }));
 const same = { presentation: "same", expected };
-const reviewedHome = JSON.parse(readFileSync(new URL("../docs/verification/workspace-liff-visual-identity/home/ordinary-summary.json", import.meta.url), "utf8"));
+// Read through the label correction: the recorded evidence predates it and stays as captured.
+const reviewedHome = withCurrentWellnessLabel(JSON.parse(readFileSync(new URL("../docs/verification/workspace-liff-visual-identity/home/ordinary-summary.json", import.meta.url), "utf8")));
 
 /** A complete summary for the shared profile, with one illustrated link per case. */
 const profileAudit = () => expectedHomeAuditCases().map(({ role, viewport, route }) =>

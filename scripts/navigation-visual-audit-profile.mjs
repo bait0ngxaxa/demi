@@ -165,7 +165,7 @@ const admin = [workPrimary,
 const personalPrimary = [null, ["/app/personal", "หน้าหลัก"], ["/app/personal/health", "ข้อมูลสุขภาพ"],
   ["/app/personal/appointments", "นัดหมาย"], ["/app/personal/care", "บริการ"], ["/app/more", "โปรไฟล์"]];
 const family = ["/app/family", "ครอบครัวของฉัน"];
-const personalShortcuts = [["/app/personal/medications", "ยา"], ["/app/personal/wellness", "Food & Finess"],
+const personalShortcuts = [["/app/personal/medications", "ยา"], ["/app/personal/wellness", "Food & Fitness"],
   ["/app/personal#personal-hospital-contact", "ติดต่อเรา"]];
 
 function sidebarGroups(role, personal) {

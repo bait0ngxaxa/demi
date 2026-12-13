@@ -42,7 +42,7 @@ Prompt ฉบับแรกกำหนดให้ 4 บทบาท (OWNER, M
 | a | ประวัติการนัดหมาย | `/app/personal/appointments` (บนหน้าหลัก: `/app/personal/appointments/{relationship}` ของโรงพยาบาลที่เลือก) |
 | b | ครอบครัวของฉัน | `/app/family` |
 | c | ยา | `/app/personal/medications` |
-| d | Food & Finess | `/app/personal/wellness` (คงคำสะกดของลูกค้า) |
+| d | Food & Fitness | `/app/personal/wellness` (แก้คำสะกดตามที่ owner อนุมัติ 2026-12-13 ดู [WB_ALIGNMENT_DECISIONS](../requirements/WB_ALIGNMENT_DECISIONS.md#ui-label-correction-2026-12-13)) |
 | e | ติดต่อเรา | `/app/personal#personal-hospital-contact` (บนหน้าหลัก: `?hospital={relationship}` ของโรงพยาบาลที่เลือก) |
 
 ### หน้าหลัก (`/app/personal`)

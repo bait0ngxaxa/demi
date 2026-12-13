@@ -506,3 +506,9 @@ Product Owner requirement 2026-12-12: column D "ID" of the report template is th
 | NID-D6 | เขียน (upsert, สร้างครั้งเดียว) ใน transaction เดียวกับการสร้างหรือจับคู่ Person: นำเข้ารายชื่อผู้ป่วย (รวมผู้ป่วยเดิมของโรงพยาบาลที่นำเข้าซ้ำ = backfill), เพิ่มเจ้าหน้าที่/อสม. ทั้งเดี่ยวและกลุ่ม, เชิญ OWNER (child facility, parent owner), hospital onboarding, ผู้ดูแลรับคำเชิญ, platform admin bootstrap (เฉพาะเลข 13 หลัก). ไม่เขียนจาก flow สาธารณะ (ค้นหาลงทะเบียนเอง, preview การเปิดใช้งาน); ไม่มี data migration |
 | NID-D7 | คอลัมน์ D ของสองแผ่น template (และไฟล์เครือข่ายที่ใช้ writer เดียวกัน) = เลข 13 หลักเป็นข้อความ (`numFmt '@'`), ไม่มีขีด, ว่างเมื่อไม่มี; ไม่ส่งออก HN; ถอดรหัสเป็น batch ครั้งเดียวต่อการส่งออก; audit เพิ่ม `includesIdentityNumber: true`, `identityNumberCount`; ข้อความยืนยันเครือข่ายต่อท้าย "รวมเลขบัตรประจำตัวประชาชน" |
 | NID-D8 | ลบ Person แล้วแถวถูกลบตาม cascade; UM-1 ลบแถวนี้เองก่อนลบ Person; backup/dump มีแต่ ciphertext; seed/fixture ใช้เลขทดสอบเท่านั้น |
+
+## UI label correction (2026-12-13)
+
+| ข้อ | กติกาที่ใช้จริง |
+| --- | --- |
+| UI-LBL-1 | ป้ายทางลัดของพื้นที่ส่วนตัวคือ "Food & Fitness" (Product Owner อนุมัติ 2026-12-13) แก้คำที่ลูกค้าสะกดผิด "Food & Finess" ซึ่งเคยคงไว้ตามคำของลูกค้าภายใต้ UI-01 ([UI_01_CUSTOMER_NAV_ALIGNMENT.md](../phases/UI_01_CUSTOMER_NAV_ALIGNMENT.md)). route `/app/personal/wellness` และ id `food-fitness` ไม่เปลี่ยน. หลักฐานที่บันทึกไว้ใน `docs/verification/` เป็นภาพของสิ่งที่แอปแสดงในเวลานั้นและไม่ถูกแก้ |

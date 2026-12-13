@@ -42,7 +42,7 @@ describe("Patient Personal Home artwork integration", () => {
       "/app/personal?hospital=selected%26hospital#personal-hospital-contact",
     ]);
     expect(firstNav).toContain("ครอบครัวของฉัน");
-    expect(firstNav).toContain("Food &amp; Finess");
+    expect(firstNav).toContain("Food &amp; Fitness");
     expect(firstNav).toContain('src="/assets/artwork/hospital-contact.svg"');
     expect(firstNav).not.toContain('data-prefetch="true"');
     expect(markup).toContain("ยังไม่มีข้อมูลติดต่อ");
