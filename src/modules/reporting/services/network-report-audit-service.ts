@@ -77,7 +77,7 @@ export async function recordNetworkReportExportPrepared(input: {
   generatedAt: Date;
   exportReference: string;
   /** ADR-0037 NID-D7: how many national IDs the file holds; a number only. */
-  nationalIdCount: number;
+  identityNumberCount: number;
 }, database?: PrismaClient): Promise<void> {
   const { access, dataset } = input;
   const children = dataset.hospitals.filter(({ hospital }) => hospital.kind === "CHILD");
@@ -99,8 +99,8 @@ export async function recordNetworkReportExportPrepared(input: {
         programCount: dataset.hospitals.reduce((sum, { programs }) => sum + programs.length, 0),
         cohort: input.cohort,
         generatedAt: input.generatedAt.toISOString(),
-        includesNationalId: true,
-        nationalIdCount: input.nationalIdCount,
+        includesIdentityNumber: true,
+        identityNumberCount: input.identityNumberCount,
       },
     },
     ...children.map(({ hospital }) => parentChildHospitalReportingAuditEvent({

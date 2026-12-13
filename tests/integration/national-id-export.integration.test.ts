@@ -82,7 +82,7 @@ describe("ADR-0037 national ID in the report ID column / PostgreSQL", () => {
     });
     expect(events).toHaveLength(2);
     for (const event of events) {
-      expect(event.metadata).toMatchObject({ includesNationalId: true, nationalIdCount: 1 });
+      expect(event.metadata).toMatchObject({ includesIdentityNumber: true, identityNumberCount: 1 });
     }
     const allAudits = JSON.stringify(await db.auditEvent.findMany({ select: { metadata: true } }));
     expect(allAudits).not.toContain(nationalIdA);
@@ -114,7 +114,7 @@ describe("ADR-0037 national ID in the report ID column / PostgreSQL", () => {
       take: 1,
       select: { metadata: true },
     });
-    expect(event?.metadata).toMatchObject({ includesNationalId: true, nationalIdCount: 1 });
+    expect(event?.metadata).toMatchObject({ includesIdentityNumber: true, identityNumberCount: 1 });
   });
 
   it("puts the national ID in column D of the network export for every selected Hospital", async () => {
@@ -142,7 +142,7 @@ describe("ADR-0037 national ID in the report ID column / PostgreSQL", () => {
       where: { actorUserId: parentOwner.userId, action: "hospital_reporting.network_export.prepared" },
       select: { metadata: true },
     });
-    expect(event?.metadata).toMatchObject({ includesNationalId: true, nationalIdCount: 2 });
+    expect(event?.metadata).toMatchObject({ includesIdentityNumber: true, identityNumberCount: 2 });
     expect(JSON.stringify(event)).not.toContain(parentId);
   });
 });

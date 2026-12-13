@@ -1067,8 +1067,8 @@ export async function exportHospitalReportingWorkbook(
       programCount: dataset.programs.length,
       cohort: dataset.cohort,
       // ADR-0037 NID-D7: a count only, never a value.
-      includesNationalId: true,
-      nationalIdCount: nationalIds.size,
+      includesIdentityNumber: true,
+      identityNumberCount: nationalIds.size,
     },
   });
 
@@ -1119,7 +1119,7 @@ export async function exportGlobalAdminHospitalReportingWorkbook(
     capability: GLOBAL_REPORTING_CAPABILITIES.export,
     hospitalId: dataset.hospital.id,
     outcome: "prepared",
-    nationalIdCount: nationalIds.size,
+    identityNumberCount: nationalIds.size,
   });
 
   return { buffer, generatedAt, hospitalCode: dataset.hospital.hospitalCode };

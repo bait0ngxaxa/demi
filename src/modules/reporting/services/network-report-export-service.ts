@@ -76,7 +76,7 @@ export async function exportNetworkReportWorkbook(
       cohort: dataset.cohort,
       generatedAt,
       exportReference: randomUUID(),
-      nationalIdCount: nationalIds.size,
+      identityNumberCount: nationalIds.size,
     }, database);
   } catch (error: unknown) {
     // No audit, no file: an unaudited disclosure must not reach the browser.

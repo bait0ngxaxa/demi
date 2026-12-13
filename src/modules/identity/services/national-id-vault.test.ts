@@ -120,6 +120,15 @@ describe("recordPersonNationalId (NID-D6)", () => {
     });
   });
 
+  it("writes nothing for a value that is not a 13-digit national ID", async () => {
+    const { database: db, upsert } = database();
+
+    for (const value of ["DEMI-ADMIN-ROOT", "9000000000001"]) {
+      await recordPersonNationalId(db, { personId, identityKeyHash: identityHash(value), nationalId: value });
+    }
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
   it("writes nothing when the value does not hash to the Person identity", async () => {
     const { database: db, upsert } = database();
 

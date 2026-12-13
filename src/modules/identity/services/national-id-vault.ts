@@ -118,13 +118,15 @@ export function nationalIdMatchesIdentityHash(nationalId: string, identityKeyHas
 /**
  * NID-D6: stores the national ID of a Person created from it, or of a matched Person that has no row yet
  * (verified backfill). An existing row is kept: it was verified against the same identity hash. Run it in the
- * transaction that created or matched the Person. The value must hash to `identityKeyHash`, or nothing is written.
+ * transaction that created or matched the Person. A value that is not a 13-digit national ID (an admin login
+ * identifier, a synthetic fixture identity) writes nothing; a value that does not hash to `identityKeyHash` fails.
  */
 export async function recordPersonNationalId(
   database: NationalIdVaultDatabase,
   input: { personId: string; identityKeyHash: string; nationalId: string },
 ): Promise<void> {
-  const nationalId = requireNationalId(input.nationalId);
+  const nationalId = normalizeNationalIdForVault(input.nationalId);
+  if (nationalId === null) return;
   if (!nationalIdMatchesIdentityHash(nationalId, input.identityKeyHash)) {
     throw new InfrastructureError("The national ID does not match the Person identity");
   }

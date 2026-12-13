@@ -39,7 +39,7 @@ It is a separate table, so no existing `Person` select can return it by accident
 
 ### NID-D3 Encryption
 
-AES-256-GCM through `node:crypto`, a fresh random 96-bit IV per write, a 128-bit tag. The additional authenticated data is `demi:person-national-id:v1:${personId}`, so a ciphertext copied to another row does not decrypt. The plaintext is the normalized 13 digits: `thaiNationalIdFormatSchema` (trim, exactly 13 digits, category 1–8), the same value `hashIdentityReference` hashes. A value that is not 13 digits (the platform-admin bootstrap accepts any bounded login identifier) is never stored.
+AES-256-GCM through `node:crypto`, a fresh random 96-bit IV per write, a 128-bit tag. The additional authenticated data is `demi:person-national-id:v1:${personId}`, so a ciphertext copied to another row does not decrypt. The plaintext is the normalized 13 digits: `thaiNationalIdFormatSchema` (trim, exactly 13 digits, category 1–8), the same value `hashIdentityReference` hashes. A value that is not in that format (the platform-admin bootstrap accepts any bounded login identifier; test fixtures use category 9) is never stored: `recordPersonNationalId` writes nothing for it.
 
 `src/modules/identity/services/national-id-vault.ts` (server-only) is the only module that holds a key: `sealNationalId` / `openNationalId`, `recordPersonNationalId` (write) and `revealNationalIdsForExport` (read).
 
@@ -78,7 +78,7 @@ Public and unauthenticated reads (self-registration lookup, activation preview, 
 
 Column D of both template sheets (every row of a Program, continuation rows included) is the 13 digits as a string with number format `@`, so Excel keeps every digit; no dashes; empty when unavailable. The HN is no longer exported (the template has no HN column). The network export uses the same writer.
 
-Export audit metadata gains `includesNationalId: true` and `nationalIdCount` (a number) on `hospital_reporting.export.prepared`, `global_reporting.export.prepared` and `hospital_reporting.network_export.prepared`. The network export confirmation reads "ไฟล์มีข้อมูลส่วนบุคคลของผู้ป่วยทุกหน่วยบริการที่เลือก รวมเลขบัตรประจำตัวประชาชน". Access, confirmation flow and limits are unchanged.
+Export audit metadata gains `includesIdentityNumber: true` and `identityNumberCount` (a number; named so because the audit schema refuses any metadata key matching `national.?id`, a guard this ADR keeps) on `hospital_reporting.export.prepared`, `global_reporting.export.prepared` and `hospital_reporting.network_export.prepared`. The network export confirmation reads "ไฟล์มีข้อมูลส่วนบุคคลของผู้ป่วยทุกหน่วยบริการที่เลือก รวมเลขบัตรประจำตัวประชาชน". Access, confirmation flow and limits are unchanged.
 
 ### NID-D8 Deletion and copies
 

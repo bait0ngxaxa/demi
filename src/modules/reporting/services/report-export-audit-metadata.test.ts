@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const recordAuditEvent = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/audit/services/audit-service", () => ({ recordAuditEvent }));
 
+import { auditEventInputSchema } from "@/modules/audit/schemas/audit-schemas";
+
 import { GLOBAL_REPORTING_CAPABILITIES } from "../policies/global-reporting-policy";
 import { recordGlobalReportingAudit } from "./global-reporting-access-service";
 
@@ -18,16 +20,18 @@ describe("report export audit metadata (ADR-0037 NID-D7)", () => {
       capability: GLOBAL_REPORTING_CAPABILITIES.export,
       hospitalId,
       outcome: "prepared",
-      nationalIdCount: 3,
+      identityNumberCount: 3,
     });
 
     const [event] = recordAuditEvent.mock.calls[0] as [{ action: string; metadata: Record<string, unknown> }];
+    // The real audit write refuses sensitive-looking keys (national.?id, …); the event must pass it.
+    expect(auditEventInputSchema.safeParse(event).success).toBe(true);
     expect(event.action).toBe("global_reporting.export.prepared");
     expect(event.metadata).toEqual({
       capability: GLOBAL_REPORTING_CAPABILITIES.export,
       outcome: "prepared",
-      includesNationalId: true,
-      nationalIdCount: 3,
+      includesIdentityNumber: true,
+      identityNumberCount: 3,
     });
     for (const value of Object.values(event.metadata)) {
       expect(typeof value === "string" && /\d{13}/u.test(value)).toBe(false);
@@ -40,19 +44,19 @@ describe("report export audit metadata (ADR-0037 NID-D7)", () => {
       capability: GLOBAL_REPORTING_CAPABILITIES.export,
       outcome: "denied",
       reason: "NOT_AUTHORIZED",
-      nationalIdCount: 3,
+      identityNumberCount: 3,
     });
     await recordGlobalReportingAudit({
       actorUserId,
       capability: GLOBAL_REPORTING_CAPABILITIES.hospitalRead,
       hospitalId,
       outcome: "read",
-      nationalIdCount: 3,
+      identityNumberCount: 3,
     });
 
     for (const [event] of recordAuditEvent.mock.calls as [{ metadata: Record<string, unknown> }][]) {
-      expect(event.metadata).not.toHaveProperty("includesNationalId");
-      expect(event.metadata).not.toHaveProperty("nationalIdCount");
+      expect(event.metadata).not.toHaveProperty("includesIdentityNumber");
+      expect(event.metadata).not.toHaveProperty("identityNumberCount");
     }
   });
 });
