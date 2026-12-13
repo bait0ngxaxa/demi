@@ -291,6 +291,8 @@ sudo systemctl start demi-scheduler.timer
 
 ### 2.6 ตรวจหลัง deploy
 
+`/api/health` ใช้ผลตรวจร่วมกันใน process สูงสุด 10 วินาทีเมื่อพร้อม และ 2 วินาทีเมื่อยังไม่พร้อม
+
 ```sh
 test "$(sudo readlink -f /proc/$(sudo -u demi -H pm2 pid demi)/cwd)" = "$(readlink -f /srv/demi/current)" && echo "running release OK"
 curl -fsS http://127.0.0.1:3000/api/health/live
