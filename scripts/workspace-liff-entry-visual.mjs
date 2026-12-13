@@ -204,6 +204,7 @@ export default async function Fixture({ searchParams }: { searchParams: Promise<
   const serverEnvironment = { ...system, ...environment, NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1",
     NEXT_PUBLIC_SUPABASE_URL: authUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_liff_entry_visual",
     IDENTITY_HASH_SECRET: randomBytes(32).toString("base64url"), DEMI_APP_SIGNING_SECRET: randomBytes(32).toString("base64url"), SUPABASE_SERVICE_ROLE_KEY: "sb_secret_liff_entry_visual",
+    DEMI_NATIONAL_ID_KEYS: `1:${randomBytes(32).toString("base64")}`, DEMI_NATIONAL_ID_KEY_CURRENT: "1",
     SUPABASE_PATIENT_EVIDENCE_BUCKET: "patient-evidence", DEMI_HOSPITAL_REPORTING_CURSOR_SECRET: randomBytes(32).toString("base64url"),
     DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org" };
   server = spawn(process.execPath, [resolve(root, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", String(port)], {

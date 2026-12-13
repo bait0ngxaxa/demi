@@ -6,6 +6,7 @@ import {
   getLineWorkspaceLiffId,
   isLineFlexMessagesEnabled,
   lineLoginEnvSchema,
+  nationalIdKeyringEnvSchema,
   resolveLineWorkspaceLiffId,
   serverEnvSchema,
 } from "./server";
@@ -129,5 +130,74 @@ describe("identity and app signing secrets", () => {
       expect.objectContaining({ path: ["DEMI_APP_SIGNING_SECRET"] }),
     ]);
     expect(JSON.stringify(shared.error?.issues)).not.toContain(identity);
+  });
+});
+
+// ADR-0037 NID-D4.
+describe("national ID keyring", () => {
+  const key = (fill: string, bytes = 32): string => Buffer.alloc(bytes, fill).toString("base64");
+  const secrets = {
+    IDENTITY_HASH_SECRET: "i".repeat(40),
+    DEMI_APP_SIGNING_SECRET: "s".repeat(40),
+  };
+
+  it("parses every version and the current one", () => {
+    const parsed = nationalIdKeyringEnvSchema.parse({
+      ...secrets,
+      DEMI_NATIONAL_ID_KEYS: ` 1:${key("a")}, 2:${key("b")} `,
+      DEMI_NATIONAL_ID_KEY_CURRENT: "2",
+    });
+
+    expect(parsed.currentVersion).toBe(2);
+    expect([...parsed.keys.keys()]).toEqual([1, 2]);
+    expect(parsed.keys.get(1)?.equals(Buffer.alloc(32, "a"))).toBe(true);
+  });
+
+  it.each([
+    ["the current version is missing from the keyring", `1:${key("a")}`, "2"],
+    ["the current version is unset", `1:${key("a")}`, undefined],
+    ["a key is 31 bytes", `1:${key("a", 31)}`, "1"],
+    ["a key is 33 bytes", `1:${key("a", 33)}`, "1"],
+    ["a version repeats", `1:${key("a")},1:${key("b")}`, "1"],
+    ["two versions hold one key", `1:${key("a")},2:${key("a")}`, "1"],
+    ["a version is zero", `0:${key("a")}`, "0"],
+    ["an entry has no version", key("a"), "1"],
+    ["a key is not canonical base64", `1:${key("a").replace("=", "")}`, "1"],
+  ])("rejects a keyring where %s", (_case, keys, current) => {
+    expect(nationalIdKeyringEnvSchema.safeParse({
+      ...secrets,
+      DEMI_NATIONAL_ID_KEYS: keys,
+      DEMI_NATIONAL_ID_KEY_CURRENT: current,
+    }).success).toBe(false);
+  });
+
+  it.each(["IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET"] as const)("rejects a key equal to %s", (name) => {
+    // The same 32 bytes, or the same text as the secret.
+    const secret = "k".repeat(32);
+    expect(nationalIdKeyringEnvSchema.safeParse({
+      ...secrets,
+      [name]: secret,
+      DEMI_NATIONAL_ID_KEYS: `1:${Buffer.from(secret, "utf8").toString("base64")}`,
+      DEMI_NATIONAL_ID_KEY_CURRENT: "1",
+    }).success).toBe(false);
+    const encodedSecret = key("e");
+    expect(nationalIdKeyringEnvSchema.safeParse({
+      ...secrets,
+      [name]: encodedSecret,
+      DEMI_NATIONAL_ID_KEYS: `1:${encodedSecret}`,
+      DEMI_NATIONAL_ID_KEY_CURRENT: "1",
+    }).success).toBe(false);
+  });
+
+  it("never echoes a key in its issues", () => {
+    const secretKey = key("z", 31);
+    const result = nationalIdKeyringEnvSchema.safeParse({
+      ...secrets,
+      DEMI_NATIONAL_ID_KEYS: `1:${secretKey}`,
+      DEMI_NATIONAL_ID_KEY_CURRENT: "1",
+    });
+
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).not.toContain(secretKey);
   });
 });

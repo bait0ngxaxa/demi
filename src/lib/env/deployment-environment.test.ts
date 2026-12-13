@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkDeploymentEnvironment, DEPLOYMENT_ENVIRONMENT_VARIABLES, isPlaceholderValue } from "./deployment-environment";
 
+const nationalIdKey = Buffer.alloc(32, "n").toString("base64");
+
 const core = {
   NODE_ENV: "production",
   DATABASE_URL: "postgresql://user:pass@db.example.org:5432/postgres",
@@ -14,6 +16,8 @@ const core = {
   SUPABASE_PATIENT_EVIDENCE_BUCKET: "patient-evidence",
   DEMI_HOSPITAL_REPORTING_CURSOR_SECRET: "r".repeat(32),
   DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org",
+  DEMI_NATIONAL_ID_KEYS: `1:${nationalIdKey}`,
+  DEMI_NATIONAL_ID_KEY_CURRENT: "1",
 };
 
 const status = (report: ReturnType<typeof checkDeploymentEnvironment>, name: string) =>
@@ -48,6 +52,36 @@ describe("deployment environment check", () => {
     expect(report.valid).toBe(false);
     expect(status(report, name)).toBe("INVALID");
     expect(JSON.stringify(report)).not.toContain(value);
+  });
+
+  // ADR-0037 NID-D4.
+  it.each([
+    ["DEMI_NATIONAL_ID_KEYS", `1:${Buffer.alloc(31, "n").toString("base64")}`],
+    ["DEMI_NATIONAL_ID_KEYS", `1:${nationalIdKey},1:${Buffer.alloc(32, "m").toString("base64")}`],
+    ["DEMI_NATIONAL_ID_KEYS", `0:${nationalIdKey}`],
+    ["DEMI_NATIONAL_ID_KEY_CURRENT", "2"],
+  ])("reports the national ID keyring variable %s as invalid without exposing it", (name, value) => {
+    vi.stubEnv(name, value);
+    const report = checkDeploymentEnvironment("runtime");
+    expect(report.valid).toBe(false);
+    expect(status(report, name)).toBe("INVALID");
+    expect(JSON.stringify(report)).not.toContain(value);
+  });
+
+  it("reports a national ID key equal to another secret as invalid", () => {
+    const shared = Buffer.alloc(32, "k");
+    vi.stubEnv("IDENTITY_HASH_SECRET", shared.toString("utf8"));
+    vi.stubEnv("DEMI_NATIONAL_ID_KEYS", `1:${shared.toString("base64")}`);
+    const report = checkDeploymentEnvironment("runtime");
+    expect(report.valid).toBe(false);
+    expect(status(report, "DEMI_NATIONAL_ID_KEYS")).toBe("INVALID");
+  });
+
+  it.each(["DEMI_NATIONAL_ID_KEYS", "DEMI_NATIONAL_ID_KEY_CURRENT"])("reports a missing %s as MISSING", (name) => {
+    vi.stubEnv(name, "");
+    const report = checkDeploymentEnvironment("runtime");
+    expect(report.valid).toBe(false);
+    expect(status(report, name)).toBe("MISSING");
   });
 
   it("reports a missing DEMI_APP_SIGNING_SECRET as MISSING", () => {

@@ -45,6 +45,9 @@ function createDatabase(options: DatabaseOptions = {}): {
       create: ReturnType<typeof vi.fn>;
       deleteMany: ReturnType<typeof vi.fn>;
     };
+    personNationalIdentity: {
+      upsert: ReturnType<typeof vi.fn>;
+    };
     user: {
       create: ReturnType<typeof vi.fn>;
       findUnique: ReturnType<typeof vi.fn>;
@@ -74,6 +77,9 @@ function createDatabase(options: DatabaseOptions = {}): {
     person: {
       create: vi.fn().mockResolvedValue({ id: personId }),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    personNationalIdentity: {
+      upsert: vi.fn().mockResolvedValue({ personId }),
     },
     user: {
       create: vi.fn().mockResolvedValue({ id: userId }),
@@ -133,6 +139,21 @@ function createProvisioner(
 }
 
 describe("platform admin bootstrap application service", () => {
+  it("stores a 13-digit national ID encrypted with the new Person (ADR-0037 NID-D6)", async () => {
+    const { database, transaction } = createDatabase();
+    const nationalId = "1000000000009";
+
+    await expect(
+      bootstrapPlatformAdmin({ ...validInput, nationalId }, { database, provisionIdentity: createProvisioner() }),
+    ).resolves.toEqual({ userId });
+
+    expect(transaction.personNationalIdentity.upsert).toHaveBeenCalledOnce();
+    const [{ create }] = transaction.personNationalIdentity.upsert.mock.calls[0] as [{ create: Record<string, unknown> }];
+    expect(create).toMatchObject({ personId, keyVersion: 1 });
+    expect(Buffer.from(create.ciphertext as Uint8Array).toString("utf8")).not.toContain(nationalId);
+    expect(JSON.stringify(transaction.personNationalIdentity.upsert.mock.calls)).not.toContain(nationalId);
+  });
+
   it("creates the first ACTIVE ADMIN without hospital authority", async () => {
     const { database, transaction } = createDatabase();
     const provisionIdentity = createProvisioner();
@@ -153,6 +174,8 @@ describe("platform admin bootstrap application service", () => {
       data: { personId, status: UserStatus.PROVISIONED },
       select: { id: true },
     });
+    // ADR-0037 NID-D6: a login identifier that is not a 13-digit national ID is never stored.
+    expect(transaction.personNationalIdentity.upsert).not.toHaveBeenCalled();
     expect(provisionIdentity).toHaveBeenCalledWith({
       userId,
       password: validInput.password,

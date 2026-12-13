@@ -24,6 +24,7 @@ import {
   type ProvisionPasswordAuthIdentityResult,
 } from "@/modules/auth/services/password-auth-provisioning-service";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
+import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
 import { assertPasswordNotPersonal } from "@/modules/auth/domain/password-personal-info";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
@@ -153,6 +154,7 @@ async function createApplicantIdentity(
   database: HospitalOnboardingDatabase,
   input: {
     identityKeyHash: string;
+    nationalId: string;
     givenName: string;
     familyName: string;
   },
@@ -166,6 +168,12 @@ async function createApplicantIdentity(
           familyName: input.familyName,
         },
         select: { id: true },
+      });
+      // ADR-0037 NID-D6; removed with the Person if the onboarding is compensated.
+      await recordPersonNationalId(transaction, {
+        personId: person.id,
+        identityKeyHash: input.identityKeyHash,
+        nationalId: input.nationalId,
       });
       const user = await transaction.user.create({
         data: {
@@ -366,6 +374,7 @@ export async function submitHospitalOnboarding(
       namespace: "thai-national-id",
       value: parsed.data.nationalId,
     }),
+    nationalId: parsed.data.nationalId,
     givenName: parsed.data.givenName,
     familyName: parsed.data.familyName,
   });
