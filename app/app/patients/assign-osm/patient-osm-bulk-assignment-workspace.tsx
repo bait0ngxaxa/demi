@@ -21,6 +21,7 @@ import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import {
   PATIENT_OSM_BULK_ASSIGNMENT_MAX_PATIENTS,
   PATIENT_OSM_CANDIDATE_SEARCH_MAX_LENGTH,
@@ -452,7 +453,7 @@ export function PatientOsmBulkAssignmentWorkspace({
                                 type="checkbox"
                               />
                               <span className="min-w-0 flex-1 break-words font-semibold text-text">
-                                {patient.displayName}
+                                <PersonNameText name={patient.displayName} />
                               </span>
                               <span className="shrink-0 text-text-muted">
                                 HN {patient.hospitalNumber ?? "ไม่ระบุ"}
@@ -602,7 +603,7 @@ export function PatientOsmBulkAssignmentWorkspace({
                     <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border">
                       {review.patients.slice(0, REVIEW_PATIENT_PREVIEW_LIMIT).map((patient) => (
                         <li className="flex items-center gap-3 px-4 py-2.5 text-sm" key={patient.relationshipId}>
-                          <span className="min-w-0 flex-1 break-words font-semibold text-text">{patient.displayName}</span>
+                          <span className="min-w-0 flex-1 break-words font-semibold text-text"><PersonNameText name={patient.displayName} /></span>
                           <span className="shrink-0 text-text-muted">HN {patient.hospitalNumber ?? "ไม่ระบุ"}</span>
                         </li>
                       ))}

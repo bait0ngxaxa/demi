@@ -9,6 +9,7 @@ import {
   expectedNavigationAuditCases, navigationAuditRoutes, sidebarDestinationExpectation,
 } from "./navigation-visual-audit-profile.mjs";
 import { COMPACT_ARTWORK_KEYS, getCompactArtwork } from "../src/lib/artwork/compact-registry";
+import { withCurrentWellnessLabel } from "../tests/support/reviewed-evidence-labels";
 
 const box = (x, y, width, height) => ({ x, y, width, height });
 function sidebarLink(href, { current = false, src = null } = {}) {
@@ -39,7 +40,8 @@ const expected = [{ role: "OWNER", viewport: "1440", route: "/app/users" }];
 const pending = { spinner: true, busy: false, images: [], announcement: "กำลังเปิดหน้า" };
 const row = (measured, extra = {}) => ({ ...expected[0], status: "ok", pending, navigation: measured, collapsed: { ...measured, sidebarState: "collapsed", sidebar: { ...measured.sidebar, box: box(0, 0, 72, 1000), brand: { ...measured.sidebar.brand, artwork: null } }, images: measured.images.filter(({ inBrand }) => !inBrand) }, ...extra });
 
-const reviewedNavigation = JSON.parse(readFileSync(new URL("../docs/verification/navigation-visual-identity/after-summary.json", import.meta.url), "utf8"));
+// Read through the label correction: the recorded evidence predates it and stays as captured.
+const reviewedNavigation = withCurrentWellnessLabel(JSON.parse(readFileSync(new URL("../docs/verification/navigation-visual-identity/after-summary.json", import.meta.url), "utf8")));
 function currentCapture() {
   const rows = structuredClone(reviewedNavigation);
   // The historical capture predates per-link section measurements and contained the pending name only on the rail.

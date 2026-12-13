@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import {
   getPatientEvidencePageContext,
@@ -181,7 +182,7 @@ export default async function PatientEvidencePage({
           <div className="mt-5 grid gap-4 sm:grid-cols-3">
             <div>
               <p className="text-sm text-text-muted">ผู้ป่วย</p>
-              <p className="mt-1 break-words text-lg font-semibold text-text">{context.patient.displayName}</p>
+              <p className="mt-1 break-words text-lg font-semibold text-text"><PersonNameText name={context.patient.displayName} /></p>
             </div>
             <div>
               <p className="text-sm text-text-muted">HN</p>

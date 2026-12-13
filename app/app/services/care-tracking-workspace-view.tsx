@@ -11,6 +11,7 @@ import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel"
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { APPOINTMENT_TYPE_LABELS } from "@/modules/appointments/domain/appointment-definitions";
 import type { PatientCareNextStep } from "@/modules/care-tracking/domain/care-next-step";
 import {
@@ -228,7 +229,7 @@ function CareTrackingRow({ item, readOnly }: { item: CareTrackingItem; readOnly:
     <li className="grid gap-3 px-4 py-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,11rem)] lg:gap-6 lg:px-7 lg:py-5">
       {/* Below lg: name and HN share a line when they fit; the OSM line stays its own. */}
       <div className="min-w-0 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:gap-x-2">
-        <h3 className="break-words text-lg font-semibold text-text max-lg:text-base">{item.displayName}</h3>
+        <h3 className="break-words text-lg font-semibold text-text max-lg:text-base"><PersonNameText name={item.displayName} /></h3>
         <p className="mt-1 text-sm text-text-muted max-lg:mt-0">HN {item.hospitalNumber ?? "ไม่ระบุ"}</p>
         {item.assignedOsmDisplayName && !readOnly ? (
           <p className="mt-1 break-words text-sm text-text-muted max-lg:mt-0 max-lg:basis-full">อสม. {item.assignedOsmDisplayName}</p>

@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type { PatientActivationScope } from "@/modules/patient-activation/services/patient-activation-query-service";
 import {
   PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH,
@@ -411,7 +412,7 @@ export function PatientActivationActionsWorkspace({
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                       <div className="min-w-0">
                         <h3 className="break-words text-lg font-semibold text-ink">
-                          {candidate.displayName}
+                          <PersonNameText name={candidate.displayName} />
                         </h3>
                         <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm leading-6 text-muted sm:grid-cols-2">
                           <div>

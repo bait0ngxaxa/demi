@@ -98,6 +98,7 @@ function UserDetailView({ detail, workforce, recoveryEligibility }: { detail: Us
         breadcrumbs={[{ href: directoryHref, label: "จัดการผู้ใช้งาน" }, { label: "รายละเอียด" }]}
         description={`${USER_KIND_LABELS[detail.kind]} · ${detail.hospital.name}`}
         title={detail.displayName}
+        titleIsPersonName
       />
 
       <div className="space-y-6 pt-8">

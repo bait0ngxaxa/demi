@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { SavedRecordActions, SavedRecordCard } from "../personal/saved-record-card";
 import {
   FAMILY_APPOINTMENT_ACCEPTANCE_TEXTS,
@@ -100,7 +101,7 @@ function GrantRow({ grant, perspective }: { grant: AppointmentGrantManagementIte
     <SavedRecordCard>
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h4 className="break-words font-semibold text-text">{participantName}</h4>
+          <h4 className="break-words font-semibold text-text"><PersonNameText name={participantName} /></h4>
           <p className="mt-0.5 break-words text-sm text-text-muted">{grant.hospitalName}</p>
         </div>
         <div className="flex flex-wrap gap-2">

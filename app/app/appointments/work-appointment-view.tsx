@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import {
   APPOINTMENT_LOCATION_LABELS,
   APPOINTMENT_STATUS_LABELS,
@@ -111,7 +112,7 @@ function AppointmentRow({ item, page }: { item: WorkAppointmentListItem; page: W
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <p className="text-base font-semibold text-text group-hover:text-brand-strong max-lg:flex max-lg:items-start max-lg:justify-between max-lg:gap-3">
-              <span className="min-w-0 break-words">{item.patientDisplayName}</span>
+              <span className="min-w-0 break-words"><PersonNameText name={item.patientDisplayName} /></span>
               <ChevronGlyph className="mt-0.5 size-5 shrink-0 text-text-muted lg:hidden" direction="right" />
             </p>
             <p className="mt-1 text-sm leading-6 text-text-muted">{item.hospitalName}</p>

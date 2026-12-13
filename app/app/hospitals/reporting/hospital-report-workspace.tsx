@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
 import { SearchInput } from "@/components/ui/search-input";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import { CountBarChart } from "@/components/reporting-charts/count-bar-chart";
 import { ProgramStatusDonut } from "@/components/reporting-charts/program-status-donut";
 import type {
@@ -450,7 +451,7 @@ function CompactProgram({ program, view, allowProgramDetail }: {
   return <details className="group min-w-0 rounded-panel border border-border bg-surface">
     <summary className="flex min-h-12 cursor-pointer list-none items-start gap-3 rounded-panel p-4 hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring @2xl/workspace:px-6 [&::-webkit-details-marker]:hidden">
       <span className="grid min-w-0 flex-1 gap-2 @2xl/workspace:grid-cols-2 @5xl/workspace:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]">
-        <span className="min-w-0 break-words font-semibold">{program.patient.displayName}</span>
+        <span className="min-w-0 break-words font-semibold"><PersonNameText name={program.patient.displayName} /></span>
         <span className="min-w-0 break-words text-sm">HN: {factText(program.patient.hospitalNumber)}</span>
         <span className="min-w-0 break-words text-sm">อสม.: {program.currentRelationshipOsmAssignment.state === "PRESENT" ? program.currentRelationshipOsmAssignment.value.displayName : "ยังไม่มอบหมาย"}</span>
         <span className="text-sm">{program.lifecycle.status === "ACTIVE" ? "กำลังดำเนินโปรแกรม" : "สิ้นสุดโปรแกรมแล้ว"}</span>

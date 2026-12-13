@@ -12,6 +12,7 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import {
   type PatientDirectoryClassificationFilter,
   type PatientDirectorySelfRegistrationFilter,
@@ -113,7 +114,7 @@ function PatientDirectoryList({
                 <div className="grid min-w-0 flex-1 gap-4 @2xl/workspace:grid-cols-[minmax(0,1fr)_12rem_9rem] @2xl/workspace:items-start @2xl/workspace:gap-x-8">
                   <div className="min-w-0">
                     <h3 className="break-words text-lg font-semibold text-text group-hover:text-brand-strong">
-                      {item.displayName}
+                      <PersonNameText name={item.displayName} />
                     </h3>
                     {item.selfRegisteredAt ? (
                       <StatusBadge className="mt-2" variant="info">

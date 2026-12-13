@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { WorkforceOsmPatientPage } from "@/modules/patient-directory/services/patient-directory-query-service";
 
 import { WorkforceOsmAssignedPatientsSection } from "./workforce-osm-assigned-patients-section";
+import { personNameMarkup } from "../../../../../tests/support/person-name-markup";
 
 const osmRelationshipId = "11111111-1111-4111-8111-111111111111";
 const patientRelationshipId = "22222222-2222-4222-8222-222222222222";
@@ -36,7 +37,7 @@ describe("OSM assigned patient detail section", () => {
     );
 
     expect(html).toContain("ผู้ป่วยในความรับผิดชอบ");
-    expect(html).toContain("สมชาย ผู้ป่วย");
+    expect(html).toContain(personNameMarkup("สมชาย ผู้ป่วย"));
     expect(html).toContain("HN-001 · โรงพยาบาลตัวอย่าง");
     expect(html).toContain("รายชื่อที่แสดงได้ 26 ราย · รายการมอบหมายที่ยังไม่สิ้นสุด 30 รายการ");
     expect(html).toContain("ยอดด้านบนรวมผู้ป่วยที่ยังมอบหมายอยู่ทั้งหมด");

@@ -11,6 +11,7 @@ import { ActionRequiredDot } from "@/components/ui/action-required-dot";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type { HospitalPatientServiceRequestPage } from "@/modules/patient-service-requests/services/patient-service-request-service";
 import {
   formatPatientServicePreferredDate,
@@ -180,7 +181,7 @@ export function HospitalPatientServiceRequestsWorkspace({
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <h3 className="text-lg font-semibold tracking-[-0.02em] text-text" id={`service-request-${request.requestId}`}>
-                      {request.patientName}
+                      <PersonNameText name={request.patientName} />
                     </h3>
                     <p className="mt-1 text-sm leading-6 text-text-muted">ผู้ป่วยของ {request.hospitalName}</p>
                   </div>

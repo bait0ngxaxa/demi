@@ -43,7 +43,7 @@ The approved Home previews retain the four-column mobile grid, horizontal Patien
 | `/app/personal/appointments?tab=history` | ประวัติการนัดหมาย | Patient | `patient-appointment-history` |
 | `/app/family` | ครอบครัวของฉัน | Patient with an eligible family entry | `family-care` |
 | `/app/personal/medications` | ยา | Patient | `patient-medication-review` |
-| `/app/personal/wellness` | Food & Finess | Patient | `patient-wellness-recording` |
+| `/app/personal/wellness` | Food & Fitness | Patient | `patient-wellness-recording` |
 | `/app/personal#personal-hospital-contact` | ติดต่อเรา | Patient | `hospital-contact` |
 | `/app/appointments` | รายการนัดหมาย | OSM, Member, Owner | `patient-appointment-history` |
 | `/app/patients` | รายชื่อผู้ป่วย | Member, Owner | `hospital-patient-directory` |

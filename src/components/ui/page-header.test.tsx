@@ -71,6 +71,22 @@ describe("PageHeader", () => {
     });
   });
 
+  describe("person-name title — Thai names never break inside a word", () => {
+    it("keeps a balanced plain-text heading by default", () => {
+      const heading = renderHeader({ title: "ข้อมูลสุขภาพ" }).querySelector("h1");
+      expect(heading?.classList).toContain("text-balance");
+      expect(heading?.querySelector("[data-person-name-part]")).toBeNull();
+    });
+
+    it("renders each name part whole and does not balance the heading", () => {
+      const heading = renderHeader({ title: "นาย สุรชัย ทองอยู่", titleIsPersonName: true }).querySelector("h1");
+      expect(heading?.textContent).toBe("นาย สุรชัย ทองอยู่");
+      expect(Array.from(heading?.querySelectorAll("[data-person-name-part]") ?? [], (part) => part.textContent)).toEqual(["นาย", "สุรชัย", "ทองอยู่"]);
+      expect(heading?.classList).not.toContain("text-balance");
+      expect(heading?.classList).toContain("break-words");
+    });
+  });
+
   describe("optional module artwork (Phase VI.7)", () => {
     it("renders no artwork by default and keeps the heading as the title column's first child", () => {
       const root = renderHeader({ title: "รายชื่อผู้ป่วย", description: "ผู้ป่วยในโรงพยาบาลนี้" });

@@ -16,6 +16,7 @@ import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type { PatientDirectoryItem } from "@/modules/patient-directory/services/patient-directory-query-service";
 import { PATIENT_OSM_CANDIDATE_SEARCH_MAX_LENGTH } from "@/modules/patient-assignment/schemas/patient-osm-assignment-schemas";
 import {
@@ -214,7 +215,7 @@ export function PatientOsmAssignmentWorkspace({
 
       <div className="space-y-6 pt-8">
         <Panel>
-          <h2 className="text-2xl font-semibold tracking-[-0.03em] text-text">{patient.displayName}</h2>
+          <h2 className="text-2xl font-semibold tracking-[-0.03em] text-text"><PersonNameText name={patient.displayName} /></h2>
           <dl className="mt-6 divide-y divide-border border-y border-border">
             <div className="grid gap-1 py-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6">
               <dt className="text-sm font-semibold text-text-muted">HN ของโรงพยาบาลนี้</dt>

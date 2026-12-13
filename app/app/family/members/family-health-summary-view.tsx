@@ -51,6 +51,7 @@ export function FamilyHealthSummaryView({ summary }: { summary: FamilyHealthSumm
       <PageHeader
         breadcrumbs={[{ label: "ครอบครัวและผู้ดูแล", href: "/app/family" }, { label: "สรุปสุขภาพ" }]}
         title={name}
+        titleIsPersonName
       />
       <div className="mt-6 space-y-4">
         <Panel>

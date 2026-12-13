@@ -4,6 +4,7 @@ import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
 import { HOME_HERO_ARTWORK } from "@/components/artwork/header-artwork-size";
 import { classNames } from "@/components/ui/class-names";
 import { ChevronGlyph } from "@/components/ui/glyphs";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
 export type HomeAppointment = {
@@ -33,6 +34,7 @@ export function HomeHero({
   children,
   chip,
   headingId,
+  name,
   title,
 }: {
   /** Decorative workspace identity beside the title; omit it to keep the original hero (Platform governance). */
@@ -40,11 +42,17 @@ export function HomeHero({
   children?: React.ReactNode;
   chip: React.ReactNode;
   headingId: string;
+  /** A person's name after the greeting (`title, name`); its parts never break inside a word (DESIGN.md Typography). */
+  name?: string | null;
   title: string;
 }): React.JSX.Element {
+  const personName = name?.trim() ? name : null;
+  // No text-balance: balancing moves the break toward the middle, i.e. into the name. break-words stays as the
+  // overflow fallback for a single part wider than the column.
   const heading = (
-    <h1 className={classNames("min-w-0 text-balance break-words text-2xl font-bold leading-tight tracking-[-0.03em] text-brand-deep sm:text-3xl lg:text-2xl", artwork ? "flex-1" : undefined)} id={headingId}>
+    <h1 className={classNames("min-w-0 break-words text-2xl font-bold leading-tight tracking-[-0.03em] text-brand-deep sm:text-3xl lg:text-2xl", artwork ? "flex-1" : undefined)} id={headingId}>
       {title}
+      {personName ? <>, <PersonNameText name={personName} /></> : null}
     </h1>
   );
 

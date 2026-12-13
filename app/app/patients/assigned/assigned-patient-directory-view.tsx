@@ -11,6 +11,7 @@ import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import {
   type PatientDirectoryClassificationFilter,
   type PatientDirectoryLookupType,
@@ -82,7 +83,7 @@ function PatientRow({ item }: { item: PatientAssignedDirectoryItem }): React.JSX
         <div className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-4">
           <div className="min-w-0">
             <h3 className="break-words text-lg font-semibold text-text group-hover:text-brand-strong max-lg:text-[15px] max-lg:leading-6">
-              {item.displayName}
+              <PersonNameText name={item.displayName} />
             </h3>
             {/* The space keeps the name and the meta line apart in the link's text alternative. */}
             {" "}

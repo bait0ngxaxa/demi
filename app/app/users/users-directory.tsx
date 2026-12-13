@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type { ActivationMethodFilter, UserDirectoryStatus, UserKind } from "@/modules/user-management/domain/user-management-values";
 import type { UserDirectoryPage } from "@/modules/user-management/services/user-directory-service";
 import { CaregiverPasswordResetSearch } from "./caregiver-password-reset-search";
@@ -226,7 +227,7 @@ export function UsersDirectory({ hospitals, page, filters }: {
                   <li className="border-t border-line px-4 py-4 first:border-t-0 sm:px-6" key={row.relationshipId}>
                     <div className="grid gap-3 @2xl/workspace:grid-cols-[minmax(0,1fr)_auto] @2xl/workspace:items-start @2xl/workspace:gap-x-6">
                       <div className="min-w-0">
-                        <p className="font-semibold text-ink">{row.displayName}</p>
+                        <p className="font-semibold text-ink"><PersonNameText name={row.displayName} /></p>
                         <p className="mt-1 text-sm text-muted">
                           {row.hospitalNumber ? `HN ${row.hospitalNumber} · ` : null}
                           {ACTIVATION_METHOD_LABELS[row.method]} · เพิ่มเมื่อ {dateFormat.format(row.addedAt)}

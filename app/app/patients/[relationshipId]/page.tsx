@@ -620,6 +620,7 @@ export default async function PatientDetailPage({
           </p>
         ) : undefined}
         title={patient.displayName}
+        titleIsPersonName
       />
 
       <PatientSummary

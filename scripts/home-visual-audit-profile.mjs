@@ -76,7 +76,7 @@ export function homeShortcutExpectation({ role, route, viewport }) {
       [`/app/personal/appointments?subject=me&tab=history&hospital=${hospital}`, "ประวัติการนัดหมาย", null],
       ...(role === "PATIENT_ADMIN" ? [] : [["/app/family", "ครอบครัวของฉัน", null]]),
       ["/app/personal/medications", "ยา", null],
-      ["/app/personal/wellness", "Food & Finess", null],
+      ["/app/personal/wellness", "Food & Fitness", null],
       [`/app/personal?hospital=${hospital}#personal-hospital-contact`, "ติดต่อเรา", null],
     ];
   }

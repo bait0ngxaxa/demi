@@ -11,6 +11,7 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { SearchInput } from "@/components/ui/search-input";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type {
   WorkforceHospital,
   WorkforceListResult,
@@ -204,7 +205,7 @@ export function WorkforceWorkspace({
                   <li className="border-t border-line px-4 py-4 first:border-t-0 sm:px-6" key={`${row.kind}-${row.id}`}>
                     <div className="grid gap-3 @2xl/workspace:grid-cols-[minmax(0,1fr)_auto] @2xl/workspace:items-start @2xl/workspace:gap-x-6">
                       <div className="min-w-0">
-                        <p className="font-semibold text-ink">{row.displayName}</p>
+                        <p className="font-semibold text-ink"><PersonNameText name={row.displayName} /></p>
                         <p className="mt-1 break-all text-sm text-muted">เบอร์ติดต่อ: {row.contactPhone ?? "ยังไม่ได้ระบุ"}</p>
                         <p className="mt-1 text-sm text-muted">{kindName(row)}</p>
                         <div className="mt-2 flex flex-wrap gap-2">

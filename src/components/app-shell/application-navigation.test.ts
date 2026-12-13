@@ -592,7 +592,7 @@ describe("application navigation visibility (unchanged policies)", () => {
 
   it("gives the Patient the customer menus verbatim in every Personal workspace and never in Work", () => {
     const bottom = ["หน้าหลัก", "ข้อมูลสุขภาพ", "นัดหมาย", "บริการ", "โปรไฟล์"];
-    const top = ["ประวัติการนัดหมาย", "ครอบครัวของฉัน", "ยา", "Food & Finess", "ติดต่อเรา"];
+    const top = ["ประวัติการนัดหมาย", "ครอบครัวของฉัน", "ยา", "Food & Fitness", "ติดต่อเรา"];
     for (const roles of [[Role.PATIENT], [Role.PATIENT, Role.OSM], [Role.PATIENT, Role.HOSPITAL], [Role.PATIENT, Role.ADMIN], [Role.PATIENT, Role.CAREGIVER]] as const) {
       const groups = project(actor({ roles, osmHospitalRelationships: [osm(hospitalId)], hospitalMemberships: [membership(hospitalId, MembershipType.OWNER)] }));
       const labels = (id: string, context: ApplicationWorkspaceContext) =>

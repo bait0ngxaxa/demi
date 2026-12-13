@@ -41,6 +41,7 @@ vi.mock("@/components/app-shell/logout-button", () => ({
 }));
 
 import MorePage from "./page";
+import { personNameMarkup } from "../../../tests/support/person-name-markup";
 
 const hospitalId = "11111111-1111-4111-8111-111111111111";
 
@@ -98,7 +99,7 @@ describe("/app/more page", () => {
   it("renders the profile, role labels, projected work menu, and full-width logout", async () => {
     const html = await renderPage(actor([Role.OSM]), "personal");
 
-    expect(html).toContain("สมชาย ใจดี");
+    expect(html).toContain(personNameMarkup("สมชาย ใจดี"));
     expect(html).toContain("อสม.");
     expect(html).toContain('data-full-width="true"');
     // ADR-0019: OSM work menus never offer patient import; the work menu is still projected.

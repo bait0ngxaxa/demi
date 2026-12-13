@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel } from "@/components/ui/panel";
+import { PersonNameText } from "@/components/ui/person-name-text";
 import type { WorkforceOsmPatientPage } from "@/modules/patient-directory/services/patient-directory-query-service";
 
 export type WorkforceOsmAssignedPatientsState =
@@ -63,7 +64,7 @@ export function WorkforceOsmAssignedPatientsSection({
               {state.page.items.map((patient) => (
                 <li className="flex min-w-0 flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between" key={patient.patientHospitalRelationshipId}>
                   <div className="min-w-0">
-                    <p className="break-words font-semibold text-text">{patient.displayName}</p>
+                    <p className="break-words font-semibold text-text"><PersonNameText name={patient.displayName} /></p>
                     <p className="mt-1 break-words text-sm text-text-muted">
                       HN {patient.hospitalNumber ?? "ไม่ระบุ"} · {patient.hospital.name}
                     </p>

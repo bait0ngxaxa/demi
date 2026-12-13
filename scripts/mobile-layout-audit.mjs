@@ -866,6 +866,18 @@ try {
             }
           }
           if (homeOnly && result.status === "ok") {
+            if (pattern === "/app/personal") {
+              // DESIGN.md Person-Name Rule: the greeting's name wraps only between its parts, so every part (an
+              // inline-block from PersonNameText) is laid out on exactly one line; "สุร|ชัย" would be two.
+              const nameParts = await page.locator("#personal-home-heading").evaluate((heading) => [...heading.querySelectorAll("[data-person-name-part]")]
+                .map((part) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(part);
+                  return { text: part.textContent, lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size };
+                }));
+              assert(nameParts.length > 0, "The Personal Home greeting renders the person's name parts");
+              for (const part of nameParts) assert.equal(part.lines, 1, `Name part "${part.text}" breaks inside the word`);
+            }
             const homeLinks = page.locator("main section").filter({
               has: page.locator("h2:is(#personal-shortcuts-heading, #work-home-menu-heading, #work-home-tools-heading)"),
             }).locator("a:visible");
