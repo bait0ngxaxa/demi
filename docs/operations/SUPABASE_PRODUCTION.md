@@ -70,6 +70,14 @@ values ('patient-evidence', 'patient-evidence', false, 8388608, array['image/jpe
 
 ## 6. Migration และ advisors
 
+หลัง migration ทุกครั้ง ต้องได้ 0 รวมถึงตาราง `_prisma_migrations` ด้วย ทุก migration ที่สร้างตารางใน `public` ต้องเปิด RLS ให้ตารางนั้น
+
+```sql
+SELECT count(*)
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity;
+```
+
 1. รัน migration จาก VPS ตาม `DEPLOY_VPS.md` §2.4 (ไม่รันจากเครื่องส่วนตัว)
 2. ตรวจใน SQL Editor:
 
