@@ -40,7 +40,7 @@
 
 ## A. Product / technical — เจ้าของ: ทีม product
 
-### A.1 Operational gates (T-01..T-23)
+### A.1 Operational gates (T-01..T-27)
 
 
 | ID | รายการ | Owner | หลักฐานที่ต้องมี | สถานะ |
@@ -69,6 +69,9 @@
 | T-22 | Supabase Auth rate limits ยกตาม [`RATE_LIMIT_OPERATIONS.md`](RATE_LIMIT_OPERATIONS.md) §1: `rate_limit_token_refresh` และ `rate_limit_otp` ตามสูตร §1.2; `security_sb_forwarded_for_enabled` ยังเป็น `false`; login ด้วยบัญชีทดสอบสำเร็จ | ผู้ดูแลระบบ | ค่าก่อน/หลังจาก §1.1 (ไม่ใส่ token), ผล Logs → Auth Status = 429 ย้อนหลัง 24 ชม. | เปิด |
 | T-23 | Cloudflare rate limiting rule `demi-public-auth-flood-ceiling` deploy ตาม [`RATE_LIMIT_OPERATIONS.md`](RATE_LIMIT_OPERATIONS.md) §2 (40 คำขอ/10 วินาที/IP, block 10 วินาที, ไม่รวม `/api/line/webhook`) | ผู้ดูแลระบบ | screenshot กฎ, ผล curl §2.3 ที่เห็น 200 แล้วเป็น 429, LINE webhook Verify = Success หลังเปิดกฎ | เปิด |
 | T-24 | ยืนยัน TLS ฐานข้อมูลทั้งสอง URL | ผู้ดูแลระบบ | `env:check --strict` ผ่าน และเมื่อจงใจใช้ CA ผิดบน UAT แอปเชื่อมต่อไม่ได้ จากนั้นคืน CA ที่ถูกต้องและตรวจซ้ำ | เปิด |
+| T-25 | Supabase production ใช้ asymmetric JWT signing keys เพื่อให้ `getClaims` ใน proxy ตรวจด้วย JWKS ที่แคชได้ และใช้ publishable/secret API keys รุ่นใหม่ | ผู้ดูแลระบบ | บันทึกอัลกอริทึมและชนิดกุญแจโดยไม่บันทึกค่ากุญแจ พร้อมผล login และ refresh | เปิด |
+| T-26 | ตัดสินนโยบาย session สำหรับอุปกรณ์ที่ใช้ร่วมกันในโรงพยาบาล | เจ้าของระบบและผู้ดูแลระบบ | บันทึกค่า time-box และ/หรือ inactivity timeout ที่อนุมัติและตั้งใน Supabase Auth พร้อมผลทดสอบหมดอายุ | เปิด |
+| T-27 | ปิด Data API หรือเอา `public` ออกจาก exposed schemas และตรวจ Security Advisor | ผู้ดูแลระบบ | บันทึกการตั้งค่าและผลตรวจที่ไม่พบ `rls_disabled_in_public` | เปิด |
 
 ### A.2 Product feature gaps (product backlog)
 
@@ -106,7 +109,7 @@
 | สถานะ | ความหมาย / หลักฐาน |
 | --- | --- |
 | CODE VERIFIED | commit SHA, focused regression tests, lint/typecheck และ integration checks ที่รันจริง; ถ้าไม่รันให้ระบุเหตุผลและห้ามอ้างว่าผ่าน |
-| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-23 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
+| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-27 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
 | BUSINESS APPROVED | คำตัดสินของหน่วยงานพันธมิตรตาม G-01–G-06 และเนื้อหาจากลูกค้าตาม C-01–C-04; ยังเป็น `เปิด` จนมีหลักฐาน |
 
 - `deploy/pm2/ecosystem.config.cjs`, `deploy/nginx/demi.conf.example`, `deploy/systemd/demi-scheduler.{service,timer}`, `scripts/scheduler-tick.mjs`, `.env.production.example`, `npm run env:check`, `/api/health` + `/api/health/live`
