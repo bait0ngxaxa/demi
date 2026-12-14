@@ -27,7 +27,11 @@ export function inspect(file, device, final) {
   assert.equal(codec_type, "video");
   assert.deepEqual({ width, height }, profiles[device]);
   assert(format.format_name.split(",").includes(final ? "mp4" : "webm"));
-  assert(Number(format.duration) > 0 && parseFloat(avg_frame_rate) > 0);
+  assert(
+    Number.isFinite(Number(format.duration)) &&
+      Number(format.duration) > 0 &&
+      /^[1-9]\d*\/[1-9]\d*$/u.test(avg_frame_rate),
+  );
   if (final) {
     assert.equal(codec_name, "h264");
     assert.equal(pix_fmt, "yuv420p");
@@ -45,8 +49,10 @@ export function inspect(file, device, final) {
 }
 
 /** @returns {object} */
-export function render(raw, output, device, trim) {
+export function render(raw, output, device, trim, trace = {}) {
+  trace.stage = "verification";
   const source = inspect(raw, device, false);
+  trace.stage = "encoding";
   run(
     "ffmpeg",
     "-v",
@@ -69,6 +75,7 @@ export function render(raw, output, device, trim) {
     "+faststart",
     output,
   );
+  trace.stage = "verification";
   const video = inspect(output, device, true);
   assert(Math.abs(source.duration - trim - video.duration) < 0.5);
   return { source, trim, video };
