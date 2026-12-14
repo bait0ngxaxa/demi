@@ -6,6 +6,9 @@ import { place, present, validateOverlay } from "./overlay.mjs";
 /** @returns {boolean} */
 export function matchesQuery(url, state) {
   const query = state.search === undefined ? state.query ?? {} : { value: state.search };
+  // The server action can refresh the same round in place. In that case
+  // the exact current heading (checked by verify) identifies the step.
+  if (state.query && !url.searchParams.has("step")) return true;
   return Object.entries(query).every(([key, value]) =>
     url.searchParams.getAll(key).length === 1 && url.searchParams.get(key) === value);
 }
@@ -62,6 +65,8 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
         matchesQuery(url, state));
       const element = find(state.visible);
       await element.waitFor();
+      const current = new URL(page.url());
+      assert(current.origin === base && current.pathname === path(state) && matchesQuery(current, state));
       if (state.value !== undefined) assert.equal(await element.inputValue(), state.value);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       assert(!pageError);

@@ -5,7 +5,7 @@ const round = osm.completion;
 const submit = { role: "button", name: "บันทึกสัญญาณชีพ" };
 const next = { path: round.path, query: { step: "KNOW_SELF" }, visible: { role: "heading", name: "รู้จักตัวฉันเอง" } };
 
-export default {
+const scenario = {
   ...osm,
   id: "osm-round-vitals-save",
   title: "การบันทึกข้อมูลสัญญาณชีพในการจัดบริการสำหรับ อสม.",
@@ -44,3 +44,4 @@ export default {
     },
   ],
 };
+export default scenario;

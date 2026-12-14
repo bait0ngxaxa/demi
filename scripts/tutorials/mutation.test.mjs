@@ -24,6 +24,7 @@ it("verifies the directory value and exact round step without accepting ambiguou
   expect(matchesQuery(url("value=อื่น"), { search: "สมชาย" })).toBe(false);
   expect(matchesQuery(url("step=KNOW_SELF"), pilot.completion)).toBe(true);
   expect(matchesQuery(url("step=KNOW_SELF&step=PAM"), pilot.completion)).toBe(false);
+  expect(matchesQuery(url(""), pilot.completion)).toBe(true);
   expect(matchesQuery(url("step=PAM"), pilot.completion)).toBe(false);
 });
 
