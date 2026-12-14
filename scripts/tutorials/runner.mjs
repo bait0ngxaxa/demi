@@ -58,7 +58,14 @@ async function main() {
     const context = await probe.newContext({ viewport: size, recordVideo: { dir: scratch, size } });
     const page = await context.newPage();
     await page.setContent("<p>DEMI</p>");
-    await page.screenshot();
+    // A screenshot can finish before Chromium sends its first recording frame.
+    // Exercise actual repaints in the disposable media probe only.
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 12; frame++) {
+        document.body.style.paddingLeft = frame * 4 + "px";
+        await new Promise(requestAnimationFrame);
+      }
+    });
     const video = page.video();
     await context.close();
     inspect(await video.path(), "mobile", false);
