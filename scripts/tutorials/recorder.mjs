@@ -52,6 +52,8 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
     const find = ({ role, name, mobile: phone, scope: landmark }) => {
       const scope = mobile && landmark === "mobileNavigation"
         ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
+        : landmark === "dialog" ? page.getByRole("dialog")
+        : landmark === "timeline" ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
         : landmark === "main" ? page.getByRole("main") : page;
       const label = mobile && phone ? phone : name;
       if (role === "label") return scope.getByLabel(label, { exact: true });
@@ -90,7 +92,8 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
     }
     const observed = {};
     const trim = (performance.now() - start) / 1000;
-    for (const [i, step] of scenario.steps.entries()) {
+    const steps = scenario.steps.filter(step => mobile || !step.mobileOnly);
+    for (const [i, step] of steps.entries()) {
       const index = i + 1;
       Object.assign(trace, { step: index, action: step.action, stage: "target" });
       console.log(device, index, step.action);
@@ -115,11 +118,11 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
         throw Error("Unstable target");
       });
       trace.stage = "presentation";
-      await present(target, { ...step, mobile, index, total: scenario.steps.length });
+      await present(target, { ...step, mobile, index, total: steps.length });
       await page.evaluate(() => document.fonts.ready.then(() => true));
       await validateOverlay(page, trace);
       await pace(readingTime(step) + 600);
-      const final = index === scenario.steps.length && step.action === "instruction";
+      const final = index === steps.length && step.action === "instruction";
       await validateOverlay(page, trace, !final && step.action !== "click");
       trace.stage = "interaction";
       switch (step.action) {
@@ -146,7 +149,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       await verify(step.expected);
     }
     await verify(scenario.completion);
-    if (scenario.steps.at(-1).action === "instruction") {
+    if (steps.at(-1).action === "instruction") {
       trace.stage = "presentation";
       await validateOverlay(page, trace);
     }

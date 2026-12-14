@@ -519,7 +519,7 @@ try {
     await resetDisposableDatabase();
     const { seedMobileLayoutFixture } = await jiti.import(resolve(root, "tests/mobile-layout/mobile-layout-fixture.ts"));
     fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
-    const fixture = await seedMobileLayoutFixture({ tutorialIntake: tutorial?.intake, homeOnly: profileMode && !searchProfile, longNamePatient: headerProfile || searchProfile });
+    const fixture = await seedMobileLayoutFixture({ tutorialIntake: tutorial?.intake, tutorialClosing: tutorial?.closing, homeOnly: profileMode && !searchProfile, longNamePatient: headerProfile || searchProfile });
     if (tutorial?.intake) {
       assert(fixture.intakeRelationshipId);
       fixture.relationshipId = fixture.intakeRelationshipId;

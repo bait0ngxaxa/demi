@@ -6,6 +6,7 @@ import { navigation, staffVitals, skip, knowSelf } from "./scenarios/staff-round
 import appointment from "./scenarios/staff-appointment.mjs";
 import score from "./scenarios/staff-score.mjs";
 import { program, assign } from "./scenarios/staff-intake.mjs";
+import closure from "./scenarios/staff-close.mjs";
 import osm from "./scenarios/osm-services.mjs";
 import staff from "./scenarios/hospital-staff-patient-search.mjs";
 import patient from "./scenarios/patient-medications.mjs";
@@ -23,5 +24,5 @@ export function register(definitions) {
 
 /** @returns {Map<string, object>} */
 export function registry() {
-  return register([osm, staff, patient, vitals, history, classification, navigation, staffVitals, skip, appointment, score, program, assign, knowSelf]);
+  return register([osm, staff, patient, vitals, history, classification, navigation, staffVitals, skip, appointment, score, program, assign, knowSelf, closure]);
 }

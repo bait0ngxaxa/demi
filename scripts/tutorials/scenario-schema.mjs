@@ -11,7 +11,7 @@ const locator = z.strictObject({
   role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
   name: text,
   mobile: text.optional(),
-  scope: z.enum(["main", "mobileNavigation"]).optional(),
+  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog"]).optional(),
 });
 const state = z.strictObject({ path: text, visible: locator, search: text.optional(), query: z.strictObject({ step: text }).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query));
 const step = z
@@ -21,6 +21,7 @@ const step = z
     target: locator,
     action: z.enum(["navigate", "click", "fill", "select", "scroll", "wait", "instruction"]),
     value: text.optional(),
+    mobileOnly: z.boolean().optional(),
     byLabel: z.boolean().optional(),
     expected: state,
     spotlight: z.boolean().default(true),
@@ -54,6 +55,7 @@ export const schema = z
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       (s.role === "MEMBER" && [
+        "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
         "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/1",
         "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
       ].includes(x.path)) ||

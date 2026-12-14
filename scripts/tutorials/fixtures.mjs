@@ -16,6 +16,7 @@ export const fixtures = {
   } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
+  "staff-closing": { roles: ["MEMBER"], closing: true, verify: prepareClosure },
   "staff-name": { roles: ["MEMBER"], verify: prepareName },
   "staff-score": { roles: ["MEMBER"], verify: prepareScore },
   "staff-skip": { roles: ["MEMBER"], verify: prepareSkip },
@@ -238,5 +239,36 @@ async function prepareName({ db, actor, round, open }) {
     assert.equal(await activities.count(), before + 1);
     assert.equal(await activities.count({ where: { ...entry, mode: "RECORDED", recordedByUserId: actor.id } }), 1);
     assert.equal(await db.auditEvent.count({ where: audit }), 1);
+  };
+}
+
+async function prepareClosure({ db, actor, round, open }) {
+  await open();
+  const next = { ...round, roundNumber: 2 };
+  const rounds = db.patientProgramRound;
+  const plans = db.patientProgramRoundPlanItem;
+  const skips = db.patientProgramRoundStepSkip;
+  assert.equal(await rounds.count({ where: next }), 0);
+  assert.equal(await skips.count({ where: round }), 0);
+  assert.equal(await plans.count({ where: { ...round, stepCode: "CUSTOM", doneAt: { not: null } } }), 1);
+  const pending = await plans.findMany({
+    where: { ...round, removedAt: null, origin: "GUIDELINE" }, select: { id: true },
+  });
+  assert(pending.length);
+  return async () => {
+    const closed = await db.patientProgramRoundCompletion.findFirstOrThrow({
+      where: { ...round, completedByUserId: actor.id }, select: { id: true },
+    });
+    assert.equal(await db.auditEvent.count({ where: {
+      action: "patient_program_round.completed", actorUserId: actor.id,
+      resourceType: "PatientProgramRoundCompletion", resourceId: closed.id,
+    } }), 1);
+    assert.equal(await skips.count({ where: round }), pending.length);
+    assert.equal(await skips.count({ where: { ...round, reasonCode: "NOT_DONE_AT_CLOSE",
+      skippedByUserId: actor.id, planItemId: { in: pending.map(item => item.id) } } }), pending.length);
+    assert.equal(await rounds.count({ where: { ...next, origin: "GUIDELINE", openedByUserId: actor.id } }), 1);
+    assert.equal(await rounds.count({ where: { patientProgramId: round.patientProgramId } }), 2);
+    assert.equal(await db.patientProgramRoundCompletion.count({ where: next }), 0);
+    assert.equal(await plans.count({ where: { ...next, stepCode: "HEALTHY_PLAN", removedAt: null } }), 1);
   };
 }

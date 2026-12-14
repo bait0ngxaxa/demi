@@ -223,13 +223,17 @@ function followupPayload(): Record<string, unknown> {
   };
 }
 
-/** Closes the current Program round through the plan the way staff do: one CUSTOM item marked done, then completion. */
-async function closeRoundWithCustomItem(actor: ActorContext, patientProgramId: string, roundNumber: number): Promise<void> {
+/** One completed custom item makes round one eligible for closure. */
+async function markRoundActivity(actor: ActorContext, patientProgramId: string, roundNumber: number): Promise<void> {
   const added = await addRoundPlanItem(actor, {
     patientProgramId, roundNumber, stepCode: "CUSTOM", customTitle: "พูดคุยติดตามที่บ้าน", submissionNonce: randomUUID(),
   });
   if (!added.planItemId) throw new Error("The round plan did not return the added item");
   await markCustomItemDone(actor, { patientProgramId, roundNumber, planItemId: added.planItemId, submissionNonce: randomUUID() });
+}
+
+async function closeRoundWithCustomItem(actor: ActorContext, patientProgramId: string, roundNumber: number): Promise<void> {
+  await markRoundActivity(actor, patientProgramId, roundNumber);
   await completePatientProgramRound(actor, { patientProgramId, roundNumber, submissionNonce: randomUUID() });
 }
 
@@ -306,7 +310,7 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
  * separate network (seedNetwork). Every account has accepted the current legal terms, so no notice covers pages.
  * `longNamePatient` (header audit only) adds a Patient with a long Thai name and no appointment.
  */
-export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false, tutorialIntake = false } = {}): Promise<MobileLayoutFixture> {
+export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false, tutorialIntake = false, tutorialClosing = false } = {}): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
   const seed = Date.now() % 100_000_000;
   /** Identities for the accounts added in M6-2b, disjoint from the first three by their category digit. */
@@ -352,6 +356,7 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
   await createPatientBaseline(owner.actor, baselineInput(relationshipId));
   // Opening the Program also opens guideline round 1 (patient-program-service).
   const program = await openPatientProgram(owner.actor, { patientHospitalRelationshipId: relationshipId });
+  if (tutorialClosing) await markRoundActivity(owner.actor, program.patientProgramId, 1);
   const appointment = await createAppointment(owner.actor, {
     patientHospitalRelationshipId: relationshipId,
     submissionNonce: randomUUID(),

@@ -131,7 +131,7 @@ async function main() {
         tools,
         video: report.video,
         scenarioHash: scenarioHash(scenario),
-        completed: scenario.steps.map((s) => s.heading),
+        completed: scenario.steps.filter(step => device === "mobile" || !step.mobileOnly).map((s) => s.heading),
         verification: "automated checks passed",
       });
     },
