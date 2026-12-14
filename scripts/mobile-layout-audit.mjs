@@ -421,6 +421,11 @@ function measureOverflow() {
   };
 }
 
+import { lockDisposableDatabase } from "./integration-lock.mjs";
+
+/** @returns {Promise<void>} */
+export async function runBrowserHarness(tutorial) {
+await lockDisposableDatabase();
 const allowlist = readAllowlist();
 const { chromium } = process.env.DEMI_PLAYWRIGHT_MODULE
   ? await import(pathToFileURL(resolve(process.env.DEMI_PLAYWRIGHT_MODULE)).href)
@@ -630,7 +635,7 @@ try {
   const states = { PUBLIC: undefined };
   for (const account of fixture.accounts) {
     assert(!(account.role in states), `Two fixture accounts share the role key ${account.role}`);
-    if (!profileMode || account.role in ROUTES) {
+    if (tutorial ? account.role === tutorial.role : !profileMode || account.role in ROUTES) {
       progress(`Authenticating ${account.role}`);
       states[account.role] = await signIn(account);
     } else {
@@ -640,6 +645,10 @@ try {
   progress("Fixture authentication complete");
   const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES), ...(searchProfile ? ["PATIENT_LONG_NAME"] : [])])];
   assert.deepEqual(Object.keys(states).sort(), expectedRoles.sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
+  if (tutorial) {
+    assert(states[tutorial.role]);
+    await tutorial.record({ browser, base, storageState: states[tutorial.role], resolveRoute });
+  } else {
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
   const viewports = homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS
     : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : searchProfile ? SEARCH_DIRECTORY_VIEWPORTS : VIEWPORTS;
@@ -996,6 +1005,7 @@ try {
     if (navigationProfile) validateCurrentNavigationAudit(results, { liff: workspaceLiff });
   }
   if (compareWith) await composeEvidenceComparisons(compareWith, artifacts, comparisonNames(results), written);
+  }
 } catch (error) {
   run = { failed: true, error };
 }
@@ -1026,7 +1036,7 @@ settleRun(run, await runCleanupSteps([
     rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }],
   ["write audit summary", async () => {
-    if (managedOutput && !prepared) return;
+    if (tutorial || (managedOutput && !prepared)) return;
     const summary = `${JSON.stringify(results, null, 2)}\n`;
     if (managedOutput) {
       await writeEvidenceFile(artifacts, "summary.json", () => summary, written);
@@ -1038,6 +1048,7 @@ settleRun(run, await runCleanupSteps([
   ["write evidence output manifest", () => { if (prepared) writeOutputManifest(artifacts, written); }],
 ]));
 
+if (tutorial) return;
 const count = (status) => results.filter((result) => result.status === status).length;
 console.log(`\nMobile layout audit (${production ? "production" : "development"}): ${results.length} route and viewport results in ${relative(root, artifacts)}`);
 console.log(`ok ${count("ok")} · known overflow ${count("known-overflow")} · new overflow ${count("overflow")} · escape ${count("escape")} · stale allowlist ${count("stale-allowlist")} · errors ${count("error")}`);
@@ -1052,3 +1063,6 @@ if (failed.length > 0 && !reportOnly) {
   console.error(`\nMobile layout audit failed: ${failed.length} route/viewport result(s) need attention (see above). Use --report-only to only collect.`);
   process.exitCode = 1;
 }
+}
+
+if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await runBrowserHarness();

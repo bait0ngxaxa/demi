@@ -1,0 +1,12 @@
+import { createServer } from "node:net";
+
+// One process per local Compose target. The OS releases the socket even on abrupt exit.
+/** @returns {Promise<void>} */
+export async function lockDisposableDatabase() {
+  const lock = createServer(socket => socket.destroy());
+  await new Promise((resolve, reject) => {
+    lock.once("error", () => reject(new Error("Disposable database busy or loopback lock port 55433 unavailable")));
+    lock.listen(55433, "127.0.0.1", resolve);
+  });
+  lock.unref();
+}

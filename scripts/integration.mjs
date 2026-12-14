@@ -815,12 +815,14 @@ async function verifyIntegration(environment) {
   test(environment);
 }
 
+import { lockDisposableDatabase } from "./integration-lock.mjs";
 const action = process.argv[2];
 
 if (!supportedActions.has(action)) {
   fail(`expected one of: ${[...supportedActions].join(", ")}`);
 }
 
+await lockDisposableDatabase();
 const environment = getIntegrationEnvironment();
 
 if (action === "migrate") {
