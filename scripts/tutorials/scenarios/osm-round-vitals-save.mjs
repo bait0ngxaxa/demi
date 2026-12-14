@@ -23,7 +23,9 @@ export default {
       expected: round, cursor: false,
     },
     ...Object.values(measurements).map(([name, value]) => {
-      const target = { role: "label", name };
+      // The height label includes an additional hint inside the same label element.
+      const target = { role: "label", name: name === measurements.heightCm[0]
+        ? name + "แสดงค่าล่าสุดที่บันทึกไว้ แก้ไขได้ในครั้งที่ 1–2" : name };
       return {
         action: "fill", target, value, heading: "กรอก" + name.split(" (")[0],
         description: "กรอกค่าที่วัดได้ในช่อง “" + name + "” ตัวอย่างนี้ใช้ " + value,
