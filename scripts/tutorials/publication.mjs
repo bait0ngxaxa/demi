@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { verifyFixture } from "./fixtures.mjs";
 import { manual } from "./manual.mjs";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -27,6 +28,7 @@ export async function publish(root, scenario, devices, trace, harness, warm, gen
     trace.device = devices[0];
     await harness({
       role: scenario.role,
+      verifyFixture: (db, fixture) => verifyFixture(db, fixture, scenario),
       trace,
       async record(session, freshSession) {
         await warm(session, scenario, devices[0], undefined, trace);

@@ -17,6 +17,7 @@ const scenario = {
   outcome: "เห็นหัวข้อข้อมูลทั่วไปและสัญญาณชีพของผู้ป่วยที่เลือก",
   caution: "ตรวจสอบชื่อผู้ป่วยทุกครั้งก่อนบันทึกข้อมูล",
   initial: { path: "/app", visible: menu },
+  warmup: [list, round],
   completion: round,
   steps: [
     {

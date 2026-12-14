@@ -3,6 +3,16 @@ import { setTimeout as pace } from "node:timers/promises";
 import { profiles, readingTime } from "./scenario-schema.mjs";
 import { place, present, validateOverlay } from "./overlay.mjs";
 
+/** @returns {boolean} */
+export function matchesQuery(url, state) {
+  const query = state.search === undefined ? state.query ?? {} : { value: state.search };
+  // The server action can refresh the same round in place. In that case
+  // the exact current heading (checked by verify) identifies the step.
+  if (state.query && !url.searchParams.has("step")) return true;
+  return Object.entries(query).every(([key, value]) =>
+    url.searchParams.getAll(key).length === 1 && url.searchParams.get(key) === value);
+}
+
 /** @returns {Promise<object>} */
 export async function record({ browser, base, storageState, resolveRoute }, scenario, device, dir, trace = {}) {
   const mobile = device === "mobile";
@@ -52,9 +62,11 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
     const verify = async (state) => {
       trace.stage = "state";
       await page.waitForURL((url) => url.origin === base && url.pathname === path(state) &&
-        (state.search === undefined || url.searchParams.get("value") === state.search));
+        matchesQuery(url, state));
       const element = find(state.visible);
       await element.waitFor();
+      const current = new URL(page.url());
+      assert(current.origin === base && current.pathname === path(state) && matchesQuery(current, state));
       if (state.value !== undefined) assert.equal(await element.inputValue(), state.value);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       assert(!pageError);
@@ -70,12 +82,9 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
     await page.goto(base + path(scenario.initial));
     await verify(scenario.initial);
     if (!recording) {
-      const visited = new Set([scenario.initial.path]);
-      for (const { expected } of scenario.steps) {
-        if (visited.has(expected.path)) continue;
-        visited.add(expected.path);
-        await page.goto(base + path(expected));
-        await verify({ ...expected, value: undefined });
+      for (const destination of scenario.warmup ?? []) {
+        await page.goto(base + path(destination));
+        await verify(destination);
       }
       return;
     }

@@ -77,6 +77,18 @@ it("isolates warmup and repeated devices and publishes only after complete clean
     }
     const previous = readdirSync(parent);
     expect(previous.length).toBe(3);
+    for (const stage of ["warm", "fixture", "submission", "persistence"]) {
+      const fail = () => { throw Error(stage); };
+      const session = { verifyOutcome: fail };
+      const start = task => task.record({}, async () => stage === "fixture" ? fail() : session);
+      await expect(publish(root, osm, osm.devices, trace, start, stage === "warm" ? fail : warm,
+        async (fresh, device, dir) => {
+          writeFileSync(resolve(dir, "partial"), device);
+          if (stage === "submission") fail();
+          await fresh.verifyOutcome();
+        })).rejects.toThrow(stage);
+      expect(readdirSync(parent)).toEqual(previous);
+    }
     for (const failed of osm.devices) {
       await expect(
         publish(root, osm, osm.devices, trace, harness, warm, async (...args) => {
