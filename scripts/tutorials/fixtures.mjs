@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 export const fixtures = {
+  "staff-classification": { roles: ["MEMBER"], verify: prepareClassification, patientOnly: true },
   "staff-appointment": { roles: ["MEMBER"], check: async (db, id, fixture) => {
     assert(fixture.appointmentId);
     assert.equal(await db.patientAppointment.count({ where: {
@@ -46,6 +47,7 @@ export async function verifyFixture(db, fixture, scenario) {
   const active = { userId: actor.id, hospitalId, status: "ACTIVE" };
   if (scenario.role === "MEMBER") {
     assert.equal(await db.hospitalMembership.count({ where: { ...active, membershipType: "MEMBER" } }), 1);
+    if (profile.patientOnly) return profile.verify({ db, actor, relationship });
     await profile.check?.(db, relationshipId, fixture);
     if (!profile.verify && !profile.round) return;
   }
@@ -134,5 +136,28 @@ async function prepareScore({ db, actor, round, open }) {
     });
     assert.equal(await db.auditEvent.count({ where: audit }), events + 1);
     assert.equal(await db.auditEvent.count({ where: { ...audit, actorUserId: actor.id, resourceId: row.id } }), 1);
+  };
+}
+
+async function prepareClassification({ db, actor, relationship }) {
+  const { patientProfileId } = relationship;
+  const current = db.patientClassification;
+  const history = db.patientClassificationHistory;
+  assert.equal(await current.count({ where: { patientProfileId } }), 0);
+  assert.equal(await history.count({ where: { patientProfileId } }), 0);
+  const before = await current.count();
+  const changes = await history.count();
+  return async () => {
+    assert.equal(await current.count(), before + 1);
+    const row = await current.findFirstOrThrow({
+      where: { patientProfileId, classification: "RISK", updatedByUserId: actor.id }, select: { id: true },
+    });
+    assert.equal(await history.count(), changes + 1);
+    assert.equal(await history.count({ where: { patientProfileId, fromClassification: null,
+      toClassification: "RISK", changedByUserId: actor.id } }), 1);
+    assert.equal(await db.auditEvent.count({ where: {
+      action: "patient_classification.created", resourceType: "PatientClassification",
+      resourceId: row.id, actorUserId: actor.id,
+    } }), 1);
   };
 }

@@ -30,3 +30,23 @@ export const history = {
     explain(detail, "ตรวจสอบเรียบร้อยแล้ว", "ตรวจชื่อผู้ป่วยอีกครั้งก่อนทำรายการต่อ"),
   ],
 };
+
+const status = { role: "label", name: "เปลี่ยนสถานะ" };
+const saved = { ...detail, visible: { role: "text", name: "บันทึกสถานะผู้ป่วยแล้ว" } };
+export const classification = {
+  ...patient, id: "hospital-staff-patient-classification", title: "การบันทึกสถานะผู้ป่วยครั้งแรก",
+  fixture: "staff-classification", purpose: "บันทึกสถานะที่ได้รับการยืนยันแล้วในข้อมูลผู้ป่วย",
+  prerequisite: "เปิดรายชื่อผู้ป่วยที่ยังไม่มีสถานะและตรวจสอบข้อมูลที่ได้รับแล้ว",
+  outcome: "ระบบยืนยันการบันทึกสถานะผู้ป่วย",
+  caution: "สถานะในตัวอย่างเป็นข้อมูลสมมติ ให้เลือกตามข้อมูลจริงที่ได้รับการยืนยันเท่านั้น",
+  completion: saved,
+  steps: [
+    ...patient.steps,
+    click(link("ข้อมูลผู้ป่วย"), "เปิดข้อมูลผู้ป่วย", "เลือกข้อมูลผู้ป่วยเพื่อดูสถานะปัจจุบัน", { ...detail, visible: status }),
+    { action: "select", target: status, heading: "เลือกสถานะที่ตรวจสอบแล้ว",
+      description: "ในตัวอย่างสมมตินี้เลือกกลุ่มเสี่ยง ให้ใช้ข้อมูลที่ยืนยันแล้วของผู้ป่วยแต่ละราย",
+      value: "RISK", expected: { ...detail, visible: status, value: "RISK" } },
+    click({ role: "button", name: "บันทึกสถานะ" }, "บันทึกสถานะ", "ตรวจสอบสถานะที่เลือกแล้วกดบันทึกสถานะ", saved),
+    explain(saved, "ตรวจสอบผลการบันทึก", "ระบบยืนยันการบันทึกแล้ว ดูรายการย้อนหลังได้ในประวัติการเปลี่ยนสถานะ"),
+  ],
+};
