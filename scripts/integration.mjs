@@ -1,3 +1,4 @@
+import { lockDisposableDatabase } from "./integration-lock.mjs";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -815,15 +816,14 @@ async function verifyIntegration(environment) {
   test(environment);
 }
 
-import { lockDisposableDatabase } from "./integration-lock.mjs";
 const action = process.argv[2];
 
 if (!supportedActions.has(action)) {
   fail(`expected one of: ${[...supportedActions].join(", ")}`);
 }
 
-await lockDisposableDatabase();
 const environment = getIntegrationEnvironment();
+await lockDisposableDatabase();
 
 if (action === "migrate") {
   await migrate(environment);

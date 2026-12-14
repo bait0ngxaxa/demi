@@ -11,6 +11,7 @@
 // --navigation (Phase VI.8, scripts/navigation-visual-audit-profile.mjs) measures the desktop sidebar and the mobile
 // bottom navigation with the same --output, --baseline and --compare options and the same directory safeguards.
 import assert from "node:assert/strict";
+import { lockDisposableDatabase } from "./integration-lock.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -420,8 +421,6 @@ function measureOverflow() {
     })),
   };
 }
-
-import { lockDisposableDatabase } from "./integration-lock.mjs";
 
 /** @returns {Promise<void>} */
 export async function runBrowserHarness(tutorial) {
@@ -1065,4 +1064,4 @@ if (failed.length > 0 && !reportOnly) {
 }
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await runBrowserHarness();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await runBrowserHarness();
