@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 export const fixtures = {
+  "staff-open": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareProgram },
   "staff-classification": { roles: ["MEMBER"], verify: prepareClassification, patientOnly: true },
   "staff-appointment": { roles: ["MEMBER"], check: async (db, id, fixture) => {
     assert(fixture.appointmentId);
@@ -47,7 +48,7 @@ export async function verifyFixture(db, fixture, scenario) {
   const active = { userId: actor.id, hospitalId, status: "ACTIVE" };
   if (scenario.role === "MEMBER") {
     assert.equal(await db.hospitalMembership.count({ where: { ...active, membershipType: "MEMBER" } }), 1);
-    if (profile.patientOnly) return profile.verify({ db, actor, relationship });
+    if (profile.patientOnly) return profile.verify({ db, actor, relationship, fixture });
     await profile.check?.(db, relationshipId, fixture);
     if (!profile.verify && !profile.round) return;
   }
@@ -158,6 +159,35 @@ async function prepareClassification({ db, actor, relationship }) {
     assert.equal(await db.auditEvent.count({ where: {
       action: "patient_classification.created", resourceType: "PatientClassification",
       resourceId: row.id, actorUserId: actor.id,
+    } }), 1);
+  };
+}
+
+async function prepareProgram({ db, actor, fixture }) {
+  const patientHospitalRelationshipId = fixture.relationshipId;
+  const where = { patientHospitalRelationshipId };
+  const baseline = await db.patientBaseline.findUniqueOrThrow({ where, select: { id: true } });
+  assert.equal(await db.patientProgram.count({ where }), 0);
+  assert(fixture.initialPlan.length > 0);
+  const before = await db.patientProgram.count();
+  return async () => {
+    assert.equal(await db.patientProgram.count(), before + 1);
+    const program = await db.patientProgram.findFirstOrThrow({
+      where: { ...where, createdByUserId: actor.id, initialBaselineId: baseline.id, status: "ACTIVE" },
+      select: { id: true },
+    });
+    const round = { ...where, patientProgramId: program.id };
+    assert.equal(await db.patientProgramRound.count({ where: round }), 1);
+    assert.equal(await db.patientProgramRound.count({ where: {
+      ...round, roundNumber: 1, openedByUserId: actor.id, origin: "GUIDELINE",
+    } }), 1);
+    const items = await db.patientProgramRoundPlanItem.findMany({
+      where: { ...round, roundNumber: 1, removedAt: null, origin: "GUIDELINE" },
+      select: { stepCode: true }, orderBy: { position: "asc" },
+    });
+    assert.deepEqual(items.map(item => item.stepCode), fixture.initialPlan);
+    assert.equal(await db.auditEvent.count({ where: {
+      resourceId: program.id, actorUserId: actor.id, action: "patient_program.created", resourceType: "PatientProgram",
     } }), 1);
   };
 }

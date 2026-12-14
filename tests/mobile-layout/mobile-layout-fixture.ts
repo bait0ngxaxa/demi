@@ -35,6 +35,7 @@ import { completeWorkforceActivation } from "@/modules/workforce/services/workfo
 
 import { BOOKLET_GOAL_ITEMS, bookletGoalPayload, oneMonthGoalPayload } from "../integration/support/booklet-forms";
 import { accountCreationLegalFields, currentLegalAcceptance } from "../integration/support/legal";
+import { roundGuideline } from "@/modules/patient-program-rounds/domain/round-steps";
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
 import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
 
@@ -52,6 +53,8 @@ export type MobileLayoutAccount = {
 export type MobileLayoutFixture = {
   hospitalId: string;
   relationshipId: string;
+  intakeRelationshipId?: string;
+  initialPlan?: string[];
   programId: string;
   appointmentId: string;
   /** Records on the fixture Patient (not Program-scoped). */
@@ -303,7 +306,7 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
  * separate network (seedNetwork). Every account has accepted the current legal terms, so no notice covers pages.
  * `longNamePatient` (header audit only) adds a Patient with a long Thai name and no appointment.
  */
-export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false } = {}): Promise<MobileLayoutFixture> {
+export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false, tutorialIntake = false } = {}): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
   const seed = Date.now() % 100_000_000;
   /** Identities for the accounts added in M6-2b, disjoint from the first three by their category digit. */
@@ -531,7 +534,20 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     homeAccounts.push(account);
   }
 
+  let intakeRelationshipId: string | undefined;
+  if (tutorialIntake) {
+    const intake = await provisionPatientFixture(owner.actor, {
+      identity: { namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: extraIdentity(8) },
+      targetHospitalId: hospital.id,
+      givenName: "มาลี", familyName: "ตัวอย่าง", hospitalNumber: "HN-INTAKE",
+    });
+    await prisma.user.update({ where: { id: intake.userId }, data: { status: UserStatus.ACTIVE } });
+    await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
+    intakeRelationshipId = intake.relationshipId;
+  }
+
   return {
+    ...(intakeRelationshipId ? { intakeRelationshipId, initialPlan: roundGuideline(1).map(item => item.code) } : {}),
     hospitalId: hospital.id,
     relationshipId,
     programId: program.patientProgramId,
