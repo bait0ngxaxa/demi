@@ -1,16 +1,12 @@
+import { manual } from "./manual.mjs";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { resolveArtifactDirectory } from "../artifact-output-path.mjs";
 
 /** @returns {Promise<string>} */
-export async function publish(root, scenario, devices, trace, harness, warm, generate) {
-  trace.stage = "publication";
-  const parent = resolveArtifactDirectory(root, ".artifacts/tutorials/" + scenario.id);
-  mkdirSync(parent, { recursive: true });
-  const output = resolve(parent, randomUUID());
-  const temp = mkdtempSync(resolve(parent, ".pending-"));
-  try {
+export async function publish(root, scenario, devices, trace, harness, warm, generate, revision) {
+  return publishDirectory(root, scenario, trace, revision, async (temp) => {
     trace.device = devices[0];
     await harness({
       role: scenario.role,
@@ -27,7 +23,20 @@ export async function publish(root, scenario, devices, trace, harness, warm, gen
         }
       },
     });
+  });
+}
+
+/** @returns {Promise<string>} */
+export async function publishDirectory(root, scenario, trace, revision, recordVideos) {
+  trace.stage = "publication";
+  const parent = resolveArtifactDirectory(root, ".artifacts/tutorials/" + scenario.id);
+  mkdirSync(parent, { recursive: true });
+  const output = resolve(parent, randomUUID());
+  const temp = mkdtempSync(resolve(parent, ".pending-"));
+  try {
+    if (recordVideos) await recordVideos(temp);
     trace.stage = "publication";
+    if (revision) writeFileSync(resolve(temp, "user-guide.md"), manual(scenario, revision), { flag: "wx" });
     renameSync(temp, output);
     return output;
   } catch (error) {

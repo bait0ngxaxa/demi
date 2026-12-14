@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { schema } from "./scenario-schema.mjs";
+import osm from "./scenarios/osm-services.mjs";
+import staff from "./scenarios/hospital-staff-patient-search.mjs";
+import patient from "./scenarios/patient-medications.mjs";
+
+/** @returns {Map<string, object>} */
+export function register(definitions) {
+  const scenarios = new Map();
+  for (const definition of definitions) {
+    const scenario = schema.parse(definition);
+    assert(!scenarios.has(scenario.id), "Duplicate tutorial ID");
+    scenarios.set(scenario.id, scenario);
+  }
+  return scenarios;
+}
+
+/** @returns {Map<string, object>} */
+export function registry() {
+  return register([osm, staff, patient]);
+}
