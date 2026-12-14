@@ -51,7 +51,10 @@ export const schema = z
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
-      (s.role === "MEMBER" && ["/app/services", "/app/patients/[rel]/programs/[pid]/rounds/1"].includes(x.path)) ||
+      (s.role === "MEMBER" && [
+        "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/1",
+        "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
+      ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
         // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).
         (s.role === "MEMBER" && r.role === "OWNER" && ["/app/patients/[rel]", "/app/patients/[rel]/baseline"].includes(r.path)))),
