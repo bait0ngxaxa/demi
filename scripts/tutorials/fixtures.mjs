@@ -6,6 +6,7 @@ export const fixtures = {
   } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
+  "staff-round": { roles: ["MEMBER"], round: true },
   "assigned-round": { roles: ["OSM"] },
   "round-vitals-ready": { roles: ["OSM", "MEMBER"], verify: prepareVitals },
 };
@@ -37,7 +38,7 @@ export async function verifyFixture(db, fixture, scenario) {
   if (scenario.role === "MEMBER") {
     assert.equal(await db.hospitalMembership.count({ where: { ...active, membershipType: "MEMBER" } }), 1);
     await profile.check?.(db, relationshipId);
-    if (!profile.verify) return;
+    if (!profile.verify && !profile.round) return;
   }
   if (scenario.role === "PATIENT") {
     assert.equal(await db.personalMedication.count({ where: {
