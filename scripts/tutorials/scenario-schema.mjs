@@ -53,7 +53,7 @@ export const schema = z
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
         // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).
-        (s.role === "MEMBER" && r.role === "OWNER" && r.path === "/app/patients/[rel]"))),
+        (s.role === "MEMBER" && r.role === "OWNER" && ["/app/patients/[rel]", "/app/patients/[rel]/baseline"].includes(r.path)))),
     ),
   );
 

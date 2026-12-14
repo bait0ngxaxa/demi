@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 
 export const fixtures = {
+  "hospital-baseline": { roles: ["MEMBER"], check: async (db, id) => {
+    assert.equal(await db.patientBaseline.count({ where: { patientHospitalRelationshipId: id } }), 1);
+  } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
   "assigned-round": { roles: ["OSM"] },
@@ -33,6 +36,7 @@ export async function verifyFixture(db, fixture, scenario) {
   const active = { userId: actor.id, hospitalId, status: "ACTIVE" };
   if (scenario.role === "MEMBER") {
     assert.equal(await db.hospitalMembership.count({ where: { ...active, membershipType: "MEMBER" } }), 1);
+    await profile.check?.(db, relationshipId);
     if (!profile.verify) return;
   }
   if (scenario.role === "PATIENT") {
