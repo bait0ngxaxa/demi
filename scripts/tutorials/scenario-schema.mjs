@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { z } from "zod";
+import { ROUTES, ROLES } from "../mobile-layout-routes.mjs";
+
+export const profiles = { desktop: { width: 1920, height: 1080 }, mobile: { width: 390, height: 844 } };
+const device = z.enum(["desktop", "mobile"]);
+const text = z.string().trim().min(1);
+const thai = text.regex(/[ก-๙]/u);
+const locator = z.strictObject({
+  role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
+  name: text,
+  mobile: text.optional(),
+});
+const state = z.strictObject({ path: text, visible: locator, value: z.string().optional() });
+const step = z
+  .strictObject({
+    heading: thai.max(45),
+    description: thai.max(120),
+    target: locator,
+    action: z.enum(["navigate", "click", "fill", "select", "scroll", "wait", "instruction"]),
+    value: text.optional(),
+    expected: state,
+    spotlight: z.boolean().default(true),
+    cursor: z.boolean().default(true),
+    seconds: z.number().min(2).max(60).optional(),
+  })
+  .refine((s) => ["fill", "select"].includes(s.action) === (s.value !== undefined));
+
+export const schema = z
+  .strictObject({
+    id: text.regex(/^[a-z][a-z0-9-]+$/u),
+    title: thai,
+    role: z.enum(ROLES),
+    devices: z
+      .array(device)
+      .min(1)
+      .refine((a) => new Set(a).size === a.length),
+    fixture: z.literal("mobile-layout"),
+    initial: state,
+    steps: z.array(step).min(1),
+    completion: state,
+  })
+  .refine((s) =>
+    [s.initial, s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
+      ROUTES.some((r) => r.role === s.role && r.path === x.path),
+    ),
+  );
+
+/** @returns {number} */
+export function readingTime({ heading, description, seconds }) {
+  return 1000 * (seconds ?? Math.max(4, Math.ceil((heading.length + description.length) / 14)));
+}
+
+/** @returns {string[]} */
+export function parseArgs(args, scenario) {
+  assert(
+    args.length === 4 &&
+      args[0] === "--scenario" &&
+      args[1] === scenario.id &&
+      args[2] === "--device" &&
+      (args[3] === "all" || scenario.devices.includes(args[3])),
+    "Expected --scenario osm-services --device desktop|mobile|all",
+  );
+  return args[3] === "all" ? scenario.devices : [args[3]];
+}
