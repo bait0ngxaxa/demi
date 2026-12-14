@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { lockDisposableDatabase } from "./integration-lock.mjs";
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -36,6 +37,7 @@ const assignedSecondary = `${assigned}?liff.hback=2&lineAppVersion=14.19.1`;
 const production = process.argv.includes("--production");
 const environment = { ...readCommittedIntegrationEnvironment(), NODE_ENV: "test" };
 assertDisposableIntegrationEnvironment(environment);
+await lockDisposableDatabase();
 const { PrismaClient } = require("@prisma/client");
 const database = new PrismaClient({ datasources: { db: { url: environment.DATABASE_URL } } });
 

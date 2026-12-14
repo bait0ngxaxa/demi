@@ -1,11 +1,14 @@
 import { PrismaClient } from "@prisma/client";
 
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment } from "../../scripts/integration-environment.mjs";
+import { lockDisposableDatabase } from "../../scripts/integration-lock.mjs";
 import { LEGAL_DOCUMENT_TITLES } from "../../src/modules/legal/domain/legal-documents";
 
 // Once per Vitest run, before test modules (including their destructive cleanup) load.
-export default async function setup(): Promise<void> {
+export default async function setup(project?: unknown): Promise<void> {
   const integrationDatabaseUrl = assertDisposableIntegrationEnvironment(process.env);
+  // Vitest supplies its project. Explicit fixture resets run under the harness lock.
+  if (project) await lockDisposableDatabase();
   const prisma = new PrismaClient({ datasources: { db: { url: integrationDatabaseUrl } } });
   try {
     await prisma.$transaction(async (transaction) => {
