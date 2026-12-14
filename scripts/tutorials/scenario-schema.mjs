@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { ROUTES, ROLES } from "../mobile-layout-routes.mjs";
+import { ROUTES } from "../mobile-layout-routes.mjs";
 
 export const profiles = { desktop: { width: 1920, height: 1080 }, mobile: { width: 390, height: 844 } };
 const device = z.enum(["desktop", "mobile"]);
@@ -10,8 +10,9 @@ const locator = z.strictObject({
   role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
   name: text,
   mobile: text.optional(),
+  scope: z.enum(["main", "mobileNavigation"]).optional(),
 });
-const state = z.strictObject({ path: text, visible: locator, value: z.string().optional() });
+const state = z.strictObject({ path: text, visible: locator, search: text.optional(), value: z.string().optional() });
 const step = z
   .strictObject({
     heading: thai.max(45),
@@ -30,19 +31,29 @@ export const schema = z
   .strictObject({
     id: text.regex(/^[a-z][a-z0-9-]+$/u),
     title: thai,
-    role: z.enum(ROLES),
+    category: thai,
+    purpose: thai,
+    prerequisite: thai,
+    outcome: thai,
+    caution: thai,
+    role: z.enum(["MEMBER", "PATIENT", "OSM"]),
     devices: z
       .array(device)
       .min(1)
       .refine((a) => new Set(a).size === a.length),
-    fixture: z.literal("mobile-layout"),
+    fixture: z.enum(["assigned-round", "hospital-directory", "personal-medication"]),
     initial: state,
     steps: z.array(step).min(1),
     completion: state,
   })
+  .refine((s) => s.fixture === {
+    MEMBER: "hospital-directory", PATIENT: "personal-medication", OSM: "assigned-round",
+  }[s.role])
   .refine((s) =>
     [s.initial, s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
-      ROUTES.some((r) => r.role === s.role && r.path === x.path),
+      ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
+        // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).
+        (s.role === "MEMBER" && r.role === "OWNER" && r.path === "/app/patients/[rel]"))),
     ),
   );
 
@@ -59,7 +70,7 @@ export function parseArgs(args, scenario) {
       args[1] === scenario.id &&
       args[2] === "--device" &&
       (args[3] === "all" || scenario.devices.includes(args[3])),
-    "Expected --scenario osm-services --device desktop|mobile|all",
+    "Expected --scenario <id> --device desktop|mobile|all",
   );
   return args[3] === "all" ? scenario.devices : [args[3]];
 }

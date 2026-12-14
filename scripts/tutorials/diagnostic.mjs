@@ -1,5 +1,5 @@
 const stages = {
-  arguments: ["SCENARIO_INVALID", "Check scenario and device arguments"],
+  arguments: ["SCENARIO_INVALID", "Use --list, --validate or --scenario <id> with --manual or --device desktop|mobile|all"],
   environment: ["ENVIRONMENT_INVALID", "Disposable environment required"],
   media: ["DEPENDENCY_UNAVAILABLE", "Check FFmpeg, FFprobe and libx264"],
   chromium: ["DEPENDENCY_UNAVAILABLE", "Check Playwright, Chromium and video support"],

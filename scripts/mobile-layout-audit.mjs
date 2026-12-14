@@ -26,6 +26,7 @@ import { assertDeclaredHeader, validateCurrentHeaderAudit } from "./compare-head
 import { validateCurrentHomeAudit } from "./compare-home-visual-audits.mjs";
 import { assertDeclaredNavigationArtwork, assertNavigationPending, validateCurrentNavigationAudit } from "./compare-navigation-visual-audits.mjs";
 import { composeEvidenceComparisons } from "./compose-evidence-comparisons.mjs";
+import { stopNext } from "./stop-next.mjs";
 import { runCleanupSteps, settleRun } from "./evidence-cleanup.mjs";
 import { assertDisposableIntegrationDatabase, assertDisposableIntegrationEnvironment, readCommittedIntegrationEnvironment } from "./integration-environment.mjs";
 import { HEADER_AUDIT_COLLAPSED_WIDTHS, HEADER_AUDIT_VIEWPORTS, NETWORK_REPORTING_ROUTE, expectedHeaderAuditCases, headerAuditRoutes } from "./header-visual-audit-profile.mjs";
@@ -618,7 +619,7 @@ try {
   server.stderr.on("data", (chunk) => { output = (output + chunk).slice(-12000); });
   const deadline = Date.now() + 60000;
   while (!output.includes("Ready in")) {
-    if (server.exitCode !== null || Date.now() > deadline) throw new Error(`Isolated Next startup failed: ${output.slice(-2000)}`);
+    if (server.exitCode !== null || server.signalCode !== null || Date.now() > deadline) throw new Error(`Isolated Next startup failed: ${output.slice(-2000)}`);
     await new Promise((done) => setTimeout(done, 200));
   }
   progress("Next server ready; launching Chromium");
@@ -1038,17 +1039,7 @@ try {
 // Each step is attempted even if an earlier one fails; the run's own failure stays the reported error.
 settleRun(run, await runCleanupSteps([
   ["close browser", () => browser?.close()],
-  ["stop Next server", async () => {
-    if (!server || server.exitCode !== null) return;
-    if (process.platform === "win32") {
-      // The dev server spawns workers; end the whole tree.
-      const result = spawnSync("taskkill", ["/pid", String(server.pid), "/t", "/f"], { windowsHide: true, encoding: "utf8" });
-      if (result.status !== 0 && server.exitCode === null) throw new Error(`taskkill exited ${result.status}: ${result.stderr.trim()}`);
-    } else {
-      server.kill();
-    }
-    await Promise.race([new Promise((done) => server.once("exit", done)), new Promise((done) => setTimeout(done, 5000))]);
-  }],
+  ["stop Next server", () => stopNext(server)],
   ["close synthetic provider", () => new Promise((done, reject) => {
     provider.closeAllConnections();
     if (!provider.listening) return done();

@@ -10,7 +10,12 @@ const scenario = {
   title: "การเข้าเมนูจัดบริการและเลือกผู้ป่วยสำหรับ อสม.",
   role: "OSM",
   devices: ["desktop", "mobile"],
-  fixture: "mobile-layout",
+  category: "จัดบริการ",
+  fixture: "assigned-round",
+  purpose: "เปิดหน้าบริการครั้งแรกของผู้ป่วยที่รับผิดชอบ",
+  prerequisite: "เข้าสู่พื้นที่ทำงานของ อสม. และมีผู้ป่วยที่พร้อมรับบริการครั้งแรก",
+  outcome: "เห็นหัวข้อข้อมูลทั่วไปและสัญญาณชีพของผู้ป่วยที่เลือก",
+  caution: "ตรวจสอบชื่อผู้ป่วยทุกครั้งก่อนบันทึกข้อมูล",
   initial: { path: "/app", visible: menu },
   completion: round,
   steps: [

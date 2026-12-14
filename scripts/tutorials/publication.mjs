@@ -1,16 +1,29 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { manual } from "./manual.mjs";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { resolveArtifactDirectory } from "../artifact-output-path.mjs";
 
+// On Windows a just-finalized recording can still be held open. Retry only
+// teardown and the atomic rename, never generation or exclusive writes.
+/** @returns {Promise<void>} */
+export async function finishFile(operation, platform = process.platform) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      operation();
+      return;
+    } catch (error) {
+      if (platform !== "win32" || !["EBUSY", "EPERM", "EACCES"].includes(error.code) || attempt >= 4)
+        throw error;
+      await delay(100 * 2 ** attempt + Math.random() * 50);
+    }
+  }
+}
+
 /** @returns {Promise<string>} */
-export async function publish(root, scenario, devices, trace, harness, warm, generate) {
-  trace.stage = "publication";
-  const parent = resolveArtifactDirectory(root, ".artifacts/tutorials/" + scenario.id);
-  mkdirSync(parent, { recursive: true });
-  const output = resolve(parent, randomUUID());
-  const temp = mkdtempSync(resolve(parent, ".pending-"));
-  try {
+export async function publish(root, scenario, devices, trace, harness, warm, generate, revision) {
+  return publishDirectory(root, scenario, trace, revision, async (temp) => {
     trace.device = devices[0];
     await harness({
       role: scenario.role,
@@ -27,12 +40,25 @@ export async function publish(root, scenario, devices, trace, harness, warm, gen
         }
       },
     });
+  });
+}
+
+/** @returns {Promise<string>} */
+export async function publishDirectory(root, scenario, trace, revision, recordVideos) {
+  trace.stage = "publication";
+  const parent = resolveArtifactDirectory(root, ".artifacts/tutorials/" + scenario.id);
+  mkdirSync(parent, { recursive: true });
+  const output = resolve(parent, randomUUID());
+  const temp = mkdtempSync(resolve(parent, ".pending-"));
+  try {
+    if (recordVideos) await recordVideos(temp);
     trace.stage = "publication";
-    renameSync(temp, output);
+    if (revision) writeFileSync(resolve(temp, "user-guide.md"), manual(scenario, revision), { flag: "wx" });
+    await finishFile(() => renameSync(temp, output));
     return output;
   } catch (error) {
     try {
-      rmSync(temp, { recursive: true, force: true });
+      await finishFile(() => rmSync(temp, { recursive: true, force: true }));
     } catch {
       trace.cleanup = true;
     }

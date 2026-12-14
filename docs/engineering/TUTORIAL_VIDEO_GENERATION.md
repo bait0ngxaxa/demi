@@ -1,6 +1,18 @@
 # Guided tutorial videos
 
-T1 is a local documentation tool. The [Mobile Layout Audit](MOBILE_LAYOUT_AUDIT.md) still owns CI layout checks and screenshots. No workflow invokes video generation. Nothing here authorizes a product action or changes production configuration.
+The tutorial engine is a local documentation tool. The [Mobile Layout Audit](MOBILE_LAYOUT_AUDIT.md) still owns CI layout checks and screenshots. No workflow invokes video generation. Nothing here authorizes a product action or changes production configuration.
+
+## Discovery and guides
+
+From the repository root after npm ci, run these commands without Docker, Playwright or media tools.
+
+```bash
+npm run tutorial:generate -- --list
+npm run tutorial:generate -- --validate
+npm run tutorial:generate -- --scenario patient-medications --manual
+```
+
+Listing and validation parse the entire explicit registry without importing the browser harness or writing files. Validation checks static definitions only. Manual mode needs Git and creates a new run containing only user-guide.md. It renders allowlisted Thai fields from the same steps, with a scenario hash prefix and source HEAD. Use committed sources for distribution. A manual makes no claim about playback or approval.
 
 ## Local setup
 
@@ -50,19 +62,33 @@ The CLI checks arguments, committed integration settings, encoder support and a 
 
 The OSM workspace links to /app/services. The fixture assigns one synthetic patient with round 1 open. The patient heading and named action in care-tracking-workspace-view.tsx identify that patient. The walkthrough opens the round, checks its fixture-specific URL and first heading, and stops before saving. No LINE or clinical submission is involved.
 
-Each successful run atomically publishes .artifacts/tutorials/osm-services/<run-id>/<device>/ with tutorial.mp4, manifest.json and verification.json. Older runs remain separate. Raw WebM stays in a private pending directory until verified conversion. Normal errors remove pending files. After abrupt interruption, inspect ownership before removing a leftover .pending- directory. Never commit or publish recordings automatically.
+Each successful recording atomically publishes `.artifacts/tutorials/<scenario-id>/<run-id>/user-guide.md` and sibling device directories with tutorial.mp4, manifest.json and verification.json. Older runs remain separate. Raw WebM stays in a private pending directory until verified conversion. Normal errors remove pending files. After abrupt interruption, inspect ownership before removing a leftover .pending- directory. Never commit or publish recordings automatically.
 
 Desktop is 1920×1080. Mobile is touch-enabled Chromium emulation at 390×844 CSS pixels. The encoder trims elapsed initial navigation time, converts to constant 25 fps H.264 yuv420p with fast start and no audio, and never scales or pads. The report records trim and source characteristics. FFprobe checks both streams and FFmpeg decodes the entire MP4. Timing can vary with machine load. Inspect frames at each step and around navigation, including first and last frames, for readable Thai, correct highlights and taps, unintended loading, sensitive data or errors. For example, run `ffmpeg -ss 3 -i tutorial.mp4 -frames:v 1 review.png` inside the artifact directory. Automated verification covers media and browser states only.
 
 ## Authoring
 
-Copy scripts/tutorials/scenarios/osm-services.mjs and register the definition in runner.mjs, extending discovery and CLI tests when adding a second scenario. T1 ships one definition. Use a unique lowercase ID, Thai title, authenticated fixture role, devices, mobile-layout fixture, initial and completion states, and ordered steps. Paths must belong to the role in mobile-layout-routes.mjs. Use fixture placeholders. Warm-up visits each distinct destination directly, so use safe independently reachable pages.
+Start with the [coverage catalog](../user-manual/TUTORIAL_CATALOG.md) and [Thai presentation guide](../user-manual/TUTORIAL_STYLE_GUIDE.md). Verify current policy, persisted scope, entry points and labels on both devices. Copy a definition in scripts/tutorials/scenarios and explicitly import it in registry.mjs. Keep stable IDs unique. Supply Thai title, category, purpose, prerequisite, outcome and caution, the authenticated role, supported devices, required baseline, initial and completion states and ordered steps. Extend the validated role and guide labels together. Record one ID at a time with `--scenario <id> --device desktop|mobile|all`.
 
-Each step needs a short Thai heading and description, target and expected state (path and visible locator, optionally input value). Use exact role and name with optional mobile name, or text, label or testId. Supported actions are navigate (expected path), click, fill and select (synthetic value), scroll, wait and instruction. Targets must be visible before presentation. The runner scrolls to the target, tracks geometry and waits for expected state after presentation and action. Use seconds for explicit reading time or leave it proportional to text length. Disable cursor or spotlight independently. Choose small targets with space for a caption. An inert, hidden-from-accessibility popover follows the target and fails if no placement fits.
+All current requirements are subsets of the existing mobile-layout fixture. No extra seeding runs. The sacrificial warm-up opens each distinct safe path, then each recording verifies its own baseline through the UI. Do not pre-create an outcome being taught. New prerequisites need a verified synthetic setup under the same lock and identity checks before becoming eligible.
+
+|ID|Role and requirement|Observable checks|
+|---|---|---|
+|osm-services|OSM assigned-round|Assigned name, open round 1 and first section|
+|hospital-staff-patient-search|MEMBER hospital-directory|Direct hospital relationship, submitted name query and matching detail URL and heading|
+|patient-medications|PATIENT personal-medication|Own active item, detail control and saved schedule section|
+
+Use role paths in mobile-layout-routes.mjs. The audit samples the shared patient detail route as OWNER. The schema separately admits that exact path for MEMBER based on ADR-0026 and the direct directory policy. This is a documentation allowlist only. The server still enforces access. Use placeholders for fixture-specific resources. Keep warm-up destinations independently reachable and safe to open.
+
+Each step needs a short Thai heading and description, target and expected state (path and visible locator, optionally input value or search matching the submitted value query parameter). Use exact role and name with optional mobile name and optional scope (main or mobileNavigation for the mobile bottom bar), or text, label or testId. Supported actions are navigate (expected path), click, fill and select (synthetic value), scroll, wait and instruction. Targets must be visible before presentation. The runner scrolls to the target, tracks geometry and waits for expected state after presentation and action. Use seconds for explicit reading time or leave it proportional to text length. Disable cursor or spotlight independently. Choose small targets with space for a caption. An inert, hidden-from-accessibility popover follows the target and fails if no placement fits.
 
 For failures use the reported stage and step. Check PATH, libx264, Chromium installation, Thai fonts, database startup and migrations, then compare semantic names with the live synthetic UI. Avoid printing browser state or tokens. Run `npm run test -- scripts/tutorials/tutorial.test.mjs` for focused feedback.
 
-## T1.1 reliability and local review
+## Reliability and local review
+
+The harness observes Next exit by code or signal, registering before shutdown. Windows uses taskkill on the spawned tree and other hosts signal the owned child. An unconfirmed exit after five seconds fails cleanup and prevents publication. A prior failure remains primary. On Windows only, transient busy or access errors during recording removal or atomic rename get up to four bounded retries. Persistent errors still fail the run. Check for orphan workers after abnormal exits.
+
+For each device save timestamped frames under review-frames/ alongside the MP4. Review the opening, each instruction, transitions around each click or tap and the ending. Note loading intervals, any risks and source revision in a local REVIEW.md. Require an independent review before approval. Never infer visual quality from the manifest.
 
 The integration runner owns the 127.0.0.1:55433 listener through database cleanup. Full, focused and benchmark tests run via Vitest's Node API in that process. Direct Vitest runs with the integration or benchmark config acquire the same listener during global setup. The mobile audit, Workspace LIFF browser and tutorial also participate. The OS releases the listener on process exit. A standalone migration probes identity before locking so an invalid marker remains independently detectable, then checks it again under lock before deploy. Reset checks the marker inside its transaction. The lock covers individual commands only. Use one network namespace and never overlap Windows and WSL runners. After a crash check for surviving workers and stop only your own processes before restarting.
 

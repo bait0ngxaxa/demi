@@ -39,16 +39,20 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       )
         pageError = true;
     });
-    const find = ({ role, name, mobile: phone }) => {
+    const find = ({ role, name, mobile: phone, scope: landmark }) => {
+      const scope = mobile && landmark === "mobileNavigation"
+        ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
+        : landmark === "main" ? page.getByRole("main") : page;
       const label = mobile && phone ? phone : name;
-      if (role === "label") return page.getByLabel(label, { exact: true });
-      if (role === "text") return page.getByText(label, { exact: true });
-      if (role === "testId") return page.getByTestId(label);
-      return page.getByRole(role, { name: label, exact: true });
+      if (role === "label") return scope.getByLabel(label, { exact: true });
+      if (role === "text") return scope.getByText(label, { exact: true });
+      if (role === "testId") return scope.getByTestId(label);
+      return scope.getByRole(role, { name: label, exact: true });
     };
     const verify = async (state) => {
       trace.stage = "state";
-      await page.waitForURL((url) => url.origin === base && url.pathname === path(state));
+      await page.waitForURL((url) => url.origin === base && url.pathname === path(state) &&
+        (state.search === undefined || url.searchParams.get("value") === state.search));
       const element = find(state.visible);
       await element.waitFor();
       if (state.value !== undefined) assert.equal(await element.inputValue(), state.value);
