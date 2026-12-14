@@ -10,10 +10,11 @@ const thai = text.regex(/[ก-๙]/u);
 const locator = z.strictObject({
   role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
   name: text,
+  question: z.number().int().positive().max(5).optional(),
   mobile: text.optional(),
   scope: z.enum(["main", "mobileNavigation", "timeline", "dialog"]).optional(),
 });
-const state = z.strictObject({ path: text, visible: locator, search: text.optional(), query: z.strictObject({ step: text }).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query));
+const state = z.strictObject({ path: text, visible: locator, search: text.optional(), query: z.union([z.strictObject({ step: text }), z.strictObject({ instrument: z.enum(["PAM", "PROMS"]) })]).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query));
 const step = z
   .strictObject({
     heading: thai.max(45),
@@ -56,7 +57,7 @@ export const schema = z
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       (s.role === "MEMBER" && [
         "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
-        "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/1",
+        "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/1",
         "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
       ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||

@@ -4,11 +4,13 @@ import { profiles, readingTime } from "./scenario-schema.mjs";
 import { place, present, validateOverlay } from "./overlay.mjs";
 
 /** @returns {boolean} */
-export function matchesQuery(url, state) {
+export function matchesQuery(url, state, programId) {
   const query = state.search === undefined ? state.query ?? {} : { value: state.search };
   // The server action can refresh the same round in place. In that case
   // the exact current heading (checked by verify) identifies the step.
-  if (state.query && !url.searchParams.has("step")) return true;
+  if (state.query?.instrument && (!programId || url.searchParams.getAll("programId").length !== 1 ||
+      url.searchParams.get("programId") !== programId)) return false;
+  if (state.query?.step && !url.searchParams.has("step")) return true;
   return Object.entries(query).every(([key, value]) =>
     url.searchParams.getAll(key).length === 1 && url.searchParams.get(key) === value);
 }
@@ -49,8 +51,9 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       )
         pageError = true;
     });
-    const find = ({ role, name, mobile: phone, scope: landmark }) => {
-      const scope = mobile && landmark === "mobileNavigation"
+    const find = ({ role, name, mobile: phone, scope: landmark, question }) => {
+      const scope = question ? page.getByRole("group", { name: new RegExp("^" + question + "[.] ") })
+        : mobile && landmark === "mobileNavigation"
         ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
         : landmark === "dialog" ? page.getByRole("dialog")
         : landmark === "timeline" ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
@@ -63,12 +66,13 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
     };
     const verify = async (state) => {
       trace.stage = "state";
+      const programId = state.query?.instrument ? resolveRoute("[pid]") : undefined;
       await page.waitForURL((url) => url.origin === base && url.pathname === path(state) &&
-        matchesQuery(url, state));
+        matchesQuery(url, state, programId));
       const element = find(state.visible);
       await element.waitFor();
       const current = new URL(page.url());
-      assert(current.origin === base && current.pathname === path(state) && matchesQuery(current, state));
+      assert(current.origin === base && current.pathname === path(state) && matchesQuery(current, state, programId));
       if (state.value !== undefined) assert.equal(await element.inputValue(), state.value);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       assert(!pageError);
