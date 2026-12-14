@@ -2,6 +2,7 @@
 /** @returns {{left:number,top:number}|null} */
 export function place(rect, width, height, w, h) {
   const gap = 16;
+  if (w > width - 2 * gap || h > height - 2 * gap) return null;
   const mobile = width < 600;
   const left = Math.max(gap, Math.min(width - w - gap, (rect.left + rect.right - w) / 2));
   if (rect.top >= h + 2 * gap) return { left, top: mobile ? gap : rect.top - h - gap };
@@ -15,6 +16,7 @@ export function place(rect, width, height, w, h) {
 /** @returns {Promise<void>} */
 export async function present(target, data) {
   await target.evaluate((el, d) => {
+    window.tutorial?.dispose();
     const host = document.createElement("div");
     host.ariaHidden = "true";
     host.inert = true;
@@ -50,49 +52,132 @@ export async function present(target, data) {
       pointer,
     );
     pointer.hidden = d.mobile || !d.cursor;
-    const update = () => {
+    let status = "presented";
+    let frame, removal;
+    const cleanup = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(removal);
+      window.removeEventListener("pointerdown", press, true);
+      for (const animation of host.getAnimations({ subtree: true })) animation.cancel();
+      host.remove();
+    };
+    const stop = (reason) => {
+      status = reason;
+      cleanup();
+      return reason;
+    };
+    const visible = (node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const check = () => {
+      if (status !== "active" && status !== "presented") return status;
+      if (!el.isConnected) return stop("disconnected");
+      if (!host.isConnected || !host.matches(":popover-open") || !visible(card)) return stop("removed");
       const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2,
+        y = r.top + r.height / 2;
+      if (
+        !visible(el) ||
+        !r.width ||
+        !r.height ||
+        r.top < -1 ||
+        r.bottom > innerHeight + 1 ||
+        r.left < -1 ||
+        r.right > innerWidth + 1 ||
+        !el.contains(document.elementFromPoint(x, y))
+      )
+        return stop("hidden");
       const p = window.tutorialPlace(r, innerWidth, innerHeight, card.offsetWidth, card.offsetHeight);
-      if (!p || !el.isConnected) {
-        host.remove();
-        return false;
-      }
-      for (const [node, x, y] of [
+      if (!p || document.documentElement.scrollWidth > innerWidth) return stop("placement");
+      for (const [node, left, top] of [
         [card, p.left, p.top],
         [ring, r.left - 3, r.top - 3],
-        [pointer, r.left + r.width / 2, r.top + r.height / 2],
+        [pointer, x, y],
       ]) {
-        node.style.left = x + "px";
-        node.style.top = y + "px";
+        node.style.left = left + "px";
+        node.style.top = top + "px";
       }
       ring.style.width = r.width + 6 + "px";
       ring.style.height = r.height + 6 + "px";
-      if (host.isConnected) requestAnimationFrame(update);
-      return true;
+      const b = card.getBoundingClientRect();
+      if (
+        !b.width ||
+        !b.height ||
+        b.left < 0 ||
+        b.top < 0 ||
+        b.right > innerWidth ||
+        b.bottom > innerHeight ||
+        (b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)
+      )
+        return stop("placement");
+      return "active";
     };
-    if (document.documentElement.scrollWidth > innerWidth) throw Error("Horizontal overflow");
-    if (!update()) throw Error("No room for tutorial");
-    const from = window.tutorialPoint ?? [innerWidth / 2, innerHeight / 2];
-    pointer.animate(
-      d.mobile ? [{ opacity: 0 }, { opacity: 1 }] : [{ left: from[0] + "px", top: from[1] + "px" }, {}],
-      { duration: 600, easing: "ease-in-out" },
-    );
-    window.tutorialHide = () => {
-      window.tutorialPoint = [pointer.offsetLeft, pointer.offsetTop];
-      host.remove();
-      delete window.tutorialHide;
+    const tick = () => {
+      try {
+        if (check() === "active") {
+          status = "active";
+          frame = requestAnimationFrame(tick);
+        }
+      } catch {
+        stop("placement");
+      }
     };
-    window.tutorialPulse = () => {
+    function press(event) {
+      if (!event.isTrusted || !event.composedPath().includes(el) || check() !== "active") return;
+      status = "dismissed";
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointerdown", press, true);
+      card.hidden = ring.hidden = true;
+      const { clientX: x, clientY: y } = event;
       pointer.hidden = !d.cursor;
-      if (!host.isConnected) throw Error("Target moved");
+      pointer.style.left = x + "px";
+      pointer.style.top = y + "px";
+      window.tutorialPoint = [x, y];
       make(
-        "position:absolute;margin:-16px;width:32px;height:32px;border:3px solid #008578;border-radius:50%",
+        "position:absolute;top:-18px;left:-18px;width:30px;height:30px;border:3px solid #008578;border-radius:50%",
         "",
         pointer,
       ).animate([{ transform: "scale(.3)" }, { transform: "scale(1.7)", opacity: 0 }], {
         duration: 380,
         fill: "forwards",
       });
+      const route = location.href;
+      const clearOnRouteChange = () => {
+        if (route !== location.href) cleanup();
+        else frame = requestAnimationFrame(clearOnRouteChange);
+      };
+      frame = requestAnimationFrame(clearOnRouteChange);
+      removal = setTimeout(cleanup, 400);
+      void window.tutorialPressed(d.index);
+    }
+    window.tutorial = {
+      check,
+      dismiss: () => (check() === "active" ? stop("dismissed") : status),
+      dispose() {
+        stop("disposed");
+        delete window.tutorial;
+      },
+      arm() {
+        if (check() === "active") window.addEventListener("pointerdown", press, true);
+      },
     };
+    tick();
+    if (!d.mobile && d.cursor) {
+      const from = window.tutorialPoint ?? [innerWidth / 2, innerHeight / 2];
+      pointer.animate([{ left: from[0] + "px", top: from[1] + "px" }, {}], {
+        duration: 600,
+        easing: "ease-in-out",
+      });
+    }
   }, data);
+}
+
+/** @returns {Promise<void>} */
+export async function validateOverlay(page, trace, dismiss = false) {
+  const state = await page.evaluate(
+    (end) => (end ? window.tutorial?.dismiss() : window.tutorial?.check()),
+    dismiss,
+  );
+  if (state !== (dismiss ? "dismissed" : "active")) {
+    trace.issue = state;
+    throw Error("Instruction interrupted");
+  }
 }
