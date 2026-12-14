@@ -4,7 +4,7 @@ export const fixtures = {
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
   "assigned-round": { roles: ["OSM"] },
-  "round-vitals-ready": { roles: ["OSM"], mutation: true },
+  "round-vitals-ready": { roles: ["OSM", "MEMBER"], verify: prepareVitals },
 };
 
 export const measurements = {
@@ -33,7 +33,7 @@ export async function verifyFixture(db, fixture, scenario) {
   const active = { userId: actor.id, hospitalId, status: "ACTIVE" };
   if (scenario.role === "MEMBER") {
     assert.equal(await db.hospitalMembership.count({ where: { ...active, membershipType: "MEMBER" } }), 1);
-    return;
+    if (!profile.verify) return;
   }
   if (scenario.role === "PATIENT") {
     assert.equal(await db.personalMedication.count({ where: {
@@ -43,17 +43,22 @@ export async function verifyFixture(db, fixture, scenario) {
     return;
   }
   assert(programId);
-  assert.equal(await db.osmHospitalRelationship.count({ where: active }), 1);
-  assert.equal(await db.patientOsmAssignment.count({ where: {
-    patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
-  } }), 1);
+  if (scenario.role === "OSM") {
+    assert.equal(await db.osmHospitalRelationship.count({ where: active }), 1);
+    assert.equal(await db.patientOsmAssignment.count({ where: {
+      patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
+    } }), 1);
+  }
   const round = { patientProgramId: programId, patientHospitalRelationshipId: relationshipId, roundNumber: 1 };
   const open = async () => {
     assert.equal(await db.patientProgramRound.count({ where: { ...round, patientProgram: { status: "ACTIVE" } } }), 1);
     assert.equal(await db.patientProgramRoundCompletion.count({ where: round }), 0);
   };
   await open();
-  if (!profile.mutation) return;
+  return profile.verify?.({ db, actor, round, open });
+}
+
+async function prepareVitals({ db, actor, round, open }) {
   for (const stepCode of ["VITALS", "KNOW_SELF"]) {
     assert.equal(await db.patientProgramRoundPlanItem.count({ where: { ...round, stepCode, removedAt: null } }), 1);
     assert.equal(await db.patientProgramRoundStepSkip.count({ where: { ...round, stepCode } }), 0);
@@ -63,13 +68,15 @@ export async function verifyFixture(db, fixture, scenario) {
   const before = await vitals.count();
   const audit = { action: "patient_program_round.vitals_recorded", resourceType: "PatientProgramRoundVitals" };
   const events = await db.auditEvent.count({ where: audit });
-  return async () => {
+  return async ({ serviceDate }) => {
     await open();
     assert.equal(await vitals.count(), before + 1);
     const values = Object.fromEntries(Object.entries(measurements).map(([key, [, value]]) => [key, Number(value)]));
     const row = await vitals.findFirstOrThrow({
-      where: { ...round, ...values, recordedByUserId: actor.id }, select: { id: true },
+      where: { ...round, ...values, recordedByUserId: actor.id }, select: { id: true, serviceDate: true },
     });
+    // Compare the displayed Bangkok calendar day with the date-only column.
+    assert.equal(row.serviceDate.toISOString(), serviceDate + "T00:00:00.000Z");
     assert.equal(await db.auditEvent.count({ where: audit }), events + 1);
     assert.equal(await db.auditEvent.count({ where: { ...audit, resourceId: row.id, actorUserId: actor.id } }), 1);
   };

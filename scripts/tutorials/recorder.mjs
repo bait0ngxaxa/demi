@@ -88,6 +88,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       }
       return;
     }
+    const observed = {};
     const trim = (performance.now() - start) / 1000;
     for (const [i, step] of scenario.steps.entries()) {
       const index = i + 1;
@@ -95,6 +96,9 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       console.log(device, index, step.action);
       const target = find(step.target);
       await target.waitFor();
+      if (step.target.role === "label" && step.target.name === "วันที่ให้บริการ") {
+        observed.serviceDate = await target.inputValue();
+      }
       trace.stage = "actionability";
       await target.evaluate((el) => el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }));
       await target.scrollIntoViewIfNeeded();
@@ -142,7 +146,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       await validateOverlay(page, trace);
     }
     trace.stage = "finalization";
-    return { video: page.video(), trim };
+    return { video: page.video(), trim, observed };
   } catch (error) {
     failure = error;
     throw error;

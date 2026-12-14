@@ -103,11 +103,11 @@ async function main() {
     runBrowserHarness,
     record,
     async (session, device, dir) => {
-      const { video, trim } = await record(session, scenario, device, dir, trace);
+      const { video, trim, observed } = await record(session, scenario, device, dir, trace);
       let business;
-      if (fixtures[scenario.fixture].mutation) {
+      if (fixtures[scenario.fixture].verify) {
         trace.stage = "persistence";
-        await session.verifyOutcome();
+        await session.verifyOutcome(observed);
         business = { workflow: "mutation", preconditions: "passed", uiSubmission: "passed",
           persistedState: "passed", expectedOutcome: "passed", completion: "passed" };
       }
@@ -123,6 +123,7 @@ async function main() {
         scenario: scenario.id,
         title: scenario.title,
         role: scenario.role,
+        fixture: scenario.fixture,
         device,
         generated: new Date().toISOString(),
         revision,
