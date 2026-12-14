@@ -21,6 +21,7 @@ export const staffVitals = {
   steps: [...navigation.steps.slice(0, 3), ...vitals.steps.slice(3)],
 };
 
+const afterSkip = { ...vitals.completion, visible: { role: "label", name: "ชื่อที่อยากให้เรียก" } };
 const choice = { role: "text", name: "ผู้ป่วยปฏิเสธ" };
 const saveSkip = { role: "button", name: "บันทึกการข้าม" };
 export const skip = {
@@ -29,7 +30,7 @@ export const skip = {
   purpose: "บันทึกเหตุผลตามจริงเมื่อไม่ได้ดำเนินกิจกรรม",
   caution: "ตัวอย่างนี้สมมติว่าผู้ป่วยปฏิเสธ ห้ามใช้เหตุผลนี้หากไม่ตรงกับข้อเท็จจริง",
   outcome: "บันทึกเหตุผลแล้วและเปิดกิจกรรมถัดไปในแผน",
-  completion: vitals.completion,
+  completion: afterSkip,
   steps: [
     ...navigation.steps.slice(0, 3),
     click({ role: "button", name: "ข้ามรายการนี้" }, "ตรวจสอบกิจกรรมก่อนข้าม",
@@ -37,7 +38,7 @@ export const skip = {
       { ...navigation.completion, visible: choice }),
     click(choice, "เลือกเหตุผลตามจริง", "เลือกผู้ป่วยปฏิเสธเฉพาะเมื่อผู้ป่วยปฏิเสธกิจกรรมนี้",
       { ...navigation.completion, visible: saveSkip }),
-    click(saveSkip, "บันทึกการข้าม", "ตรวจสอบเหตุผลแล้วเลือกบันทึกการข้าม", vitals.completion),
-    explain(vitals.completion, "เปิดกิจกรรมถัดไปแล้ว", "ระบบเก็บเหตุผลไว้ในครั้งบริการนี้ หากทำกิจกรรมได้ภายหลังให้บันทึกผลก่อนจบบริการ"),
+    click(saveSkip, "บันทึกการข้าม", "ตรวจสอบเหตุผลแล้วเลือกบันทึกการข้าม", afterSkip),
+    explain(afterSkip, "เปิดกิจกรรมถัดไปแล้ว", "ระบบเก็บเหตุผลไว้ในครั้งบริการนี้ หากทำกิจกรรมได้ภายหลังให้บันทึกผลก่อนจบบริการ"),
   ],
 };
