@@ -86,7 +86,7 @@ For failures use the reported stage and step. Check PATH, libx264, Chromium inst
 
 ## Reliability and local review
 
-The harness observes Next exit by code or signal, registering before shutdown. Windows uses taskkill on the spawned tree and other hosts signal the owned child. An unconfirmed exit after five seconds fails cleanup and prevents publication. A prior failure remains primary. Check for orphan workers after abnormal exits.
+The harness observes Next exit by code or signal, registering before shutdown. Windows uses taskkill on the spawned tree and other hosts signal the owned child. An unconfirmed exit after five seconds fails cleanup and prevents publication. A prior failure remains primary. On Windows only, transient busy or access errors during recording removal or atomic rename get up to four bounded retries. Persistent errors still fail the run. Check for orphan workers after abnormal exits.
 
 For each device save timestamped frames under review-frames/ alongside the MP4. Review the opening, each instruction, transitions around each click or tap and the ending. Note loading intervals, any risks and source revision in a local REVIEW.md. Require an independent review before approval. Never infer visual quality from the manifest.
 

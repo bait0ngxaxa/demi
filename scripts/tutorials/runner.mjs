@@ -16,7 +16,7 @@ import { inspect, preflight, render } from "./render.mjs";
 import { record } from "./recorder.mjs";
 
 import { diagnostic } from "./diagnostic.mjs";
-import { publish, publishDirectory } from "./publication.mjs";
+import { finishFile, publish, publishDirectory } from "./publication.mjs";
 const root = resolve(import.meta.dirname, "../..");
 const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true }).trim();
 const trace = { stage: "arguments" };
@@ -71,7 +71,7 @@ async function main() {
       [
         "scratch",
         () => {
-          if (scratch) rmSync(scratch, { recursive: true, force: true });
+          if (scratch) return finishFile(() => rmSync(scratch, { recursive: true, force: true }));
         },
       ],
     ]);
@@ -100,7 +100,7 @@ async function main() {
       const raw = await video.path();
       const report = render(raw, resolve(dir, "tutorial.mp4"), device, trim, trace);
       trace.stage = "publication";
-      rmSync(raw);
+      await finishFile(() => rmSync(raw));
       const write = (name, data) =>
         writeFileSync(resolve(dir, name), JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
       write("verification.json", { ...report, decoded: true, visualReview: "manual review required" });

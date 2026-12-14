@@ -1,8 +1,25 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { manual } from "./manual.mjs";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { resolveArtifactDirectory } from "../artifact-output-path.mjs";
+
+// On Windows a just-finalized recording can still be held open. Retry only
+// teardown and the atomic rename, never generation or exclusive writes.
+/** @returns {Promise<void>} */
+export async function finishFile(operation, platform = process.platform) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      operation();
+      return;
+    } catch (error) {
+      if (platform !== "win32" || !["EBUSY", "EPERM", "EACCES"].includes(error.code) || attempt >= 4)
+        throw error;
+      await delay(100 * 2 ** attempt + Math.random() * 50);
+    }
+  }
+}
 
 /** @returns {Promise<string>} */
 export async function publish(root, scenario, devices, trace, harness, warm, generate, revision) {
@@ -37,11 +54,11 @@ export async function publishDirectory(root, scenario, trace, revision, recordVi
     if (recordVideos) await recordVideos(temp);
     trace.stage = "publication";
     if (revision) writeFileSync(resolve(temp, "user-guide.md"), manual(scenario, revision), { flag: "wx" });
-    renameSync(temp, output);
+    await finishFile(() => renameSync(temp, output));
     return output;
   } catch (error) {
     try {
-      rmSync(temp, { recursive: true, force: true });
+      await finishFile(() => rmSync(temp, { recursive: true, force: true }));
     } catch {
       trace.cleanup = true;
     }

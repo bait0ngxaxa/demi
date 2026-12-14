@@ -1,7 +1,18 @@
 import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
 import { manual, scenarioHash } from "./manual.mjs";
+import { finishFile } from "./publication.mjs";
 import { register, registry } from "./registry.mjs";
+
+it("only retries temporary Windows file contention and propagates other failures", async () => {
+  let calls = 0;
+  const busy = Object.assign(Error("busy"), { code: "EBUSY" });
+  await finishFile(() => { if (++calls === 1) throw busy; }, "win32");
+  expect(calls).toBe(2);
+  await expect(finishFile(() => { throw busy; }, "linux")).rejects.toBe(busy);
+  const missing = Object.assign(Error("missing"), { code: "ENOENT" });
+  await expect(finishFile(() => { throw missing; }, "win32")).rejects.toBe(missing);
+});
 
 const scenarios = registry();
 const osm = scenarios.get("osm-services");
