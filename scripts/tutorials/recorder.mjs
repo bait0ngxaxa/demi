@@ -135,7 +135,12 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
           await target.fill(step.value);
           break;
         case "select":
-          await target.selectOption(step.value);
+          if (step.byLabel) {
+            await target.selectOption({ label: step.value });
+            assert.equal(await target.evaluate(el => el.selectedOptions[0]?.label), step.value);
+          } else {
+            await target.selectOption(step.value);
+          }
           break;
       }
       await verify(step.expected);

@@ -21,11 +21,13 @@ const step = z
     target: locator,
     action: z.enum(["navigate", "click", "fill", "select", "scroll", "wait", "instruction"]),
     value: text.optional(),
+    byLabel: z.boolean().optional(),
     expected: state,
     spotlight: z.boolean().default(true),
     cursor: z.boolean().default(true),
     seconds: z.number().min(2).max(60).optional(),
   })
+  .refine((s) => !s.byLabel || s.action === "select")
   .refine((s) => ["fill", "select"].includes(s.action) === (s.value !== undefined));
 
 export const schema = z
@@ -53,7 +55,7 @@ export const schema = z
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       (s.role === "MEMBER" && [
         "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/1",
-        "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
+        "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
       ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
         // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).

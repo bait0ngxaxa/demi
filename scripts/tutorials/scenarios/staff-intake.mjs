@@ -21,3 +21,25 @@ export const program = {
     explain(started, "เปิดโปรแกรมแล้ว", "ระบบเปิดบริการครั้งที่ 1 ให้อัตโนมัติ เลือกเริ่มครั้งที่ 1 เมื่อพร้อมให้บริการ"),
   ],
 };
+
+const field = { role: "combobox", name: "อสม. ที่ต้องการมอบหมาย" };
+const choose = { path: detail.path + "/assignment", visible: field };
+const submit = { role: "button", name: "มอบหมายผู้รับผิดชอบ" };
+const assigned = { ...choose, visible: { role: "text", name: "มอบหมายผู้ป่วยให้ อสม. เรียบร้อยแล้ว" } };
+
+export const assign = {
+  ...program, id: "hospital-staff-patient-assign-osm", fixture: "staff-assignment",
+  title: "การมอบหมายผู้ป่วยให้ อสม.", category: "ผู้ป่วย",
+  purpose: "เลือก อสม. ผู้รับผิดชอบผู้ป่วยของโรงพยาบาล",
+  prerequisite: "เปิดรายชื่อผู้ป่วยที่ยังไม่มีผู้รับผิดชอบและมี อสม. ที่รับงานได้",
+  outcome: "ระบบยืนยันการมอบหมายผู้ป่วยให้ อสม.",
+  warmup: [detail, choose], completion: assigned,
+  steps: [
+    click(target, "เลือกผู้ป่วย", "ตรวจสอบชื่อและ HN ของผู้ป่วยที่ต้องการมอบหมาย", detail),
+    click(link("จัดการผู้รับผิดชอบ"), "ตรวจสอบผู้รับผิดชอบเดิม", "เมื่อยังไม่มีผู้รับผิดชอบ ให้เลือกจัดการผู้รับผิดชอบ", choose),
+    { action: "select", target: field, byLabel: true, value: "สมใจ อสม.", heading: "เลือก อสม.",
+      description: "เลือกชื่อ อสม. ที่รับผิดชอบจากรายชื่อของโรงพยาบาล", expected: { ...choose, visible: submit } },
+    click(submit, "ยืนยันการมอบหมาย", "ตรวจชื่อผู้ป่วยและ อสม. แล้วเลือกมอบหมายผู้รับผิดชอบ", assigned),
+    explain(assigned, "มอบหมายเรียบร้อยแล้ว", "ตรวจสอบข้อความยืนยันและชื่อ อสม. ในการมอบหมายปัจจุบัน"),
+  ],
+};

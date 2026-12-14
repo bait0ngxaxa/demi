@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 export const fixtures = {
+  "staff-assignment": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareAssignment },
   "staff-open": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareProgram },
   "staff-classification": { roles: ["MEMBER"], verify: prepareClassification, patientOnly: true },
   "staff-appointment": { roles: ["MEMBER"], check: async (db, id, fixture) => {
@@ -188,6 +189,28 @@ async function prepareProgram({ db, actor, fixture }) {
     assert.deepEqual(items.map(item => item.stepCode), fixture.initialPlan);
     assert.equal(await db.auditEvent.count({ where: {
       resourceId: program.id, actorUserId: actor.id, action: "patient_program.created", resourceType: "PatientProgram",
+    } }), 1);
+  };
+}
+
+async function prepareAssignment({ db, actor, fixture }) {
+  const scope = { patientHospitalRelationshipId: fixture.relationshipId };
+  const assignments = db.patientOsmAssignment;
+  assert.equal(await assignments.count({ where: scope }), 0);
+  assert.equal(await db.patientAppointment.count({ where: scope }), 0);
+  assert(fixture.osmRelationshipId);
+  const osm = await db.osmHospitalRelationship.findUniqueOrThrow({
+    where: { id: fixture.osmRelationshipId, hospitalId: fixture.hospitalId, status: "ACTIVE" },
+    select: { userId: true },
+  });
+  const before = await assignments.count();
+  return async () => {
+    assert.equal(await assignments.count(), before + 1);
+    const row = await assignments.findFirstOrThrow({
+      where: { ...scope, endedAt: null, assignedByUserId: actor.id, osmUserId: osm.userId }, select: { id: true },
+    });
+    assert.equal(await db.auditEvent.count({ where: {
+      resourceId: row.id, actorUserId: actor.id, action: "patient.osm_assigned", resourceType: "PatientOsmAssignment",
     } }), 1);
   };
 }
