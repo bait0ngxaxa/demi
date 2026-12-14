@@ -1,4 +1,4 @@
-const menu = { role: "link", name: "ยา", main: true };
+const menu = { role: "link", name: "ยา", scope: "main" };
 const item = { role: "heading", name: "ยาลดความดัน" };
 const open = { role: "link", name: "ดูรายละเอียด ยาลดความดัน" };
 const times = { role: "heading", name: "เวลาที่ต้องการแจ้งเตือน" };
@@ -25,7 +25,7 @@ const scenario = {
       expected: list,
     },
     {
-      action: "scroll", target: item, heading: "ตรวจสอบชื่อยา",
+      action: "scroll", target: { role: "heading", name: "กำลังติดตาม" }, heading: "ตรวจสอบชื่อยา",
       description: "ดูชื่อยาในหัวข้อ “กำลังติดตาม” ตัวอย่างนี้เลือก “ยาลดความดัน”",
       cursor: false, expected: { ...list, visible: open },
     },

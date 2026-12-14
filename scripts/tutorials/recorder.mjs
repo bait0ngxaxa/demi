@@ -39,8 +39,10 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       )
         pageError = true;
     });
-    const find = ({ role, name, mobile: phone, main }) => {
-      const scope = main ? page.getByRole("main") : page;
+    const find = ({ role, name, mobile: phone, scope: landmark }) => {
+      const scope = mobile && landmark === "mobileNavigation"
+        ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
+        : landmark === "main" ? page.getByRole("main") : page;
       const label = mobile && phone ? phone : name;
       if (role === "label") return scope.getByLabel(label, { exact: true });
       if (role === "text") return scope.getByText(label, { exact: true });

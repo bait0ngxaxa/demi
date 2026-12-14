@@ -1,4 +1,4 @@
-const menu = { role: "link", name: "รายชื่อผู้ป่วย" };
+const menu = { role: "link", name: "รายชื่อผู้ป่วย", scope: "mobileNavigation" };
 const field = { role: "label", name: "ชื่อผู้ป่วย" };
 const patient = { role: "heading", name: "สมชาย ตรวจหน้าจอ" };
 const directory = { path: "/app/patients", visible: field };

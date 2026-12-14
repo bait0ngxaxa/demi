@@ -10,7 +10,7 @@ const locator = z.strictObject({
   role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
   name: text,
   mobile: text.optional(),
-  main: z.boolean().optional(),
+  scope: z.enum(["main", "mobileNavigation"]).optional(),
 });
 const state = z.strictObject({ path: text, visible: locator, search: text.optional(), value: z.string().optional() });
 const step = z
