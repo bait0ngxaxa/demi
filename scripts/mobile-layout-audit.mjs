@@ -672,7 +672,8 @@ try {
       seenRelationships.add(fresh.fixture.relationshipId);
       const account = fresh.fixture.accounts.find(candidate => candidate.role === tutorial.role);
       assert(account);
-      return { browser, base, storageState: await signIn(account), resolveRoute: fresh.resolveRoute };
+      const verifyOutcome = await tutorial.verifyFixture(fixturePrisma, fresh.fixture);
+      return { browser, base, storageState: await signIn(account), resolveRoute: fresh.resolveRoute, verifyOutcome };
     });
     tutorial.trace.stage = "cleanup";
   } else {

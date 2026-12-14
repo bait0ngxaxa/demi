@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+
+export const fixtures = {
+  "hospital-directory": { roles: ["MEMBER"] },
+  "personal-medication": { roles: ["PATIENT"] },
+  "assigned-round": { roles: ["OSM"] },
+  "round-vitals-ready": { roles: ["OSM"], mutation: true },
+};
+
+export const measurements = {
+  weight: ["น้ำหนัก (kg)", "64"],
+  heightCm: ["ส่วนสูง (cm)", "165"],
+  waistCircumference: ["รอบเอว (cm)", "82"],
+  bloodSugar: ["น้ำตาลในเลือด / DTX (mg/dL)", "105"],
+  systolicBloodPressure: ["ความดันตัวบน (mmHg)", "120"],
+  diastolicBloodPressure: ["ความดันตัวล่าง (mmHg)", "78"],
+};
+
+/** Only called with the harness client after its guarded reset and seed.
+ * @returns {Promise<undefined | (() => Promise<void>)>} */
+export async function verifyFixture(db, fixture, scenario) {
+  const profile = fixtures[scenario.fixture];
+  assert(profile.roles.includes(scenario.role));
+  const { hospitalId, relationshipId, programId } = fixture;
+  const account = fixture.accounts.find(a => a.role === scenario.role);
+  assert(account?.authSubject && hospitalId && relationshipId);
+  const actor = await db.user.findUniqueOrThrow({
+    where: { authSubject: account.authSubject, status: "ACTIVE" }, select: { id: true, personId: true },
+  });
+  const relationship = await db.patientHospitalRelationship.findUniqueOrThrow({
+    where: { id: relationshipId, hospitalId, endedAt: null }, select: { patientProfileId: true },
+  });
+  const active = { userId: actor.id, hospitalId, status: "ACTIVE" };
+  if (scenario.role === "MEMBER") {
+    assert.equal(await db.hospitalMembership.count({ where: { ...active, membershipType: "MEMBER" } }), 1);
+    return;
+  }
+  if (scenario.role === "PATIENT") {
+    assert.equal(await db.personalMedication.count({ where: {
+      patientProfileId: relationship.patientProfileId, patientProfile: { personId: actor.personId },
+      medicationName: "ยาลดความดัน", status: "ACTIVE",
+    } }), 1);
+    return;
+  }
+  assert(programId);
+  assert.equal(await db.osmHospitalRelationship.count({ where: active }), 1);
+  assert.equal(await db.patientOsmAssignment.count({ where: {
+    patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
+  } }), 1);
+  const round = { patientProgramId: programId, patientHospitalRelationshipId: relationshipId, roundNumber: 1 };
+  const open = async () => {
+    assert.equal(await db.patientProgramRound.count({ where: { ...round, patientProgram: { status: "ACTIVE" } } }), 1);
+    assert.equal(await db.patientProgramRoundCompletion.count({ where: round }), 0);
+  };
+  await open();
+  if (!profile.mutation) return;
+  for (const stepCode of ["VITALS", "KNOW_SELF"]) {
+    assert.equal(await db.patientProgramRoundPlanItem.count({ where: { ...round, stepCode, removedAt: null } }), 1);
+    assert.equal(await db.patientProgramRoundStepSkip.count({ where: { ...round, stepCode } }), 0);
+  }
+  const vitals = db.patientProgramRoundVitals;
+  assert.equal(await vitals.count({ where: round }), 0);
+  const before = await vitals.count();
+  const audit = { action: "patient_program_round.vitals_recorded", resourceType: "PatientProgramRoundVitals" };
+  const events = await db.auditEvent.count({ where: audit });
+  return async () => {
+    await open();
+    assert.equal(await vitals.count(), before + 1);
+    const values = Object.fromEntries(Object.entries(measurements).map(([key, [, value]]) => [key, Number(value)]));
+    const row = await vitals.findFirstOrThrow({
+      where: { ...round, ...values, recordedByUserId: actor.id }, select: { id: true },
+    });
+    assert.equal(await db.auditEvent.count({ where: audit }), events + 1);
+    assert.equal(await db.auditEvent.count({ where: { ...audit, resourceId: row.id, actorUserId: actor.id } }), 1);
+  };
+}

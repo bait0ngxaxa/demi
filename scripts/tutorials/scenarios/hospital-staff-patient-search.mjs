@@ -17,6 +17,7 @@ const scenario = {
   caution: "หากชื่อซ้ำ ให้ตรวจสอบเลขประจำตัวผู้ป่วยของโรงพยาบาลก่อนเปิดข้อมูล",
   devices: ["desktop", "mobile"],
   initial: { path: "/app", visible: menu },
+  warmup: [directory, detail],
   completion: detail,
   steps: [
     {

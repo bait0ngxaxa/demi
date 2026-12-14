@@ -1,5 +1,6 @@
 import { runCleanupSteps } from "../evidence-cleanup.mjs";
 import { execFileSync } from "node:child_process";
+import { fixtures } from "./fixtures.mjs";
 import { scenarioHash } from "./manual.mjs";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -103,6 +104,13 @@ async function main() {
     record,
     async (session, device, dir) => {
       const { video, trim } = await record(session, scenario, device, dir, trace);
+      let business;
+      if (fixtures[scenario.fixture].mutation) {
+        trace.stage = "persistence";
+        await session.verifyOutcome();
+        business = { workflow: "mutation", preconditions: "passed", uiSubmission: "passed",
+          persistedState: "passed", expectedOutcome: "passed", completion: "passed" };
+      }
       trace.stage = "finalization";
       const raw = await video.path();
       const report = render(raw, resolve(dir, "tutorial.mp4"), device, trim, trace);
@@ -110,7 +118,7 @@ async function main() {
       await finishFile(() => rmSync(raw));
       const write = (name, data) =>
         writeFileSync(resolve(dir, name), JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
-      write("verification.json", { ...report, decoded: true, visualReview: "manual review required" });
+      write("verification.json", { ...report, business, decoded: true, visualReview: "manual review required" });
       write("manifest.json", {
         scenario: scenario.id,
         title: scenario.title,

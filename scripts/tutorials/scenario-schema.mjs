@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
+import { fixtures } from "./fixtures.mjs";
 import { ROUTES } from "../mobile-layout-routes.mjs";
 
 export const profiles = { desktop: { width: 1920, height: 1080 }, mobile: { width: 390, height: 844 } };
@@ -12,7 +13,7 @@ const locator = z.strictObject({
   mobile: text.optional(),
   scope: z.enum(["main", "mobileNavigation"]).optional(),
 });
-const state = z.strictObject({ path: text, visible: locator, search: text.optional(), value: z.string().optional() });
+const state = z.strictObject({ path: text, visible: locator, search: text.optional(), query: z.strictObject({ step: text }).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query));
 const step = z
   .strictObject({
     heading: thai.max(45),
@@ -41,16 +42,15 @@ export const schema = z
       .array(device)
       .min(1)
       .refine((a) => new Set(a).size === a.length),
-    fixture: z.enum(["assigned-round", "hospital-directory", "personal-medication"]),
+    fixture: z.enum(Object.keys(fixtures)),
     initial: state,
+    warmup: z.array(z.strictObject({ path: text, visible: locator })).optional(),
     steps: z.array(step).min(1),
     completion: state,
   })
-  .refine((s) => s.fixture === {
-    MEMBER: "hospital-directory", PATIENT: "personal-medication", OSM: "assigned-round",
-  }[s.role])
+  .refine((s) => fixtures[s.fixture].roles.includes(s.role))
   .refine((s) =>
-    [s.initial, s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
+    [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
         // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).
         (s.role === "MEMBER" && r.role === "OWNER" && r.path === "/app/patients/[rel]"))),

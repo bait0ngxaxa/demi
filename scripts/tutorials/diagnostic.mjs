@@ -5,6 +5,7 @@ const stages = {
   chromium: ["DEPENDENCY_UNAVAILABLE", "Check Playwright, Chromium and video support"],
   lock: ["DATABASE_BUSY", "Disposable database lock unavailable"],
   database: ["DATABASE_IDENTITY_INVALID", "Check disposable database and marker"],
+  persistence: ["BUSINESS_VERIFICATION_FAILED", "Saved record or audit does not match the demonstrated operation"],
   fixture: ["FIXTURE_FAILED", "Fixture reset or provisioning failed"],
   server: ["STARTUP_FAILED", "Temporary server or browser failed"],
   authentication: ["AUTHENTICATION_FAILED", "Synthetic sign-in failed"],

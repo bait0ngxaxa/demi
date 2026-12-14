@@ -17,6 +17,7 @@ const scenario = {
   caution: "เวลาที่แสดงเป็นเวลาที่บันทึกไว้สำหรับการแจ้งเตือน",
   devices: ["desktop", "mobile"],
   initial: { path: "/app/personal", visible: menu },
+  warmup: [list],
   completion: detail,
   steps: [
     {
