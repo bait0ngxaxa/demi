@@ -1,6 +1,6 @@
 import osm from "./osm-services.mjs";
 import vitals from "./osm-round-vitals-save.mjs";
-import { explain } from "./staff.mjs";
+import { click, explain } from "./staff.mjs";
 
 export const navigation = {
   ...osm, id: "hospital-staff-service-round-navigation", role: "MEMBER",
@@ -19,4 +19,25 @@ export const staffVitals = {
   title: "การบันทึกสัญญาณชีพสำหรับเจ้าหน้าที่โรงพยาบาล",
   prerequisite: navigation.prerequisite,
   steps: [...navigation.steps.slice(0, 3), ...vitals.steps.slice(3)],
+};
+
+const choice = { role: "text", name: "ผู้ป่วยปฏิเสธ" };
+const saveSkip = { role: "button", name: "บันทึกการข้าม" };
+export const skip = {
+  ...navigation, id: "hospital-staff-round-skip", fixture: "staff-skip",
+  title: "การระบุเหตุผลเมื่อข้ามกิจกรรมในครั้งบริการ",
+  purpose: "บันทึกเหตุผลตามจริงเมื่อไม่ได้ดำเนินกิจกรรม",
+  caution: "ตัวอย่างนี้สมมติว่าผู้ป่วยปฏิเสธ ห้ามใช้เหตุผลนี้หากไม่ตรงกับข้อเท็จจริง",
+  outcome: "บันทึกเหตุผลแล้วและเปิดกิจกรรมถัดไปในแผน",
+  completion: vitals.completion,
+  steps: [
+    ...navigation.steps.slice(0, 3),
+    click({ role: "button", name: "ข้ามรายการนี้" }, "ตรวจสอบกิจกรรมก่อนข้าม",
+      "ในตัวอย่างนี้ผู้ป่วยปฏิเสธการวัดสัญญาณชีพ เลือกข้ามรายการนี้เพื่อระบุเหตุผล",
+      { ...navigation.completion, visible: choice }),
+    click(choice, "เลือกเหตุผลตามจริง", "เลือกผู้ป่วยปฏิเสธเฉพาะเมื่อผู้ป่วยปฏิเสธกิจกรรมนี้",
+      { ...navigation.completion, visible: saveSkip }),
+    click(saveSkip, "บันทึกการข้าม", "ตรวจสอบเหตุผลแล้วเลือกบันทึกการข้าม", vitals.completion),
+    explain(vitals.completion, "เปิดกิจกรรมถัดไปแล้ว", "ระบบเก็บเหตุผลไว้ในครั้งบริการนี้ หากทำกิจกรรมได้ภายหลังให้บันทึกผลก่อนจบบริการ"),
+  ],
 };
