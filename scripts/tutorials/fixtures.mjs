@@ -13,6 +13,7 @@ export const fixtures = {
   } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
+  "staff-score": { roles: ["MEMBER"], verify: prepareScore },
   "staff-skip": { roles: ["MEMBER"], verify: prepareSkip },
   "staff-round": { roles: ["MEMBER"], round: true },
   "assigned-round": { roles: ["OSM"] },
@@ -114,5 +115,24 @@ async function prepareSkip({ db, actor, round, open }) {
       reasonCode: "PATIENT_DECLINED", skippedByUserId: actor.id } }), 1);
     assert.equal(await db.patientProgramRoundVitals.count({ where: round }), 0);
     assert.equal(await db.auditEvent.count({ where: audit }), 1);
+  };
+}
+
+export const exampleScore = "72";
+
+async function prepareScore({ db, actor, round, open }) {
+  const scores = db.patientProgramRoundAchieveScore;
+  const audit = { action: "patient_program_round.achieve_score_recorded", resourceType: "PatientProgramRoundAchieveScore" };
+  assert.equal(await scores.count({ where: round }), 0);
+  const before = await scores.count();
+  const events = await db.auditEvent.count({ where: audit });
+  return async () => {
+    await open();
+    assert.equal(await scores.count(), before + 1);
+    const row = await scores.findFirstOrThrow({
+      where: { ...round, score: Number(exampleScore), recordedByUserId: actor.id }, select: { id: true },
+    });
+    assert.equal(await db.auditEvent.count({ where: audit }), events + 1);
+    assert.equal(await db.auditEvent.count({ where: { ...audit, actorUserId: actor.id, resourceId: row.id } }), 1);
   };
 }
