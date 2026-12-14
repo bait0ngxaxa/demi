@@ -11,6 +11,7 @@
 // --navigation (Phase VI.8, scripts/navigation-visual-audit-profile.mjs) measures the desktop sidebar and the mobile
 // bottom navigation with the same --output, --baseline and --compare options and the same directory safeguards.
 import assert from "node:assert/strict";
+import { lockDisposableDatabase } from "./integration-lock.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -421,6 +422,11 @@ function measureOverflow() {
   };
 }
 
+/** @returns {Promise<void>} */
+export async function runBrowserHarness(tutorial) {
+if (tutorial) tutorial.trace.stage = "lock";
+await lockDisposableDatabase();
+if (tutorial) tutorial.trace.stage = "database";
 const allowlist = readAllowlist();
 const { chromium } = process.env.DEMI_PLAYWRIGHT_MODULE
   ? await import(pathToFileURL(resolve(process.env.DEMI_PLAYWRIGHT_MODULE)).href)
@@ -505,28 +511,36 @@ try {
     interopDefault: true,
   });
   const resetDisposableDatabase = await jiti.import(resolve(root, "tests/integration/database-isolation.global-setup.ts"), { default: true });
-  await resetDisposableDatabase();
-  const { seedMobileLayoutFixture } = await jiti.import(resolve(root, "tests/mobile-layout/mobile-layout-fixture.ts"));
-  fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
-  const fixture = await seedMobileLayoutFixture({ homeOnly: profileMode && !searchProfile, longNamePatient: headerProfile || searchProfile });
-  for (const account of fixture.accounts) syntheticSession(authUrl, account);
-  // The Terms version the fixture accepted (the same query as tests/integration/support/legal.ts).
-  const terms = await database.legalDocumentVersion.findFirst({
-    where: { kind: "TERMS", status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, select: { id: true, versionLabel: true },
-  });
-  assert(terms, "No published TERMS version in the disposable database");
-  const placeholderValues = {
-    "[rel]": fixture.relationshipId, "[pid]": fixture.programId, "[aid]": fixture.appointmentId, "[terms-label]": terms.versionLabel,
-    "[terms-id]": terms.id, "[hid]": fixture.hospitalId, "[followup]": fixture.followupId, "[goal]": fixture.goalPlanId,
-    "[screening]": fixture.screeningId, "[report]": fixture.supportReportId, "[content]": fixture.contentId, "[onboarding]": fixture.onboardingId,
-    "[osm-rel]": fixture.osmRelationshipId, "[member-rel]": fixture.memberRelationshipId, "[caregiver-rel]": fixture.caregiverRelationshipId,
-    "[grant]": fixture.grantId, "[net-rel]": fixture.networkRelationshipId, "[net-pid]": fixture.networkProgramId,
-    "[net-goal]": fixture.networkGoalPlanId, "[net-followup]": fixture.networkFollowupId,
-  };
-  assert.deepEqual(Object.keys(placeholderValues).sort(), [...PLACEHOLDERS].sort(), "Every route placeholder needs a value");
-  const resolveRoute = (pattern) => Object.entries(placeholderValues).reduce((path, [placeholder, value]) => path.replace(placeholder, encodeURIComponent(value)), pattern);
-  const evidenceLocators = { ...placeholderValues, "[network-hid]": fixture.networkHospitalId, ...fixture.homeLocators };
-  const unresolve = (path) => Object.entries(evidenceLocators).reduce((result, [placeholder, value]) => result.replaceAll(encodeURIComponent(value), placeholder), path);
+  async function provision() {
+    if (tutorial) tutorial.trace.stage = "fixture";
+    sessionsByAlias.clear();
+    usersByToken.clear();
+    await resetDisposableDatabase();
+    const { seedMobileLayoutFixture } = await jiti.import(resolve(root, "tests/mobile-layout/mobile-layout-fixture.ts"));
+    fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
+    const fixture = await seedMobileLayoutFixture({ homeOnly: profileMode && !searchProfile, longNamePatient: headerProfile || searchProfile });
+    for (const account of fixture.accounts) syntheticSession(authUrl, account);
+    // The Terms version the fixture accepted (the same query as tests/integration/support/legal.ts).
+    const terms = await database.legalDocumentVersion.findFirst({
+      where: { kind: "TERMS", status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, select: { id: true, versionLabel: true },
+    });
+    assert(terms, "No published TERMS version in the disposable database");
+    const placeholderValues = {
+      "[rel]": fixture.relationshipId, "[pid]": fixture.programId, "[aid]": fixture.appointmentId, "[terms-label]": terms.versionLabel,
+      "[terms-id]": terms.id, "[hid]": fixture.hospitalId, "[followup]": fixture.followupId, "[goal]": fixture.goalPlanId,
+      "[screening]": fixture.screeningId, "[report]": fixture.supportReportId, "[content]": fixture.contentId, "[onboarding]": fixture.onboardingId,
+      "[osm-rel]": fixture.osmRelationshipId, "[member-rel]": fixture.memberRelationshipId, "[caregiver-rel]": fixture.caregiverRelationshipId,
+      "[grant]": fixture.grantId, "[net-rel]": fixture.networkRelationshipId, "[net-pid]": fixture.networkProgramId,
+      "[net-goal]": fixture.networkGoalPlanId, "[net-followup]": fixture.networkFollowupId,
+    };
+    assert.deepEqual(Object.keys(placeholderValues).sort(), [...PLACEHOLDERS].sort(), "Every route placeholder needs a value");
+    const resolveRoute = (pattern) => Object.entries(placeholderValues).reduce((path, [placeholder, value]) => path.replace(placeholder, encodeURIComponent(value)), pattern);
+    const evidenceLocators = { ...placeholderValues, "[network-hid]": fixture.networkHospitalId, ...fixture.homeLocators };
+    const unresolve = (path) => Object.entries(evidenceLocators).reduce((result, [placeholder, value]) => result.replaceAll(encodeURIComponent(value), placeholder), path);
+    return { fixture, resolveRoute, unresolve };
+  }
+  const { fixture, resolveRoute, unresolve } = await provision();
+  if (tutorial) tutorial.trace.stage = "server";
 
   // A disposable copy keeps the developer's .env files and .next cache out of the run.
   temporary = mkdtempSync(resolve(tmpdir(), "demi-mobile-layout-"));
@@ -612,25 +626,33 @@ try {
     ...(process.env.DEMI_CHROMIUM_EXECUTABLE ? { executablePath: process.env.DEMI_CHROMIUM_EXECUTABLE } : {}) });
 
   async function signIn(account) {
+    if (tutorial) tutorial.trace.stage = "authentication";
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await context.newPage();
-    page.setDefaultTimeout(stepTimeout);
+    let failure;
     try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(stepTimeout);
       await page.goto(`${base}/login`);
       await page.locator("#nationalId").fill(account.identity);
       await page.locator("#password").fill(password);
       await page.locator('button[type="submit"]').click();
       await page.waitForURL((url) => url.pathname.startsWith("/app"));
       return await context.storageState();
+    } catch (error) {
+      failure = error;
+      throw error;
     } finally {
-      await context.close();
+      await context.close().catch((error) => {
+        if (tutorial) tutorial.trace.cleanup = true;
+        if (!failure) throw error;
+      });
     }
   }
 
   const states = { PUBLIC: undefined };
   for (const account of fixture.accounts) {
     assert(!(account.role in states), `Two fixture accounts share the role key ${account.role}`);
-    if (!profileMode || account.role in ROUTES) {
+    if (tutorial ? account.role === tutorial.role : !profileMode || account.role in ROUTES) {
       progress(`Authenticating ${account.role}`);
       states[account.role] = await signIn(account);
     } else {
@@ -640,6 +662,19 @@ try {
   progress("Fixture authentication complete");
   const expectedRoles = [...new Set([...ROLES, ...Object.keys(ROUTES), ...(searchProfile ? ["PATIENT_LONG_NAME"] : [])])];
   assert.deepEqual(Object.keys(states).sort(), expectedRoles.sort(), "Every audited role needs exactly one fixture account (PUBLIC needs none)");
+  if (tutorial) {
+    assert(states[tutorial.role]);
+    const seenRelationships = new Set([fixture.relationshipId]);
+    await tutorial.record({ browser, base, storageState: states[tutorial.role], resolveRoute }, async () => {
+      const fresh = await provision();
+      assert(!seenRelationships.has(fresh.fixture.relationshipId), "Tutorial fixture was reused");
+      seenRelationships.add(fresh.fixture.relationshipId);
+      const account = fresh.fixture.accounts.find(candidate => candidate.role === tutorial.role);
+      assert(account);
+      return { browser, base, storageState: await signIn(account), resolveRoute: fresh.resolveRoute };
+    });
+    tutorial.trace.stage = "cleanup";
+  } else {
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
   const viewports = homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS
     : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : searchProfile ? SEARCH_DIRECTORY_VIEWPORTS : VIEWPORTS;
@@ -996,6 +1031,7 @@ try {
     if (navigationProfile) validateCurrentNavigationAudit(results, { liff: workspaceLiff });
   }
   if (compareWith) await composeEvidenceComparisons(compareWith, artifacts, comparisonNames(results), written);
+  }
 } catch (error) {
   run = { failed: true, error };
 }
@@ -1026,7 +1062,7 @@ settleRun(run, await runCleanupSteps([
     rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }],
   ["write audit summary", async () => {
-    if (managedOutput && !prepared) return;
+    if (tutorial || (managedOutput && !prepared)) return;
     const summary = `${JSON.stringify(results, null, 2)}\n`;
     if (managedOutput) {
       await writeEvidenceFile(artifacts, "summary.json", () => summary, written);
@@ -1036,8 +1072,9 @@ settleRun(run, await runCleanupSteps([
     writeFileSync(resolve(artifacts, "summary.json"), summary, "utf8");
   }],
   ["write evidence output manifest", () => { if (prepared) writeOutputManifest(artifacts, written); }],
-]));
+]), tutorial ? () => { tutorial.trace.cleanup = true; } : undefined);
 
+if (tutorial) return;
 const count = (status) => results.filter((result) => result.status === status).length;
 console.log(`\nMobile layout audit (${production ? "production" : "development"}): ${results.length} route and viewport results in ${relative(root, artifacts)}`);
 console.log(`ok ${count("ok")} · known overflow ${count("known-overflow")} · new overflow ${count("overflow")} · escape ${count("escape")} · stale allowlist ${count("stale-allowlist")} · errors ${count("error")}`);
@@ -1052,3 +1089,6 @@ if (failed.length > 0 && !reportOnly) {
   console.error(`\nMobile layout audit failed: ${failed.length} route/viewport result(s) need attention (see above). Use --report-only to only collect.`);
   process.exitCode = 1;
 }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await runBrowserHarness();

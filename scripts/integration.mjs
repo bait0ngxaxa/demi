@@ -1,3 +1,4 @@
+import { lockDisposableDatabase } from "./integration-lock.mjs";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -248,7 +249,7 @@ function databaseDown(runtime, environment) {
   }
 }
 
-async function migrate(environment) {
+async function verifyIdentity(environment) {
   const { PrismaClient } = await import("@prisma/client");
   const database = new PrismaClient({ datasources: { db: { url: environment.DATABASE_URL } } });
   try {
@@ -256,6 +257,10 @@ async function migrate(environment) {
   } finally {
     await database.$disconnect();
   }
+}
+
+async function migrate(environment) {
+  await verifyIdentity(environment);
   run(process.execPath, [resolve(repositoryRoot, "node_modules", "prisma", "build", "index.js"), "migrate", "deploy"], {
     env: environment,
   });
@@ -278,6 +283,7 @@ async function migratePopulated(environment, runtime) {
   try {
     databaseDown(runtime, environment);
     databaseUp(runtime, environment);
+    await verifyIdentity(environment);
 
     for (const entry of readdirSync(migrationsRoot, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name >= currentMigration) continue;
@@ -382,6 +388,7 @@ async function migrateLinePopulated(environment, runtime) {
   try {
     databaseDown(runtime, environment);
     databaseUp(runtime, environment);
+    await verifyIdentity(environment);
     for (const entry of readdirSync(migrationsRoot, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name >= currentMigration) continue;
       cpSync(join(migrationsRoot, entry.name), join(temporaryMigrations, entry.name), { recursive: true });
@@ -480,6 +487,7 @@ async function migrateLineReactivePopulated(environment, runtime) {
   try {
     databaseDown(runtime, environment);
     databaseUp(runtime, environment);
+    await verifyIdentity(environment);
     for (const entry of readdirSync(migrationsRoot, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name >= currentMigration) continue;
       cpSync(join(migrationsRoot, entry.name), join(temporaryMigrations, entry.name), { recursive: true });
@@ -614,6 +622,7 @@ async function migrateAppointmentEventKeysPopulated(environment, runtime) {
   try {
     databaseDown(runtime, environment);
     databaseUp(runtime, environment);
+    await verifyIdentity(environment);
     for (const entry of readdirSync(migrationsRoot, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name >= currentMigration) continue;
       cpSync(join(migrationsRoot, entry.name), join(temporaryMigrations, entry.name), { recursive: true });
@@ -747,17 +756,12 @@ function generate(environment) {
   });
 }
 
-function test(environment) {
-  run(
-    process.execPath,
-    [
-      resolve(repositoryRoot, "node_modules", "vitest", "vitest.mjs"),
-      "run",
-      "--config",
-      "vitest.integration.config.mts",
-    ],
-    { env: environment },
-  );
+// Keep Vitest in the lock-owning process, including global setup and worker cleanup.
+async function test(environment, filters = [], config = "vitest.integration.config.mts") {
+  Object.assign(process.env, environment);
+  const { startVitest } = await import("vitest/node");
+  const suite = await startVitest("test", filters, { config, watch: false, run: true, root: repositoryRoot });
+  await suite.close();
 }
 
 async function testFocused(environment, relativeTestPath) {
@@ -771,17 +775,7 @@ async function testFocused(environment, relativeTestPath) {
 
   generate(environment);
   await migrate(environment);
-  run(
-    process.execPath,
-    [
-      resolve(repositoryRoot, "node_modules", "vitest", "vitest.mjs"),
-      "run",
-      "--config",
-      "vitest.integration.config.mts",
-      relativeTestPath,
-    ],
-    { env: environment },
-  );
+  await test(environment, [relativeTestPath]);
 }
 
 /** Opt-in measurement against the same disposable database; never part of `test` or CI regression. */
@@ -796,23 +790,13 @@ async function benchmark(environment, relativeBenchmarkPath) {
 
   generate(environment);
   await migrate(environment);
-  run(
-    process.execPath,
-    [
-      resolve(repositoryRoot, "node_modules", "vitest", "vitest.mjs"),
-      "run",
-      "--config",
-      "vitest.benchmark.config.mts",
-      relativeBenchmarkPath,
-    ],
-    { env: environment },
-  );
+  await test(environment, [relativeBenchmarkPath], "vitest.benchmark.config.mts");
 }
 
 async function verifyIntegration(environment) {
   generate(environment);
   await migrate(environment);
-  test(environment);
+  await test(environment);
 }
 
 const action = process.argv[2];
@@ -823,6 +807,10 @@ if (!supportedActions.has(action)) {
 
 const environment = getIntegrationEnvironment();
 
+// The nested migration safety probe must see an invalid marker before lock contention.
+if (action === "migrate") await verifyIdentity(environment);
+await lockDisposableDatabase();
+
 if (action === "migrate") {
   await migrate(environment);
   process.exit(0);
@@ -830,17 +818,17 @@ if (action === "migrate") {
 
 if (action === "test") {
   await verifyIntegration(environment);
-  process.exit(0);
+  process.exit(process.exitCode ?? 0);
 }
 
 if (action === "test:focused") {
   await testFocused(environment, process.argv[3]);
-  process.exit(0);
+  process.exit(process.exitCode ?? 0);
 }
 
 if (action === "benchmark") {
   await benchmark(environment, process.argv[3]);
-  process.exit(0);
+  process.exit(process.exitCode ?? 0);
 }
 
 const runtime = resolveDockerRuntime(environment);

@@ -1,0 +1,118 @@
+import { runCleanupSteps } from "../evidence-cleanup.mjs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+
+import {
+  assertDisposableIntegrationEnvironment,
+  readCommittedIntegrationEnvironment,
+} from "../integration-environment.mjs";
+import { runBrowserHarness } from "../mobile-layout-audit.mjs";
+import { parseArgs, schema } from "./scenario-schema.mjs";
+import osm from "./scenarios/osm-services.mjs";
+import { inspect, preflight, render } from "./render.mjs";
+import { record } from "./recorder.mjs";
+
+import { diagnostic } from "./diagnostic.mjs";
+import { publish } from "./publication.mjs";
+const root = resolve(import.meta.dirname, "../..");
+const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true }).trim();
+const trace = { scenario: osm.id, stage: "arguments" };
+async function main() {
+  const scenario = schema.parse(osm);
+  const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === "--list")
+    return console.log(scenario.id, scenario.title, scenario.devices.join(", "));
+  const devices = parseArgs(args, scenario);
+  trace.device = devices[0];
+  trace.stage = "environment";
+  assertDisposableIntegrationEnvironment({
+    ...readCommittedIntegrationEnvironment(),
+    NODE_ENV: "test",
+    ...process.env,
+  });
+  trace.stage = "media";
+  const tools = preflight();
+  trace.stage = "chromium";
+  const require = createRequire(process.env.DEMI_PLAYWRIGHT_MODULE || import.meta.url);
+  const pw = require(process.env.DEMI_PLAYWRIGHT_MODULE || "playwright");
+  tools.playwright = require("playwright/package.json").version;
+  const probe = await pw.chromium.launch({ executablePath: process.env.DEMI_CHROMIUM_EXECUTABLE });
+  let scratch, failure;
+  try {
+    scratch = mkdtempSync(resolve(tmpdir(), "demi-video-probe-"));
+    tools.chromium = probe.version();
+    const size = { width: 390, height: 844 };
+    const context = await probe.newContext({ viewport: size, recordVideo: { dir: scratch, size } });
+    const page = await context.newPage();
+    await page.setContent("<p>DEMI</p>");
+    await page.screenshot();
+    const video = page.video();
+    await context.close();
+    inspect(await video.path(), "mobile", false);
+  } catch (error) {
+    failure = error;
+    throw error;
+  } finally {
+    const failed = await runCleanupSteps([
+      ["probe", () => probe.close()],
+      [
+        "scratch",
+        () => {
+          if (scratch) rmSync(scratch, { recursive: true, force: true });
+        },
+      ],
+    ]);
+    if (failed.length) {
+      trace.cleanup = true;
+      if (!failure) {
+        trace.stage = "cleanup";
+        throw failed[0].error;
+      }
+    }
+  }
+  trace.stage = "publication";
+  const revision = git("rev-parse", "HEAD");
+  const dirty = Boolean(git("status", "--porcelain"));
+  const output = await publish(
+    root,
+    scenario,
+    devices,
+    trace,
+    runBrowserHarness,
+    record,
+    async (session, device, dir) => {
+      const { video, trim } = await record(session, scenario, device, dir, trace);
+      trace.stage = "finalization";
+      const raw = await video.path();
+      const report = render(raw, resolve(dir, "tutorial.mp4"), device, trim, trace);
+      trace.stage = "publication";
+      rmSync(raw);
+      const write = (name, data) =>
+        writeFileSync(resolve(dir, name), JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
+      write("verification.json", { ...report, decoded: true, visualReview: "manual review required" });
+      write("manifest.json", {
+        scenario: scenario.id,
+        title: scenario.title,
+        role: scenario.role,
+        device,
+        generated: new Date().toISOString(),
+        revision,
+        dirty,
+        tools,
+        video: report.video,
+        scenarioHash: createHash("sha256").update(JSON.stringify(scenario)).digest("hex"),
+        completed: scenario.steps.map((s) => s.heading),
+        verification: "automated checks passed",
+      });
+    },
+  );
+  console.log(output);
+}
+await main().catch(() => {
+  console.error(JSON.stringify(diagnostic(trace)));
+  process.exitCode = 1;
+});
