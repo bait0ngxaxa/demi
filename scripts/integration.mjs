@@ -257,6 +257,9 @@ async function migrate(environment) {
   } finally {
     await database.$disconnect();
   }
+  // Standalone migrate must surface an invalid identity even inside the isolation safety test.
+  // Other callers already hold the lock for their entire workflow.
+  if (action === "migrate") await lockDisposableDatabase();
   run(process.execPath, [resolve(repositoryRoot, "node_modules", "prisma", "build", "index.js"), "migrate", "deploy"], {
     env: environment,
   });
@@ -823,12 +826,13 @@ if (!supportedActions.has(action)) {
 }
 
 const environment = getIntegrationEnvironment();
-await lockDisposableDatabase();
 
 if (action === "migrate") {
   await migrate(environment);
   process.exit(0);
 }
+
+await lockDisposableDatabase();
 
 if (action === "test") {
   await verifyIntegration(environment);
