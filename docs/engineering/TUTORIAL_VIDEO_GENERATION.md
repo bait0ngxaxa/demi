@@ -61,3 +61,30 @@ Copy scripts/tutorials/scenarios/osm-services.mjs and register the definition in
 Each step needs a short Thai heading and description, target and expected state (path and visible locator, optionally input value). Use exact role and name with optional mobile name, or text, label or testId. Supported actions are navigate (expected path), click, fill and select (synthetic value), scroll, wait and instruction. Targets must be visible before presentation. The runner scrolls to the target, tracks geometry and waits for expected state after presentation and action. Use seconds for explicit reading time or leave it proportional to text length. Disable cursor or spotlight independently. Choose small targets with space for a caption. An inert, hidden-from-accessibility popover follows the target and fails if no placement fits.
 
 For failures use the reported stage and step. Check PATH, libx264, Chromium installation, Thai fonts, database startup and migrations, then compare semantic names with the live synthetic UI. Avoid printing browser state or tokens. Run `npm run test -- scripts/tutorials/tutorial.test.mjs` for focused feedback.
+
+## T1.1 reliability and local review
+
+The integration runner owns the 127.0.0.1:55433 listener through database cleanup. Full, focused and benchmark tests run via Vitest's Node API in that process. Direct Vitest runs with the integration or benchmark config acquire the same listener during global setup. The mobile audit, Workspace LIFF browser and tutorial also participate. The OS releases the listener on process exit. A standalone migration probes identity before locking so an invalid marker remains independently detectable, then checks it again under lock before deploy. Reset checks the marker inside its transaction. The lock covers individual commands only. Use one network namespace and never overlap Windows and WSL runners. After a crash check for surviving workers and stop only your own processes before restarting.
+
+Warm-up uses a sacrificial fixture. For each recording the harness resets and provisions the database again, replaces synthetic sessions, verifies a fresh relationship and signs in again. The server and browser process are reused. Browser contexts and storage state are separate. Both variants must finish encoding, verification and harness cleanup before a combined directory is renamed into place. Earlier runs remain intact.
+
+Each instruction checks geometry and visibility during animation frames and at the reading boundary. Disconnection, replacement, loss of visibility, missing popover or invalid placement aborts the run. The completion step is checked again after its state assertion. Click and tap first use Playwright trial actionability. A trusted pointerdown on the target positions the ripple at the real coordinates and dismisses the caption. Navigation may shorten the ripple. No artificial wait delays the application. Fill and select use Playwright directly without fabricating a click.
+
+The CLI writes a JSON diagnostic to stderr with scenario, device when known, stage, category and safe reason. Step failures include step and action. A secondary cleanup failure is reported separately. For DATABASE_BUSY check competing commands, for OVERLAY_INTERRUPTED check placement and target stability, and for VIDEO_VERIFICATION_FAILED check media tools and source dimensions. Keep raw provider, browser and database errors private.
+
+Run local checks with the external Playwright environment above.
+
+```bash
+npm run test -- scripts/tutorials scripts/integration-lock.test.mjs scripts/integration-database-safety.test.mjs
+node scripts/tutorials/browser-check.mjs
+```
+
+The browser check serves synthetic markup through Playwright routing. It is separate from actual DEMI video review. Run lock tests outside active disposable workflows. Capture evidence from a committed revision and check revision and dirty status in each manifest. For local handoff create review-frames inside each device directory and extract frames with timestamps in seconds, for example
+
+```bash
+mkdir review-frames
+ffmpeg -ss 2 -i tutorial.mp4 -frames:v 1 review-frames/02s.png
+ffmpeg -i tutorial.mp4 -vf "fps=2,scale=360:-2,tile=5x4" review-frames/sequence-%02d.jpg
+```
+
+Check the opening, each caption, scrolling, navigation, interaction timing at full frame rate and completion. Record timestamps for selected frames. Keep automated results, agent inspection and independent reviewer approval separate. Review frames are local evidence prepared after generation. Do not upload recordings or frames.
