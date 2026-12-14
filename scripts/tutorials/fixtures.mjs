@@ -16,6 +16,7 @@ export const fixtures = {
   } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
+  "staff-name": { roles: ["MEMBER"], verify: prepareName },
   "staff-score": { roles: ["MEMBER"], verify: prepareScore },
   "staff-skip": { roles: ["MEMBER"], verify: prepareSkip },
   "staff-round": { roles: ["MEMBER"], round: true },
@@ -212,5 +213,30 @@ async function prepareAssignment({ db, actor, fixture }) {
     assert.equal(await db.auditEvent.count({ where: {
       resourceId: row.id, actorUserId: actor.id, action: "patient.osm_assigned", resourceType: "PatientOsmAssignment",
     } }), 1);
+  };
+}
+
+export const exampleName = "คุณชาย";
+
+async function prepareName({ db, actor, round, open }) {
+  const where = { patientHospitalRelationshipId: round.patientHospitalRelationshipId };
+  const profiles = db.patientHospitalProfile;
+  const activities = db.patientProgramRoundActivity;
+  const entry = { ...round, toolCode: "KNOW_SELF" };
+  assert.equal(await profiles.count({ where: { ...where, preferredName: { not: null } } }), 0);
+  assert.equal(await activities.count({ where: entry }), 0);
+  assert.equal(await db.patientProgramRoundPlanItem.count({ where: {
+    ...round, stepCode: "KNOW_SELF", removedAt: null,
+  } }), 1);
+  const before = await activities.count();
+  const audit = { action: "patient_program_round.profile_updated", resourceType: "PatientHospitalProfile",
+    resourceId: round.patientHospitalRelationshipId, actorUserId: actor.id };
+  assert.equal(await db.auditEvent.count({ where: audit }), 0);
+  return async () => {
+    await open();
+    assert.equal(await profiles.count({ where: { ...where, preferredName: exampleName } }), 1);
+    assert.equal(await activities.count(), before + 1);
+    assert.equal(await activities.count({ where: { ...entry, mode: "RECORDED", recordedByUserId: actor.id } }), 1);
+    assert.equal(await db.auditEvent.count({ where: audit }), 1);
   };
 }

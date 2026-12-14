@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { schema } from "./scenario-schema.mjs";
 import vitals from "./scenarios/osm-round-vitals-save.mjs";
 import { history, classification } from "./scenarios/staff.mjs";
-import { navigation, staffVitals, skip } from "./scenarios/staff-round.mjs";
+import { navigation, staffVitals, skip, knowSelf } from "./scenarios/staff-round.mjs";
 import appointment from "./scenarios/staff-appointment.mjs";
 import score from "./scenarios/staff-score.mjs";
 import { program, assign } from "./scenarios/staff-intake.mjs";
@@ -23,5 +23,5 @@ export function register(definitions) {
 
 /** @returns {Map<string, object>} */
 export function registry() {
-  return register([osm, staff, patient, vitals, history, classification, navigation, staffVitals, skip, appointment, score, program, assign]);
+  return register([osm, staff, patient, vitals, history, classification, navigation, staffVitals, skip, appointment, score, program, assign, knowSelf]);
 }

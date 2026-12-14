@@ -1,6 +1,7 @@
+import { exampleName } from "../fixtures.mjs";
 import osm from "./osm-services.mjs";
 import vitals from "./osm-round-vitals-save.mjs";
-import { click, explain } from "./staff.mjs";
+import { click, explain, link } from "./staff.mjs";
 
 export const navigation = {
   ...osm, id: "hospital-staff-service-round-navigation", role: "MEMBER",
@@ -40,5 +41,26 @@ export const skip = {
       { ...navigation.completion, visible: saveSkip }),
     click(saveSkip, "บันทึกการข้าม", "ตรวจสอบเหตุผลแล้วเลือกบันทึกการข้าม", afterSkip),
     explain(afterSkip, "เปิดกิจกรรมถัดไปแล้ว", "ระบบเก็บเหตุผลไว้ในครั้งบริการนี้ หากทำกิจกรรมได้ภายหลังให้บันทึกผลก่อนจบบริการ"),
+  ],
+};
+
+const pam = { path: navigation.completion.path, visible: link("ทำแบบประเมิน PAM"), query: { step: "PAM" } };
+export const knowSelf = {
+  ...navigation, id: "hospital-staff-round-know-self", fixture: "staff-name",
+  title: "การบันทึกชื่อที่ผู้ป่วยอยากให้เรียก", purpose: "ระบุชื่อในขั้นรู้จักตัวฉันเอง",
+  prerequisite: "เปิดครั้งบริการแรกที่ยังไม่มีชื่อที่อยากให้เรียก",
+  caution: "ใช้ชื่อที่ผู้ป่วยแจ้ง ชื่อในตัวอย่างเป็นชื่อสมมติ",
+  outcome: "ระบบบันทึกชื่อแล้วและแสดงทางเข้าแบบประเมิน PAM",
+  completion: pam,
+  steps: [
+    ...navigation.steps.slice(0, 3),
+    click(link("ขั้นตอนถัดไป"), "เปิดขั้นรู้จักตัวฉันเอง",
+      "เลือกขั้นตอนถัดไปเพื่อไปยังช่องบันทึกชื่อ การเปลี่ยนขั้นยังไม่บันทึกสัญญาณชีพ", afterSkip),
+    { action: "fill", target: afterSkip.visible, heading: "กรอกชื่อที่อยากให้เรียก",
+      description: "กรอกชื่อตามที่ผู้ป่วยแจ้ง ตัวอย่างนี้ใช้ชื่อสมมติ “" + exampleName + "”", value: exampleName,
+      expected: { ...afterSkip, value: exampleName } },
+    click({ role: "button", name: "บันทึกและไปขั้นตอนถัดไป" }, "ตรวจสอบชื่อแล้วบันทึก",
+      "เลือกบันทึกและไปขั้นตอนถัดไปหลังตรวจสอบการสะกดชื่อ", pam),
+    explain(pam, "บันทึกชื่อแล้ว", "ในตัวอย่างนี้ระบบแสดงแบบประเมิน PAM ต่อ ไม่ต้องกรอกชื่อซ้ำทุกครั้งบริการ"),
   ],
 };
