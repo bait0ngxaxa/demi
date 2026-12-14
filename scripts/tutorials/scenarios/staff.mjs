@@ -31,7 +31,7 @@ export const history = {
   ],
 };
 
-const status = { role: "label", name: "เปลี่ยนสถานะ" };
+const status = { role: "combobox", name: "เปลี่ยนสถานะ" };
 const saved = { ...detail, visible: { role: "text", name: "บันทึกสถานะผู้ป่วยแล้ว", scope: "main" } };
 export const classification = {
   ...patient, id: "hospital-staff-patient-classification", title: "การบันทึกสถานะผู้ป่วยครั้งแรก",
