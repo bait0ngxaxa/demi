@@ -21,7 +21,7 @@ const scenario = {
   steps: [
     {
       action: "click", target: menu, heading: "เปิดรายชื่อผู้ป่วย",
-      description: "เลือก “รายชื่อผู้ป่วย” ในพื้นที่ทำงานของโรงพยาบาล",
+      description: "เลือก “รายชื่อผู้ป่วย” บนคอมพิวเตอร์ หรือ “ผู้ป่วย” ที่แถบล่างบนมือถือ",
       expected: directory,
     },
     {
