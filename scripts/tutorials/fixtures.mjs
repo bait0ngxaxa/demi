@@ -29,6 +29,16 @@ export const fixtures = {
   "staff-ruler": { roles: ["MEMBER"], stage: "second", verify: ({ db, actor, scope }) =>
     bookletCheck(db, actor, { ...scope, roundNumber: 2 }, "CONFIDENCE_RULER", db.patientProgramServiceOneConfidence,
       "patient_program.service_one.confidence_recorded", () => ({ score: 8, improvementPlan: null })) },
+  "staff-chart": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
+    bookletCheck(db, actor, round, "FLOATING_CHART", db.patientProgramServiceOneFloatingChart,
+      "patient_program.service_one.floating_chart_recorded", () => chartScores) },
+  "staff-routine": { roles: ["MEMBER"], verify: prepareRoutine },
+  "staff-change": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
+    bookletCheck(db, actor, round, "MY_CHANGE", db.patientProgramServiceOneMyChange,
+      "patient_program.service_one.my_change_recorded", () => changeText) },
+  "staff-dream": { roles: ["MEMBER"], stage: "third", verify: ({ db, actor, scope }) =>
+    bookletCheck(db, actor, { ...scope, roundNumber: 3 }, "DREAM_CARD", db.patientProgramServiceOneDreamCard,
+      "patient_program.service_one.dream_card_recorded", () => dreamText) },
   "staff-habit": { roles: ["MEMBER"], verify: prepareHabit },
   "staff-report": { roles: ["MEMBER"], stage: "second" },
   "staff-extra": { roles: ["MEMBER"], stage: "six", verify: prepareExtra },
@@ -565,5 +575,27 @@ async function prepareFollow({ db, actor, scope }) {
     assert.equal(await db.auditEvent.count({ where: {
       resourceId: row.id, actorUserId: actor.id, action: "followup.created", resourceType: "PatientFollowup",
     } }), 1);
+  };
+}
+
+export const chartScores = {
+  familyScore: 2, eatingScore: 1, workScore: 2, healthScore: 1, financeScore: 2,
+  travelScore: 1, exerciseScore: 2, wellbeingScore: 1,
+};
+export const changeText = { currentText: "ฉันชอบใช้เวลากับครอบครัว", futureText: "ฉันอยากไปเที่ยวกับครอบครัว" };
+export const dreamText = { dream: "ไปเที่ยวกับครอบครัว", weeklyGoal: "คุยกันเรื่องสถานที่ที่อยากไป" };
+export const routineEntry = { timeText: "07:00", activity: "รับประทานอาหารเช้า", adjustment: null };
+
+async function prepareRoutine({ db, actor, round }) {
+  const records = db.patientProgramServiceOneRoutine;
+  const verify = await bookletCheck(db, actor, round, "ROUTINE", records, "patient_program.service_one.routine_recorded",
+    ({ schedule }) => ({ routineDate: new Date(schedule + "T00:00:00Z") }));
+  return async observed => {
+    await verify(observed);
+    const row = await records.findFirstOrThrow({
+      where: { patientProgramId: round.patientProgramId, roundNumber: 1 },
+      select: { entries: { select: { timeText: true, activity: true, adjustment: true } } },
+    });
+    assert.deepEqual(row.entries, [routineEntry]);
   };
 }

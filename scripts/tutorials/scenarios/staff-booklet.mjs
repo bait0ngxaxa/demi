@@ -6,7 +6,7 @@ const save = { role: "button", name: "บันทึกกิจกรรม" }
 const first = navigation.completion;
 const second = { ...first, path: "/app/patients/[rel]/programs/[pid]/rounds/2" };
 
-function showPlan(round, count, name) {
+export function showPlan(round, count, name) {
   return { ...click({ role: "text", name: "ขั้นตอนที่ 1/" + count + " · ข้อมูลทั่วไปและสัญญาณชีพ · ยังไม่ได้บันทึก" },
     "เปิดแผนครั้งนี้", "บนมือถือ แตะหัวข้อขั้นตอนเพื่อดูกิจกรรมตามแผน",
     { ...round, visible: { role: "text", scope: "timeline", name } }), mobileOnly: true };

@@ -17,9 +17,12 @@ export function matchesQuery(url, state, programId) {
 
 /** @returns {string} */
 export function nextWeek(now) {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok",
-    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now + 7 * 86400000));
-  return day + "T10:30";
+  return bangkokDate(now + 7 * 86400000) + "T10:30";
+}
+
+function bangkokDate(now) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok",
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
 }
 
 /** @returns {string | undefined} */
@@ -164,8 +167,9 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
           await target[click]();
           assert.equal(pressed, index);
           break;
+        case "today":
         case "schedule":
-          observed.schedule = nextWeek(Date.now());
+          observed.schedule = step.action === "today" ? bangkokDate(Date.now()) : nextWeek(Date.now());
           if (await target.getAttribute("type") === "date") observed.schedule = observed.schedule.slice(0, 10);
           await target.fill(observed.schedule);
           assert.equal(await target.inputValue(), observed.schedule);

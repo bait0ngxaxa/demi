@@ -10,6 +10,7 @@ import closure from "./scenarios/staff-close.mjs";
 import { pam, proms } from "./scenarios/staff-assessments.mjs";
 import { report, final, end } from "./scenarios/staff-outcomes.mjs";
 import extra from "./scenarios/staff-extra.mjs";
+import { routine, change, dream, chart } from "./scenarios/staff-tools.mjs";
 import follow from "./scenarios/staff-follow.mjs";
 import { review, micro, choice, confidence, pathReview, monthPlan } from "./scenarios/staff-booklet.mjs";
 import osm from "./scenarios/osm-services.mjs";
@@ -29,5 +30,5 @@ export function register(definitions) {
 
 /** @returns {Map<string, object>} */
 export function registry() {
-  return register([osm, staff, patient, vitals, history, classification, navigation, staffVitals, skip, appointment, score, program, assign, knowSelf, closure, pam, proms, report, final, end, extra, book, reschedule, request, review, micro, choice, confidence, pathReview, monthPlan, follow]);
+  return register([osm, staff, patient, vitals, history, classification, navigation, staffVitals, skip, appointment, score, program, assign, knowSelf, closure, pam, proms, report, final, end, extra, book, reschedule, request, review, micro, choice, confidence, pathReview, monthPlan, follow, routine, change, dream, chart]);
 }
