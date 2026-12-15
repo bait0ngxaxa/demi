@@ -57,7 +57,7 @@ export const schema = z
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       (s.role === "MEMBER" && [
         "/app/patients/[rel]/programs/[pid]", "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
-        "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/1",
+        "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/7", "/app/patients/[rel]/programs/[pid]/rounds/1",
         "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
       ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||

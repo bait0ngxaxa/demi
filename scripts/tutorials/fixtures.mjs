@@ -17,6 +17,7 @@ export const fixtures = {
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
   "staff-report": { roles: ["MEMBER"], stage: "second" },
+  "staff-extra": { roles: ["MEMBER"], stage: "six", verify: prepareExtra },
   "staff-final": { roles: ["MEMBER"], stage: "six", verify: prepareFinal },
   "staff-end": { roles: ["MEMBER"], stage: "assessed", verify: prepareEnd },
   "staff-closing": { roles: ["MEMBER"], closing: true, verify: prepareClosure },
@@ -355,5 +356,32 @@ async function prepareEnd({ db, actor, scope, current }) {
     assert.equal(await db.patientFinalAssessment.count({ where: scope }), 1);
     assert.equal(await db.auditEvent.count({ where: audit }), 1);
     assert.equal(await db.auditEvent.count({ where: { ...audit, actorUserId: actor.id } }), 1);
+  };
+}
+
+export const extraTitle = "ทบทวนตารางกิจกรรมกับผู้ป่วย";
+
+async function prepareExtra({ db, actor, scope }) {
+  const round = { ...scope, roundNumber: 7 };
+  const plans = db.patientProgramRoundPlanItem;
+  assert.equal(await plans.count({ where: round }), 0);
+  return async () => {
+    assert.equal(await db.patientProgramRound.count({ where: scope }), 7);
+    const opened = await db.patientProgramRound.findFirstOrThrow({
+      where: { ...round, origin: "EXTRA", openedByUserId: actor.id }, select: { id: true },
+    });
+    assert.equal(await plans.count({ where: round }), 1);
+    const item = await plans.findFirstOrThrow({
+      where: { ...round, origin: "ADDED", stepCode: "CUSTOM", customTitle: extraTitle,
+        addedByUserId: actor.id, removedAt: null, doneAt: null }, select: { id: true },
+    });
+    for (const [resourceId, action, resourceType] of [
+      [opened.id, "patient_program_round.opened", "PatientProgramRound"],
+      [item.id, "patient_program_round_plan_item.added", "PatientProgramRoundPlanItem"],
+    ]) {
+      assert.equal(await db.auditEvent.count({ where: {
+        resourceId, action, resourceType, actorUserId: actor.id,
+      } }), 1);
+    }
   };
 }
