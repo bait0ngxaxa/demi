@@ -147,7 +147,7 @@ S ระบุว่ามีบทในทะเบียนเท่านั
 |5 บริการต่อเนื่อง|hospital-staff-extra-round-open|การเพิ่มครั้งบริการและกำหนดกิจกรรมในแผน|จัดการครั้งบริการ|/app/patients|staff-extra|เขียน|มีครั้งบริการเพิ่มเติมพร้อมรายการที่กำหนดเอง|S|patient-program-rounds|
 |5 บริการต่อเนื่อง|hospital-staff-round-confidence|การบันทึกไม้บรรทัดวัดใจ|บันทึกในแผน|/app|staff-ruler|เขียน|บันทึกคำตอบแล้วเข้าสู่เป้าหมายพฤติกรรมเล็ก ๆ|S|patient-program-rounds|
 |5 บริการต่อเนื่อง|hospital-staff-round-dream|การบันทึกความฝันของฉัน|บันทึกในแผน|/app|staff-dream|เขียน|บันทึกผลแล้วเข้าสู่ขั้น “เส้นทางสุขภาพ · เป้าหมายพฤติกรรมเล็กๆ”|S|patient-program-rounds|
-|5 บริการต่อเนื่อง|hospital-staff-health-path-review|การทบทวนเส้นทางสุขภาพ|บันทึกในแผน|/app|staff-path|เขียน|ระบบบันทึกการทบทวนและเปิดขั้นทบทวนแผนสุขภาพ|S|patient-program-rounds|
+|5 บริการต่อเนื่อง|hospital-staff-health-path-review|การทบทวนเส้นทางสุขภาพ|บันทึกในแผน|/app|staff-path|เขียน|แผนครั้งนี้แสดงว่าบันทึกการทบทวนเส้นทางสุขภาพแล้ว|S|patient-program-rounds|
 |6 แผนและติดตาม|hospital-staff-round-plan-review|การทบทวนแผนสุขภาพในครั้งที่สอง|ทบทวนครั้งที่สอง|/app|staff-review|เขียน|ระบบบันทึกการทบทวนและแสดงไม้บรรทัดวัดใจ|S|patient-program-rounds|
 |6 แผนและติดตาม|hospital-staff-health-plan-create|การสร้างแผนดูแลตนเองในหนึ่งเดือน|สร้างแผนในโปรแกรม|/app|staff-goal|เขียน|ระบบบันทึกแผนแรกแล้วกลับไปยังกิจกรรมค้างในครั้งที่สอง|S|goals|
 |6 แผนและติดตาม|hospital-staff-program-followup|การบันทึกผลติดตามครั้งแรกและใช้แผนเดิม|ติดตามแผน|/app|staff-follow|เขียน|ระบบแสดงผลติดตามในครั้งบริการที่สามโดยยังใช้แผนเดิม|S|followups|

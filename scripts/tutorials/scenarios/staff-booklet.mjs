@@ -88,14 +88,17 @@ export const confidence = choiceActivity(review, second, showPlan(second, 6, "�
 const sixth = { ...first, path: "/app/patients/[rel]/programs/[pid]/rounds/6" };
 const pathMenu = showPlan(sixth, 5, "ทบทวนเส้นทางสุขภาพ");
 const confirmPath = { role: "button", name: "ยืนยันว่าได้ทบทวนเส้นทางสุขภาพแล้ว" };
-const follow = { ...sixth, visible: { ...heading("ทบทวนแผนสุขภาพ"), level: 2 } };
+const reviewedPath = { ...sixth, visible: {
+  role: "text", name: "บันทึกแล้ว", scope: "reviewedPath",
+  mobile: "ขั้นตอนที่ 2/5 · ทบทวนเส้นทางสุขภาพ · บันทึกแล้ว",
+} };
 export const pathReview = {
   ...navigation, id: "hospital-staff-health-path-review", fixture: "staff-path",
   title: "การทบทวนเส้นทางสุขภาพ", purpose: "ตรวจข้อมูลร่วมกับผู้ป่วยและยืนยันการทบทวน",
   prerequisite: "เปิดครั้งที่หก มีข้อมูลสัญญาณชีพครั้งแรกและรายการทบทวนเส้นทางสุขภาพ",
-  outcome: "ระบบบันทึกการทบทวนและเปิดขั้นทบทวนแผนสุขภาพ",
+  outcome: "แผนครั้งนี้แสดงว่าบันทึกการทบทวนเส้นทางสุขภาพแล้ว",
   caution: "ค่าในตัวอย่างเป็นข้อมูลสมมติ ยืนยันหลังทบทวนกับผู้ป่วยจริงเท่านั้น",
-  warmup: [navigation.warmup[0], sixth], completion: follow,
+  warmup: [navigation.warmup[0], sixth], completion: reviewedPath,
   steps: [
     navigation.steps[0],
     click(link("เริ่มครั้งที่ 6 สำหรับสมชาย ตรวจหน้าจอ"), "เปิดครั้งที่หก", "ตรวจชื่อผู้ป่วยแล้วเลือกเริ่มครั้งที่ 6", sixth),
@@ -103,8 +106,8 @@ export const pathReview = {
     click(pathMenu.expected.visible, "เปิดเส้นทางสุขภาพ", "เลือกทบทวนเส้นทางสุขภาพเพื่อตรวจข้อมูลแต่ละครั้ง", { ...sixth, visible: confirmPath }),
     explain({ ...sixth, visible: { ...heading("ทบทวนเส้นทางสุขภาพ"), level: 2 } }, "ทบทวนกับผู้ป่วย",
       "ทบทวนข้อมูลตั้งแต่ครั้งแรก ค่าที่เห็นเป็นตัวอย่างสมมติ ช่องว่างหมายถึงไม่มีข้อมูล"),
-    click(confirmPath, "ยืนยันหลังทบทวน", "เมื่อทบทวนร่วมกันแล้วจึงเลือกยืนยัน", follow),
-    explain(follow, "ยืนยันการทบทวนแล้ว", "ระบบเปิดขั้นทบทวนแผนสุขภาพในครั้งเดียวกัน"),
+    click(confirmPath, "ยืนยันหลังทบทวน", "เมื่อทบทวนร่วมกันแล้วจึงเลือกยืนยัน", reviewedPath),
+    explain(reviewedPath, "ตรวจผลการทบทวน", "ตรวจสถานะบันทึกแล้วของรายการทบทวนเส้นทางสุขภาพในครั้งนี้"),
   ],
 };
 
