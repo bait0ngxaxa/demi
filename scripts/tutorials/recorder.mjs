@@ -15,6 +15,20 @@ export function matchesQuery(url, state, programId) {
     url.searchParams.getAll(key).length === 1 && url.searchParams.get(key) === value);
 }
 
+/** @returns {string} */
+export function nextWeek(now) {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok",
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now + 7 * 86400000));
+  return day + "T10:30";
+}
+
+/** @returns {string | undefined} */
+export function createdAppointment(path, directory) {
+  if (!path.startsWith(directory + "/")) return;
+  const id = path.slice(directory.length + 1);
+  if (/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(id)) return id;
+}
+
 /** @returns {Promise<object>} */
 export async function record({ browser, base, storageState, resolveRoute }, scenario, device, dir, trace = {}) {
   const mobile = device === "mobile";
@@ -64,15 +78,23 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       if (role === "testId") return scope.getByTestId(label);
       return scope.getByRole(role, { name: label, exact: true });
     };
+    const observed = {};
     const verify = async (state) => {
       trace.stage = "state";
       const programId = state.query?.instrument ? resolveRoute("[pid]") : undefined;
-      await page.waitForURL((url) => url.origin === base && url.pathname === path(state) &&
+      if (state.path.endsWith("/[created]") && !observed.appointmentId) {
+        const directory = resolveRoute("/app/patients/[rel]/appointments");
+        await page.waitForURL(url => url.origin === base && Boolean(createdAppointment(url.pathname, directory)));
+        observed.appointmentId = createdAppointment(new URL(page.url()).pathname, directory);
+        assert(observed.appointmentId);
+      }
+      const expectedPath = path(state).replace("[created]", observed.appointmentId ?? "");
+      await page.waitForURL((url) => url.origin === base && url.pathname === expectedPath &&
         matchesQuery(url, state, programId));
       const element = find(state.visible);
       await element.waitFor();
       const current = new URL(page.url());
-      assert(current.origin === base && current.pathname === path(state) && matchesQuery(current, state, programId));
+      assert(current.origin === base && current.pathname === expectedPath && matchesQuery(current, state, programId));
       if (state.value !== undefined) assert.equal(await element.inputValue(), state.value);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       assert(!pageError);
@@ -94,7 +116,6 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       }
       return;
     }
-    const observed = {};
     const trim = (performance.now() - start) / 1000;
     const steps = scenario.steps.filter(step => mobile || !step.mobileOnly);
     for (const [i, step] of steps.entries()) {
@@ -137,6 +158,11 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
           await page.evaluate(() => window.tutorial.arm());
           await target[click]();
           assert.equal(pressed, index);
+          break;
+        case "schedule":
+          observed.schedule = nextWeek(Date.now());
+          await target.fill(observed.schedule);
+          assert.equal(await target.inputValue(), observed.schedule);
           break;
         case "fill":
           await target.fill(step.value);

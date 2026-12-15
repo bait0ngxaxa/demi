@@ -4,6 +4,8 @@ export const fixtures = {
   "staff-assignment": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareAssignment },
   "staff-open": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareProgram },
   "staff-classification": { roles: ["MEMBER"], verify: prepareClassification, patientOnly: true },
+  "staff-book": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, true) },
+  "staff-reschedule": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, false) },
   "staff-appointment": { roles: ["MEMBER"], check: async (db, id, fixture) => {
     assert(fixture.appointmentId);
     assert.equal(await db.patientAppointment.count({ where: {
@@ -383,5 +385,41 @@ async function prepareExtra({ db, actor, scope }) {
         resourceId, action, resourceType, actorUserId: actor.id,
       } }), 1);
     }
+  };
+}
+
+async function appointmentCheck({ db, actor, fixture }, create) {
+  const appointments = db.patientAppointment;
+  const patientHospitalRelationshipId = fixture.relationshipId;
+  const existing = await appointments.findUniqueOrThrow({
+    where: { id: fixture.appointmentId, patientHospitalRelationshipId, type: "FOLLOW_UP", status: "SCHEDULED" },
+    select: { assignedOsmUserId: true, scheduledAt: true, createdByUserId: true },
+  });
+  assert(existing.assignedOsmUserId);
+  const scope = { patientHospitalRelationshipId, assignedOsmUserId: existing.assignedOsmUserId,
+    responsibleUserId: null, status: "SCHEDULED", type: "FOLLOW_UP" };
+  assert.equal(await db.patientOsmAssignment.count({ where: {
+    patientHospitalRelationshipId, osmUserId: existing.assignedOsmUserId, endedAt: null,
+  } }), 1);
+  assert.equal(await appointments.count({ where: { patientHospitalRelationshipId } }), 1);
+  const before = await appointments.count();
+  return async ({ schedule, appointmentId }) => {
+    const id = create ? appointmentId : fixture.appointmentId;
+    assert(id && (!create || id !== fixture.appointmentId));
+    const scheduledAt = new Date(schedule + ":00+07:00");
+    assert(scheduledAt > existing.scheduledAt);
+    assert.equal(await appointments.count(), before + Number(create));
+    assert.equal(await appointments.count({ where: {
+      ...scope, id, scheduledAt, createdByUserId: create ? actor.id : existing.createdByUserId,
+    } }), 1);
+    assert.equal(await db.auditEvent.count({ where: {
+      actorUserId: actor.id, resourceId: id, resourceType: "PatientAppointment",
+      action: create ? "appointment.created" : "appointment.rescheduled",
+    } }), 1);
+    const intents = await db.appointmentLineNotification.findMany({
+      where: { appointmentId: id }, select: { state: true, eventKind: true },
+    });
+    assert(intents.some(row => row.eventKind === (create ? "CREATED" : "RESCHEDULED")));
+    assert(intents.every(row => row.state === "SUPPRESSED"));
   };
 }

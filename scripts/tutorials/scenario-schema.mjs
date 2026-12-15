@@ -20,7 +20,7 @@ const step = z
     heading: thai.max(45),
     description: thai.max(120),
     target: locator,
-    action: z.enum(["navigate", "click", "fill", "select", "scroll", "wait", "instruction"]),
+    action: z.enum(["navigate", "click", "fill", "schedule", "select", "scroll", "wait", "instruction"]),
     value: text.optional(),
     mobileOnly: z.boolean().optional(),
     byLabel: z.boolean().optional(),
@@ -58,6 +58,8 @@ export const schema = z
       (s.role === "MEMBER" && [
         "/app/patients/[rel]/programs/[pid]", "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
         "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/7", "/app/patients/[rel]/programs/[pid]/rounds/1",
+        "/app/patients/[rel]/appointments", "/app/patients/[rel]/appointments/new",
+        "/app/patients/[rel]/appointments/[aid]/edit", "/app/patients/[rel]/appointments/[created]",
         "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
       ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
