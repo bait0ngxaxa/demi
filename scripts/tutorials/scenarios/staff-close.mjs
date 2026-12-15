@@ -9,7 +9,7 @@ const confirm = { ...finish, scope: "dialog" };
 const next = { path: "/app/patients/[rel]/programs/[pid]/rounds",
   visible: { role: "text", name: "ครั้งที่ 2 · ทำแผนสุขภาพ เป้าหมายเล็กๆที่ตั้งไว้" } };
 
-export default {
+const scenario = {
   ...navigation, id: "hospital-staff-round-complete", fixture: "staff-closing",
   title: "การจบบริการครั้งแรกและตรวจสอบครั้งถัดไป",
   purpose: "ตรวจรายการค้างก่อนจบบริการและดูครั้งที่ระบบเปิดให้",
@@ -30,3 +30,5 @@ export default {
     explain(next, "ระบบเปิดครั้งที่สองแล้ว", "ตรวจสอบแผนครั้งถัดไปได้ที่นี่ โดยไม่ต้องเปิดครั้งที่สองเอง"),
   ],
 };
+
+export default scenario;

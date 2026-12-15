@@ -10,7 +10,7 @@ const choice = { role: "combobox", scope: "dialog", name: "รายการ" }
 const title = { role: "label", name: "ชื่อรายการ (ไม่เกิน 120 ตัวอักษร)" };
 const updated = { path: empty.path, visible: heading(extraTitle) };
 
-export default {
+const scenario = {
   ...patient, id: "hospital-staff-extra-round-open", fixture: "staff-extra", category: "แผนบริการ",
   title: "การเพิ่มครั้งบริการและกำหนดกิจกรรมในแผน",
   purpose: "เปิดครั้งที่เจ็ดและเพิ่มรายการที่ต้องการทำในครั้งนี้",
@@ -33,3 +33,5 @@ export default {
     explain(updated, "ตรวจสอบกิจกรรมในแผน", "กิจกรรมที่เพิ่มยังไม่ได้ทำ ให้บันทึกผลเมื่อดำเนินการจริง"),
   ],
 };
+
+export default scenario;

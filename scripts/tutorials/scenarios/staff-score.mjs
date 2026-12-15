@@ -5,7 +5,7 @@ import { click, explain } from "./staff.mjs";
 const field = { role: "label", name: "Achieve score (%)" };
 const result = { ...navigation.completion, visible: { role: "text", name: "บันทึก Achieve score แล้ว" } };
 
-export default {
+const scenario = {
   ...navigation, id: "hospital-staff-achieve-score", fixture: "staff-score",
   title: "การบันทึก Achieve score รายครั้ง",
   purpose: "บันทึกคะแนนของครั้งบริการที่เลือก",
@@ -22,3 +22,5 @@ export default {
     explain(result, "ตรวจข้อความยืนยัน", "บันทึกคะแนนเรียบร้อยแล้ว การบันทึกคะแนนไม่ได้จบครั้งบริการ"),
   ],
 };
+
+export default scenario;

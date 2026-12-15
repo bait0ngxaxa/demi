@@ -53,6 +53,9 @@ export const schema = z
     steps: z.array(step).min(1),
     completion: state,
   })
+  .refine(s => ![s.initial, ...(s.warmup ?? [])].some(x => x.path.includes("[created]")))
+  .refine(s => [s.completion, ...s.steps.map(x => x.expected)].every(x =>
+    !x.path.includes("[created]") || s.fixture === "staff-book"))
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>

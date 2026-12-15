@@ -87,3 +87,11 @@ it("requires one new program, materialized guideline and audit for its creator",
   db.patientProgramRoundPlanItem.findMany = async () => [];
   await expect(post()).rejects.toThrow();
 });
+
+it("never warms or opens a future appointment before submission", () => {
+  const scenario = staff("appointment-create");
+  const future = scenario.completion;
+  for (const override of [{ initial: future }, { warmup: [future] }, { fixture: "staff-reschedule" }]) {
+    expect(schema.safeParse({ ...scenario, ...override }).success).toBe(false);
+  }
+});
