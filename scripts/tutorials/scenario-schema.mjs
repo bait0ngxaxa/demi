@@ -66,7 +66,7 @@ export const schema = z
         "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/2", "/app/patients/[rel]/programs/[pid]/rounds/6", "/app/patients/[rel]/programs/[pid]/rounds/7", "/app/patients/[rel]/programs/[pid]/rounds/1",
         "/app/patients/[rel]/appointments", "/app/patients/[rel]/appointments/new",
         "/app/patients/[rel]/appointments/[aid]/edit", "/app/patients/[rel]/appointments/[created]",
-        "/app/patients/service-requests", "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
+        "/app/hospitals/reporting", "/app/patients/service-requests", "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
       ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
         // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).
