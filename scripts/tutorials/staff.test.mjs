@@ -96,10 +96,10 @@ it("never warms or opens a future appointment before submission", () => {
   }
 });
 
-it("waits for the post-skip route before presenting the name field", () => {
+it("requires the selected activity when reviewing its saved skip reason", () => {
   const state = staff("round-skip").completion;
-  for (const query of ["", "?after=PAM", "?after=VITALS", "?step=KNOW_SELF&step=PAM"]) {
+  for (const query of ["", "?after=PAM", "?after=VITALS", "?step=KNOW_SELF", "?step=VITALS&step=PAM"]) {
     expect(matchesQuery(new URL("http://localhost/" + query), state)).toBe(false);
   }
-  expect(matchesQuery(new URL("http://localhost/?step=KNOW_SELF"), state)).toBe(true);
+  expect(matchesQuery(new URL("http://localhost/?step=VITALS"), state)).toBe(true);
 });

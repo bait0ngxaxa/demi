@@ -142,7 +142,7 @@ S ระบุว่ามีบทในทะเบียนเท่านั
 |4 บริการครั้งแรก|hospital-staff-round-health-choice|การบันทึกทางเลือกสุขภาพ|บันทึกในแผน|/app|staff-choice|เขียน|บันทึกคำตอบแล้วเข้าสู่เป้าหมายพฤติกรรมเล็ก ๆ|S|patient-program-rounds|
 |4 บริการครั้งแรก|hospital-staff-round-micro-habit|การบันทึกเป้าหมายพฤติกรรมเล็ก ๆ|บันทึกในแผน|/app|staff-habit|เขียน|บันทึกเป้าหมายและเปิดกิจกรรมถัดไป|S|patient-program-rounds|
 |4 บริการครั้งแรก|hospital-staff-round-my-change|การบันทึกการเปลี่ยนแปลงของฉัน|บันทึกในแผน|/app|staff-change|เขียน|บันทึกผลแล้วเข้าสู่ขั้น “ข้อมูลทั่วไปและสัญญาณชีพ”|S|patient-program-rounds|
-|5 บริการต่อเนื่อง|hospital-staff-round-skip|การระบุเหตุผลเมื่อข้ามกิจกรรมในครั้งบริการ|จัดการครั้งบริการ|/app|staff-skip|เขียน|บันทึกเหตุผลแล้วและเปิดกิจกรรมถัดไปในแผน|S|patient-program-rounds|
+|5 บริการต่อเนื่อง|hospital-staff-round-skip|การระบุเหตุผลเมื่อข้ามกิจกรรมในครั้งบริการ|จัดการครั้งบริการ|/app|staff-skip|เขียน|แสดงสถานะข้ามแล้วพร้อมเหตุผลในกิจกรรมที่เลือก|S|patient-program-rounds|
 |5 บริการต่อเนื่อง|hospital-staff-round-complete|การจบบริการครั้งแรกและตรวจสอบครั้งถัดไป|จัดการครั้งบริการ|/app|staff-closing|เขียน|ครั้งแรกจบแล้วและระบบเปิดครั้งที่สองพร้อมแผนกิจกรรม|S|patient-program-rounds|
 |5 บริการต่อเนื่อง|hospital-staff-extra-round-open|การเพิ่มครั้งบริการและกำหนดกิจกรรมในแผน|จัดการครั้งบริการ|/app/patients|staff-extra|เขียน|มีครั้งบริการเพิ่มเติมพร้อมรายการที่กำหนดเอง|S|patient-program-rounds|
 |5 บริการต่อเนื่อง|hospital-staff-round-confidence|การบันทึกไม้บรรทัดวัดใจ|บันทึกในแผน|/app|staff-ruler|เขียน|บันทึกคำตอบแล้วเข้าสู่เป้าหมายพฤติกรรมเล็ก ๆ|S|patient-program-rounds|

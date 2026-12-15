@@ -23,7 +23,9 @@ export const staffVitals = {
 };
 
 const nameForm = { ...vitals.completion, visible: { role: "label", name: "ชื่อที่อยากให้เรียก" } };
-const afterSkip = { ...nameForm, requireStep: true };
+const vitalsStep = { ...navigation.completion, requireStep: true, query: { step: "VITALS" } };
+const afterSkip = { ...vitalsStep, visible: { role: "text", name: "ข้ามแล้ว · เหตุผล: ผู้ป่วยปฏิเสธ" } };
+const plannedVitals = { role: "text", scope: "timeline", name: "ข้อมูลทั่วไปและสัญญาณชีพ" };
 const choice = { role: "text", name: "ผู้ป่วยปฏิเสธ" };
 const saveSkip = { role: "button", name: "บันทึกการข้าม" };
 export const skip = {
@@ -31,17 +33,21 @@ export const skip = {
   title: "การระบุเหตุผลเมื่อข้ามกิจกรรมในครั้งบริการ",
   purpose: "บันทึกเหตุผลตามจริงเมื่อไม่ได้ดำเนินกิจกรรม",
   caution: "ตัวอย่างนี้สมมติว่าผู้ป่วยปฏิเสธ ห้ามใช้เหตุผลนี้หากไม่ตรงกับข้อเท็จจริง",
-  outcome: "บันทึกเหตุผลแล้วและเปิดกิจกรรมถัดไปในแผน",
+  outcome: "แสดงสถานะข้ามแล้วพร้อมเหตุผลในกิจกรรมที่เลือก",
   completion: afterSkip,
   steps: [
     ...navigation.steps.slice(0, 3),
+    { ...click({ role: "text", name: "ขั้นตอนที่ 1/10 · ข้อมูลทั่วไปและสัญญาณชีพ · ยังไม่ได้บันทึก" },
+      "เปิดแผนครั้งนี้", "บนมือถือ แตะหัวข้อขั้นตอนเพื่อดูกิจกรรมตามแผน",
+      { ...navigation.completion, visible: plannedVitals }), mobileOnly: true },
+    click(plannedVitals, "เลือกกิจกรรมจากแผน", "เลือกข้อมูลทั่วไปและสัญญาณชีพเพื่อตรวจสถานะของรายการนี้", vitalsStep),
     click({ role: "button", name: "ข้ามรายการนี้" }, "ตรวจสอบกิจกรรมก่อนข้าม",
       "ในตัวอย่างนี้ผู้ป่วยปฏิเสธการวัดสัญญาณชีพ เลือกข้ามรายการนี้เพื่อระบุเหตุผล",
       { ...navigation.completion, visible: choice }),
     click(choice, "เลือกเหตุผลตามจริง", "เลือกผู้ป่วยปฏิเสธเฉพาะเมื่อผู้ป่วยปฏิเสธกิจกรรมนี้",
       { ...navigation.completion, visible: saveSkip }),
     click(saveSkip, "บันทึกการข้าม", "ตรวจสอบเหตุผลแล้วเลือกบันทึกการข้าม", afterSkip),
-    explain(afterSkip, "เปิดกิจกรรมถัดไปแล้ว", "ระบบเก็บเหตุผลไว้ในครั้งบริการนี้ หากทำกิจกรรมได้ภายหลังให้บันทึกผลก่อนจบบริการ"),
+    explain(afterSkip, "ตรวจเหตุผลที่บันทึกไว้", "ระบบเก็บเหตุผลไว้ในครั้งบริการนี้ หากทำกิจกรรมได้ภายหลังให้บันทึกผลก่อนจบบริการ"),
   ],
 };
 
