@@ -20,8 +20,8 @@ export const report = {
   ],
 };
 
-const date = { role: "label", name: "วันที่ประเมิน วันที่ประเมินจริง เลือกย้อนหลังได้แต่เลือกวันในอนาคตไม่ได้" };
-const weight = { role: "label", name: "น้ำหนัก ค่าดิบ · ป้ายกำกับปัจจุบัน: kg" };
+const date = { role: "label", name: "วันที่ประเมินวันที่ประเมินจริง เลือกย้อนหลังได้แต่เลือกวันในอนาคตไม่ได้" };
+const weight = { role: "label", name: "น้ำหนักค่าดิบ · ป้ายกำกับปัจจุบัน: kgเว้นว่างได้ หากไม่มีค่ารายการนี้" };
 const saved = { path, visible: heading("ข้อมูล Final Assessment ที่บันทึกไว้") };
 const assessment = { path, visible: date };
 const details = link("รายละเอียดโปรแกรม");

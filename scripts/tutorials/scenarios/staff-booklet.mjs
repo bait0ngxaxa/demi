@@ -12,7 +12,7 @@ function showPlan(round, count, name) {
     { ...round, visible: { role: "text", scope: "timeline", name } }), mobileOnly: true };
 }
 
-const goal = { role: "label", name: "เป้าหมายของฉันคือ... ตัวอย่าง: ตื่นมาแกว่งแขน 15 นาที · ดื่มกาแฟดำ · ลดเครื่องปรุงรสในอาหาร" };
+const goal = { role: "label", name: "เป้าหมายของฉันคือ...ตัวอย่าง: ตื่นมาแกว่งแขน 15 นาที · ดื่มกาแฟดำ · ลดเครื่องปรุงรสในอาหาร" };
 const date = { role: "label", name: "จะทำให้ได้ถึงวันที่" };
 const change = { ...first, visible: { ...heading("การเปลี่ยนแปลงของฉัน"), level: 2 } };
 const microMenu = showPlan(first, 10, "เส้นทางสุขภาพ · เป้าหมายพฤติกรรมเล็กๆ");

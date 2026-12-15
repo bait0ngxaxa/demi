@@ -25,7 +25,7 @@ export default appointments;
 
 const path = detail.path + "/appointments";
 const history = { path, visible: link("สร้างนัดหมาย") };
-const time = { role: "label", name: "วันและเวลานัดหมาย กรุณาเลือกวันและเวลาในเขตเวลาไทย" };
+const time = { role: "label", name: "วันและเวลานัดหมายกรุณาเลือกวันและเวลาในเขตเวลาไทย" };
 const create = { path: path + "/new", visible: time };
 const edit = { path: schedule.path + "/edit", visible: time };
 const assignee = { role: "text", name: "อสม. ผู้ดูแล · สมใจ อสม." };
