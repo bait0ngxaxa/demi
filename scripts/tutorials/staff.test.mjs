@@ -95,3 +95,11 @@ it("never warms or opens a future appointment before submission", () => {
     expect(schema.safeParse({ ...scenario, ...override }).success).toBe(false);
   }
 });
+
+it("waits for the post-skip route before presenting the name field", () => {
+  const state = staff("round-skip").completion;
+  for (const query of ["", "?after=PAM", "?after=VITALS&after=PAM"]) {
+    expect(matchesQuery(new URL("http://localhost/" + query), state)).toBe(false);
+  }
+  expect(matchesQuery(new URL("http://localhost/?after=VITALS"), state)).toBe(true);
+});

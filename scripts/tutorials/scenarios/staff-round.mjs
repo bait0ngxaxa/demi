@@ -22,7 +22,8 @@ export const staffVitals = {
   steps: [...navigation.steps.slice(0, 3), ...vitals.steps.slice(3)],
 };
 
-const afterSkip = { ...vitals.completion, visible: { role: "label", name: "ชื่อที่อยากให้เรียก" } };
+const nameForm = { ...vitals.completion, visible: { role: "label", name: "ชื่อที่อยากให้เรียก" } };
+const afterSkip = { ...nameForm, query: { after: "VITALS" } };
 const choice = { role: "text", name: "ผู้ป่วยปฏิเสธ" };
 const saveSkip = { role: "button", name: "บันทึกการข้าม" };
 export const skip = {
@@ -55,10 +56,10 @@ export const knowSelf = {
   steps: [
     ...navigation.steps.slice(0, 3),
     click(link("ขั้นตอนถัดไป"), "เปิดขั้นรู้จักตัวฉันเอง",
-      "เลือกขั้นตอนถัดไปเพื่อไปยังช่องบันทึกชื่อ การเปลี่ยนขั้นยังไม่บันทึกสัญญาณชีพ", afterSkip),
-    { action: "fill", target: afterSkip.visible, heading: "กรอกชื่อที่อยากให้เรียก",
+      "เลือกขั้นตอนถัดไปเพื่อไปยังช่องบันทึกชื่อ การเปลี่ยนขั้นยังไม่บันทึกสัญญาณชีพ", nameForm),
+    { action: "fill", target: nameForm.visible, heading: "กรอกชื่อที่อยากให้เรียก",
       description: "กรอกชื่อตามที่ผู้ป่วยแจ้ง ตัวอย่างนี้ใช้ชื่อสมมติ “" + exampleName + "”", value: exampleName,
-      expected: { ...afterSkip, value: exampleName } },
+      expected: { ...nameForm, value: exampleName } },
     click({ role: "button", name: "บันทึกและไปขั้นตอนถัดไป" }, "ตรวจสอบชื่อแล้วบันทึก",
       "เลือกบันทึกและไปขั้นตอนถัดไปหลังตรวจสอบการสะกดชื่อ", pam),
     explain(pam, "บันทึกชื่อแล้ว", "ในตัวอย่างนี้ระบบแสดงแบบประเมิน PAM ต่อ ไม่ต้องกรอกชื่อซ้ำทุกครั้งบริการ"),
