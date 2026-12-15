@@ -74,3 +74,24 @@ export const reschedule = {
     explain(schedule, "ตรวจวันและเวลาหลังเลื่อน", "ตรวจสอบเวลาใหม่ในนัดเดิม การเลื่อนนัดไม่ใช่การบันทึกผลติดตาม"),
   ],
 };
+
+const pending = { path: "/app/patients/service-requests", visible: { role: "button", name: "ยืนยันนัด" } };
+const visit = { role: "label", scope: "dialog", name: "วันและเวลานัด (เวลาไทย)" };
+const submit = { role: "button", scope: "dialog", name: "ยืนยันนัดและสร้างนัดหมาย" };
+const open = link("เปิดนัดหมายที่ยืนยันแล้ว");
+export const request = {
+  ...appointments, id: "hospital-staff-service-request-process", fixture: "staff-request",
+  title: "การยืนยันคำขอบริการเป็นนัดหมาย", purpose: "ยืนยันนัดจากคำขอคัดกรองที่รอตรวจสอบ",
+  prerequisite: "เปิดหน้าคำขอบริการผู้ป่วยในโรงพยาบาล มีคำขอที่รอตรวจสอบ",
+  caution: "การยืนยันนัดยังไม่ใช่การให้บริการเสร็จ การเลือก อสม. เฉพาะนัดไม่เปลี่ยนผู้ดูแลประจำ",
+  outcome: "เปิดนัดหมายที่สร้างจากคำขอได้",
+  initial: pending, warmup: [], completion: created,
+  steps: [
+    click(pending.visible, "ตรวจคำขอที่รอพิจารณา", "ตรวจผู้ป่วยและบริการที่ขอ แล้วเลือกยืนยันนัดเพื่อเปิดรายละเอียด", { ...pending, visible: visit }),
+    { ...setTime({ ...pending, visible: submit }), target: visit },
+    click(submit, "ยืนยันผู้รับผิดชอบและวันเวลา", "ตัวอย่างนี้ใช้ อสม. ผู้ดูแลปัจจุบัน ตรวจข้อมูลแล้วเลือกยืนยันนัดและสร้างนัดหมาย",
+      { ...pending, visible: open }),
+    click(open, "เปิดนัดที่ยืนยันแล้ว", "ตรวจสอบรายละเอียดนัดที่สร้างจากคำขอนี้", created),
+    explain(created, "สร้างนัดหมายแล้ว", "การยืนยันนัดยังไม่ใช่การให้บริการเสร็จ ให้ตรวจวันเวลานัดกับผู้รับผิดชอบ"),
+  ],
+};

@@ -24,6 +24,7 @@ import { hashIdentityReference } from "@/modules/identity/services/identity-serv
 import { acceptCurrentLegalTerms } from "@/modules/legal/services/legal-service";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
 import { createPersonalMedication } from "@/modules/medications/services/personal-medication-service";
+import { createPatientServiceRequest } from "@/modules/patient-service-requests/services/patient-service-request-service";
 import { createPatientBaseline } from "@/modules/patient-baseline/services/patient-baseline-service";
 import { openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 import { addRoundPlanItem, markCustomItemDone } from "@/modules/patient-program-rounds/services/round-plan-write-service";
@@ -541,7 +542,12 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     homeAccounts.push(account);
   }
 
-  if (tutorialStage) {
+  if (tutorialStage === "request") {
+    await createPatientServiceRequest(patientActor, {
+      relationshipId, serviceCode: "SCREENING", preferredOsmRelationshipId: null,
+      preferredDate: toServiceDateOnly(new Date(Date.now() + 7 * DAY_MS)), preferredSlot: "MORNING",
+    });
+  } else if (tutorialStage) {
     const patientProgramId = program.patientProgramId;
     if (tutorialStage === "path") {
       await recordPatientProgramRoundVitals(owner.actor, {

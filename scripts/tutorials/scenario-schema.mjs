@@ -56,7 +56,7 @@ export const schema = z
   })
   .refine(s => ![s.initial, ...(s.warmup ?? [])].some(x => x.path.includes("[created]")))
   .refine(s => [s.completion, ...s.steps.map(x => x.expected)].every(x =>
-    !x.path.includes("[created]") || s.fixture === "staff-book"))
+    !x.path.includes("[created]") || ["staff-book", "staff-request"].includes(s.fixture)))
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
@@ -65,7 +65,7 @@ export const schema = z
         "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/2", "/app/patients/[rel]/programs/[pid]/rounds/6", "/app/patients/[rel]/programs/[pid]/rounds/7", "/app/patients/[rel]/programs/[pid]/rounds/1",
         "/app/patients/[rel]/appointments", "/app/patients/[rel]/appointments/new",
         "/app/patients/[rel]/appointments/[aid]/edit", "/app/patients/[rel]/appointments/[created]",
-        "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
+        "/app/patients/service-requests", "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
       ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
         // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).

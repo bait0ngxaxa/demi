@@ -4,6 +4,7 @@ export const fixtures = {
   "staff-assignment": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareAssignment },
   "staff-open": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareProgram },
   "staff-classification": { roles: ["MEMBER"], verify: prepareClassification, patientOnly: true },
+  "staff-request": { roles: ["MEMBER"], stage: "request", patientOnly: true, verify: prepareRequest },
   "staff-book": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, true) },
   "staff-reschedule": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, false) },
   "staff-appointment": { roles: ["MEMBER"], check: async (db, id, fixture) => {
@@ -398,7 +399,27 @@ async function prepareExtra({ db, actor, scope }) {
   };
 }
 
-async function appointmentCheck({ db, actor, fixture }, create) {
+async function prepareRequest(context) {
+  const { db, actor, fixture } = context;
+  const where = { patientHospitalRelationshipId: fixture.relationshipId, hospitalId: fixture.hospitalId,
+    serviceCode: "SCREENING", status: "PENDING" };
+  assert.equal(await db.patientServiceRequest.count({ where }), 1);
+  const request = await db.patientServiceRequest.findFirstOrThrow({ where, select: { id: true } });
+  assert.equal(await db.patientAppointment.count({ where: { sourceServiceRequestId: request.id } }), 0);
+  const verify = await appointmentCheck(context, true, request.id);
+  return async observed => {
+    await verify(observed);
+    assert.equal(await db.patientServiceRequest.count({ where: {
+      ...where, id: request.id, status: "STARTED", reviewedByUserId: actor.id, startedByUserId: actor.id,
+    } }), 1);
+    assert.equal(await db.auditEvent.count({ where: {
+      actorUserId: actor.id, resourceId: request.id, resourceType: "PatientServiceRequest",
+      action: "PATIENT_SERVICE_REQUEST_STARTED",
+    } }), 1);
+  };
+}
+
+async function appointmentCheck({ db, actor, fixture }, create, sourceServiceRequestId = null) {
   const appointments = db.patientAppointment;
   const patientHospitalRelationshipId = fixture.relationshipId;
   const existing = await appointments.findUniqueOrThrow({
@@ -407,7 +428,7 @@ async function appointmentCheck({ db, actor, fixture }, create) {
   });
   assert(existing.assignedOsmUserId);
   const scope = { patientHospitalRelationshipId, assignedOsmUserId: existing.assignedOsmUserId,
-    responsibleUserId: null, status: "SCHEDULED", type: "FOLLOW_UP" };
+    responsibleUserId: null, status: "SCHEDULED", sourceServiceRequestId, type: sourceServiceRequestId ? "ASSESSMENT" : "FOLLOW_UP" };
   assert.equal(await db.patientOsmAssignment.count({ where: {
     patientHospitalRelationshipId, osmUserId: existing.assignedOsmUserId, endedAt: null,
   } }), 1);
