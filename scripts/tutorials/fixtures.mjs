@@ -19,6 +19,12 @@ export const fixtures = {
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
   "staff-review": { roles: ["MEMBER"], stage: "second", verify: prepareReview },
+  "staff-choice": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
+    bookletCheck(db, actor, round, "HEALTH_CHOICE", db.patientProgramServiceOneHealthChoice,
+      "patient_program.service_one.health_choice_recorded", () => ({ choice: "UNDECIDED" })) },
+  "staff-ruler": { roles: ["MEMBER"], stage: "second", verify: ({ db, actor, scope }) =>
+    bookletCheck(db, actor, { ...scope, roundNumber: 2 }, "CONFIDENCE_RULER", db.patientProgramServiceOneConfidence,
+      "patient_program.service_one.confidence_recorded", () => ({ score: 8, improvementPlan: null })) },
   "staff-habit": { roles: ["MEMBER"], verify: prepareHabit },
   "staff-report": { roles: ["MEMBER"], stage: "second" },
   "staff-extra": { roles: ["MEMBER"], stage: "six", verify: prepareExtra },

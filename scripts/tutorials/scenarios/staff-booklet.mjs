@@ -59,3 +59,28 @@ export const review = {
     explain(ruler, "บันทึกผลการทบทวนแล้ว", "ขั้นต่อไปในแผนตัวอย่างคือไม้บรรทัดวัดใจ"),
   ],
 };
+
+function choiceActivity(base, round, menu, id, fixture, title, answer, instruction) {
+  const selected = { role: "text", name: answer };
+  const next = { ...round, visible: goal };
+  return {
+    ...base, id: "hospital-staff-round-" + id, fixture, title,
+    purpose: instruction, outcome: "บันทึกคำตอบแล้วเข้าสู่เป้าหมายพฤติกรรมเล็ก ๆ",
+    caution: "คำตอบในบทเรียนใช้สาธิตเท่านั้น ให้บันทึกตามที่ผู้ป่วยแจ้ง",
+    completion: next,
+    steps: [
+      ...base.steps.slice(0, base === navigation ? 3 : 2), menu,
+      click(menu.expected.visible, "เลือกกิจกรรม", instruction, { ...round, visible: selected }),
+      click(selected, "เลือกคำตอบตามที่ผู้ป่วยแจ้ง", "ตัวอย่างสมมตินี้เลือก “" + answer + "”", { ...round, visible: save }),
+      click(save, "ตรวจคำตอบก่อนบันทึก", "ตรวจสอบว่าตรงกับคำตอบของผู้ป่วย แล้วเลือกบันทึกกิจกรรม", next),
+      explain(next, "บันทึกคำตอบแล้ว", "ระบบเปิดกิจกรรมเป้าหมายพฤติกรรมเล็ก ๆ ตามแผนครั้งนี้"),
+    ],
+  };
+}
+
+export const choice = choiceActivity(navigation, first, showPlan(first, 10, "ทางเลือกสุขภาพ"),
+  "health-choice", "staff-choice", "การบันทึกทางเลือกสุขภาพ", "ขอไปคิด/ปรึกษาครอบครัวก่อน",
+  "เปิดทางเลือกสุขภาพเพื่อบันทึกการตัดสินใจของผู้ป่วย");
+export const confidence = choiceActivity(review, second, showPlan(second, 6, "ไม้บรรทัดวัดใจ"),
+  "confidence", "staff-ruler", "การบันทึกไม้บรรทัดวัดใจ", "8",
+  "เปิดไม้บรรทัดวัดใจเพื่อบันทึกระดับความมั่นใจที่ผู้ป่วยเลือก");
