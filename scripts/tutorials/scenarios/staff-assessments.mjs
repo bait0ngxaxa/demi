@@ -44,4 +44,4 @@ function assessment(label, choices, next) {
 }
 
 export const pam = assessment("PAM", pamChoices, link("ทำแบบประเมิน PROMs"));
-export const proms = assessment("PROMs", ["3", "3", "3", "3"], heading("กราฟวัดลอยจม"));
+export const proms = assessment("PROMs", ["3", "3", "3", "3"], { ...heading("กราฟวัดลอยจม"), level: 2 });

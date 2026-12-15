@@ -65,7 +65,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       )
         pageError = true;
     });
-    const find = ({ role, name, mobile: phone, scope: landmark, question }) => {
+    const find = ({ role, name, mobile: phone, scope: landmark, question, level }) => {
       const scope = question ? page.getByRole("group", { name: new RegExp("^" + question + "[.] ") })
         : mobile && landmark === "mobileNavigation"
         ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
@@ -76,7 +76,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       if (role === "label") return scope.getByLabel(label, { exact: true });
       if (role === "text") return scope.getByText(label, { exact: true });
       if (role === "testId") return scope.getByTestId(label);
-      return scope.getByRole(role, { name: label, exact: true });
+      return scope.getByRole(role, { name: label, exact: true, level });
     };
     const observed = {};
     const verify = async (state) => {

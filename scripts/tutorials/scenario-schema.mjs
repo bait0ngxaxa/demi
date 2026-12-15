@@ -10,6 +10,7 @@ const thai = text.regex(/[ก-๙]/u);
 const locator = z.strictObject({
   role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
   name: text,
+  level: z.literal(2).optional(),
   question: z.number().int().positive().max(5).optional(),
   mobile: text.optional(),
   scope: z.enum(["main", "mobileNavigation", "timeline", "dialog"]).optional(),
