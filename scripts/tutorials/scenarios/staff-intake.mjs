@@ -44,7 +44,7 @@ export const assign = {
   ],
 };
 
-const baseline = { path: detail.path + "/baseline", visible: { role: "label", name: "วันที่บันทึก" } };
+const baseline = { path: detail.path + "/baseline", visible: { role: "label", name: "วันที่บันทึกวันที่นี้คือวันที่ข้อมูลเริ่มต้นถูกบันทึกหรือใช้เป็นจุดอ้างอิง ไม่ใช่เวลาที่ระบบสร้างรายการ" } };
 const measurement = { role: "label", name: "น้ำหนัก (kg)" };
 const reviewBaseline = { role: "button", name: "ตรวจสอบข้อมูลก่อนบันทึก" };
 const saveBaseline = { role: "button", scope: "dialog", name: "ยืนยันบันทึกข้อมูลตั้งต้น" };
