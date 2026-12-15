@@ -23,7 +23,7 @@ export const staffVitals = {
 };
 
 const nameForm = { ...vitals.completion, visible: { role: "label", name: "ชื่อที่อยากให้เรียก" } };
-const afterSkip = { ...nameForm, query: { after: "VITALS" } };
+const afterSkip = { ...nameForm, requireStep: true };
 const choice = { role: "text", name: "ผู้ป่วยปฏิเสธ" };
 const saveSkip = { role: "button", name: "บันทึกการข้าม" };
 export const skip = {

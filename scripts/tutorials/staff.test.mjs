@@ -98,8 +98,8 @@ it("never warms or opens a future appointment before submission", () => {
 
 it("waits for the post-skip route before presenting the name field", () => {
   const state = staff("round-skip").completion;
-  for (const query of ["", "?after=PAM", "?after=VITALS&after=PAM"]) {
+  for (const query of ["", "?after=PAM", "?after=VITALS", "?step=KNOW_SELF&step=PAM"]) {
     expect(matchesQuery(new URL("http://localhost/" + query), state)).toBe(false);
   }
-  expect(matchesQuery(new URL("http://localhost/?after=VITALS"), state)).toBe(true);
+  expect(matchesQuery(new URL("http://localhost/?step=KNOW_SELF"), state)).toBe(true);
 });

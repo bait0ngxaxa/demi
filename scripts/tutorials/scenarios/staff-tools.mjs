@@ -43,7 +43,7 @@ export const routine = tool("routine", "staff-routine", "ตารางชี�
   fill("กิจวัตรประจำวัน", routineEntry.activity, "บันทึกกิจวัตรในช่วงเวลานี้"),
 ], first, "บันทึกตารางชีวิต");
 
-export const change = tool("my-change", "staff-change", "การเปลี่ยนแปลงของฉัน", "สรุปและจบบริการครั้งที่ 1", [
+export const change = tool("my-change", "staff-change", "การเปลี่ยนแปลงของฉัน", "ข้อมูลทั่วไปและสัญญาณชีพ", [
   fill("ปัจจุบันถ่ายรูป หรือเขียนถึงตัวเองในปัจจุบัน", changeText.currentText, "บันทึกเรื่องราวในปัจจุบัน"),
   fill("อนาคตวางเป้าหมายความฝันในเรื่องสุขภาพ โดยใช้ภาพหรือเขียนแรงบันดาลใจ", changeText.futureText, "บันทึกภาพอนาคตที่ต้องการ"),
 ]);

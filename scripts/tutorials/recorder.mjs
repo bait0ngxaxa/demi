@@ -10,7 +10,7 @@ export function matchesQuery(url, state, programId) {
   // the exact current heading (checked by verify) identifies the step.
   if (state.query?.instrument && (!programId || url.searchParams.getAll("programId").length !== 1 ||
       url.searchParams.get("programId") !== programId)) return false;
-  if (state.query?.step && !url.searchParams.has("step")) return true;
+  if (state.query?.step && !state.requireStep && !url.searchParams.has("step")) return true;
   return Object.entries(query).every(([key, value]) =>
     url.searchParams.getAll(key).length === 1 && url.searchParams.get(key) === value);
 }

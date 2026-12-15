@@ -112,13 +112,13 @@ const goalMenu = showPlan(second, 6, "แผนดูแลตนเองใน
 const openGoal = link("สร้างแผนสุขภาพ");
 const other = { role: "label", name: "โดย ฉันจะ … (ไม่บังคับ)" };
 const form = { path: "/app/patients/[rel]/programs/[pid]/goals/new", visible: other };
-const summary = { ...second, visible: { ...heading("สรุปและจบบริการครั้งที่ 2"), level: 2 } };
+const remaining = second;
 export const monthPlan = {
   ...review, id: "hospital-staff-health-plan-create", fixture: "staff-goal",
   title: "การสร้างแผนดูแลตนเองในหนึ่งเดือน", purpose: "บันทึกแผนแรกในโปรแกรมโดยใช้หัวข้ออื่น ๆ",
   prerequisite: "ครั้งที่สองยังเปิดอยู่ มีรายการแผนดูแลตนเองและยังไม่มีแผนแรก",
   caution: "ตัวอย่างนี้ตั้งเป้าด้านอื่นเท่านั้น ให้ใช้แผนที่ตกลงกับผู้ป่วยจริง",
-  outcome: "ระบบบันทึกแผนแรกและแสดงหน้าสรุปครั้งที่สอง", completion: summary,
+  outcome: "ระบบบันทึกแผนแรกแล้วกลับไปยังกิจกรรมค้างในครั้งที่สอง", completion: remaining,
   steps: [
     ...review.steps.slice(0, 2), goalMenu,
     click(goalMenu.expected.visible, "เลือกแผนหนึ่งเดือน", "เปิดแผนดูแลตนเองใน 1 เดือนจากรายการครั้งนี้", { ...second, visible: openGoal }),
@@ -130,7 +130,7 @@ export const monthPlan = {
       description: "ตัวอย่างสมมติคือจดกิจกรรมลงสมุดทุกวัน ให้กรอกตามที่ตกลงกับผู้ป่วย",
       value: otherPlan, expected: { ...form, value: otherPlan } },
     click({ role: "button", name: "ตรวจสอบและบันทึกแผน" }, "ตรวจข้อมูลก่อนบันทึก",
-      "ทบทวนแผนและข้อมูลผู้ลงชื่อ แล้วเลือกตรวจสอบและบันทึกแผน", summary),
-    explain(summary, "ตรวจสรุปครั้งที่สอง", "บันทึกแผนแล้ว ตรวจรายการที่เหลือก่อนตัดสินใจจบบริการ"),
+      "ทบทวนแผนและข้อมูลผู้ลงชื่อ แล้วเลือกตรวจสอบและบันทึกแผน", remaining),
+    explain(remaining, "บันทึกแผนแล้ว", "ในตัวอย่างนี้ระบบกลับไปยังสัญญาณชีพที่ยังไม่ได้บันทึกในครั้งที่สอง"),
   ],
 };
