@@ -103,3 +103,76 @@ it("requires the selected activity when reviewing its saved skip reason", () => 
   }
   expect(matchesQuery(new URL("http://localhost/?step=VITALS"), state)).toBe(true);
 });
+
+it("requires the new appointment at the entered Thai time and suppressed delivery", async () => {
+  const old = { id: "existing", scheduledAt: new Date("2026-12-26T03:30Z"), createdByUserId: "owner",
+    patientHospitalRelationshipId: "patient", type: "FOLLOW_UP", status: "SCHEDULED",
+    assignedOsmUserId: "osm", responsibleUserId: null, sourceServiceRequestId: null };
+  const rows = [old];
+  const intents = [{ state: "SUPPRESSED", eventKind: "CREATED" }];
+  const db = {
+    patientAppointment: {
+      findUniqueOrThrow: async () => old,
+      count: async ({ where } = {}) => rows.filter(row => Object.entries(where ?? {}).every(([key, value]) =>
+        value instanceof Date ? row[key].getTime() === value.getTime() : row[key] === value)).length,
+    },
+    patientOsmAssignment: { count: async () => 1 },
+    auditEvent: { count: async ({ where }) => Number(where.resourceId === "new" && where.actorUserId === "staff" &&
+      where.action === "appointment.created") },
+    appointmentLineNotification: { findMany: async () => intents },
+  };
+  const verify = await fixtures["staff-book"].verify({
+    db, actor: { id: "staff" }, fixture: { relationshipId: "patient", appointmentId: old.id },
+  });
+  const observed = { schedule: "2026-12-31T10:30", appointmentId: "new" };
+  await expect(verify(observed)).rejects.toThrow();
+  const row = { ...old, id: "new", scheduledAt: new Date("2026-12-31T03:30Z"), createdByUserId: "staff" };
+  rows.push(row);
+  await verify(observed);
+  for (const change of [{ appointmentId: "existing" }, { appointmentId: "unknown" }, { schedule: "2026-12-31T03:30" }]) {
+    await expect(verify({ ...observed, ...change })).rejects.toThrow();
+  }
+  for (const change of [{ status: "CANCELLED" }, { assignedOsmUserId: "other" }, { responsibleUserId: "second" },
+    { patientHospitalRelationshipId: "other" }, { createdByUserId: "owner" }, { sourceServiceRequestId: "other" }]) {
+    rows[1] = { ...row, ...change };
+    await expect(verify(observed)).rejects.toThrow();
+  }
+  rows[1] = row;
+  intents.push({ state: "QUEUED", eventKind: "CREATED" });
+  await expect(verify(observed)).rejects.toThrow();
+  intents.length = 0;
+  await expect(verify(observed)).rejects.toThrow();
+});
+
+it("requires all six opened rounds completed before a first final assessment", async () => {
+  const scenario = staff("final-assessment");
+  const fixture = { accounts: [{ role: "MEMBER", authSubject: "subject" }],
+    hospitalId: "h", relationshipId: "r", programId: "p" };
+  const rounds = Array.from({ length: 6 }, (_, i) => ({ roundNumber: i + 1 }));
+  let count = 5;
+  let assessments = 0;
+  const db = {
+    user: { findUniqueOrThrow: async () => ({ id: "staff" }) },
+    patientHospitalRelationship: { findUniqueOrThrow: async () => ({ patientProfileId: "patient" }) },
+    hospitalMembership: { count: async () => 1 },
+    patientProgram: { count: async () => 1 },
+    patientProgramRound: { findMany: async () => rounds },
+    patientProgramRoundCompletion: { count: async () => count },
+    patientFinalAssessment: {
+      count: async () => assessments,
+      findFirstOrThrow: async () => ({ id: "new", serviceDate: new Date("2026-12-15") }),
+    },
+    auditEvent: { count: async () => 1 },
+  };
+  const prepare = () => verifyFixture(db, fixture, scenario);
+  await expect(prepare()).rejects.toThrow();
+  count = 6;
+  const check = await prepare();
+  assessments = 1;
+  await expect(prepare()).rejects.toThrow();
+  await expect(check({ serviceDate: "2026-12-14" })).rejects.toThrow();
+  await check({ serviceDate: "2026-12-15" });
+  rounds.push({ roundNumber: 7 });
+  assessments = 0;
+  await expect(prepare()).rejects.toThrow();
+});
