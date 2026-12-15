@@ -14,7 +14,7 @@ const locator = z.strictObject({
   group: thai.optional(),
   question: z.number().int().positive().max(5).optional(),
   mobile: text.optional(),
-  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog", "finalAssessment", "followupSummary"]).optional(),
+  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog", "followupSummary"]).optional(),
 });
 const state = z.strictObject({ path: text, visible: locator, search: text.optional(), requireStep: z.literal(true).optional(), query: z.union([z.strictObject({ step: text }), z.strictObject({ instrument: z.enum(["PAM", "PROMS"]) })]).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query) && (!s.requireStep || s.query?.step));
 const step = z

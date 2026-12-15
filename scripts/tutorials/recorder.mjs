@@ -73,7 +73,6 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
         : question ? page.getByRole("group", { name: new RegExp("^" + question + "[.] ") })
         : mobile && landmark === "mobileNavigation"
         ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
-        : landmark === "finalAssessment" ? page.getByRole("region", { name: "Final Assessment", exact: true })
         : landmark === "dialog" ? page.getByRole("dialog")
         : landmark === "timeline" ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
         : landmark === "main" ? page.getByRole("main") : page;

@@ -47,7 +47,7 @@ export const final = {
 
 const finish = { role: "button", name: "จบโปรแกรมและเก็บเป็นประวัติ" };
 const confirm = { role: "button", scope: "dialog", name: "จบโปรแกรม" };
-const closed = { path, visible: { role: "text", scope: "finalAssessment", name: "โปรแกรมนี้จบแล้ว" } };
+const closed = { path, visible: heading("บันทึกในโปรแกรม") };
 export const end = {
   ...patient, id: "hospital-staff-program-complete", fixture: "staff-end", category: "โปรแกรม",
   title: "การจบโปรแกรมและเก็บเป็นประวัติ", purpose: "ปิดโปรแกรมเมื่อดำเนินงานและตรวจข้อมูลครบแล้ว",
@@ -61,7 +61,7 @@ export const end = {
     explain(saved, "ตรวจประวัติการประเมิน", "ทบทวนข้อมูลที่บันทึกไว้และตรวจให้แน่ใจว่าไม่มีรายการค้าง"),
     click(finish, "เลือกจบโปรแกรม", "เลือกจบโปรแกรมและเก็บเป็นประวัติเพื่อเปิดข้อความยืนยัน", { path, visible: confirm }),
     click(confirm, "ยืนยันเมื่อพร้อมเท่านั้น", "เมื่อจบแล้วจะบันทึกเพิ่มหรือเปิดโปรแกรมเดิมซ้ำไม่ได้", closed),
-    explain(closed, "จบโปรแกรมเรียบร้อยแล้ว", "ตรวจสอบข้อความยืนยันสถานะของโปรแกรมนี้"),
+    explain(closed, "จบโปรแกรมเรียบร้อยแล้ว", "ตรวจสถานะเสร็จสิ้นแล้ว จากนั้นดูประวัติได้ในส่วนบันทึกในโปรแกรม"),
   ],
 };
 
