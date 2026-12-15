@@ -547,7 +547,7 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       relationshipId, serviceCode: "SCREENING", preferredOsmRelationshipId: null,
       preferredDate: toServiceDateOnly(new Date(Date.now() + 7 * DAY_MS)), preferredSlot: "MORNING",
     });
-  } else if (tutorialStage) {
+  } else if (tutorialStage && tutorialStage !== "baseline") {
     const patientProgramId = program.patientProgramId;
     if (tutorialStage === "path") {
       await recordPatientProgramRoundVitals(owner.actor, {
@@ -597,7 +597,7 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       givenName: "มาลี", familyName: "ตัวอย่าง", hospitalNumber: "HN-INTAKE",
     });
     await prisma.user.update({ where: { id: intake.userId }, data: { status: UserStatus.ACTIVE } });
-    await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
+    if (tutorialStage !== "baseline") await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
     intakeRelationshipId = intake.relationshipId;
   }
 

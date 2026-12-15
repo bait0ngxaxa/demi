@@ -43,3 +43,28 @@ export const assign = {
     explain(assigned, "มอบหมายเรียบร้อยแล้ว", "ตรวจสอบข้อความยืนยันและชื่อ อสม. ในการมอบหมายปัจจุบัน"),
   ],
 };
+
+const baseline = { path: detail.path + "/baseline", visible: { role: "label", name: "วันที่บันทึก" } };
+const measurement = { role: "label", name: "น้ำหนัก (kg)" };
+const reviewBaseline = { role: "button", name: "ตรวจสอบข้อมูลก่อนบันทึก" };
+const saveBaseline = { role: "button", scope: "dialog", name: "ยืนยันบันทึกข้อมูลตั้งต้น" };
+const saved = { ...baseline, visible: heading("ข้อมูลสุขภาพตั้งต้น") };
+export const createBaseline = {
+  ...program, id: "hospital-staff-patient-baseline-create", category: "ข้อมูลผู้ป่วย", fixture: "staff-baseline",
+  title: "การบันทึกข้อมูลตั้งต้นก่อนเปิดโปรแกรม",
+  prerequisite: "ผู้ป่วยในโรงพยาบาลยังไม่มีข้อมูลตั้งต้นและยังไม่เปิดโปรแกรม",
+  purpose: "บันทึกข้อมูลสุขภาพที่มีอยู่ก่อนเริ่มโปรแกรม",
+  outcome: "แสดงข้อมูลสุขภาพตั้งต้นที่บันทึกไว้",
+  caution: "แก้ไขได้จนกว่าจะเปิดโปรแกรม ตัวเลขนี้ใช้สาธิตเท่านั้น",
+  completion: saved, warmup: [detail, baseline],
+  steps: [
+    click(target, "ตรวจผู้ป่วย", "ตรวจชื่อและ HN แล้วเปิดผู้ป่วยที่จะบันทึกข้อมูลตั้งต้น", detail),
+    click(link("บันทึกข้อมูลตั้งต้นให้" + name), "เริ่มบันทึก", "เลือกบันทึกข้อมูลตั้งต้นในหน้าภาพรวมผู้ป่วย", baseline),
+    explain(baseline, "ตรวจวันที่บันทึก", "ตรวจวันที่ให้ตรงกับข้อมูลที่บันทึก"),
+    { action: "fill", target: measurement, value: "64", heading: "กรอกข้อมูลที่มี",
+      description: "กรอกตามข้อมูลจริง ตัวอย่างนี้ใช้น้ำหนักสมมติ 64 กิโลกรัม", expected: { ...baseline, visible: measurement, value: "64" } },
+    click(reviewBaseline, "ตรวจสอบข้อมูล", "ตรวจชื่อผู้ป่วย วันที่ และค่าที่กรอกก่อนยืนยัน", { ...baseline, visible: saveBaseline }),
+    click(saveBaseline, "ยืนยันข้อมูลตั้งต้น", "หากข้อมูลถูกต้อง เลือกยืนยันบันทึกข้อมูลตั้งต้น", saved),
+    explain(saved, "บันทึกข้อมูลตั้งต้นแล้ว", "ตรวจค่าที่บันทึกไว้ หากต้องแก้ไขให้ทำก่อนเปิดโปรแกรม"),
+  ],
+};

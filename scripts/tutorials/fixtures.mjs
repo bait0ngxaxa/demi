@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 export const fixtures = {
   "staff-assignment": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareAssignment },
+  "staff-baseline": { roles: ["MEMBER"], stage: "baseline", patientOnly: true, intake: true, verify: prepareBaseline },
   "staff-open": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareProgram },
   "staff-classification": { roles: ["MEMBER"], verify: prepareClassification, patientOnly: true },
   "staff-request": { roles: ["MEMBER"], stage: "request", patientOnly: true, verify: prepareRequest },
@@ -630,5 +631,23 @@ async function prepareAdjustment({ db, actor, scope }) {
     assert.equal(await db.auditEvent.count({ where: {
       resourceId: record.id, actorUserId: actor.id, action: "goal_plan.created", resourceType: "PatientGoalPlan",
     } }), 1);
+  };
+}
+
+async function prepareBaseline({ db, actor, fixture }) {
+  const where = { patientHospitalRelationshipId: fixture.relationshipId };
+  assert.equal(await db.patientBaseline.count({ where }), 0);
+  assert.equal(await db.patientProgram.count({ where }), 0);
+  const before = await db.patientBaseline.count();
+  return async ({ serviceDate }) => {
+    assert.equal(await db.patientBaseline.count(), before + 1);
+    const saved = await db.patientBaseline.findFirstOrThrow({
+      where: { ...where, recordedByUserId: actor.id, weight: 64, recordedOn: new Date(serviceDate + "T00:00:00Z") },
+      select: { id: true },
+    });
+    assert.equal(await db.auditEvent.count({ where: {
+      resourceId: saved.id, actorUserId: actor.id, action: "patient_baseline.created", resourceType: "PatientBaseline",
+    } }), 1);
+    assert.equal(await db.patientProgram.count({ where }), 0);
   };
 }
