@@ -29,6 +29,7 @@ export async function publish(root, scenario, devices, trace, harness, warm, gen
     await harness({
       role: scenario.role,
       intake: fixtures[scenario.fixture]?.intake,
+      stage: fixtures[scenario.fixture]?.stage,
       closing: fixtures[scenario.fixture]?.closing,
       verifyFixture: (db, fixture) => verifyFixture(db, fixture, scenario),
       trace,

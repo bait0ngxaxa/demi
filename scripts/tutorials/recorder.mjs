@@ -103,7 +103,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       console.log(device, index, step.action);
       const target = find(step.target);
       await target.waitFor();
-      if (step.target.role === "label" && step.target.name === "วันที่ให้บริการ") {
+      if (step.target.role === "label" && step.target.name.startsWith("วันที่")) {
         observed.serviceDate = await target.inputValue();
       }
       trace.stage = "actionability";

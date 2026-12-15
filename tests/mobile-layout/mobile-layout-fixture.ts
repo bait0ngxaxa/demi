@@ -35,6 +35,8 @@ import { completeWorkforceActivation } from "@/modules/workforce/services/workfo
 
 import { BOOKLET_GOAL_ITEMS, bookletGoalPayload, oneMonthGoalPayload } from "../integration/support/booklet-forms";
 import { accountCreationLegalFields, currentLegalAcceptance } from "../integration/support/legal";
+import { createPatientFinalAssessment } from "@/modules/patient-final-assessment/services/patient-final-assessment-service";
+import { toServiceDateOnly } from "@/shared/time/service-date";
 import { roundGuideline } from "@/modules/patient-program-rounds/domain/round-steps";
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
 import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
@@ -310,7 +312,7 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
  * separate network (seedNetwork). Every account has accepted the current legal terms, so no notice covers pages.
  * `longNamePatient` (header audit only) adds a Patient with a long Thai name and no appointment.
  */
-export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false, tutorialIntake = false, tutorialClosing = false } = {}): Promise<MobileLayoutFixture> {
+export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false, tutorialIntake = false, tutorialClosing = false, tutorialStage = "" } = {}): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
   const seed = Date.now() % 100_000_000;
   /** Identities for the accounts added in M6-2b, disjoint from the first three by their category digit. */
@@ -537,6 +539,23 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     await acceptCurrentLegalTerms({ userId: record.userId, personId: record.personId, roles: [Role.PATIENT],
       hospitalMemberships: [], osmHospitalRelationships: [] }, { ...legal, channel: "WEB" });
     homeAccounts.push(account);
+  }
+
+  if (tutorialStage) {
+    const patientProgramId = program.patientProgramId;
+    await closeRoundWithCustomItem(owner.actor, patientProgramId, 1);
+    if (tutorialStage === "six" || tutorialStage === "assessed") {
+      await createGoalPlanForProgram(owner.actor, {
+        patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null, ...oneMonthGoalPayload(),
+      });
+      await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber: 2, submissionNonce: randomUUID() });
+      for (let round = 3; round <= 6; round++) await closeRoundWithCustomItem(owner.actor, patientProgramId, round);
+      if (tutorialStage === "assessed") {
+        await createPatientFinalAssessment(owner.actor, {
+          patientProgramId, patientHospitalRelationshipId: relationshipId, serviceDate: toServiceDateOnly(new Date()), weight: 64,
+        });
+      }
+    }
   }
 
   let intakeRelationshipId: string | undefined;

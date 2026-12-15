@@ -16,6 +16,9 @@ export const fixtures = {
   } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
+  "staff-report": { roles: ["MEMBER"], stage: "second" },
+  "staff-final": { roles: ["MEMBER"], stage: "six", verify: prepareFinal },
+  "staff-end": { roles: ["MEMBER"], stage: "assessed", verify: prepareEnd },
   "staff-closing": { roles: ["MEMBER"], closing: true, verify: prepareClosure },
   "staff-pam": { roles: ["MEMBER"], verify: context => prepareAssessment(context, "PAM", 5) },
   "staff-proms": { roles: ["MEMBER"], verify: context => prepareAssessment(context, "PROMS", 4) },
@@ -55,6 +58,7 @@ export async function verifyFixture(db, fixture, scenario) {
     assert.equal(await db.hospitalMembership.count({ where: { ...active, membershipType: "MEMBER" } }), 1);
     if (profile.patientOnly) return profile.verify({ db, actor, relationship, fixture });
     await profile.check?.(db, relationshipId, fixture);
+    if (profile.stage) return verifyHistory(db, actor, fixture, profile);
     if (!profile.verify && !profile.round) return;
   }
   if (scenario.role === "PATIENT") {
@@ -302,5 +306,54 @@ async function prepareAssessment({ db, actor, round, open }, instrument, total) 
     assert.equal(await db.auditEvent.count({ where: {
       action: "screening.submitted", resourceType: "ScreeningAssessment", actorUserId: actor.id, resourceId: row.id,
     } }), 1);
+  };
+}
+
+async function verifyHistory(db, actor, fixture, profile) {
+  const scope = { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId };
+  assert(scope.patientProgramId);
+  const current = { id: scope.patientProgramId, patientHospitalRelationshipId: fixture.relationshipId, status: "ACTIVE" };
+  assert.equal(await db.patientProgram.count({ where: current }), 1);
+  const reporting = profile.stage === "second";
+  const rounds = await db.patientProgramRound.findMany({
+    where: scope, orderBy: { roundNumber: "asc" }, select: { roundNumber: true },
+  });
+  assert.deepEqual(rounds.map(row => row.roundNumber), reporting ? [1, 2] : [1, 2, 3, 4, 5, 6]);
+  assert.equal(await db.patientProgramRoundCompletion.count({ where: scope }), reporting ? 1 : 6);
+  if (reporting) {
+    assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: 1 } }), 1);
+    return;
+  }
+  assert.equal(await db.patientFinalAssessment.count({ where: scope }), profile.stage === "assessed" ? 1 : 0);
+  return profile.verify({ db, actor, scope, current });
+}
+
+async function prepareFinal({ db, actor, scope, current }) {
+  const assessments = db.patientFinalAssessment;
+  const before = await assessments.count();
+  return async ({ serviceDate }) => {
+    assert.equal(await assessments.count(), before + 1);
+    const row = await assessments.findFirstOrThrow({
+      where: { ...scope, recordedByUserId: actor.id, weight: 64 }, select: { id: true, serviceDate: true },
+    });
+    assert.equal(row.serviceDate.toISOString(), serviceDate + "T00:00:00.000Z");
+    assert.equal(await db.patientProgram.count({ where: current }), 1);
+    assert.equal(await db.auditEvent.count({ where: {
+      action: "patient_final_assessment.created", resourceType: "PatientFinalAssessment",
+      resourceId: row.id, actorUserId: actor.id,
+    } }), 1);
+  };
+}
+
+async function prepareEnd({ db, actor, scope, current }) {
+  const audit = { action: "patient_program.completed", resourceType: "PatientProgram", resourceId: current.id };
+  assert.equal(await db.auditEvent.count({ where: audit }), 0);
+  return async () => {
+    assert.equal(await db.patientProgram.count({ where: {
+      ...current, status: "COMPLETED", completedAt: { not: null },
+    } }), 1);
+    assert.equal(await db.patientFinalAssessment.count({ where: scope }), 1);
+    assert.equal(await db.auditEvent.count({ where: audit }), 1);
+    assert.equal(await db.auditEvent.count({ where: { ...audit, actorUserId: actor.id } }), 1);
   };
 }
