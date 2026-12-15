@@ -48,7 +48,7 @@ const baseline = { path: detail.path + "/baseline", visible: { role: "label", na
 const measurement = { role: "label", name: "น้ำหนัก (kg)" };
 const reviewBaseline = { role: "button", name: "ตรวจสอบข้อมูลก่อนบันทึก" };
 const saveBaseline = { role: "button", scope: "dialog", name: "ยืนยันบันทึกข้อมูลตั้งต้น" };
-const saved = { ...baseline, visible: heading("ข้อมูลสุขภาพตั้งต้น") };
+const saved = { ...baseline, visible: { role: "text", name: "64 kg" } };
 export const createBaseline = {
   ...program, id: "hospital-staff-patient-baseline-create", category: "ข้อมูลผู้ป่วย", fixture: "staff-baseline",
   title: "การบันทึกข้อมูลตั้งต้นก่อนเปิดโปรแกรม",
