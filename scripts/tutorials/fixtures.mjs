@@ -18,6 +18,7 @@ export const fixtures = {
   } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
+  "staff-path": { roles: ["MEMBER"], stage: "path", verify: preparePath },
   "staff-review": { roles: ["MEMBER"], stage: "second", verify: prepareReview },
   "staff-choice": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
     bookletCheck(db, actor, round, "HEALTH_CHOICE", db.patientProgramServiceOneHealthChoice,
@@ -330,7 +331,7 @@ async function verifyHistory(db, actor, fixture, profile) {
     where: scope, orderBy: { roundNumber: "asc" }, select: { roundNumber: true },
   });
   assert.deepEqual(rounds.map(row => row.roundNumber), reporting ? [1, 2] : [1, 2, 3, 4, 5, 6]);
-  assert.equal(await db.patientProgramRoundCompletion.count({ where: scope }), reporting ? 1 : 6);
+  assert.equal(await db.patientProgramRoundCompletion.count({ where: scope }), reporting ? 1 : profile.stage === "path" ? 5 : 6);
   if (reporting) {
     assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: 1 } }), 1);
     return profile.verify?.({ db, actor, scope });
@@ -462,5 +463,25 @@ async function bookletCheck(db, actor, round, toolCode, records, action, expecte
       ...round, recordedByUserId: actor.id, linkedRecordId: row.id, toolCode, mode: "RECORDED", performedAt: row.recordedAt,
     } }), 1);
     assert.equal(await db.auditEvent.count({ where: { action, actorUserId: actor.id, resourceId: row.id } }), 1);
+  };
+}
+
+async function preparePath({ db, actor, scope }) {
+  const round = { ...scope, roundNumber: 6 };
+  const where = { ...round, toolCode: "HEALTH_PATH" };
+  const activities = db.patientProgramRoundActivity;
+  assert.equal(await db.patientProgramRoundVitals.count({ where: { ...scope, roundNumber: 1 } }), 1);
+  assert.equal(await db.patientProgramRoundCompletion.count({ where: round }), 0);
+  assert.equal(await db.patientProgramRoundPlanItem.count({ where: { ...round, stepCode: "HEALTH_PATH_REVIEW", removedAt: null } }), 1);
+  assert.equal(await activities.count({ where }), 0);
+  return async () => {
+    assert.equal(await activities.count({ where }), 1);
+    const row = await activities.findFirstOrThrow({
+      where: { ...where, mode: "REVIEWED", recordedByUserId: actor.id }, select: { id: true },
+    });
+    assert.equal(await db.auditEvent.count({ where: {
+      resourceId: row.id, actorUserId: actor.id, action: "patient_program_round.activity_reviewed",
+      resourceType: "PatientProgramRoundActivity",
+    } }), 1);
   };
 }

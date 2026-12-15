@@ -27,7 +27,7 @@ import { createPersonalMedication } from "@/modules/medications/services/persona
 import { createPatientBaseline } from "@/modules/patient-baseline/services/patient-baseline-service";
 import { openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 import { addRoundPlanItem, markCustomItemDone } from "@/modules/patient-program-rounds/services/round-plan-write-service";
-import { completePatientProgramRound } from "@/modules/patient-program-rounds/services/round-service";
+import { completePatientProgramRound, recordPatientProgramRoundVitals } from "@/modules/patient-program-rounds/services/round-service";
 import { bootstrapPlatformAdmin } from "@/modules/platform-admin-bootstrap/services/platform-admin-bootstrap-service";
 import { submitScreening } from "@/modules/screening/services/screening-service";
 import { createSupportReport } from "@/modules/support/services/support-report-service";
@@ -543,13 +543,19 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
 
   if (tutorialStage) {
     const patientProgramId = program.patientProgramId;
+    if (tutorialStage === "path") {
+      await recordPatientProgramRoundVitals(owner.actor, {
+        patientProgramId, roundNumber: 1, submissionNonce: randomUUID(), serviceDate: toServiceDateOnly(new Date()),
+        weight: 64, heightCm: 165, waistCircumference: 82, systolicBloodPressure: 120, diastolicBloodPressure: 78, bloodSugar: 105,
+      });
+    }
     await closeRoundWithCustomItem(owner.actor, patientProgramId, 1);
-    if (tutorialStage === "six" || tutorialStage === "assessed") {
+    if (tutorialStage === "six" || tutorialStage === "assessed" || tutorialStage === "path") {
       await createGoalPlanForProgram(owner.actor, {
         patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null, ...oneMonthGoalPayload(),
       });
       await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber: 2, submissionNonce: randomUUID() });
-      for (let round = 3; round <= 6; round++) await closeRoundWithCustomItem(owner.actor, patientProgramId, round);
+      for (let round = 3; round <= (tutorialStage === "path" ? 5 : 6); round++) await closeRoundWithCustomItem(owner.actor, patientProgramId, round);
       if (tutorialStage === "assessed") {
         await createPatientFinalAssessment(owner.actor, {
           patientProgramId, patientHospitalRelationshipId: relationshipId, serviceDate: toServiceDateOnly(new Date()), weight: 64,

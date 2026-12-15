@@ -84,3 +84,26 @@ export const choice = choiceActivity(navigation, first, showPlan(first, 10, "ท
 export const confidence = choiceActivity(review, second, showPlan(second, 6, "ไม้บรรทัดวัดใจ"),
   "confidence", "staff-ruler", "การบันทึกไม้บรรทัดวัดใจ", "8",
   "เปิดไม้บรรทัดวัดใจเพื่อบันทึกระดับความมั่นใจที่ผู้ป่วยเลือก");
+
+const sixth = { ...first, path: "/app/patients/[rel]/programs/[pid]/rounds/6" };
+const pathMenu = showPlan(sixth, 5, "ทบทวนเส้นทางสุขภาพ");
+const confirmPath = { role: "button", name: "ยืนยันว่าได้ทบทวนเส้นทางสุขภาพแล้ว" };
+const follow = { ...sixth, visible: { ...heading("ทบทวนแผนสุขภาพ"), level: 2 } };
+export const pathReview = {
+  ...navigation, id: "hospital-staff-health-path-review", fixture: "staff-path",
+  title: "การทบทวนเส้นทางสุขภาพ", purpose: "ตรวจข้อมูลร่วมกับผู้ป่วยและยืนยันการทบทวน",
+  prerequisite: "เปิดครั้งที่หก มีข้อมูลสัญญาณชีพครั้งแรกและรายการทบทวนเส้นทางสุขภาพ",
+  outcome: "ระบบบันทึกการทบทวนและเปิดขั้นทบทวนแผนสุขภาพ",
+  caution: "ค่าในตัวอย่างเป็นข้อมูลสมมติ ยืนยันหลังทบทวนกับผู้ป่วยจริงเท่านั้น",
+  warmup: [navigation.warmup[0], sixth], completion: follow,
+  steps: [
+    navigation.steps[0],
+    click(link("เริ่มครั้งที่ 6 สำหรับสมชาย ตรวจหน้าจอ"), "เปิดครั้งที่หก", "ตรวจชื่อผู้ป่วยแล้วเลือกเริ่มครั้งที่ 6", sixth),
+    pathMenu,
+    click(pathMenu.expected.visible, "เปิดเส้นทางสุขภาพ", "เลือกทบทวนเส้นทางสุขภาพเพื่อตรวจข้อมูลแต่ละครั้ง", { ...sixth, visible: confirmPath }),
+    explain({ ...sixth, visible: { ...heading("ทบทวนเส้นทางสุขภาพ"), level: 2 } }, "ทบทวนกับผู้ป่วย",
+      "ทบทวนข้อมูลตั้งแต่ครั้งแรก ค่าที่เห็นเป็นตัวอย่างสมมติ ช่องว่างหมายถึงไม่มีข้อมูล"),
+    click(confirmPath, "ยืนยันหลังทบทวน", "เมื่อทบทวนร่วมกันแล้วจึงเลือกยืนยัน", follow),
+    explain(follow, "ยืนยันการทบทวนแล้ว", "ระบบเปิดขั้นทบทวนแผนสุขภาพในครั้งเดียวกัน"),
+  ],
+};
