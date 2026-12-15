@@ -1,4 +1,4 @@
-import { habit, reflection } from "../fixtures.mjs";
+import { habit, reflection, otherPlan } from "../fixtures.mjs";
 import { click, explain, heading, link } from "./staff.mjs";
 import { navigation } from "./staff-round.mjs";
 
@@ -105,5 +105,32 @@ export const pathReview = {
       "ทบทวนข้อมูลตั้งแต่ครั้งแรก ค่าที่เห็นเป็นตัวอย่างสมมติ ช่องว่างหมายถึงไม่มีข้อมูล"),
     click(confirmPath, "ยืนยันหลังทบทวน", "เมื่อทบทวนร่วมกันแล้วจึงเลือกยืนยัน", follow),
     explain(follow, "ยืนยันการทบทวนแล้ว", "ระบบเปิดขั้นทบทวนแผนสุขภาพในครั้งเดียวกัน"),
+  ],
+};
+
+const goalMenu = showPlan(second, 6, "แผนดูแลตนเองใน 1 เดือน");
+const openGoal = link("สร้างแผนสุขภาพ");
+const other = { role: "label", name: "โดย ฉันจะ … (ไม่บังคับ)" };
+const form = { path: "/app/patients/[rel]/programs/[pid]/goals/new", visible: other };
+const summary = { ...second, visible: { ...heading("สรุปและจบบริการครั้งที่ 2"), level: 2 } };
+export const monthPlan = {
+  ...review, id: "hospital-staff-health-plan-create", fixture: "staff-goal",
+  title: "การสร้างแผนดูแลตนเองในหนึ่งเดือน", purpose: "บันทึกแผนแรกในโปรแกรมโดยใช้หัวข้ออื่น ๆ",
+  prerequisite: "ครั้งที่สองยังเปิดอยู่ มีรายการแผนดูแลตนเองและยังไม่มีแผนแรก",
+  caution: "ตัวอย่างนี้ตั้งเป้าด้านอื่นเท่านั้น ให้ใช้แผนที่ตกลงกับผู้ป่วยจริง",
+  outcome: "ระบบบันทึกแผนแรกและแสดงหน้าสรุปครั้งที่สอง", completion: summary,
+  steps: [
+    ...review.steps.slice(0, 2), goalMenu,
+    click(goalMenu.expected.visible, "เลือกแผนหนึ่งเดือน", "เปิดแผนดูแลตนเองใน 1 เดือนจากรายการครั้งนี้", { ...second, visible: openGoal }),
+    click(openGoal, "เริ่มแผนแรก", "เลือกสร้างแผนสุขภาพ ตรวจชื่อผู้ป่วยและโปรแกรม", form),
+    ...["ฉันจะคุมอาหาร", "ฉันจะออกกำลังกาย / เพิ่มกิจกรรมทางกาย"].map((group, index) =>
+      click({ role: "checkbox", name: "ไม่ได้ตั้งเป้า", group }, index === 0 ? "ตรวจหัวข้ออาหาร" : "ตรวจหัวข้อกิจกรรมทางกาย",
+        "เฉพาะกรณีที่ไม่ได้ตั้งเป้าในหัวข้อนี้ ให้เลือกไม่ได้ตั้งเป้าเหมือนในตัวอย่าง", form)),
+    { action: "fill", target: other, heading: "ระบุแผนในหัวข้ออื่น ๆ",
+      description: "ตัวอย่างสมมติคือจดกิจกรรมลงสมุดทุกวัน ให้กรอกตามที่ตกลงกับผู้ป่วย",
+      value: otherPlan, expected: { ...form, value: otherPlan } },
+    click({ role: "button", name: "ตรวจสอบและบันทึกแผน" }, "ตรวจข้อมูลก่อนบันทึก",
+      "ทบทวนแผนและข้อมูลผู้ลงชื่อ แล้วเลือกตรวจสอบและบันทึกแผน", summary),
+    explain(summary, "ตรวจสรุปครั้งที่สอง", "บันทึกแผนแล้ว ตรวจรายการที่เหลือก่อนตัดสินใจจบบริการ"),
   ],
 };

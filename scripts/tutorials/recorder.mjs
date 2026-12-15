@@ -65,8 +65,9 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       )
         pageError = true;
     });
-    const find = ({ role, name, mobile: phone, scope: landmark, question, level }) => {
-      const scope = question ? page.getByRole("group", { name: new RegExp("^" + question + "[.] ") })
+    const find = ({ role, name, mobile: phone, scope: landmark, question, group, level }) => {
+      const scope = group ? page.getByRole("group", { name: group, exact: true })
+        : question ? page.getByRole("group", { name: new RegExp("^" + question + "[.] ") })
         : mobile && landmark === "mobileNavigation"
         ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
         : landmark === "finalAssessment" ? page.getByRole("region", { name: "Final Assessment", exact: true })

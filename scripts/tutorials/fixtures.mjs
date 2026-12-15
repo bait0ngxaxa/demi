@@ -19,6 +19,7 @@ export const fixtures = {
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
   "staff-path": { roles: ["MEMBER"], stage: "path", verify: preparePath },
+  "staff-goal": { roles: ["MEMBER"], stage: "second", verify: prepareGoal },
   "staff-review": { roles: ["MEMBER"], stage: "second", verify: prepareReview },
   "staff-choice": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
     bookletCheck(db, actor, round, "HEALTH_CHOICE", db.patientProgramServiceOneHealthChoice,
@@ -483,5 +484,28 @@ async function preparePath({ db, actor, scope }) {
       resourceId: row.id, actorUserId: actor.id, action: "patient_program_round.activity_reviewed",
       resourceType: "PatientProgramRoundActivity",
     } }), 1);
+  };
+}
+
+export const otherPlan = "จดกิจกรรมของฉันลงสมุดทุกวัน";
+
+async function prepareGoal({ db, actor, scope }) {
+  const goals = db.patientGoalPlan;
+  const round = { ...scope, roundNumber: 2 };
+  assert.equal(await db.patientProgramRoundPlanItem.count({ where: { ...round, removedAt: null, stepCode: "HEALTHY_PLAN" } }), 1);
+  assert.equal(await goals.count({ where: scope }), 0);
+  const before = await goals.count();
+  return async () => {
+    assert.equal(await goals.count(), before + 1);
+    assert.equal(await goals.count({ where: scope }), 1);
+    const plan = await goals.findFirstOrThrow({
+      where: { ...scope, roundNumber: 1, createdByUserId: actor.id, sourceFollowupId: null,
+        foodNotSet: true, exerciseNotSet: true, otherPlanText: otherPlan, otherStartDate: null, items: { none: {} } },
+      select: { id: true },
+    });
+    assert.equal(await db.auditEvent.count({ where: {
+      action: "goal_plan.created", actorUserId: actor.id, resourceId: plan.id, resourceType: "PatientGoalPlan",
+    } }), 1);
+    assert.equal(await db.patientProgramRoundCompletion.count({ where: round }), 0);
   };
 }
