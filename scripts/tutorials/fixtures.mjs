@@ -21,6 +21,7 @@ export const fixtures = {
   "personal-medication": { roles: ["PATIENT"] },
   "staff-path": { roles: ["MEMBER"], stage: "path", verify: preparePath },
   "staff-goal": { roles: ["MEMBER"], stage: "second", verify: prepareGoal },
+  "staff-adjust": { roles: ["MEMBER"], stage: "fourth", verify: prepareAdjustment },
   "staff-follow": { roles: ["MEMBER"], stage: "third", verify: prepareFollow },
   "staff-review": { roles: ["MEMBER"], stage: "second", verify: prepareReview },
   "staff-choice": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
@@ -343,10 +344,12 @@ async function verifyHistory(db, actor, fixture, profile) {
   const rounds = await db.patientProgramRound.findMany({
     where: scope, orderBy: { roundNumber: "asc" }, select: { roundNumber: true },
   });
-  if (profile.stage === "third") {
-    assert.deepEqual(rounds.map(row => row.roundNumber), [1, 2, 3]);
-    assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: { in: [1, 2] } } }), 2);
-    assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: 3 } }), 0);
+  if (profile.stage === "third" || profile.stage === "fourth") {
+    const previous = profile.stage === "third" ? [1, 2] : [1, 2, 3];
+    const roundNumber = previous.length + 1;
+    assert.deepEqual(rounds.map(row => row.roundNumber), [...previous, roundNumber]);
+    assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: { in: previous } } }), previous.length);
+    assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber } }), 0);
     return profile.verify({ db, actor, scope });
   }
   assert.deepEqual(rounds.map(row => row.roundNumber), reporting ? [1, 2] : [1, 2, 3, 4, 5, 6]);
@@ -597,5 +600,35 @@ async function prepareRoutine({ db, actor, round }) {
       select: { entries: { select: { timeText: true, activity: true, adjustment: true } } },
     });
     assert.deepEqual(row.entries, [routineEntry]);
+  };
+}
+
+export const adjustedGoal = "บันทึกสิ่งที่เลือกในแต่ละสัปดาห์";
+export const adjustedFood = "จดเครื่องดื่มที่เลือกในวันทำกิจกรรม";
+
+async function prepareAdjustment({ db, actor, scope }) {
+  const plans = db.patientGoalPlan;
+  assert.equal(await plans.count({ where: scope }), 1);
+  const first = await plans.findFirstOrThrow({ where: { ...scope, roundNumber: 1 }, select: { id: true } });
+  const source = await db.patientFollowup.findFirstOrThrow({
+    where: { ...scope, roundNumber: 2, planAdjusted: true, sourceGoalPlanId: first.id }, select: { id: true },
+  });
+  assert.equal(await db.patientProgramRoundPlanItem.count({ where: {
+    ...scope, roundNumber: 4, removedAt: null, stepCode: "HEALTHY_PLAN",
+  } }), 1);
+  assert.equal(await plans.count({ where: { sourceFollowupId: source.id } }), 0);
+  const before = await plans.count();
+  return async () => {
+    assert.equal(await plans.count(), before + 1);
+    assert.equal(await plans.count({ where: scope }), 2);
+    const record = await plans.findFirstOrThrow({
+      where: { ...scope, roundNumber: 2, sourceFollowupId: source.id, createdByUserId: actor.id,
+        goalCustomText: adjustedGoal, foodPlanText: adjustedFood, foodNotSet: false, exerciseNotSet: true },
+      select: { id: true, items: { select: { activityCode: true, targetDays: true } } },
+    });
+    assert.deepEqual(record.items, [{ activityCode: "stop_sweet", targetDays: 1 }]);
+    assert.equal(await db.auditEvent.count({ where: {
+      resourceId: record.id, actorUserId: actor.id, action: "goal_plan.created", resourceType: "PatientGoalPlan",
+    } }), 1);
   };
 }

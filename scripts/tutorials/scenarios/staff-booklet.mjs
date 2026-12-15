@@ -1,4 +1,4 @@
-import { habit, reflection, otherPlan } from "../fixtures.mjs";
+import { habit, reflection, otherPlan, adjustedGoal, adjustedFood } from "../fixtures.mjs";
 import { click, explain, heading, link } from "./staff.mjs";
 import { navigation } from "./staff-round.mjs";
 
@@ -132,5 +132,38 @@ export const monthPlan = {
     click({ role: "button", name: "ตรวจสอบและบันทึกแผน" }, "ตรวจข้อมูลก่อนบันทึก",
       "ทบทวนแผนและข้อมูลผู้ลงชื่อ แล้วเลือกตรวจสอบและบันทึกแผน", remaining),
     explain(remaining, "บันทึกแผนแล้ว", "ในตัวอย่างนี้ระบบกลับไปยังสัญญาณชีพที่ยังไม่ได้บันทึกในครั้งที่สอง"),
+  ],
+};
+
+const fourth = { path: "/app/patients/[rel]/programs/[pid]/rounds/4", visible: { ...heading("กราฟวัดลอยจม"), level: 2 } };
+const selectPlan = { role: "text", scope: "timeline", name: "แผนสุขภาพดีของฉัน" };
+const createAdjusted = link("สร้างแผนสุขภาพดีของฉัน");
+const custom = { role: "label", name: "ฉันจะ …" };
+const food = { role: "label", group: "ฉันจะคุมอาหาร", name: "โดย ฉันจะ …" };
+const adjusted = { path: form.path, visible: custom };
+export const adjustment = {
+  ...navigation, id: "hospital-staff-health-plan-adjust", fixture: "staff-adjust",
+  title: "การสร้างแผนสุขภาพฉบับปรับปรุงจากผลติดตาม",
+  purpose: "เชื่อมแผนฉบับใหม่กับผลติดตามที่ตกลงปรับแผน",
+  prerequisite: "ครั้งที่สี่มีผลติดตามที่เลือกปรับแผนและยังไม่ได้สร้างแผนฉบับใหม่",
+  caution: "หากตกลงใช้แผนเดิม ไม่ต้องสร้างแผนใหม่ ข้อมูลในบทเรียนเป็นตัวอย่างสมมติ",
+  outcome: "ระบบบันทึกแผนใหม่จากผลติดตามและกลับสู่กิจกรรมที่ยังค้าง",
+  warmup: [navigation.warmup[0], fourth], completion: fourth,
+  steps: [
+    navigation.steps[0],
+    click(link("ทำต่อครั้งที่ 4 สำหรับสมชาย ตรวจหน้าจอ"), "เปิดบริการครั้งที่สี่", "ตรวจชื่อผู้ป่วยแล้วเลือกทำต่อครั้งที่ 4", fourth),
+    { ...click({ role: "text", name: "ขั้นตอนที่ 3/8 · กราฟวัดลอยจม · ยังไม่ได้บันทึก" }, "ดูแผนครั้งนี้",
+      "บนมือถือ แตะหัวข้อขั้นตอนเพื่อดูกิจกรรมตามแผน", { ...fourth, visible: selectPlan }), mobileOnly: true },
+    click(selectPlan, "ตรวจผลติดตาม", "เปิดแผนสุขภาพดีของฉัน ตรวจว่าครั้งนี้เลือกปรับแผนไว้", { ...fourth, visible: createAdjusted }),
+    click(createAdjusted, "สร้างแผนฉบับใหม่", "เลือกสร้างแผนสุขภาพดีของฉันจากผลติดตามครั้งนี้", adjusted),
+    { action: "fill", target: custom, heading: "ระบุเป้าหมายใหม่", description: "ตัวอย่างสมมติคือบันทึกสิ่งที่เลือกในแต่ละสัปดาห์",
+      value: adjustedGoal, expected: { ...adjusted, value: adjustedGoal } },
+    { action: "fill", target: food, heading: "เขียนแผนด้านอาหาร", description: "กรอกตามข้อตกลง ตัวอย่างนี้ใช้การจดเครื่องดื่ม",
+      value: adjustedFood, expected: { ...adjusted, visible: food, value: adjustedFood } },
+    click({ role: "checkbox", name: "ลดหวาน" }, "เลือกกิจกรรม", "ตัวอย่างสมมติเลือกลดหวานและคงค่าหนึ่งวันต่อสัปดาห์", adjusted),
+    click({ role: "checkbox", name: "ไม่ได้ตั้งเป้า", group: "ฉันจะออกกำลังกาย / เพิ่มกิจกรรมทางกาย" },
+      "ตรวจแผนกิจกรรมทางกาย", "เฉพาะตัวอย่างนี้ไม่ได้ตั้งเป้าในหัวข้อนี้", adjusted),
+    click({ role: "button", name: "ตรวจสอบและบันทึกแผน" }, "ตรวจข้อมูลและบันทึก", "ตรวจข้อมูลตามที่ตกลงกับผู้ป่วยแล้วบันทึกแผน", fourth),
+    explain(fourth, "บันทึกแผนฉบับใหม่แล้ว", "ระบบกลับสู่กิจกรรมที่ยังค้างในครั้งที่สี่"),
   ],
 };

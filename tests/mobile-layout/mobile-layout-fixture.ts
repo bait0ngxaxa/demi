@@ -556,13 +556,25 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       });
     }
     await closeRoundWithCustomItem(owner.actor, patientProgramId, 1);
-    if (tutorialStage === "third") {
-      await createGoalPlanForProgram(owner.actor, {
+    if (tutorialStage === "third" || tutorialStage === "fourth") {
+      const firstPlan = await createGoalPlanForProgram(owner.actor, {
         patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null,
         items: [BOOKLET_GOAL_ITEMS[0]],
         booklet: oneMonthPlan({ exercise: { notSet: true, planText: null, startDate: null } }),
       });
       await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber: 2, submissionNonce: randomUUID() });
+      if (tutorialStage === "fourth") {
+        for (const roundNumber of [3, 4]) {
+          await createFollowupForProgram(owner.actor, {
+            ...followupPayload(), patientProgramId, sourceGoalPlanId: firstPlan.goalPlanId,
+            planAdjusted: roundNumber === 4,
+            activityProgress: [{ goalActivityCode: "stop_sweet", status: "DONE", achievedDays: 4 }],
+          });
+          if (roundNumber === 3) {
+            await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber, submissionNonce: randomUUID() });
+          }
+        }
+      }
     } else if (tutorialStage === "six" || tutorialStage === "assessed" || tutorialStage === "path") {
       await createGoalPlanForProgram(owner.actor, {
         patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null, ...oneMonthGoalPayload(),
