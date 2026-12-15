@@ -95,3 +95,19 @@ export const request = {
     explain(created, "สร้างนัดหมายแล้ว", "การยืนยันนัดยังไม่ใช่การให้บริการเสร็จ ให้ตรวจวันเวลานัดกับผู้รับผิดชอบ"),
   ],
 };
+
+const cancel = { role: "button", name: "ยกเลิกนัดหมาย" };
+const confirm = { ...cancel, scope: "dialog" };
+const cancelled = { ...schedule, visible: { role: "text", name: "ยกเลิกแล้ว" } };
+export const cancellation = {
+  ...appointments, id: "hospital-staff-appointment-cancel", fixture: "staff-cancel",
+  title: "การยกเลิกนัดหมายเดิม", purpose: "ยกเลิกนัดที่ไม่ต้องให้บริการตามกำหนดแล้ว",
+  caution: "ตรวจสอบกับผู้เกี่ยวข้องก่อนยืนยัน หากต้องการเปลี่ยนวันเวลาให้ใช้เลื่อนนัดหมาย",
+  outcome: "นัดหมายเดิมแสดงสถานะยกเลิกแล้ว", completion: cancelled,
+  steps: [
+    ...appointments.steps.slice(0, 2),
+    click(cancel, "ตรวจนัดที่จะยกเลิก", "ตรวจชื่อผู้ป่วย วันเวลาและผู้รับผิดชอบ แล้วเลือกยกเลิกนัดหมาย", { ...schedule, visible: confirm }),
+    click(confirm, "ยืนยันการยกเลิก", "ตรวจสอบว่าเป็นนัดที่ต้องการยกเลิกจริง แล้วเลือกยกเลิกนัดหมายในหน้าต่างยืนยัน", cancelled),
+    explain(cancelled, "ตรวจสถานะนัด", "นัดหมายเดิมแสดงว่ายกเลิกแล้ว ไม่มีการสร้างนัดใหม่"),
+  ],
+};

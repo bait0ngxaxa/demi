@@ -7,6 +7,7 @@ export const fixtures = {
   "staff-classification": { roles: ["MEMBER"], verify: prepareClassification, patientOnly: true },
   "staff-request": { roles: ["MEMBER"], stage: "request", patientOnly: true, verify: prepareRequest },
   "staff-book": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, true) },
+  "staff-cancel": { roles: ["MEMBER"], patientOnly: true, verify: prepareCancellation },
   "staff-reschedule": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, false) },
   "staff-appointment": { roles: ["MEMBER"], check: async (db, id, fixture) => {
     assert(fixture.appointmentId);
@@ -649,5 +650,31 @@ async function prepareBaseline({ db, actor, fixture }) {
       resourceId: saved.id, actorUserId: actor.id, action: "patient_baseline.created", resourceType: "PatientBaseline",
     } }), 1);
     assert.equal(await db.patientProgram.count({ where }), 0);
+  };
+}
+
+async function prepareCancellation({ db, actor, fixture }) {
+  const appointments = db.patientAppointment;
+  const id = fixture.appointmentId;
+  assert(id);
+  const scope = { id, patientHospitalRelationshipId: fixture.relationshipId };
+  const original = await appointments.findUniqueOrThrow({
+    where: { ...scope, status: "SCHEDULED", type: "FOLLOW_UP", scheduledAt: { gt: new Date() } },
+    select: { scheduledAt: true, createdByUserId: true, assignedOsmUserId: true, responsibleUserId: true },
+  });
+  assert(original.assignedOsmUserId && !original.responsibleUserId);
+  const where = { appointmentId: id };
+  const audit = { action: "appointment.cancelled", actorUserId: actor.id, resourceType: "PatientAppointment", resourceId: id };
+  assert.equal(await db.patientAppointmentCancellationRequest.count({ where }), 0);
+  assert.equal(await db.patientAppointmentRescheduleRequest.count({ where }), 0);
+  assert.equal(await db.auditEvent.count({ where: audit }), 0);
+  const before = await appointments.count();
+  return async () => {
+    assert.equal(await appointments.count(), before);
+    assert.equal(await appointments.count({ where: { ...scope, ...original, status: "CANCELLED", type: "FOLLOW_UP" } }), 1);
+    assert.equal(await db.auditEvent.count({ where: audit }), 1);
+    const intents = await db.appointmentLineNotification.findMany({ where, select: { eventKind: true, state: true } });
+    assert(intents.some(row => row.eventKind === "CANCELLED"));
+    assert(intents.every(row => row.state === "SUPPRESSED"));
   };
 }
