@@ -110,7 +110,7 @@ export const pathReview = {
 
 const goalMenu = showPlan(second, 6, "แผนดูแลตนเองใน 1 เดือน");
 const openGoal = link("สร้างแผนสุขภาพ");
-const other = { role: "label", name: "โดย ฉันจะ … (ไม่บังคับ)" };
+const other = { role: "textbox", name: "โดย ฉันจะ … (ไม่บังคับ)" };
 const form = { path: "/app/patients/[rel]/programs/[pid]/goals/new", visible: other };
 const remaining = second;
 export const monthPlan = {
@@ -139,7 +139,7 @@ const fourth = { path: "/app/patients/[rel]/programs/[pid]/rounds/4", visible: {
 const selectPlan = { role: "text", scope: "timeline", name: "แผนสุขภาพดีของฉัน" };
 const createAdjusted = link("สร้างแผนสุขภาพดีของฉัน");
 const custom = { role: "label", name: "ฉันจะ …" };
-const food = { role: "label", group: "ฉันจะคุมอาหาร", name: "โดย ฉันจะ …" };
+const food = { role: "textbox", group: "ฉันจะคุมอาหาร", name: "โดย ฉันจะ …" };
 const adjusted = { path: form.path, visible: custom };
 export const adjustment = {
   ...navigation, id: "hospital-staff-health-plan-adjust", fixture: "staff-adjust",
