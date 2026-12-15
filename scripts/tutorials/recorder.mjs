@@ -161,6 +161,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
           break;
         case "schedule":
           observed.schedule = nextWeek(Date.now());
+          if (await target.getAttribute("type") === "date") observed.schedule = observed.schedule.slice(0, 10);
           await target.fill(observed.schedule);
           assert.equal(await target.inputValue(), observed.schedule);
           break;

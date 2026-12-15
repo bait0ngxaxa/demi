@@ -18,6 +18,8 @@ export const fixtures = {
   } },
   "hospital-directory": { roles: ["MEMBER"] },
   "personal-medication": { roles: ["PATIENT"] },
+  "staff-review": { roles: ["MEMBER"], stage: "second", verify: prepareReview },
+  "staff-habit": { roles: ["MEMBER"], verify: prepareHabit },
   "staff-report": { roles: ["MEMBER"], stage: "second" },
   "staff-extra": { roles: ["MEMBER"], stage: "six", verify: prepareExtra },
   "staff-final": { roles: ["MEMBER"], stage: "six", verify: prepareFinal },
@@ -325,7 +327,7 @@ async function verifyHistory(db, actor, fixture, profile) {
   assert.equal(await db.patientProgramRoundCompletion.count({ where: scope }), reporting ? 1 : 6);
   if (reporting) {
     assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: 1 } }), 1);
-    return;
+    return profile.verify?.({ db, actor, scope });
   }
   assert.equal(await db.patientFinalAssessment.count({ where: scope }), profile.stage === "assessed" ? 1 : 0);
   return profile.verify({ db, actor, scope, current });
@@ -421,5 +423,38 @@ async function appointmentCheck({ db, actor, fixture }, create) {
     });
     assert(intents.some(row => row.eventKind === (create ? "CREATED" : "RESCHEDULED")));
     assert(intents.every(row => row.state === "SUPPRESSED"));
+  };
+}
+
+export const habit = "จดกิจกรรมของฉันลงสมุด";
+export const reflection = "ตัวอย่าง ผู้ป่วยเล่าว่าได้จดกิจกรรมลงสมุดตามที่ตั้งใจ";
+
+async function prepareReview({ db, actor, scope }) {
+  return bookletCheck(db, actor, { ...scope, roundNumber: 2 }, "HEALTH_PLAN_REVIEW",
+    db.patientProgramServiceOnePlanReview, "patient_program.service_one.plan_review_recorded",
+    () => ({ followedPlan: true, whatHappened: reflection, planAdjusted: false, adjustmentNote: null }));
+}
+
+async function prepareHabit({ db, actor, round }) {
+  return bookletCheck(db, actor, round, "MICRO_HABIT",
+    db.patientProgramServiceOneMicroHabit, "patient_program.service_one.micro_habit_recorded",
+    ({ schedule }) => ({ goal: habit, contractMade: false, targetDate: new Date(schedule + "T00:00:00Z") }));
+}
+
+async function bookletCheck(db, actor, round, toolCode, records, action, expected) {
+  const { patientProgramId, roundNumber } = round;
+  const where = { patientProgramId, roundNumber };
+  assert.equal(await db.patientProgramRoundPlanItem.count({ where: { ...round, stepCode: toolCode, removedAt: null } }), 1);
+  assert.equal(await records.count({ where }), 0);
+  const before = await records.count();
+  return async observed => {
+    assert.equal(await records.count(), before + 1);
+    const row = await records.findFirstOrThrow({
+      where: { ...where, recordedByUserId: actor.id, ...expected(observed) }, select: { id: true, recordedAt: true },
+    });
+    assert.equal(await db.patientProgramRoundActivity.count({ where: {
+      ...round, recordedByUserId: actor.id, linkedRecordId: row.id, toolCode, mode: "RECORDED", performedAt: row.recordedAt,
+    } }), 1);
+    assert.equal(await db.auditEvent.count({ where: { action, actorUserId: actor.id, resourceId: row.id } }), 1);
   };
 }
