@@ -10,8 +10,8 @@ const confirmed = { ...third, visible: link("ดูแบบบันทึก�
 const save = { role: "button", name: "บันทึกการติดตามผล" };
 const proceed = { role: "button", scope: "dialog", name: "บันทึกต่อ" };
 
-function fill(name, value, heading, description) {
-  const target = { role: "label", name };
+function fill(name, value, heading, description, role = "label") {
+  const target = { role, name };
   return { action: "fill", target, value, heading, description, expected: { ...form, visible: target, value } };
 }
 
@@ -35,7 +35,7 @@ const follow = {
       value, "กรอก" + name, "ใช้ค่าที่วัดได้ ตัวเลข " + value + " เป็นข้อมูลสมมติเพื่อสาธิตเท่านั้น")),
     click({ role: "text", name: "ทำตามแผนได้" }, "ระบุผลตามที่ผู้ป่วยแจ้ง",
       "ตัวอย่างนี้ผู้ป่วยแจ้งว่าทำตามแผนได้", form),
-    fill("เกิดอะไรขึ้นบ้าง?", progressNote, "บันทึกสิ่งที่เกิดขึ้น", "สรุปสิ่งที่ผู้ป่วยเล่า ตัวอย่างนี้เป็นข้อมูลสมมติ"),
+    fill("เกิดอะไรขึ้นบ้าง?", progressNote, "บันทึกสิ่งที่เกิดขึ้น", "สรุปสิ่งที่ผู้ป่วยเล่า ตัวอย่างนี้เป็นข้อมูลสมมติ", "textbox"),
     { action: "select", target: { role: "combobox", name: "สถานะความคืบหน้า" }, value: "DONE",
       heading: "ระบุความคืบหน้า", description: "เลือกทำได้ตามแผนสำหรับกิจกรรมตัวอย่าง", expected: form },
     fill("จำนวนวันที่ทำได้ (0–7 วัน)นับในช่วง 7 วันก่อนวันที่ติดตาม เทียบกับเป้าหมาย 4 วัน/สัปดาห์",
