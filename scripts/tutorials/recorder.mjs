@@ -75,6 +75,9 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
         : landmark === "timeline" ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
         : landmark === "main" ? page.getByRole("main") : page;
       const label = mobile && phone ? phone : name;
+      // Two links share the same name. Only the summary returns to the unfiltered round.
+      if (landmark === "followupSummary") return scope.getByRole("link", { name: label, exact: true })
+        .and(page.locator('a[href$="%2Frounds%2F3"]'));
       if (role === "label") return scope.getByLabel(label, { exact: true });
       if (role === "text") return scope.getByText(label, { exact: true });
       if (role === "testId") return scope.getByTestId(label);

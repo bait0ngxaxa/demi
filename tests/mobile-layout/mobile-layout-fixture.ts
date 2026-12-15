@@ -34,7 +34,7 @@ import { submitScreening } from "@/modules/screening/services/screening-service"
 import { createSupportReport } from "@/modules/support/services/support-report-service";
 import { completeWorkforceActivation } from "@/modules/workforce/services/workforce-service";
 
-import { BOOKLET_GOAL_ITEMS, bookletGoalPayload, oneMonthGoalPayload } from "../integration/support/booklet-forms";
+import { BOOKLET_GOAL_ITEMS, bookletGoalPayload, oneMonthGoalPayload, oneMonthPlan } from "../integration/support/booklet-forms";
 import { accountCreationLegalFields, currentLegalAcceptance } from "../integration/support/legal";
 import { createPatientFinalAssessment } from "@/modules/patient-final-assessment/services/patient-final-assessment-service";
 import { toServiceDateOnly } from "@/shared/time/service-date";
@@ -556,7 +556,14 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       });
     }
     await closeRoundWithCustomItem(owner.actor, patientProgramId, 1);
-    if (tutorialStage === "six" || tutorialStage === "assessed" || tutorialStage === "path") {
+    if (tutorialStage === "third") {
+      await createGoalPlanForProgram(owner.actor, {
+        patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null,
+        items: [BOOKLET_GOAL_ITEMS[0]],
+        booklet: oneMonthPlan({ exercise: { notSet: true, planText: null, startDate: null } }),
+      });
+      await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber: 2, submissionNonce: randomUUID() });
+    } else if (tutorialStage === "six" || tutorialStage === "assessed" || tutorialStage === "path") {
       await createGoalPlanForProgram(owner.actor, {
         patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null, ...oneMonthGoalPayload(),
       });

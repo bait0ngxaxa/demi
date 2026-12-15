@@ -14,7 +14,7 @@ const locator = z.strictObject({
   group: z.enum(["ฉันจะคุมอาหาร", "ฉันจะออกกำลังกาย / เพิ่มกิจกรรมทางกาย"]).optional(),
   question: z.number().int().positive().max(5).optional(),
   mobile: text.optional(),
-  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog", "finalAssessment"]).optional(),
+  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog", "finalAssessment", "followupSummary"]).optional(),
 });
 const state = z.strictObject({ path: text, visible: locator, search: text.optional(), query: z.union([z.strictObject({ step: text }), z.strictObject({ after: z.literal("VITALS") }), z.strictObject({ instrument: z.enum(["PAM", "PROMS"]) })]).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query));
 const step = z
@@ -61,6 +61,7 @@ export const schema = z
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       (s.role === "MEMBER" && [
+        "/app/patients/[rel]/programs/[pid]/rounds/3", "/app/patients/[rel]/programs/[pid]/followups/new",
         "/app/patients/[rel]/programs/[pid]/goals/new", "/app/patients/[rel]/programs/[pid]", "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
         "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/2", "/app/patients/[rel]/programs/[pid]/rounds/6", "/app/patients/[rel]/programs/[pid]/rounds/7", "/app/patients/[rel]/programs/[pid]/rounds/1",
         "/app/patients/[rel]/appointments", "/app/patients/[rel]/appointments/new",
