@@ -13,7 +13,7 @@ const locator = z.strictObject({
   level: z.literal(2).optional(),
   question: z.number().int().positive().max(5).optional(),
   mobile: text.optional(),
-  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog"]).optional(),
+  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog", "finalAssessment"]).optional(),
 });
 const state = z.strictObject({ path: text, visible: locator, search: text.optional(), query: z.union([z.strictObject({ step: text }), z.strictObject({ after: z.literal("VITALS") }), z.strictObject({ instrument: z.enum(["PAM", "PROMS"]) })]).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query));
 const step = z

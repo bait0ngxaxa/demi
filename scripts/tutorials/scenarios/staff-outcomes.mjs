@@ -47,7 +47,7 @@ export const final = {
 
 const finish = { role: "button", name: "จบโปรแกรมและเก็บเป็นประวัติ" };
 const confirm = { role: "button", scope: "dialog", name: "จบโปรแกรม" };
-const closed = { path, visible: { role: "text", name: "โปรแกรมนี้จบแล้ว" } };
+const closed = { path, visible: { role: "text", scope: "finalAssessment", name: "โปรแกรมนี้จบแล้ว" } };
 export const end = {
   ...patient, id: "hospital-staff-program-complete", fixture: "staff-end", category: "โปรแกรม",
   title: "การจบโปรแกรมและเก็บเป็นประวัติ", purpose: "ปิดโปรแกรมเมื่อดำเนินงานและตรวจข้อมูลครบแล้ว",
