@@ -25,11 +25,18 @@ const step = z
     action: z.enum(["navigate", "click", "fill", "schedule", "today", "select", "scroll", "wait", "instruction"]),
     value: text.optional(),
     mobileOnly: z.boolean().optional(),
+    capture: z.enum(["serviceDate", "assessmentDate", "baselineDate", "followupDate", "targetDate", "routineDate", "schedule"]).optional(),
     byLabel: z.boolean().optional(),
     expected: state,
     spotlight: z.boolean().default(true),
     cursor: z.boolean().default(true),
     seconds: z.number().min(2).max(60).optional(),
+  })
+  .refine(s => {
+    if (s.action === "schedule") return ["schedule", "targetDate"].includes(s.capture);
+    if (s.action === "today") return s.capture === "routineDate";
+    return !s.capture || (s.action === "instruction" && s.target.role === "label" &&
+      ["serviceDate", "assessmentDate", "baselineDate", "followupDate"].includes(s.capture));
   })
   .refine((s) => !s.byLabel || s.action === "select")
   .refine((s) => ["fill", "select"].includes(s.action) === (s.value !== undefined));

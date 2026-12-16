@@ -17,7 +17,7 @@ const scenario = {
   steps: [
     ...osm.steps.slice(0, 3),
     {
-      action: "instruction", target: { role: "label", name: "วันที่ให้บริการ" },
+      action: "instruction", capture: "serviceDate", target: { role: "label", name: "วันที่ให้บริการ" },
       heading: "ตรวจสอบวันที่ให้บริการ",
       description: "ตรวจสอบวันที่ก่อนกรอกค่า ตัวเลขต่อไปนี้ใช้สาธิตเท่านั้น ไม่ใช่ค่าเป้าหมายของผู้ป่วย",
       expected: round, cursor: false,

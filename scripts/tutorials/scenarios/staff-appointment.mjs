@@ -33,7 +33,7 @@ const created = { ...schedule, path: path + "/[created]" };
 const review = { role: "heading", name: "ตรวจสอบก่อนบันทึก" };
 
 function setTime(form) {
-  return { action: "schedule", target: time, heading: "กำหนดวันและเวลานัด",
+  return { action: "schedule", capture: "schedule", target: time, heading: "กำหนดวันและเวลานัด",
     description: "เลือกวันและเวลาตามเวลาไทย ตัวอย่างนี้นัดอีกหนึ่งสัปดาห์ เวลา 10.30 น.", expected: form };
 }
 

@@ -338,7 +338,7 @@ async function verifyHistory(db, actor, fixture, profile) {
 async function prepareFinal({ db, actor, scope, current }) {
   const assessments = db.patientFinalAssessment;
   const before = await assessments.count();
-  return async ({ serviceDate }) => {
+  return async ({ assessmentDate: serviceDate }) => {
     assert.equal(await assessments.count(), before + 1);
     const row = await assessments.findFirstOrThrow({
       where: { ...scope, recordedByUserId: actor.id, weight: 64 }, select: { id: true, serviceDate: true },
@@ -471,7 +471,7 @@ async function prepareReview({ db, actor, scope }) {
 async function prepareHabit({ db, actor, round }) {
   return bookletCheck(db, actor, round, "MICRO_HABIT",
     db.patientProgramServiceOneMicroHabit, "patient_program.service_one.micro_habit_recorded",
-    ({ schedule }) => ({ goal: habit, contractMade: false, targetDate: new Date(schedule + "T00:00:00Z") }));
+    ({ targetDate }) => ({ goal: habit, contractMade: false, targetDate: new Date(targetDate + "T00:00:00Z") }));
 }
 
 async function bookletCheck(db, actor, round, toolCode, records, action, expected) {
@@ -548,7 +548,7 @@ async function prepareFollow({ db, actor, scope }) {
     where: { ...scope, roundNumber: 1 }, select: { id: true, items: { select: { activityCode: true, targetDays: true } } },
   });
   assert.deepEqual(plan.items, [{ activityCode: "stop_sweet", targetDays: 4 }]);
-  return async ({ serviceDate }) => {
+  return async ({ followupDate: serviceDate }) => {
     assert.equal(await followups.count(), before + 1);
     assert.equal(await followups.count({ where: scope }), 1);
     const row = await followups.findFirstOrThrow({
@@ -576,7 +576,7 @@ export const routineEntry = { timeText: "07:00", activity: "รับประ�
 async function prepareRoutine({ db, actor, round }) {
   const records = db.patientProgramServiceOneRoutine;
   const verify = await bookletCheck(db, actor, round, "ROUTINE", records, "patient_program.service_one.routine_recorded",
-    ({ schedule }) => ({ routineDate: new Date(schedule + "T00:00:00Z") }));
+    ({ routineDate }) => ({ routineDate: new Date(routineDate + "T00:00:00Z") }));
   return async observed => {
     await verify(observed);
     const row = await records.findFirstOrThrow({
@@ -622,7 +622,7 @@ async function prepareBaseline({ db, actor, fixture }) {
   assert.equal(await db.patientBaseline.count({ where }), 0);
   assert.equal(await db.patientProgram.count({ where }), 0);
   const before = await db.patientBaseline.count();
-  return async ({ serviceDate }) => {
+  return async ({ baselineDate: serviceDate }) => {
     assert.equal(await db.patientBaseline.count(), before + 1);
     const saved = await db.patientBaseline.findFirstOrThrow({
       where: { ...where, recordedByUserId: actor.id, weight: 64, recordedOn: new Date(serviceDate + "T00:00:00Z") },
