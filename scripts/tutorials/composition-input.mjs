@@ -43,6 +43,26 @@ export function resolveClip(root, scenario, device, pin) {
   const definition = { ...scenario };
   if (legacy) delete definition.warmup;
   else assert.equal(m.fixture, scenario.fixture);
+  // The approved T2B.1 recordings predate explicit capture keys. Reconstruct
+  // only those definitions, keeping every displayed step and hash check.
+  const captureRevision = {
+    "hospital-staff-round-vitals-save": "0bc0deddff8ae361509eacf59cb90b8f465afa96",
+    "hospital-staff-patient-baseline-create": "71e21ada1a7ee732819296296c9294ab3ebc214b",
+    "hospital-staff-final-assessment": "8b7ad4a949ecfb8c19abade7b2f86ec2d83a47c7",
+    "hospital-staff-appointment-create": "7af0de0a0034a7cbfc8e6f7c6b512c2120cd97b5",
+    "hospital-staff-appointment-manage": "79d20037becb4affbb586fdd6b75a2eb2d595514",
+    "hospital-staff-service-request-process": "79d20037becb4affbb586fdd6b75a2eb2d595514",
+    "hospital-staff-round-micro-habit": "c48e19bdef023ec72c2987867ec60595adb07bcf",
+    "hospital-staff-program-followup": "f74a81bba202b94cffec145cbf4c8d0114c637f9",
+    "hospital-staff-round-routine": "5ea11b4d1d596792a096ad7eaedb93f14baf98ec",
+  };
+  if (m.role === "MEMBER" && captureRevision[m.scenario] === m.revision) {
+    definition.steps = definition.steps.map(step => {
+      const historical = { ...step };
+      delete historical.capture;
+      return historical;
+    });
+  }
   assert.equal(m.scenarioHash, scenarioHash(definition));
   if (fixtures[scenario.fixture].verify) {
     assert.deepEqual(v.business, { workflow: "mutation", preconditions: "passed", uiSubmission: "passed",

@@ -113,6 +113,16 @@ it("binds a mutation to a single safe, verified run even if other directories ex
   mkdirSync(join(dir, "../../other-run"));
   expect(verifyProfile(resolve(), { frames: 50 }).frames).toBe(50);
   expect(() => verifyProfile(resolve(), { frames: 49 })).toThrow();
+  const previous = { ...s, steps: s.steps.map(step => {
+    const copy = { ...step };
+    delete copy.capture;
+    return copy;
+  }) };
+  const historical = { ...pin, revision: "7af0de0a0034a7cbfc8e6f7c6b512c2120cd97b5" };
+  historical.manifest = save("manifest.json", { ...m, revision: historical.revision, scenarioHash: scenarioHash(previous) });
+  expect(resolveClip(base, s, "desktop", historical).scenarioHash).toBe(scenarioHash(previous));
+  expect(() => resolveClip(base, { ...s, purpose: "เปลี่ยนเนื้อหา" }, "desktop", historical)).toThrow();
+  pin.manifest = save("manifest.json", m);
   for (const change of [{ run: "../escape" }, { sha256: "wrong" }, { disposition: "" }]) {
     expect(() => resolveClip(base, s, "desktop", { ...pin, ...change })).toThrow();
   }
