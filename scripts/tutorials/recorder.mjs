@@ -94,6 +94,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       if (landmark === "followupSummary") return scope.getByRole("link", { name: label, exact: true })
         .and(page.locator('a[href$="%2Frounds%2F3"]'));
       if (role === "label") return scope.getByLabel(label, { exact: true });
+      if (role === "status") return scope.getByRole("status").filter({ hasText: label });
       if (role === "text") return scope.getByText(label, { exact: true });
       if (role === "testId") return scope.getByTestId(label);
       return scope.getByRole(role, { name: label, exact: true, level });

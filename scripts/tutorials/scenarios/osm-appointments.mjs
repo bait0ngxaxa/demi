@@ -20,38 +20,42 @@ const regular = {
     explain(assignment, "ตรวจผู้รับผิดชอบปัจจุบัน", "ตรวจชื่อ อสม. ผู้รับผิดชอบนัดและสถานะตอบรับก่อนลงพื้นที่"),
   ],
 };
+const pending = { ...list, visible: { role: "text", name: "รอ อสม. ตอบรับ" } };
 const visit = {
   ...regular, id: "osm-one-off-visit", title: "การตรวจงานที่มอบหมายเฉพาะนัด", fixture: "osm-visit",
   prerequisite: "คุณได้รับมอบหมายเฉพาะนัดที่ยังมีผลในโรงพยาบาลที่คุณสังกัด",
-  caution: limitation,
+  caution: limitation, warmup: [list], completion: pending,
+  purpose: "ตรวจผู้ป่วยและเวลานัดที่คุณได้รับมอบหมายเฉพาะครั้ง", outcome: "ตรวจงานที่รอตอบรับในรายการนัดหมายแล้ว",
   steps: [
-    ...regular.steps.slice(0, 2),
-    explain(detail, "ตรวจวันและเวลานัด", "สิทธิ์เฉพาะนัดมีถึง 24 ชั่วโมงหลังเวลานัด หากเปลี่ยนผู้รับผิดชอบหรือยกเลิกนัด สิทธิ์เดิมสิ้นสุดทันที"),
-    explain(assignment, "ตรวจงานที่มอบหมายเฉพาะนัด", limitation),
+    regular.steps[0],
+    explain(list, "ตรวจชื่อผู้ป่วยในรายการนัด", "ตรวจชื่อ วันเวลา และผู้รับผิดชอบนัดนี้ก่อนลงพื้นที่"),
+    explain(pending, "ตรวจช่วงเวลาที่เข้าถึงได้", "สิทธิ์เฉพาะนัดมีถึง 24 ชั่วโมงหลังเวลานัด หากเปลี่ยนผู้รับผิดชอบหรือยกเลิกนัด สิทธิ์เดิมสิ้นสุดทันที"),
+    explain(pending, "ตรวจงานที่มอบหมายเฉพาะนัด", limitation),
   ],
 };
 const button = name => ({ role: "button", name });
 const confirm = { ...button("ยืนยันตอบรับ"), scope: "dialog" };
 
-function accept(base, id, fixture) {
+function accept(id, fixture) {
+  const accepted = { ...detail, visible: { role: "status", name: "อสม. ตอบรับนัดหมายแล้ว ·" } };
   return {
-    ...base, id, fixture, title: base === visit ? "การตอบรับงานเยี่ยมเฉพาะนัด" : "การตอบรับนัดเยี่ยมผู้ป่วยที่ดูแล",
+    ...regular, id, fixture, completion: accepted, title: "การตอบรับนัดเยี่ยมผู้ป่วยที่ดูแล",
     purpose: "ยืนยันว่าคุณรับงานตามกำหนดการนี้", outcome: "เห็นสถานะตอบรับงานของคุณในนัดเดิม",
-    steps: [...base.steps,
+    steps: [...regular.steps,
       click(button("ตอบรับนัดหมาย"), "ตอบรับงานเยี่ยม", "ตรวจชื่อผู้ป่วยและเวลาที่คุณไปได้ก่อนเลือกตอบรับนัดหมาย", { ...detail, visible: confirm }),
-      click(confirm, "ยืนยันตอบรับ", "เลือกยืนยันตอบรับเมื่อตรวจสอบข้อมูลแล้ว", assignment),
-      explain(assignment, "ตรวจสถานะการตอบรับ", "ตรวจข้อความตอบรับพร้อมเวลา หากกำหนดการเปลี่ยน ให้ตรวจและตอบรับใหม่"),
+      click(confirm, "ยืนยันตอบรับ", "เลือกยืนยันตอบรับเมื่อตรวจสอบข้อมูลแล้ว", accepted),
+      explain(accepted, "ตรวจสถานะการตอบรับ", "ตรวจข้อความตอบรับพร้อมเวลา หากกำหนดการเปลี่ยน ให้ตรวจและตอบรับใหม่"),
     ],
   };
 }
 
-function coordinate(base, id, fixture) {
+function coordinate(id, fixture) {
   const saved = { ...detail, visible: { role: "text", name: "บันทึกเวลาและผู้ประสานงานแล้ว" } };
   return {
-    ...base, id, fixture, completion: saved,
-    title: base === visit ? "การบันทึกการประสานงานเฉพาะนัด" : "การบันทึกการประสานงานกับผู้ป่วยที่ดูแล",
+    ...regular, id, fixture, completion: saved,
+    title: "การบันทึกการประสานงานกับผู้ป่วยที่ดูแล",
     purpose: "บันทึกเวลาและผู้ประสานงานหลังติดต่อผู้ป่วย", outcome: "เห็นรายการประสานงานโดยกำหนดการเดิมยังคงอยู่",
-    steps: [...base.steps,
+    steps: [...regular.steps,
       click(button("บันทึกว่าประสานงานแล้ว"), "บันทึกหลังประสานงาน", "เลือกเมื่อประสานงานแล้วเท่านั้น การบันทึกนี้ไม่ใช่การรับทราบแทนผู้ป่วย", saved),
       explain(saved, "ตรวจผลการประสานงาน", "ตรวจเวลาและชื่อผู้ประสานงานในนัดเดิม"),
     ],
@@ -63,7 +67,7 @@ const proposal = { role: "label", name: "ตัวเลือก 1 (จำเ�
 const why = { role: "label", name: "เหตุผลที่ขอเลื่อนนัด" };
 const sent = { ...detail, visible: { role: "text", name: "ส่งคำขอเลื่อนนัดแล้ว รอเจ้าหน้าที่พิจารณา" } };
 export const osmAppointments = [
-  regular, accept(regular, "osm-appointment-accept", "osm-accept"),
+  regular, accept("osm-appointment-accept", "osm-accept"),
   {
     ...regular, id: "osm-appointment-acknowledge", fixture: "osm-acknowledge", completion: acknowledged,
     title: "การบันทึกการรับทราบแทนผู้ป่วย", purpose: "บันทึกว่าผู้ป่วยรับทราบกำหนดการแล้ว",
@@ -87,7 +91,7 @@ export const osmAppointments = [
       explain(sent, "รอผลจากเจ้าหน้าที่", "เวลาที่เสนอเป็นเพียงคำขอ กำหนดการเดิมยังไม่เปลี่ยน"),
     ],
   },
-  coordinate(regular, "osm-appointment-coordination", "osm-coordinate"),
+  coordinate("osm-appointment-coordination", "osm-coordinate"),
   {
     ...book, id: "osm-home-visit-create", role: "OSM", fixture: "osm-home",
     initial: { ...book.initial, path: "/app/patients/assigned" },
@@ -101,6 +105,5 @@ export const osmAppointments = [
       explain(book.completion, "ตรวจสอบนัดเยี่ยมบ้าน", "ตรวจเวลาอีกครั้ง ระบบบันทึกการตอบรับงานของคุณแล้ว"),
     ],
   },
-  visit, accept(visit, "osm-one-off-visit-accept", "osm-visit-accept"),
-  coordinate(visit, "osm-one-off-visit-coordination", "osm-visit-coordinate"),
+  visit,
 ];

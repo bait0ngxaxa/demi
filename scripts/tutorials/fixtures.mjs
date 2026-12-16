@@ -66,8 +66,6 @@ const profiles = {
   "osm-acknowledge": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "acknowledge") },
   "osm-request": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "request") },
   "osm-coordinate": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "coordinate") },
-  "osm-visit-accept": { roles: ["OSM"], appointment: true, stage: "visit", verify: context => prepareVisit(context, true, "accept") },
-  "osm-visit-coordinate": { roles: ["OSM"], appointment: true, stage: "visit", verify: context => prepareVisit(context, true, "coordinate") },
   "osm-directory": { roles: ["OSM"], stage: "directory" },
   "osm-baseline": { roles: ["OSM"], stage: "directory" },
   "osm-report": { roles: ["OSM"], stage: "second" },

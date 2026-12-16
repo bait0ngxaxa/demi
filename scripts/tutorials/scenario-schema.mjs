@@ -8,7 +8,7 @@ const device = z.enum(["desktop", "mobile"]);
 const text = z.string().trim().min(1);
 const thai = text.regex(/[ก-๙]/u);
 const locator = z.strictObject({
-  role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
+  role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "status", "testId"]),
   name: text,
   level: z.literal(2).optional(),
   group: thai.optional(),

@@ -1074,12 +1074,13 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
     await expect(getAppointmentDetail(otherOsm.actor, relationshipId, appointmentId)).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await listWorkAppointments(otherOsm.actor, { hospitalId: hospital.id, tab: "UPCOMING" })).items).toEqual([]);
 
+    // The appointment page handles ForbiddenError only. Preserve evidence of the actual masked denial.
+    await expect(getPatientProgramPageContext(visitOsm.actor, relationshipId)).rejects.toMatchObject({ code: "NOT_FOUND" });
     // Nothing beyond the appointment: no patient directory, profile, Program, screening, follow-ups or history.
     for (const read of [
       () => getAppointmentHistory(visitOsm.actor, relationshipId),
       () => getPatientDirectoryDetail(visitOsm.actor, relationshipId),
       () => getStaffPatientHospitalProfile(visitOsm.actor, relationshipId),
-      () => getPatientProgramPageContext(visitOsm.actor, relationshipId),
       () => getScreeningHistory(visitOsm.actor, relationshipId),
       () => getFollowupHistory(visitOsm.actor, relationshipId),
     ]) {

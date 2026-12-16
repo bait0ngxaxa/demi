@@ -93,8 +93,8 @@
 |osm-appointment-coordination|A / รายการนัดหมาย|appointment:record-coordination|บันทึก|V · มีนัดเยี่ยมบ้านของผู้ป่วยที่คุณดูแลและคุณเป็นผู้รับผิดชอบนัด|osm-coordinate|SCENARIO_IMPLEMENTED|
 |osm-home-visit-create|A / ผู้ป่วยที่ดูแล|appointment:create|บันทึก|V · เปิดรายชื่อผู้ป่วยที่คุณรับผิดชอบและตกลงวันเวลากับผู้ป่วยแล้ว|osm-home|SCENARIO_IMPLEMENTED|
 |osm-one-off-visit|B / รายการนัดหมาย|appointment:read|อ่าน|V · คุณได้รับมอบหมายเฉพาะนัดที่ยังมีผลในโรงพยาบาลที่คุณสังกัด|osm-visit|SCENARIO_IMPLEMENTED|
-|osm-one-off-visit-accept|B / รายการนัดหมาย|appointment:accept-assignment|บันทึก|V · คุณได้รับมอบหมายเฉพาะนัดที่ยังมีผลในโรงพยาบาลที่คุณสังกัด|osm-visit-accept|SCENARIO_IMPLEMENTED|
-|osm-one-off-visit-coordination|B / รายการนัดหมาย|appointment:record-coordination|บันทึก|V · คุณได้รับมอบหมายเฉพาะนัดที่ยังมีผลในโรงพยาบาลที่คุณสังกัด|osm-visit-coordinate|SCENARIO_IMPLEMENTED|
+|osm-one-off-visit-accept|B / รายการนัดหมาย|appointment:accept-assignment|บันทึก|V · คุณได้รับมอบหมายเฉพาะนัดที่ยังมีผลในโรงพยาบาลที่คุณสังกัด|—|REQUIREMENT_BLOCKED|
+|osm-one-off-visit-coordination|B / รายการนัดหมาย|appointment:record-coordination|บันทึก|V · คุณได้รับมอบหมายเฉพาะนัดที่ยังมีผลในโรงพยาบาลที่คุณสังกัด|—|REQUIREMENT_BLOCKED|
 
 ### 8 การทบทวนผลและข้อจำกัดด้านสิทธิ์
 
@@ -114,4 +114,4 @@
 - การแนบไฟล์และภาพเป็น PROVIDER_REQUIRED จนกว่าจะมีพื้นที่เก็บข้อมูลแยก ห้ามข้ามหลักฐานบังคับ
 - การส่ง HEALTH_PATH ครั้งแรกแยกต่างหากเป็น NOT_APPLICABLE เช่นเดียวกับการจัดกลุ่ม นำเข้ารายชื่อ มอบหมายผู้ดูแล และรายงานทั้งโรงพยาบาล ดู ADR-0022, ADR-0026 และ patient-classification-policy
 - Achieve Score เป็น NOT_APPLICABLE สำหรับ อสม. ตามข้อจำกัด AS-1 ใน patient-program-policy ซึ่งสงวนไว้สำหรับเจ้าหน้าที่โรงพยาบาลที่ดูแลโดยตรง
-- การดูงานเฉพาะนัดครอบคลุมการรับทราบแทนผู้ป่วยและการขอเลื่อนตาม V ด้วย ตัวอย่างสองคำสั่งนี้อยู่ในบริบท A เท่านั้น การประสานงานและตอบรับมีตัวอย่างแยกตามบริบท
+- ข้อจำกัดหน้ารายละเอียดนัดเฉพาะครั้ง (B) พบระหว่าง warm-up ขั้นที่ 2 บนเดสก์ท็อป หน้า app/app/patients/[relationshipId]/appointments/[appointmentId]/page.tsx โหลด getPatientProgramPageContext พร้อมข้อมูลนัด แต่จัดการเฉพาะ ForbiddenError สำหรับโปรแกรม เมื่อไม่มีการมอบหมายประจำ ตัวกรองใน patient-program-access-service.ts ทำให้ได้ NotFoundError และหน้าเรียก notFound() แม้บริการนัดอนุญาตตาม V ดูหลักฐานใน patient-core-flow.integration.test.ts ฉาก B จึงใช้รายการนัดเท่านั้น ส่วนการตอบรับ ประสานงาน รับทราบแทนผู้ป่วย และขอเลื่อนสาธิตได้ใน A เท่านั้น รอแก้หน้ารายละเอียดแยกต่างหากและคงข้อจำกัด SR-B2

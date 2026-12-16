@@ -60,7 +60,7 @@ export const osm = validateComposition({
     chapter("tools", "เครื่องมือสุขภาพและกิจกรรมตามแผน", "round-floating-chart round-confidence round-routine round-health-choice round-micro-habit round-dream round-my-change", "osm-"),
     chapter("ongoing", "การจัดบริการต่อเนื่องและจบรอบบริการ", "round-repeat-vitals round-plan-management round-skip round-complete extra-round-open", "osm-"),
     chapter("plans", "แผนสุขภาพและการติดตามผล", "health-plan-view round-plan-review health-plan-create program-followup health-plan-adjust", "osm-"),
-    chapter("appointments", "การนัดหมายและการลงพื้นที่", "appointment-list appointment-accept appointment-acknowledge appointment-reschedule-request appointment-coordination home-visit-create one-off-visit one-off-visit-accept one-off-visit-coordination", "osm-"),
+    chapter("appointments", "การนัดหมายและการลงพื้นที่", "appointment-list appointment-accept appointment-acknowledge appointment-reschedule-request appointment-coordination home-visit-create one-off-visit", "osm-"),
     chapter("progress", "การทบทวนผลและข้อจำกัดด้านสิทธิ์", "health-path-review round-history final-assessment program-complete program-report", "osm-"),
   ],
 });
