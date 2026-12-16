@@ -15,6 +15,7 @@ export function validateComposition(input, scenarios = registry()) {
   const result = definition.parse(input);
   const unique = values => assert.equal(new Set(values).size, values.length);
   unique(result.devices);
+  assert.deepEqual(result.devices, ["desktop", "mobile"]);
   unique(result.chapters.map(c => c.id));
   const ids = result.chapters.flatMap(c => c.scenarios);
   unique(ids);
@@ -52,6 +53,7 @@ export const notice = "แต่ละหัวข้อใช้ข้อมู
 
 /** @returns {object} */
 export function timeline(plan, device, clips, scenarios = registry()) {
+  assert(plan.devices.includes(device));
   const segments = [], chapters = [], topics = [];
   let ms = 0;
   function add(item, frames) {
@@ -83,6 +85,7 @@ export function timeline(plan, device, clips, scenarios = registry()) {
 
 /** @returns {string} */
 export function timestamp(ms) {
+  assert(Number.isSafeInteger(ms) && ms >= 0 && ms < 86400000 && ms % 40 === 0);
   return new Date(ms).toISOString().slice(11, 22);
 }
 
