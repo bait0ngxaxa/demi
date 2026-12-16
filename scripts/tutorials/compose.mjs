@@ -59,7 +59,13 @@ async function main(args) {
       stage = "check source, hashes and verification for " + id + "/" + device;
       const clip = resolveClip(root, scenarios.get(id), device, pins.clips[id][device]);
       if (!revisions.has(clip.revision)) {
-        git("merge-base", "--is-ancestor", clip.revision, pins.reviewedAt);
+        // T2A was squash-merged. Prove the complete tree matches the integrated revision.
+        const integrated = clip.revision === "cfa8807b53201b31caaea9156584a857c7db0249"
+          ? "cbe340bae950b820ff3ad6fd16131eda81295d88" : clip.revision;
+        if (integrated !== clip.revision) {
+          assert.equal(git("rev-parse", clip.revision + "^{tree}"), git("rev-parse", integrated + "^{tree}"));
+        }
+        git("merge-base", "--is-ancestor", integrated, pins.reviewedAt);
         revisions.add(clip.revision);
       }
       return clip;
