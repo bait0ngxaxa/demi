@@ -29,7 +29,7 @@ function visit() {
   return { actor, fixture, db, record, initial, intents, save: () => { saved = true; } };
 }
 
-it("rejects a revoked visit and clinical use of an appointment-only actor", async () => {
+it("rejects a revoked visit and clinical routes in an appointment-only profile", async () => {
   for (const patch of [{ assignedOsmUserId: "another" }, { status: "CANCELLED" }, { scheduledAt: new Date(0) }]) {
     const context = visit();
     Object.assign(context.record, patch);
@@ -38,6 +38,9 @@ it("rejects a revoked visit and clinical use of an appointment-only actor", asyn
   await expect(prepareVisit(visit(), false)).rejects.toThrow();
   const scenario = registry().get("osm-one-off-visit");
   expect(schema.safeParse({ ...scenario, role: "MEMBER" }).success).toBe(false);
+  const clinical = registry().get("osm-round-pam");
+  expect(schema.safeParse({ ...clinical, fixture: scenario.fixture }).success).toBe(false);
+  expect(schema.safeParse({ ...scenario, warmup: [clinical.completion] }).success).toBe(false);
 });
 
 it("requires acceptance, stable assignment and appointment fields and suppressed intents", async () => {

@@ -130,7 +130,8 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
     await page.goto(base + path(scenario.initial));
     await verify(scenario.initial);
     if (!recording) {
-      for (const destination of scenario.warmup ?? []) {
+      for (const [index, destination] of (scenario.warmup ?? []).entries()) {
+        Object.assign(trace, { action: "warmup", step: index + 1 });
         await page.goto(base + path(destination));
         await verify(destination);
       }

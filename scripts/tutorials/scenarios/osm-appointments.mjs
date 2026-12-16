@@ -5,12 +5,17 @@ import { click, explain, heading } from "./staff.mjs";
 const [list, detail] = appointments.warmup;
 const assignment = { ...detail, visible: heading("การตอบรับงานของ อสม.") };
 const limitation = "การได้รับมอบหมายเฉพาะนัด ไม่ได้หมายความว่าได้รับมอบหมายให้ดูแลผู้ป่วยรายนี้เป็นประจำ";
+const menu = {
+  ...appointments.initial.visible,
+  name: "รายการนัดหมาย นัดหมายรอคุณตอบรับ 1 รายการ",
+  mobile: "รายการนัดหมาย · นัดหมายรอคุณตอบรับ 1 รายการ",
+};
 const regular = {
   ...appointments, id: "osm-appointment-list", role: "OSM", fixture: "osm-appointments",
   prerequisite: "มีนัดเยี่ยมบ้านของผู้ป่วยที่คุณดูแลและคุณเป็นผู้รับผิดชอบนัด",
-  completion: assignment,
+  initial: { ...appointments.initial, visible: menu }, completion: assignment,
   steps: [
-    click(appointments.initial.visible, "เปิดรายการนัดหมาย", "เลือกเมนูรายการนัดหมายเพื่อตรวจงานของคุณ", list),
+    click(menu, "เปิดรายการนัดหมาย", "เลือกเมนูรายการนัดหมายเพื่อตรวจงานของคุณ", list),
     appointments.steps[1], appointments.steps[2],
     explain(assignment, "ตรวจผู้รับผิดชอบปัจจุบัน", "ตรวจชื่อ อสม. ผู้รับผิดชอบนัดและสถานะตอบรับก่อนลงพื้นที่"),
   ],

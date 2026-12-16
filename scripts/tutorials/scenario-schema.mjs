@@ -65,6 +65,9 @@ export const schema = z
   .refine(s => [s.completion, ...s.steps.map(x => x.expected)].every(x =>
     !x.path.includes("[created]") || ["staff-book", "staff-request", "osm-home"].includes(s.fixture)))
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
+  .refine(s => fixtures[s.fixture].stage !== "visit" ||
+    [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map(step => step.expected)].every(state =>
+      ["/app", "/app/appointments", "/app/patients/[rel]/appointments/[aid]"].includes(state.path)))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       (s.fixture === "osm-home" && ["/app/patients/[rel]/appointments/new", "/app/patients/[rel]/appointments/[created]"].includes(x.path)) ||

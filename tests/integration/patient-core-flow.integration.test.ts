@@ -45,7 +45,8 @@ import { drainAppointmentLineNotificationOutbox } from "@/modules/appointments/s
 import { setOwnAppointmentLineNotificationPreference } from "@/modules/appointments/services/appointment-line-notification-preference-service";
 import { getFollowupHistory } from "@/modules/followups/services/followup-query-service";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
-import { getPatientDirectoryDetail } from "@/modules/patient-directory/services/patient-directory-query-service";
+import { createPatientBaseline } from "@/modules/patient-baseline/services/patient-baseline-service";
+import { findAssignedPatientDirectory, getPatientDirectoryDetail } from "@/modules/patient-directory/services/patient-directory-query-service";
 import { getStaffPatientHospitalProfile } from "@/modules/patient-hospital-profile/services/patient-hospital-profile-service";
 import { getPatientProgramPageContext } from "@/modules/patient-program/services/patient-program-query-service";
 import { getScreeningHistory } from "@/modules/screening/services/screening-query-service";
@@ -1084,6 +1085,11 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
     ]) {
       await expect(read()).rejects.toMatchObject({ code: expect.stringMatching(/^(FORBIDDEN|NOT_FOUND)$/u) });
     }
+    const directory = await findAssignedPatientDirectory(visitOsm.actor, { lookupType: "NAME", page: 1 });
+    expect(directory.items).toHaveLength(0);
+    const baseline = { patientHospitalRelationshipId: relationshipId, recordedOn: "2026-01-01", weight: 64 };
+    await expect(createPatientBaseline(visitOsm.actor, baseline)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await prisma.patientBaseline.count({ where: { patientHospitalRelationshipId: relationshipId } })).toBe(0);
     // Nor managing it: editing and staff transitions stay with the Hospital.
     const current = await prisma.patientAppointment.findUniqueOrThrow({ where: { id: appointmentId } });
     await expect(rescheduleAppointment(visitOsm.actor, {
