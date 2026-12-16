@@ -24,17 +24,21 @@ import { hashIdentityReference } from "@/modules/identity/services/identity-serv
 import { acceptCurrentLegalTerms } from "@/modules/legal/services/legal-service";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
 import { createPersonalMedication } from "@/modules/medications/services/personal-medication-service";
+import { createPatientServiceRequest } from "@/modules/patient-service-requests/services/patient-service-request-service";
 import { createPatientBaseline } from "@/modules/patient-baseline/services/patient-baseline-service";
 import { openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 import { addRoundPlanItem, markCustomItemDone } from "@/modules/patient-program-rounds/services/round-plan-write-service";
-import { completePatientProgramRound } from "@/modules/patient-program-rounds/services/round-service";
+import { completePatientProgramRound, recordPatientProgramRoundVitals } from "@/modules/patient-program-rounds/services/round-service";
 import { bootstrapPlatformAdmin } from "@/modules/platform-admin-bootstrap/services/platform-admin-bootstrap-service";
 import { submitScreening } from "@/modules/screening/services/screening-service";
 import { createSupportReport } from "@/modules/support/services/support-report-service";
 import { completeWorkforceActivation } from "@/modules/workforce/services/workforce-service";
 
-import { BOOKLET_GOAL_ITEMS, bookletGoalPayload, oneMonthGoalPayload } from "../integration/support/booklet-forms";
+import { BOOKLET_GOAL_ITEMS, bookletGoalPayload, oneMonthGoalPayload, oneMonthPlan } from "../integration/support/booklet-forms";
 import { accountCreationLegalFields, currentLegalAcceptance } from "../integration/support/legal";
+import { createPatientFinalAssessment } from "@/modules/patient-final-assessment/services/patient-final-assessment-service";
+import { toServiceDateOnly } from "@/shared/time/service-date";
+import { roundGuideline } from "@/modules/patient-program-rounds/domain/round-steps";
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
 import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
 
@@ -52,6 +56,8 @@ export type MobileLayoutAccount = {
 export type MobileLayoutFixture = {
   hospitalId: string;
   relationshipId: string;
+  intakeRelationshipId?: string;
+  initialPlan?: string[];
   programId: string;
   appointmentId: string;
   /** Records on the fixture Patient (not Program-scoped). */
@@ -220,13 +226,17 @@ function followupPayload(): Record<string, unknown> {
   };
 }
 
-/** Closes the current Program round through the plan the way staff do: one CUSTOM item marked done, then completion. */
-async function closeRoundWithCustomItem(actor: ActorContext, patientProgramId: string, roundNumber: number): Promise<void> {
+/** One completed custom item makes round one eligible for closure. */
+async function markRoundActivity(actor: ActorContext, patientProgramId: string, roundNumber: number): Promise<void> {
   const added = await addRoundPlanItem(actor, {
     patientProgramId, roundNumber, stepCode: "CUSTOM", customTitle: "พูดคุยติดตามที่บ้าน", submissionNonce: randomUUID(),
   });
   if (!added.planItemId) throw new Error("The round plan did not return the added item");
   await markCustomItemDone(actor, { patientProgramId, roundNumber, planItemId: added.planItemId, submissionNonce: randomUUID() });
+}
+
+async function closeRoundWithCustomItem(actor: ActorContext, patientProgramId: string, roundNumber: number): Promise<void> {
+  await markRoundActivity(actor, patientProgramId, roundNumber);
   await completePatientProgramRound(actor, { patientProgramId, roundNumber, submissionNonce: randomUUID() });
 }
 
@@ -303,7 +313,7 @@ async function seedNetwork(seed: number, extraIdentity: (n: number) => string): 
  * separate network (seedNetwork). Every account has accepted the current legal terms, so no notice covers pages.
  * `longNamePatient` (header audit only) adds a Patient with a long Thai name and no appointment.
  */
-export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false } = {}): Promise<MobileLayoutFixture> {
+export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatient = false, tutorialIntake = false, tutorialClosing = false, tutorialStage = "" } = {}): Promise<MobileLayoutFixture> {
   const prisma = getPrisma();
   const seed = Date.now() % 100_000_000;
   /** Identities for the accounts added in M6-2b, disjoint from the first three by their category digit. */
@@ -349,10 +359,13 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
   await createPatientBaseline(owner.actor, baselineInput(relationshipId));
   // Opening the Program also opens guideline round 1 (patient-program-service).
   const program = await openPatientProgram(owner.actor, { patientHospitalRelationshipId: relationshipId });
+  if (tutorialClosing) await markRoundActivity(owner.actor, program.patientProgramId, 1);
   const appointment = await createAppointment(owner.actor, {
     patientHospitalRelationshipId: relationshipId,
     submissionNonce: randomUUID(),
     scheduledAt: new Date(Date.now() + 3 * DAY_MS).toISOString(),
+    // A time-only edit needs an explicit duration. The form defaults an absent duration to 30 minutes.
+    ...(tutorialStage === "reschedule" ? { durationMinutes: 45 } : {}),
     locationType: "HOME_VISIT",
     responsibleUserId: null,
     type: "FOLLOW_UP",
@@ -531,7 +544,67 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     homeAccounts.push(account);
   }
 
+  if (tutorialStage === "request") {
+    await createPatientServiceRequest(patientActor, {
+      relationshipId, serviceCode: "SCREENING", preferredOsmRelationshipId: null,
+      preferredDate: toServiceDateOnly(new Date(Date.now() + 7 * DAY_MS)), preferredSlot: "MORNING",
+    });
+  } else if (tutorialStage && tutorialStage !== "baseline" && tutorialStage !== "reschedule") {
+    const patientProgramId = program.patientProgramId;
+    if (tutorialStage === "path") {
+      await recordPatientProgramRoundVitals(owner.actor, {
+        patientProgramId, roundNumber: 1, submissionNonce: randomUUID(), serviceDate: toServiceDateOnly(new Date()),
+        weight: 64, heightCm: 165, waistCircumference: 82, systolicBloodPressure: 120, diastolicBloodPressure: 78, bloodSugar: 105,
+      });
+    }
+    await closeRoundWithCustomItem(owner.actor, patientProgramId, 1);
+    if (tutorialStage === "third" || tutorialStage === "fourth") {
+      const firstPlan = await createGoalPlanForProgram(owner.actor, {
+        patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null,
+        items: [BOOKLET_GOAL_ITEMS[0]],
+        booklet: oneMonthPlan({ exercise: { notSet: true, planText: null, startDate: null } }),
+      });
+      await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber: 2, submissionNonce: randomUUID() });
+      if (tutorialStage === "fourth") {
+        for (const roundNumber of [3, 4]) {
+          await createFollowupForProgram(owner.actor, {
+            ...followupPayload(), patientProgramId, sourceGoalPlanId: firstPlan.goalPlanId,
+            planAdjusted: roundNumber === 4,
+            activityProgress: [{ goalActivityCode: "stop_sweet", status: "DONE", achievedDays: 4 }],
+          });
+          if (roundNumber === 3) {
+            await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber, submissionNonce: randomUUID() });
+          }
+        }
+      }
+    } else if (tutorialStage === "six" || tutorialStage === "assessed" || tutorialStage === "path") {
+      await createGoalPlanForProgram(owner.actor, {
+        patientProgramId, submissionNonce: randomUUID(), sourceScreeningAssessmentId: null, ...oneMonthGoalPayload(),
+      });
+      await completePatientProgramRound(owner.actor, { patientProgramId, roundNumber: 2, submissionNonce: randomUUID() });
+      for (let round = 3; round <= (tutorialStage === "path" ? 5 : 6); round++) await closeRoundWithCustomItem(owner.actor, patientProgramId, round);
+      if (tutorialStage === "assessed") {
+        await createPatientFinalAssessment(owner.actor, {
+          patientProgramId, patientHospitalRelationshipId: relationshipId, serviceDate: toServiceDateOnly(new Date()), weight: 64,
+        });
+      }
+    }
+  }
+
+  let intakeRelationshipId: string | undefined;
+  if (tutorialIntake) {
+    const intake = await provisionPatientFixture(owner.actor, {
+      identity: { namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: extraIdentity(8) },
+      targetHospitalId: hospital.id,
+      givenName: "มาลี", familyName: "ตัวอย่าง", hospitalNumber: "HN-INTAKE",
+    });
+    await prisma.user.update({ where: { id: intake.userId }, data: { status: UserStatus.ACTIVE } });
+    if (tutorialStage !== "baseline") await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
+    intakeRelationshipId = intake.relationshipId;
+  }
+
   return {
+    ...(intakeRelationshipId ? { intakeRelationshipId, initialPlan: roundGuideline(1).map(item => item.code) } : {}),
     hospitalId: hospital.id,
     relationshipId,
     programId: program.patientProgramId,

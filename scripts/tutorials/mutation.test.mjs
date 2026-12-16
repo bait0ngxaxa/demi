@@ -52,12 +52,15 @@ function baseline() {
     relationshipId: "patient", hospitalId: "hospital", programId: "program" };
   function save(change) {
     rows.push({ id: "record", patientHospitalRelationshipId: "patient", patientProgramId: "program",
-      roundNumber: 1, recordedByUserId: "actor",
+      serviceDate: new Date("2026-12-14"), roundNumber: 1, recordedByUserId: "actor",
       ...Object.fromEntries(Object.entries(measurements).map(([k, [, v]]) => [k, Number(v)])), ...change });
     events.push({ action: "patient_program_round.vitals_recorded", resourceType: "PatientProgramRoundVitals",
       resourceId: "record", actorUserId: "actor" });
   }
-  return { db, prepare: () => verifyFixture(db, fixture, pilot), save, events };
+  return { db, prepare: async () => {
+    const post = await verifyFixture(db, fixture, pilot);
+    return () => post({ serviceDate: "2026-12-14" });
+  }, save, events };
 }
 
 it("rejects missing assignment and existing measurements before recording", async () => {
@@ -70,7 +73,7 @@ it("rejects missing assignment and existing measurements before recording", asyn
 });
 
 it("rejects navigation alone, duplicate submissions and incorrect persisted associations or values", async () => {
-  for (const change of [{ weight: 1 }, { patientProgramId: "other" }, { roundNumber: 2 },
+  for (const change of [{ serviceDate: new Date("2026-12-13") }, { weight: 1 }, { patientProgramId: "other" }, { roundNumber: 2 },
     { recordedByUserId: "other" }, { patientHospitalRelationshipId: "other" }]) {
     const { prepare, save } = baseline();
     const verify = await prepare();

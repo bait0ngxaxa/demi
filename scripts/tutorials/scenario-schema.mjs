@@ -10,22 +10,28 @@ const thai = text.regex(/[ก-๙]/u);
 const locator = z.strictObject({
   role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
   name: text,
+  level: z.literal(2).optional(),
+  group: thai.optional(),
+  question: z.number().int().positive().max(5).optional(),
   mobile: text.optional(),
-  scope: z.enum(["main", "mobileNavigation"]).optional(),
+  scope: z.enum(["main", "mobileNavigation", "timeline", "dialog", "reviewedPath", "followupSummary"]).optional(),
 });
-const state = z.strictObject({ path: text, visible: locator, search: text.optional(), query: z.strictObject({ step: text }).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query));
+const state = z.strictObject({ path: text, visible: locator, search: text.optional(), requireStep: z.literal(true).optional(), query: z.union([z.strictObject({ step: text }), z.strictObject({ instrument: z.enum(["PAM", "PROMS"]) })]).optional(), value: z.string().optional() }).refine(s => !(s.search && s.query) && (!s.requireStep || s.query?.step));
 const step = z
   .strictObject({
     heading: thai.max(45),
     description: thai.max(120),
     target: locator,
-    action: z.enum(["navigate", "click", "fill", "select", "scroll", "wait", "instruction"]),
+    action: z.enum(["navigate", "click", "fill", "schedule", "today", "select", "scroll", "wait", "instruction"]),
     value: text.optional(),
+    mobileOnly: z.boolean().optional(),
+    byLabel: z.boolean().optional(),
     expected: state,
     spotlight: z.boolean().default(true),
     cursor: z.boolean().default(true),
     seconds: z.number().min(2).max(60).optional(),
   })
+  .refine((s) => !s.byLabel || s.action === "select")
   .refine((s) => ["fill", "select"].includes(s.action) === (s.value !== undefined));
 
 export const schema = z
@@ -48,12 +54,23 @@ export const schema = z
     steps: z.array(step).min(1),
     completion: state,
   })
+  .refine(s => ![s.initial, ...(s.warmup ?? [])].some(x => x.path.includes("[created]")))
+  .refine(s => [s.completion, ...s.steps.map(x => x.expected)].every(x =>
+    !x.path.includes("[created]") || ["staff-book", "staff-request"].includes(s.fixture)))
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
+      (s.role === "MEMBER" && [
+        "/app/patients/[rel]/programs/[pid]/rounds/4", "/app/patients/[rel]/programs/[pid]/rounds/3", "/app/patients/[rel]/programs/[pid]/followups/new",
+        "/app/patients/[rel]/programs/[pid]/goals/new", "/app/patients/[rel]/programs/[pid]", "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
+        "/app/patients/[rel]/screenings/new", "/app/services", "/app/patients/[rel]/programs/[pid]/rounds/2", "/app/patients/[rel]/programs/[pid]/rounds/6", "/app/patients/[rel]/programs/[pid]/rounds/7", "/app/patients/[rel]/programs/[pid]/rounds/1",
+        "/app/patients/[rel]/appointments", "/app/patients/[rel]/appointments/new",
+        "/app/patients/[rel]/appointments/[aid]/edit", "/app/patients/[rel]/appointments/[created]",
+        "/app/hospitals/reporting", "/app/patients/service-requests", "/app/patients/[rel]/assignment", "/app/appointments", "/app/patients/[rel]/appointments/[aid]",
+      ].includes(x.path)) ||
       ROUTES.some((r) => r.path === x.path && (r.role === s.role ||
         // The audit samples this shared detail page as OWNER. MEMBER has direct read scope (ADR-0026).
-        (s.role === "MEMBER" && r.role === "OWNER" && r.path === "/app/patients/[rel]"))),
+        (s.role === "MEMBER" && r.role === "OWNER" && ["/app/patients/[rel]", "/app/patients/[rel]/baseline"].includes(r.path)))),
     ),
   );
 

@@ -4,13 +4,32 @@ import { profiles, readingTime } from "./scenario-schema.mjs";
 import { place, present, validateOverlay } from "./overlay.mjs";
 
 /** @returns {boolean} */
-export function matchesQuery(url, state) {
+export function matchesQuery(url, state, programId) {
   const query = state.search === undefined ? state.query ?? {} : { value: state.search };
   // The server action can refresh the same round in place. In that case
   // the exact current heading (checked by verify) identifies the step.
-  if (state.query && !url.searchParams.has("step")) return true;
+  if (state.query?.instrument && (!programId || url.searchParams.getAll("programId").length !== 1 ||
+      url.searchParams.get("programId") !== programId)) return false;
+  if (state.query?.step && !state.requireStep && !url.searchParams.has("step")) return true;
   return Object.entries(query).every(([key, value]) =>
     url.searchParams.getAll(key).length === 1 && url.searchParams.get(key) === value);
+}
+
+/** @returns {string} */
+export function nextWeek(now) {
+  return bangkokDate(now + 7 * 86400000) + "T10:30";
+}
+
+function bangkokDate(now) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok",
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
+}
+
+/** @returns {string | undefined} */
+export function createdAppointment(path, directory) {
+  if (!path.startsWith(directory + "/")) return;
+  const id = path.slice(directory.length + 1);
+  if (/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u.test(id)) return id;
 }
 
 /** @returns {Promise<object>} */
@@ -49,24 +68,43 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       )
         pageError = true;
     });
-    const find = ({ role, name, mobile: phone, scope: landmark }) => {
-      const scope = mobile && landmark === "mobileNavigation"
+    const find = ({ role, name, mobile: phone, scope: landmark, question, group, level }) => {
+      const scope = !mobile && landmark === "reviewedPath"
+        ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
+          .getByRole("link").filter({ hasText: "ทบทวนเส้นทางสุขภาพ" })
+        : group ? page.getByRole("group", { name: group, exact: true })
+        : question ? page.getByRole("group", { name: new RegExp("^" + question + "[.] ") })
+        : mobile && landmark === "mobileNavigation"
         ? page.getByRole("navigation", { name: "เมนูหลักบนมือถือ", exact: true })
+        : landmark === "dialog" ? page.getByRole("dialog")
+        : landmark === "timeline" ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
         : landmark === "main" ? page.getByRole("main") : page;
       const label = mobile && phone ? phone : name;
+      // Two links share the same name. Only the summary returns to the unfiltered round.
+      if (landmark === "followupSummary") return scope.getByRole("link", { name: label, exact: true })
+        .and(page.locator('a[href$="%2Frounds%2F3"]'));
       if (role === "label") return scope.getByLabel(label, { exact: true });
       if (role === "text") return scope.getByText(label, { exact: true });
       if (role === "testId") return scope.getByTestId(label);
-      return scope.getByRole(role, { name: label, exact: true });
+      return scope.getByRole(role, { name: label, exact: true, level });
     };
+    const observed = {};
     const verify = async (state) => {
       trace.stage = "state";
-      await page.waitForURL((url) => url.origin === base && url.pathname === path(state) &&
-        matchesQuery(url, state));
+      const programId = state.query?.instrument ? resolveRoute("[pid]") : undefined;
+      if (state.path.endsWith("/[created]") && !observed.appointmentId) {
+        const directory = resolveRoute("/app/patients/[rel]/appointments");
+        await page.waitForURL(url => url.origin === base && Boolean(createdAppointment(url.pathname, directory)));
+        observed.appointmentId = createdAppointment(new URL(page.url()).pathname, directory);
+        assert(observed.appointmentId);
+      }
+      const expectedPath = path(state).replace("[created]", observed.appointmentId ?? "");
+      await page.waitForURL((url) => url.origin === base && url.pathname === expectedPath &&
+        matchesQuery(url, state, programId));
       const element = find(state.visible);
       await element.waitFor();
       const current = new URL(page.url());
-      assert(current.origin === base && current.pathname === path(state) && matchesQuery(current, state));
+      assert(current.origin === base && current.pathname === expectedPath && matchesQuery(current, state, programId));
       if (state.value !== undefined) assert.equal(await element.inputValue(), state.value);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       assert(!pageError);
@@ -89,12 +127,16 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       return;
     }
     const trim = (performance.now() - start) / 1000;
-    for (const [i, step] of scenario.steps.entries()) {
+    const steps = scenario.steps.filter(step => mobile || !step.mobileOnly);
+    for (const [i, step] of steps.entries()) {
       const index = i + 1;
       Object.assign(trace, { step: index, action: step.action, stage: "target" });
       console.log(device, index, step.action);
       const target = find(step.target);
       await target.waitFor();
+      if (step.target.role === "label" && step.target.name.startsWith("วันที่")) {
+        observed.serviceDate = await target.inputValue();
+      }
       trace.stage = "actionability";
       await target.evaluate((el) => el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }));
       await target.scrollIntoViewIfNeeded();
@@ -111,11 +153,11 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
         throw Error("Unstable target");
       });
       trace.stage = "presentation";
-      await present(target, { ...step, mobile, index, total: scenario.steps.length });
+      await present(target, { ...step, mobile, index, total: steps.length });
       await page.evaluate(() => document.fonts.ready.then(() => true));
       await validateOverlay(page, trace);
       await pace(readingTime(step) + 600);
-      const final = index === scenario.steps.length && step.action === "instruction";
+      const final = index === steps.length && step.action === "instruction";
       await validateOverlay(page, trace, !final && step.action !== "click");
       trace.stage = "interaction";
       switch (step.action) {
@@ -127,22 +169,34 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
           await target[click]();
           assert.equal(pressed, index);
           break;
+        case "today":
+        case "schedule":
+          observed.schedule = step.action === "today" ? bangkokDate(Date.now()) : nextWeek(Date.now());
+          if (await target.getAttribute("type") === "date") observed.schedule = observed.schedule.slice(0, 10);
+          await target.fill(observed.schedule);
+          assert.equal(await target.inputValue(), observed.schedule);
+          break;
         case "fill":
           await target.fill(step.value);
           break;
         case "select":
-          await target.selectOption(step.value);
+          if (step.byLabel) {
+            await target.selectOption({ label: step.value });
+            assert.equal(await target.evaluate(el => el.selectedOptions[0]?.label), step.value);
+          } else {
+            await target.selectOption(step.value);
+          }
           break;
       }
       await verify(step.expected);
     }
     await verify(scenario.completion);
-    if (scenario.steps.at(-1).action === "instruction") {
+    if (steps.at(-1).action === "instruction") {
       trace.stage = "presentation";
       await validateOverlay(page, trace);
     }
     trace.stage = "finalization";
-    return { video: page.video(), trim };
+    return { video: page.video(), trim, observed };
   } catch (error) {
     failure = error;
     throw error;
