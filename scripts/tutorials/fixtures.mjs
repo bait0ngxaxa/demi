@@ -446,7 +446,9 @@ async function appointmentCheck({ db, actor, fixture }, create, sourceServiceReq
   const patientHospitalRelationshipId = fixture.relationshipId;
   const existing = await appointments.findUniqueOrThrow({
     where: { id: fixture.appointmentId, patientHospitalRelationshipId, type: "FOLLOW_UP", status: "SCHEDULED" },
-    select: { assignedOsmUserId: true, scheduledAt: true, createdByUserId: true },
+    select: { assignedOsmUserId: true, scheduledAt: true, createdByUserId: true,
+      locationType: true, locationDetail: true, note: true, durationMinutes: true, serviceCode: true,
+      osmAssignmentIdAtCreation: true, submissionNonce: true, creationRequestHash: true },
   });
   assert(existing.assignedOsmUserId);
   const scope = { patientHospitalRelationshipId, assignedOsmUserId: existing.assignedOsmUserId,
@@ -455,6 +457,10 @@ async function appointmentCheck({ db, actor, fixture }, create, sourceServiceReq
     patientHospitalRelationshipId, osmUserId: existing.assignedOsmUserId, endedAt: null,
   } }), 1);
   assert.equal(await appointments.count({ where: { patientHospitalRelationshipId } }), 1);
+  const assignment = await db.patientOsmAssignment.findFirstOrThrow({
+    where: { patientHospitalRelationshipId, osmUserId: existing.assignedOsmUserId, endedAt: null },
+    select: { id: true },
+  });
   const before = await appointments.count();
   return async ({ schedule, appointmentId }) => {
     const id = create ? appointmentId : fixture.appointmentId;
@@ -463,6 +469,11 @@ async function appointmentCheck({ db, actor, fixture }, create, sourceServiceReq
     assert(scheduledAt > existing.scheduledAt);
     assert.equal(await appointments.count(), before + Number(create));
     assert.equal(await appointments.count({ where: {
+      ...(create ? {
+        locationType: sourceServiceRequestId ? "HOME_VISIT" : "CLINIC",
+        serviceCode: sourceServiceRequestId ? "SCREENING" : null,
+        osmAssignmentIdAtCreation: assignment.id,
+      } : existing),
       ...scope, id, scheduledAt, createdByUserId: create ? actor.id : existing.createdByUserId,
     } }), 1);
     assert.equal(await db.auditEvent.count({ where: {

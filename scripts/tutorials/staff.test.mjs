@@ -116,7 +116,7 @@ it("requires the new appointment at the entered Thai time and suppressed deliver
       count: async ({ where } = {}) => rows.filter(row => Object.entries(where ?? {}).every(([key, value]) =>
         value instanceof Date ? row[key].getTime() === value.getTime() : row[key] === value)).length,
     },
-    patientOsmAssignment: { count: async () => 1 },
+    patientOsmAssignment: { count: async () => 1, findFirstOrThrow: async () => ({ id: "assignment" }) },
     auditEvent: { count: async ({ where }) => Number(where.resourceId === "new" && where.actorUserId === "staff" &&
       where.action === "appointment.created") },
     appointmentLineNotification: { findMany: async () => intents },
@@ -126,9 +126,12 @@ it("requires the new appointment at the entered Thai time and suppressed deliver
   });
   const observed = { schedule: "2026-12-31T10:30", appointmentId: "new" };
   await expect(verify(observed)).rejects.toThrow();
-  const row = { ...old, id: "new", scheduledAt: new Date("2026-12-31T03:30Z"), createdByUserId: "staff" };
+  const row = { ...old, locationType: "CLINIC", serviceCode: null, osmAssignmentIdAtCreation: "assignment", id: "new", scheduledAt: new Date("2026-12-31T03:30Z"), createdByUserId: "staff" };
   rows.push(row);
   await verify(observed);
+  row.locationType = "HOME_VISIT";
+  await expect(verify(observed)).rejects.toThrow();
+  row.locationType = "CLINIC";
   for (const change of [{ appointmentId: "existing" }, { appointmentId: "unknown" }, { schedule: "2026-12-31T03:30" }]) {
     await expect(verify({ ...observed, ...change })).rejects.toThrow();
   }
