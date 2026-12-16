@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { HospitalStatus, MembershipStatus, MembershipType, Role, UserStatus } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { findAssignedPatientDirectory } from "@/modules/patient-directory/services/patient-directory-query-service";
 import { createAppointment } from "@/modules/appointments/services/appointment-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { createCaregiverAccountFromInvitation } from "@/modules/family/services/caregiver-account-claim-service";
@@ -360,6 +361,9 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
   // Opening the Program also opens guideline round 1 (patient-program-service).
   const program = await openPatientProgram(owner.actor, { patientHospitalRelationshipId: relationshipId });
   if (tutorialClosing) await markRoundActivity(owner.actor, program.patientProgramId, 1);
+  const assignee = tutorialStage === "visit" ? await createStaffAccount({
+    role: "OSM", hospitalId: hospital.id, identity: extraIdentity(9), givenName: "สมฤดี", familyName: "อสม.",
+  }) : osm;
   const appointment = await createAppointment(owner.actor, {
     patientHospitalRelationshipId: relationshipId,
     submissionNonce: randomUUID(),
@@ -369,7 +373,7 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     locationType: "HOME_VISIT",
     responsibleUserId: null,
     type: "FOLLOW_UP",
-    assignedOsmUserId: osm.actor.userId,
+    assignedOsmUserId: assignee.actor.userId,
   });
   // A late last dose so the home's "ยามื้อถัดไป" row is present for almost every run time (MOB-M4A).
   await createPersonalMedication(patientActor, { medicationName: "ยาลดความดัน", instructionText: "หลังอาหาร", times: ["08:00", "18:00", "23:59"] });
@@ -468,7 +472,7 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
   const [networkMembership] = network.owner.actor.hospitalMemberships;
   if (!networkMembership) throw new Error("Missing network owner membership");
 
-  for (const actor of [owner.actor, osm.actor, member.actor, network.owner.actor, patientActor]) {
+  for (const actor of [owner.actor, osm.actor, ...(assignee === osm ? [] : [assignee.actor]), member.actor, network.owner.actor, patientActor]) {
     await acceptCurrentLegalTerms(actor, { ...legal, channel: "WEB" });
   }
 
@@ -549,7 +553,19 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       relationshipId, serviceCode: "SCREENING", preferredOsmRelationshipId: null,
       preferredDate: toServiceDateOnly(new Date(Date.now() + 7 * DAY_MS)), preferredSlot: "MORNING",
     });
-  } else if (tutorialStage && tutorialStage !== "baseline" && tutorialStage !== "reschedule") {
+  } else if (tutorialStage === "visit") {
+    const assigned = await findAssignedPatientDirectory(assignee.actor, { lookupType: "NAME", value: "", page: 1 });
+    if (assigned.items.length) throw new Error("Appointment-only actor gained directory access");
+  } else if (tutorialStage === "directory") {
+    await provisionPatientFixture(owner.actor, {
+      identity: { namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: extraIdentity(8) },
+      targetHospitalId: hospital.id, givenName: "สมชาย", familyName: "ตัวอย่าง", hospitalNumber: "HN-OTHER",
+    });
+    const assigned = await findAssignedPatientDirectory(osm.actor, { lookupType: "NAME", value: "สมชาย", page: 1 });
+    if (assigned.items.length !== 1 || assigned.items[0]?.patientHospitalRelationshipId !== relationshipId) {
+      throw new Error("Unexpected assigned patient search scope");
+    }
+  } else if (tutorialStage && !["baseline", "reschedule", "osm-baseline", "osm-open"].includes(tutorialStage)) {
     const patientProgramId = program.patientProgramId;
     if (tutorialStage === "path") {
       await recordPatientProgramRoundVitals(owner.actor, {
@@ -599,7 +615,12 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       givenName: "มาลี", familyName: "ตัวอย่าง", hospitalNumber: "HN-INTAKE",
     });
     await prisma.user.update({ where: { id: intake.userId }, data: { status: UserStatus.ACTIVE } });
-    if (tutorialStage !== "baseline") await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
+    if (tutorialStage === "osm-baseline" || tutorialStage === "osm-open") {
+      await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: intake.relationshipId, osmUserId: osm.actor.userId });
+    }
+    if (tutorialStage !== "baseline" && tutorialStage !== "osm-baseline") {
+      await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
+    }
     intakeRelationshipId = intake.relationshipId;
   }
 
@@ -625,6 +646,6 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     networkFollowupId: network.followupId,
     networkHospitalId: networkMembership.hospitalId,
     homeLocators,
-    accounts: [patient, osm.account, owner.account, admin, member.account, caregiver, network.owner.account, ...homeAccounts],
+    accounts: [patient, assignee.account, owner.account, admin, member.account, caregiver, network.owner.account, ...homeAccounts],
   };
 }

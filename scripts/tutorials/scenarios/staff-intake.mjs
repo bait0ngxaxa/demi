@@ -60,7 +60,7 @@ export const createBaseline = {
   steps: [
     click(target, "ตรวจผู้ป่วย", "ตรวจชื่อและ HN แล้วเปิดผู้ป่วยที่จะบันทึกข้อมูลตั้งต้น", detail),
     click(link("บันทึกข้อมูลตั้งต้นให้" + name), "เริ่มบันทึก", "เลือกบันทึกข้อมูลตั้งต้นในหน้าภาพรวมผู้ป่วย", baseline),
-    explain(baseline, "ตรวจวันที่บันทึก", "ตรวจวันที่ให้ตรงกับข้อมูลที่บันทึก"),
+    { ...explain(baseline, "ตรวจวันที่บันทึก", "ตรวจวันที่ให้ตรงกับข้อมูลที่บันทึก"), capture: "baselineDate" },
     { action: "fill", target: measurement, value: "64", heading: "กรอกข้อมูลที่มี",
       description: "กรอกตามข้อมูลจริง ตัวอย่างนี้ใช้น้ำหนักสมมติ 64 กิโลกรัม", expected: { ...baseline, visible: measurement, value: "64" } },
     click(reviewBaseline, "ตรวจสอบข้อมูล", "ตรวจชื่อผู้ป่วย วันที่ และค่าที่กรอกก่อนยืนยัน", { ...baseline, visible: saveBaseline }),

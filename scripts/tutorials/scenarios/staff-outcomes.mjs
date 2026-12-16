@@ -35,7 +35,7 @@ export const final = {
   steps: [
     ...patient.steps,
     click(details, "ตรวจข้อกำหนดก่อนประเมิน", "เปิดรายละเอียดโปรแกรมเมื่อเปิดครบอย่างน้อยหกครั้งและจบทุกครั้งที่เปิดแล้ว", assessment),
-    explain(assessment, "ตรวจสอบวันที่ประเมิน", "ตรวจว่าวันที่ตรงกับวันที่ประเมินจริงก่อนกรอกข้อมูล"),
+    { ...explain(assessment, "ตรวจสอบวันที่ประเมิน", "ตรวจว่าวันที่ตรงกับวันที่ประเมินจริงก่อนกรอกข้อมูล"), capture: "assessmentDate" },
     { action: "fill", target: weight, value: "64", heading: "กรอกข้อมูลที่มี",
       description: "กรอกอย่างน้อยหนึ่งรายการ ตัวอย่างนี้ใช้น้ำหนักสมมติ 64 กิโลกรัมเพื่อสาธิตเท่านั้น",
       expected: { path, visible: weight, value: "64" } },

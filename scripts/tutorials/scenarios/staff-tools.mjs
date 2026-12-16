@@ -37,7 +37,7 @@ function tool(id, fixture, name, next, entries, round = first, submit = "บั�
 }
 
 export const routine = tool("routine", "staff-routine", "ตารางชีวิตของฉัน", "ทางเลือกสุขภาพ", [
-  { action: "today", target: { role: "label", name: "วัน เดือน ปี" }, heading: "เลือกวันที่ของตาราง",
+  { action: "today", capture: "routineDate", target: { role: "label", name: "วัน เดือน ปี" }, heading: "เลือกวันที่ของตาราง",
     description: "เลือกวันที่ตรงกับกิจวัตรที่บันทึก ตัวอย่างนี้ใช้วันนี้" },
   fill("เวลา", routineEntry.timeText, "ระบุเวลา"),
   fill("กิจวัตรประจำวัน", routineEntry.activity, "บันทึกกิจวัตรในช่วงเวลานี้"),

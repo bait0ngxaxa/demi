@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { hospital, validateComposition, guide, timeline } from "./composition.mjs";
+import { hospital, osm, validateComposition, guide, timeline } from "./composition.mjs";
 import { registry } from "./registry.mjs";
 import { scenarioHash } from "./manual.mjs";
 import { digest, resolveClip, verifyProfile } from "./composition-input.mjs";
@@ -113,6 +113,16 @@ it("binds a mutation to a single safe, verified run even if other directories ex
   mkdirSync(join(dir, "../../other-run"));
   expect(verifyProfile(resolve(), { frames: 50 }).frames).toBe(50);
   expect(() => verifyProfile(resolve(), { frames: 49 })).toThrow();
+  const previous = { ...s, steps: s.steps.map(step => {
+    const copy = { ...step };
+    delete copy.capture;
+    return copy;
+  }) };
+  const historical = { ...pin, revision: "7af0de0a0034a7cbfc8e6f7c6b512c2120cd97b5" };
+  historical.manifest = save("manifest.json", { ...m, revision: historical.revision, scenarioHash: scenarioHash(previous) });
+  expect(resolveClip(base, s, "desktop", historical).scenarioHash).toBe(scenarioHash(previous));
+  expect(() => resolveClip(base, { ...s, purpose: "เปลี่ยนเนื้อหา" }, "desktop", historical)).toThrow();
+  pin.manifest = save("manifest.json", m);
   for (const change of [{ run: "../escape" }, { sha256: "wrong" }, { disposition: "" }]) {
     expect(() => resolveClip(base, s, "desktop", { ...pin, ...change })).toThrow();
   }
@@ -157,4 +167,18 @@ it("never publishes partial results or overwrites an earlier release", async () 
   })).rejects.toThrow();
   expect(readdirSync(releases)).toEqual(before);
   expect(readdirSync(previous).sort()).toEqual(files);
+});
+
+it("covers every OSM topic once, in eight chapters, without MEMBER scenes", () => {
+  const scenes = osm.chapters.flatMap(c => c.scenarios);
+  expect(osm.chapters).toHaveLength(8);
+  expect(scenes[0]).toBe("osm-workspace-navigation");
+  expect(scenes.at(-1)).toBe("osm-program-report");
+  expect(scenes.toSorted()).toEqual([...scenarios.values()].filter(s => s.role === "OSM").map(s => s.id).sort());
+  for (const replacement of [[], [ids[0]], [scenes[0], scenes[0]]]) {
+    const changed = structuredClone(osm);
+    changed.chapters[0].scenarios.splice(0, 1, ...replacement);
+    expect(() => validateComposition(changed)).toThrow();
+  }
+  expect(() => validateComposition({ ...osm, role: "MEMBER" })).toThrow();
 });

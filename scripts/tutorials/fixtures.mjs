@@ -1,6 +1,8 @@
+import { prepareVisit } from "./fixtures/visits.mjs";
+import { prepareAssessment } from "./fixtures/assessments.mjs";
 import assert from "node:assert/strict";
 
-export const fixtures = {
+const profiles = {
   "staff-assignment": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareAssignment },
   "staff-baseline": { roles: ["MEMBER"], stage: "baseline", patientOnly: true, intake: true, verify: prepareBaseline },
   "staff-open": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareProgram },
@@ -54,8 +56,60 @@ export const fixtures = {
   "staff-score": { roles: ["MEMBER"], verify: prepareScore },
   "staff-skip": { roles: ["MEMBER"], verify: prepareSkip },
   "staff-round": { roles: ["MEMBER"], round: true },
+  "osm-name": { roles: ["OSM"], verify: prepareName },
+  "osm-pam": { roles: ["OSM"], verify: context => prepareAssessment(context, "PAM", 5) },
+  "osm-proms": { roles: ["OSM"], verify: context => prepareAssessment(context, "PROMS", 4) },
+  "osm-home": { roles: ["OSM"], appointment: true, verify: prepareHomeVisit },
+  "osm-appointments": { roles: ["OSM"], appointment: true },
+  "osm-visit": { roles: ["OSM"], appointment: true, stage: "visit" },
+  "osm-accept": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "accept") },
+  "osm-acknowledge": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "acknowledge") },
+  "osm-request": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "request") },
+  "osm-coordinate": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "coordinate") },
+  "osm-directory": { roles: ["OSM"], stage: "directory" },
+  "osm-baseline": { roles: ["OSM"], stage: "directory" },
+  "osm-report": { roles: ["OSM"], stage: "second" },
   "assigned-round": { roles: ["OSM"] },
   "round-vitals-ready": { roles: ["OSM", "MEMBER"], verify: prepareVitals },
+};
+
+function assigned(profile) {
+  return { ...profile, roles: ["OSM"] };
+}
+
+export const fixtures = {
+  ...profiles,
+  "osm-choice": assigned(profiles["staff-choice"]),
+  "osm-ruler": assigned(profiles["staff-ruler"]),
+  "osm-chart": assigned(profiles["staff-chart"]),
+  "osm-routine": assigned(profiles["staff-routine"]),
+  "osm-change": assigned(profiles["staff-change"]),
+  "osm-dream": assigned(profiles["staff-dream"]),
+  "osm-habit": assigned(profiles["staff-habit"]),
+  "osm-skip": assigned(profiles["staff-skip"]),
+  "osm-intake": { roles: ["OSM"], stage: "osm-baseline", intake: true, verify: prepareBaseline },
+  "osm-open": { roles: ["OSM"], stage: "osm-open", intake: true, verify: prepareProgram },
+  "osm-final": assigned(profiles["staff-final"]),
+  "osm-end": assigned(profiles["staff-end"]),
+  "osm-history": { roles: ["OSM"], stage: "second" },
+  "osm-plan": { roles: ["OSM"], stage: "third", check: async (db, scope) => {
+    assert.equal(await db.patientGoalPlan.count({ where: scope }), 1);
+  } },
+  "osm-repeat": { roles: ["OSM"], stage: "second", verify: ({ db, actor, scope }) => {
+    const round = { ...scope, roundNumber: 2 };
+    return prepareVitals({ db, actor, round, open: async () => {
+      assert.equal(await db.patientProgramRoundCompletion.count({ where: round }), 0);
+      assert.equal(await db.patientProgramRound.count({ where: { ...round, patientProgram: { status: "ACTIVE" } } }), 1);
+    } });
+  } },
+  "osm-manage": { roles: ["OSM"], stage: "six", verify: context => prepareExtra(context, true) },
+  "osm-extra": assigned(profiles["staff-extra"]),
+  "osm-goal": assigned(profiles["staff-goal"]),
+  "osm-adjust": assigned(profiles["staff-adjust"]),
+  "osm-follow": assigned(profiles["staff-follow"]),
+  "osm-review": assigned(profiles["staff-review"]),
+  "osm-path": assigned(profiles["staff-path"]),
+  "osm-closing": assigned(profiles["staff-closing"]),
 };
 
 export const measurements = {
@@ -98,10 +152,20 @@ export async function verifyFixture(db, fixture, scenario) {
   }
   assert(programId);
   if (scenario.role === "OSM") {
-    assert.equal(await db.osmHospitalRelationship.count({ where: active }), 1);
+    assert.equal(await db.osmHospitalRelationship.count({ where: { ...active, hospital: { status: "ACTIVE" } } }), 1);
+    if (profile.appointment) {
+      const context = { db, actor, fixture };
+      return profile.verify ? profile.verify(context) : prepareVisit(context, profile.stage === "visit");
+    }
     assert.equal(await db.patientOsmAssignment.count({ where: {
       patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
     } }), 1);
+    if (profile.intake) return profile.verify({ db, actor, fixture });
+    if (profile.stage === "directory") {
+      if (scenario.fixture === "osm-baseline") await profiles["hospital-baseline"].check(db, relationshipId);
+      return;
+    }
+    if (profile.stage) return verifyHistory(db, actor, fixture, profile);
   }
   const round = { patientProgramId: programId, patientHospitalRelationshipId: relationshipId, roundNumber: 1 };
   const open = async () => {
@@ -113,7 +177,7 @@ export async function verifyFixture(db, fixture, scenario) {
 }
 
 async function prepareVitals({ db, actor, round, open }) {
-  for (const stepCode of ["VITALS", "KNOW_SELF"]) {
+  for (const stepCode of ["VITALS", round.roundNumber === 2 ? "HEALTH_PLAN_REVIEW" : "KNOW_SELF"]) {
     assert.equal(await db.patientProgramRoundPlanItem.count({ where: { ...round, stepCode, removedAt: null } }), 1);
     assert.equal(await db.patientProgramRoundStepSkip.count({ where: { ...round, stepCode } }), 0);
   }
@@ -307,36 +371,6 @@ async function prepareClosure({ db, actor, round, open }) {
   };
 }
 
-async function prepareAssessment({ db, actor, round, open }, instrument, total) {
-  const { patientProgramId, patientHospitalRelationshipId } = round;
-  const assessments = db.screeningAssessment;
-  const activities = db.patientProgramRoundActivity;
-  const entry = { ...round, toolCode: instrument };
-  assert.equal(await db.patientProgramRoundPlanItem.count({ where: {
-    ...round, removedAt: null, stepCode: instrument,
-  } }), 1);
-  assert.equal(await assessments.count({ where: { patientProgramId } }), 0);
-  assert.equal(await activities.count({ where: entry }), 0);
-  const before = await assessments.count();
-  const prefix = instrument.toLowerCase();
-  const answers = Object.fromEntries(Array.from({ length: total }, (_, i) => [prefix + "-" + (i + 1), 3]));
-  return async () => {
-    await open();
-    assert.equal(await assessments.count(), before + 1);
-    const row = await assessments.findFirstOrThrow({
-      where: { patientProgramId, patientHospitalRelationshipId, conductedByUserId: actor.id, instrument,
-        questionSetKey: "demi-" + prefix, questionSetVersion: "booklet-v1" },
-      select: { id: true, responses: true, submittedAt: true },
-    });
-    assert.deepEqual(row.responses, { answers });
-    assert.equal(await activities.count({ where: { ...entry, recordedByUserId: actor.id, mode: "RECORDED",
-      linkedRecordId: row.id, performedAt: row.submittedAt } }), 1);
-    assert.equal(await db.auditEvent.count({ where: {
-      action: "screening.submitted", resourceType: "ScreeningAssessment", actorUserId: actor.id, resourceId: row.id,
-    } }), 1);
-  };
-}
-
 async function verifyHistory(db, actor, fixture, profile) {
   const scope = { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId };
   assert(scope.patientProgramId);
@@ -352,6 +386,7 @@ async function verifyHistory(db, actor, fixture, profile) {
     assert.deepEqual(rounds.map(row => row.roundNumber), [...previous, roundNumber]);
     assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: { in: previous } } }), previous.length);
     assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber } }), 0);
+    if (profile.check) return profile.check(db, scope);
     return profile.verify({ db, actor, scope });
   }
   assert.deepEqual(rounds.map(row => row.roundNumber), reporting ? [1, 2] : [1, 2, 3, 4, 5, 6]);
@@ -367,7 +402,7 @@ async function verifyHistory(db, actor, fixture, profile) {
 async function prepareFinal({ db, actor, scope, current }) {
   const assessments = db.patientFinalAssessment;
   const before = await assessments.count();
-  return async ({ serviceDate }) => {
+  return async ({ assessmentDate: serviceDate }) => {
     assert.equal(await assessments.count(), before + 1);
     const row = await assessments.findFirstOrThrow({
       where: { ...scope, recordedByUserId: actor.id, weight: 64 }, select: { id: true, serviceDate: true },
@@ -396,7 +431,7 @@ async function prepareEnd({ db, actor, scope, current }) {
 
 export const extraTitle = "ทบทวนตารางกิจกรรมกับผู้ป่วย";
 
-async function prepareExtra({ db, actor, scope }) {
+async function prepareExtra({ db, actor, scope }, removed = false) {
   const round = { ...scope, roundNumber: 7 };
   const plans = db.patientProgramRoundPlanItem;
   assert.equal(await plans.count({ where: round }), 0);
@@ -408,9 +443,11 @@ async function prepareExtra({ db, actor, scope }) {
     assert.equal(await plans.count({ where: round }), 1);
     const item = await plans.findFirstOrThrow({
       where: { ...round, origin: "ADDED", stepCode: "CUSTOM", customTitle: extraTitle,
-        addedByUserId: actor.id, removedAt: null, doneAt: null }, select: { id: true },
+        addedByUserId: actor.id, doneAt: null,
+        ...(removed ? { removedAt: { not: null }, removedByUserId: actor.id } : { removedAt: null }) }, select: { id: true },
     });
     for (const [resourceId, action, resourceType] of [
+      ...(removed ? [[item.id, "patient_program_round_plan_item.removed", "PatientProgramRoundPlanItem"]] : []),
       [opened.id, "patient_program_round.opened", "PatientProgramRound"],
       [item.id, "patient_program_round_plan_item.added", "PatientProgramRoundPlanItem"],
     ]) {
@@ -441,7 +478,27 @@ async function prepareRequest(context) {
   };
 }
 
-async function appointmentCheck({ db, actor, fixture }, create, sourceServiceRequestId = null) {
+async function prepareHomeVisit(context) {
+  await prepareVisit(context, false);
+  const { db, actor, fixture } = context;
+  const check = await appointmentCheck(context, true, null, true);
+  const before = await db.patientAppointment.findUniqueOrThrow({ where: { id: fixture.appointmentId } });
+  return async observed => {
+    await check(observed);
+    assert.deepEqual(await db.patientAppointment.findUniqueOrThrow({ where: { id: fixture.appointmentId } }), before);
+    const appointmentId = observed.appointmentId;
+    const saved = await db.patientAppointment.findUniqueOrThrow({
+      where: { id: appointmentId, assignedOsmUserId: actor.id, locationDetail: null }, select: { updatedAt: true },
+    });
+    assert.equal(await db.patientAppointmentAssigneeAcceptance.count({ where: { appointmentId,
+      acceptedByUserId: actor.id, sourceAppointmentUpdatedAt: saved.updatedAt } }), 1);
+    assert.equal(await db.auditEvent.count({ where: { actorUserId: actor.id, resourceId: appointmentId,
+      resourceType: "PatientAppointment", action: "appointment.assignment_accepted" } }), 1);
+    await prepareVisit(context, false);
+  };
+}
+
+async function appointmentCheck({ db, actor, fixture }, create, sourceServiceRequestId = null, homeVisit = false) {
   const appointments = db.patientAppointment;
   const patientHospitalRelationshipId = fixture.relationshipId;
   const existing = await appointments.findUniqueOrThrow({
@@ -470,7 +527,7 @@ async function appointmentCheck({ db, actor, fixture }, create, sourceServiceReq
     assert.equal(await appointments.count(), before + Number(create));
     assert.equal(await appointments.count({ where: {
       ...(create ? {
-        locationType: sourceServiceRequestId ? "HOME_VISIT" : "CLINIC",
+        locationType: sourceServiceRequestId || homeVisit ? "HOME_VISIT" : "CLINIC",
         serviceCode: sourceServiceRequestId ? "SCREENING" : null,
         osmAssignmentIdAtCreation: assignment.id,
       } : existing),
@@ -500,7 +557,7 @@ async function prepareReview({ db, actor, scope }) {
 async function prepareHabit({ db, actor, round }) {
   return bookletCheck(db, actor, round, "MICRO_HABIT",
     db.patientProgramServiceOneMicroHabit, "patient_program.service_one.micro_habit_recorded",
-    ({ schedule }) => ({ goal: habit, contractMade: false, targetDate: new Date(schedule + "T00:00:00Z") }));
+    ({ targetDate }) => ({ goal: habit, contractMade: false, targetDate: new Date(targetDate + "T00:00:00Z") }));
 }
 
 async function bookletCheck(db, actor, round, toolCode, records, action, expected) {
@@ -577,7 +634,7 @@ async function prepareFollow({ db, actor, scope }) {
     where: { ...scope, roundNumber: 1 }, select: { id: true, items: { select: { activityCode: true, targetDays: true } } },
   });
   assert.deepEqual(plan.items, [{ activityCode: "stop_sweet", targetDays: 4 }]);
-  return async ({ serviceDate }) => {
+  return async ({ followupDate: serviceDate }) => {
     assert.equal(await followups.count(), before + 1);
     assert.equal(await followups.count({ where: scope }), 1);
     const row = await followups.findFirstOrThrow({
@@ -605,7 +662,7 @@ export const routineEntry = { timeText: "07:00", activity: "รับประ�
 async function prepareRoutine({ db, actor, round }) {
   const records = db.patientProgramServiceOneRoutine;
   const verify = await bookletCheck(db, actor, round, "ROUTINE", records, "patient_program.service_one.routine_recorded",
-    ({ schedule }) => ({ routineDate: new Date(schedule + "T00:00:00Z") }));
+    ({ routineDate }) => ({ routineDate: new Date(routineDate + "T00:00:00Z") }));
   return async observed => {
     await verify(observed);
     const row = await records.findFirstOrThrow({
@@ -651,7 +708,7 @@ async function prepareBaseline({ db, actor, fixture }) {
   assert.equal(await db.patientBaseline.count({ where }), 0);
   assert.equal(await db.patientProgram.count({ where }), 0);
   const before = await db.patientBaseline.count();
-  return async ({ serviceDate }) => {
+  return async ({ baselineDate: serviceDate }) => {
     assert.equal(await db.patientBaseline.count(), before + 1);
     const saved = await db.patientBaseline.findFirstOrThrow({
       where: { ...where, recordedByUserId: actor.id, weight: 64, recordedOn: new Date(serviceDate + "T00:00:00Z") },

@@ -3,6 +3,16 @@ import { setTimeout as pace } from "node:timers/promises";
 import { profiles, readingTime } from "./scenario-schema.mjs";
 import { place, present, validateOverlay } from "./overlay.mjs";
 
+/** @returns {void} */
+export function captureDate(observed, key, value) {
+  const appointment = key === "schedule";
+  assert((appointment ? /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u : /^\d{4}-\d{2}-\d{2}$/u).test(value));
+  const date = new Date(value + (appointment ? ":00Z" : "T00:00:00Z"));
+  assert.equal(date.toISOString().slice(0, value.length), value);
+  assert(!Object.hasOwn(observed, key) || observed[key] === value, "Captured date changed");
+  observed[key] = value;
+}
+
 /** @returns {boolean} */
 export function matchesQuery(url, state, programId) {
   const query = state.search === undefined ? state.query ?? {} : { value: state.search };
@@ -84,6 +94,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       if (landmark === "followupSummary") return scope.getByRole("link", { name: label, exact: true })
         .and(page.locator('a[href$="%2Frounds%2F3"]'));
       if (role === "label") return scope.getByLabel(label, { exact: true });
+      if (role === "status") return scope.getByRole("status").filter({ hasText: label });
       if (role === "text") return scope.getByText(label, { exact: true });
       if (role === "testId") return scope.getByTestId(label);
       return scope.getByRole(role, { name: label, exact: true, level });
@@ -120,7 +131,8 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
     await page.goto(base + path(scenario.initial));
     await verify(scenario.initial);
     if (!recording) {
-      for (const destination of scenario.warmup ?? []) {
+      for (const [index, destination] of (scenario.warmup ?? []).entries()) {
+        Object.assign(trace, { action: "warmup", step: index + 1 });
         await page.goto(base + path(destination));
         await verify(destination);
       }
@@ -134,9 +146,6 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       console.log(device, index, step.action);
       const target = find(step.target);
       await target.waitFor();
-      if (step.target.role === "label" && step.target.name.startsWith("วันที่")) {
-        observed.serviceDate = await target.inputValue();
-      }
       trace.stage = "actionability";
       await target.evaluate((el) => el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }));
       await target.scrollIntoViewIfNeeded();
@@ -160,6 +169,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
       const final = index === steps.length && step.action === "instruction";
       await validateOverlay(page, trace, !final && step.action !== "click");
       trace.stage = "interaction";
+      if (step.action === "instruction" && step.capture) captureDate(observed, step.capture, await target.inputValue());
       switch (step.action) {
         case "navigate":
           await page.goto(base + path(step.expected));
@@ -170,12 +180,14 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
           assert.equal(pressed, index);
           break;
         case "today":
-        case "schedule":
-          observed.schedule = step.action === "today" ? bangkokDate(Date.now()) : nextWeek(Date.now());
-          if (await target.getAttribute("type") === "date") observed.schedule = observed.schedule.slice(0, 10);
-          await target.fill(observed.schedule);
-          assert.equal(await target.inputValue(), observed.schedule);
+        case "schedule": {
+          const value = step.action === "today" ? bangkokDate(Date.now()) : nextWeek(Date.now());
+          const expected = step.capture === "schedule" ? value : value.slice(0, 10);
+          await target.fill(expected);
+          captureDate(observed, step.capture, await target.inputValue());
+          assert.equal(observed[step.capture], expected);
           break;
+        }
         case "fill":
           await target.fill(step.value);
           break;

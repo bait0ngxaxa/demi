@@ -206,8 +206,8 @@ it("requires all six opened rounds completed before a first final assessment", a
   const check = await prepare();
   assessments = 1;
   await expect(prepare()).rejects.toThrow();
-  await expect(check({ serviceDate: "2026-12-14" })).rejects.toThrow();
-  await check({ serviceDate: "2026-12-15" });
+  await expect(check({ assessmentDate: "2026-12-14" })).rejects.toThrow();
+  await check({ assessmentDate: "2026-12-15" });
   rounds.push({ roundNumber: 7 });
   assessments = 0;
   await expect(prepare()).rejects.toThrow();

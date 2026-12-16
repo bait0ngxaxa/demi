@@ -28,7 +28,7 @@ export const micro = {
     click(microMenu.expected.visible, "เปิดเป้าหมายพฤติกรรมเล็ก ๆ", "เลือกกิจกรรมเป้าหมายพฤติกรรมเล็ก ๆ ในแผน", { ...first, visible: goal }),
     { action: "fill", target: goal, heading: "กรอกเป้าหมาย", description: "บันทึกสิ่งที่ผู้ป่วยตั้งใจทำ ตัวอย่างสมมติคือการจดกิจกรรมลงสมุด",
       value: habit, expected: { ...first, visible: goal, value: habit } },
-    { action: "schedule", target: date, heading: "ระบุวันที่", description: "เลือกวันที่ผู้ป่วยตั้งใจจะทำให้ได้ ตัวอย่างนี้เลือกอีกหนึ่งสัปดาห์",
+    { action: "schedule", capture: "targetDate", target: date, heading: "ระบุวันที่", description: "เลือกวันที่ผู้ป่วยตั้งใจจะทำให้ได้ ตัวอย่างนี้เลือกอีกหนึ่งสัปดาห์",
       expected: { ...first, visible: save } },
     click(save, "ตรวจเป้าหมายและวันที่", "ตรวจสอบข้อมูลแล้วเลือกบันทึกกิจกรรม", change),
     explain(change, "บันทึกเป้าหมายแล้ว", "ระบบเปิดกิจกรรมถัดไปในแผนครั้งนี้"),

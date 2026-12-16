@@ -28,8 +28,8 @@ export function validateComposition(input, scenarios = registry()) {
   return result;
 }
 
-function chapter(key, title, names) {
-  return { id: key, title, scenarios: names.split(" ").map(name => "hospital-staff-" + name) };
+function chapter(key, title, names, prefix = "hospital-staff-") {
+  return { id: key, title, scenarios: names.split(" ").map(name => prefix + name) };
 }
 
 export const hospital = validateComposition({
@@ -48,7 +48,23 @@ export const hospital = validateComposition({
     chapter("reports", "การประเมินผลและรายงาน", "achieve-score final-assessment program-complete program-report hospital-report"),
   ],
 });
-export const compositions = new Map([[hospital.role, hospital]]);
+export const osm = validateComposition({
+  id: "osm", role: "OSM", audience: "อาสาสมัครสาธารณสุขประจำหมู่บ้าน (อสม.)",
+  title: "คู่มือการใช้งาน DEMI สำหรับ อสม.",
+  purpose: "ฝึกดูแลผู้ป่วยที่รับผิดชอบ จัดบริการ ติดตามผล และประสานงานเฉพาะนัด",
+  devices: ["desktop", "mobile"],
+  chapters: [
+    chapter("workspace", "เริ่มต้นใช้งานและค้นหาผู้ป่วยที่รับผิดชอบ", "workspace-navigation assigned-patient-search", "osm-"),
+    chapter("services", "การตรวจข้อมูลผู้ป่วยและเข้าสู่การจัดบริการ", "patient-baseline patient-baseline-create program-open services", "osm-"),
+    chapter("first", "การจัดบริการครั้งแรกและแบบประเมิน", "round-vitals-save round-know-self round-pam round-proms", "osm-"),
+    chapter("tools", "เครื่องมือสุขภาพและกิจกรรมตามแผน", "round-floating-chart round-confidence round-routine round-health-choice round-micro-habit round-dream round-my-change", "osm-"),
+    chapter("ongoing", "การจัดบริการต่อเนื่องและจบรอบบริการ", "round-repeat-vitals round-plan-management round-skip round-complete extra-round-open", "osm-"),
+    chapter("plans", "แผนสุขภาพและการติดตามผล", "health-plan-view round-plan-review health-plan-create program-followup health-plan-adjust", "osm-"),
+    chapter("appointments", "การนัดหมายและการลงพื้นที่", "appointment-list appointment-accept appointment-acknowledge appointment-reschedule-request appointment-coordination home-visit-create one-off-visit", "osm-"),
+    chapter("progress", "การทบทวนผลและข้อจำกัดด้านสิทธิ์", "health-path-review round-history final-assessment program-complete program-report", "osm-"),
+  ],
+});
+export const compositions = new Map([[hospital.role, hospital], [osm.role, osm]]);
 export const notice = "แต่ละหัวข้อใช้ข้อมูลสมมติที่เตรียมแยกกัน ข้อมูลผู้ป่วยจึงอาจต่างกัน";
 
 /** @returns {object} */

@@ -8,7 +8,7 @@ const device = z.enum(["desktop", "mobile"]);
 const text = z.string().trim().min(1);
 const thai = text.regex(/[ก-๙]/u);
 const locator = z.strictObject({
-  role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "testId"]),
+  role: z.enum(["link", "button", "heading", "textbox", "combobox", "checkbox", "text", "label", "status", "testId"]),
   name: text,
   level: z.literal(2).optional(),
   group: thai.optional(),
@@ -25,11 +25,18 @@ const step = z
     action: z.enum(["navigate", "click", "fill", "schedule", "today", "select", "scroll", "wait", "instruction"]),
     value: text.optional(),
     mobileOnly: z.boolean().optional(),
+    capture: z.enum(["serviceDate", "assessmentDate", "baselineDate", "followupDate", "targetDate", "routineDate", "schedule"]).optional(),
     byLabel: z.boolean().optional(),
     expected: state,
     spotlight: z.boolean().default(true),
     cursor: z.boolean().default(true),
     seconds: z.number().min(2).max(60).optional(),
+  })
+  .refine(s => {
+    if (s.action === "schedule") return ["schedule", "targetDate"].includes(s.capture);
+    if (s.action === "today") return s.capture === "routineDate";
+    return !s.capture || (s.action === "instruction" && s.target.role === "label" &&
+      ["serviceDate", "assessmentDate", "baselineDate", "followupDate"].includes(s.capture));
   })
   .refine((s) => !s.byLabel || s.action === "select")
   .refine((s) => ["fill", "select"].includes(s.action) === (s.value !== undefined));
@@ -56,10 +63,16 @@ export const schema = z
   })
   .refine(s => ![s.initial, ...(s.warmup ?? [])].some(x => x.path.includes("[created]")))
   .refine(s => [s.completion, ...s.steps.map(x => x.expected)].every(x =>
-    !x.path.includes("[created]") || ["staff-book", "staff-request"].includes(s.fixture)))
+    !x.path.includes("[created]") || ["staff-book", "staff-request", "osm-home"].includes(s.fixture)))
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
+  .refine(s => fixtures[s.fixture].stage !== "visit" ||
+    [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map(step => step.expected)].every(state =>
+      ["/app", "/app/appointments", "/app/patients/[rel]/appointments/[aid]"].includes(state.path)))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
+      (s.fixture === "osm-home" && ["/app/patients/[rel]/appointments/new", "/app/patients/[rel]/appointments/[created]"].includes(x.path)) ||
+      (s.role === "OSM" && ["/app/appointments", "/app/patients/[rel]/baseline"].includes(x.path)) ||
+      (s.role === "OSM" && /^\/app\/patients\/\[rel\]\/programs\/\[pid\]\/rounds\/[23467]$/u.test(x.path)) ||
       (s.role === "MEMBER" && [
         "/app/patients/[rel]/programs/[pid]/rounds/4", "/app/patients/[rel]/programs/[pid]/rounds/3", "/app/patients/[rel]/programs/[pid]/followups/new",
         "/app/patients/[rel]/programs/[pid]/goals/new", "/app/patients/[rel]/programs/[pid]", "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
