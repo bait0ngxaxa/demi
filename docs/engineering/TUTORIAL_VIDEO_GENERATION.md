@@ -198,3 +198,5 @@ npm run tutorial:compose -- --role OSM --device all
 ```
 
 Only the generator needs the guarded disposable PostgreSQL environment. Shut it down before offline assembly. The final directory .artifacts/deliveries/<delivery-id>/osm/ contains desktop.mp4, mobile.mp4 and user-guide.md. Keep review samples and the generated timeline with the separate evidence in .artifacts/tutorials/compositions/osm/<run-id>/. Never publish individual scenes as the role delivery.
+
+The one-off scene stops at the assigned work list. The detail page also queries Program context and handles ForbiddenError there, while the direct assignment filter returns NotFoundError. See the visiting OSM case in patient-core-flow.integration.test.ts. Keep detail mutations blocked for this actor until the product issue is resolved. Recheck access and record fresh clips before extending the composition. The [OSM matrix and review record](../user-manual/OSM_TUTORIAL_SCOPE.md) identify the selected delivery and evidence.
