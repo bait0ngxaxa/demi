@@ -58,6 +58,9 @@ const profiles = {
   "osm-name": { roles: ["OSM"], verify: prepareName },
   "osm-pam": { roles: ["OSM"], verify: context => prepareAssessment(context, "PAM", 5) },
   "osm-proms": { roles: ["OSM"], verify: context => prepareAssessment(context, "PROMS", 4) },
+  "osm-directory": { roles: ["OSM"], stage: "directory" },
+  "osm-baseline": { roles: ["OSM"], stage: "directory" },
+  "osm-report": { roles: ["OSM"], stage: "second" },
   "assigned-round": { roles: ["OSM"] },
   "round-vitals-ready": { roles: ["OSM", "MEMBER"], verify: prepareVitals },
 };
@@ -128,6 +131,10 @@ export async function verifyFixture(db, fixture, scenario) {
     assert.equal(await db.patientOsmAssignment.count({ where: {
       patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
     } }), 1);
+    if (profile.stage === "directory") {
+      if (scenario.fixture === "osm-baseline") await profiles["hospital-baseline"].check(db, relationshipId);
+      return;
+    }
     if (profile.stage) return verifyHistory(db, actor, fixture, profile);
   }
   const round = { patientProgramId: programId, patientHospitalRelationshipId: relationshipId, roundNumber: 1 };

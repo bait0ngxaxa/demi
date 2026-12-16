@@ -16,6 +16,7 @@ import { review, micro, choice, confidence, pathReview, monthPlan, adjustment } 
 import osm from "./scenarios/osm-services.mjs";
 import staff from "./scenarios/hospital-staff-patient-search.mjs";
 import { assignedActivity } from "./scenarios/osm-activity.mjs";
+import { workspace, assignedSearch, baseline, progress } from "./scenarios/osm-directory.mjs";
 import patient from "./scenarios/patient-medications.mjs";
 
 /** @returns {Map<string, object>} */
@@ -32,6 +33,7 @@ export function register(definitions) {
 /** @returns {Map<string, object>} */
 export function registry() {
   return register([
+    workspace, assignedSearch, baseline, progress,
     assignedActivity(knowSelf, "osm-round-know-self", "osm-name"),
     assignedActivity(pam, "osm-round-pam", "osm-pam"),
     assignedActivity(proms, "osm-round-proms", "osm-proms"),

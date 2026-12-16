@@ -9,6 +9,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { HospitalStatus, MembershipStatus, MembershipType, Role, UserStatus } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { findAssignedPatientDirectory } from "@/modules/patient-directory/services/patient-directory-query-service";
 import { createAppointment } from "@/modules/appointments/services/appointment-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { createCaregiverAccountFromInvitation } from "@/modules/family/services/caregiver-account-claim-service";
@@ -549,6 +550,15 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       relationshipId, serviceCode: "SCREENING", preferredOsmRelationshipId: null,
       preferredDate: toServiceDateOnly(new Date(Date.now() + 7 * DAY_MS)), preferredSlot: "MORNING",
     });
+  } else if (tutorialStage === "directory") {
+    await provisionPatientFixture(owner.actor, {
+      identity: { namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: extraIdentity(8) },
+      targetHospitalId: hospital.id, givenName: "สมชาย", familyName: "ตัวอย่าง", hospitalNumber: "HN-OTHER",
+    });
+    const assigned = await findAssignedPatientDirectory(osm.actor, { lookupType: "NAME", value: "สมชาย", page: 1 });
+    if (assigned.items.length !== 1 || assigned.items[0]?.patientHospitalRelationshipId !== relationshipId) {
+      throw new Error("Unexpected assigned patient search scope");
+    }
   } else if (tutorialStage && tutorialStage !== "baseline" && tutorialStage !== "reschedule") {
     const patientProgramId = program.patientProgramId;
     if (tutorialStage === "path") {
