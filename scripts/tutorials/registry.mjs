@@ -35,6 +35,16 @@ export function register(definitions) {
 export function registry() {
   return register([
     ...osmAppointments, workspace, assignedSearch, baseline, progress,
+    { ...createBaseline, id: "osm-patient-baseline-create", fixture: "osm-intake", role: "OSM",
+      initial: { ...createBaseline.initial, path: "/app/patients/assigned" },
+      prerequisite: "ผู้ป่วยที่คุณดูแลยังไม่มีข้อมูลตั้งต้นและยังไม่เปิดโปรแกรม" },
+    { ...program, id: "osm-program-open", fixture: "osm-open", role: "OSM",
+      initial: { ...program.initial, path: "/app/patients/assigned" },
+      prerequisite: "เลือกผู้ป่วยที่คุณดูแลซึ่งมีข้อมูลตั้งต้นแล้วและยังไม่มีโปรแกรมที่เปิดอยู่" },
+    { ...final, id: "osm-final-assessment", fixture: "osm-final", role: "OSM", initial: progress.initial,
+      prerequisite: "เปิดรายชื่อผู้ป่วยที่คุณดูแล " + final.prerequisite },
+    { ...end, id: "osm-program-complete", fixture: "osm-end", role: "OSM", initial: progress.initial,
+      prerequisite: "เปิดรายชื่อผู้ป่วยที่คุณดูแล " + end.prerequisite },
     assignedActivity(knowSelf, "osm-round-know-self", "osm-name"),
     assignedActivity(pam, "osm-round-pam", "osm-pam"),
     assignedActivity(proms, "osm-round-proms", "osm-proms"),

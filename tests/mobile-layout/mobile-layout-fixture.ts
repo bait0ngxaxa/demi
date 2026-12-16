@@ -565,7 +565,7 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     if (assigned.items.length !== 1 || assigned.items[0]?.patientHospitalRelationshipId !== relationshipId) {
       throw new Error("Unexpected assigned patient search scope");
     }
-  } else if (tutorialStage && tutorialStage !== "baseline" && tutorialStage !== "reschedule") {
+  } else if (tutorialStage && !["baseline", "reschedule", "osm-baseline", "osm-open"].includes(tutorialStage)) {
     const patientProgramId = program.patientProgramId;
     if (tutorialStage === "path") {
       await recordPatientProgramRoundVitals(owner.actor, {
@@ -615,7 +615,12 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       givenName: "มาลี", familyName: "ตัวอย่าง", hospitalNumber: "HN-INTAKE",
     });
     await prisma.user.update({ where: { id: intake.userId }, data: { status: UserStatus.ACTIVE } });
-    if (tutorialStage !== "baseline") await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
+    if (tutorialStage === "osm-baseline" || tutorialStage === "osm-open") {
+      await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: intake.relationshipId, osmUserId: osm.actor.userId });
+    }
+    if (tutorialStage !== "baseline" && tutorialStage !== "osm-baseline") {
+      await createPatientBaseline(owner.actor, baselineInput(intake.relationshipId));
+    }
     intakeRelationshipId = intake.relationshipId;
   }
 

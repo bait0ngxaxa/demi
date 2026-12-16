@@ -89,6 +89,10 @@ export const fixtures = {
   "osm-dream": assigned(profiles["staff-dream"]),
   "osm-habit": assigned(profiles["staff-habit"]),
   "osm-skip": assigned(profiles["staff-skip"]),
+  "osm-intake": { roles: ["OSM"], stage: "osm-baseline", intake: true, verify: prepareBaseline },
+  "osm-open": { roles: ["OSM"], stage: "osm-open", intake: true, verify: prepareProgram },
+  "osm-final": assigned(profiles["staff-final"]),
+  "osm-end": assigned(profiles["staff-end"]),
   "osm-extra": assigned(profiles["staff-extra"]),
   "osm-goal": assigned(profiles["staff-goal"]),
   "osm-adjust": assigned(profiles["staff-adjust"]),
@@ -146,6 +150,7 @@ export async function verifyFixture(db, fixture, scenario) {
     assert.equal(await db.patientOsmAssignment.count({ where: {
       patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
     } }), 1);
+    if (profile.intake) return profile.verify({ db, actor, fixture });
     if (profile.stage === "directory") {
       if (scenario.fixture === "osm-baseline") await profiles["hospital-baseline"].check(db, relationshipId);
       return;
