@@ -3128,7 +3128,7 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
     }
     const atClinicForCurrent = await createAppointment(owner.actor, appointmentInput(patient.relationshipId, { assignedOsmUserId: currentOsm.userId, locationType: "CLINIC" }));
     await expect(getAppointmentDetail(currentOsm.actor, patient.relationshipId, atClinicForCurrent.appointmentId))
-      .resolves.toMatchObject({ isOneOffVisit: false, isAppointmentOnlyViewer: false, canAcceptAssignment: true });
+      .resolves.toMatchObject({ isOneOffVisit: false, isAppointmentOnlyViewer: false, canRequestCancellationOnBehalf: true, canAcceptAssignment: true });
 
     const foreignOsm = await createOsmActor(otherHospital.id);
     const suspendedRelationship = await createOsmActor(hospital.id);
@@ -3188,7 +3188,7 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
       .toEqual([{ recipientUserId: visitOsm.userId }]);
 
     await expect(getAppointmentDetail(visitOsm.actor, relationshipId, appointmentId)).resolves.toMatchObject({
-      appointmentId, isOneOffVisit: true, isAppointmentOnlyViewer: true, canAcceptAssignment: true, canProxyPatientActions: true, canManage: false, canHospitalManage: false,
+      appointmentId, isOneOffVisit: true, isAppointmentOnlyViewer: true, canRequestCancellationOnBehalf: false, canAcceptAssignment: true, canProxyPatientActions: true, canManage: false, canHospitalManage: false,
       // AP-5: ผู้นัดหมาย is the creating OWNER (no profession), shown as เจ้าหน้าที่.
       appointer: { displayName: owner.displayName, role: "STAFF" },
     });
@@ -3201,10 +3201,17 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
     await expect(rescheduleAppointment(visitOsm.actor, rescheduleInput(relationshipId, appointmentId, created.updatedAt, { assignedOsmUserId: visitOsm.userId, locationType: "HOME_VISIT" })))
       .rejects.toBeInstanceOf(ForbiddenError);
     await expect(cancelAppointment(visitOsm.actor, transitionInput(relationshipId, appointmentId, created.updatedAt))).rejects.toBeInstanceOf(ForbiddenError);
+    const notificationCount = await prisma.appointmentLineNotification.count({ where: { appointmentId } });
     await expect(requestAppointmentCancellationOnBehalfOfPatient(visitOsm.actor, {
       ...transitionInput(relationshipId, appointmentId, created.updatedAt),
       submissionNonce: randomUUID(),
     })).rejects.toBeInstanceOf(ForbiddenError);
+
+    expect(await prisma.patientAppointmentCancellationRequest.count({ where: { appointmentId } })).toBe(0);
+    expect(await prisma.auditEvent.count({
+      where: { actorUserId: visitOsm.userId, action: "appointment.cancellation_requested" },
+    })).toBe(0);
+    expect(await prisma.appointmentLineNotification.count({ where: { appointmentId } })).toBe(notificationCount);
 
     // The five appointment actions.
     await expect(acknowledgeAppointmentOnBehalfOfPatient(visitOsm.actor, transitionInput(relationshipId, appointmentId, created.updatedAt)))

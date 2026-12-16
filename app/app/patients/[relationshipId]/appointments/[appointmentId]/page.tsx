@@ -18,7 +18,7 @@ import {
   APPOINTMENT_STATUS_LABELS,
   type AppointmentStatusValue,
 } from "@/modules/appointments/domain/appointment-definitions";
-import { getFollowupHistoryForProgram } from "@/modules/followups/services/followup-query-service";
+import { getFollowupCreateContext, getFollowupHistoryForProgram } from "@/modules/followups/services/followup-query-service";
 import { getAppointmentDetail } from "@/modules/appointments/services/appointment-query-service";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import {
@@ -83,12 +83,10 @@ async function resolveActor() {
 }
 
 function AppointmentDetailView({
-  activeProgram,
-  canRecordProgram,
+  clinicalContext,
   detail, pendingRequestSummary, rescheduleRequests,
 }: {
-  activeProgram: PatientProgramProjection | null;
-  canRecordProgram: boolean;
+  clinicalContext: Awaited<ReturnType<typeof loadClinicalContext>> | undefined;
   detail: Awaited<ReturnType<typeof getAppointmentDetail>>;
   pendingRequestSummary?: React.ReactNode;
   rescheduleRequests?: React.ReactNode;
@@ -98,10 +96,9 @@ function AppointmentDetailView({
     ? APPOINTMENT_LOCATION_LABELS[detail.locationType]
     : "ไม่ระบุสถานที่";
   const responsiblePresentation = appointmentAssigneePresentation(detail);
-  const followupContext = getAppointmentFollowupContext({
-    activeProgram,
+  const followupContext = clinicalContext && getAppointmentFollowupContext({
+    ...clinicalContext,
     appointmentId: detail.appointmentId,
-    canRecordProgram,
     relationshipId,
   });
 
@@ -130,16 +127,17 @@ function AppointmentDetailView({
         {pendingRequestSummary}
         {detail.status === "COMPLETED" ? (
           <Alert variant="info">
-            <p className="font-semibold">นัดหมายนี้เสร็จสิ้นแล้ว</p>
+            <p className="font-semibold">{followupContext?.description ?? "นัดหมายนี้เสร็จสิ้นแล้ว"}</p>
             <p className="mt-1">สถานะนัดหมายไม่ได้ยืนยันว่ามีบันทึกการติดตามผลหรือการจบโปรแกรมต้องตรวจรายการดูแลแยกกัน</p>
-            <p className="mt-1">{followupContext.description}</p>
-            <Link
-              className="mt-3 inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-brand-strong transition-colors hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={followupContext.href}
-              prefetch={false}
-            >
-              {followupContext.label}
-            </Link>
+            {followupContext && (
+              <Link
+                className="mt-3 inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-brand-strong transition-colors hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                href={followupContext.href}
+                prefetch={false}
+              >
+                {followupContext.label}
+              </Link>
+            )}
           </Alert>
         ) : null}
 
@@ -250,6 +248,7 @@ function AppointmentDetailView({
           cancellationRequests={detail.cancellationRequests}
           canManage={detail.canHospitalManage ?? detail.canManage}
           canProxyPatientActions={detail.canProxyPatientActions}
+          canRequestCancellationOnBehalf={detail.canRequestCancellationOnBehalf}
           canRecordCoordination={detail.canRecordCoordination}
           coordinationEvents={detail.coordinationEvents}
           coordinationSubmissionNonce={randomUUID()}
@@ -310,15 +309,26 @@ function AppointmentDetailView({
   );
 }
 
-async function loadClinicalContext(actor: Awaited<ReturnType<typeof resolveActor>>, relationshipId: string) {
+async function loadClinicalContext(
+  actor: Awaited<ReturnType<typeof resolveActor>>,
+  relationshipId: string,
+  completedAppointmentId: string | null,
+) {
+  let activeProgram: PatientProgramProjection | null | undefined;
   try {
-    const { active } = await getPatientProgramPageContext(actor, relationshipId);
-    const history = active ? await getFollowupHistoryForProgram(actor, active.programId) : null;
-    return { active, canRecord: history?.canRecord ?? false };
+    activeProgram = (await getPatientProgramPageContext(actor, relationshipId)).active;
+    if (activeProgram) {
+      const history = await getFollowupHistoryForProgram(actor, activeProgram.programId);
+      return { activeProgram, canRecordFollowup: history.canRecord };
+    }
+
+    // The standalone destination checks record access and eligibility of this exact appointment.
+    if (completedAppointmentId) await getFollowupCreateContext(actor, relationshipId, completedAppointmentId);
+    return { activeProgram: null, canRecordFollowup: completedAppointmentId !== null };
   } catch (error: unknown) {
-    // Clinical reads can conceal denied access as not found. Appointment access is checked separately.
-    if (error instanceof ForbiddenError || error instanceof NotFoundError) return null;
-    throw error;
+    if (!(error instanceof ForbiddenError || error instanceof NotFoundError)) throw error;
+    // A denied follow-up lookup does not revoke independently established program read access.
+    return activeProgram === undefined ? null : { activeProgram, canRecordFollowup: false };
   }
 }
 
@@ -329,13 +339,15 @@ export default async function AppointmentDetailPage({
   const actor = await resolveActor();
   const { relationshipId, appointmentId } = await params;
   let detail;
-  let programContext;
+  let clinicalContext;
   let rescheduleHistory;
 
   try {
     detail = await getAppointmentDetail(actor, relationshipId, appointmentId);
-    [programContext, rescheduleHistory] = await Promise.all([
-      detail.isAppointmentOnlyViewer ? null : loadClinicalContext(actor, relationshipId),
+    [clinicalContext, rescheduleHistory] = await Promise.all([
+      detail.isAppointmentOnlyViewer
+        ? undefined
+        : loadClinicalContext(actor, relationshipId, detail.status === "COMPLETED" ? appointmentId : null),
       getAppointmentRescheduleHistory(actor, relationshipId, appointmentId),
     ]);
   } catch (error: unknown) {
@@ -372,8 +384,7 @@ export default async function AppointmentDetailPage({
         appointmentId={appointmentId}
         appointmentSummary={`${detail.patient.hospital.name} · ${formatDate(detail.scheduledAt)}`}
       />}
-      activeProgram={programContext?.active ?? null}
-      canRecordProgram={programContext?.canRecord ?? false}
+      clinicalContext={clinicalContext}
       detail={detail}
     />
   );

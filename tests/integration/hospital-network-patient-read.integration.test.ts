@@ -271,7 +271,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
         const detail = await getAppointmentDetail(n.parentOwner, n.relationshipId, appointment.appointmentId);
         expect(detail).toMatchObject({
           isOneOffVisit: true, isAppointmentOnlyViewer: false, canHospitalManage: false,
-          canAcceptAssignment: false, canProxyPatientActions: false, canRecordCoordination: false,
+          canAcceptAssignment: false, canRequestCancellationOnBehalf: false, canProxyPatientActions: false, canRecordCoordination: false,
         });
         expect(detail.contactPhones).toEqual({
           assignedOsmPhone: null,

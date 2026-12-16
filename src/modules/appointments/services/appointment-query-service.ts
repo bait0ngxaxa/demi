@@ -650,7 +650,11 @@ export async function getAppointmentDetail(
   relationshipId: unknown,
   appointmentId: unknown,
   dependencies: AppointmentQueryDependencies = {},
-): Promise<AppointmentDetail & { contactPhones: AppointmentContactPhones; isAppointmentOnlyViewer: boolean }> {
+): Promise<AppointmentDetail & {
+  contactPhones: AppointmentContactPhones;
+  isAppointmentOnlyViewer: boolean;
+  canRequestCancellationOnBehalf: boolean;
+}> {
   const parsedRelationshipId = appointmentRelationshipIdSchema.safeParse(relationshipId);
   const parsedAppointmentId = appointmentIdSchema.safeParse(appointmentId);
 
@@ -717,6 +721,8 @@ export async function getAppointmentDetail(
       ),
       contactPhones,
       isAppointmentOnlyViewer: access.scopes.visitOsm,
+      // Only a current care assignment authorizes an OSM_PROXY cancellation request.
+      canRequestCancellationOnBehalf: access.scopes.exactOsmAssignment,
     };
   } catch (error: unknown) {
     if (error instanceof ApplicationError) {

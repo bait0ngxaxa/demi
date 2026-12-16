@@ -11,7 +11,7 @@ describe("getAppointmentFollowupContext", () => {
     const context = getAppointmentFollowupContext({
       activeProgram: { programId },
       appointmentId,
-      canRecordProgram: false,
+      canRecordFollowup: false,
       relationshipId,
     });
 
@@ -20,7 +20,7 @@ describe("getAppointmentFollowupContext", () => {
       href: `/app/patients/${relationshipId}/programs/${programId}`,
       label: "ดูโปรแกรมปัจจุบัน",
     });
-    expect(context.description).not.toContain("คุณสามารถบันทึก");
+    expect(context?.description).not.toContain("คุณสามารถบันทึก");
   });
 
   it("keeps completed Appointment context inside the writable active Program", () => {
@@ -28,7 +28,7 @@ describe("getAppointmentFollowupContext", () => {
       getAppointmentFollowupContext({
         activeProgram: { programId },
         appointmentId,
-        canRecordProgram: true,
+        canRecordFollowup: true,
         relationshipId,
       }),
     ).toEqual({
@@ -38,12 +38,18 @@ describe("getAppointmentFollowupContext", () => {
     });
   });
 
-  it("uses the relationship compatibility route only when there is no active Program", () => {
+  it("does not infer standalone creation authority from a missing program", () => {
+    expect(getAppointmentFollowupContext({
+      activeProgram: null, appointmentId, relationshipId, canRecordFollowup: false,
+    })).toBeNull();
+  });
+
+  it("uses the relationship compatibility route when standalone creation is authorized", () => {
     expect(
       getAppointmentFollowupContext({
         activeProgram: null,
         appointmentId,
-        canRecordProgram: false,
+        canRecordFollowup: true,
         relationshipId,
       }),
     ).toEqual({

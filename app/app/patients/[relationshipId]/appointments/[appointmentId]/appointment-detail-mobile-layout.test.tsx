@@ -54,7 +54,7 @@ describe("M5-4 appointment detail (A3: compact only)", () => {
         <AppointmentAssignmentControls acceptedAt={null} appointmentId={ids.appointment} assignedOsmDisplayName="อสม. สมศรี" canAcceptAssignment expectedUpdatedAt="2026-11-10T03:00:00.000Z" relationshipId={ids.relationship} submissionNonce={ids.nonce} />,
       ));
       const interaction = host(renderToStaticMarkup(
-        <AppointmentInteractionControls acknowledgement={null} appointmentId={ids.appointment} canManage canProxyPatientActions canRecordCoordination cancellationRequestNonce={ids.nonce} cancellationRequests={[]} coordinationEvents={[]} coordinationSubmissionNonce={ids.nonce} expectedUpdatedAt="2026-11-10T03:00:00.000Z" relationshipId={ids.relationship} status="SCHEDULED" />,
+        <AppointmentInteractionControls acknowledgement={null} appointmentId={ids.appointment} canManage canProxyPatientActions canRequestCancellationOnBehalf canRecordCoordination cancellationRequestNonce={ids.nonce} cancellationRequests={[]} coordinationEvents={[]} coordinationSubmissionNonce={ids.nonce} expectedUpdatedAt="2026-11-10T03:00:00.000Z" relationshipId={ids.relationship} status="SCHEDULED" />,
       ));
 
       for (const root of [assignment, interaction]) {
