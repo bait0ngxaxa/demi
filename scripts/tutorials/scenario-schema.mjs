@@ -63,11 +63,12 @@ export const schema = z
   })
   .refine(s => ![s.initial, ...(s.warmup ?? [])].some(x => x.path.includes("[created]")))
   .refine(s => [s.completion, ...s.steps.map(x => x.expected)].every(x =>
-    !x.path.includes("[created]") || ["staff-book", "staff-request"].includes(s.fixture)))
+    !x.path.includes("[created]") || ["staff-book", "staff-request", "osm-home"].includes(s.fixture)))
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
-      (s.role === "OSM" && x.path === "/app/patients/[rel]/baseline") ||
+      (s.fixture === "osm-home" && ["/app/patients/[rel]/appointments/new", "/app/patients/[rel]/appointments/[created]"].includes(x.path)) ||
+      (s.role === "OSM" && ["/app/appointments", "/app/patients/[rel]/baseline"].includes(x.path)) ||
       (s.role === "OSM" && /^\/app\/patients\/\[rel\]\/programs\/\[pid\]\/rounds\/[2346]$/u.test(x.path)) ||
       (s.role === "MEMBER" && [
         "/app/patients/[rel]/programs/[pid]/rounds/4", "/app/patients/[rel]/programs/[pid]/rounds/3", "/app/patients/[rel]/programs/[pid]/followups/new",

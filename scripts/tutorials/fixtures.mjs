@@ -1,3 +1,4 @@
+import { prepareVisit } from "./fixtures/visits.mjs";
 import { prepareAssessment } from "./fixtures/assessments.mjs";
 import assert from "node:assert/strict";
 
@@ -58,6 +59,15 @@ const profiles = {
   "osm-name": { roles: ["OSM"], verify: prepareName },
   "osm-pam": { roles: ["OSM"], verify: context => prepareAssessment(context, "PAM", 5) },
   "osm-proms": { roles: ["OSM"], verify: context => prepareAssessment(context, "PROMS", 4) },
+  "osm-home": { roles: ["OSM"], appointment: true, verify: prepareHomeVisit },
+  "osm-appointments": { roles: ["OSM"], appointment: true },
+  "osm-visit": { roles: ["OSM"], appointment: true, stage: "visit" },
+  "osm-accept": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "accept") },
+  "osm-acknowledge": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "acknowledge") },
+  "osm-request": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "request") },
+  "osm-coordinate": { roles: ["OSM"], appointment: true, verify: context => prepareVisit(context, false, "coordinate") },
+  "osm-visit-accept": { roles: ["OSM"], appointment: true, stage: "visit", verify: context => prepareVisit(context, true, "accept") },
+  "osm-visit-coordinate": { roles: ["OSM"], appointment: true, stage: "visit", verify: context => prepareVisit(context, true, "coordinate") },
   "osm-directory": { roles: ["OSM"], stage: "directory" },
   "osm-baseline": { roles: ["OSM"], stage: "directory" },
   "osm-report": { roles: ["OSM"], stage: "second" },
@@ -128,6 +138,10 @@ export async function verifyFixture(db, fixture, scenario) {
   assert(programId);
   if (scenario.role === "OSM") {
     assert.equal(await db.osmHospitalRelationship.count({ where: { ...active, hospital: { status: "ACTIVE" } } }), 1);
+    if (profile.appointment) {
+      const context = { db, actor, fixture };
+      return profile.verify ? profile.verify(context) : prepareVisit(context, profile.stage === "visit");
+    }
     assert.equal(await db.patientOsmAssignment.count({ where: {
       patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
     } }), 1);
@@ -445,7 +459,27 @@ async function prepareRequest(context) {
   };
 }
 
-async function appointmentCheck({ db, actor, fixture }, create, sourceServiceRequestId = null) {
+async function prepareHomeVisit(context) {
+  await prepareVisit(context, false);
+  const { db, actor, fixture } = context;
+  const check = await appointmentCheck(context, true, null, true);
+  const before = await db.patientAppointment.findUniqueOrThrow({ where: { id: fixture.appointmentId } });
+  return async observed => {
+    await check(observed);
+    assert.deepEqual(await db.patientAppointment.findUniqueOrThrow({ where: { id: fixture.appointmentId } }), before);
+    const appointmentId = observed.appointmentId;
+    const saved = await db.patientAppointment.findUniqueOrThrow({
+      where: { id: appointmentId, assignedOsmUserId: actor.id, locationDetail: null }, select: { updatedAt: true },
+    });
+    assert.equal(await db.patientAppointmentAssigneeAcceptance.count({ where: { appointmentId,
+      acceptedByUserId: actor.id, sourceAppointmentUpdatedAt: saved.updatedAt } }), 1);
+    assert.equal(await db.auditEvent.count({ where: { actorUserId: actor.id, resourceId: appointmentId,
+      resourceType: "PatientAppointment", action: "appointment.assignment_accepted" } }), 1);
+    await prepareVisit(context, false);
+  };
+}
+
+async function appointmentCheck({ db, actor, fixture }, create, sourceServiceRequestId = null, homeVisit = false) {
   const appointments = db.patientAppointment;
   const patientHospitalRelationshipId = fixture.relationshipId;
   const existing = await appointments.findUniqueOrThrow({
@@ -474,7 +508,7 @@ async function appointmentCheck({ db, actor, fixture }, create, sourceServiceReq
     assert.equal(await appointments.count(), before + Number(create));
     assert.equal(await appointments.count({ where: {
       ...(create ? {
-        locationType: sourceServiceRequestId ? "HOME_VISIT" : "CLINIC",
+        locationType: sourceServiceRequestId || homeVisit ? "HOME_VISIT" : "CLINIC",
         serviceCode: sourceServiceRequestId ? "SCREENING" : null,
         osmAssignmentIdAtCreation: assignment.id,
       } : existing),
