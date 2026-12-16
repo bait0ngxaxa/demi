@@ -8,7 +8,7 @@ export const fixtures = {
   "staff-request": { roles: ["MEMBER"], stage: "request", patientOnly: true, verify: prepareRequest },
   "staff-book": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, true) },
   "staff-cancel": { roles: ["MEMBER"], patientOnly: true, verify: prepareCancellation },
-  "staff-reschedule": { roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, false) },
+  "staff-reschedule": { stage: "reschedule", roles: ["MEMBER"], patientOnly: true, verify: context => appointmentCheck(context, false) },
   "staff-appointment": { roles: ["MEMBER"], check: async (db, id, fixture) => {
     assert(fixture.appointmentId);
     assert.equal(await db.patientAppointment.count({ where: {

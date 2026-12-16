@@ -364,6 +364,8 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     patientHospitalRelationshipId: relationshipId,
     submissionNonce: randomUUID(),
     scheduledAt: new Date(Date.now() + 3 * DAY_MS).toISOString(),
+    // A time-only edit needs an explicit duration. The form defaults an absent duration to 30 minutes.
+    ...(tutorialStage === "reschedule" ? { durationMinutes: 45 } : {}),
     locationType: "HOME_VISIT",
     responsibleUserId: null,
     type: "FOLLOW_UP",
@@ -547,7 +549,7 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
       relationshipId, serviceCode: "SCREENING", preferredOsmRelationshipId: null,
       preferredDate: toServiceDateOnly(new Date(Date.now() + 7 * DAY_MS)), preferredSlot: "MORNING",
     });
-  } else if (tutorialStage && tutorialStage !== "baseline") {
+  } else if (tutorialStage && tutorialStage !== "baseline" && tutorialStage !== "reschedule") {
     const patientProgramId = program.patientProgramId;
     if (tutorialStage === "path") {
       await recordPatientProgramRoundVitals(owner.actor, {
