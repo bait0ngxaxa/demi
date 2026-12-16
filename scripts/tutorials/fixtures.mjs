@@ -93,6 +93,18 @@ export const fixtures = {
   "osm-open": { roles: ["OSM"], stage: "osm-open", intake: true, verify: prepareProgram },
   "osm-final": assigned(profiles["staff-final"]),
   "osm-end": assigned(profiles["staff-end"]),
+  "osm-history": { roles: ["OSM"], stage: "second" },
+  "osm-plan": { roles: ["OSM"], stage: "third", check: async (db, scope) => {
+    assert.equal(await db.patientGoalPlan.count({ where: scope }), 1);
+  } },
+  "osm-repeat": { roles: ["OSM"], stage: "second", verify: ({ db, actor, scope }) => {
+    const round = { ...scope, roundNumber: 2 };
+    return prepareVitals({ db, actor, round, open: async () => {
+      assert.equal(await db.patientProgramRoundCompletion.count({ where: round }), 0);
+      assert.equal(await db.patientProgramRound.count({ where: { ...round, patientProgram: { status: "ACTIVE" } } }), 1);
+    } });
+  } },
+  "osm-manage": { roles: ["OSM"], stage: "six", verify: context => prepareExtra(context, true) },
   "osm-extra": assigned(profiles["staff-extra"]),
   "osm-goal": assigned(profiles["staff-goal"]),
   "osm-adjust": assigned(profiles["staff-adjust"]),
@@ -167,7 +179,7 @@ export async function verifyFixture(db, fixture, scenario) {
 }
 
 async function prepareVitals({ db, actor, round, open }) {
-  for (const stepCode of ["VITALS", "KNOW_SELF"]) {
+  for (const stepCode of ["VITALS", round.roundNumber === 2 ? "HEALTH_PLAN_REVIEW" : "KNOW_SELF"]) {
     assert.equal(await db.patientProgramRoundPlanItem.count({ where: { ...round, stepCode, removedAt: null } }), 1);
     assert.equal(await db.patientProgramRoundStepSkip.count({ where: { ...round, stepCode } }), 0);
   }
@@ -376,6 +388,7 @@ async function verifyHistory(db, actor, fixture, profile) {
     assert.deepEqual(rounds.map(row => row.roundNumber), [...previous, roundNumber]);
     assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber: { in: previous } } }), previous.length);
     assert.equal(await db.patientProgramRoundCompletion.count({ where: { ...scope, roundNumber } }), 0);
+    if (profile.check) return profile.check(db, scope);
     return profile.verify({ db, actor, scope });
   }
   assert.deepEqual(rounds.map(row => row.roundNumber), reporting ? [1, 2] : [1, 2, 3, 4, 5, 6]);
@@ -420,7 +433,7 @@ async function prepareEnd({ db, actor, scope, current }) {
 
 export const extraTitle = "ทบทวนตารางกิจกรรมกับผู้ป่วย";
 
-async function prepareExtra({ db, actor, scope }) {
+async function prepareExtra({ db, actor, scope }, removed = false) {
   const round = { ...scope, roundNumber: 7 };
   const plans = db.patientProgramRoundPlanItem;
   assert.equal(await plans.count({ where: round }), 0);
@@ -432,9 +445,11 @@ async function prepareExtra({ db, actor, scope }) {
     assert.equal(await plans.count({ where: round }), 1);
     const item = await plans.findFirstOrThrow({
       where: { ...round, origin: "ADDED", stepCode: "CUSTOM", customTitle: extraTitle,
-        addedByUserId: actor.id, removedAt: null, doneAt: null }, select: { id: true },
+        addedByUserId: actor.id, doneAt: null,
+        ...(removed ? { removedAt: { not: null }, removedByUserId: actor.id } : { removedAt: null }) }, select: { id: true },
     });
     for (const [resourceId, action, resourceType] of [
+      ...(removed ? [[item.id, "patient_program_round_plan_item.removed", "PatientProgramRoundPlanItem"]] : []),
       [opened.id, "patient_program_round.opened", "PatientProgramRound"],
       [item.id, "patient_program_round_plan_item.added", "PatientProgramRoundPlanItem"],
     ]) {

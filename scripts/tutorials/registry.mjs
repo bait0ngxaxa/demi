@@ -18,6 +18,7 @@ import staff from "./scenarios/hospital-staff-patient-search.mjs";
 import { assignedActivity } from "./scenarios/osm-activity.mjs";
 import { workspace, assignedSearch, baseline, progress } from "./scenarios/osm-directory.mjs";
 import { osmAppointments } from "./scenarios/osm-appointments.mjs";
+import { history as roundHistory, manage, plan, repeat } from "./scenarios/osm-continuing.mjs";
 import patient from "./scenarios/patient-medications.mjs";
 
 /** @returns {Map<string, object>} */
@@ -34,7 +35,7 @@ export function register(definitions) {
 /** @returns {Map<string, object>} */
 export function registry() {
   return register([
-    ...osmAppointments, workspace, assignedSearch, baseline, progress,
+    roundHistory, manage, plan, repeat, ...osmAppointments, workspace, assignedSearch, baseline, progress,
     { ...createBaseline, id: "osm-patient-baseline-create", fixture: "osm-intake", role: "OSM",
       initial: { ...createBaseline.initial, path: "/app/patients/assigned" },
       prerequisite: "ผู้ป่วยที่คุณดูแลยังไม่มีข้อมูลตั้งต้นและยังไม่เปิดโปรแกรม" },
