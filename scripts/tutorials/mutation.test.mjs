@@ -90,3 +90,19 @@ it("rejects navigation alone, duplicate submissions and incorrect persisted asso
   save();
   await expect(verify()).rejects.toThrow();
 });
+
+it("requires an active hospital relationship for OSM recording", async () => {
+  const inactive = baseline();
+  inactive.db.osmHospitalRelationship.count = async () => 0;
+  await expect(inactive.prepare()).rejects.toThrow();
+});
+
+it.each(["know-self", "pam", "proms"])("uses assigned OSM navigation and rejects staff fixtures for %s", suffix => {
+  const scenarios = registry();
+  const activity = scenarios.get("osm-round-" + suffix);
+  expect(activity.role).toBe("OSM");
+  expect(activity.steps.slice(0, 3)).toEqual(osm.steps.slice(0, 3));
+  const staff = scenarios.get("hospital-staff-round-" + suffix);
+  expect(schema.safeParse({ ...activity, fixture: staff.fixture }).success).toBe(false);
+  expect(schema.safeParse({ ...staff, fixture: activity.fixture }).success).toBe(false);
+});

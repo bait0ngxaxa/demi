@@ -55,6 +55,9 @@ export const fixtures = {
   "staff-score": { roles: ["MEMBER"], verify: prepareScore },
   "staff-skip": { roles: ["MEMBER"], verify: prepareSkip },
   "staff-round": { roles: ["MEMBER"], round: true },
+  "osm-name": { roles: ["OSM"], verify: prepareName },
+  "osm-pam": { roles: ["OSM"], verify: context => prepareAssessment(context, "PAM", 5) },
+  "osm-proms": { roles: ["OSM"], verify: context => prepareAssessment(context, "PROMS", 4) },
   "assigned-round": { roles: ["OSM"] },
   "round-vitals-ready": { roles: ["OSM", "MEMBER"], verify: prepareVitals },
 };
@@ -99,7 +102,7 @@ export async function verifyFixture(db, fixture, scenario) {
   }
   assert(programId);
   if (scenario.role === "OSM") {
-    assert.equal(await db.osmHospitalRelationship.count({ where: active }), 1);
+    assert.equal(await db.osmHospitalRelationship.count({ where: { ...active, hospital: { status: "ACTIVE" } } }), 1);
     assert.equal(await db.patientOsmAssignment.count({ where: {
       patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
     } }), 1);
