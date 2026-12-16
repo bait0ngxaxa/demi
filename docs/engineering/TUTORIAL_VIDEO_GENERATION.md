@@ -173,3 +173,28 @@ Compute independent timelines from verified 25 fps frame counts (40 ms per frame
 Each UUID under `.artifacts/tutorials/compositions/hospital-staff/` keeps the input and composition manifests, timeline, verification and REVIEW.md. Per-device directories contain cards, overview sheets with one midpoint per segment, sequence sheets every five seconds and transition sheets with three frames on either side of each cut. Check the final playback, high-complexity steps and Thai readability separately. Automated checks compare every packet hash in presentation order, decode timestamps, keyframes, chapter seeks, metadata, duration, fast start, full decoding and black frames. Only a matching chapter data track may accompany video. Black detection cannot establish instructional correctness.
 
 Single-device output stays internal. Only all-device success renames staging into a fresh `.artifacts/deliveries/<uuid>/hospital-staff/` containing desktop.mp4, mobile.mp4 and user-guide.md. Failures leave previous deliveries untouched. Inspect the reported stage and correct inputs before retrying. Keep full rendering outside required CI. T2B.2 should replace the recorder's Thai label prefix วันที่ with explicit date capture semantics. Keep this behavior unchanged for T2B.1.
+
+## Assigned and appointment-only OSM tutorials
+
+The [capability matrix](../user-manual/OSM_TUTORIAL_SCOPE.md) maps each topic to its entry point, authority, synthetic profile and verification status. The directory profile provisions another patient with the same first name at the same hospital and verifies that the assigned search returns only the intended relationship. Intake uses a separate assigned relationship. Clinical profiles share the stage and persistence checks only after checking the OSM account, hospital and current assignment. The assessment verifier in scripts/tutorials/fixtures/assessments.mjs checks the instrument version, responses, recorder, linked round activity and audit event.
+
+The visit fixture authenticates a second active OSM while preserving the original assignment. It checks the separate assigned directory and limits the tutorial routes to the workspace, appointment list and assigned detail. The server policies and integration cases remain authoritative. The visits verifier checks the regular assignment, current assignee, scheduled visit and suppressed notification intents before recording. After submission it checks the relevant history, author, audit and unchanged appointment. The new home visit uses the creation verifier and checks self-acceptance separately. Use the isolated server environment with no LINE worker, credentials or provider configuration. A browser request filter alone cannot establish server isolation.
+
+### Calendar observations
+
+Declare capture on the step that shows the field. An instruction on a label accepts serviceDate, assessmentDate, baselineDate or followupDate. Use routineDate with today and targetDate or schedule with schedule. The recorder reads the visible input after filling or during the instruction, rejects invalid calendar values and rejects conflicting repeats in the same recording. Date-only columns compare the displayed calendar day, while a local appointment time becomes an instant using +07:00. No Thai label prefix determines business meaning.
+
+The nine pre-capture MEMBER definitions are reconstructed only at their recorded source revisions by removing the new capture annotation for hash comparison. All original media, manifest, verification and business checks remain required. Preserve the historical input lock. Reassess source changes before preparing a new reviewedAt revision.
+
+### Offline assembly
+
+Use the same input lock format as MEMBER in .artifacts/tutorials/osm.inputs.json with composition set to osm. Pin both devices for each scene explicitly after reviewing changes from its source revision. Run these commands from the repository root with the tools described above.
+
+```sh
+npm run tutorial:generate -- --scenario osm-round-pam --device all
+npm run tutorial:compose -- --list
+npm run tutorial:compose -- --role OSM --validate
+npm run tutorial:compose -- --role OSM --device all
+```
+
+Only the generator needs the guarded disposable PostgreSQL environment. Shut it down before offline assembly. The final directory .artifacts/deliveries/<delivery-id>/osm/ contains desktop.mp4, mobile.mp4 and user-guide.md. Keep review samples and the generated timeline with the separate evidence in .artifacts/tutorials/compositions/osm/<run-id>/. Never publish individual scenes as the role delivery.
