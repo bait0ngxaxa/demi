@@ -89,6 +89,7 @@ export const fixtures = {
   "osm-dream": assigned(profiles["staff-dream"]),
   "osm-habit": assigned(profiles["staff-habit"]),
   "osm-skip": assigned(profiles["staff-skip"]),
+  "osm-extra": assigned(profiles["staff-extra"]),
   "osm-goal": assigned(profiles["staff-goal"]),
   "osm-adjust": assigned(profiles["staff-adjust"]),
   "osm-follow": assigned(profiles["staff-follow"]),

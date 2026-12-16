@@ -47,6 +47,8 @@ export function registry() {
     assignedActivity(change, "osm-round-my-change", "osm-change"),
     assignedActivity(skip, "osm-round-skip", "osm-skip"),
     assignedActivity(closure, "osm-round-complete", "osm-closing"),
+    { ...extra, role: "OSM", id: "osm-extra-round-open", fixture: "osm-extra", initial: progress.initial,
+      prerequisite: "เลือกผู้ป่วยที่คุณดูแลซึ่งจบครั้งที่ 1–6 แล้วและโปรแกรมยังเปิดอยู่" },
     assignedActivity(review, "osm-round-plan-review", "osm-review"),
     assignedActivity(monthPlan, "osm-health-plan-create", "osm-goal"),
     assignedActivity(follow, "osm-program-followup", "osm-follow"),

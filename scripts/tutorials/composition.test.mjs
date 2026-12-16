@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { hospital, validateComposition, guide, timeline } from "./composition.mjs";
+import { hospital, osm, validateComposition, guide, timeline } from "./composition.mjs";
 import { registry } from "./registry.mjs";
 import { scenarioHash } from "./manual.mjs";
 import { digest, resolveClip, verifyProfile } from "./composition-input.mjs";
@@ -157,4 +157,18 @@ it("never publishes partial results or overwrites an earlier release", async () 
   })).rejects.toThrow();
   expect(readdirSync(releases)).toEqual(before);
   expect(readdirSync(previous).sort()).toEqual(files);
+});
+
+it("covers every OSM topic once, in eight chapters, without MEMBER scenes", () => {
+  const scenes = osm.chapters.flatMap(c => c.scenarios);
+  expect(osm.chapters).toHaveLength(8);
+  expect(scenes[0]).toBe("osm-workspace-navigation");
+  expect(scenes.at(-1)).toBe("osm-program-report");
+  expect(scenes.toSorted()).toEqual([...scenarios.values()].filter(s => s.role === "OSM").map(s => s.id).sort());
+  for (const replacement of [[], [ids[0]], [scenes[0], scenes[0]]]) {
+    const changed = structuredClone(osm);
+    changed.chapters[0].scenarios.splice(0, 1, ...replacement);
+    expect(() => validateComposition(changed)).toThrow();
+  }
+  expect(() => validateComposition({ ...osm, role: "MEMBER" })).toThrow();
 });

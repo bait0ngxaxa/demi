@@ -16,7 +16,7 @@ import { assemble, decode, probe } from "./composition-media.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const git = (...args) => execFileSync("git", args, { cwd: root, windowsHide: true, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-let stage = "use --list or --role MEMBER --validate | --device desktop|mobile|all";
+let stage = "use --list or --role MEMBER|OSM --validate | --device desktop|mobile|all";
 
 /** @returns {Promise<string>} */
 export async function publishSet(repository, base, plan, build) {
@@ -51,7 +51,7 @@ async function main(args) {
   git("merge-base", "--is-ancestor", pins.reviewedAt, revision);
   git("diff", "--exit-code", "--quiet", pins.reviewedAt, "--", "app", "src", "prisma", "tests/mobile-layout/mobile-layout-fixture.ts", "scripts/mobile-layout*",
     ...["runner", "scenario-schema", "recorder", "fixtures", "registry", "overlay", "render", "manual", "publication"]
-      .map(name => "scripts/tutorials/" + name + ".mjs"), "scripts/tutorials/scenarios");
+      .map(name => "scripts/tutorials/" + name + ".mjs"), "scripts/tutorials/scenarios", "scripts/tutorials/fixtures");
   const inputs = {}, times = {}, reports = {};
   const revisions = new Set();
   for (const device of devices) {

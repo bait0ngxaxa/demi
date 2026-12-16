@@ -69,7 +69,7 @@ export const schema = z
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
       (s.fixture === "osm-home" && ["/app/patients/[rel]/appointments/new", "/app/patients/[rel]/appointments/[created]"].includes(x.path)) ||
       (s.role === "OSM" && ["/app/appointments", "/app/patients/[rel]/baseline"].includes(x.path)) ||
-      (s.role === "OSM" && /^\/app\/patients\/\[rel\]\/programs\/\[pid\]\/rounds\/[2346]$/u.test(x.path)) ||
+      (s.role === "OSM" && /^\/app\/patients\/\[rel\]\/programs\/\[pid\]\/rounds\/[23467]$/u.test(x.path)) ||
       (s.role === "MEMBER" && [
         "/app/patients/[rel]/programs/[pid]/rounds/4", "/app/patients/[rel]/programs/[pid]/rounds/3", "/app/patients/[rel]/programs/[pid]/followups/new",
         "/app/patients/[rel]/programs/[pid]/goals/new", "/app/patients/[rel]/programs/[pid]", "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",
