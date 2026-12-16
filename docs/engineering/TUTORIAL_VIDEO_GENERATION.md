@@ -141,3 +141,35 @@ For example, staff-closing prepares a completed custom activity through the serv
 - For an appointment, only accept a UUID on the exact same-origin patient appointment detail path. Check it against the new row, creator, sole assignee, schedule, audit and suppressed notification intents. A request confirmation also checks the originating request. No LINE delivery worker participates. For other creations, verify scoped absence and cardinality before resolving the matching row. No arbitrary resource expansion is supported.
 - The recording context checks the visible destination and inspects persisted outcomes before encoding. Failed checks discard both pending variants. Manual-only output skips the harness. Use the run manifest for source revision, dirty flag, profile, scenario hash, completed device-specific steps and video properties. Keep local review notes in REVIEW.md and frame sequences in each device's review-frames folder. Keep the local T2B1-INDEX.md separate from source control.
 - For later OSM work reuse the measurements, booklet fields and per-device reset where appropriate. Resolve assignment, permissions, links and authorship independently. Staff access to hospital reporting, classification, program management or appointments does not establish OSM access. No photo upload, network write or external delivery is demonstrated.
+
+## Role deliveries
+
+Keep the existing guarded generator for internal scenes, including manual-only runs. Compose offline from the repository root with the same FFmpeg, FFprobe and Playwright setup. The command never starts the application, accesses PostgreSQL, runs fixtures or publishes externally.
+
+```sh
+npm run tutorial:compose -- --list
+npm run tutorial:compose -- --role MEMBER --validate
+npm run tutorial:compose -- --role MEMBER --device desktop
+npm run tutorial:compose -- --role MEMBER --device mobile
+npm run tutorial:compose -- --role MEMBER --device all
+```
+
+### Pinning a reviewed selection
+
+Create the private UTF-8 file `.artifacts/tutorials/hospital-staff.inputs.json`. Use the exact run paths in T2B1-INDEX.md and T2A-cfa8807b.md, then deliberately replace each affected run. Never select by date. Record these fields.
+
+- `composition` is `hospital-staff`. Set `reviewedAt` to the full commit reviewed for shared behavior.
+- `clips[scenarioId][device]` contains `run` (directory UUID), `revision` from manifest.json, and lowercase SHA-256 hex digests `sha256` for tutorial.mp4, `manifest` for manifest.json and `report` for verification.json. Use Get-FileHash with SHA256 on the original bytes. Include `review` (actual visual status) and `disposition` (reason for compatibility).
+- Treat the selection as trusted reviewer input. Compare recorder, overlays, setup, fixtures, verification, app and scenario diffs from each recorded revision. Check dirty runs against the evidence, completed steps and current definition. A dirty flag cannot reconstruct an uncommitted tree. Retain original manifests. Reject uncertainty and replace only the affected device through the guarded recording workflow above. Include recorded revisions in local Git history.
+- For T2B.1 use the T2A search run `945b63f7-b9e6-46f8-8542-f32d9e8ae09c` at cfa8807b. Its entire Git tree must equal squash commit cbe340ba. The scenario added only warmup. Verify its hash without that property. Subsequent recorder changes add activity-specific actions, mobile step filtering, locators and navigation waits. Search has no mobile-only steps. No production or overlay changes intervened. The other indexed clips retain their instruction hashes and completion evidence. Replace create, reschedule and request processing on both devices after the location checks. The reschedule fixture specifies 45 minutes because the edit form supplies 30 when absent.
+- Validate checks paths, evidence, Git ancestry and changes since review, stream format and full decoding before launching Chromium. A changed recording path requires renewed review. Preserve the lock with each release. To reconstruct it use the input manifest's composition, reviewedAt and inputs grouped by scenario and device with the pin fields above.
+
+### Assembly and review
+
+The composition registry validates complete role coverage. Add ordered chapter definitions there as future roles become available. The generator keeps per-scene isolation. Local Chromium renders Thai cards with system fonts. FFmpeg encodes cards with the existing x264 profile. Reject incompatible tracks, timestamps or parameter sets. Use the concat demuxer with automatic bitstream conversion disabled and video stream copy. No rescaling or trimming. See [concat and ffmetadata](https://ffmpeg.org/ffmpeg-formats.html), [stream copy](https://ffmpeg.org/ffmpeg.html), [FFprobe](https://ffmpeg.org/ffprobe.html) and [blackdetect](https://ffmpeg.org/ffmpeg-filters.html).
+
+Compute independent timelines from verified 25 fps frame counts (40 ms per frame). MP4 has a flat intro at zero plus eight Thai chapters so the first chapter starts exactly at its card. Some players hide chapters. Topic timestamps in the combined guide point to the cards. Review the visible cuts even when chapter seeking works.
+
+Each UUID under `.artifacts/tutorials/compositions/hospital-staff/` keeps the input and composition manifests, timeline, verification and REVIEW.md. Per-device directories contain cards, overview sheets with one midpoint per segment, sequence sheets every five seconds and transition sheets with three frames on either side of each cut. Check the final playback, high-complexity steps and Thai readability separately. Automated checks compare every packet hash in presentation order, decode timestamps, keyframes, chapter seeks, metadata, duration, fast start, full decoding and black frames. Only a matching chapter data track may accompany video. Black detection cannot establish instructional correctness.
+
+Single-device output stays internal. Only all-device success renames staging into a fresh `.artifacts/deliveries/<uuid>/hospital-staff/` containing desktop.mp4, mobile.mp4 and user-guide.md. Failures leave previous deliveries untouched. Inspect the reported stage and correct inputs before retrying. Keep full rendering outside required CI. T2B.2 should replace the recorder's Thai label prefix วันที่ with explicit date capture semantics. Keep this behavior unchanged for T2B.1.
