@@ -104,6 +104,39 @@ it("requires the selected activity when reviewing its saved skip reason", () => 
   expect(matchesQuery(new URL("http://localhost/?step=VITALS"), state)).toBe(true);
 });
 
+it.each(["staff-request", "staff-reschedule"])("rejects changed location and associations for %s", async key => {
+  const create = key === "staff-request";
+  const old = { id: "old", patientHospitalRelationshipId: "patient", createdByUserId: "owner",
+    type: "FOLLOW_UP", scheduledAt: new Date("2026-12-01T00:00Z"), assignedOsmUserId: "osm",
+    status: "SCHEDULED", responsibleUserId: null, sourceServiceRequestId: null, locationType: "HOME_VISIT",
+    locationDetail: "place", note: "note", durationMinutes: 45, osmAssignmentIdAtCreation: "assignment" };
+  const rows = [old];
+  const db = {
+    patientServiceRequest: { count: async () => 1, findFirstOrThrow: async () => ({ id: "request" }) },
+    patientAppointment: {
+      count: async ({ where } = {}) => rows.filter(row => Object.entries(where ?? {}).every(([field, value]) =>
+        value instanceof Date ? row[field].getTime() === value.getTime() : row[field] === value)).length,
+      findUniqueOrThrow: async () => old,
+    },
+    patientOsmAssignment: { count: async () => 1, findFirstOrThrow: async () => ({ id: "assignment" }) },
+    auditEvent: { count: async () => 1 },
+    appointmentLineNotification: { findMany: async () => [{ state: "SUPPRESSED", eventKind: create ? "CREATED" : "RESCHEDULED" }] },
+  };
+  const check = await fixtures[key].verify({
+    db, actor: { id: "staff" }, fixture: { relationshipId: "patient", appointmentId: "old", hospitalId: "hospital" },
+  });
+  const changed = { ...old, scheduledAt: new Date("2026-12-31T03:30Z"),
+    ...(create ? { id: "new", type: "ASSESSMENT", createdByUserId: "staff", serviceCode: "SCREENING", sourceServiceRequestId: "request" } : {}) };
+  const observed = { schedule: "2026-12-31T10:30", appointmentId: changed.id };
+  rows[Number(create)] = changed;
+  await check(observed);
+  for (const field of ["locationType", "assignedOsmUserId", "osmAssignmentIdAtCreation",
+    ...(create ? ["sourceServiceRequestId", "serviceCode"] : ["note", "durationMinutes", "locationDetail"])]) {
+    rows[Number(create)] = { ...changed, [field]: null };
+    await expect(check(observed)).rejects.toThrow();
+  }
+});
+
 it("requires the new appointment at the entered Thai time and suppressed delivery", async () => {
   const old = { id: "existing", scheduledAt: new Date("2026-12-26T03:30Z"), createdByUserId: "owner",
     patientHospitalRelationshipId: "patient", type: "FOLLOW_UP", status: "SCHEDULED",
