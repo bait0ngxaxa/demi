@@ -65,7 +65,7 @@ function coordinate(id, fixture) {
 const acknowledged = { ...detail, visible: { role: "text", name: "บันทึกการรับทราบแทนผู้ป่วยแล้ว" } };
 const proposal = { role: "label", name: "ตัวเลือก 1 (จำเป็น)" };
 const why = { role: "label", name: "เหตุผลที่ขอเลื่อนนัด" };
-const sent = { ...detail, visible: { role: "text", name: "ส่งคำขอเลื่อนนัดแล้ว รอเจ้าหน้าที่พิจารณา" } };
+const sent = { ...detail, visible: { role: "text", name: "รอพิจารณา" } };
 export const osmAppointments = [
   regular, accept("osm-appointment-accept", "osm-accept"),
   {
