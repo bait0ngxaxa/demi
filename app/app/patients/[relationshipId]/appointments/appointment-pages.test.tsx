@@ -60,6 +60,7 @@ describe("Work appointment journey", () => {
   it("renders the visiting OSM appointment without entering patient care", async () => {
     mocks.detail.mockResolvedValue({
       ...detail, isOneOffVisit: true, isAppointmentOnlyViewer: true, canManage: false,
+      assignedOsmDisplayName: "อสม. เฉพาะนัด", assignedOsmUserId: "actor",
       canAcceptAssignment: true, canProxyPatientActions: true, canRecordCoordination: true,
     });
     mocks.rescheduleHistory.mockResolvedValue({ requests: [], canRequest: true, canReview: false, updatedAt: detail.updatedAt, scheduled: true });
@@ -83,6 +84,17 @@ describe("Work appointment journey", () => {
   it.each(["detail", "program"] as const)("propagates unexpected %s failures", async key => {
     const failure = new Error("database unavailable");
     mocks[key].mockRejectedValue(failure);
+    await expect(render()).rejects.toBe(failure);
+  });
+
+  it("omits inaccessible follow-up and propagates unexpected follow-up failures", async () => {
+    mocks.program.mockResolvedValue({ active: { programId: "program-a" } });
+    mocks.followups.mockRejectedValueOnce(new NotFoundError());
+    const markup = await render();
+    expect(markup).toContain("ห้องตรวจ ก");
+    expect(markup).not.toContain("/followups/");
+    const failure = new Error("follow-up unavailable");
+    mocks.followups.mockRejectedValueOnce(failure);
     await expect(render()).rejects.toBe(failure);
   });
 
@@ -173,6 +185,8 @@ describe("Work appointment journey", () => {
   it.each([new ForbiddenError(), new NotFoundError()])("preserves safe denied/not-found routing without rendering foreign data", async (error) => {
     mocks.detail.mockRejectedValue(error);
     await expect(render()).rejects.toThrow(error instanceof ForbiddenError ? "REDIRECT:/app" : "NOT_FOUND");
+    expect(mocks.program).not.toHaveBeenCalled();
+    expect(mocks.rescheduleHistory).not.toHaveBeenCalled();
   });
   it("shows reschedule request history and approves through the linked existing edit", async () => {
     const requestId = "33333333-3333-4333-8333-333333333333";
