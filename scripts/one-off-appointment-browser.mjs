@@ -11,6 +11,23 @@ const operations = {
   request: ["ขอเลื่อนนัด", "รอพิจารณา"],
 };
 
+async function assertAppointmentOnly(page) {
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "กลับไปรายการนัดหมาย", exact: true }).waitFor();
+  for (const name of [
+    "ส่งคำขอยกเลิกแทนผู้ป่วย", "ยกเลิกนัดหมาย", "ทำเครื่องหมายว่าเสร็จสิ้น",
+    "ทำเครื่องหมายว่าไม่มาตามนัด", "อนุมัติและยกเลิกนัด", "ปฏิเสธคำขอ", "ปฏิเสธคำขอพร้อมเหตุผล",
+  ]) {
+    assert.equal(await main.getByRole("button", { name, exact: true, includeHidden: true }).count(), 0, name);
+  }
+  for (const name of ["เลื่อนนัดหมาย", "อนุมัติโดยแก้ไขวันเวลานัดหมาย"]) {
+    assert.equal(await main.getByRole("link", { name, exact: true, includeHidden: true }).count(), 0, name);
+  }
+  assert.equal(await main.getByText("การส่งคำขอไม่ได้ยกเลิกนัดทันที").count(), 0);
+  // Patient, edit, program and follow-up destinations all live under the patient route.
+  assert.equal(await main.locator('a[href^="/app/patients/"]').count(), 0);
+}
+
 let operation;
 await runBrowserHarness({
   role: "OSM", stage: "visit", trace: {},
@@ -37,7 +54,7 @@ await runBrowserHarness({
           for (const [label] of Object.values(operations)) await button(label).waitFor();
           const back = page.getByRole("link", { name: "กลับไปรายการนัดหมาย", exact: true });
           assert.equal(await back.getAttribute("href"), "/app/appointments");
-          assert.equal(await page.locator('main a[href^="/app/patients/"]').count(), 0);
+          await assertAppointmentOnly(page);
           assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           const [label, result] = operations[operation];
           await button(label).click();
@@ -50,6 +67,9 @@ await runBrowserHarness({
           }
           await page.getByText(result).first().waitFor();
           await verifyOutcome({ schedule });
+          await page.reload();
+          await button(operations.coordinate[0]).waitFor();
+          await assertAppointmentOnly(page);
           await back.click();
           await page.waitForURL(base + "/app/appointments");
           await page.locator(`a[href="${path}"]:visible`).first().waitFor();
