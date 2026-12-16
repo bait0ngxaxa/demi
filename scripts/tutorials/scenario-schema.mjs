@@ -67,6 +67,7 @@ export const schema = z
   .refine((s) => fixtures[s.fixture].roles.includes(s.role))
   .refine((s) =>
     [s.initial, ...(s.warmup ?? []), s.completion, ...s.steps.map((x) => x.expected)].every((x) =>
+      (s.role === "OSM" && /^\/app\/patients\/\[rel\]\/programs\/\[pid\]\/rounds\/[23]$/u.test(x.path)) ||
       (s.role === "MEMBER" && [
         "/app/patients/[rel]/programs/[pid]/rounds/4", "/app/patients/[rel]/programs/[pid]/rounds/3", "/app/patients/[rel]/programs/[pid]/followups/new",
         "/app/patients/[rel]/programs/[pid]/goals/new", "/app/patients/[rel]/programs/[pid]", "/app/patients/[rel]/programs/[pid]/rounds", "/app/patients/[rel]/programs/[pid]/report",

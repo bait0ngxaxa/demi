@@ -35,5 +35,14 @@ export function registry() {
     assignedActivity(knowSelf, "osm-round-know-self", "osm-name"),
     assignedActivity(pam, "osm-round-pam", "osm-pam"),
     assignedActivity(proms, "osm-round-proms", "osm-proms"),
+    assignedActivity(chart, "osm-round-floating-chart", "osm-chart"),
+    assignedActivity(confidence, "osm-round-confidence", "osm-ruler"),
+    assignedActivity(routine, "osm-round-routine", "osm-routine"),
+    assignedActivity(choice, "osm-round-health-choice", "osm-choice"),
+    assignedActivity(micro, "osm-round-micro-habit", "osm-habit"),
+    assignedActivity(dream, "osm-round-dream", "osm-dream"),
+    assignedActivity(change, "osm-round-my-change", "osm-change"),
+    assignedActivity(skip, "osm-round-skip", "osm-skip"),
+    assignedActivity(closure, "osm-round-complete", "osm-closing"),
     osm, staff, patient, vitals, history, classification, navigation, staffVitals, skip, appointment, score, program, assign, createBaseline, knowSelf, closure, pam, proms, report, final, end, extra, book, reschedule, request, cancellation, review, micro, choice, confidence, pathReview, monthPlan, adjustment, follow, routine, change, dream, chart, hospitalReport]);
 }

@@ -1,7 +1,7 @@
 import { prepareAssessment } from "./fixtures/assessments.mjs";
 import assert from "node:assert/strict";
 
-export const fixtures = {
+const profiles = {
   "staff-assignment": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareAssignment },
   "staff-baseline": { roles: ["MEMBER"], stage: "baseline", patientOnly: true, intake: true, verify: prepareBaseline },
   "staff-open": { roles: ["MEMBER"], intake: true, patientOnly: true, verify: prepareProgram },
@@ -62,6 +62,23 @@ export const fixtures = {
   "round-vitals-ready": { roles: ["OSM", "MEMBER"], verify: prepareVitals },
 };
 
+function assigned(profile) {
+  return { ...profile, roles: ["OSM"] };
+}
+
+export const fixtures = {
+  ...profiles,
+  "osm-choice": assigned(profiles["staff-choice"]),
+  "osm-ruler": assigned(profiles["staff-ruler"]),
+  "osm-chart": assigned(profiles["staff-chart"]),
+  "osm-routine": assigned(profiles["staff-routine"]),
+  "osm-change": assigned(profiles["staff-change"]),
+  "osm-dream": assigned(profiles["staff-dream"]),
+  "osm-habit": assigned(profiles["staff-habit"]),
+  "osm-skip": assigned(profiles["staff-skip"]),
+  "osm-closing": assigned(profiles["staff-closing"]),
+};
+
 export const measurements = {
   weight: ["น้ำหนัก (kg)", "64"],
   heightCm: ["ส่วนสูง (cm)", "165"],
@@ -106,6 +123,7 @@ export async function verifyFixture(db, fixture, scenario) {
     assert.equal(await db.patientOsmAssignment.count({ where: {
       patientHospitalRelationshipId: relationshipId, osmUserId: actor.id, endedAt: null,
     } }), 1);
+    if (profile.stage) return verifyHistory(db, actor, fixture, profile);
   }
   const round = { patientProgramId: programId, patientHospitalRelationshipId: relationshipId, roundNumber: 1 };
   const open = async () => {
