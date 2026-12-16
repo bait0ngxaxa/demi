@@ -693,6 +693,8 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
     await activateProvisionedPatient(patient.userId);
     const nonceInput = appointmentInput(patient.relationshipId);
     const appointment = await createAppointment(owner.actor, nonceInput);
+    await expect(getAppointmentDetail(owner.actor, patient.relationshipId, randomUUID())).rejects.toBeInstanceOf(NotFoundError);
+    await expect(getAppointmentDetail(owner.actor, patient.relationshipId, "invalid")).rejects.toBeInstanceOf(NotFoundError);
     const foreignAppointment = await createAppointment(
       owner.actor,
       appointmentInput(secondPatient.relationshipId),
@@ -3121,10 +3123,12 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
       const created = await createAppointment(owner.actor, appointmentInput(patient.relationshipId, { assignedOsmUserId: anyOsm.userId, locationType }));
       expect(await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId }, select: { assignedOsmUserId: true, locationType: true, sourceServiceRequestId: true } }))
         .toEqual({ assignedOsmUserId: anyOsm.userId, locationType, sourceServiceRequestId: null });
+      await expect(getAppointmentDetail(anyOsm.actor, patient.relationshipId, created.appointmentId))
+        .resolves.toMatchObject({ isAppointmentOnlyViewer: true, canAcceptAssignment: true, locationType });
     }
     const atClinicForCurrent = await createAppointment(owner.actor, appointmentInput(patient.relationshipId, { assignedOsmUserId: currentOsm.userId, locationType: "CLINIC" }));
     await expect(getAppointmentDetail(currentOsm.actor, patient.relationshipId, atClinicForCurrent.appointmentId))
-      .resolves.toMatchObject({ isOneOffVisit: false, canAcceptAssignment: true });
+      .resolves.toMatchObject({ isOneOffVisit: false, isAppointmentOnlyViewer: false, canAcceptAssignment: true });
 
     const foreignOsm = await createOsmActor(otherHospital.id);
     const suspendedRelationship = await createOsmActor(hospital.id);
@@ -3147,6 +3151,20 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
       .rejects.toThrow(/PatientAppointment_single_assignee_check/u);
   });
 
+  it("ends a visiting OSM read on no-show even within the 24-hour window", async () => {
+    const { hospital, owner, patient } = await setupHospitalPatient("AP1-NOSHOW");
+    const visitor = await createOsmActor(hospital.id);
+    const { relationshipId } = patient;
+    const { appointmentId } = await createAppointment(owner.actor, appointmentInput(relationshipId, { assignedOsmUserId: visitor.userId }));
+    const past = await prisma.patientAppointment.update({
+      where: { id: appointmentId }, data: { scheduledAt: new Date(Date.now() - 60_000) },
+    });
+    await expect(getAppointmentDetail(visitor.actor, relationshipId, appointmentId))
+      .resolves.toMatchObject({ isAppointmentOnlyViewer: true, canAcceptAssignment: false });
+    await markAppointmentNoShow(owner.actor, transitionInput(relationshipId, appointmentId, past.updatedAt));
+    await expect(getAppointmentDetail(visitor.actor, relationshipId, appointmentId)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it("gives a non-caring อสม. only the five one-off actions on that appointment, ending at the window or on reassignment", async () => {
     const { hospital, owner, currentOsm, patient } = await setupHospitalPatient("AP1-ONEOFF");
     const visitOsm = await createOsmActor(hospital.id);
@@ -3154,6 +3172,13 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
     const relationshipId = patient.relationshipId;
     const created = await createAppointment(owner.actor, appointmentInput(relationshipId, { assignedOsmUserId: visitOsm.userId, locationType: "CLINIC" }));
     const appointmentId = created.appointmentId;
+
+    const member = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.MEMBER });
+    for (const viewer of [owner, member]) {
+      await expect(getAppointmentDetail(viewer.actor, relationshipId, appointmentId)).resolves.toMatchObject({
+        isOneOffVisit: true, isAppointmentOnlyViewer: false, canHospitalManage: true, canAcceptAssignment: false,
+      });
+    }
 
     // The patient's caring assignment is unchanged and recorded on the appointment; the visit is one-off.
     expect(await prisma.patientOsmAssignment.count({ where: { patientHospitalRelationshipId: relationshipId, endedAt: null, osmUserId: currentOsm.userId } })).toBe(1);
@@ -3163,7 +3188,7 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
       .toEqual([{ recipientUserId: visitOsm.userId }]);
 
     await expect(getAppointmentDetail(visitOsm.actor, relationshipId, appointmentId)).resolves.toMatchObject({
-      appointmentId, isOneOffVisit: true, canAcceptAssignment: true, canProxyPatientActions: true, canManage: false, canHospitalManage: false,
+      appointmentId, isOneOffVisit: true, isAppointmentOnlyViewer: true, canAcceptAssignment: true, canProxyPatientActions: true, canManage: false, canHospitalManage: false,
       // AP-5: ผู้นัดหมาย is the creating OWNER (no profession), shown as เจ้าหน้าที่.
       appointer: { displayName: owner.displayName, role: "STAFF" },
     });
@@ -3222,6 +3247,10 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
     })).rejects.toBeInstanceOf(ForbiddenError);
     await expect(countWorkAppointmentsAwaitingMyAcceptance(visitOsm.actor)).resolves.toBe(0);
     await expect(getAppointmentDetail(anotherOsm.actor, relationshipId, later.appointmentId)).resolves.toMatchObject({ isOneOffVisit: true });
+    await prisma.osmHospitalRelationship.updateMany({
+      where: { userId: anotherOsm.userId, hospitalId: hospital.id }, data: { status: MembershipStatus.SUSPENDED },
+    });
+    await expect(getAppointmentDetail(anotherOsm.actor, relationshipId, later.appointmentId)).rejects.toBeInstanceOf(ForbiddenError);
     expect(await prisma.appointmentLineNotification.count({
       where: { appointmentId: later.appointmentId, eventKind: AppointmentLineNotificationEventKind.OSM_APPOINTMENT_ASSIGNED, recipientUserId: anotherOsm.userId },
     })).toBe(1);

@@ -1061,6 +1061,7 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
       fromServiceRequest: true,
       source: "PATIENT_REQUEST",
       isOneOffVisit: true,
+      isAppointmentOnlyViewer: true,
     });
     const upcoming = await listWorkAppointments(visitOsm.actor, { hospitalId: hospital.id, tab: "UPCOMING" });
     expect(upcoming.items.map((item) => item.appointmentId)).toEqual([appointmentId]);
