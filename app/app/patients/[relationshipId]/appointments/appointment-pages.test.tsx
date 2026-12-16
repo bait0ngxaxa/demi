@@ -29,7 +29,7 @@ vi.mock("@/modules/appointments/transport/server-actions", () => ({
 }));
 
 import AppointmentDetailPage from "./[appointmentId]/page";
-import { ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
+import { ForbiddenError, NotFoundError, UnauthenticatedError } from "@/shared/errors/application-error";
 import { personNameMarkup } from "../../../../../tests/support/person-name-markup";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
@@ -57,6 +57,41 @@ beforeEach(() => {
 });
 
 describe("Work appointment journey", () => {
+  it("renders the visiting OSM appointment without entering patient care", async () => {
+    mocks.detail.mockResolvedValue({
+      ...detail, isOneOffVisit: true, isAppointmentOnlyViewer: true, canManage: false,
+      canAcceptAssignment: true, canProxyPatientActions: true, canRecordCoordination: true,
+    });
+    mocks.rescheduleHistory.mockResolvedValue({ requests: [], canRequest: true, canReview: false, updatedAt: detail.updatedAt, scheduled: true });
+    mocks.program.mockRejectedValue(new NotFoundError());
+    const markup = await render();
+    expect(mocks.program).not.toHaveBeenCalled();
+    expect(mocks.followups).not.toHaveBeenCalled();
+    for (const label of ["ห้องตรวจ ก", "ตอบรับนัดหมาย", "บันทึกว่าผู้ป่วยรับทราบนัดหมายแล้ว", "ขอเลื่อนนัด", "บันทึกว่าประสานงานแล้ว"]) {
+      expect(markup).toContain(label);
+    }
+    expect(markup).toMatch(/href="\/app\/appointments"[^>]*>กลับไปรายการนัดหมาย/);
+    expect(markup).not.toContain('href="/app/patients/');
+  });
+
+  it.each([new ForbiddenError(), new NotFoundError()])("keeps a permitted appointment when program access is denied", async error => {
+    mocks.program.mockRejectedValue(error);
+    expect(await render()).toContain("ห้องตรวจ ก");
+    expect(mocks.followups).not.toHaveBeenCalled();
+  });
+
+  it.each(["detail", "program"] as const)("propagates unexpected %s failures", async key => {
+    const failure = new Error("database unavailable");
+    mocks[key].mockRejectedValue(failure);
+    await expect(render()).rejects.toBe(failure);
+  });
+
+  it("requires login before any appointment query", async () => {
+    mocks.actor.mockRejectedValue(new UnauthenticatedError());
+    await expect(render()).rejects.toThrow("REDIRECT:/login");
+    expect(mocks.detail).not.toHaveBeenCalled();
+  });
+
   it("shows exact Patient/Hospital context and distinct operational versus interaction sections", async () => {
     const markup = await render();
     expect(mocks.detail).toHaveBeenCalledWith({ userId: "actor" }, relationshipId, appointmentId);
@@ -169,6 +204,8 @@ describe("Work appointment journey", () => {
 it.each([true, false])("SR-C renders service/source and the server one-off visibility (%s)", async (isOneOffVisit) => {
   mocks.detail.mockResolvedValue({ ...detail, serviceCode: "EMPOWERMENT", source: "PATIENT_REQUEST", isOneOffVisit });
   const markup = await render();
+  expect(mocks.program).toHaveBeenCalledOnce();
+  expect(markup).toContain("กลับไปดูแลผู้ป่วยต่อ");
   expect(markup).toContain("เสริมพลังใจ");
   expect(markup).toContain("ขอรับบริการ");
   expect(markup.includes("เยี่ยมครั้งนี้เท่านั้น (ไม่ใช่ อสม. ผู้ดูแล)")).toBe(isOneOffVisit);
