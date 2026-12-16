@@ -1088,7 +1088,7 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
     const directory = await findAssignedPatientDirectory(visitOsm.actor, { lookupType: "NAME", page: 1 });
     expect(directory.items).toHaveLength(0);
     const baseline = { patientHospitalRelationshipId: relationshipId, recordedOn: "2026-01-01", weight: 64 };
-    await expect(createPatientBaseline(visitOsm.actor, baseline)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(createPatientBaseline(visitOsm.actor, baseline)).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(await prisma.patientBaseline.count({ where: { patientHospitalRelationshipId: relationshipId } })).toBe(0);
     // Nor managing it: editing and staff transitions stay with the Hospital.
     const current = await prisma.patientAppointment.findUniqueOrThrow({ where: { id: appointmentId } });
