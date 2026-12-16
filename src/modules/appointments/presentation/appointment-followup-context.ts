@@ -2,7 +2,7 @@ type AppointmentFollowupContextInput = {
   relationshipId: string;
   appointmentId: string;
   activeProgram: { programId: string } | null;
-  canRecordProgram: boolean;
+  canRecordFollowup: boolean;
 };
 
 export type AppointmentFollowupContext = {
@@ -14,13 +14,15 @@ export type AppointmentFollowupContext = {
 export function getAppointmentFollowupContext({
   activeProgram,
   appointmentId,
-  canRecordProgram,
+  canRecordFollowup,
   relationshipId,
-}: AppointmentFollowupContextInput): AppointmentFollowupContext {
+}: AppointmentFollowupContextInput): AppointmentFollowupContext | null {
+  if (!activeProgram && !canRecordFollowup) return null;
+
   const encodedRelationshipId = encodeURIComponent(relationshipId);
   const encodedAppointmentId = encodeURIComponent(appointmentId);
 
-  if (activeProgram && canRecordProgram) {
+  if (activeProgram && canRecordFollowup) {
     return {
       description: "นัดหมายนี้เสร็จสิ้นแล้ว",
       href: `/app/patients/${encodedRelationshipId}/programs/${encodeURIComponent(activeProgram.programId)}/followups/new?appointmentId=${encodedAppointmentId}`,

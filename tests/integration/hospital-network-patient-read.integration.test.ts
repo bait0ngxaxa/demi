@@ -242,6 +242,8 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
     await osmAtChild(n.parentOwner.userId);
     const otherOsm = await staff(n.otherChildId, MembershipType.MEMBER);
     await osmAtChild(otherOsm.userId);
+    const visitor = await staff(n.otherChildId, MembershipType.MEMBER);
+    await osmAtChild(visitor.userId);
     const ownPatient = await provisionPatient(n.childOwner, {
       identity: { namespace: "network-read", value: randomUUID() },
       targetHospitalId: n.childId,
@@ -257,6 +259,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
     for (const patientHospitalRelationshipId of [n.relationshipId, ownPatient.relationshipId]) {
       const appointment = await createAppointment(n.childOwner, {
         patientHospitalRelationshipId,
+        assignedOsmUserId: visitor.userId,
         submissionNonce: randomUUID(),
         scheduledAt: "2026-12-20T10:00:00+07:00",
         type: "FOLLOW_UP",
@@ -266,6 +269,10 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
       });
       if (patientHospitalRelationshipId === n.relationshipId) {
         const detail = await getAppointmentDetail(n.parentOwner, n.relationshipId, appointment.appointmentId);
+        expect(detail).toMatchObject({
+          isOneOffVisit: true, isAppointmentOnlyViewer: false, canHospitalManage: false,
+          canAcceptAssignment: false, canRequestCancellationOnBehalf: false, canProxyPatientActions: false, canRecordCoordination: false,
+        });
         expect(detail.contactPhones).toEqual({
           assignedOsmPhone: null,
           hospitalPhone: "02-123-4567",

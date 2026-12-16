@@ -650,7 +650,11 @@ export async function getAppointmentDetail(
   relationshipId: unknown,
   appointmentId: unknown,
   dependencies: AppointmentQueryDependencies = {},
-): Promise<AppointmentDetail & { contactPhones: AppointmentContactPhones }> {
+): Promise<AppointmentDetail & {
+  contactPhones: AppointmentContactPhones;
+  isAppointmentOnlyViewer: boolean;
+  canRequestCancellationOnBehalf: boolean;
+}> {
   const parsedRelationshipId = appointmentRelationshipIdSchema.safeParse(relationshipId);
   const parsedAppointmentId = appointmentIdSchema.safeParse(appointmentId);
 
@@ -705,8 +709,21 @@ export async function getAppointmentDetail(
       appointmentOsmUserId: record.assignedOsmUserId,
       assignedOsmUserId: access.target.patientCurrentOsmUserId ?? null,
     });
-    return { ...toDetail(record, access.patient, decideAppointmentPolicy({ actor: access.authoritativeActor, capability: APPOINTMENT_HOME_VISIT_MANAGE_CAPABILITY,
-      target: { ...access.target, ...record, appointmentAssignedOsmUserId: record.assignedOsmUserId, operation: "EDIT" } }).allowed, access.scopes.exactOsmAssignment || access.scopes.visitOsm, access.scopes.directHospital, canAcceptAssignment, showOneOffVisit), contactPhones };
+    const canEditHomeVisit = decideAppointmentPolicy({
+      actor: access.authoritativeActor,
+      capability: APPOINTMENT_HOME_VISIT_MANAGE_CAPABILITY,
+      target: { ...access.target, ...record, appointmentAssignedOsmUserId: record.assignedOsmUserId, operation: "EDIT" },
+    }).allowed;
+    return {
+      ...toDetail(
+        record, access.patient, canEditHomeVisit, access.scopes.exactOsmAssignment || access.scopes.visitOsm,
+        access.scopes.directHospital, canAcceptAssignment, showOneOffVisit,
+      ),
+      contactPhones,
+      isAppointmentOnlyViewer: access.scopes.visitOsm,
+      // Only a current care assignment authorizes an OSM_PROXY cancellation request.
+      canRequestCancellationOnBehalf: access.scopes.exactOsmAssignment,
+    };
   } catch (error: unknown) {
     if (error instanceof ApplicationError) {
       throw error;

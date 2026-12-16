@@ -160,6 +160,7 @@ describe("Appointment interaction controls ↔ interaction actions", () => {
       appointmentId={ids.appointment}
       canManage
       canProxyPatientActions
+      canRequestCancellationOnBehalf
       canRecordCoordination
       cancellationRequestNonce={ids.cancellationNonce}
       cancellationRequests={cancellationRequests}

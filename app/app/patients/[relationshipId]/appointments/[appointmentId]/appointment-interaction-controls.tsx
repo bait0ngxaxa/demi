@@ -40,6 +40,7 @@ type AppointmentInteractionControlsProps = {
   expectedUpdatedAt: string;
   status: string;
   canProxyPatientActions: boolean;
+  canRequestCancellationOnBehalf: boolean;
   canRecordCoordination: boolean;
   canManage: boolean;
   acknowledgement: AppointmentAcknowledgementSummary | null;
@@ -81,6 +82,7 @@ export function AppointmentInteractionControls({
   expectedUpdatedAt,
   status,
   canProxyPatientActions,
+  canRequestCancellationOnBehalf,
   canRecordCoordination,
   canManage,
   acknowledgement,
@@ -131,8 +133,8 @@ export function AppointmentInteractionControls({
   ]);
 
   const isScheduled = status === "SCHEDULED";
-  const pending = acknowledgementPending || cancellationPending || coordinationPending || approvalPending || rejectionPending;
-  const unknownOutcome = acknowledgementUnknown || cancellationUnknown || coordinationUnknown || approvalUnknown || rejectionUnknown;
+  const pending = acknowledgementPending || (canRequestCancellationOnBehalf && cancellationPending) || coordinationPending || approvalPending || rejectionPending;
+  const unknownOutcome = acknowledgementUnknown || (canRequestCancellationOnBehalf && cancellationUnknown) || coordinationUnknown || approvalUnknown || rejectionUnknown;
   const pendingRequest = cancellationRequests.find((request) => request.status === "PENDING");
   const reviewWasSuperseded =
     (approvalState.status === "SUCCESS" && approvalState.operation === "CANCELLATION_SUPERSEDED") ||
@@ -142,7 +144,6 @@ export function AppointmentInteractionControls({
     <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
       <div className="space-y-6">
         <UnknownOutcomeAlert active={acknowledgementUnknown} recovery={{ kind: "resend", onResend: resendAcknowledgement, resending: acknowledgementPending }} />
-        <UnknownOutcomeAlert active={cancellationUnknown} recovery={{ kind: "resend", onResend: resendCancellation, resending: cancellationPending }} />
         <UnknownOutcomeAlert active={coordinationUnknown} recovery={{ kind: "resend", onResend: resendCoordination, resending: coordinationPending }} />
         <UnknownOutcomeAlert active={rejectionUnknown} recovery={{ kind: "resend", onResend: resendRejection, resending: rejectionPending }} />
         <section aria-labelledby="appointment-acknowledgement-heading">
@@ -179,31 +180,36 @@ export function AppointmentInteractionControls({
               <Alert variant="success">บันทึกการรับทราบแทนผู้ป่วยแล้ว</Alert>
             ) : null}
 
-            <p className="text-sm leading-6 text-text-muted">{APPOINTMENT_CANCELLATION_REQUEST_GUIDANCE}</p>
+            {canRequestCancellationOnBehalf ? (
+              <>
+                <UnknownOutcomeAlert active={cancellationUnknown} recovery={{ kind: "resend", onResend: resendCancellation, resending: cancellationPending }} />
+                <p className="text-sm leading-6 text-text-muted">{APPOINTMENT_CANCELLATION_REQUEST_GUIDANCE}</p>
 
-            {pendingRequest ? (
-              <p className="text-sm font-semibold text-text" role="status">
-                {APPOINTMENT_CANCELLATION_REQUEST_STATUS_LABELS[pendingRequest.status]}
-              </p>
-            ) : isScheduled ? (
-              <form action={cancellationAction}>
-                <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
-                <input name="appointmentId" type="hidden" value={appointmentId} />
-                <input name="expectedUpdatedAt" type="hidden" value={expectedUpdatedAt} />
-                <input name="submissionNonce" type="hidden" value={cancellationRequestNonce} />
-                <Button
-                  className="w-full sm:w-auto"
-                  disabled={pending || unknownOutcome}
-                  loading={cancellationPending}
-                  type="submit"
-                  variant="secondary"
-                >
-                  {cancellationPending ? "กำลังส่งคำขอ..." : "ส่งคำขอยกเลิกแทนผู้ป่วย"}
-                </Button>
-              </form>
-            ) : null}
-            {cancellationState.status === "SUCCESS" ? (
-              <Alert variant="success">ส่งคำขอยกเลิกไปยังโรงพยาบาลแล้ว นัดหมายยังไม่ถูกยกเลิก</Alert>
+                {pendingRequest ? (
+                  <p className="text-sm font-semibold text-text" role="status">
+                    {APPOINTMENT_CANCELLATION_REQUEST_STATUS_LABELS[pendingRequest.status]}
+                  </p>
+                ) : isScheduled ? (
+                  <form action={cancellationAction}>
+                    <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
+                    <input name="appointmentId" type="hidden" value={appointmentId} />
+                    <input name="expectedUpdatedAt" type="hidden" value={expectedUpdatedAt} />
+                    <input name="submissionNonce" type="hidden" value={cancellationRequestNonce} />
+                    <Button
+                      className="w-full sm:w-auto"
+                      disabled={pending || unknownOutcome}
+                      loading={cancellationPending}
+                      type="submit"
+                      variant="secondary"
+                    >
+                      {cancellationPending ? "กำลังส่งคำขอ..." : "ส่งคำขอยกเลิกแทนผู้ป่วย"}
+                    </Button>
+                  </form>
+                ) : null}
+                {cancellationState.status === "SUCCESS" ? (
+                  <Alert variant="success">ส่งคำขอยกเลิกไปยังโรงพยาบาลแล้ว นัดหมายยังไม่ถูกยกเลิก</Alert>
+                ) : null}
+              </>
             ) : null}
             {isScheduled ? (
               <p className="border-t border-border pt-4 text-sm leading-6 text-text-muted">
@@ -331,7 +337,7 @@ export function AppointmentInteractionControls({
         ) : null}
 
         <ActionErrors
-          states={[acknowledgementState, cancellationState, coordinationState, approvalState, rejectionState]}
+          states={[acknowledgementState, ...(canRequestCancellationOnBehalf ? [cancellationState] : []), coordinationState, approvalState, rejectionState]}
         />
       </div>
     </Panel>

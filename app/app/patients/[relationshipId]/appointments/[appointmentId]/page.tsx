@@ -18,11 +18,8 @@ import {
   APPOINTMENT_STATUS_LABELS,
   type AppointmentStatusValue,
 } from "@/modules/appointments/domain/appointment-definitions";
-import { getFollowupHistoryForProgram } from "@/modules/followups/services/followup-query-service";
-import {
-  getAppointmentDetail,
-  type AppointmentDetail,
-} from "@/modules/appointments/services/appointment-query-service";
+import { getFollowupCreateContext, getFollowupHistoryForProgram } from "@/modules/followups/services/followup-query-service";
+import { getAppointmentDetail } from "@/modules/appointments/services/appointment-query-service";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import {
   getPatientProgramPageContext,
@@ -35,7 +32,6 @@ import { AppointmentMutationControls } from "./appointment-mutation-controls";
 import { AppointmentInteractionControls } from "./appointment-interaction-controls";
 import { AppointmentAssignmentControls } from "./appointment-assignment-controls";
 import { PendingRequestSummary } from "./pending-request-summary";
-import type { AppointmentContactPhones } from "@/modules/appointments/domain/appointment-contact-phones";
 import { AppointmentContactPhoneEntries } from "../../../../appointment-contact-phones";
 
 export const metadata: Metadata = {
@@ -87,13 +83,11 @@ async function resolveActor() {
 }
 
 function AppointmentDetailView({
-  activeProgram,
-  canRecordProgram,
+  clinicalContext,
   detail, pendingRequestSummary, rescheduleRequests,
 }: {
-  activeProgram: PatientProgramProjection | null;
-  canRecordProgram: boolean;
-  detail: AppointmentDetail & { contactPhones: AppointmentContactPhones };
+  clinicalContext: Awaited<ReturnType<typeof loadClinicalContext>> | undefined;
+  detail: Awaited<ReturnType<typeof getAppointmentDetail>>;
   pendingRequestSummary?: React.ReactNode;
   rescheduleRequests?: React.ReactNode;
 }): React.JSX.Element {
@@ -102,17 +96,19 @@ function AppointmentDetailView({
     ? APPOINTMENT_LOCATION_LABELS[detail.locationType]
     : "ไม่ระบุสถานที่";
   const responsiblePresentation = appointmentAssigneePresentation(detail);
-  const followupContext = getAppointmentFollowupContext({
-    activeProgram,
+  const followupContext = clinicalContext && getAppointmentFollowupContext({
+    ...clinicalContext,
     appointmentId: detail.appointmentId,
-    canRecordProgram,
     relationshipId,
   });
 
   return (
     <div className="max-w-5xl">
       <PageHeader
-        breadcrumbs={[
+        breadcrumbs={detail.isAppointmentOnlyViewer ? [
+          { href: "/app/appointments", label: "รายการนัดหมาย" },
+          { label: "รายละเอียดนัดหมาย" },
+        ] : [
           {
             href: `/app/patients/${encodeURIComponent(relationshipId)}`,
             label: "รายละเอียดผู้ป่วย",
@@ -131,16 +127,17 @@ function AppointmentDetailView({
         {pendingRequestSummary}
         {detail.status === "COMPLETED" ? (
           <Alert variant="info">
-            <p className="font-semibold">นัดหมายนี้เสร็จสิ้นแล้ว</p>
+            <p className="font-semibold">{followupContext?.description ?? "นัดหมายนี้เสร็จสิ้นแล้ว"}</p>
             <p className="mt-1">สถานะนัดหมายไม่ได้ยืนยันว่ามีบันทึกการติดตามผลหรือการจบโปรแกรมต้องตรวจรายการดูแลแยกกัน</p>
-            <p className="mt-1">{followupContext.description}</p>
-            <Link
-              className="mt-3 inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-brand-strong transition-colors hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={followupContext.href}
-              prefetch={false}
-            >
-              {followupContext.label}
-            </Link>
+            {followupContext && (
+              <Link
+                className="mt-3 inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-brand-strong transition-colors hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                href={followupContext.href}
+                prefetch={false}
+              >
+                {followupContext.label}
+              </Link>
+            )}
           </Alert>
         ) : null}
 
@@ -251,6 +248,7 @@ function AppointmentDetailView({
           cancellationRequests={detail.cancellationRequests}
           canManage={detail.canHospitalManage ?? detail.canManage}
           canProxyPatientActions={detail.canProxyPatientActions}
+          canRequestCancellationOnBehalf={detail.canRequestCancellationOnBehalf}
           canRecordCoordination={detail.canRecordCoordination}
           coordinationEvents={detail.coordinationEvents}
           coordinationSubmissionNonce={randomUUID()}
@@ -291,22 +289,47 @@ function AppointmentDetailView({
         <div className="flex flex-col gap-3 sm:flex-row">
           <Link
             className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={`/app/patients/${encodeURIComponent(relationshipId)}/appointments`}
+            href={detail.isAppointmentOnlyViewer ? "/app/appointments" : `/app/patients/${encodeURIComponent(relationshipId)}/appointments`}
             prefetch={false}
           >
-            กลับไปประวัตินัดหมาย
+            {detail.isAppointmentOnlyViewer ? "กลับไปรายการนัดหมาย" : "กลับไปประวัตินัดหมาย"}
           </Link>
-          <Link
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={`/app/patients/${encodeURIComponent(relationshipId)}#patient-care`}
-            prefetch={false}
-          >
-            กลับไปดูแลผู้ป่วยต่อ
-          </Link>
+          {!detail.isAppointmentOnlyViewer && (
+            <Link
+              className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              href={`/app/patients/${encodeURIComponent(relationshipId)}#patient-care`}
+              prefetch={false}
+            >
+              กลับไปดูแลผู้ป่วยต่อ
+            </Link>
+          )}
         </div>
       </div>
     </div>
   );
+}
+
+async function loadClinicalContext(
+  actor: Awaited<ReturnType<typeof resolveActor>>,
+  relationshipId: string,
+  completedAppointmentId: string | null,
+) {
+  let activeProgram: PatientProgramProjection | null | undefined;
+  try {
+    activeProgram = (await getPatientProgramPageContext(actor, relationshipId)).active;
+    if (activeProgram) {
+      const history = await getFollowupHistoryForProgram(actor, activeProgram.programId);
+      return { activeProgram, canRecordFollowup: history.canRecord };
+    }
+
+    // The standalone destination checks record access and eligibility of this exact appointment.
+    if (completedAppointmentId) await getFollowupCreateContext(actor, relationshipId, completedAppointmentId);
+    return { activeProgram: null, canRecordFollowup: completedAppointmentId !== null };
+  } catch (error: unknown) {
+    if (!(error instanceof ForbiddenError || error instanceof NotFoundError)) throw error;
+    // A denied follow-up lookup does not revoke independently established program read access.
+    return activeProgram === undefined ? null : { activeProgram, canRecordFollowup: false };
+  }
 }
 
 export default async function AppointmentDetailPage({
@@ -316,24 +339,17 @@ export default async function AppointmentDetailPage({
   const actor = await resolveActor();
   const { relationshipId, appointmentId } = await params;
   let detail;
-  let programContext;
+  let clinicalContext;
   let rescheduleHistory;
-  let canRecordProgram = false;
 
   try {
-    [detail, programContext, rescheduleHistory] = await Promise.all([
-      getAppointmentDetail(actor, relationshipId, appointmentId),
-      // ADR-0023 (SR-B): a one-off visiting อสม. reads this appointment only, never the patient's Program.
-      getPatientProgramPageContext(actor, relationshipId).catch((error: unknown) => {
-        if (error instanceof ForbiddenError) return { active: null };
-        throw error;
-      }),
+    detail = await getAppointmentDetail(actor, relationshipId, appointmentId);
+    [clinicalContext, rescheduleHistory] = await Promise.all([
+      detail.isAppointmentOnlyViewer
+        ? undefined
+        : loadClinicalContext(actor, relationshipId, detail.status === "COMPLETED" ? appointmentId : null),
       getAppointmentRescheduleHistory(actor, relationshipId, appointmentId),
     ]);
-    if (programContext.active) {
-      const followupHistory = await getFollowupHistoryForProgram(actor, programContext.active.programId);
-      canRecordProgram = followupHistory.canRecord;
-    }
   } catch (error: unknown) {
     if (error instanceof NotFoundError) {
       notFound();
@@ -368,8 +384,7 @@ export default async function AppointmentDetailPage({
         appointmentId={appointmentId}
         appointmentSummary={`${detail.patient.hospital.name} · ${formatDate(detail.scheduledAt)}`}
       />}
-      activeProgram={programContext.active}
-      canRecordProgram={canRecordProgram}
+      clinicalContext={clinicalContext}
       detail={detail}
     />
   );

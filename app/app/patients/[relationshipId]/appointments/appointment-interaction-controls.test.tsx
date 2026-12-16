@@ -41,7 +41,7 @@ const appointmentId = "22222222-2222-4222-8222-222222222222";
 const updatedAt = new Date("2026-10-13T03:00:00.000Z");
 const work: ComponentProps<typeof AppointmentInteractionControls> = {
   relationshipId, appointmentId, expectedUpdatedAt: updatedAt.toISOString(), status: "SCHEDULED",
-  canManage: false, canProxyPatientActions: false, canRecordCoordination: false,
+  canManage: false, canProxyPatientActions: false, canRequestCancellationOnBehalf: false, canRecordCoordination: false,
   acknowledgement: null, cancellationRequests: [], coordinationEvents: [],
   cancellationRequestNonce: "nonce", coordinationSubmissionNonce: "coordination-nonce",
 };
@@ -64,7 +64,7 @@ beforeEach(() => {
 
 describe("Appointment capability-scoped interaction presentation", () => {
   it("keeps proxy/coordination separate and denies direct management to OSM", () => {
-    const markup = workInteractions({ canProxyPatientActions: true, canRecordCoordination: true });
+    const markup = workInteractions({ canProxyPatientActions: true, canRequestCancellationOnBehalf: true, canRecordCoordination: true });
     expect(buttons(markup)).toHaveLength(3);
     expect(markup).toContain("ส่งคำขอยกเลิกแทนผู้ป่วย");
     expect(markup).toContain("บันทึกว่าประสานงานแล้ว");
@@ -74,6 +74,20 @@ describe("Appointment capability-scoped interaction presentation", () => {
     resetRender();
     expect(mutations(false)).toBe("");
     expect(markup).not.toContain("อนุมัติและยกเลิกนัด");
+  });
+
+  it("ignores pending cancellation state when only acknowledgement and coordination are authorized", () => {
+    hooks.pending[1] = true;
+    const markup = workInteractions({ canProxyPatientActions: true, canRecordCoordination: true, cancellationRequests: [request] });
+    expect(buttons(markup)).toHaveLength(2);
+    expect(markup).not.toMatch(/disabled=""|การส่งคำขอไม่ได้ยกเลิกนัดทันที|ส่งคำขอยกเลิกแทนผู้ป่วย/);
+    expect(markup).toContain("คำขอยกเลิกล่าสุด");
+  });
+
+  it("keeps cancellation history read-only without request or review authority", () => {
+    const markup = workInteractions({ cancellationRequests: [request] });
+    expect(markup).toContain("คำขอยกเลิกล่าสุด");
+    expect(buttons(markup)).toHaveLength(0);
   });
 
   it("allows Hospital request review without inheriting proxy actions", () => {
@@ -102,7 +116,7 @@ describe("Appointment capability-scoped interaction presentation", () => {
 
   it("disables all proxy, coordination and review submits while a Work action is pending", () => {
     hooks.pending[2] = true;
-    const markup = workInteractions({ canProxyPatientActions: true, canRecordCoordination: true, canManage: true, cancellationRequests: [request] });
+    const markup = workInteractions({ canProxyPatientActions: true, canRequestCancellationOnBehalf: true, canRecordCoordination: true, canManage: true, cancellationRequests: [request] });
     expect(buttons(markup).length).toBeGreaterThan(0);
     expect(buttons(markup).every((tag) => tag.includes('disabled=""'))).toBe(true);
   });
