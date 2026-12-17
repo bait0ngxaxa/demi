@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
+import { classNames } from "@/components/ui/class-names";
+import { SURFACE_NESTED_BELOW_LG_CLASS_NAME, type SurfaceMode } from "@/components/ui/panel";
 import { ScrollRegion } from "@/components/ui/scroll-region";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
@@ -444,8 +446,8 @@ export function EvidenceAttachmentControl({
 }
 
 /**
- * M5-3 (R3/R4): on the round step page the tool's submit is pinned below lg as the form's last child. Off (the
- * services hub, patientMode) it renders the button alone, exactly as before; from lg the bar adds nothing.
+ * M5-3 (R3/R4): on the flow screens the tool's submit is pinned below lg as the form's last child. Off, it renders the
+ * button alone; from lg the bar adds nothing.
  */
 function ToolSubmitRow({ children, sticky }: { children: React.ReactNode; sticky: boolean }): React.JSX.Element {
   return sticky ? <StickyActionBar>{children}</StickyActionBar> : <>{children}</>;
@@ -456,16 +458,18 @@ function ActivityCard({
   children,
   description,
   id,
+  surface = "card",
   title,
 }: {
   activity: ServiceOneActivity;
   children: React.ReactNode;
   description: string;
   id: ServiceOneActivityKey;
+  surface?: SurfaceMode;
   title: string;
 }): React.JSX.Element {
   return (
-    <article aria-labelledby={`service-one-${id.toLowerCase()}-heading`} className="rounded-panel border border-border bg-surface p-5 sm:p-6">
+    <article aria-labelledby={`service-one-${id.toLowerCase()}-heading`} className={classNames("rounded-panel border border-border bg-surface p-5 sm:p-6", surface === "nested" && SURFACE_NESTED_BELOW_LG_CLASS_NAME)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 className="text-lg font-semibold tracking-[-0.02em] text-text" id={`service-one-${id.toLowerCase()}-heading`}>
@@ -549,6 +553,7 @@ function RoutineCard({
   canManage,
   patientMode = false,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -559,6 +564,7 @@ function RoutineCard({
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
+  surface?: SurfaceMode;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -600,7 +606,7 @@ function RoutineCard({
   }
 
   return (
-    <ActivityCard activity={activity} description={patientMode ? "บันทึกกิจวัตรและการปรับพฤติกรรมของคุณ" : "บันทึกตารางชีวิตของฉันเป็นรายการ หรือบันทึกวันที่แล้วแนบรูปหน้ากระดาษ"} id="ROUTINE" title="ตารางชีวิตของฉัน">
+    <ActivityCard activity={activity} description={patientMode ? "บันทึกกิจวัตรและการปรับพฤติกรรมของคุณ" : "บันทึกตารางชีวิตของฉันเป็นรายการ หรือบันทึกวันที่แล้วแนบรูปหน้ากระดาษ"} id="ROUTINE" surface={surface} title="ตารางชีวิตของฉัน">
       {activity.recorded ? (
         <>
           <RecordedMeta activity={activity} />
@@ -628,7 +634,7 @@ function RoutineCard({
           <fieldset className="space-y-4" disabled={locked}>
             <legend className="text-sm font-semibold text-text">รายการ ({entries.length}/{ROUTINE_MAX_ENTRIES})</legend>
             {entries.map((entry, index) => (
-              <div className="grid gap-3 rounded-control border border-border p-3 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" key={entry.key}>
+              <div className="grid gap-3 rounded-control border border-border p-3 max-lg:rounded-none max-lg:border-0 max-lg:border-t max-lg:px-0 max-lg:pb-0 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" key={entry.key}>
                 <label className="block space-y-1 text-xs font-semibold text-text">
                   <span>เวลา</span>
                   <input
@@ -717,6 +723,7 @@ function FloatingChartCard({
   canManage,
   patientMode = false,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -727,6 +734,7 @@ function FloatingChartCard({
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
+  surface?: SurfaceMode;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -772,7 +780,7 @@ function FloatingChartCard({
   ) : null;
 
   return (
-    <ActivityCard activity={activity} description="ให้คะแนนชีวิตแต่ละด้านของตัวเองในตอนนี้หน่อย" id="FLOATING_CHART" title="กราฟวัดลอยจม">
+    <ActivityCard activity={activity} description="ให้คะแนนชีวิตแต่ละด้านของตัวเองในตอนนี้หน่อย" id="FLOATING_CHART" surface={surface} title="กราฟวัดลอยจม">
       {activity.recorded ? recordedResult : canManage ? (
         <div className={roundNumber === 4 ? "mt-5 grid grid-cols-1 gap-6 @3xl/workspace:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]" : "mt-5"}>
           <form className="space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
@@ -968,6 +976,7 @@ function DreamCard({
   canManage,
   patientMode = false,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -978,6 +987,7 @@ function DreamCard({
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
+  surface?: SurfaceMode;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -1003,7 +1013,7 @@ function DreamCard({
   }, [nextHref, router, state]);
 
   return (
-    <ActivityCard activity={activity} description="บันทึกความฝันของฉัน อุปสรรค และเป้าหมายเล็ก ๆ สัปดาห์นี้" id="DREAM_CARD" title="ความฝันของฉัน">
+    <ActivityCard activity={activity} description="บันทึกความฝันของฉัน อุปสรรค และเป้าหมายเล็ก ๆ สัปดาห์นี้" id="DREAM_CARD" surface={surface} title="ความฝันของฉัน">
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
         <form className="mt-5 space-y-4" action={action} onSubmit={submitPreservingInput(action)}>
           <input name="patientProgramId" type="hidden" value={programId} />
@@ -1076,6 +1086,7 @@ function ConfidenceCard({
   canManage,
   patientMode = false,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -1085,6 +1096,7 @@ function ConfidenceCard({
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
+  surface?: SurfaceMode;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -1109,7 +1121,7 @@ function ConfidenceCard({
   }, [nextHref, router, state]);
 
   return (
-    <ActivityCard activity={activity} description={patientMode ? "เลือกคะแนนความมั่นใจของคุณ 0–10" : "บันทึกคะแนนความมั่นใจและการสะท้อนตนเองในช่วง 0–10"} id="CONFIDENCE" title="ไม้บรรทัดวัดใจ">
+    <ActivityCard activity={activity} description={patientMode ? "เลือกคะแนนความมั่นใจของคุณ 0–10" : "บันทึกคะแนนความมั่นใจและการสะท้อนตนเองในช่วง 0–10"} id="CONFIDENCE" surface={surface} title="ไม้บรรทัดวัดใจ">
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
         <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
           <input name="patientProgramId" type="hidden" value={programId} />
@@ -1285,6 +1297,7 @@ type BookletCardProps = {
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
+  surface?: SurfaceMode;
   submissionNonce?: string;
   nextHref?: string | null;
   programId: string;
@@ -1297,6 +1310,7 @@ function HealthChoiceCard({
   canManage,
   patientMode = false,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -1307,7 +1321,7 @@ function HealthChoiceCard({
   const disabled = pending || unknownOutcome;
 
   return (
-    <ActivityCard activity={activity} description="เลือกทางดูแลเบาหวานที่เหมาะกับชีวิตตอนนี้" id="HEALTH_CHOICE" title="ทางเลือกสุขภาพ">
+    <ActivityCard activity={activity} description="เลือกทางดูแลเบาหวานที่เหมาะกับชีวิตตอนนี้" id="HEALTH_CHOICE" surface={surface} title="ทางเลือกสุขภาพ">
       <HealthChoiceComparison />
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
         <form className="mt-5 space-y-5 border-t border-border pt-5" action={action} onSubmit={submitPreservingInput(action)}>
@@ -1395,6 +1409,7 @@ function MicroHabitCard({
   canManage,
   patientMode = false,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -1405,7 +1420,7 @@ function MicroHabitCard({
   const disabled = pending || unknownOutcome;
 
   return (
-    <ActivityCard activity={activity} description={`${MICRO_HABIT_HEADING} · ${MICRO_HABIT_SUBHEADING}`} id="MICRO_HABIT" title="เป้าหมายพฤติกรรมเล็กๆ">
+    <ActivityCard activity={activity} description={`${MICRO_HABIT_HEADING} · ${MICRO_HABIT_SUBHEADING}`} id="MICRO_HABIT" surface={surface} title="เป้าหมายพฤติกรรมเล็กๆ">
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
         <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
           <input name="patientProgramId" type="hidden" value={programId} />
@@ -1489,6 +1504,7 @@ function MyChangeCard({
   canManage,
   patientMode = false,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -1501,7 +1517,7 @@ function MyChangeCard({
   const fields: readonly MyChangeField[] = activity.roundOne ? ["threeMonthsLaterText"] : ["currentText", "futureText"];
 
   return (
-    <ActivityCard activity={activity} description={MY_CHANGE_SUBTITLE} id="MY_CHANGE" title={MY_CHANGE_TITLE}>
+    <ActivityCard activity={activity} description={MY_CHANGE_SUBTITLE} id="MY_CHANGE" surface={surface} title={MY_CHANGE_TITLE}>
       <MyChangeRoundOneContext roundOne={activity.roundOne} />
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
         <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
@@ -1604,6 +1620,7 @@ function PlanReviewCard({
   activity,
   canManage,
   stickySubmit = false,
+  surface,
   submissionNonce,
   nextHref,
   programId,
@@ -1618,7 +1635,7 @@ function PlanReviewCard({
   ] as const;
 
   return (
-    <ActivityCard activity={activity} description={PLAN_REVIEW_GUIDANCE} id="PLAN_REVIEW" title="ทบทวนแผนสุขภาพ">
+    <ActivityCard activity={activity} description={PLAN_REVIEW_GUIDANCE} id="PLAN_REVIEW" surface={surface} title="ทบทวนแผนสุขภาพ">
       <RoundOnePlanContext plan={activity.roundOnePlan} />
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
         <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
@@ -1686,12 +1703,15 @@ export function ServiceOneToolStep({
   roundNumber,
   serviceOne,
   stickySubmit = false,
+  surface,
   tool,
 }: {
   canManage: boolean;
   patientMode?: boolean;
-  /** M5-3 (R4): set by the round step page only; the services hub (patientMode) never passes it. */
+  /** M5-3 (R4), M6: set by the flow screens (the round step page and the patient's recording page). */
   stickySubmit?: boolean;
+  /** "nested" when the tool already sits inside a Panel: below lg it draws no card of its own. */
+  surface?: SurfaceMode;
   submissionNonce?: string;
   nextHref: string | null;
   programId: string;
@@ -1701,7 +1721,7 @@ export function ServiceOneToolStep({
   tool: ServiceOneToolKey;
 }): React.JSX.Element {
   const [editing, setEditing] = useState(false);
-  const shared = { canManage, nextHref, programId, roundNumber, patientMode, stickySubmit, submissionNonce };
+  const shared = { canManage, nextHref, programId, roundNumber, patientMode, stickySubmit, submissionNonce, surface };
   const display: PatientProgramServiceOneProjection = (editing || patientMode) && canManage ? { ...serviceOne, [tool]: { ...serviceOne[tool], recorded: false } } : serviceOne;
   let form: React.JSX.Element;
 

@@ -525,3 +525,22 @@ describe("M5-3 routine entries (R5: cards below sm, table from sm)", () => {
     });
   });
 });
+
+describe("layout contract — M6 one bordered surface below lg (DESIGN.md Panel)", () => {
+  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit", "myChange", "planReview"];
+  const CARD = "rounded-panel border border-border bg-surface p-5 sm:p-6";
+  const cardClass = (tool: ServiceOneToolKey, surface?: "card" | "nested"): string | undefined => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <ServiceOneToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={serviceOne} submissionNonce={ids.nonce} surface={surface} tool={tool} />,
+    );
+    return host.querySelector("article")?.className;
+  };
+
+  it.each(tools)("%s: keeps its card by default and drops border, fill and padding below lg when nested", (tool) => {
+    expect(cardClass(tool)).toBe(CARD);
+    expect(cardClass(tool, "card")).toBe(CARD);
+    // From lg the same card classes still apply.
+    expect(cardClass(tool, "nested")).toBe(`${CARD} max-lg:border-0 max-lg:bg-transparent max-lg:p-0 sm:max-lg:p-0`);
+  });
+});

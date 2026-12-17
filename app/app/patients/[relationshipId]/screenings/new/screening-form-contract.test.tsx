@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Form ↔ server contract: the screening form posts exactly what screeningFormFields(questionSet),
 // buildSubmissionInput and screeningSubmitRequestSchema accept, for every current instrument.
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { CURRENT_INSTRUMENT_QUESTION_SETS } from "@/modules/screening/domain/question-sets";
@@ -97,4 +98,21 @@ describe("Screening form ↔ submitScreeningAction", () => {
       })).toMatchObject({ patientProgramId: ids.program });
     });
   }
+});
+
+describe("layout contract — M6 one bordered surface below lg (DESIGN.md Panel)", () => {
+  function sectionClasses(props: { embedded?: boolean; surface?: "card" | "nested" }): string[] {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <ScreeningForm patient={patient} patientMode programId={ids.program} questionSet={CURRENT_INSTRUMENT_QUESTION_SETS.PAM} relationshipId={ids.relationship} submissionNonce={ids.nonce} {...props} />,
+    );
+    return [...host.querySelectorAll("form > section")].map((section) => section.className);
+  }
+
+  it("keeps its Panels unless it is embedded inside another Panel", () => {
+    const card = "min-w-0 rounded-panel border border-border bg-surface p-5 sm:p-7";
+    for (const props of [{}, { embedded: true }, { surface: "nested" as const }]) expect(sectionClasses(props)).toEqual([card, card]);
+    const nested = `${card} max-lg:border-0 max-lg:bg-transparent max-lg:p-0 sm:max-lg:p-0`;
+    expect(sectionClasses({ embedded: true, surface: "nested" })).toEqual([nested, nested]);
+  });
 });
