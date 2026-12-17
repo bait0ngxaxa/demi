@@ -111,6 +111,7 @@ export default async function WorkAppointmentPage({
     unassignedOsm: firstSearchParam(params.unassignedOsm),
     unassigned: firstSearchParam(params.unassigned),
     requestType: firstSearchParam(params.requestType),
+    assignedToMe: firstSearchParam(params.assignedToMe),
     cursor: firstSearchParam(params.cursor),
   };
   const parsed = workAppointmentQuerySchema.safeParse(rawQuery);

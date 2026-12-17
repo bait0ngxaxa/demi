@@ -47,6 +47,7 @@ describe("work appointment page query", () => {
   it.each([
     ["unassigned", { unassigned: "true" }],
     ["unassignedOsm", { unassignedOsm: "true" }],
+    ["assignedToMe", { assignedToMe: "1" }],
   ] as const)("passes the %s filter from the URL to the list query", async (_name, filter) => {
     await WorkAppointmentPage({ searchParams: Promise.resolve({ hospitalId, tab: "UPCOMING", ...filter }) });
 

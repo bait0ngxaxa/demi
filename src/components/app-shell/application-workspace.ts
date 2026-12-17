@@ -92,6 +92,13 @@ function careActionDescription(item: ApplicationNavigationItem): string {
   return "เปิดงานดูแลผู้ป่วยในโรงพยาบาลนี้";
 }
 
+/** An อสม. reaches only assigned patients and their own visits, so the Hospital-wide wording would mislead. */
+function osmCareActionDescription(item: ApplicationNavigationItem): string {
+  if (item.href === "/app/appointments") return "นัดของผู้ป่วยที่คุณดูแล และนัดที่คุณต้องไป";
+  if (item.href === "/app/services") return "ติดตามบริการของผู้ป่วยที่คุณดูแล";
+  return careActionDescription(item);
+}
+
 function isActiveOsmAtHospital(actor: ActorContext, hospitalId: string): boolean {
   return actor.roles.includes(Role.OSM) && actor.osmHospitalRelationships.some((relationship) =>
     relationship.hospitalId === hospitalId &&
@@ -115,7 +122,7 @@ function projectHospitalCareActions(
     .map((item) => ({
       href: withHospitalContext(item.href, workspace.hospitalId),
       label: item.label,
-      description: careActionDescription(item),
+      description: hasDirectPatientScope ? careActionDescription(item) : osmCareActionDescription(item),
       category: "care",
       ...(item.prefetch === undefined ? {} : { prefetch: item.prefetch }),
     }));

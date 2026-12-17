@@ -28,7 +28,7 @@ import { Alert } from "@/components/ui/alert";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
-import { countWorkAppointmentsAwaitingMyAcceptance } from "@/modules/appointments/services/work-appointment-query-service";
+import { countWorkAppointmentsAwaitingMyAcceptance, listMyUpcomingOsmVisits } from "@/modules/appointments/services/work-appointment-query-service";
 import { listActorHospitalWorkspaces } from "@/modules/auth/services/actor-workspace-service";
 import { listHospitalWorkContent } from "@/modules/hospital-content/services/hospital-content-work-query-service";
 import { listHospitalOwnerInvitationsForActor } from "@/modules/hospital-service-areas/services/child-facility-service";
@@ -38,6 +38,7 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 
 import { ChildOwnerInvitations } from "./child-owner-invitations";
+import { WorkHomeMyVisits } from "./work-home-my-visits";
 
 export const metadata: Metadata = {
   title: "หน้าหลัก",
@@ -202,11 +203,14 @@ export default async function ApplicationPage(
   const home = projectWorkHome(projection, navigation, activeOsmHospitalIds, params.hospitalId);
   const selectedHospital = home.scope.kind === "hospital" ? home.scope.hospital : null;
   // The feed re-applies the persisted work-membership predicate; the locator only narrows it.
-  // An infrastructure failure stays inside the news section; authorization errors still propagate.
-  const [pendingActions, teamNews] = await Promise.all([
+  // An infrastructure failure stays inside its own section; authorization errors still propagate.
+  const [pendingActions, teamNews, myVisits] = await Promise.all([
     getPendingActions(),
     selectedHospital
       ? loadHomeSection(() => listHospitalWorkContent(actor, { hospitalId: selectedHospital.hospitalId, limit: 3 }))
+      : null,
+    selectedHospital && activeOsmHospitalIds.includes(selectedHospital.hospitalId)
+      ? loadHomeSection(() => listMyUpcomingOsmVisits(actor, { hospitalId: selectedHospital.hospitalId }))
       : null,
   ]);
   const hospitalNames = new Map(projection.areaGroups.flatMap(({ hospitals }) =>
@@ -247,6 +251,10 @@ export default async function ApplicationPage(
           <div className="hidden lg:block">
             <WorkHomePendingQueue hospitalNames={hospitalNames} result={pendingActions} />
           </div>
+          {/* Below lg the queue is hidden, so this section follows the hero and comes before "เมนูงาน". */}
+          {selectedHospital && myVisits ? (
+            <WorkHomeMyVisits hospitalId={selectedHospital.hospitalId} result={myVisits} showPersonalLink={hasPersonalWorkspace} />
+          ) : null}
           {home.toolGroups.length > 0 ? (
             <div className="mt-8 hidden lg:block">
               <WorkHomeToolGroups groups={home.toolGroups} showArtwork={home.scope.kind !== "system"} />

@@ -244,7 +244,7 @@ describe("ผู้นัดหมาย and the assignee (ADR-0027, AP-5)", () 
     responsibleDisplayName: null, responsibleProfession: null, osmAtCreationDisplayName: "อสม. ผู้ดูแล ง",
     assignedOsmDisplayName: "อสม. คนที่ 2", appointer: { displayName: "หมอ ก", role: "DOCTOR" },
     pendingRequestBadges: { reschedule: false, staleReschedule: false, cancellation: false }, hasUnassignedOsm: false,
-    osmAcceptanceStatus: "WAITING", serviceCode: null, source: "HOSPITAL", isOneOffVisit: true, canAcceptAssignment: true,
+    osmAcceptanceStatus: "WAITING", serviceCode: null, source: "HOSPITAL", isOneOffVisit: true, canAcceptAssignment: true, isMyVisit: true,
   };
 
   it.each(["DIRECT", "OSM"] as const)("shows the appointer and the อสม. assignee in the %s work list row", (access) => {

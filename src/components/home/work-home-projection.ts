@@ -161,6 +161,20 @@ function scopeOsmTaskLinks(
   return osmTaskLinks.map((link) => ({ ...link, href: `${link.href}${link.href.includes("?") ? "&" : "?"}hospitalId=${encodeURIComponent(hospitalId)}` }));
 }
 
+/** An อสม. without direct patient access at the selected Hospital starts from the visits they must go to. */
+function myVisitsHero(hospital: ApplicationHospitalWorkspace, activeOsmHospitalIds: readonly string[]): ApplicationWorkspaceAction | null {
+  if (!activeOsmHospitalIds.includes(hospital.hospitalId)) return null;
+  const appointments = hospital.actions.find(({ href }) => href.split("?", 1)[0] === "/app/appointments");
+  return appointments
+    ? {
+        ...appointments,
+        href: `${appointments.href}&assignedToMe=1`,
+        label: "นัดเยี่ยมของฉัน",
+        description: "นัดที่คุณเป็น อสม. ผู้รับผิดชอบ",
+      }
+    : null;
+}
+
 /**
  * ADR-0013 §2: the requested `hospitalId` is only a locator among the actor's active direct work areas
  * (`areaGroups`). Anything else falls back to the first candidate in the projection's sort order.
@@ -195,7 +209,7 @@ export function projectWorkHome(
 
     return {
       scope: { kind: "hospital", hospital: selected, groups: projection.areaGroups },
-      hero: patientDirectoryAction ?? selected.actions.find(({ category }) => category === "care") ?? projection.assignedPatientsAction,
+      hero: patientDirectoryAction ?? myVisitsHero(selected, activeOsmHospitalIds) ?? selected.actions.find(({ category }) => category === "care") ?? projection.assignedPatientsAction,
       tiles,
       toolGroups,
       sharedActions: [...requestAndSupporting, ...projection.governanceActions],

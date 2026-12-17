@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // M5-4: the appointments work list below lg. Presentation only: the form, tabs, rows and links keep what they post
 // and where they go; the layout checks live in the "layout contract" describes.
-import type { ComponentProps, ReactNode } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -30,7 +31,7 @@ const item: WorkAppointmentPage["items"][number] = {
   responsibleDisplayName: null, responsibleProfession: null, osmAtCreationDisplayName: "อสม. สมศรี",
   assignedOsmDisplayName: "อสม. สมศรี", appointer: { displayName: "หมอ ก", role: "DOCTOR" },
   pendingRequestBadges: { reschedule: false, staleReschedule: false, cancellation: false }, hasUnassignedOsm: false,
-  osmAcceptanceStatus: "WAITING", serviceCode: null, source: "HOSPITAL", isOneOffVisit: false, canAcceptAssignment: true,
+  osmAcceptanceStatus: "WAITING", serviceCode: null, source: "HOSPITAL", isOneOffVisit: false, canAcceptAssignment: true, isMyVisit: true,
 };
 
 function workPage(overrides: Partial<WorkAppointmentPage> = {}): WorkAppointmentPage {
@@ -90,6 +91,32 @@ describe("M5-4 appointments work list", () => {
     expect(toggle?.closest("form")).toBeNull();
   });
 
+  it("clears every filter, in the link and in the fields, and stays on the Hospital and tab", async () => {
+    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const show = (filters: WorkAppointmentPage["filters"]) =>
+      act(async () => root.render(<WorkAppointmentView page={workPage({ tab: "UPCOMING", filters })} queryError={null} />));
+    const values = (): unknown[] => ["status", "assignedToMe", "dateFrom"].map((name) => new FormData(container.querySelector("form") ?? undefined).get(name));
+    const clear = (): HTMLAnchorElement | undefined => [...container.querySelectorAll("a")].find((link) => link.textContent === "ล้างตัวกรอง");
+
+    await show({ status: "SCHEDULED", assignedToMe: "1", dateFrom: "2026-11-01" });
+    expect(values()).toEqual(["SCHEDULED", "1", "2026-11-01"]);
+    expect(clear()?.getAttribute("href")).toBe("/app/appointments?hospitalId=hospital-a&tab=UPCOMING");
+
+    // Following the link re-renders the same page without filters; the pressed link keeps its place and focus.
+    const pressed = clear();
+    pressed?.focus();
+    await show({});
+    expect(values()).toEqual(["", "", ""]);
+    expect(document.activeElement).toBe(pressed);
+
+    await act(async () => root.unmount());
+    container.remove();
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  });
+
   it("starts open when there is a filter error, so the error's form is never folded away", () => {
     const host = render(workPage(), "กรุณาตรวจสอบช่วงวันที่ แล้วลองค้นหาอีกครั้ง");
 
@@ -141,6 +168,29 @@ describe("M5-4 appointments work list", () => {
     expect(text).not.toContain("OSM");
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(link?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  describe("นัดที่ฉันต้องไป (อสม. scope)", () => {
+    const control = (host: HTMLElement): HTMLSelectElement | null => host.querySelector('select[name="assignedToMe"]');
+
+    it("offers the filter only where the viewer works as an อสม., keeps it in links and counts it", () => {
+      const host = render(workPage({ tab: "UPCOMING", filters: { assignedToMe: "1" } }));
+      expect(control(host)?.value).toBe("1");
+      expect(filterToggle(host)?.textContent).toBe("ตัวกรอง (1)");
+      const links = [...host.querySelectorAll<HTMLAnchorElement>('nav[aria-label="ส่วนของรายการนัดหมาย"] a')];
+      expect(links.length).toBeGreaterThan(0);
+      expect(links.every((link) => new URL(link.href, "https://demi.invalid").searchParams.get("assignedToMe") === "1")).toBe(true);
+      expect(control(render(workPage({ tab: "UPCOMING", canAcceptAssignments: false })))).toBeNull();
+    });
+
+    it("marks only the viewer's own scheduled visits", () => {
+      const badge = (overrides: Partial<typeof item>): boolean =>
+        rowLink(render(workPage({ items: [{ ...item, ...overrides }] })))?.textContent?.includes("คุณต้องไปนัดนี้") ?? false;
+      expect(badge({})).toBe(true);
+      // The same display name is not enough.
+      expect(badge({ isMyVisit: false })).toBe(false);
+      expect(badge({ status: "COMPLETED" })).toBe(false);
+    });
   });
 
   describe("layout contract — M5-4 work list (below lg only)", () => {

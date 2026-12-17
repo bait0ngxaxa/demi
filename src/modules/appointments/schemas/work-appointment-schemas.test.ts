@@ -38,3 +38,12 @@ describe("work appointment query schema: request-kind filter (APPT-REQ-TYPE)", (
       .toEqual({ hospitalId, tab: "PENDING_REQUESTS" });
   });
 });
+
+describe("work appointment query schema: นัดที่ฉันต้องไป", () => {
+  it("keeps assignedToMe=1 and ignores any other value instead of failing the query", () => {
+    expect(workAppointmentQuerySchema.parse({ hospitalId, assignedToMe: "1" })).toEqual({ hospitalId, tab: "UPCOMING", assignedToMe: "1" });
+    for (const assignedToMe of ["true", "0", ""]) {
+      expect(workAppointmentQuerySchema.parse({ hospitalId, assignedToMe })).toEqual({ hospitalId, tab: "UPCOMING" });
+    }
+  });
+});

@@ -67,6 +67,7 @@ function project(subject: ActorContext, workspaces: readonly ActorHospitalWorksp
 const path = (href: string): string => href.split("?")[0] ?? href;
 const withHospital = (href: string, hospitalId: string): string => `${href}${href.includes("?") ? "&" : "?"}hospitalId=${hospitalId}`;
 const appointmentsAt = (hospitalId: string): string => withHospital("/app/appointments", hospitalId);
+const myVisitsAt = (hospitalId: string): string => `${appointmentsAt(hospitalId)}&assignedToMe=1`;
 // CT-D2: the OSM's จัดบริการ workspace replaces the former follow-up task tile.
 const servicesAt = (id: string): string => `/app/services?hospitalId=${id}`;
 const governance = ["/app/admin/reporting", "/app/admin/hospitals", "/app/admin/hospital-onboarding"];
@@ -158,7 +159,7 @@ const cases: Case[] = [
     subject: actor({ roles: [Role.OSM], osmHospitalRelationships: [osm(hospitalA)] }),
     workspaces: [workspace(hospitalA)],
     scope: "hospital", selected: hospitalA,
-    hero: appointmentsAt(hospitalA),
+    hero: myVisitsAt(hospitalA),
     tiles: [appointmentsAt(hospitalA), servicesAt(hospitalA)],
     shared: [],
   },
@@ -168,7 +169,7 @@ const cases: Case[] = [
     workspaces: [workspace(hospitalA), workspace(hospitalB)],
     requested: hospitalB.toUpperCase(),
     scope: "hospital", selected: hospitalB,
-    hero: appointmentsAt(hospitalB),
+    hero: myVisitsAt(hospitalB),
     tiles: [appointmentsAt(hospitalB), servicesAt(hospitalB)],
     shared: [],
   },
@@ -233,7 +234,7 @@ const cases: Case[] = [
     subject: actor({ roles: [Role.OSM, Role.PATIENT], osmHospitalRelationships: [osm(hospitalA)] }),
     workspaces: [workspace(hospitalA)],
     scope: "hospital", selected: hospitalA,
-    hero: appointmentsAt(hospitalA),
+    hero: myVisitsAt(hospitalA),
     tiles: [appointmentsAt(hospitalA), servicesAt(hospitalA)],
     shared: [],
   },
@@ -265,6 +266,17 @@ const cases: Case[] = [
 ];
 
 describe("work home projection per actor", () => {
+  it("words an อสม.'s care tools for assigned patients and own visits, and keeps the staff wording", () => {
+    const descriptions = (subject: ActorContext): (string | undefined)[] => {
+      const { home } = project(subject, [workspace(hospitalA)]);
+      return ["/app/appointments", "/app/services"].map((href) => home.tiles.find((tile) => path(tile.href) === href)?.description);
+    };
+    expect(descriptions(actor({ roles: [Role.OSM], osmHospitalRelationships: [osm(hospitalA)] })))
+      .toEqual(["นัดของผู้ป่วยที่คุณดูแล และนัดที่คุณต้องไป", "ติดตามบริการของผู้ป่วยที่คุณดูแล"]);
+    expect(descriptions(actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(hospitalA, MembershipType.MEMBER)] })))
+      .toEqual(["ดูนัดหมายของโรงพยาบาลนี้", "ติดตามความคืบหน้าและเริ่มขั้นตอนถัดไปของผู้ป่วยแต่ละคน"]);
+  });
+
   it("keeps reporting, user administration and publishing visible for OWNER within eight tiles", () => {
     const subject = actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(hospitalA, MembershipType.OWNER)] });
     const { home } = project(subject, [workspace(hospitalA)]);

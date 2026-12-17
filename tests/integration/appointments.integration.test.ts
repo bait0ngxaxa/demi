@@ -28,6 +28,7 @@ import {
 } from "@/modules/appointments/services/appointment-query-service";
 import {
   countWorkAppointmentsAwaitingMyAcceptance,
+  listMyUpcomingOsmVisits,
   listWorkAppointments,
   searchWorkAppointmentResponsibleFilter,
 } from "@/modules/appointments/services/work-appointment-query-service";
@@ -2944,7 +2945,7 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
     expect(pending.items[1]?.pendingRequestBadges).toEqual({ reschedule: true, staleReschedule: true, cancellation: true });
     expect(pending.items[1]?.canAcceptAssignment).toBe(false);
     expect(Object.keys(pending.items[1] ?? {}).sort()).toEqual([
-      "canAcceptAssignment",
+      "isMyVisit", "canAcceptAssignment",
       "serviceCode",
       "source",
       "isOneOffVisit",
@@ -3283,5 +3284,154 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
       .rejects.toBeInstanceOf(ForbiddenError);
     await expect(rescheduleAppointment(currentOsm.actor, rescheduleInput(patient.relationshipId, own.appointmentId, own.updatedAt, { locationType: "HOME_VISIT", assignedOsmUserId: currentOsm.userId })))
       .resolves.toMatchObject({ status: AppointmentStatus.SCHEDULED });
+  });
+});
+
+describe("นัดเยี่ยมของฉัน: an อสม.'s own upcoming visits", () => {
+  beforeAll(async () => {
+    await prisma.$connect();
+    await clearDatabase();
+  });
+
+  afterEach(async () => {
+    await clearDatabase();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  const HOUR = 60 * 60 * 1000;
+
+  async function setup() {
+    const hospital = await createHospital("MY-VISITS");
+    const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
+    const me = await createOsmActor(hospital.id);
+    const other = await createOsmActor(hospital.id);
+    async function patientOf(osmUserId: string): Promise<string> {
+      const patient = await provisionPatient(owner.actor, {
+        identity: { namespace: "my-visits-integration", value: randomUUID() },
+        targetHospitalId: hospital.id, givenName: "ผู้ป่วย", familyName: "นัดเยี่ยม",
+      });
+      await activateProvisionedPatient(patient.userId);
+      await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: patient.relationshipId, osmUserId });
+      return patient.relationshipId;
+    }
+    const mine = await patientOf(me.userId);
+    const theirs = await patientOf(other.userId);
+    async function book(relationshipId: string, inHours: number, overrides: Record<string, unknown> = {}): Promise<AppointmentMutationResult> {
+      return createAppointment(owner.actor, appointmentInput(relationshipId, {
+        assignedOsmUserId: me.userId, scheduledAt: bangkokIso(new Date(Date.now() + inHours * HOUR)), ...overrides,
+      }));
+    }
+    async function accept(relationshipId: string, appointment: AppointmentMutationResult): Promise<void> {
+      await acceptAppointmentAssignment(me.actor, {
+        patientHospitalRelationshipId: relationshipId, appointmentId: appointment.appointmentId,
+        sourceAppointmentUpdatedAt: appointment.updatedAt.toISOString(), submissionNonce: randomUUID(),
+      });
+    }
+    const visits = (limit?: number) => listMyUpcomingOsmVisits(me.actor, { hospitalId: hospital.id, limit });
+    const filtered = async (tab = "UPCOMING") => (await listWorkAppointments(me.actor, { hospitalId: hospital.id, tab, assignedToMe: "1" })).items;
+    return { hospital, owner, me, other, mine, theirs, patientOf, book, accept, visits, filtered };
+  }
+
+  const ids = (items: readonly { appointmentId: string }[]): string[] => items.map(({ appointmentId }) => appointmentId);
+
+  it("lists only SCHEDULED appointments assigned to me, one-off visits and any location included, within the 24-hour window", async () => {
+    const { owner, me, other, mine, theirs, book, visits, filtered } = await setup();
+    const homeVisit = await book(mine, 24, { locationType: "HOME_VISIT" });
+    const oneOffClinic = await book(theirs, 48, { locationType: "CLINIC" });
+    const earlierToday = await book(mine, 1);
+    const tooOld = await book(mine, 2);
+    const cancelled = await book(mine, 3);
+    const completed = await book(mine, 4);
+    // My patient's appointment with somebody else, and another อสม.'s visit.
+    const staffClinic = await book(mine, 5, { assignedOsmUserId: null, responsibleUserId: owner.userId });
+    const othersVisit = await book(theirs, 6, { assignedOsmUserId: other.userId });
+    const past = (id: string, hours: number) => prisma.patientAppointment.update({ where: { id }, data: { scheduledAt: new Date(Date.now() - hours * HOUR) } });
+    await past(earlierToday.appointmentId, 23);
+    await past(tooOld.appointmentId, 25);
+    await prisma.patientAppointment.update({ where: { id: cancelled.appointmentId }, data: { status: AppointmentStatus.CANCELLED } });
+    await prisma.patientAppointment.update({ where: { id: completed.appointmentId }, data: { status: AppointmentStatus.COMPLETED } });
+
+    const { items, totalCount } = await visits(10);
+    expect(ids(items).sort()).toEqual(ids([homeVisit, oneOffClinic, earlierToday]).sort());
+    expect(totalCount).toBe(3);
+    expect(items.every(({ isMyVisit }) => isMyVisit)).toBe(true);
+    expect(items.find(({ appointmentId }) => appointmentId === oneOffClinic.appointmentId)).toMatchObject({ isOneOffVisit: true, locationType: "CLINIC" });
+
+    // "ดูทั้งหมด (N)" opens exactly the counted appointments.
+    expect(ids(await filtered()).sort()).toEqual(ids(items).sort());
+    const everything = await listWorkAppointments(me.actor, { hospitalId: (await prisma.hospital.findFirstOrThrow()).id, tab: "UPCOMING" });
+    expect(everything.items.find(({ appointmentId }) => appointmentId === staffClinic.appointmentId)?.isMyVisit).toBe(false);
+    expect(ids(everything.items)).not.toContain(othersVisit.appointmentId);
+    expect(ids(await filtered("HISTORY"))).not.toContain(staffClinic.appointmentId);
+  });
+
+  it("puts visits I have not settled first, then the soonest, and respects the limit", async () => {
+    const { me, mine, book, accept, visits } = await setup();
+    const acceptedSoon = await book(mine, 5);
+    const acceptedLater = await book(mine, 10);
+    const rescheduleRequested = await book(mine, 20);
+    const waitingLate = await book(mine, 72);
+    await accept(mine, acceptedSoon);
+    await accept(mine, acceptedLater);
+    await submitAppointmentRescheduleRequest(me.actor, {
+      ...transitionInput(mine, rescheduleRequested.appointmentId, rescheduleRequested.updatedAt),
+      submissionNonce: randomUUID(), preferredDatetimes: [bangkokIso(new Date(Date.now() + 96 * HOUR))], reason: "ติดธุระวันนั้น",
+    });
+
+    const expected = [rescheduleRequested, waitingLate, acceptedSoon, acceptedLater];
+    const all = await visits(10);
+    expect(ids(all.items)).toEqual(ids(expected));
+    expect(all.items.map(({ osmAcceptanceStatus }) => osmAcceptanceStatus)).toEqual(["RESCHEDULE_REQUESTED", "WAITING", "ACCEPTED", "ACCEPTED"]);
+    for (const limit of [1, 2, 3]) {
+      const page = await visits(limit);
+      expect(ids(page.items)).toEqual(ids(expected.slice(0, limit)));
+      expect(page.totalCount).toBe(4);
+    }
+    expect((await visits()).items).toHaveLength(3);
+  });
+
+  it("is empty once the patient relationship, my อสม. relationship or the Hospital stops being active, and for staff", async () => {
+    const { hospital, owner, me, other, mine, theirs, book, visits } = await setup();
+    await book(mine, 24);
+    await book(theirs, 24);
+    const empty = { items: [], totalCount: 0 };
+    await expect(listMyUpcomingOsmVisits(owner.actor, { hospitalId: hospital.id })).resolves.toEqual(empty);
+    await expect(listMyUpcomingOsmVisits(other.actor, { hospitalId: hospital.id })).resolves.toEqual(empty);
+    await expect(listMyUpcomingOsmVisits(me.actor, { hospitalId: randomUUID() })).resolves.toEqual(empty);
+
+    await prisma.patientHospitalRelationship.update({ where: { id: theirs }, data: { endedAt: new Date(), endedByUserId: owner.userId, endReason: "ย้ายไปรับการดูแลที่อื่น" } });
+    expect((await visits()).totalCount).toBe(1);
+    await prisma.osmHospitalRelationship.updateMany({ where: { userId: me.userId }, data: { status: MembershipStatus.SUSPENDED } });
+    await expect(visits()).resolves.toEqual(empty);
+    await prisma.osmHospitalRelationship.updateMany({ where: { userId: me.userId }, data: { status: MembershipStatus.ACTIVE } });
+    await prisma.hospital.update({ where: { id: hospital.id }, data: { status: HospitalStatus.SUSPENDED } });
+    await expect(visits()).resolves.toEqual(empty);
+  });
+
+  it("ignores assignedToMe for a direct staff scope, and binds it to the page cursor for an อสม.", async () => {
+    const { hospital, owner, me, mine, book } = await setup();
+    const staffClinic = await book(mine, 5, { assignedOsmUserId: null, responsibleUserId: owner.userId });
+    const base = await book(mine, 24);
+    const template = await prisma.patientAppointment.findUniqueOrThrow({ where: { id: base.appointmentId } });
+    await prisma.patientAppointment.createMany({ data: Array.from({ length: 26 }, (_, index) => ({
+      ...template, id: randomUUID(), submissionNonce: randomUUID(), scheduledAt: new Date(template.scheduledAt.getTime() + (index + 1) * HOUR),
+    })) });
+
+    const staff = await listWorkAppointments(owner.actor, { hospitalId: hospital.id, tab: "UPCOMING", assignedToMe: "1" });
+    expect(staff.filters).toEqual({});
+    expect(ids(staff.items)).toContain(staffClinic.appointmentId);
+    expect(staff.items.some(({ isMyVisit }) => isMyVisit)).toBe(false);
+
+    const query = { hospitalId: hospital.id, tab: "UPCOMING", assignedToMe: "1" };
+    const first = await listWorkAppointments(me.actor, query);
+    const second = await listWorkAppointments(me.actor, { ...query, cursor: first.nextCursor ?? undefined });
+    expect(first.items).toHaveLength(25);
+    expect(second.items).toHaveLength(2);
+    expect(ids([...first.items, ...second.items])).not.toContain(staffClinic.appointmentId);
+    await expect(listWorkAppointments(me.actor, { hospitalId: hospital.id, tab: "UPCOMING", cursor: first.nextCursor ?? undefined }))
+      .rejects.toBeInstanceOf(NotFoundError);
   });
 });

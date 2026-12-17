@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HospitalStatus, MembershipStatus, MembershipType, Profession, Role } from "@prisma/client";
@@ -9,6 +12,7 @@ import { getProtectedApplicationActor } from "@/modules/auth/services/applicatio
 import { listActorHospitalWorkspaces } from "@/modules/auth/services/actor-workspace-service";
 import { listHospitalWorkContent } from "@/modules/hospital-content/services/hospital-content-work-query-service";
 import { listHospitalOwnerInvitationsForActor } from "@/modules/hospital-service-areas/services/child-facility-service";
+import { listMyUpcomingOsmVisits, type WorkAppointmentListItem } from "@/modules/appointments/services/work-appointment-query-service";
 import { getPendingActions } from "@/modules/pending-actions/services/pending-action-service";
 import { ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
 
@@ -24,6 +28,7 @@ vi.mock("@/modules/auth/services/actor-workspace-service", () => ({
 }));
 vi.mock("@/modules/appointments/services/work-appointment-query-service", () => ({
   countWorkAppointmentsAwaitingMyAcceptance: vi.fn().mockResolvedValue(0),
+  listMyUpcomingOsmVisits: vi.fn(),
 }));
 vi.mock("@/modules/pending-actions/services/pending-action-service", () => ({
   getPendingActions: vi.fn(),
@@ -61,6 +66,7 @@ describe("application home workspace routing", () => {
     vi.mocked(listActorHospitalWorkspaces).mockResolvedValue([]);
     vi.mocked(listHospitalWorkContent).mockResolvedValue({ items: [], nextCursor: null });
     vi.mocked(getPendingActions).mockResolvedValue({ status: "READY", checkedAt: 1, indicators: [] });
+    vi.mocked(listMyUpcomingOsmVisits).mockResolvedValue({ items: [], totalCount: 0 });
     mockedRedirect.mockImplementation((path: string) => {
       throw new Error(`NEXT_REDIRECT:${path}`);
     });
@@ -274,7 +280,7 @@ describe("application home workspace routing", () => {
     const html = await renderHome({ ...patientActor, roles: [Role.OSM], osmHospitalRelationships: [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] });
     expect(html).toContain(`href="/app/appointments?hospitalId=${hospitalId}"`);
     expect(html).not.toContain("/app/patients/provision");
-    expect(section(html, "work-home-heading")).toContain(`href="/app/appointments?hospitalId=${hospitalId}"`);
+    expect(section(html, "work-home-heading")).toContain(`href="/app/appointments?hospitalId=${hospitalId}&amp;assignedToMe=1"`);
     const grid = section(html, "work-home-menu-heading");
     expect(grid).toContain(`href="/app/services?hospitalId=${hospitalId}"`);
     // CT-3 / OSM-SCREENING-IN-ROUND1: no follow-up or screening task tile; screening is in round 1 of จัดบริการ.
@@ -284,6 +290,87 @@ describe("application home workspace routing", () => {
     expect(html).not.toContain("นำเข้าผู้ป่วย");
     expect(html).not.toContain("/app/workforce");
     expect(html).not.toContain("/app/personal");
+  });
+
+  describe("นัดเยี่ยมของฉัน (อสม.)", () => {
+    const osmActor = (roles: readonly Role[] = [Role.OSM]): ActorContext => ({
+      ...patientActor, roles: [...roles], osmHospitalRelationships: [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
+    });
+    const visit = (index: number, overrides: Partial<WorkAppointmentListItem> = {}): WorkAppointmentListItem => ({
+      appointmentId: `appointment-${index}`, relationshipId: `relationship-${index}`, scheduledAt: new Date("2026-12-28T02:00:00.000Z"), durationMinutes: null,
+      type: "FOLLOW_UP", serviceCode: "FOLLOW_UP", locationType: "HOME_VISIT", status: "SCHEDULED", patientDisplayName: `ผู้ป่วย ${index}`, hospitalName: "โรงพยาบาล",
+      responsibleDisplayName: null, responsibleProfession: null, osmAtCreationDisplayName: null, assignedOsmDisplayName: "อสม.", appointer: { displayName: "หมอ", role: "DOCTOR" },
+      pendingRequestBadges: { reschedule: false, staleReschedule: false, cancellation: false }, hasUnassignedOsm: false, source: "HOSPITAL", isOneOffVisit: false,
+      canAcceptAssignment: false, isMyVisit: true, osmAcceptanceStatus: "ACCEPTED", ...overrides,
+    });
+    const headingId = "work-home-my-visits-heading";
+
+    it("lists the visits before the tools with date, place, acceptance and a link to the whole filtered list", async () => {
+      vi.mocked(listMyUpcomingOsmVisits).mockResolvedValue({
+        items: [visit(1, { osmAcceptanceStatus: "WAITING" }), visit(2, { osmAcceptanceStatus: "RESCHEDULE_REQUESTED", locationType: null }), visit(3)], totalCount: 7,
+      });
+      const html = await renderHome(osmActor());
+      const visits = section(html, headingId);
+
+      expect(listMyUpcomingOsmVisits).toHaveBeenCalledExactlyOnceWith(osmActor(), { hospitalId });
+      expect(visits.match(/<li>/gu)).toHaveLength(3);
+      for (const text of ["นัดเยี่ยมของฉัน", "28 ธ.ค. 2569 09:00", "ติดตาม · ", "ไม่ระบุสถานที่", "รอคุณตอบรับ", "ขอเลื่อนนัด", "ตอบรับแล้ว", "ดูทั้งหมด (7)"]) expect(visits.replaceAll("<!-- -->", "")).toContain(text);
+      expect(visits.replaceAll("<!-- -->", "")).not.toContain("ติดตาม · ติดตาม");
+      expect(visits).toContain('href="/app/patients/relationship-1/appointments/appointment-1"');
+      expect(visits).toContain(`href="/app/appointments?hospitalId=${hospitalId}&amp;assignedToMe=1"`);
+      const at = html.indexOf(`aria-labelledby="${headingId}"`);
+      expect(at).toBeGreaterThan(html.indexOf('aria-labelledby="work-home-pending-heading"'));
+      expect(at).toBeLessThan(html.indexOf('aria-labelledby="work-home-tools-heading"'));
+      expect(at).toBeLessThan(html.indexOf('aria-labelledby="work-home-menu-heading"'));
+    });
+
+    it("says there is no visit, and keeps a load failure inside the section", async () => {
+      const empty = section(await renderHome(osmActor()), headingId);
+      expect(empty).toContain("ยังไม่มีนัดที่คุณต้องไป");
+      expect(empty).toContain(`href="/app/appointments?hospitalId=${hospitalId}"`);
+      expect(empty).not.toContain("assignedToMe");
+
+      vi.mocked(listMyUpcomingOsmVisits).mockRejectedValue(new InfrastructureError("down"));
+      const html = await renderHome(osmActor());
+      expect(section(html, headingId)).toContain("โหลดนัดเยี่ยมไม่สำเร็จ");
+      expect(section(html, "work-home-menu-heading")).toContain("/app/services");
+
+      vi.mocked(listMyUpcomingOsmVisits).mockRejectedValue(new ForbiddenError());
+      await expect(renderHome(osmActor())).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("links to the อสม.'s own patient appointments only with a Personal workspace", async () => {
+      const html = await renderHome(osmActor([Role.OSM, Role.PATIENT]));
+      expect(html).toContain("นัดของฉันในฐานะผู้ป่วย");
+      expect(html).toContain('href="/app/personal/appointments"');
+      expect(await renderHome(osmActor())).not.toContain("/app/personal/appointments");
+    });
+
+    it("loads no patient-self data on Work Home", () => {
+      for (const file of ["app/app/page.tsx", "app/app/work-home-my-visits.tsx"]) {
+        expect(readFileSync(file, "utf8")).not.toContain("@/modules/patient-self");
+      }
+    });
+
+    it("starts an อสม. from their visits and leaves staff Work Home unchanged", async () => {
+      const hero = section(await renderHome(osmActor()), "work-home-heading");
+      expect(hero).toContain("นัดที่คุณเป็น อสม. ผู้รับผิดชอบ");
+
+      vi.mocked(listMyUpcomingOsmVisits).mockClear();
+      const staffHome = await renderHome(staff(MembershipType.MEMBER, [Role.HOSPITAL, Role.PATIENT]));
+      expect(listMyUpcomingOsmVisits).not.toHaveBeenCalled();
+      expect(staffHome).not.toContain("นัดเยี่ยมของฉัน");
+      expect(staffHome).not.toContain("นัดของฉันในฐานะผู้ป่วย");
+      expect(section(staffHome, "work-home-heading")).toContain(`href="/app/patients?hospitalId=${hospitalId}"`);
+    });
+
+    it("layout contract — shows the section on every breakpoint", async () => {
+      const root = new DOMParser().parseFromString(await renderHome(osmActor()), "text/html");
+      expect(root.getElementById(headingId)).not.toBeNull();
+      for (let node = root.getElementById(headingId); node; node = node.parentElement) {
+        expect([...node.classList].filter((name) => /^(?:(?:max-)?(?:sm|md|lg|xl):)?hidden$/u.test(name))).toEqual([]);
+      }
+    });
   });
 
   it.each([Role.OSM, Role.HOSPITAL])("keeps Work and Personal distinct for %s + Patient", async (role) => {
@@ -513,7 +600,7 @@ describe("application home workspace routing", () => {
 
       expect(section(html, "work-home-news-heading")).toContain(`ยังไม่มีข่าวสารสำหรับทีมงานจากโรงพยาบาล ${hospitalId}`);
       expect(section(html, "work-home-heading")).toContain('href="/app/personal"');
-      expect(section(html, "work-home-heading")).toContain(`href="/app/appointments?hospitalId=${hospitalId}"`);
+      expect(section(html, "work-home-heading")).toContain(`href="/app/appointments?hospitalId=${hospitalId}&amp;assignedToMe=1"`);
     });
 
     it("stays usable at 320px: the Hospital select is labelled", async () => {
