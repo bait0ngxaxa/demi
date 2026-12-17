@@ -278,21 +278,18 @@ describe("Hospital reporting customer workbook export", () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 
-    // Template data-entry grids: Dashboard rows 9–29, รายงานการจัดบริการ rows 9–30. This fixture fills 2 and 3 rows.
-    for (const [name, gridEnd, dataEnd] of [["Dashboard ภาพรวม", 29, 11], ["รายงานการจัดบริการ", 30, 11]] as const) {
+    // The grid is trimmed to the three data rows (9–11) of this fixture.
+    for (const name of ["Dashboard ภาพรวม", "รายงานการจัดบริการ"] as const) {
       const sheet = workbook.getWorksheet(name)!;
-      for (let rowNumber = dataEnd + 1; rowNumber <= gridEnd; rowNumber += 1) {
-        const values = (sheet.getRow(rowNumber).values as unknown[]).filter((value) => value !== null && value !== undefined && value !== "");
-        expect({ name, rowNumber, values }).toEqual({ name, rowNumber, values: [] });
-      }
+      expect((sheet.getRow(12).values as unknown[]).filter((value) => value !== null && value !== undefined && value !== "")).toEqual([]);
       for (let rowNumber = 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
         expect(sheet.getCell(rowNumber, 1).value).not.toBe("หมายเหตุ");
       }
     }
     const service = workbook.getWorksheet("รายงานการจัดบริการ")!;
-    // Report template v2 keeps AJ31 and AJ37 only.
-    expect(service.getCell("AJ31").value).toBe("หมายเหตุ");
-    expect(service.getCell("AJ37").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
+    // Report template v2 has AJ31 and AJ37 only; they follow the data after one empty row.
+    expect(service.getCell("AJ13").value).toBe("หมายเหตุ");
+    expect(service.getCell("AJ19").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
     expect(JSON.stringify(service.getSheetValues())).not.toContain("รายละเอียดเป้าหมายและความคืบหน้าที่บันทึก");
   });
 
@@ -309,8 +306,8 @@ describe("Hospital reporting customer workbook export", () => {
     expect(service.getCell(33, 2).value).toBe("สมชาย");
     expect(dashboard.columnCount).toBe(52);
     expect(service.columnCount).toBe(87);
-    expect(service.getCell("AJ34").value).toBe("หมายเหตุ");
-    expect(service.getCell("AJ40").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
+    expect(service.getCell("AJ35").value).toBe("หมายเหตุ");
+    expect(service.getCell("AJ41").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
   });
 
   it("keeps the canonical empty workbook structure when there are no Programs", async () => {

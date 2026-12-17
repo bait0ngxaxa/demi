@@ -342,21 +342,25 @@ function templateDataEndRow(sheet: ExcelJS.Worksheet): number {
   return lastRow;
 }
 
-function insertOverflowRowsBeforeNativeContent(
-  sheet: ExcelJS.Worksheet,
-  dataRowCount: number,
-  templateEndRow: number,
-): number {
+/**
+ * Keeps exactly one bordered row per written data row, with one empty row before any native content below the grid.
+ * Rows are removed from the middle of the grid, so its last row keeps the closing border.
+ */
+function fitGridToDataRows(sheet: ExcelJS.Worksheet, dataRowCount: number, templateEndRow: number): void {
   const templateRowCount = templateEndRow - DATA_START_ROW + 1;
-  const overflowRowCount = Math.max(0, dataRowCount - templateRowCount);
-  if (overflowRowCount > 0) {
-    sheet.spliceRows(
-      templateEndRow + 1,
-      0,
-      ...Array.from({ length: overflowRowCount }, (): [] => []),
-    );
-  }
-  return overflowRowCount;
+  const hasNativeContentBelow = sheet.rowCount > templateEndRow;
+  const firstUnusedRow = DATA_START_ROW + Math.max(0, dataRowCount - 1);
+  // One row per call: ExcelJS leaves stale rows behind when one splice removes more rows than it moves up.
+  for (let unused = templateRowCount - dataRowCount; unused > 0; unused -= 1) sheet.spliceRows(firstUnusedRow, 1);
+
+  if (!hasNativeContentBelow) return;
+  const keptRowCount = Math.min(dataRowCount, templateRowCount);
+  const insertedRowCount = dataRowCount - keptRowCount + 1;
+  sheet.spliceRows(
+    DATA_START_ROW + keptRowCount,
+    0,
+    ...Array.from({ length: insertedRowCount }, (): [] => []),
+  );
 }
 
 function clearReportBody(sheet: ExcelJS.Worksheet, endRow: number): void {
@@ -888,14 +892,12 @@ function writeTemplateSheets(
 ): void {
   const dashboardTemplateEndRow = templateDataEndRow(dashboardSheet);
   const serviceTemplateEndRow = templateDataEndRow(serviceSheet);
+  const dashboardRowCount = programContinuationGroups(dataset.programs, DASHBOARD_FOLLOWUPS_PER_ROW).length;
   const serviceRowCount = programContinuationGroups(dataset.programs, SERVICE_FOLLOWUPS_PER_ROW).length;
-  const serviceOverflowRowCount = insertOverflowRowsBeforeNativeContent(
-    serviceSheet,
-    serviceRowCount,
-    serviceTemplateEndRow,
-  );
   clearReportBody(dashboardSheet, dashboardTemplateEndRow);
-  clearReportBody(serviceSheet, serviceTemplateEndRow + serviceOverflowRowCount);
+  clearReportBody(serviceSheet, serviceTemplateEndRow);
+  fitGridToDataRows(dashboardSheet, dashboardRowCount, dashboardTemplateEndRow);
+  fitGridToDataRows(serviceSheet, serviceRowCount, serviceTemplateEndRow);
   setHeaderFacts(dashboardSheet, dataset, hospitalLabel);
   setHeaderFacts(serviceSheet, dataset, hospitalLabel);
   writeDashboardRows(dashboardSheet, dataset.programs, nationalIds);

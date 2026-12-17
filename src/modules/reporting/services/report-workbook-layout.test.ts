@@ -149,3 +149,62 @@ describe.each(WORKBOOKS)("date column widths in the %s workbook", (_, generate) 
     }
   });
 });
+
+/** Every native cell of the row as value, style and merge, so a moved row can be compared with its template row. */
+function rowLayout(sheet: ExcelJS.Worksheet, rowNumber: number, width: number, withValues: boolean): unknown {
+  const row = sheet.getRow(rowNumber);
+  return {
+    height: row.height,
+    cells: Array.from({ length: width }, (_, index) => {
+      const cell = row.getCell(index + 1);
+      return { value: withValues ? cell.value : null, style: cell.style, master: cell.isMerged ? cell.master.address : null };
+    }),
+  };
+}
+
+function lastBorderedRow(sheet: ExcelJS.Worksheet, width: number): number {
+  for (let rowNumber = sheet.rowCount; rowNumber >= FIRST_DATA_ROW; rowNumber -= 1) {
+    for (let column = 1; column <= width; column += 1) {
+      if (Object.keys(sheet.getCell(rowNumber, column).border ?? {}).length > 0) return rowNumber;
+    }
+  }
+  return FIRST_DATA_ROW - 1;
+}
+
+describe.each(WORKBOOKS)("data grid of the %s workbook", (_, generate) => {
+  it.each([0, 1, 2, 21, 22, 23, 40])("keeps exactly %i bordered data rows and the notes after one empty row", async (dataRowCount) => {
+    const workbook = await load(await generate(dataRowCount));
+    const lastDataRow = FIRST_DATA_ROW - 1 + dataRowCount;
+
+    for (const name of SHEETS) {
+      const sheet = sheetOf(workbook, name);
+      const native = sheetOf(template, name);
+      const width = NATIVE_WIDTH[name];
+      expect(lastBorderedRow(sheet, sheet.columnCount), name).toBe(lastDataRow);
+      for (let row = FIRST_DATA_ROW; row <= lastDataRow; row += 1) {
+        expect(Object.keys(sheet.getCell(row, 1).border ?? {}).length, `${name} row ${row}`).toBeGreaterThan(0);
+        expect(sheet.getCell(row, 2).value, `${name} row ${row}`).toMatch(/^ผู้ป่วย/u);
+      }
+      expect([...sheet.model.merges].sort(), name).toEqual([...native.model.merges].sort());
+      for (let row = 1; row < FIRST_DATA_ROW; row += 1) {
+        // Rows 1–4 also hold the Hospital facts, and row 8 is raised for the appended round columns.
+        const actual = rowLayout(sheet, row, width, row > 4) as { height?: number };
+        const expected = rowLayout(native, row, width, row > 4) as { height?: number };
+        expect({ ...actual, height: row === 8 ? null : actual.height }, `${name} row ${row}`)
+          .toEqual({ ...expected, height: row === 8 ? null : expected.height });
+      }
+    }
+
+    expect(sheetOf(workbook, DASHBOARD).rowCount).toBe(lastDataRow);
+    const service = sheetOf(workbook, SERVICE);
+    const nativeService = sheetOf(template, SERVICE);
+    expect(service.getCell(lastDataRow + 2, 36).value).toBe("หมายเหตุ");
+    expect(service.rowCount).toBe(lastDataRow + 8);
+    expect((service.getRow(lastDataRow + 1).values as unknown[]).filter(Boolean)).toEqual([]);
+    // Template rows 31–37 move as one block.
+    for (let offset = 0; offset <= 6; offset += 1) {
+      expect(rowLayout(service, lastDataRow + 2 + offset, 78, true), `note row ${offset}`)
+        .toEqual(rowLayout(nativeService, 31 + offset, 78, true));
+    }
+  });
+});
