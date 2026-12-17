@@ -72,6 +72,11 @@ const EXCEL_CELL_TEXT_LIMIT = 32_767;
 /** Last native column of each template sheet (Dashboard AQ; service sheet BZ in report template v2). */
 const DASHBOARD_TEMPLATE_WIDTH = 43;
 const SERVICE_TEMPLATE_WIDTH = 78;
+/** "วันที่เริ่มโปรแกรม" and "วันที่สิ้นสุดโปรแกรม" of each template sheet. */
+const DASHBOARD_PROGRAM_DATE_COLUMNS = { start: 7, end: 35 } as const;
+const SERVICE_PROGRAM_DATE_COLUMNS = { start: 7, end: 8 } as const;
+/** Narrowest column in which Excel shows a dd/mm/yyyy date instead of "#####". */
+const MIN_DATE_COLUMN_WIDTH = 11;
 
 /**
  * The workbook's single representation of "no value": an empty cell, whatever the reason (not recorded,
@@ -456,8 +461,8 @@ function writeDashboardRows(
     setNationalIdCell(row, program, nationalIds);
     row.getCell(5).value = identity[4];
     row.getCell(6).value = identity[5];
-    row.getCell(7).value = identity[6];
-    setExcelDate(row, 7);
+    row.getCell(DASHBOARD_PROGRAM_DATE_COLUMNS.start).value = identity[6];
+    setExcelDate(row, DASHBOARD_PROGRAM_DATE_COLUMNS.start);
     row.getCell(8).value = baselineFactCell(program, "cvdRiskScore");
     row.getCell(9).value = baselineFactCell(program, "hba1c");
     row.getCell(10).value = baselineMeasurementCell(program, "bloodSugar");
@@ -514,8 +519,8 @@ function writeDashboardRows(
       }
     }
 
-    row.getCell(35).value = programEndDateCell(program);
-    if (program.lifecycle.completedAt.state === "RECORDED") setExcelDate(row, 35);
+    row.getCell(DASHBOARD_PROGRAM_DATE_COLUMNS.end).value = programEndDateCell(program);
+    if (program.lifecycle.completedAt.state === "RECORDED") setExcelDate(row, DASHBOARD_PROGRAM_DATE_COLUMNS.end);
     row.getCell(36).value = afterCvdRiskCell(program);
     row.getCell(37).value = afterHba1cCell(program);
     row.getCell(38).value = finalMeasurementCell(program, "bloodSugar");
@@ -707,10 +712,10 @@ function writeServiceRows(
     setNationalIdCell(row, program, nationalIds);
     row.getCell(5).value = identity[4];
     row.getCell(6).value = identity[5];
-    row.getCell(7).value = identity[6];
-    setExcelDate(row, 7);
-    row.getCell(8).value = programEndDateCell(program);
-    if (program.lifecycle.completedAt.state === "RECORDED") setExcelDate(row, 8);
+    row.getCell(SERVICE_PROGRAM_DATE_COLUMNS.start).value = identity[6];
+    setExcelDate(row, SERVICE_PROGRAM_DATE_COLUMNS.start);
+    row.getCell(SERVICE_PROGRAM_DATE_COLUMNS.end).value = programEndDateCell(program);
+    if (program.lifecycle.completedAt.state === "RECORDED") setExcelDate(row, SERVICE_PROGRAM_DATE_COLUMNS.end);
     row.getCell(9).value = baselineMeasurementCell(program, "bloodSugar");
     row.getCell(10).value = baselineMeasurementCell(program, "weight");
     row.getCell(11).value = pamScoreCell(program);
@@ -836,6 +841,14 @@ function writeRoundReportColumns(sheet: ExcelJS.Worksheet, programs: readonly Ho
   }
 }
 
+/** The template keeps its date columns too narrow for a full date; every other width stays the template's. */
+function widenDateColumns(sheet: ExcelJS.Worksheet, columns: readonly number[]): void {
+  for (const columnNumber of columns) {
+    const column = sheet.getColumn(columnNumber);
+    column.width = Math.max(column.width ?? 0, MIN_DATE_COLUMN_WIDTH);
+  }
+}
+
 type TemplateWorkbook = {
   workbook: ExcelJS.Workbook;
   dashboardSheet: ExcelJS.Worksheet;
@@ -889,6 +902,11 @@ function writeTemplateSheets(
   writeServiceRows(serviceSheet, dataset.programs, nationalIds);
   writeRoundReportColumns(dashboardSheet, dataset.programs);
   writeRoundReportColumns(serviceSheet, dataset.programs);
+  widenDateColumns(dashboardSheet, Object.values(DASHBOARD_PROGRAM_DATE_COLUMNS));
+  widenDateColumns(serviceSheet, [
+    ...Object.values(SERVICE_PROGRAM_DATE_COLUMNS),
+    ...Object.values(SERVICE_FOLLOWUP_COLUMNS).map(({ date }) => date),
+  ]);
 }
 
 /**
