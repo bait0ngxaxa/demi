@@ -68,6 +68,9 @@ export function appointerLabel(appointer: AppointmentAppointer): string {
   return appointer.role ? `${appointer.displayName} · ${APPOINTMENT_PERSON_ROLE_LABELS[appointer.role]}` : appointer.displayName;
 }
 
+/** P17D-APT-13: heads `osmAtCreationDisplayName`, the อสม. at booking time, which is not the current assignee. */
+export const APPOINTMENT_OSM_AT_CREATION_LABEL = "อสม. ตอนสร้างนัด";
+
 export type AppointmentAssigneePresentation = { heading: string; displayName: string };
 
 /** AP-4: one assignee, a staff member or an อสม.; the heading names the role. */

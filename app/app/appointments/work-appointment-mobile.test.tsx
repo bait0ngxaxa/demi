@@ -136,8 +136,9 @@ describe("M5-4 appointments work list", () => {
 
     expect(link?.getAttribute("href")).toBe("/app/patients/relationship-1/appointments/appointment-1");
     for (const part of ["สมชาย ใจดี", date, "นัดหมายแล้ว", "รอ อสม. ตอบรับ"]) expect(text).toContain(part);
-    const order = ["สมชาย ใจดี", "โรงพยาบาล ก", date, "ผู้นัดหมาย:", "OSM ณ เวลาสร้างนัด:", "เปิดรายละเอียดนัดหมาย"].map((part) => text.indexOf(part));
+    const order = ["สมชาย ใจดี", "โรงพยาบาล ก", date, "ผู้นัดหมาย:", "อสม. ตอนสร้างนัด:", "เปิดรายละเอียดนัดหมาย"].map((part) => text.indexOf(part));
     expect(order.every((index) => index >= 0)).toBe(true);
+    expect(text).not.toContain("OSM");
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(link?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });

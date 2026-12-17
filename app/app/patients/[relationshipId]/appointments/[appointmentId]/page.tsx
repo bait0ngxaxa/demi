@@ -7,7 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { randomUUID } from "node:crypto";
 
-import { appointerLabel, appointmentAssigneePresentation } from "@/modules/appointments/domain/appointment-people";
+import { APPOINTMENT_OSM_AT_CREATION_LABEL, appointerLabel, appointmentAssigneePresentation } from "@/modules/appointments/domain/appointment-people";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
@@ -183,7 +183,7 @@ function AppointmentDetailView({
               </dd>
             </div>
             <div>
-              <dt className="text-sm text-text-muted">อสม. ตอนสร้างนัด</dt>
+              <dt className="text-sm text-text-muted">{APPOINTMENT_OSM_AT_CREATION_LABEL}</dt>
               <dd className="mt-1 break-words font-semibold text-text">
                 {detail.osmAtCreationDisplayName ?? "ไม่มีข้อมูล"}
               </dd>

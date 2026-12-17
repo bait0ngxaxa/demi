@@ -4,9 +4,11 @@ import type { AppointmentSource } from "@/modules/appointments/domain/appointmen
 import { PATIENT_SERVICE_LABELS } from "@/modules/patient-service-requests/domain/patient-service-definitions";
 import type { PatientServiceCode } from "@prisma/client";
 
-/** The appointment type and, when present, the requested service, as one plain line. */
+/** The appointment type and the requested service as one plain line; a service with the same label is not repeated. */
 export function appointmentServiceText(type: AppointmentTypeValue, serviceCode: PatientServiceCode | null): string {
-  return `${APPOINTMENT_TYPE_LABELS[type]}${serviceCode ? ` · ${PATIENT_SERVICE_LABELS[serviceCode]}` : ""}`;
+  const typeLabel = APPOINTMENT_TYPE_LABELS[type];
+  const serviceLabel = serviceCode ? PATIENT_SERVICE_LABELS[serviceCode] : null;
+  return serviceLabel && serviceLabel !== typeLabel ? `${typeLabel} · ${serviceLabel}` : typeLabel;
 }
 
 export function AppointmentServiceSource({ type, serviceCode, source }: {

@@ -18,7 +18,7 @@ export const APPOINTMENT_INTERACTION_SOURCE_LABELS: Record<
   string
 > = {
   PATIENT_SELF: "ผู้ป่วย",
-  OSM_PROXY: "OSM บันทึกแทนผู้ป่วย",
+  OSM_PROXY: "อสม. บันทึกแทนผู้ป่วย",
 };
 
 export const APPOINTMENT_RESCHEDULE_GUIDANCE =
