@@ -57,3 +57,7 @@ The header and `สรุปรายหน่วยบริการ` rows now
 ## Amendment 2026-12-13 — national ID in column D
 
 [ADR-0037](./0037-encrypted-national-id-for-report-export.md) (NID-D7): column D "ID" of both template sheets in the network workbook is the Patient's 13-digit Thai national ID as a text cell, decrypted in one batch for the exported Patients of every selected Hospital; it is empty when no verified ID is stored. The HN is no longer exported. The confirmation becomes "ไฟล์มีข้อมูลส่วนบุคคลของผู้ป่วยทุกหน่วยบริการที่เลือก รวมเลขบัตรประจำตัวประชาชน", and `hospital_reporting.network_export.prepared` records `includesIdentityNumber: true` and `identityNumberCount` (a number only). Access, Hospital selection, limits and the summary sheet are unchanged.
+
+## Amendment 2026-12-17 — filters and frozen headers
+
+The network workbook opens with Excel filters on header row 8 of both template sheets, from column A through "หน่วยบริการ" (BA / CJ) and the last data row, with rows 1–8 and columns A–C frozen. `สรุปรายหน่วยบริการ` opens with a filter on row 1 whose range excludes the "รวม" row, and row 1 frozen. No cell, column, merge or style moves. The single-Hospital workbook gets the same treatment through the shared helper. Excel itself extends a filter over a filled row directly below it; see [REPORT_EXPORT_AUTOFILTER.md](../phases/REPORT_EXPORT_AUTOFILTER.md).
