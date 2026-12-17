@@ -329,6 +329,37 @@ describe("Hospital reporting customer workbook export", () => {
   });
 });
 
+describe("Hospital reporting workbook filters and frozen headers", () => {
+  async function load(programs: HospitalReportingDataset["programs"]): Promise<ExcelJS.Workbook> {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Uint8Array.from(await generateHospitalReportWorkbook({ ...dataset(), programs })).buffer);
+    return workbook;
+  }
+
+  // zoomScale is the template's own value: freezing must not drop it.
+  const SHEETS = [["Dashboard ภาพรวม", "AZ", 74], ["รายงานการจัดบริการ", "CI", 98]] as const;
+
+  it.each(SHEETS)("filters %s on row 8 through the last round report column and continuation row", async (name, lastColumn, zoomScale) => {
+    const sheet = (await load(dataset().programs)).getWorksheet(name);
+    // Seven Follow-ups take rows 9-10, the second Program row 11.
+    expect(sheet?.autoFilter).toBe(`A8:${lastColumn}11`);
+    expect(sheet?.views).toHaveLength(1);
+    expect(sheet?.views[0]).toMatchObject({ state: "frozen", xSplit: 3, ySplit: 8, topLeftCell: "D9", zoomScale });
+  });
+
+  it.each(SHEETS)("stops the %s filter above the native notes when data overflows the template grid", async (name, lastColumn) => {
+    const programs = Array.from({ length: 25 }, (_, index) =>
+      program({ id: `55555555-5555-4555-8555-${String(index + 1).padStart(12, "0")}`, status: PatientProgramStatus.ACTIVE }));
+    expect((await load(programs)).getWorksheet(name)?.autoFilter).toBe(`A8:${lastColumn}33`);
+  });
+
+  it.each(SHEETS)("filters only the header row of %s when there are no Programs", async (name, lastColumn) => {
+    const sheet = (await load([])).getWorksheet(name);
+    expect(sheet?.autoFilter).toBe(`A8:${lastColumn}8`);
+    expect(sheet?.views[0]).toMatchObject({ state: "frozen", xSplit: 3, ySplit: 8 });
+  });
+});
+
 // Every explanatory text the workbook used to write for a missing, not-recorded or unavailable value.
 const REMOVED_PLACEHOLDERS = [
   "ยังไม่บันทึก",
@@ -541,7 +572,12 @@ describe("Hospital reporting workbook check marks and explanation sheet", () => 
       "",
       "จำนวนเบาหวาน (DM) และกลุ่มเสี่ยง (Pre-DM) นับจากกลุ่มผู้ป่วยปัจจุบันที่บันทึกในระบบ ผู้ป่วยที่ยังไม่ระบุกลุ่มไม่ถูกนับ",
     ]);
-    expect(rows).toHaveLength(5);
+    expect(rows[5]).toEqual([
+      "ตัวกรอง",
+      "",
+      "ไฟล์เปิดพร้อมตัวกรองที่แถว 8 ของแผ่นรายงาน ในไฟล์เครือข่าย ใช้ตัวกรองของคอลัมน์ \"หน่วยบริการ\" เพื่อดูหน่วยบริการเดียว",
+    ]);
+    expect(rows).toHaveLength(6);
     const text = JSON.stringify(rows);
     expect(text).not.toContain("แผ่นงาน");
     expect(text).not.toContain("ว่างเสมอ");

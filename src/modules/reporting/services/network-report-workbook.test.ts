@@ -207,6 +207,41 @@ describe("ADR-0025 network report workbook", () => {
     expect(JSON.stringify(rows)).not.toMatch(/P-001|C-002/u);
   });
 
+  it("opens filtered through หน่วยบริการ and every continuation row, with the headers frozen", async () => {
+    const dataset = networkDataset();
+    const child: NetworkReportingSection = { ...childSection, programs: [program(3, "ลูกหนึ่ง", 9)] };
+    const workbook = await load(await generateNetworkReportWorkbook({ ...dataset, hospitals: [parentSection, child] }));
+
+    for (const [name, unitColumn] of [[DASHBOARD, "BA"], [SERVICE, "CJ"]] as const) {
+      const target = sheet(workbook, name);
+      // Parent rows 9-11 (two + one), Child rows 12-14 (nine Follow-ups).
+      expect(target.autoFilter).toBe(`A8:${unitColumn}14`);
+      expect(target.getCell(`${unitColumn}8`).value).toBe("หน่วยบริการ");
+      expect([9, 10, 11, 12, 13, 14].map((row) => target.getCell(`${unitColumn}${row}`).value)).toEqual([
+        ...Array<string>(3).fill("โรงพยาบาลแม่ข่าย"),
+        ...Array<string>(3).fill("รพ.สต.ลูกข่าย ก"),
+      ]);
+      expect(target.views[0]).toMatchObject({ state: "frozen", xSplit: 3, ySplit: 8 });
+    }
+  });
+
+  it("filters the summary sheet without its total row", async () => {
+    const summary = sheet(await load(await generateNetworkReportWorkbook(networkDataset())), SUMMARY);
+
+    expect(summary.autoFilter).toBe("A1:I3");
+    expect(summary.getCell("A4").value).toBe("รวม");
+    expect(summary.views[0]).toMatchObject({ state: "frozen", xSplit: 0, ySplit: 1 });
+  });
+
+  it("filters only the header row when no selected Hospital has a Program", async () => {
+    const dataset = networkDataset();
+    const hospitals = dataset.hospitals.map((section) => ({ ...section, programs: [] }));
+    const workbook = await load(await generateNetworkReportWorkbook({ ...dataset, hospitals }));
+
+    expect(sheet(workbook, DASHBOARD).autoFilter).toBe("A8:BA8");
+    expect(sheet(workbook, SERVICE).autoFilter).toBe("A8:CJ8");
+  });
+
   it("tells a same-named Child apart by its Parent in the unit column and summary, never by code", async () => {
     const dataset = networkDataset();
     const twin: NetworkReportingSection = {

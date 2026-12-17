@@ -814,6 +814,10 @@ function roundReportStartColumn(sheet: ExcelJS.Worksheet): number {
   return (sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_TEMPLATE_WIDTH : SERVICE_TEMPLATE_WIDTH) + 1;
 }
 
+function lastRoundReportColumn(sheet: ExcelJS.Worksheet): number {
+  return roundReportStartColumn(sheet) + ROUND_REPORT_HEADERS.length - 1;
+}
+
 /** Append after the native columns; their positions and clinical meanings stay fixed. */
 function writeRoundReportColumns(sheet: ExcelJS.Worksheet, programs: readonly HospitalReportProgramRow[]): void {
   const start = roundReportStartColumn(sheet);
@@ -833,6 +837,41 @@ function writeRoundReportColumns(sheet: ExcelJS.Worksheet, programs: readonly Ho
     row.getCell(start + 8).value = multiRecordCell(program.followups.items.filter((followup) => followup.roundNumber >= 5).map(extraFollowupLine));
     for (let column = start; column <= start + 8; column += 1) row.getCell(column).alignment = { vertical: "top", wrapText: true };
     rowNumber += rowsPerProgram(program, DASHBOARD_FOLLOWUPS_PER_ROW);
+  }
+}
+
+/**
+ * Opens the sheet with Excel filters on `headerRow` and the header frozen; with no data rows the range is the header
+ * row only. Excel itself extends the range over a filled row directly below `lastRow` (a total or a note).
+ */
+function applyFilterAndFreeze(
+  sheet: ExcelJS.Worksheet,
+  range: { headerRow: number; lastColumn: number; lastRow: number; frozenColumns: number },
+): void {
+  sheet.autoFilter = {
+    from: { row: range.headerRow, column: 1 },
+    to: { row: Math.max(range.headerRow, range.lastRow), column: range.lastColumn },
+  };
+  // Keeps the template's other view settings (zoom, active cell); only Excel's normal view mode can freeze panes.
+  sheet.views = [{ ...sheet.views[0], style: undefined, state: "frozen", xSplit: range.frozenColumns, ySplit: range.headerRow }];
+}
+
+/** The leaf header row 8 of both template sheets; ลำดับ / ชื่อ / สกุล stay visible. */
+function applyTemplateFilters(
+  { dashboardSheet, serviceSheet }: TemplateWorkbook,
+  programs: readonly HospitalReportProgramRow[],
+  lastColumn: (sheet: ExcelJS.Worksheet) => number,
+): void {
+  for (const [sheet, followupsPerRow] of [
+    [dashboardSheet, DASHBOARD_FOLLOWUPS_PER_ROW],
+    [serviceSheet, SERVICE_FOLLOWUPS_PER_ROW],
+  ] as const) {
+    applyFilterAndFreeze(sheet, {
+      headerRow: ROUND_REPORT_HEADER_ROW,
+      lastColumn: lastColumn(sheet),
+      lastRow: DATA_START_ROW + programContinuationGroups(programs, followupsPerRow).length - 1,
+      frozenColumns: 3,
+    });
   }
 }
 
@@ -904,6 +943,7 @@ function writeExplanationSheet(template: TemplateWorkbook): void {
   const markRow = sheet.addRow([CHECK_MARK, "", "ตัวเลือกที่ตรงกับข้อมูลในคอลัมน์คู่ (ทำ/ไม่ทำ, มี/ไม่มี, ปรับ/ไม่ปรับ); ถ้าไม่ทราบคำตอบ ทั้งสองช่องว่าง"]);
   markRow.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
   sheet.addRow(["DM / Pre-DM", "", REPORT_CLASSIFICATION_EXPLANATION]);
+  sheet.addRow(["ตัวกรอง", "", `ไฟล์เปิดพร้อมตัวกรองที่แถว ${ROUND_REPORT_HEADER_ROW} ของแผ่นรายงาน ในไฟล์เครือข่าย ใช้ตัวกรองของคอลัมน์ "${SERVICE_UNIT_HEADER}" เพื่อดูหน่วยบริการเดียว`]);
   sheet.eachRow((row) => {
     row.getCell(3).alignment = { vertical: "top", wrapText: true };
   });
@@ -916,6 +956,7 @@ export async function generateHospitalReportWorkbook(
 ): Promise<Buffer> {
   const template = await loadTemplateWorkbook(generatedAt);
   writeTemplateSheets(template, dataset, nationalIds);
+  applyTemplateFilters(template, dataset.programs, lastRoundReportColumn);
   writeExplanationSheet(template);
 
   return Buffer.from(await template.workbook.xlsx.writeBuffer());
@@ -923,7 +964,7 @@ export async function generateHospitalReportWorkbook(
 
 /** ADR-0025: appended after the round report columns, so no template column moves. */
 function serviceUnitColumn(sheet: ExcelJS.Worksheet): number {
-  return roundReportStartColumn(sheet) + ROUND_REPORT_HEADERS.length;
+  return lastRoundReportColumn(sheet) + 1;
 }
 
 /** Names only: a same-named Child gets its Parent, a same-named Parent its registration date. */
@@ -1008,6 +1049,12 @@ function writeNetworkSummarySheet(
     ]);
   }
   sheet.addRow(["รวม", "", ...summaryRowValues(dataset.counts)]).font = { bold: true };
+  applyFilterAndFreeze(sheet, {
+    headerRow: 1,
+    lastColumn: NETWORK_SUMMARY_HEADERS.length,
+    lastRow: 1 + dataset.hospitals.length,
+    frozenColumns: 0,
+  });
 }
 
 /**
@@ -1020,13 +1067,14 @@ export async function generateNetworkReportWorkbook(
   nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
 ): Promise<Buffer> {
   const template = await loadTemplateWorkbook(generatedAt);
+  const programs = dataset.hospitals.flatMap((section) => section.programs);
   writeTemplateSheets(
     template,
     {
       hospital: dataset.parent,
       cohort: dataset.cohort,
       counts: dataset.counts,
-      programs: dataset.hospitals.flatMap(({ programs }) => programs),
+      programs,
     },
     nationalIds,
     `โรงพยาบาล: ${assertCellText(dataset.parent.name)} และเครือข่าย (${dataset.hospitals.length.toLocaleString("th-TH")} แห่ง)`,
@@ -1034,6 +1082,7 @@ export async function generateNetworkReportWorkbook(
   const labels = serviceUnitLabels(dataset);
   writeServiceUnitColumn(template.dashboardSheet, dataset.hospitals, labels);
   writeServiceUnitColumn(template.serviceSheet, dataset.hospitals, labels);
+  applyTemplateFilters(template, programs, serviceUnitColumn);
   writeNetworkSummarySheet(template.workbook, dataset, labels);
   writeExplanationSheet(template);
 
