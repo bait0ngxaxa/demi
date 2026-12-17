@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // M5-4: the appointments work list below lg. Presentation only: the form, tabs, rows and links keep what they post
 // and where they go; the layout checks live in the "layout contract" describes.
-import type { ComponentProps, ReactNode } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -88,6 +89,32 @@ describe("M5-4 appointments work list", () => {
     expect(host.querySelector("#work-appointment-filters form")).not.toBeNull();
     // The toggle is outside the form, so it adds nothing to the submitted fields.
     expect(toggle?.closest("form")).toBeNull();
+  });
+
+  it("clears every filter, in the link and in the fields, and stays on the Hospital and tab", async () => {
+    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const show = (filters: WorkAppointmentPage["filters"]) =>
+      act(async () => root.render(<WorkAppointmentView page={workPage({ tab: "UPCOMING", filters })} queryError={null} />));
+    const values = (): unknown[] => ["status", "assignedToMe", "dateFrom"].map((name) => new FormData(container.querySelector("form") ?? undefined).get(name));
+    const clear = (): HTMLAnchorElement | undefined => [...container.querySelectorAll("a")].find((link) => link.textContent === "ล้างตัวกรอง");
+
+    await show({ status: "SCHEDULED", assignedToMe: "1", dateFrom: "2026-11-01" });
+    expect(values()).toEqual(["SCHEDULED", "1", "2026-11-01"]);
+    expect(clear()?.getAttribute("href")).toBe("/app/appointments?hospitalId=hospital-a&tab=UPCOMING");
+
+    // Following the link re-renders the same page without filters; the pressed link keeps its place and focus.
+    const pressed = clear();
+    pressed?.focus();
+    await show({});
+    expect(values()).toEqual(["", "", ""]);
+    expect(document.activeElement).toBe(pressed);
+
+    await act(async () => root.unmount());
+    container.remove();
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
   });
 
   it("starts open when there is a filter error, so the error's form is never folded away", () => {
