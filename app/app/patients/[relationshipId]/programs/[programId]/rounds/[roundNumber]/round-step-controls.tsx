@@ -81,7 +81,7 @@ export function RoundProfileForm({
   preferredName: string | null;
   profileVersion: number | null;
   patientMode?: boolean;
-  /** M5-3 (R3/R4): the round step page pins the submit below lg; the services hub leaves it off. */
+  /** M5-3 (R3/R4), M6: the flow screens (round step page, patient recording page) pin the submit below lg. */
   stickySubmit?: boolean;
   submissionNonce?: string;
   target: RoundTarget;

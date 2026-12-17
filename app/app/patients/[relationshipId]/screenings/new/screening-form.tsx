@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { Panel, SURFACE_NESTED_BELOW_LG_CLASS_NAME, type SurfaceMode } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -31,7 +31,10 @@ type ScreeningFormProps = {
   programId?: string;
   programRoundNumber?: number;
   patientMode?: boolean;
+  /** Rendered inside another page, which brings the PageHeader and the space above the form. */
   embedded?: boolean;
+  /** "nested" when an embedding page already draws a Panel around the form: below lg the sections are flat. */
+  surface?: SurfaceMode;
   nextHref?: string;
   /** Without a programId: the same page linked to the ACTIVE Program whose round 1 still lacks this screening. */
   roundOneHref?: string | null;
@@ -155,6 +158,7 @@ export function ScreeningForm({
   programRoundNumber = 1,
   patientMode = false,
   embedded = false,
+  surface = "card",
   nextHref,
   roundOneHref = null,
 }: ScreeningFormProps): React.JSX.Element {
@@ -181,6 +185,7 @@ export function ScreeningForm({
   const answeredCount = questions.filter((question) => Boolean(answers[question.key])).length;
   const formComplete = answeredCount === questions.length;
   const locked = pending || unknownOutcome || state.status === "SUCCESS";
+  const sectionClassName = embedded && surface === "nested" ? SURFACE_NESTED_BELOW_LG_CLASS_NAME : undefined;
 
   return (
     <div className="max-w-5xl">
@@ -197,7 +202,7 @@ export function ScreeningForm({
         title={questionSet.title}
       /> : null}
 
-      <form action={action} className="space-y-6 pt-8">
+      <form action={action} className={embedded ? "space-y-6" : "space-y-6 pt-8"}>
         <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
         <input name="submissionNonce" type="hidden" value={submissionNonce} />
         <input name="instrument" type="hidden" value={questionSet.instrument} />
@@ -226,7 +231,7 @@ export function ScreeningForm({
           </p>
         </Panel> : null}
 
-        <Panel>
+        <Panel className={sectionClassName}>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="max-w-3xl space-y-2">
               {(patientMode ? ["เลือกคำตอบที่ตรงกับความรู้สึกและประสบการณ์ของคุณในตอนนี้"] : questionSet.intro).map((paragraph) => (
@@ -260,7 +265,7 @@ export function ScreeningForm({
           </div>
         </Panel>
 
-        <Panel>
+        <Panel className={sectionClassName}>
           <h2 className="text-xl font-semibold tracking-[-0.02em]">ตรวจสอบก่อนส่ง</h2>
           <p className="mt-2 text-sm leading-6 text-text-muted">
             ตอบแล้ว {answeredCount}/{questions.length} ข้อ

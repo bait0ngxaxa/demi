@@ -278,6 +278,7 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
         roundNumber={detail.roundNumber}
         serviceOne={detail.serviceOne}
         stickySubmit
+        surface="nested"
         tool={toolKey}
       />
     );

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { classNames } from "@/components/ui/class-names";
+import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { CURRENT_INSTRUMENT_QUESTION_SETS } from "@/modules/screening/domain/question-sets";
 import { canPatientRecordStep } from "@/modules/patient-program-rounds/domain/patient-round-recording";
 import type { RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
@@ -26,17 +26,22 @@ const TOOL_KEYS: Partial<Record<RoundStepState["code"], ServiceOneToolKey>> = {
   MY_CHANGE: "myChange",
 };
 
-/** Only record forms are composed here; every service independently proves SELF scope. */
-export function PatientRoundRecording({
+/**
+ * The form that records one step of the patient's own open round; null when the patient cannot record it now.
+ * Every write service independently proves SELF scope. The tools and the questionnaires draw their own card, the
+ * other forms get a Panel here, so each form sits on exactly one bordered surface.
+ */
+export function PatientRoundStepForm({
   round,
   step,
   relationship,
-  returnHref,
+  nextHref,
 }: {
   round: ProgramRoundDetail;
   step: RoundStepState;
   relationship: PatientSelfRelationshipContext;
-  returnHref?: string;
+  /** Where a successful save goes. */
+  nextHref: string;
 }): React.JSX.Element | null {
   if (!canPatientRecordStep(round, step) || !step.planItemId) {
     return null;
@@ -48,15 +53,14 @@ export function PatientRoundRecording({
     patientProgramId: round.patientProgramId,
     roundNumber: round.roundNumber,
   };
-  const nextHref = returnHref ?? `/app/personal/care/${encodeURIComponent(target.patientHospitalRelationshipId)}/programs/${encodeURIComponent(target.patientProgramId)}/rounds#round-${round.roundNumber}`;
   const tool = TOOL_KEYS[step.code];
-  let form: React.JSX.Element;
 
   if (tool) {
-    form = (
+    return (
       <ServiceOneToolStep
         canManage
         patientMode
+        stickySubmit
         submissionNonce={nonce}
         nextHref={nextHref}
         programId={target.patientProgramId}
@@ -66,39 +70,51 @@ export function PatientRoundRecording({
         tool={tool}
       />
     );
-  } else if (step.code === "VITALS") {
-    form = (
-      <RoundVitalsForm
-        patientMode
-        heightEditable
-        latestHeightCm={round.vitalsForm.latestHeightCm}
-        nextHref={nextHref}
-        occupation={round.patient.occupation}
-        patientDisplayName="คุณ"
-        patientHospitalRelationshipId={target.patientHospitalRelationshipId}
-        patientProgramId={target.patientProgramId}
-        profile={null}
-        roundNumber={round.roundNumber}
-        submissionNonce={nonce}
-        todayServiceDate={toServiceDateOnly(new Date())}
-      />
+  }
+
+  if (step.code === "VITALS") {
+    return (
+      <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
+        <RoundVitalsForm
+          patientMode
+          stickySubmit
+          heightEditable
+          latestHeightCm={round.vitalsForm.latestHeightCm}
+          nextHref={nextHref}
+          occupation={round.patient.occupation}
+          patientDisplayName="คุณ"
+          patientHospitalRelationshipId={target.patientHospitalRelationshipId}
+          patientProgramId={target.patientProgramId}
+          profile={null}
+          roundNumber={round.roundNumber}
+          submissionNonce={nonce}
+          todayServiceDate={toServiceDateOnly(new Date())}
+        />
+      </Panel>
     );
-  } else if (step.code === "KNOW_SELF") {
-    form = (
-      <RoundProfileForm
-        patientMode
-        nextHref={nextHref}
-        occupation={round.patient.occupation}
-        preferredName={round.patient.preferredName}
-        profileVersion={round.patient.profileVersion}
-        submissionNonce={nonce}
-        target={target}
-      />
+  }
+
+  if (step.code === "KNOW_SELF") {
+    return (
+      <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
+        <RoundProfileForm
+          patientMode
+          stickySubmit
+          nextHref={nextHref}
+          occupation={round.patient.occupation}
+          preferredName={round.patient.preferredName}
+          profileVersion={round.patient.profileVersion}
+          submissionNonce={nonce}
+          target={target}
+        />
+      </Panel>
     );
-  } else if (step.code === "PAM" || step.code === "PROMS") {
+  }
+
+  if (step.code === "PAM" || step.code === "PROMS") {
     const questionSet = CURRENT_INSTRUMENT_QUESTION_SETS[step.code];
 
-    form = (
+    return (
       <ScreeningForm
         embedded
         patientMode
@@ -119,29 +135,15 @@ export function PatientRoundRecording({
         }}
       />
     );
-  } else if (step.code === "CUSTOM") {
-    form = <CustomItemDoneForm target={target} submissionNonce={nonce} planItemId={step.planItemId} nextHref={returnHref} />;
-  } else {
-    return null;
   }
 
-  // On the services hub (returnHref), below lg the summary is a compact secondary button under the step's meta
-  // line in the timeline row; the step label stays in its accessible name.
-  const hubSummary = returnHref !== undefined;
+  if (step.code === "CUSTOM") {
+    return (
+      <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
+        <CustomItemDoneForm target={target} submissionNonce={nonce} planItemId={step.planItemId} nextHref={nextHref} />
+      </Panel>
+    );
+  }
 
-  return (
-    <details className={hubSummary ? "group/record mt-2 max-lg:mt-0" : "mt-3"}>
-      <summary
-        className={classNames(
-          "min-h-11 cursor-pointer rounded-control py-3 text-sm font-semibold text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2",
-          hubSummary && "max-lg:mt-2 max-lg:inline-flex max-lg:list-none max-lg:items-center max-lg:justify-center max-lg:border max-lg:border-border-strong max-lg:bg-surface max-lg:px-3.5 max-lg:py-2 max-lg:font-medium max-lg:text-text max-lg:transition-colors max-lg:hover:border-action-primary max-lg:hover:bg-brand-soft max-lg:hover:text-brand-strong max-lg:group-open/record:border-action-primary max-lg:group-open/record:bg-brand-soft max-lg:group-open/record:text-brand-strong max-lg:[&::-webkit-details-marker]:hidden",
-        )}
-      >
-        {hubSummary ? <>บันทึก<span className="max-lg:sr-only"> · {step.label}</span></> : <>บันทึกด้วยตนเอง · {step.label}</>}
-      </summary>
-      <div className="pt-3" key={nonce}>
-        {form}
-      </div>
-    </details>
-  );
+  return null;
 }

@@ -10,7 +10,7 @@ import type { PatientSelfRelationshipContext } from "@/modules/patient-self/serv
 import { ServiceOneToolStep } from "../patients/[relationshipId]/programs/[programId]/service-one-workspace";
 import { RoundProfileForm } from "../patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]/round-step-controls";
 import { RoundVitalsForm } from "../patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]/round-vitals-form";
-import { PatientRoundRecording } from "./patient-round-recording";
+import { PatientRoundStepForm } from "./patient-round-step-form";
 
 function descendants(node: ReactNode): ReactElement<Record<string, unknown>>[] {
   return Children.toArray(node).flatMap((child) => {
@@ -34,17 +34,29 @@ function step(code: RoundStepState["code"]): RoundStepState {
   return { code, planItemId: `plan-${code}`, status: "TODO", evidence: null } as unknown as RoundStepState;
 }
 
-describe("M5-3 (R4): the services hub never pins a round form's submit", () => {
+describe("PatientRoundStepForm", () => {
   it.each([
     ["ROUTINE", ServiceOneToolStep],
     ["VITALS", RoundVitalsForm],
     ["KNOW_SELF", RoundProfileForm],
-  ] as const)("%s: composes the form in patientMode without stickySubmit", (code, component) => {
-    const output = PatientRoundRecording({ round, step: step(code), relationship: {} as PatientSelfRelationshipContext });
+  ] as const)("%s: composes the form in patientMode with a pinned submit and the return path", (code, component) => {
+    const output = PatientRoundStepForm({ round, step: step(code), relationship: {} as PatientSelfRelationshipContext, nextHref: "/return" });
     const form = descendants(output).find((element) => element.type === component);
 
     expect(form).toBeDefined();
     expect(form?.props.patientMode).toBe(true);
-    expect(form?.props).not.toHaveProperty("stickySubmit");
+    expect(form?.props.stickySubmit).toBe(true);
+    expect(form?.props.nextHref).toBe("/return");
+  });
+
+  it.each(["PAM", "PROMS", "CUSTOM"] as const)("%s: returns to the given path after a save", (code) => {
+    const output = PatientRoundStepForm({ round, step: step(code), relationship: {} as PatientSelfRelationshipContext, nextHref: "/return" });
+    expect(descendants(output).some((element) => element.props.nextHref === "/return")).toBe(true);
+  });
+
+  it("renders nothing for a step the patient cannot record", () => {
+    for (const blocked of [step("HEALTHY_PLAN"), { ...step("PAM"), status: "DONE" as const }, { ...step("PAM"), planItemId: null }]) {
+      expect(PatientRoundStepForm({ round, step: blocked, relationship: {} as PatientSelfRelationshipContext, nextHref: "/return" })).toBeNull();
+    }
   });
 });

@@ -1,6 +1,6 @@
 # Mobile layout audit
 
-`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It covers 111 of the 113 app pages; the other two are Workspace LIFF entries that cannot render without LINE (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)).
+`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It covers 112 of the 114 app pages; the other two are Workspace LIFF entries that cannot render without LINE (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)).
 
 1. Saves a full-page screenshot of every route × viewport to `.artifacts/mobile-layout/<viewport>/<role>/<route>.png` (ignored by git) for human before/after review in redesign PRs. Screenshots are **not** compared pixel by pixel.
 2. On the phone viewports, checks for horizontal page overflow (`document.documentElement.scrollWidth > window.innerWidth + 1`). When a page overflows, it reports the deepest visible elements that extend past the viewport and are not inside a clipping scroller (tag, id, the start of the class attribute, up to 40 characters of text). Text comes from the synthetic fixture only.

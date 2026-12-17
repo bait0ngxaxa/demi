@@ -93,6 +93,7 @@ const EXPECTED_KINDS: Readonly<Record<string, MobileScreenKind>> = {
   "/app/personal/care/[relationshipId]/goal-plans/[goalPlanId]": "stack",
   "/app/personal/care/[relationshipId]/programs/[programId]": "stack",
   "/app/personal/care/[relationshipId]/programs/[programId]/rounds": "stack",
+  "/app/personal/care/[relationshipId]/programs/[programId]/rounds/[roundNumber]/steps/[stepKey]": "flow",
   "/app/personal/health": "root",
   "/app/personal/knowledge": "stack",
   "/app/personal/knowledge/[contentId]": "stack",

@@ -34,6 +34,7 @@ export const ROUTES = [
   { role: "PATIENT", page: "/app/personal/care/[relationshipId]/goal-plans/[goalPlanId]", path: "/app/personal/care/[rel]/goal-plans/[goal]" },
   { role: "PATIENT", page: "/app/personal/care/[relationshipId]/programs/[programId]", path: "/app/personal/care/[rel]/programs/[pid]" },
   { role: "PATIENT", page: "/app/personal/care/[relationshipId]/programs/[programId]/rounds", path: "/app/personal/care/[rel]/programs/[pid]/rounds" },
+  { role: "PATIENT", page: "/app/personal/care/[relationshipId]/programs/[programId]/rounds/[roundNumber]/steps/[stepKey]", path: "/app/personal/care/[rel]/programs/[pid]/rounds/1/steps/PAM" },
   { role: "PATIENT", page: "/app/personal/health", path: "/app/personal/health" },
   { role: "PATIENT", page: "/app/personal/medications", path: "/app/personal/medications" },
   { role: "PATIENT", page: "/app/personal/measurements", path: "/app/personal/measurements" },

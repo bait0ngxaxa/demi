@@ -21,7 +21,7 @@ vi.mock("@/modules/patient-self/transport/patient-self-care-page-context", () =>
   getPatientServiceProgressPageContext: vi.fn(),
   getPatientServicesHubFollowupsPageContext: vi.fn(),
 }));
-vi.mock("../patient-round-recording", () => ({ PatientRoundRecording: () => null }));
+vi.mock("../patient-round-record-link", () => ({ PatientRoundRecordLink: () => null }));
 
 import Page from "./page";
 import { ServicesHubTabs } from "./services-hub-tabs";
