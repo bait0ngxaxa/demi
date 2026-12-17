@@ -583,14 +583,13 @@ describe("report pipeline end to end (P1 Part D)", () => {
       today, 4, 0, 0.44, "ปรับปรุง", null, check, null, check,
     ]);
 
-    // Exactly one Program row: the rest of the template's data-entry grid stays empty (Dashboard rows 10–29,
-    // รายงานการจัดบริการ rows 10–30), native guidance stays in place, and the outside Patient appears nowhere.
-    for (const [sheet, gridEnd] of [[dashboard, 29], [service, 30]] as const) {
-      for (let rowNumber = 10; rowNumber <= gridEnd + 1; rowNumber += 1) expect(sheet.getRow(rowNumber).getCell(1).value ?? null).toBeNull();
-      expect(sheet.getRow(gridEnd + 2).getCell(1).value ?? null).toBeNull();
-    }
-    expect(service.getCell("AJ31").value).toBe("หมายเหตุ");
-    expect(service.getCell("AJ37").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
+    // Exactly one Program row: the template grid is trimmed to row 9, native guidance follows after one empty row,
+    // and the outside Patient appears nowhere.
+    expect(dashboard.rowCount).toBe(9);
+    expect(service.rowCount).toBe(17);
+    for (let rowNumber = 10; rowNumber <= 17; rowNumber += 1) expect(service.getRow(rowNumber).getCell(1).value ?? null).toBeNull();
+    expect(service.getCell("AJ11").value).toBe("หมายเหตุ");
+    expect(service.getCell("AJ17").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
     for (const sheet of [dashboard, service]) {
       sheet.eachRow((row) => row.eachCell((cell) => expect(String(cell.value ?? "")).not.toContain("ทดสอบนอกโปรแกรม")));
     }

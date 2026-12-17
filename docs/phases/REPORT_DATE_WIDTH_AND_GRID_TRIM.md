@@ -26,7 +26,7 @@ ExcelJS 4.4.0 ทิ้งแถวเก่าค้างไว้เมื่
 ## Tests
 
 - `report-workbook-layout.test.ts` ทั้งสองไฟล์: คอลัมน์ที่มีวันที่กว้างอย่างน้อย 11 และคอลัมน์อื่นเท่า template; ข้อมูล 0, 1, 2, 21, 22, 23 และ 40 แถว (มี Program ที่ใช้แถวต่อเนื่อง) ตรวจแถวตีกรอบ, ตำแหน่ง/ค่า/รูปแบบของหมายเหตุ, merge ทั้งแผ่น และหัวตาราง
-- แก้ตำแหน่งหมายเหตุที่คาดไว้ใน `hospital-report-workbook-service.test.ts` และ `hospital-report-workbook-golden.test.ts` ส่วนค่าในเซลล์ไม่เปลี่ยน
+- แก้ตำแหน่งหมายเหตุที่คาดไว้ใน `hospital-report-workbook-service.test.ts`, `hospital-report-workbook-golden.test.ts` และ `report-pipeline-e2e.integration.test.ts` ส่วนค่าในเซลล์ไม่เปลี่ยน
 - Microsoft Excel (ข้อมูลสังเคราะห์): เปิดไฟล์ 0, 1 และ 30 Program ของโรงพยาบาลเดี่ยว และ 1 และ 30 Program ของเครือข่าย ทุกเซลล์วันที่แสดงเต็ม ไม่มี `#####` และหมายเหตุอยู่ใต้ข้อมูลโดยเว้นหนึ่งแถว ไม่ได้ตรวจใน LibreOffice
 
 ## ภาพจาก Excel (ไฟล์โรงพยาบาลเดี่ยว)
