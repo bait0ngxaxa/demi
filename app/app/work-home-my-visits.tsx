@@ -13,20 +13,28 @@ import { appointmentServiceText } from "./appointment-service-source";
 const HEADING_ID = "work-home-my-visits-heading";
 const linkClassName = "inline-flex min-h-11 items-center rounded-control text-sm font-semibold text-brand-strong underline underline-offset-4 hover:text-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
 
+type AcceptanceBadge = { label: string; variant: StatusVariant };
+
 /** NONE is a visit whose time has passed without an answer; there is nothing left to accept. */
-const ACCEPTANCE_BADGES: Readonly<Record<WorkAppointmentListItem["osmAcceptanceStatus"], { label: string; variant: StatusVariant } | null>> = {
-  WAITING: { label: "รอคุณตอบรับ", variant: "warning" },
-  RESCHEDULE_REQUESTED: { label: "ขอเลื่อนนัด", variant: "warning" },
-  ACCEPTED: { label: "ตอบรับแล้ว", variant: "success" },
+const ACCEPTANCE_BADGES: Readonly<Record<WorkAppointmentListItem["osmAcceptanceStatus"], { own: string; other: string; variant: StatusVariant } | null>> = {
+  WAITING: { own: "รอคุณตอบรับ", other: "รอ อสม. ตอบรับ", variant: "warning" },
+  RESCHEDULE_REQUESTED: { own: "คุณขอเลื่อนนัด", other: "อสม. ขอเลื่อนนัด", variant: "warning" },
+  ACCEPTED: { own: "คุณตอบรับแล้ว", other: "อสม. ตอบรับแล้ว", variant: "success" },
   NONE: null,
 };
+
+/** Work Home and the appointments work list: the viewer's own visit speaks to them, anyone else's names the อสม. */
+export function osmAcceptanceBadge(item: Pick<WorkAppointmentListItem, "osmAcceptanceStatus" | "isMyVisit">): AcceptanceBadge | null {
+  const badge = ACCEPTANCE_BADGES[item.osmAcceptanceStatus];
+  return badge && { label: item.isMyVisit ? badge.own : badge.other, variant: badge.variant };
+}
 
 function formatDate(value: Date): string {
   return new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }).format(value);
 }
 
 function VisitRow({ visit }: { visit: WorkAppointmentListItem }): React.JSX.Element {
-  const badge = ACCEPTANCE_BADGES[visit.osmAcceptanceStatus];
+  const badge = osmAcceptanceBadge(visit);
   return (
     <ListRow
       href={`/app/patients/${encodeURIComponent(visit.relationshipId)}/appointments/${encodeURIComponent(visit.appointmentId)}`}

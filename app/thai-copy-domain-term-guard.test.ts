@@ -8,10 +8,9 @@ import { listRepoSourceFiles, readRepoSource, REPO_SCAN_TEST_TIMEOUT_MS } from "
 const THAI = /[\u0E00-\u0E7F]/u;
 const DOMAIN_TERM = /\bOSM\b/u;
 
-/** Components under app and presentation folders, and the domain modules that hold their shared labels. */
-function holdsUserCopy(path: string): boolean {
-  if (/\.(?:test|spec)\.tsx?$/u.test(path)) return false;
-  return /^(?:app\/|src\/(?:.+\/)?presentation\/).*\.tsx$/u.test(path) || /^src\/(?:.+\/)?domain\/.*\.ts$/u.test(path);
+/** Any source file can hold Thai user copy: components, labels, server actions, route handlers, service errors. */
+function isTestFile(path: string): boolean {
+  return /\.(?:test|spec)\.tsx?$/u.test(path);
 }
 
 /** The 1-based lines where one piece of JSX text, string or template chunk mixes Thai with the whole word OSM. */
@@ -54,14 +53,14 @@ describe("Thai copy domain-term guard", () => {
     expect(leakedTermLines("sample.tsx", source)).toEqual([]);
   });
 
-  it("finds no OSM in the Thai copy of components and domain labels", () => {
+  it("finds no OSM in the Thai copy of any source file under app and src", () => {
     const hits: string[] = [];
     const scanned = new Set<string>();
     for (const directory of ["app", "src"]) {
       for (const entry of listRepoSourceFiles(directory)) {
         const absolutePath = join(entry.parentPath, entry.name);
         const path = relative(process.cwd(), absolutePath).replaceAll("\\", "/");
-        if (!holdsUserCopy(path)) continue;
+        if (isTestFile(path)) continue;
         scanned.add(path);
         hits.push(...leakedTermLines(path, readRepoSource(absolutePath)).map((line) => `${path}:${line}`));
       }
@@ -70,6 +69,9 @@ describe("Thai copy domain-term guard", () => {
       "app/app/appointments/work-appointment-view.tsx",
       "src/modules/patient-program-rounds/presentation/round-strip.tsx",
       "src/modules/appointments/domain/appointment-people.ts",
+      "src/components/app-shell/application-workspace.ts",
+      "src/modules/pending-actions/services/pending-action-service.ts",
+      "src/modules/hospital-service-areas/transport/server-actions.ts",
     ]) expect(scanned).toContain(path);
     expect(hits, "Use \"อสม.\" in Thai copy").toEqual([]);
   }, REPO_SCAN_TEST_TIMEOUT_MS);

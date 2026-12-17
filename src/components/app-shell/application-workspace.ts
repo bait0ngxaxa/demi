@@ -3,6 +3,7 @@ import { HospitalStatus, MembershipStatus, Role } from "@prisma/client";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { isActiveHospitalAdministrator } from "@/modules/identity/services/hospital-authority";
 import type { ActorHospitalWorkspace } from "@/modules/auth/services/actor-workspace-service";
+import { OSM_WORK_APPOINTMENTS_DESCRIPTION } from "@/modules/appointments/domain/appointment-people";
 import { hasDirectHospitalPatientReadScope } from "@/modules/patient-directory/policies/patient-directory-policy";
 import {
   hasDirectHospitalProvisioningScope,
@@ -94,7 +95,7 @@ function careActionDescription(item: ApplicationNavigationItem): string {
 
 /** An อสม. reaches only assigned patients and their own visits, so the Hospital-wide wording would mislead. */
 function osmCareActionDescription(item: ApplicationNavigationItem): string {
-  if (item.href === "/app/appointments") return "นัดของผู้ป่วยที่คุณดูแล และนัดที่คุณต้องไป";
+  if (item.href === "/app/appointments") return OSM_WORK_APPOINTMENTS_DESCRIPTION;
   if (item.href === "/app/services") return "ติดตามบริการของผู้ป่วยที่คุณดูแล";
   return careActionDescription(item);
 }

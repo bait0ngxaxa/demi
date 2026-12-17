@@ -314,7 +314,7 @@ describe("application home workspace routing", () => {
 
       expect(listMyUpcomingOsmVisits).toHaveBeenCalledExactlyOnceWith(osmActor(), { hospitalId });
       expect(visits.match(/<li>/gu)).toHaveLength(3);
-      for (const text of ["นัดเยี่ยมของฉัน", "28 ธ.ค. 2569 09:00", "ติดตาม · ", "ไม่ระบุสถานที่", "รอคุณตอบรับ", "ขอเลื่อนนัด", "ตอบรับแล้ว", "ดูทั้งหมด (7)"]) expect(visits.replaceAll("<!-- -->", "")).toContain(text);
+      for (const text of ["นัดเยี่ยมของฉัน", "28 ธ.ค. 2569 09:00", "ติดตาม · ", "ไม่ระบุสถานที่", "รอคุณตอบรับ", "คุณขอเลื่อนนัด", "คุณตอบรับแล้ว", "ดูทั้งหมด (7)"]) expect(visits.replaceAll("<!-- -->", "")).toContain(text);
       expect(visits.replaceAll("<!-- -->", "")).not.toContain("ติดตาม · ติดตาม");
       expect(visits).toContain('href="/app/patients/relationship-1/appointments/appointment-1"');
       expect(visits).toContain(`href="/app/appointments?hospitalId=${hospitalId}&amp;assignedToMe=1"`);

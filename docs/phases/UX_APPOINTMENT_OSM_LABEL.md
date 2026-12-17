@@ -22,9 +22,9 @@
 
 ## เทสต์กันถดถอย
 
-`app/thai-copy-domain-term-guard.test.ts` อ่านไฟล์ `.tsx` ใต้ `app/` และ `src/**/presentation/` รวมถึง `.ts` ใต้ `src/**/domain/` (ที่เก็บป้ายร่วม) ด้วย TypeScript compiler API แล้วล้มเหลวพร้อมไฟล์และบรรทัด เมื่อ JSX text, string หรือส่วนของ template เดียวกันมีทั้งอักษรไทยและคำว่า `OSM` ไม่นับคอมเมนต์ identifier ค่า enum และไฟล์เทสต์
+`app/thai-copy-domain-term-guard.test.ts` อ่านไฟล์ `.ts` และ `.tsx` ทุกไฟล์ใต้ `app/` และ `src/` ที่ไม่ใช่ไฟล์เทสต์ ด้วย TypeScript compiler API แล้วล้มเหลวพร้อมไฟล์และบรรทัด เมื่อ JSX text, string หรือส่วนของ template เดียวกันมีทั้งอักษรไทยและคำว่า `OSM` ไม่นับคอมเมนต์ identifier ค่า enum และไฟล์เทสต์
 
-ข้อจำกัด: ไม่ตรวจไฟล์ `.ts` นอก `domain/`, `src/components/` และข้อความที่ประกอบจากหลาย literal
+ข้อจำกัด: ไม่ตรวจข้อความที่ประกอบจากหลาย literal และไฟล์นอก `app/` กับ `src/` (เช่น `scripts/`)
 
 ## คำถามที่รอเจ้าของผลิตภัณฑ์
 
