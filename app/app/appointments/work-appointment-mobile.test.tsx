@@ -30,7 +30,7 @@ const item: WorkAppointmentPage["items"][number] = {
   responsibleDisplayName: null, responsibleProfession: null, osmAtCreationDisplayName: "อสม. สมศรี",
   assignedOsmDisplayName: "อสม. สมศรี", appointer: { displayName: "หมอ ก", role: "DOCTOR" },
   pendingRequestBadges: { reschedule: false, staleReschedule: false, cancellation: false }, hasUnassignedOsm: false,
-  osmAcceptanceStatus: "WAITING", serviceCode: null, source: "HOSPITAL", isOneOffVisit: false, canAcceptAssignment: true,
+  osmAcceptanceStatus: "WAITING", serviceCode: null, source: "HOSPITAL", isOneOffVisit: false, canAcceptAssignment: true, isMyVisit: true,
 };
 
 function workPage(overrides: Partial<WorkAppointmentPage> = {}): WorkAppointmentPage {
@@ -141,6 +141,29 @@ describe("M5-4 appointments work list", () => {
     expect(text).not.toContain("OSM");
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(link?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  describe("นัดที่ฉันต้องไป (อสม. scope)", () => {
+    const control = (host: HTMLElement): HTMLSelectElement | null => host.querySelector('select[name="assignedToMe"]');
+
+    it("offers the filter only where the viewer works as an อสม., keeps it in links and counts it", () => {
+      const host = render(workPage({ tab: "UPCOMING", filters: { assignedToMe: "1" } }));
+      expect(control(host)?.value).toBe("1");
+      expect(filterToggle(host)?.textContent).toBe("ตัวกรอง (1)");
+      const links = [...host.querySelectorAll<HTMLAnchorElement>('nav[aria-label="ส่วนของรายการนัดหมาย"] a')];
+      expect(links.length).toBeGreaterThan(0);
+      expect(links.every((link) => new URL(link.href, "https://demi.invalid").searchParams.get("assignedToMe") === "1")).toBe(true);
+      expect(control(render(workPage({ tab: "UPCOMING", canAcceptAssignments: false })))).toBeNull();
+    });
+
+    it("marks only the viewer's own scheduled visits", () => {
+      const badge = (overrides: Partial<typeof item>): boolean =>
+        rowLink(render(workPage({ items: [{ ...item, ...overrides }] })))?.textContent?.includes("คุณต้องไปนัดนี้") ?? false;
+      expect(badge({})).toBe(true);
+      // The same display name is not enough.
+      expect(badge({ isMyVisit: false })).toBe(false);
+      expect(badge({ status: "COMPLETED" })).toBe(false);
+    });
   });
 
   describe("layout contract — M5-4 work list (below lg only)", () => {

@@ -49,6 +49,7 @@ const cursorPayloadSchema = z
             responsibleUserId: z.uuid().optional(),
             awaitingOsmAcceptance: z.literal("true").optional(),
             requestType: z.enum(APPOINTMENT_REQUEST_KINDS).optional(),
+            assignedToMe: z.literal("1").optional(),
           })
           .strict(),
       })
@@ -101,6 +102,7 @@ function cursorContext(
         ? {}
         : { awaitingOsmAcceptance: context.filters.awaitingOsmAcceptance }),
       ...(context.filters.requestType === undefined ? {} : { requestType: context.filters.requestType }),
+      ...(context.filters.assignedToMe === undefined ? {} : { assignedToMe: context.filters.assignedToMe }),
     },
   };
 }

@@ -99,6 +99,8 @@ export type WorkAppointmentListItem = {
   };
   hasUnassignedOsm: boolean;
   canAcceptAssignment: boolean;
+  /** The viewer is this appointment's อสม.; decided by user id, never by display name. */
+  isMyVisit: boolean;
   osmAcceptanceStatus: "WAITING" | "ACCEPTED" | "RESCHEDULE_REQUESTED" | "NONE";
 };
 
@@ -499,6 +501,7 @@ function buildAppointmentWhere(
       ...(filters.unassigned
         ? [{ assignedOsmUserId: null, responsibleUserId: null, status: "SCHEDULED" as const }]
         : []),
+      ...(filters.assignedToMe ? [{ assignedOsmUserId: actorUserId }] : []),
     ],
     ...(Object.keys(scheduledAt).length === 0 ? {} : { scheduledAt }),
     ...(filters.status === undefined ? {} : { status: filters.status }),
@@ -831,10 +834,11 @@ function toWorkAppointmentItem(record: WorkAppointmentRecord, now: Date, audienc
     !hasCurrentAcceptance &&
     !hasCurrentReschedule,
   );
+  const isMyVisit = Boolean(audience?.osmRead && record.assignedOsmUserId === audience.actorUserId);
   return {
     serviceCode: record.serviceCode,
     source: appointmentSource(record.sourceServiceRequestId),
-    isOneOffVisit: Boolean(audience && (audience.hospitalRead || (audience.osmRead && record.assignedOsmUserId === audience.actorUserId))) && isOneOffVisitOsm({
+    isOneOffVisit: Boolean(audience?.hospitalRead || isMyVisit) && isOneOffVisitOsm({
       appointmentOsmUserId: record.assignedOsmUserId,
       assignedOsmUserId: currentOsmUserId,
     }),
@@ -867,7 +871,8 @@ function toWorkAppointmentItem(record: WorkAppointmentRecord, now: Date, audienc
       record.status === "SCHEDULED" &&
       record.scheduledAt.getTime() > now.getTime(),
     ),
-    canAcceptAssignment: Boolean(isWaiting && audience?.osmRead && record.assignedOsmUserId === audience.actorUserId),
+    canAcceptAssignment: isWaiting && isMyVisit,
+    isMyVisit,
     osmAcceptanceStatus: hasCurrentAcceptance
       ? "ACCEPTED"
       : hasCurrentReschedule && hasCurrentAssignment
@@ -1122,7 +1127,7 @@ export async function listWorkAppointments(
 ): Promise<WorkAppointmentPage> {
   const actor = ensureActor(actorInput);
   const parsed = parseQuery(input);
-  const { hospitalId, tab, cursor, ...filters } = parsed;
+  const { hospitalId, tab, cursor, assignedToMe, ...sharedFilters } = parsed;
 
   try {
     const database = getDatabase(dependencies.database);
@@ -1132,6 +1137,11 @@ export async function listWorkAppointments(
     const resolvedScope =
       scopes.find(({ hospitalId: candidate }) => candidate === hospitalId) ?? scopes[0];
     if (!resolvedScope) throw new ForbiddenError();
+    // Only an อสม. scope has visits of its own; any other scope drops the filter instead of failing.
+    const filters: WorkAppointmentFilters = {
+      ...sharedFilters,
+      ...(assignedToMe && resolvedScope.osmRead ? { assignedToMe } : {}),
+    };
     if (tab === "PENDING_REQUESTS" && !resolvedScope.directRead) {
       throw new ForbiddenError();
     }
@@ -1242,8 +1252,9 @@ export async function listWorkAppointments(
               AND: [
                 baseWhere,
                 ...(waitingAppointmentIds ? [{ id: { in: waitingAppointmentIds } }] : []),
-                { status: "SCHEDULED" },
-                { scheduledAt: { gte: now } },
+                ...(filters.assignedToMe
+                  ? [myUpcomingVisitWhere(actor.userId, now)]
+                  : [{ status: "SCHEDULED" as const }, { scheduledAt: { gte: now } }]),
               ],
             }
           : tab === "AWAITING_MY_ACCEPTANCE"

@@ -28,6 +28,9 @@ const optionalHospitalLocatorSchema = z
 /** PENDING_REQUESTS only: narrows the queue to one request kind. An invalid value is ignored, never an error. */
 const optionalRequestTypeSchema = z.enum(APPOINTMENT_REQUEST_KINDS).optional().catch(undefined);
 
+/** อสม. scope only: the appointments the viewer is the อสม. of. An invalid value is ignored, never an error. */
+const optionalAssignedToMeSchema = z.literal("1").optional().catch(undefined);
+
 export const workAppointmentFiltersSchema = z
   .object({
     dateFrom: z.iso.date().optional(),
@@ -41,6 +44,7 @@ export const workAppointmentFiltersSchema = z
     /** Future SCHEDULED appointments with neither a responsible staff member nor an assigned อสม. */
     unassigned: z.literal("true").optional(),
     requestType: z.enum(APPOINTMENT_REQUEST_KINDS).optional(),
+    assignedToMe: z.literal("1").optional(),
   })
   .strict()
   .superRefine((filters, context) => {
@@ -67,6 +71,7 @@ export const workAppointmentQuerySchema = z
     unassignedOsm: z.literal("true").optional(),
     unassigned: z.literal("true").optional(),
     requestType: optionalRequestTypeSchema,
+    assignedToMe: optionalAssignedToMeSchema,
     cursor: z.string().optional(),
   })
   .strict()
@@ -80,8 +85,9 @@ export const workAppointmentQuerySchema = z
     }
   })
   // The request-kind filter exists only on PENDING_REQUESTS; other tabs drop it rather than fail.
-  .transform(({ requestType, ...input }) => ({
+  .transform(({ requestType, assignedToMe, ...input }) => ({
     ...input,
+    ...(assignedToMe === undefined ? {} : { assignedToMe }),
     ...(input.tab === "PENDING_REQUESTS" && requestType !== undefined ? { requestType } : {}),
   }));
 

@@ -67,6 +67,7 @@ function buildHref(
   if (filters.unassignedOsm) params.set("unassignedOsm", filters.unassignedOsm);
   if (filters.unassigned) params.set("unassigned", filters.unassigned);
   if (filters.requestType && tab === "PENDING_REQUESTS") params.set("requestType", filters.requestType);
+  if (filters.assignedToMe) params.set("assignedToMe", filters.assignedToMe);
   if (overrides.cursor) params.set("cursor", overrides.cursor);
   return `/app/appointments?${params.toString()}`;
 }
@@ -81,6 +82,7 @@ const COUNTED_FILTERS = [
   "unassignedOsm",
   "unassigned",
   "requestType",
+  "assignedToMe",
   "dateFrom",
   "dateTo",
 ] as const satisfies readonly (keyof WorkAppointmentFilters)[];
@@ -138,6 +140,7 @@ function AppointmentRow({ item, page }: { item: WorkAppointmentListItem; page: W
             {item.pendingRequestBadges.reschedule ? <StatusBadge variant="warning">{item.pendingRequestBadges.staleReschedule ? "คำขอก่อนแก้ไขนัด" : APPOINTMENT_REQUEST_KIND_LABELS.RESCHEDULE}</StatusBadge> : null}
             {item.pendingRequestBadges.cancellation ? <StatusBadge variant="warning">{APPOINTMENT_REQUEST_KIND_LABELS.CANCELLATION}</StatusBadge> : null}
             {item.hasUnassignedOsm ? <StatusBadge variant="warning">ไม่มี อสม. รับผิดชอบ</StatusBadge> : null}
+            {item.isMyVisit && item.status === "SCHEDULED" ? <StatusBadge variant="info">คุณต้องไปนัดนี้</StatusBadge> : null}
             {item.osmAcceptanceStatus === "WAITING" ? <StatusBadge variant="warning">รอ อสม. ตอบรับ</StatusBadge> : null}
             {item.osmAcceptanceStatus === "RESCHEDULE_REQUESTED" ? <StatusBadge variant="warning">อสม. ขอเลื่อนนัด</StatusBadge> : null}
             {item.osmAcceptanceStatus === "ACCEPTED" ? <StatusBadge variant="success">อสม. ตอบรับแล้ว</StatusBadge> : null}
@@ -301,6 +304,15 @@ export function WorkAppointmentView({
                 <Select defaultValue={page.filters.responsibleUserId ?? ""} name="responsibleUserId">
                   <option value="">ทุกคน</option>
                   {page.responsibleFilter.options.map((person) => <option key={person.userId} value={person.userId}>{person.displayName}</option>)}
+                </Select>
+              </label>
+            ) : null}
+            {page.canAcceptAssignments ? (
+              <label className="block space-y-2 text-sm font-semibold text-text">
+                นัดที่ฉันต้องไป
+                <Select defaultValue={page.filters.assignedToMe ?? ""} name="assignedToMe">
+                  <option value="">ทุกนัดหมาย</option>
+                  <option value="1">เฉพาะนัดที่ฉันต้องไป</option>
                 </Select>
               </label>
             ) : null}

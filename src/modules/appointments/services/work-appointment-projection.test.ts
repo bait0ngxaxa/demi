@@ -22,7 +22,7 @@ describe("SR-C work projection", () => {
   ])("shows one-off only to Hospital staff or visiting OSM (%s/%s/%s)", (hospitalRead, osmRead, actorUserId, expected) => {
     const item = workAppointmentQueryInternals.toWorkAppointmentItem(record, now, { hospitalRead, osmRead, actorUserId });
     expect(item).toMatchObject({ serviceCode: "EMPOWERMENT", source: "PATIENT_REQUEST", isOneOffVisit: expected });
-    expect(Object.keys(item).sort()).toEqual(["appointmentId", "relationshipId", "scheduledAt", "durationMinutes", "type", "locationType", "status", "patientDisplayName", "hospitalName", "responsibleDisplayName", "responsibleProfession", "osmAtCreationDisplayName", "assignedOsmDisplayName", "appointer", "pendingRequestBadges", "hasUnassignedOsm", "osmAcceptanceStatus", "serviceCode", "source", "isOneOffVisit", "canAcceptAssignment"].sort());
+    expect(Object.keys(item).sort()).toEqual(["appointmentId", "relationshipId", "scheduledAt", "durationMinutes", "type", "locationType", "status", "patientDisplayName", "hospitalName", "responsibleDisplayName", "responsibleProfession", "osmAtCreationDisplayName", "assignedOsmDisplayName", "appointer", "pendingRequestBadges", "hasUnassignedOsm", "osmAcceptanceStatus", "serviceCode", "source", "isOneOffVisit", "canAcceptAssignment", "isMyVisit"].sort());
   });
 
   it("keeps hospital bookings hospital-sourced even when a service is selected", () => {
@@ -39,5 +39,13 @@ describe("SR-C work projection", () => {
       .toMatchObject({ osmAcceptanceStatus: "WAITING", hasUnassignedOsm: false, canAcceptAssignment: true });
     expect(workAppointmentQueryInternals.toWorkAppointmentItem({ ...record, scheduledAt: future }, now, { hospitalRead: false, osmRead: true, actorUserId: "current" }))
       .toMatchObject({ canAcceptAssignment: false });
+  });
+
+  it.each([
+    ["the assigned อสม.", "visiting", true, true],
+    ["another อสม.", "current", true, false],
+    ["a viewer without an อสม. scope", "visiting", false, false],
+  ])("marks the viewer's own visit for %s", (_name, actorUserId, osmRead, isMyVisit) => {
+    expect(workAppointmentQueryInternals.toWorkAppointmentItem(record, now, { hospitalRead: false, osmRead, actorUserId })).toMatchObject({ isMyVisit });
   });
 });
