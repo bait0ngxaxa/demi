@@ -124,7 +124,7 @@ describe("Patient appointment detail", () => {
     const markup = render({ detail: { acknowledgement: { source: "OSM_PROXY", acknowledgedAt: updatedAt } } });
     expect(buttonLabels(markup)).toEqual(["ขอเลื่อนนัด", "ขอยกเลิกนัด"]);
     expect(markup).toMatch(/role="status"[^>]*>[\s\S]*รับทราบแล้ว · /);
-    expect(markup).not.toContain("OSM บันทึกแทนผู้ป่วย");
+    expect(markup).not.toContain("อสม. บันทึกแทนผู้ป่วย");
   });
 
   it("hides ขอเลื่อนนัด while a reschedule request is pending and shows its status card", () => {

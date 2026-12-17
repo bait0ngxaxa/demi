@@ -1,7 +1,7 @@
 import { AppointmentServiceSource, OneOffVisitNote } from "../appointment-service-source";
 import Form from "next/form";
 import Link from "next/link";
-import { appointerLabel, appointmentAssigneePresentation, staffProfessionLabel } from "@/modules/appointments/domain/appointment-people";
+import { APPOINTMENT_OSM_AT_CREATION_LABEL, appointerLabel, appointmentAssigneePresentation, staffProfessionLabel } from "@/modules/appointments/domain/appointment-people";
 
 import { ActionRequiredDot, type PendingAction } from "@/components/ui/action-required-dot";
 import { Alert } from "@/components/ui/alert";
@@ -129,7 +129,7 @@ function AppointmentRow({ item, page }: { item: WorkAppointmentListItem; page: W
               ผู้นัดหมาย: {appointerLabel(item.appointer)}
             </p>
             <p className="mt-1 break-words text-sm leading-6 text-text-muted">
-              OSM ณ เวลาสร้างนัด: {item.osmAtCreationDisplayName ?? "ไม่มีข้อมูล"}
+              {APPOINTMENT_OSM_AT_CREATION_LABEL}: {item.osmAtCreationDisplayName ?? "ไม่มีข้อมูล"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

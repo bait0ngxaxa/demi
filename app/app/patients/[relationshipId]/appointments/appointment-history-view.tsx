@@ -11,6 +11,7 @@ import {
   appointmentResponsiblePresentation,
   type AppointmentStatusValue,
 } from "@/modules/appointments/domain/appointment-definitions";
+import { APPOINTMENT_OSM_AT_CREATION_LABEL } from "@/modules/appointments/domain/appointment-people";
 import {
   APPOINTMENT_CANCELLATION_REQUEST_STATUS_LABELS,
   APPOINTMENT_ACKNOWLEDGEMENT_GUIDANCE,
@@ -85,7 +86,7 @@ function AppointmentHistoryRow({
               ).displayName}
             </p>
             <p className="mt-1 text-sm leading-6 text-text-muted">
-              อสม. ตอนสร้างนัด: {item.osmAtCreationDisplayName ?? "ไม่มีข้อมูล"}
+              {APPOINTMENT_OSM_AT_CREATION_LABEL}: {item.osmAtCreationDisplayName ?? "ไม่มีข้อมูล"}
             </p>
             <OneOffVisitNote visible={item.isOneOffVisit} />
             {item.currentAcknowledgement ? (
