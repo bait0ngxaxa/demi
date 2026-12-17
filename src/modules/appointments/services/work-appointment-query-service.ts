@@ -102,6 +102,9 @@ export type WorkAppointmentListItem = {
   osmAcceptanceStatus: "WAITING" | "ACCEPTED" | "RESCHEDULE_REQUESTED" | "NONE";
 };
 
+/** The nearest visits of one อสม. at one Hospital, and how many there are in all. */
+export type MyUpcomingOsmVisits = { items: WorkAppointmentListItem[]; totalCount: number };
+
 export type WorkAppointmentPage = {
   hospital: WorkAppointmentHospitalScope;
   hospitals: WorkAppointmentHospitalScope[];
@@ -447,6 +450,19 @@ function visitOsmAppointmentWhere(
   };
 }
 
+/**
+ * "นัดที่ฉันต้องไป": the SCHEDULED appointments this อสม. is responsible for, at any location, until the one-off visit
+ * window closes. Only narrows a read already scoped by `buildAppointmentWhere`; Work Home's count and the filtered
+ * UPCOMING list both use it, so they hold the same appointments.
+ */
+function myUpcomingVisitWhere(actorUserId: string, now: Date): Prisma.PatientAppointmentWhereInput {
+  return {
+    assignedOsmUserId: actorUserId,
+    status: "SCHEDULED",
+    scheduledAt: { gte: new Date(now.getTime() - VISIT_OSM_ACCESS_GRACE_MS) },
+  };
+}
+
 function bangkokDayStart(value: string): Date {
   return new Date(value + "T00:00:00.000+07:00");
 }
@@ -500,6 +516,11 @@ function awaitingOsmAcceptanceQuery(
     actorUserId?: string;
     now: Date;
     filters: WorkAppointmentFilters;
+    /**
+     * The first `limit` appointments the อสม. has not settled: the acceptance queue plus those whose own reschedule
+     * request is still open, the latter also when their time has passed but is not before `since`.
+     */
+    unsettled?: { since: Date; limit: number };
   },
   aggregate = false,
 ): Prisma.Sql {
@@ -527,6 +548,19 @@ function awaitingOsmAcceptanceQuery(
   const hospital = input.hospitalId
     ? Prisma.sql`AND hospital."id" = ${input.hospitalId}::uuid`
     : Prisma.empty;
+  const openReschedule = Prisma.sql`EXISTS (
+        SELECT 1 FROM "PatientAppointmentRescheduleRequest" AS request
+        WHERE request."appointmentId" = appointment."id"
+          AND request."sourceAppointmentUpdatedAt" = appointment."updatedAt"
+          AND request."status" = 'PENDING'
+      )`;
+  const queue = input.unsettled
+    ? Prisma.sql`AND (
+        appointment."scheduledAt" > ${input.now}
+        OR (appointment."scheduledAt" >= ${input.unsettled.since} AND ${openReschedule})
+      )`
+    : Prisma.sql`AND appointment."scheduledAt" > ${input.now} AND NOT ${openReschedule}`;
+  const limit = input.unsettled ? Prisma.sql`LIMIT ${input.unsettled.limit}` : Prisma.empty;
   return Prisma.sql`
     SELECT ${aggregate ? Prisma.sql`hospital."id" AS "hospitalId", COUNT(*)::int AS "count"` : Prisma.sql`appointment."id"`}
     FROM "PatientAppointment" AS appointment
@@ -539,7 +573,7 @@ function awaitingOsmAcceptanceQuery(
       -- below), at any location; a future SCHEDULED appointment is inside the one-off window.
       AND relationship."endedAt" IS NULL
       AND appointment."status" = 'SCHEDULED'
-      AND appointment."scheduledAt" > ${input.now}
+      ${queue}
       AND appointment."assignedOsmUserId" IS NOT NULL
       AND EXISTS (
         SELECT 1 FROM "OsmHospitalRelationship" AS osmHospital
@@ -564,12 +598,6 @@ function awaitingOsmAcceptanceQuery(
         WHERE acceptance."appointmentId" = appointment."id"
           AND acceptance."sourceAppointmentUpdatedAt" = appointment."updatedAt"
       )
-      AND NOT EXISTS (
-        SELECT 1 FROM "PatientAppointmentRescheduleRequest" AS request
-        WHERE request."appointmentId" = appointment."id"
-          AND request."sourceAppointmentUpdatedAt" = appointment."updatedAt"
-          AND request."status" = 'PENDING'
-      )
       ${hospital}
       ${assignee}
       ${dateFrom}
@@ -579,6 +607,7 @@ function awaitingOsmAcceptanceQuery(
       ${location}
       ${responsible}
     ${aggregate ? Prisma.sql`GROUP BY hospital."id"` : Prisma.sql`ORDER BY appointment."scheduledAt" ASC, appointment."id" ASC`}
+    ${limit}
   `;
 }
 
@@ -1281,6 +1310,60 @@ export async function listWorkAppointments(
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
     throw toInfrastructureError("appointments.listWorkAppointments", error, "Work appointments could not be loaded");
+  }
+}
+
+/**
+ * Work Home "นัดเยี่ยมของฉัน": the nearest appointments this อสม. must go to at one Hospital, those still waiting for
+ * their answer first. Reads the same scope as the work list; a Hospital where the actor is not an ACTIVE อสม. is empty.
+ */
+export async function listMyUpcomingOsmVisits(
+  actorInput: ActorContext | null | undefined,
+  { hospitalId, limit = 3 }: { hospitalId: string; limit?: number },
+  dependencies: WorkAppointmentQueryDependencies = {},
+): Promise<MyUpcomingOsmVisits> {
+  const actor = ensureActor(actorInput);
+
+  try {
+    const database = getDatabase(dependencies.database);
+    const scope = (await resolveWorkScopes(actor, database)).find((candidate) => candidate.hospitalId === hospitalId);
+    if (!scope?.osmRead) return { items: [], totalCount: 0 };
+
+    const now = dependencies.now?.() ?? new Date();
+    const where: Prisma.PatientAppointmentWhereInput = {
+      AND: [buildAppointmentWhere(actor.userId, scope, {}, now), myUpcomingVisitWhere(actor.userId, now)],
+    };
+    const [totalCount, unsettledIds] = await Promise.all([
+      database.patientAppointment.count({ where }),
+      findAppointmentsAwaitingOsmAcceptance(database, {
+        hospitalId: scope.hospitalId,
+        actorUserId: actor.userId,
+        now,
+        filters: {},
+        unsettled: { since: new Date(now.getTime() - VISIT_OSM_ACCESS_GRACE_MS), limit },
+      }),
+    ]);
+    const read = (idWhere: Prisma.PatientAppointmentWhereInput, take: number): Promise<WorkAppointmentRecord[]> =>
+      take > 0
+        ? database.patientAppointment.findMany({
+            where: { AND: [where, idWhere] },
+            orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
+            take,
+            select: workAppointmentSelect(scope.hospitalId),
+          })
+        : Promise.resolve([]);
+    const unsettled = await read({ id: { in: unsettledIds } }, unsettledIds.length);
+    const settled = await read({ id: { notIn: unsettledIds } }, limit - unsettled.length);
+
+    return {
+      items: [...unsettled, ...settled].map((record) => toWorkAppointmentItem(record, now, {
+        hospitalRead: scope.directRead || scope.networkRead, osmRead: scope.osmRead, actorUserId: actor.userId,
+      })),
+      totalCount,
+    };
+  } catch (error: unknown) {
+    if (error instanceof ApplicationError) throw error;
+    throw toInfrastructureError("appointments.listMyUpcomingOsmVisits", error, "Upcoming visits could not be loaded");
   }
 }
 
