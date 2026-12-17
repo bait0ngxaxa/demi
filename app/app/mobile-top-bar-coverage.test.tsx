@@ -21,6 +21,7 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 const navigation = vi.hoisted(() => ({ pathname: "/app", push: vi.fn(), back: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
+  useParams: () => ({}),
   usePathname: () => navigation.pathname,
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: navigation.push, back: navigation.back, refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
