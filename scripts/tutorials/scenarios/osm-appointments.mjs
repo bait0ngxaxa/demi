@@ -20,7 +20,7 @@ const regular = {
     explain(assignment, "ตรวจผู้รับผิดชอบปัจจุบัน", "ตรวจชื่อ อสม. ผู้รับผิดชอบนัดและสถานะตอบรับก่อนลงพื้นที่"),
   ],
 };
-const pending = { ...list, visible: { role: "text", name: "รอ อสม. ตอบรับ" } };
+const pending = { ...list, visible: { role: "text", name: "รอคุณตอบรับ" } };
 const visit = {
   ...regular, id: "osm-one-off-visit", title: "การตรวจงานที่มอบหมายเฉพาะนัด", fixture: "osm-visit",
   prerequisite: "คุณได้รับมอบหมายเฉพาะนัดที่ยังมีผลในโรงพยาบาลที่คุณสังกัด",

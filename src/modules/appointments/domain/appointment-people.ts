@@ -2,6 +2,9 @@ import type { Prisma, Profession } from "@prisma/client";
 
 import { appointmentResponsiblePresentation } from "./appointment-definitions";
 
+/** What an อสม. finds in the appointments work list: the menu tile and the page itself say the same. */
+export const OSM_WORK_APPOINTMENTS_DESCRIPTION = "นัดของผู้ป่วยที่คุณดูแล และนัดที่คุณต้องไป";
+
 /**
  * ADR-0027 (AP-5): who made an appointment and who is responsible for it, as every appointment projection
  * shows them. The role comes from the person's relationship to the appointment's Hospital: a staff membership

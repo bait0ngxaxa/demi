@@ -1,8 +1,9 @@
 import { AppointmentServiceSource, OneOffVisitNote } from "../appointment-service-source";
+import { osmAcceptanceBadge } from "../work-home-my-visits";
 import Form from "next/form";
 import Link from "next/link";
 import { Fragment } from "react";
-import { APPOINTMENT_OSM_AT_CREATION_LABEL, appointerLabel, appointmentAssigneePresentation, staffProfessionLabel } from "@/modules/appointments/domain/appointment-people";
+import { APPOINTMENT_OSM_AT_CREATION_LABEL, OSM_WORK_APPOINTMENTS_DESCRIPTION, appointerLabel, appointmentAssigneePresentation, staffProfessionLabel } from "@/modules/appointments/domain/appointment-people";
 
 import { ActionRequiredDot, type PendingAction } from "@/components/ui/action-required-dot";
 import { Alert } from "@/components/ui/alert";
@@ -110,6 +111,7 @@ function rowPendingAction(item: WorkAppointmentListItem, page: WorkAppointmentPa
 
 function AppointmentRow({ item, page }: { item: WorkAppointmentListItem; page: WorkAppointmentPage }): React.JSX.Element {
   const responsible = appointmentAssigneePresentation(item);
+  const acceptance = osmAcceptanceBadge(item);
   return (
     <li>
       <Link
@@ -147,9 +149,7 @@ function AppointmentRow({ item, page }: { item: WorkAppointmentListItem; page: W
             {item.pendingRequestBadges.cancellation ? <StatusBadge variant="warning">{APPOINTMENT_REQUEST_KIND_LABELS.CANCELLATION}</StatusBadge> : null}
             {item.hasUnassignedOsm ? <StatusBadge variant="warning">ไม่มี อสม. รับผิดชอบ</StatusBadge> : null}
             {item.isMyVisit && item.status === "SCHEDULED" ? <StatusBadge variant="info">คุณต้องไปนัดนี้</StatusBadge> : null}
-            {item.osmAcceptanceStatus === "WAITING" ? <StatusBadge variant="warning">รอ อสม. ตอบรับ</StatusBadge> : null}
-            {item.osmAcceptanceStatus === "RESCHEDULE_REQUESTED" ? <StatusBadge variant="warning">อสม. ขอเลื่อนนัด</StatusBadge> : null}
-            {item.osmAcceptanceStatus === "ACCEPTED" ? <StatusBadge variant="success">อสม. ตอบรับแล้ว</StatusBadge> : null}
+            {acceptance ? <StatusBadge variant={acceptance.variant}>{acceptance.label}</StatusBadge> : null}
           </div>
         </div>
         <p className="mt-4 border-t border-border pt-3 text-sm font-semibold text-brand-strong max-lg:hidden">
@@ -246,7 +246,9 @@ export function WorkAppointmentView({
           </Link>
         ) : null}
         breadcrumbs={[{ label: "รายการนัดหมาย" }]}
-        description="ดูนัดหมายที่อ่านได้ในโรงพยาบาลที่เลือก และตรวจคำขอที่รอดำเนินการตามสิทธิ์"
+        description={page.hospital.access === "OSM"
+          ? OSM_WORK_APPOINTMENTS_DESCRIPTION
+          : "ดูนัดหมายที่อ่านได้ในโรงพยาบาลที่เลือก และตรวจคำขอที่รอดำเนินการตามสิทธิ์"}
         title="รายการนัดหมาย"
       />
 

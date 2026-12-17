@@ -162,7 +162,7 @@ describe("M5-4 appointments work list", () => {
     const date = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }).format(item.scheduledAt);
 
     expect(link?.getAttribute("href")).toBe("/app/patients/relationship-1/appointments/appointment-1");
-    for (const part of ["สมชาย ใจดี", date, "นัดหมายแล้ว", "รอ อสม. ตอบรับ"]) expect(text).toContain(part);
+    for (const part of ["สมชาย ใจดี", date, "นัดหมายแล้ว", "รอคุณตอบรับ"]) expect(text).toContain(part);
     const order = ["สมชาย ใจดี", "โรงพยาบาล ก", date, "ผู้นัดหมาย:", "อสม. ตอนสร้างนัด:", "เปิดรายละเอียดนัดหมาย"].map((part) => text.indexOf(part));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(text).not.toContain("OSM");
@@ -190,6 +190,37 @@ describe("M5-4 appointments work list", () => {
       // The same display name is not enough.
       expect(badge({ isMyVisit: false })).toBe(false);
       expect(badge({ status: "COMPLETED" })).toBe(false);
+    });
+  });
+
+  describe("wording for the viewer", () => {
+    const OSM_DESCRIPTION = "นัดของผู้ป่วยที่คุณดูแล และนัดที่คุณต้องไป";
+    const STAFF_DESCRIPTION = "ดูนัดหมายที่อ่านได้ในโรงพยาบาลที่เลือก และตรวจคำขอที่รอดำเนินการตามสิทธิ์";
+
+    it.each([
+      ["OSM", OSM_DESCRIPTION, STAFF_DESCRIPTION],
+      ["DIRECT", STAFF_DESCRIPTION, OSM_DESCRIPTION],
+      ["NETWORK", STAFF_DESCRIPTION, OSM_DESCRIPTION],
+    ] as const)("describes the page for a %s scope", (access, shown, hidden) => {
+      const page = workPage();
+      const text = render({ ...page, hospital: { ...page.hospital, access } }).textContent;
+      expect(text).toContain(shown);
+      expect(text).not.toContain(hidden);
+    });
+
+    it.each([
+      ["WAITING", "รอคุณตอบรับ", "รอ อสม. ตอบรับ"],
+      ["RESCHEDULE_REQUESTED", "คุณขอเลื่อนนัด", "อสม. ขอเลื่อนนัด"],
+      ["ACCEPTED", "คุณตอบรับแล้ว", "อสม. ตอบรับแล้ว"],
+    ] as const)("speaks to the อสม. about their own %s visit and names the อสม. to anyone else", (osmAcceptanceStatus, own, other) => {
+      const badges = (isMyVisit: boolean): (string | null)[] => {
+        const row = { ...item, osmAcceptanceStatus, isMyVisit, canAcceptAssignment: false };
+        return [...(rowLink(render(workPage({ items: [row] })))?.querySelectorAll("span") ?? [])].map((span) => span.textContent);
+      };
+      expect(badges(true)).toEqual(expect.arrayContaining(["คุณต้องไปนัดนี้", own]));
+      expect(badges(true)).not.toContain(other);
+      expect(badges(false)).toContain(other);
+      expect(badges(false)).not.toContain(own);
     });
   });
 
