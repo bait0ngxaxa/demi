@@ -14,9 +14,9 @@
 | B1 | หน้า `/app/personal/care/[relationshipId]/programs/[programId]/rounds/[roundNumber]/steps/[stepKey]` โหลดผ่าน `getPatientSelfProgramRoundsPageContext` (ตรวจ SELF เหมือนเดิม) แสดงฟอร์มเมื่อ `canPatientRecordStep` เท่านั้น ฟอร์มมาจาก `PatientRoundStepForm` |
 | B1 | `returnTo` เทียบตรงตัวกับปลายทางสองแห่งที่ server สร้างเอง (hub หรือหน้ารายครั้งของครั้งนั้น) ค่าอื่นกลับไป hub (`patient-recording-path.ts`) |
 | B2 | hub และหน้ารายครั้งใช้ลิงก์ `PatientRoundRecordLink`; ถอด `PatientRoundRecording` ออก |
-| B3 | `surface="nested"` ใน `ServiceOneToolStep` และ `ScreeningForm`; หน้าขั้นตอนของเจ้าหน้าที่ใช้แล้ว แถวตารางชีวิตต่ำกว่า `lg` เป็นเส้นคั่น |
+| B3 | `surface="nested"` ใน `ServiceOneToolStep`; หน้าขั้นตอนของเจ้าหน้าที่ใช้แล้ว แถวตารางชีวิตต่ำกว่า `lg` เป็นเส้นคั่น |
 
-ในหน้า B1 เครื่องมือและแบบประเมินใช้การ์ดของตัวเอง (`"card"`) ส่วนสัญญาณชีพ รู้จักตัวฉันเอง และรายการเพิ่มเติมไม่มีกรอบเอง จึงอยู่ใน Panel เดียว ยังไม่มีหน้าใดใช้ `nested` กับ `ScreeningForm`
+ในหน้า B1 เครื่องมือและแบบประเมินใช้การ์ดของตัวเอง (`"card"`) ส่วนสัญญาณชีพ รู้จักตัวฉันเอง และรายการเพิ่มเติมไม่มีกรอบเอง จึงอยู่ใน Panel เดียว `ScreeningForm` ไม่มีโหมด `nested` เพราะไม่มีหน้าใดวางไว้ใน Panel
 
 ## ข้อควรรู้: ขั้นตอนที่ผู้ป่วยบันทึกเองแล้ว redirect ไม่ใช่ not found
 

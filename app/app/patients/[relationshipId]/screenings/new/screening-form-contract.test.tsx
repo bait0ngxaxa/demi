@@ -100,19 +100,16 @@ describe("Screening form ↔ submitScreeningAction", () => {
   }
 });
 
-describe("layout contract — M6 one bordered surface below lg (DESIGN.md Panel)", () => {
-  function sectionClasses(props: { embedded?: boolean; surface?: "card" | "nested" }): string[] {
-    const host = document.createElement("div");
-    host.innerHTML = renderToStaticMarkup(
-      <ScreeningForm patient={patient} patientMode programId={ids.program} questionSet={CURRENT_INSTRUMENT_QUESTION_SETS.PAM} relationshipId={ids.relationship} submissionNonce={ids.nonce} {...props} />,
-    );
-    return [...host.querySelectorAll("form > section")].map((section) => section.className);
-  }
-
-  it("keeps its Panels unless it is embedded inside another Panel", () => {
-    const card = "min-w-0 rounded-panel border border-border bg-surface p-5 sm:p-7";
-    for (const props of [{}, { embedded: true }, { surface: "nested" as const }]) expect(sectionClasses(props)).toEqual([card, card]);
-    const nested = `${card} max-lg:border-0 max-lg:bg-transparent max-lg:p-0 sm:max-lg:p-0`;
-    expect(sectionClasses({ embedded: true, surface: "nested" })).toEqual([nested, nested]);
+describe("layout contract — embedded screening form", () => {
+  it("leaves the space above the form to the page that embeds it", () => {
+    const formClass = (embedded?: boolean): string | undefined => {
+      const host = document.createElement("div");
+      host.innerHTML = renderToStaticMarkup(
+        <ScreeningForm embedded={embedded} patient={patient} patientMode programId={ids.program} questionSet={CURRENT_INSTRUMENT_QUESTION_SETS.PAM} relationshipId={ids.relationship} submissionNonce={ids.nonce} />,
+      );
+      return host.querySelector("form")?.className;
+    };
+    expect(formClass()).toBe("space-y-6 pt-8");
+    expect(formClass(true)).toBe("space-y-6");
   });
 });
