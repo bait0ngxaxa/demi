@@ -37,7 +37,7 @@ function render(service: OwnServiceProgress | null): HTMLDivElement {
 }
 
 describe("patient current service", () => {
-  it("shows the stage badge, progress, ต่อไป, plan-order steps and recording forms, without staff controls or recorder names", () => {
+  it("shows the stage badge, progress, ต่อไป, plan-order steps and recording links, without staff controls or recorder names", () => {
     const service = ownService();
     const root = render(service);
     const markup = root.innerHTML;
@@ -48,8 +48,7 @@ describe("patient current service", () => {
     service.currentRound?.steps.forEach((step, index) => expect(steps[index]?.textContent).toContain(step.label));
     expect(root.querySelector(STRIP)?.querySelector('[aria-current="step"] svg[aria-hidden="true"] circle')).not.toBeNull();
     expect(root.querySelector(STRIP)?.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(root.querySelector('input[name="submissionNonce"]')?.getAttribute("value")).toMatch(/^[a-f0-9-]{36}$/);
-    expect(root.querySelector('input[name="weight"]')).not.toBeNull();
+    expect(root.querySelector("form")).toBeNull();
     for (const text of ["ชื่อเจ้าหน้าที่ลับ", "ชื่อผู้ป่วย", "ตัดออก", "ข้ามรายการนี้", "เพิ่มครั้งบริการ", "คำแนะนำสำหรับผู้ประเมิน"]) expect(markup).not.toContain(text);
     // The timeline names the close ("สรุปและจบบริการครั้งที่ 1") as text; the staff close control never renders.
     expect(markup).not.toMatch(/จบบริการ[^<]*<\/button>/u);
@@ -92,7 +91,7 @@ describe("patient current service", () => {
     const waiting = render({ ...service, currentRound: { ...service.currentRound, selfRecordableStepKeys: [] }, recordingRound: null });
     const todo = service.currentRound.steps.filter(({ status }) => status === "TODO").length;
     expect(waiting.querySelector("[data-service-next]")?.textContent).toBe(`ต่อไป: รอเจ้าหน้าที่/อสม. ทำ ${todo} รายการ`);
-    expect(waiting.querySelector("summary")).toBeNull();
+    expect(waiting.querySelector('a[href*="/steps/"]')).toBeNull();
     const done = service.currentRound.steps.map((step) => ({ ...step, status: "DONE" as const, evidence: { at: new Date(), byDisplayName: null, byPatient: true } }));
     const closing = render({ ...service, currentRound: { ...service.currentRound, steps: done, selfRecordableStepKeys: [] } });
     expect(closing.querySelector("[data-service-next]")?.textContent).toBe("ต่อไป: รอเจ้าหน้าที่/อสม. สรุปและจบครั้งที่ 1");
@@ -115,19 +114,15 @@ describe("M4b-1 mobile services hub", () => {
     const recordable = new Set(service.currentRound?.selfRecordableStepKeys);
     const rows = [...root.querySelectorAll(`${STEPS} > li`)];
     service.currentRound?.steps.forEach((step, index) => {
-      const summary = rows[index]?.querySelector("summary");
+      const link = rows[index]?.querySelector("a");
       const key = step.code === "CUSTOM" && step.planItemId ? step.planItemId : step.code;
-      expect(summary !== null && summary !== undefined).toBe(recordable.has(key));
-      if (!summary) return;
-      const label = summary.querySelector("span")?.textContent;
-      expect(summary.textContent).toBe(`บันทึก${label}`);
-      expect(label).toBe(` · ${step.label}`);
-      expect(summary.parentElement?.tagName).toBe("DETAILS");
-      expect(summary.className).toContain("min-h-11");
-      // Never nested in a link (static timeline).
-      expect(summary.closest("a")).toBeNull();
+      expect(link !== null && link !== undefined).toBe(recordable.has(key));
+      if (!link) return;
+      expect(link.textContent).toBe(`บันทึก · ${step.label}`);
+      expect(link.getAttribute("href")).toContain(`/rounds/1/steps/${key}?returnTo=`);
+      expect(link.className).toContain("min-h-11");
     });
-    expect(rows.at(-1)?.querySelector("summary")).toBeNull();
+    expect(rows.at(-1)?.querySelector("a")).toBeNull();
   });
 });
 

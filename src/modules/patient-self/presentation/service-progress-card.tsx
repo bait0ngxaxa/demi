@@ -55,7 +55,7 @@ export function serviceNextLine(round: CurrentRound, viewer: ServiceProgressView
 /**
  * Same order as the staff care-tracking row: Hospital, stage badge, progress line, "ต่อไป", round strip, then the
  * current round's steps in plan order. Read-only by default; only the SELF server view supplies `renderStepAction`
- * (existing FR-4 forms) and `links`.
+ * (the link to the step's recording screen) and `links`.
  */
 export function ServiceProgressCard({ progress, viewer = "CAREGIVER", links, renderStepAction }: {
   progress: ServiceProgress;
@@ -68,7 +68,7 @@ export function ServiceProgressCard({ progress, viewer = "CAREGIVER", links, ren
   const nextLine = round ? serviceNextLine(round, viewer) : null;
   const selfRecordable = new Set(round?.selfRecordableStepKeys ?? []);
 
-  // Only a TODO step says who does it, and only a step the patient can record now gets the recording form.
+  // Only a TODO step says who does it, and only a step the patient can record now gets the recording link.
   const stepAction = (step: RoundStepState): React.ReactNode => {
     if (step.status !== "TODO") return null;
     const recordable = selfRecordable.has(roundStepKey(step));

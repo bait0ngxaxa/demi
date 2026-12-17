@@ -171,26 +171,27 @@ describe("Patient self recording UI (FR-4)", () => {
     const rounds: PatientSelfProgramRounds = { relationship: { relationshipId, hospitalCode: "T", hospitalName: "โรงพยาบาล", hospitalNumber: null, hospitalStatus: "ACTIVE", careEndedAt: null }, overview: buildProgramRoundsOverview(program, options), rounds: [buildProgramRoundDetail(program, 1, { displayName: "" }, { canManage: false, canSelfRecord, options })] };
     return renderToStaticMarkup(<PatientSelfProgramRoundsView programId={programId} relationshipId={relationshipId} rounds={rounds} />);
   }
-  it("opens the shared allowed forms without staff guidance or forbidden controls", () => {
+  const recordLinks = (root: ParentNode): HTMLAnchorElement[] => [...root.querySelectorAll<HTMLAnchorElement>('a[href*="/steps/"]')];
+  it("links each recordable step to its recording screen without forms or forbidden controls", () => {
     const markup = render(currentProgram(), true);
     expect(markup).toContain("ครั้งบริการปัจจุบัน");
-    // G-D6: round 1 lists ทางเลือกสุขภาพ (choice) and เป้าหมายพฤติกรรมเล็กๆ (goal), both patient-recordable.
-    for (const name of ["weight", "preferredName", "instrument", "choice", "goal", "entries", "familyScore", "dream", "note"]) expect(markup).toContain(`name="${name}"`);
-    expect(markup).toContain('value="PAM"');
-    expect(markup).toContain('value="PROMS"');
-    expect(markup).toContain("ทำแล้ว");
-    expect(markup).toContain('maxLength="500"');
     expect(markup).toContain("เจ้าหน้าที่/อสม. จะบันทึกให้");
     for (const text of ["ตัดออก", "ข้ามรายการนี้", "ยกเลิกการข้าม", "เพิ่มครั้งบริการ", "ยกเลิกทำแล้ว", "คำแนะนำสำหรับผู้ประเมิน", "แนบรูป"]) expect(markup).not.toContain(text);
     const document = globalThis.document.createElement("div"); document.innerHTML = markup;
     expect([...document.querySelectorAll("button")].some((button) => button.textContent?.includes("จบบริการ"))).toBe(false);
-    expect(document.querySelector('input[name="occupation"]')).toBeNull();
+    expect(document.querySelector("form, input")).toBeNull();
+    const base = `/app/personal/care/${relationshipId}/programs/${programId}/rounds`;
+    const returnTo = encodeURIComponent(`${base}#round-1`);
+    // G-D6: round 1 lists ทางเลือกสุขภาพ and เป้าหมายพฤติกรรมเล็กๆ, both patient-recordable; a CUSTOM item opens by its id.
+    const keys = ["VITALS", "KNOW_SELF", "PAM", "PROMS", "FLOATING_CHART", "ROUTINE", "HEALTH_CHOICE", "MICRO_HABIT", "MY_CHANGE", "DREAM_CARD", "custom-1"];
+    expect(recordLinks(document).map((link) => link.getAttribute("href"))).toEqual(keys.map((key) => `${base}/1/steps/${key}?returnTo=${returnTo}`));
+    expect(recordLinks(document).at(-1)?.textContent).toBe("บันทึก · เดินรอบบ้าน");
   });
-  it("keeps read-only scopes and completed rounds free of write forms", () => {
+  it("keeps read-only scopes and completed rounds free of recording links", () => {
     const program = currentProgram();
-    expect(render(program, false)).not.toContain("<form");
+    expect(render(program, false)).not.toContain("/steps/");
     const completed = { ...program, roundCompletions: [{ roundNumber: 1, completedAt: new Date(), completedByUser: recorder }] };
-    expect(render(completed, true)).not.toContain("<form");
+    expect(render(completed, true)).not.toContain("/steps/");
   });
   it("shows own provenance without ever exposing staff recorder names", () => {
     const program = currentProgram();
@@ -201,7 +202,7 @@ describe("Patient self recording UI (FR-4)", () => {
     expect(markup).not.toContain("ชื่อผู้ป่วย");
     expect(markup).not.toContain("สมศรี");
   });
-  it("FR-7: hides the vitals form for a staff-recorded partial row and keeps it for the patient's own", () => {
+  it("FR-7: hides the vitals link for a staff-recorded partial row and keeps it for the patient's own", () => {
     function withPartialVitals(recordedByUser: { id: string; person: { givenName: string | null; familyName: string | null } }): ProgramRoundRecord {
       const program = currentProgram();
       program.patientHospitalRelationship = { ...program.patientHospitalRelationship, patientProfile: { person: { user: { id: "patient-user" } } } };
@@ -214,13 +215,13 @@ describe("Patient self recording UI (FR-4)", () => {
     };
     const staff = vitalsItem(render(withPartialVitals(recorder), true));
     expect(staff?.textContent).toContain("เจ้าหน้าที่/อสม. บันทึกให้แล้ว");
-    expect(staff?.querySelector('input[name="weight"]')).toBeNull();
+    expect(staff?.querySelector("a")).toBeNull();
     expect(staff?.textContent).not.toContain("สมศรี");
     const own = vitalsItem(render(withPartialVitals({ id: "patient-user", person: { givenName: null, familyName: null } }), true));
-    expect(own?.querySelector('input[name="weight"]')).not.toBeNull();
+    expect(own?.querySelector('a[href*="/steps/VITALS?"]')).not.toBeNull();
     expect(own?.textContent).not.toContain("เจ้าหน้าที่/อสม. บันทึกให้แล้ว");
   });
-  it("FR-7b: hides the round 3 vitals form once the round's Follow-up holds measurements", () => {
+  it("FR-7b: hides the round 3 vitals link once the round's Follow-up holds measurements", () => {
     function roundThree(weight: number | null): string {
       const program = {
         ...record,
@@ -238,8 +239,8 @@ describe("Patient self recording UI (FR-4)", () => {
     };
     const measured = vitalsItem(roundThree(62));
     expect(measured?.textContent).toContain("เจ้าหน้าที่/อสม. บันทึกให้แล้ว");
-    expect(measured?.querySelector('input[name="weight"]')).toBeNull();
+    expect(measured?.querySelector("a")).toBeNull();
     const empty = vitalsItem(roundThree(null));
-    expect(empty?.querySelector('input[name="weight"]')).not.toBeNull();
+    expect(empty?.querySelector('a[href*="/steps/VITALS?"]')).not.toBeNull();
   });
 });

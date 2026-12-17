@@ -1,18 +1,10 @@
+// @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
 import { buildServiceProgress, type OwnServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
 import { progressRelationship } from "../../../tests/support/service-progress";
-
-const recording = vi.hoisted(() => ({ calls: [] as Array<{ stepKey: string; returnHref: string | undefined }> }));
-
-vi.mock("./patient-round-recording", () => ({
-  PatientRoundRecording: ({ step, returnHref }: { step: { code: string; planItemId: string | null }; returnHref?: string }) => {
-    recording.calls.push({ stepKey: step.code === "CUSTOM" && step.planItemId ? step.planItemId : step.code, returnHref });
-    return null;
-  },
-}));
 
 import { PatientServiceProgress } from "./patient-service-progress";
 
@@ -22,23 +14,35 @@ function ownService(): OwnServiceProgress {
   return { ...progress, recordingRound, relationship: { relationshipId: record.id, hospitalName: record.hospital.name, hospitalCode: "T", hospitalNumber: null, hospitalStatus: "ACTIVE", careEndedAt: null } };
 }
 
+function render(service: OwnServiceProgress): HTMLElement {
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(<PatientServiceProgress service={service} />);
+  return host;
+}
+
+const recordLinks = (host: HTMLElement): HTMLAnchorElement[] => [...host.querySelectorAll<HTMLAnchorElement>('a[href*="/steps/"]')];
+
 describe("services hub recording placement", () => {
-  beforeEach(() => {
-    recording.calls = [];
-  });
-
-  it("composes the recording disclosure on each self-recordable timeline step and returns to the hub tab", () => {
+  it("links each self-recordable timeline step to its recording screen, which returns to the hub tab", () => {
     const service = ownService();
-    renderToStaticMarkup(<PatientServiceProgress service={service} />);
-    expect(recording.calls.map(({ stepKey }) => stepKey)).toEqual(service.currentRound?.selfRecordableStepKeys);
-    expect(service.currentRound?.steps.filter((step) => !service.currentRound?.selfRecordableStepKeys.includes(roundStepKey(step))).length).toBeGreaterThan(0);
-    for (const call of recording.calls) {
-      expect(call.returnHref).toBe(`/app/personal/care?tab=rounds&relationshipId=${service.relationshipId}`);
-    }
+    const host = render(service);
+    const keys = service.currentRound?.selfRecordableStepKeys ?? [];
+    const steps = service.currentRound?.steps ?? [];
+    const returnTo = encodeURIComponent(`/app/personal/care?tab=rounds&relationshipId=${service.relationshipId}`);
+
+    expect(keys.length).toBeGreaterThan(0);
+    expect(steps.filter((step) => !keys.includes(roundStepKey(step))).length).toBeGreaterThan(0);
+    expect(recordLinks(host).map((link) => link.getAttribute("href"))).toEqual(
+      keys.map((key) => `/app/personal/care/${service.relationshipId}/programs/${service.programId}/rounds/1/steps/${key}?returnTo=${returnTo}`),
+    );
+    expect(recordLinks(host).map((link) => link.textContent)).toEqual(
+      keys.map((key) => `บันทึก · ${steps.find((step) => roundStepKey(step) === key)?.label}`),
+    );
+    expect(recordLinks(host).every((link) => link.classList.contains("min-h-11"))).toBe(true);
+    expect(host.querySelector('form, details, input')).toBeNull();
   });
 
-  it("composes no recording without the patient's own recording round", () => {
-    renderToStaticMarkup(<PatientServiceProgress service={{ ...ownService(), recordingRound: null }} />);
-    expect(recording.calls).toEqual([]);
+  it("renders no recording link without the patient's own recording round", () => {
+    expect(recordLinks(render({ ...ownService(), recordingRound: null }))).toEqual([]);
   });
 });
