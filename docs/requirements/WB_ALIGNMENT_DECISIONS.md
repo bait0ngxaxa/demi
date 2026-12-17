@@ -457,6 +457,8 @@ Product Owner อนุมัติ `Dashboard_App_Demi2.xlsx` เป็น temp
 
 รายการที่เคยเปิดของ PR2 (ทางเลือกสุขภาพ W–Y / BF–BH, เป้าหมายสุขภาพเล็กๆ Z–AA, ปรับแผนใหม่ครั้งที่ 2 AB–AC) ปิดแล้วด้วย [Booklet guideline (2026-12-11)](#booklet-guideline-2026-12-11) G-D8; V2-D7 เหลือเฉพาะ DM / Pre-DM ในแผ่น `คำอธิบาย`
 
+แก้ไข 2026-12-17 (layout ของไฟล์): คอลัมน์วันที่กว้างอย่างน้อย 11 และแถวตีกรอบของ template ถูกตัดให้เท่าจำนวนแถวข้อมูล โดยเว้นหนึ่งแถวก่อน “หมายเหตุ” ([REPORT_DATE_WIDTH_AND_GRID_TRIM.md](../phases/REPORT_DATE_WIDTH_AND_GRID_TRIM.md))
+
 ## Booklet guideline (2026-12-11)
 
 Product Owner ตัดสิน 2026-12-11: สมุดของลูกค้าสองเล่ม “แนวทางการทำงาน อสม.” และ “สมุดสุขภาพ DiActive Journey” (ทั้งคู่ 9 ต.ค. Final) เป็นแนวทางการจัดบริการครั้งที่ 1–6; business flow ทำตามสมุด และรับ default ที่แนะนำข้อ 1–7. บทวิเคราะห์: `claude/DEMI_GUIDELINE_BOOKLETS_GAP_2026-12-11.md`. การส่งมอบ: [BOOKLET_GUIDELINE_PR2A_HANDOFF.md](../phases/BOOKLET_GUIDELINE_PR2A_HANDOFF.md), [BOOKLET_GUIDELINE_PR2B_HANDOFF.md](../phases/BOOKLET_GUIDELINE_PR2B_HANDOFF.md). ข้อความในสมุดเก็บแบบ verbatim ที่ `src/modules/patient-program/presentation/booklet-texts.ts`

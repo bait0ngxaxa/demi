@@ -548,13 +548,14 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
     expect(normalizedCell(service, "A2")).not.toContain("GOLD-01");
   });
 
-  it("keeps native customer notes in place and adds no generated note or detail sections", () => {
+  it("keeps native customer notes below the data and adds no generated note or detail sections", () => {
     const templateService = sheetOrThrow(template, "รายงานการจัดบริการ");
     // Report template v2 keeps only AJ31 (หมายเหตุ) and AJ37 below the data grid.
     expect(normalizedCell(templateService, "AJ31")).toBe("หมายเหตุ");
     expect(normalizedCell(templateService, "AJ37")).not.toBeNull();
-    for (const address of ["AJ31", "AJ37"]) {
-      expect(normalizedCell(service, address), address).toEqual(normalizedCell(templateService, address));
+    // The grid is trimmed to the two data rows (9–10), so the notes follow after one empty row.
+    for (const [address, templateAddress] of [["AJ12", "AJ31"], ["AJ18", "AJ37"]] as const) {
+      expect(normalizedCell(service, address), address).toEqual(normalizedCell(templateService, templateAddress));
     }
 
     for (const sheet of [dashboard, service]) {
@@ -578,11 +579,13 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
 
   it("never overwrites template columns A–BZ outside the header facts and the data rows", () => {
     const templateService = sheetOrThrow(template, "รายงานการจัดบริการ");
-    for (const rowNumber of [5, 6, 7, 8, 31, 32, 33, 34, 35, 36, 37]) {
+    // Template rows 31–37 (the notes) sit at rows 12–18 below the two data rows.
+    for (const templateRow of [5, 6, 7, 8, 31, 32, 33, 34, 35, 36, 37]) {
+      const rowNumber = templateRow < 9 ? templateRow : templateRow - 19;
       for (let column = 1; column <= 78; column += 1) {
         const address = service.getCell(rowNumber, column).address;
         expect(service.getCell(rowNumber, column).value ?? null, address)
-          .toEqual(templateService.getCell(rowNumber, column).value ?? null);
+          .toEqual(templateService.getCell(templateRow, column).value ?? null);
       }
     }
   });
