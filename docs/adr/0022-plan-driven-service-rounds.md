@@ -25,6 +25,7 @@ In practice staff adapt each visit to the patient. The Product Owner confirmed o
   - KNOW_SELF (preferred name) stays patient-editable; PAM and PROMS stay one per Program.
 - **FR-D5 — Follow-ups.** Every Program Follow-up belongs to the current opened, unfinished round (previous round completed), derived by the server. It requires round >= 3, no existing Follow-up in that round, and VITALS or HEALTH_PLAN_REVIEW in its active plan. PatientFollowup.roundNumber = service round minus 2; missing Follow-ups in earlier rounds do not shift that mapping. Relationship-only Follow-ups keep their numbering. Migration 20261126100000 refuses legacy Program Follow-ups numbered >= 5 without an opened corresponding round, reporting the count. There is no real user data in these development/demo databases; synthetic databases are reset rather than fabricating history.
 - **FR-D6 — Reports.** Reports keep the columns ครั้งที่ 1-6 and add "ครั้งเพิ่มเติม (จำนวน)"; details stay in the per-patient view.
+  - **Amendment 2026-12-18 (E3-D1..E3-D6):** superseded for the exported workbook only. The file shows rounds 1-6 exactly as the customer template lays them out, with one row per Program and no "ครั้งเพิ่มเติม (จำนวน)" column. The on-screen reports keep FR-D6 and are where rounds 7+ are read. See [REPORT_SIX_ROUNDS_ONLY.md](../phases/REPORT_SIX_ROUNDS_ONLY.md).
 - **FR-D7 — Removing guideline items.** A guideline item may be removed from a round's plan. Removal is soft, audited and reversible by adding the item again.
 
 ### Kept and superseded rules
@@ -62,6 +63,7 @@ A round's plan is stored when the round opens, not computed from the guideline w
 ### Decisions
 
 - **AS-D1 — The hospital records the Achieve score.** Each opened round (1-12) may hold a staff-entered Achieve score. Reports show it in the Dashboard "Achieve score" column of rounds 1-6 and in the extra-round detail of rounds 7+.
+  - **Amendment 2026-12-18 (E3-D1):** the extra-round detail of rounds 7+ is no longer in the exported workbook; the on-screen reports still show those scores.
 - **AS-D2 — Rounds 1-2.** These rounds have no computed score; only the staff-entered value fills them, otherwise "ยังไม่บันทึก".
 - **AS-D3 — A round without a Follow-up.** A completed round 3-6 that ended without its Program Follow-up shows "ครั้งนี้ไม่ได้ติดตามผล" in every Follow-up-derived cell of that round on both sheets (Dashboard DTX/BW/Achieve score, service sheet date, achieved days, rate, plan adjusted and obstacle). DTX/BW keep the round vitals when present. An open round is unchanged.
 - "ผลลัพธ์ที่ได้" (BR-05) stays out of scope. The CVD risk score needs no change (D7, already staff-entered in the Baseline and Final Assessment forms).

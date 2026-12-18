@@ -74,10 +74,9 @@ function program(index: number, followupCount = 0): HospitalReportProgramRow {
   };
 }
 
-/** One sheet row per Program, except the first, whose five Follow-ups need a continuation row. */
+/** One sheet row per Program (E3-D2); every third one, the first included, has Follow-ups of rounds 3–12. */
 function programsFilling(dataRowCount: number): HospitalReportProgramRow[] {
-  if (dataRowCount < 2) return Array.from({ length: dataRowCount }, (_, index) => program(index + 1, 4));
-  return Array.from({ length: dataRowCount - 1 }, (_, index) => program(index + 1, index === 0 ? 5 : 4));
+  return Array.from({ length: dataRowCount }, (_, index) => program(index + 1, index % 3 === 0 ? 10 : 4));
 }
 
 const hospital = { id: "11111111-1111-4111-8111-000000000001", hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย" };
@@ -187,11 +186,8 @@ describe.each(WORKBOOKS)("data grid of the %s workbook", (_, generate) => {
       }
       expect([...sheet.model.merges].sort(), name).toEqual([...native.model.merges].sort());
       for (let row = 1; row < FIRST_DATA_ROW; row += 1) {
-        // Rows 1–4 also hold the Hospital facts, and row 8 is raised for the appended round columns.
-        const actual = rowLayout(sheet, row, width, row > 4) as { height?: number };
-        const expected = rowLayout(native, row, width, row > 4) as { height?: number };
-        expect({ ...actual, height: row === 8 ? null : actual.height }, `${name} row ${row}`)
-          .toEqual({ ...expected, height: row === 8 ? null : expected.height });
+        // Rows 1–4 also hold the Hospital facts.
+        expect(rowLayout(sheet, row, width, row > 4), `${name} row ${row}`).toEqual(rowLayout(native, row, width, row > 4));
       }
     }
 

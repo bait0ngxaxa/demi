@@ -254,14 +254,13 @@ function dateToken(iso: string): string {
 
 const DASHBOARD_ROUND_LETTERS = ["Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG", "AH"] as const;
 
-// R24A-D11: round 1 = Service 1, round 2 = Goal Plan, rounds 3–6 = Follow-ups (4 per row).
-function dashboardRoundColumns(row: 9 | 10): ColumnContract[] {
-  const followups = row === 9 ? FOLLOWUPS.slice(0, 4) : [];
+// R24A-D11: round 1 = Service 1, round 2 = Goal Plan, rounds 3–6 = Follow-ups 1–4.
+function dashboardRoundColumns(): ColumnContract[] {
+  const followups = FOLLOWUPS.slice(0, 4);
   return DASHBOARD_ROUND_LETTERS.map((column, index): ColumnContract => {
     const round = Math.floor(index / 3) + 1;
     const field = index % 3;
     if (round <= 2) {
-      if (row === 10) return [column, null, "SOURCE_MISSING"];
       // Phase A: rounds 1-2 DTX/BW come from PatientProgramRoundVitals; AS-D2: the score is staff-entered only.
       if (field === 2) return [column, null, "SOURCE_READY"];
       const vitals = round === 1 ? [118, 74] : [112, 73];
@@ -293,7 +292,7 @@ const DASHBOARD_ROW_9: readonly ColumnContract[] = [
   ["N", 92, "SOURCE_READY"],
   ["O", 138, "SOURCE_READY"],
   ["P", 88, "SOURCE_READY"],
-  ...dashboardRoundColumns(9),
+  ...dashboardRoundColumns(),
   ["AI", dateToken(COMPLETED_AT), "SOURCE_READY"],
   ["AJ", 9.8, "SOURCE_READY"],
   ["AK", 6.8, "SOURCE_READY"],
@@ -341,8 +340,8 @@ function followupFieldValue(followup: HospitalReportFollowup, slot: number, fiel
   }
 }
 
-function followupServiceColumns(row: 9 | 10): ColumnContract[] {
-  const followups = row === 9 ? FOLLOWUPS.slice(0, 4) : [];
+function followupServiceColumns(): ColumnContract[] {
+  const followups = FOLLOWUPS.slice(0, 4);
   return SERVICE_FOLLOWUP_BLOCKS.flatMap((block, slot): ColumnContract[] => {
     const followup = followups[slot];
     return block.map(([column, field]): ColumnContract => [
@@ -353,7 +352,7 @@ function followupServiceColumns(row: 9 | 10): ColumnContract[] {
   });
 }
 
-// G-D8: the booklet columns (report template v2 PR2), written on the Program's first row only.
+// G-D8: the booklet columns (report template v2 PR2).
 const SERVICE_BOOKLET_COLUMNS: readonly ColumnContract[] = [
   ["W", null, "SOURCE_READY"],
   ["X", CHECK, "SOURCE_READY"],
@@ -404,7 +403,7 @@ const SERVICE_ROW_9: readonly ColumnContract[] = [
   // V2-D5: ความฝันของฉัน in the round-3 block; the golden Program has no dream card.
   ["AO", null, "SOURCE_READY"],
   ["AP", CHECK, "SOURCE_READY"],
-  ...followupServiceColumns(9),
+  ...followupServiceColumns(),
 ];
 
 function normalizedCell(sheet: ExcelJS.Worksheet, address: string): CellValue {
@@ -457,50 +456,45 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
       "รายงานการจัดบริการ",
       "คำอธิบาย",
     ]);
-    expect(dashboard.columnCount).toBe(52);
-    expect(service.columnCount).toBe(87);
-    expect(dashboard.getCell("AR8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
-    // Report template v2 ends at BZ; the round report columns start at CA.
-    expect(service.getCell("CA8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
-    expect(dashboard.getCell("AZ9").text).toContain("ครั้งที่ 7");
-    expect(service.getCell("CI9").text).toContain("ครั้งที่ 7");
+    // E3-D1: the file ends at the last template column (Dashboard AQ, service sheet BZ).
+    expect(dashboard.columnCount).toBe(43);
+    expect(service.columnCount).toBe(78);
+    for (const [sheet, templateWidth] of [[dashboard, 43], [service, 78]] as const) {
+      const outside: string[] = [];
+      sheet.eachRow((row) => row.eachCell((cell, column) => {
+        if (column > templateWidth) outside.push(cell.address);
+      }));
+      expect(outside, sheet.name).toEqual([]);
+    }
   });
 
-  it("pins every Dashboard ภาพรวม customer column A–AQ and keeps round 7 out of the first six round columns", () => {
+  it("pins every Dashboard ภาพรวม customer column A–AQ on the Program's only row", () => {
     expect(DASHBOARD_ROW_9).toHaveLength(43);
     for (const [column, expected] of DASHBOARD_ROW_9) {
       expect(normalizedCell(dashboard, `${column}9`), `Dashboard ภาพรวม!${column}9`).toEqual(expected);
     }
-    for (const [column, expected] of dashboardRoundColumns(10)) {
-      expect(normalizedCell(dashboard, `${column}10`), `Dashboard ภาพรวม!${column}10`).toEqual(expected);
-    }
+    // E3-D2: Follow-up 5 (round 7) adds no second row.
+    expect(dashboard.rowCount).toBe(9);
   });
 
-  it("pins every รายงานการจัดบริการ customer column A–BZ and keeps round 7 out of the first six round columns", () => {
+  it("pins every รายงานการจัดบริการ customer column A–BZ on the Program's only row", () => {
     expect(SERVICE_ROW_9).toHaveLength(78);
     expect(new Set(SERVICE_ROW_9.map(([column]) => column)).size).toBe(78);
     for (const [column, expected] of SERVICE_ROW_9) {
       expect(normalizedCell(service, `${column}9`), `รายงานการจัดบริการ!${column}9`).toEqual(expected);
     }
-    for (const [column, expected] of followupServiceColumns(10)) {
-      expect(normalizedCell(service, `${column}10`), `รายงานการจัดบริการ!${column}10`).toEqual(expected);
+    // E3-D2: the row below the Program is empty; Follow-up 5 (round 7) adds no second row.
+    for (let column = 1; column <= 78; column += 1) {
+      const { address } = service.getCell(10, column);
+      expect(normalizedCell(service, address), address).toBeNull();
     }
-    expect(normalizedCell(service, "A10")).toBeNull();
-    // Program-level presence cells are written on the Program's first row only.
-    for (const column of ["S", "U", "AD", "AG", "AO", "AP", ...SERVICE_BOOKLET_COLUMNS.map(([letter]) => letter)]) {
-      expect(normalizedCell(service, `${column}10`), column).toBeNull();
-    }
-    expect(normalizedCell(service, "B10")).toBe("สมหญิง");
-    expect(normalizedCell(service, "D10")).toBe(NATIONAL_ID);
   });
 
   it("writes column D as a 13-digit text cell on both sheets and never the HN (ADR-0037 NID-D7)", () => {
     for (const sheet of [dashboard, service]) {
-      for (const address of ["D9", "D10"]) {
-        const cell = sheet.getCell(address);
-        expect(cell.value, `${sheet.name}!${address}`).toBe(NATIONAL_ID);
-        expect(cell.numFmt, `${sheet.name}!${address}`).toBe("@");
-      }
+      const cell = sheet.getCell("D9");
+      expect(cell.value, sheet.name).toBe(NATIONAL_ID);
+      expect(cell.numFmt, sheet.name).toBe("@");
       sheet.eachRow((row) => row.eachCell((cell) => expect(cell.text).not.toContain("HN-0001")));
     }
   });
@@ -553,8 +547,8 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
     // Report template v2 keeps only AJ31 (หมายเหตุ) and AJ37 below the data grid.
     expect(normalizedCell(templateService, "AJ31")).toBe("หมายเหตุ");
     expect(normalizedCell(templateService, "AJ37")).not.toBeNull();
-    // The grid is trimmed to the two data rows (9–10), so the notes follow after one empty row.
-    for (const [address, templateAddress] of [["AJ12", "AJ31"], ["AJ18", "AJ37"]] as const) {
+    // The grid is trimmed to the one data row, so the notes follow after one empty row.
+    for (const [address, templateAddress] of [["AJ11", "AJ31"], ["AJ17", "AJ37"]] as const) {
       expect(normalizedCell(service, address), address).toEqual(normalizedCell(templateService, templateAddress));
     }
 
@@ -579,9 +573,9 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
 
   it("never overwrites template columns A–BZ outside the header facts and the data rows", () => {
     const templateService = sheetOrThrow(template, "รายงานการจัดบริการ");
-    // Template rows 31–37 (the notes) sit at rows 12–18 below the two data rows.
+    // Template rows 31–37 (the notes) sit at rows 11–17 below the one data row.
     for (const templateRow of [5, 6, 7, 8, 31, 32, 33, 34, 35, 36, 37]) {
-      const rowNumber = templateRow < 9 ? templateRow : templateRow - 19;
+      const rowNumber = templateRow < 9 ? templateRow : templateRow - 20;
       for (let column = 1; column <= 78; column += 1) {
         const address = service.getCell(rowNumber, column).address;
         expect(service.getCell(rowNumber, column).value ?? null, address)
@@ -778,8 +772,14 @@ describe("customer workbook golden columns for the staff-entered Achieve score (
     expect([normalizedCell(sheet, "AO9"), normalizedCell(sheet, "AP9")]).toEqual([CHECK, null]);
   });
 
-  it("includes the score in the extra-round detail", () => {
-    expect(dashboard.getCell("AY9").text).toContain("ครั้งที่ 7");
-    expect(dashboard.getCell("AY9").text).toContain("Achieve score 80% (โรงพยาบาลประเมิน)");
+  it("leaves the staff score of round 7 out of the file (E3-D1)", () => {
+    for (const sheet of [dashboard, service]) {
+      const values: unknown[] = [];
+      sheet.eachRow((row, rowNumber) => {
+        if (rowNumber >= 9) row.eachCell((cell) => values.push(cell.value));
+      });
+      expect(values, sheet.name).not.toContain(0.8);
+      expect(values.map(String).join(" "), sheet.name).not.toMatch(/ครั้งที่ 7|Achieve score/u);
+    }
   });
 });
