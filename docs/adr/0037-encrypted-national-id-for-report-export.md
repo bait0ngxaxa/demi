@@ -76,7 +76,7 @@ Public and unauthenticated reads (self-registration lookup, activation preview, 
 
 `loadReportNationalIds` (`src/modules/reporting/services/report-national-id-service.ts`) runs after the export dataset is authorised and built: one query for the exported relationships' Persons and one for their rows, bounded by the export's Program limit; no per-row query. The map, keyed by `patientHospitalRelationshipId`, is passed to the workbook writer and never enters the dataset or any read model.
 
-Column D of both template sheets (every row of a Program, continuation rows included) is the 13 digits as a string with number format `@`, so Excel keeps every digit; no dashes; empty when unavailable. The HN is no longer exported (the template has no HN column). The network export uses the same writer.
+Column D of both template sheets (every row of a Program, continuation rows included) is the 13 digits as a string with number format `@`, so Excel keeps every digit; no dashes; empty when unavailable. The HN is no longer exported (the template has no HN column). The network export uses the same writer. **Amendment 2026-12-18:** each Program now has one row; continuation rows were removed by E3-D2 ([REPORT_SIX_ROUNDS_ONLY.md](../phases/REPORT_SIX_ROUNDS_ONLY.md)).
 
 Export audit metadata gains `includesIdentityNumber: true` and `identityNumberCount` (a number; named so because the audit schema refuses any metadata key matching `national.?id`, a guard this ADR keeps) on `hospital_reporting.export.prepared`, `global_reporting.export.prepared` and `hospital_reporting.network_export.prepared`. The network export confirmation reads "ไฟล์มีข้อมูลส่วนบุคคลของผู้ป่วยทุกหน่วยบริการที่เลือก รวมเลขบัตรประจำตัวประชาชน". Access, confirmation flow and limits are unchanged.
 
