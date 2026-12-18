@@ -74,10 +74,9 @@ function program(index: number, followupCount = 0): HospitalReportProgramRow {
   };
 }
 
-/** One sheet row per Program, except the first, whose five Follow-ups need a continuation row. */
+/** One sheet row per Program (E3-D2); every third one, the first included, has Follow-ups of rounds 3–12. */
 function programsFilling(dataRowCount: number): HospitalReportProgramRow[] {
-  if (dataRowCount < 2) return Array.from({ length: dataRowCount }, (_, index) => program(index + 1, 4));
-  return Array.from({ length: dataRowCount - 1 }, (_, index) => program(index + 1, index === 0 ? 5 : 4));
+  return Array.from({ length: dataRowCount }, (_, index) => program(index + 1, index % 3 === 0 ? 10 : 4));
 }
 
 const hospital = { id: "11111111-1111-4111-8111-000000000001", hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย" };

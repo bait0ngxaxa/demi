@@ -65,10 +65,15 @@ const EXPLANATION_SHEET_NAME = "คำอธิบาย";
 const SERVICE_UNIT_HEADER = "หน่วยบริการ";
 const SERVICE_UNIT_HEADER_ROW = 8;
 const DATA_START_ROW = 9;
-// Dashboard rounds 1–6 (R24A-D11): round 1 = Service 1, round 2 = Goal Plan, rounds 3–6 = Follow-ups.
-const DASHBOARD_FOLLOWUPS_PER_ROW = 4;
-const SERVICE_FOLLOWUPS_PER_ROW = 4;
+/**
+ * Rounds 1–6 (R24A-D11): round 1 = Service 1, round 2 = Goal Plan, rounds 3–6 = Follow-ups 1–4. The file holds
+ * no round 7+ (E3-D2); those are read in the system.
+ */
+const LAST_REPORTABLE_FOLLOWUP = 4;
 const EXCEL_CELL_TEXT_LIMIT = 32_767;
+/** E3-D5: names the menu, row and link as the screens label them. */
+const ROUNDS_BEYOND_TEMPLATE_EXPLANATION =
+  "ไฟล์รายงานแสดงการจัดบริการครั้งที่ 1–6 ตามแบบรายงาน ครั้งที่ 7 ขึ้นไปดูได้ในระบบ DEMI (เมนูรายงานโรงพยาบาล → เปิดแถวของผู้ป่วย → ผลการจัดบริการรายครั้ง หรือหน้ารายงานโปรแกรมของผู้ป่วย)";
 /** Last native column of each template sheet (Dashboard AQ; service sheet BZ in report template v2). */
 const DASHBOARD_TEMPLATE_WIDTH = 43;
 const SERVICE_TEMPLATE_WIDTH = 78;
@@ -191,10 +196,14 @@ function followupDate(followup: HospitalReportFollowup): Date {
     : toExcelDate(`${followup.serviceDate}T00:00:00.000Z`);
 }
 
-// Owner decision BR-04: number of scorable Follow-ups with an achievement rate strictly above 70%.
+/** E3-D2: the Follow-ups the template has columns for (rounds 3–6); every writer reads Follow-ups through this. */
+function reportableFollowups(program: HospitalReportProgramRow): readonly HospitalReportFollowup[] {
+  return program.followups.items.filter(({ roundNumber }) => roundNumber <= LAST_REPORTABLE_FOLLOWUP);
+}
+
+// Owner decision BR-04: number of scorable Follow-ups of rounds 3–6 (E3-D3) with an achievement rate strictly above 70%.
 function achievementOver70Cell(program: HospitalReportProgramRow): WorkbookCellValue {
-  if (program.followups.items.length === 0) return NO_VALUE;
-  const summary = summarizeFollowupAchievements(program.followups.items.map((followup) => followup.achievement));
+  const summary = summarizeFollowupAchievements(reportableFollowups(program).map((followup) => followup.achievement));
   return summary.scoredCount === 0 ? NO_VALUE : summary.aboveThresholdCount;
 }
 
@@ -281,24 +290,6 @@ function promsCell(program: HospitalReportProgramRow): WorkbookCellValue {
   if (proms.state === "MISSING") return NO_VALUE;
   if ("legacyTotal" in proms.value) return proms.value.legacyTotal;
   return proms.value.hasProblem ? PROMS_RESULT_LABELS.problem : PROMS_RESULT_LABELS.noProblem;
-}
-
-function rowsPerProgram(program: HospitalReportProgramRow, followupsPerRow: number): number {
-  return Math.max(1, Math.ceil(program.followups.items.length / followupsPerRow));
-}
-
-function programContinuationGroups(
-  programs: readonly HospitalReportProgramRow[],
-  followupsPerRow: number,
-): Array<{ program: HospitalReportProgramRow; followups: readonly HospitalReportFollowup[]; continuation: number }> {
-  return programs.flatMap((program) => {
-    const rowCount = rowsPerProgram(program, followupsPerRow);
-    return Array.from({ length: rowCount }, (_, index) => ({
-      program,
-      followups: program.followups.items.slice(index * followupsPerRow, (index + 1) * followupsPerRow),
-      continuation: index + 1,
-    }));
-  });
 }
 
 function templateWidth(sheet: ExcelJS.Worksheet): number {
@@ -451,19 +442,15 @@ function writeDashboardRows(
   programs: readonly HospitalReportProgramRow[],
   nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
 ): void {
-  const groups = programContinuationGroups(programs, DASHBOARD_FOLLOWUPS_PER_ROW);
   const startColumn = 17;
   const followupStartColumn = startColumn + 6;
-  let programNumber = 0;
 
-  groups.forEach(({ program, followups, continuation }, index) => {
+  programs.forEach((program, index) => {
     const rowNumber = DATA_START_ROW + index;
     copyDataStyle(sheet, rowNumber, DASHBOARD_TEMPLATE_WIDTH);
     const row = sheet.getRow(rowNumber);
     const identity = programIdentity(program);
-    const startsProgram = index === 0 || groups[index - 1]?.program.patientProgramId !== program.patientProgramId;
-    if (startsProgram) programNumber += 1;
-    row.getCell(1).value = startsProgram ? programNumber : "";
+    row.getCell(1).value = index + 1;
     row.getCell(2).value = identity[1];
     row.getCell(3).value = identity[2];
     setNationalIdCell(row, program, nationalIds);
@@ -481,50 +468,43 @@ function writeDashboardRows(
     row.getCell(15).value = baselineMeasurementCell(program, "systolicBloodPressure");
     row.getCell(16).value = baselineMeasurementCell(program, "diastolicBloodPressure");
 
-    if (continuation === 1) {
-      for (const [roundColumn, roundVitals, roundNumber] of [
-        [startColumn, program.roundVitals.round1, 1],
-        [startColumn + 3, program.roundVitals.round2, 2],
-      ] as const) {
-        row.getCell(roundColumn).value = roundVitalsCell(roundVitals, "bloodSugar");
-        row.getCell(roundColumn + 1).value = roundVitalsCell(roundVitals, "weight");
-        // AS-D2: rounds 1-2 have no computed score; only the staff-entered one fills them.
-        if (!setStaffAchieveScore(row, roundColumn + 2, roundReport(program, roundNumber))) {
-          row.getCell(roundColumn + 2).value = NO_VALUE;
-        }
+    for (const [roundColumn, roundVitals, roundNumber] of [
+      [startColumn, program.roundVitals.round1, 1],
+      [startColumn + 3, program.roundVitals.round2, 2],
+    ] as const) {
+      row.getCell(roundColumn).value = roundVitalsCell(roundVitals, "bloodSugar");
+      row.getCell(roundColumn + 1).value = roundVitalsCell(roundVitals, "weight");
+      // AS-D2: rounds 1-2 have no computed score; only the staff-entered one fills them.
+      if (!setStaffAchieveScore(row, roundColumn + 2, roundReport(program, roundNumber))) {
+        row.getCell(roundColumn + 2).value = NO_VALUE;
       }
     }
-    followups.forEach((followup) => {
-      if (followup.roundNumber > 4) return;
+    reportableFollowups(program).forEach((followup) => {
       const column = followupStartColumn + (followup.roundNumber - 1) * 3;
       row.getCell(column).value = factCell(followup.measurements.bloodSugar);
       row.getCell(column + 1).value = factCell(followup.measurements.weight);
       writeAchievementRateCell(row, column + 2, followup);
     });
-    if (continuation === 1) {
-      for (const round of program.rounds) {
-        if (round.roundNumber < 3 || round.roundNumber > 6 || !round.vitals) continue;
-        const column = followupStartColumn + (round.roundNumber - 3) * 3;
-        row.getCell(column).value = round.vitals.bloodSugar ?? NO_VALUE;
-        row.getCell(column + 1).value = round.vitals.weight ?? NO_VALUE;
-      }
+    for (const round of program.rounds) {
+      if (round.roundNumber < 3 || round.roundNumber > 6 || !round.vitals) continue;
+      const column = followupStartColumn + (round.roundNumber - 3) * 3;
+      row.getCell(column).value = round.vitals.bloodSugar ?? NO_VALUE;
+      row.getCell(column + 1).value = round.vitals.weight ?? NO_VALUE;
     }
-    if (continuation === 1) {
-      for (let roundNumber = 3; roundNumber <= 6; roundNumber += 1) {
-        const round = roundReport(program, roundNumber);
-        const column = followupStartColumn + (roundNumber - 3) * 3;
-        // AS-D3: the Follow-up cells of a round that ended without its Follow-up are empty; DTX/BW stay
-        // from the round vitals when present.
-        if (roundEndedWithoutFollowup(round)) {
-          if (!round?.vitals) {
-            row.getCell(column).value = NO_VALUE;
-            row.getCell(column + 1).value = NO_VALUE;
-          }
-          row.getCell(column + 2).value = NO_VALUE;
+    for (let roundNumber = 3; roundNumber <= 6; roundNumber += 1) {
+      const round = roundReport(program, roundNumber);
+      const column = followupStartColumn + (roundNumber - 3) * 3;
+      // AS-D3: the Follow-up cells of a round that ended without its Follow-up are empty; DTX/BW stay
+      // from the round vitals when present.
+      if (roundEndedWithoutFollowup(round)) {
+        if (!round?.vitals) {
+          row.getCell(column).value = NO_VALUE;
+          row.getCell(column + 1).value = NO_VALUE;
         }
-        // AS-D1: a staff-entered score overrides the computed Follow-up rate.
-        setStaffAchieveScore(row, column + 2, round);
+        row.getCell(column + 2).value = NO_VALUE;
       }
+      // AS-D1: a staff-entered score overrides the computed Follow-up rate.
+      setStaffAchieveScore(row, column + 2, round);
     }
 
     row.getCell(DASHBOARD_PROGRAM_DATE_COLUMNS.end).value = programEndDateCell(program);
@@ -633,7 +613,7 @@ function setHealthChoiceCells(
   });
 }
 
-// G-D8: the booklet records, written on the Program's first row only (none is Follow-up-derived, V2-D9).
+// G-D8: the booklet records (none is Follow-up-derived, V2-D9).
 function writeBookletCells(row: ExcelJS.Row, program: HospitalReportProgramRow): void {
   const { booklet } = program;
   setHealthChoiceCells(row, SERVICE_ROUND_ONE_COLUMNS.healthChoice, booklet.healthChoice.round1);
@@ -703,18 +683,12 @@ function writeServiceRows(
   programs: readonly HospitalReportProgramRow[],
   nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
 ): void {
-  const groups = programContinuationGroups(programs, SERVICE_FOLLOWUPS_PER_ROW);
-  let programNumber = 0;
-
-  groups.forEach(({ program, followups, continuation }, index) => {
+  programs.forEach((program, index) => {
     const rowNumber = DATA_START_ROW + index;
     copyDataStyle(sheet, rowNumber, SERVICE_TEMPLATE_WIDTH);
     const row = sheet.getRow(rowNumber);
     const identity = programIdentity(program);
-    const priorProgramId = groups[index - 1]?.program.patientProgramId;
-    const startsProgram = priorProgramId !== program.patientProgramId;
-    if (startsProgram) programNumber += 1;
-    row.getCell(1).value = startsProgram ? programNumber : "";
+    row.getCell(1).value = index + 1;
     row.getCell(2).value = identity[1];
     row.getCell(3).value = identity[2];
     setNationalIdCell(row, program, nationalIds);
@@ -734,16 +708,14 @@ function writeServiceRows(
     row.getCell(16).value = finalMeasurementCell(program, "weight");
     row.getCell(17).value = weeklyExerciseCell(program, "after");
     row.getCell(18).value = achievementOver70Cell(program);
-    if (continuation === 1) {
-      // Owner decision BR-02: "ทำ" means the Service 1 activity has a record in DEMI.
-      setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.floatingChart, serviceOnePresence(program, "floatingChart"));
-      setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.routine, serviceOnePresence(program, "routine"));
-      setPresenceCells(row, SERVICE_DREAM_CARD_COLUMN, serviceOnePresence(program, "dreamCard"));
-      writeBookletCells(row, program);
-      writeRoundTwoGoalCells(row, program);
-    }
-    writeServiceFollowupCells(row, followups);
-    if (continuation === 1) writeServiceNoFollowupCells(row, program);
+    // Owner decision BR-02: "ทำ" means the Service 1 activity has a record in DEMI.
+    setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.floatingChart, serviceOnePresence(program, "floatingChart"));
+    setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.routine, serviceOnePresence(program, "routine"));
+    setPresenceCells(row, SERVICE_DREAM_CARD_COLUMN, serviceOnePresence(program, "dreamCard"));
+    writeBookletCells(row, program);
+    writeRoundTwoGoalCells(row, program);
+    writeServiceFollowupCells(row, reportableFollowups(program));
+    writeServiceNoFollowupCells(row, program);
   });
 }
 
@@ -804,12 +776,10 @@ function writeTemplateSheets(
 ): void {
   const dashboardTemplateEndRow = templateDataEndRow(dashboardSheet);
   const serviceTemplateEndRow = templateDataEndRow(serviceSheet);
-  const dashboardRowCount = programContinuationGroups(dataset.programs, DASHBOARD_FOLLOWUPS_PER_ROW).length;
-  const serviceRowCount = programContinuationGroups(dataset.programs, SERVICE_FOLLOWUPS_PER_ROW).length;
   clearReportBody(dashboardSheet, dashboardTemplateEndRow);
   clearReportBody(serviceSheet, serviceTemplateEndRow);
-  fitGridToDataRows(dashboardSheet, dashboardRowCount, dashboardTemplateEndRow);
-  fitGridToDataRows(serviceSheet, serviceRowCount, serviceTemplateEndRow);
+  fitGridToDataRows(dashboardSheet, dataset.programs.length, dashboardTemplateEndRow);
+  fitGridToDataRows(serviceSheet, dataset.programs.length, serviceTemplateEndRow);
   setHeaderFacts(dashboardSheet, dataset, hospitalLabel);
   setHeaderFacts(serviceSheet, dataset, hospitalLabel);
   writeDashboardRows(dashboardSheet, dataset.programs, nationalIds);
@@ -834,6 +804,7 @@ function writeExplanationSheet(template: TemplateWorkbook): void {
   const markRow = sheet.addRow([CHECK_MARK, "", "ตัวเลือกที่ตรงกับข้อมูลในคอลัมน์คู่ (ทำ/ไม่ทำ, มี/ไม่มี, ปรับ/ไม่ปรับ); ถ้าไม่ทราบคำตอบ ทั้งสองช่องว่าง"]);
   markRow.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
   sheet.addRow(["DM / Pre-DM", "", REPORT_CLASSIFICATION_EXPLANATION]);
+  sheet.addRow(["ครั้งที่ 7 ขึ้นไป", "", ROUNDS_BEYOND_TEMPLATE_EXPLANATION]);
   sheet.eachRow((row) => {
     row.getCell(3).alignment = { vertical: "top", wrapText: true };
   });
@@ -870,7 +841,7 @@ function serviceUnitLabel(hospital: NetworkReportingHospital, labels: ReadonlyMa
   return assertCellText(labels.get(hospital.id) ?? hospital.name);
 }
 
-/** Every row of a Program, continuation rows included, names its Hospital so the sheet filters correctly. */
+/** Every Program row names its Hospital so the sheet filters correctly. */
 function writeServiceUnitColumn(
   sheet: ExcelJS.Worksheet,
   sections: readonly NetworkReportingSection[],
@@ -881,17 +852,14 @@ function writeServiceUnitColumn(
   header.value = SERVICE_UNIT_HEADER;
   header.style = { ...sheet.getCell(SERVICE_UNIT_HEADER_ROW, templateWidth(sheet)).style, alignment: { vertical: "top", wrapText: true } };
   sheet.getColumn(column).width = 36;
-  const followupsPerRow = sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_FOLLOWUPS_PER_ROW : SERVICE_FOLLOWUPS_PER_ROW;
   let rowNumber = DATA_START_ROW;
   for (const section of sections) {
     const label = serviceUnitLabel(section.hospital, labels);
-    for (const program of section.programs) {
-      for (let continuation = 0; continuation < rowsPerProgram(program, followupsPerRow); continuation += 1) {
-        const cell = sheet.getRow(rowNumber).getCell(column);
-        cell.value = label;
-        cell.alignment = { vertical: "top", wrapText: true };
-        rowNumber += 1;
-      }
+    for (let index = 0; index < section.programs.length; index += 1) {
+      const cell = sheet.getRow(rowNumber).getCell(column);
+      cell.value = label;
+      cell.alignment = { vertical: "top", wrapText: true };
+      rowNumber += 1;
     }
   }
 }
@@ -1058,8 +1026,7 @@ export async function exportGlobalAdminHospitalReportingWorkbook(
 export const hospitalReportWorkbookInternals = {
   assignmentCell,
   factCell,
-  programContinuationGroups,
-  rowsPerProgram,
+  reportableFollowups,
   serviceUnitColumn,
   setHeaderFacts,
   writeDashboardRows,

@@ -94,7 +94,7 @@ function counts(
 const parentSection: NetworkReportingSection = {
   hospital: { id: "11111111-1111-4111-8111-000000000001", hospitalCode: "P-001", name: "โรงพยาบาลแม่ข่าย", createdAt: new Date("2026-01-05T00:00:00.000Z"), kind: "PARENT" },
   counts: counts(3, 2, 0, 1, 2, 1),
-  // Five Follow-ups: the first Program spans two rows on both sheets.
+  // Five Follow-ups: round 7 adds no row (E3-D2).
   programs: [program(1, "แม่หนึ่ง", 5), program(2, "แม่สอง")],
 };
 const childSection: NetworkReportingSection = {
@@ -162,15 +162,14 @@ describe("ADR-0025 network report workbook", () => {
 
     for (const [name, unitColumn] of [[DASHBOARD, "AR"], [SERVICE, "CA"]] as const) {
       const target = sheet(workbook, name);
-      expect([9, 10, 11, 12].map((row) => target.getCell(`B${row}`).value)).toEqual(["แม่หนึ่ง", "แม่หนึ่ง", "แม่สอง", "ลูกหนึ่ง"]);
-      expect([9, 10, 11, 12].map((row) => target.getCell(`A${row}`).value)).toEqual([1, "", 2, 3]);
-      expect([9, 10, 11, 12].map((row) => target.getCell(`${unitColumn}${row}`).value)).toEqual([
-        "โรงพยาบาลแม่ข่าย",
+      expect([9, 10, 11].map((row) => target.getCell(`B${row}`).value)).toEqual(["แม่หนึ่ง", "แม่สอง", "ลูกหนึ่ง"]);
+      expect([9, 10, 11].map((row) => target.getCell(`A${row}`).value)).toEqual([1, 2, 3]);
+      expect([9, 10, 11].map((row) => target.getCell(`${unitColumn}${row}`).value)).toEqual([
         "โรงพยาบาลแม่ข่าย",
         "โรงพยาบาลแม่ข่าย",
         "รพ.สต.ลูกข่าย ก",
       ]);
-      expect(target.getCell(`${unitColumn}13`).value).toBeNull();
+      expect(target.getCell(`${unitColumn}12`).value).toBeNull();
     }
   });
 
