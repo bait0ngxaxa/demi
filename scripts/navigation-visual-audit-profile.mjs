@@ -160,7 +160,7 @@ const hospitals = ["/app/admin/hospitals", "โรงพยาบาลทั้
 const systemReporting = ["/app/admin/reporting", "รายงานระบบ"];
 const admin = [workPrimary,
   ["คำขอรอตรวจ", onboarding, ["/app/admin/support?status=NEW", "กล่องแจ้งปัญหา", "รายงานปัญหาใหม่รอดำเนินการ 1 รายการ"]],
-  ["กำกับดูแล", hospitals, systemReporting, ["/app/admin/recovery", "กู้คืนบัญชีผู้ใช้"]],
+  ["กำกับดูแล", hospitals, systemReporting, ["/app/admin/recovery", "กู้คืนบัญชีผู้ใช้"], ["/app/admin/legal", "จัดการข้อกำหนดและนโยบาย"]],
 ];
 const personalPrimary = [null, ["/app/personal", "หน้าหลัก"], ["/app/personal/health", "ข้อมูลสุขภาพ"],
   ["/app/personal/appointments", "นัดหมาย"], ["/app/personal/care", "บริการ"], ["/app/more", "โปรไฟล์"]];

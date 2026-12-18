@@ -48,6 +48,16 @@ function currentCapture() {
   for (const entry of rows.filter(({ collapsed }) => collapsed)) {
     const sections = new Map(sidebarDestinationExpectation(entry, false).links.map(({ href, section }) => [href, section]));
     const rail = entry.collapsed.sidebar.links;
+    // The historical fixture predates legal management in the ADMIN sidebar.
+    for (const links of [entry.navigation.sidebar.links, rail]) {
+      const recovery = links.findIndex(({ href }) => href === "/app/admin/recovery");
+      if (recovery < 0) continue;
+      const name = "จัดการข้อกำหนดและนโยบาย";
+      links.splice(recovery + 1, 0, {
+        ...links[recovery], href: "/app/admin/legal", name,
+        label: links === rail ? null : name, tooltip: links === rail ? name : null,
+      });
+    }
     for (const [index, link] of entry.navigation.sidebar.links.entries()) {
       link.section = sections.get(link.href);
       link.name = rail[index].name.replace(" · ", " ");

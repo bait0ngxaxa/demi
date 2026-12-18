@@ -204,6 +204,7 @@ export function projectPlatformGovernanceNavigation(actor: ActorContext): {
   reporting: ApplicationNavigationItem | null;
   hospitals: ApplicationNavigationItem | null;
   onboarding: ApplicationNavigationItem | null;
+  legal: ApplicationNavigationItem | null;
   recovery: ApplicationNavigationItem | null;
   support: ApplicationNavigationItem | null;
 } {
@@ -223,6 +224,9 @@ export function projectPlatformGovernanceNavigation(actor: ActorContext): {
       capability: HOSPITAL_ONBOARDING_CAPABILITIES.review,
     }).allowed
       ? { href: "/app/admin/hospital-onboarding", label: "คำขอขึ้นทะเบียน รพ.", match: "prefix" }
+      : null,
+    legal: isAdmin
+      ? { href: "/app/admin/legal", label: "จัดการข้อกำหนดและนโยบาย", match: "prefix", prefetch: false }
       : null,
     recovery: isAdmin
       ? { href: "/app/admin/recovery", label: "กู้คืนบัญชีผู้ใช้", match: "prefix", prefetch: false }
@@ -280,15 +284,25 @@ function projectWorkSections(
   );
   const governance = projectPlatformGovernanceNavigation(actor);
   const canReadPatientCare = canReadPatients(actor);
+  const publishing = canManageHospitalContent(actor)
+    ? { href: "/app/hospitals/knowledge", label: "เผยแพร่ข่าวสาร", match: "prefix" } as const
+    : null;
+  // Keep combined OWNER + ADMIN navigation within six items even for a network parent.
+  const combinedAdministration = Boolean(publishing && governance.reporting);
   const hospitalAdministration = compact([
     // UM-1: one OWNER directory over staff, OSM and Patients. Workforce operations remain linked from that directory.
     canManageWorkforce(actor) && { href: "/app/users", label: "ผู้ใช้และสิทธิ์", match: "prefix" },
     canManageHospitalSettings(actor) && { href: "/app/hospitals/settings", label: "ตั้งค่าโรงพยาบาล", match: "prefix" },
-    canManageHospitalContent(actor) && { href: "/app/hospitals/knowledge", label: "เผยแพร่ข่าวสาร", match: "prefix" },
+    !combinedAdministration && publishing,
     // ADR-0016: the same audience as the areas overview (OWNER of an active network PARENT).
     canOpenParentAreaOverview(actor, hospitalWorkspaces) && { href: "/app/hospitals/network", label: "จัดการลูกข่าย", match: "exact", prefetch: false },
   ]);
-  const platformAdministration = compact([governance.hospitals, governance.reporting, governance.recovery]);
+  const platformAdministration = compact([
+    governance.hospitals,
+    !combinedAdministration && governance.reporting,
+    governance.recovery,
+    governance.legal,
+  ]);
   const administrationScope: NavigationAdministrationScope = hospitalAdministration.length > 0
     ? platformAdministration.length > 0 ? "both" : "hospital"
     : "platform";
@@ -314,9 +328,11 @@ function projectWorkSections(
       governance.support,
     ])),
     ...section("reports-info", "work", compact([
+      combinedAdministration && governance.reporting,
       // ADR-0026: every ACTIVE OWNER or MEMBER opens the report page, which links the export.
       canReadHospitalReports(actor) && { href: "/app/hospitals/reporting", label: "รายงานโรงพยาบาล", match: "prefix" },
       hasActiveWorkHospital(actor) && { href: "/app/hospitals/content", label: "ข่าวสารและความรู้", match: "prefix" },
+      combinedAdministration && publishing,
       canReadWorkHospitalContacts(actor) && { href: "/app/hospitals/contacts", label: "ติดต่อโรงพยาบาล", match: "exact" },
     ])),
     ...section("administration", "work", [...hospitalAdministration, ...platformAdministration], administrationScope),

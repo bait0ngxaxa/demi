@@ -206,7 +206,7 @@ const cases: Case[] = [
       ["home", null, ["/app"]],
       // WB-DF-14 (Product Owner 2026-10-26): the platform ADMIN receives usage-problem reports.
       ["review-queue", "คำขอรอตรวจ", ["/app/admin/hospital-onboarding", "/app/admin/support"]],
-      ["administration", "กำกับดูแล", ["/app/admin/hospitals", "/app/admin/reporting", "/app/admin/recovery"]],
+      ["administration", "กำกับดูแล", ["/app/admin/hospitals", "/app/admin/reporting", "/app/admin/recovery", "/app/admin/legal"]],
     ] },
   },
   {
@@ -220,8 +220,8 @@ const cases: Case[] = [
       staffRegistration,
       // WB-DF-14 (Product Owner 2026-10-26): ADMIN inbox only; no OWNER inbox and no submit entry for ADMIN.
       ["review-queue", "คำขอรอตรวจ", ["/app/admin/hospital-onboarding", "/app/admin/support"]],
-      ["reports-info", "รายงานและข้อมูล", ["/app/hospitals/reporting", "/app/hospitals/content", "/app/hospitals/contacts"]],
-      ["administration", "บริหารโรงพยาบาลและกำกับดูแล", ["/app/users", "/app/hospitals/settings", "/app/hospitals/knowledge", "/app/admin/hospitals", "/app/admin/reporting", "/app/admin/recovery"]],
+      ["reports-info", "รายงานและข้อมูล", ["/app/admin/reporting", "/app/hospitals/reporting", "/app/hospitals/content", "/app/hospitals/knowledge", "/app/hospitals/contacts"]],
+      ["administration", "บริหารโรงพยาบาลและกำกับดูแล", ["/app/users", "/app/hospitals/settings", "/app/admin/hospitals", "/app/admin/recovery", "/app/admin/legal"]],
       adminWorkAccount,
     ] },
   },
@@ -382,6 +382,23 @@ describe("UI-4 task-based navigation per actor", () => {
       expect(ids).toEqual([...ids].sort((left, right) => left - right));
     }
     expect(groups.every(({ items }) => items.length > 0)).toBe(true);
+  });
+
+  it.each(cases)("$name: projects legal management exactly once only for Platform ADMIN", ({ subject, workspaces }) => {
+    const links = allHrefs(project(subject, workspaces)).filter((href) => href === "/app/admin/legal");
+    expect(links).toHaveLength(subject.roles.includes(Role.ADMIN) ? 1 : 0);
+  });
+
+  it("keeps legal management active on list and version pages for a network OWNER with ADMIN", () => {
+    const subject = actor({ roles: [Role.ADMIN, Role.HOSPITAL], hospitalMemberships: [membership(parentId, MembershipType.OWNER)] });
+    const groups = project(subject, [workspace(parentId, null)]);
+    const items = groups.flatMap((group) => group.items);
+    expect(groups.every((group) => group.items.length <= 6)).toBe(true);
+    expect(allHrefs(groups)).toContain("/app/hospitals/network");
+    for (const path of ["/app/admin/legal", "/app/admin/legal/version-id"]) {
+      expect([...resolveActiveNavigationHrefs(path, "", items)]).toEqual(["/app/admin/legal"]);
+    }
+    expect([...resolveActiveNavigationHrefs("/app/admin/legal-other", "", items)]).toEqual([]);
   });
 
   it.each(cases.filter(({ name }) => name in previousHrefs))("$name: loses no destination that was visible before UI-4", ({ name, subject, workspaces }) => {

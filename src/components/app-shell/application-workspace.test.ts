@@ -53,6 +53,7 @@ describe("application workspace projection", () => {
       "/app/admin/reporting",
       "/app/admin/hospitals",
       "/app/admin/hospital-onboarding",
+      "/app/admin/legal",
     ]);
     expect(projection.hospitals).toHaveLength(0);
     expect(projection.assignedPatientsAction).toBeNull();
@@ -288,7 +289,7 @@ describe("application workspace projection", () => {
 
   it("preserves domain-specific ADMIN + HOSPITAL policies", () => {
     const projection = projectApplicationWorkspace(actor({ roles: [Role.ADMIN, Role.HOSPITAL], hospitalMemberships: [directMembership(MembershipType.OWNER)] }), [workspace()]);
-    expect(projection.governanceActions).toHaveLength(3);
+    expect(projection.governanceActions).toHaveLength(4);
     expect(projection.hospitals[0]?.actions.filter(({ category }) => category === "administration")).toHaveLength(3);
     // Request and catalog policies explicitly exclude actors holding ADMIN, even with direct membership.
     expect(projection.requestActions).toEqual([]);

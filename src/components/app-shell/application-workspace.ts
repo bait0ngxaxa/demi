@@ -133,6 +133,9 @@ function navigationDescription(href: string): string {
   if (href === "/app/admin/reporting") {
     return "เลือกโรงพยาบาลเพื่อดูรายงานตามสิทธิ์ผู้ดูแลระบบ DEMI";
   }
+  if (href === "/app/admin/legal") {
+    return "ตรวจสอบ แก้ไข และประกาศใช้เอกสารทางกฎหมาย";
+  }
   if (href === "/app/admin/hospital-onboarding") {
     return "ผู้ดูแลระบบ DEMI ตรวจสอบและตัดสินคำขอขึ้นทะเบียนโรงพยาบาล";
   }
@@ -141,9 +144,9 @@ function navigationDescription(href: string): string {
 }
 
 function projectGovernanceActions(actor: ActorContext): ApplicationWorkspaceAction[] {
-  const { reporting, hospitals, onboarding } = projectPlatformGovernanceNavigation(actor);
+  const { reporting, hospitals, onboarding, legal } = projectPlatformGovernanceNavigation(actor);
 
-  return [reporting, hospitals, onboarding].flatMap((item) => item
+  return [reporting, hospitals, onboarding, legal].flatMap((item) => item
     ? [{
         href: item.href,
         label: item.label,

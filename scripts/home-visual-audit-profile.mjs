@@ -42,12 +42,13 @@ const workTools = {
   networkReporting: ["/app/hospitals/reporting?scope=network", "รายงานลูกข่าย", "อื่น ๆ"],
   onboarding: ["/app/admin/hospital-onboarding", "คำขอขึ้นทะเบียน รพ.", "คำขอรอตรวจ"],
   hospitals: ["/app/admin/hospitals", "โรงพยาบาลทั้งหมด", "กำกับดูแล"],
+  legal: ["/app/admin/legal", "จัดการข้อกำหนดและนโยบาย", "กำกับดูแล"],
   systemReporting: ["/app/admin/reporting", "รายงานระบบ", "กำกับดูแล"],
   more: ["/app/more", "ทั้งหมด", null],
 };
 
 const osmTools = ["appointments", "services"];
-const governanceTools = ["onboarding", "hospitals", "systemReporting"];
+const governanceTools = ["onboarding", "hospitals", "systemReporting", "legal"];
 const memberMobile = ["appointments", "patients", "reporting", "services", "create", "content", "contacts"];
 const memberDesktop = ["appointments", "patients", "services", "create", "reporting", "content", "contacts"];
 const ownerMobile = ["appointments", "patients", "reporting", "users", "knowledge", "services", "create", "more"];

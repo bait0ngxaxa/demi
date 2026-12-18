@@ -1010,6 +1010,37 @@ try {
             }
             if (searchProfile && role === "NETWORK_OWNER") await exerciseNetworkDirectoryScope(page);
           }
+          if (!baseline && !profileMode && role === "ADMIN" && pattern === "/app/admin/legal" && result.status === "ok") {
+            stage = "legal management from the authenticated shell";
+            await page.goto(`${base}/app`, { waitUntil: "networkidle" });
+            if (viewport.phone) {
+              await page.locator('nav[aria-label="เมนูหลักบนมือถือ"] a[href="/app/more"]').click();
+              await page.waitForURL(`${base}/app/more`);
+            }
+            const menu = page.locator(viewport.phone ? 'nav[aria-label="เมนูเพิ่มเติม"]' : "aside");
+            const link = menu.getByRole("link", { name: "จัดการข้อกำหนดและนโยบาย", exact: true });
+            const label = link.getByText("จัดการข้อกำหนดและนโยบาย", { exact: true });
+            await label.waitFor();
+            await page.evaluate(() => document.fonts.ready);
+            assert.ok(await label.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+              && el.getBoundingClientRect().right <= window.innerWidth), "Thai legal menu label fits without clipping");
+            await link.click();
+            await page.waitForURL(`${base}${requested}`);
+            const version = resolveRoute("/app/admin/legal/[terms-id]");
+            const versionLink = page.locator(`#application-main-content a[href="${version}"]`);
+            await versionLink.waitFor();
+            if (!viewport.phone) assert.equal(await link.getAttribute("aria-current"), "page");
+            await versionLink.click();
+            await page.waitForURL(`${base}${version}`);
+            const back = viewport.phone
+              ? page.getByRole("link", { name: "ย้อนกลับ", exact: true })
+              : page.locator('nav[aria-label="ลำดับหน้า"] a[href="/app/admin/legal"]');
+            await back.waitFor();
+            if (!viewport.phone) assert.equal(await link.getAttribute("aria-current"), "page");
+            await back.click();
+            await page.waitForURL(`${base}${requested}`);
+            await versionLink.waitFor();
+          }
           if (homeOnly && viewport.width === 390 && pattern === "/app" && ["PATIENT_MEMBER", "PATIENT_OSM"].includes(role)) {
             await page.getByRole("link", { name: "ไปพื้นที่ส่วนตัว", exact: true }).click();
             await page.waitForURL((url) => url.pathname === "/app/personal");
