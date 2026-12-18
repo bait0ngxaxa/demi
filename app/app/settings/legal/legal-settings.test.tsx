@@ -101,6 +101,28 @@ describe("settings → เงื่อนไขและการใช้งา
     expect(mocks.refresh).toHaveBeenCalled();
   });
 
+  it("shows health disclosure guidance and a readable link before a decision", () => {
+    render(view());
+    expect(container.textContent).toContain("ก่อนตัดสินใจ โปรดอ่านเอกสารฉบับเต็มเพื่อดูว่าจะเปิดเผยข้อมูลสุขภาพอะไรบ้าง เพื่ออะไร และให้ใคร การให้ความยินยอมเป็นไปโดยสมัครใจ ท่านถอนได้ในการตั้งค่า");
+    expect(container.querySelector('a[href="/legal/health-data-consent"]')?.textContent).toBe("อ่านฉบับเต็ม");
+    expect(button("ให้ความยินยอมตามฉบับ").disabled).toBe(false);
+    expect(mocks.decide).not.toHaveBeenCalled();
+  });
+
+  it("withdraws a health grant directly on one click", async () => {
+    mocks.decide.mockResolvedValueOnce({ status: "SUCCESS" });
+    render(view({ consents: [{
+      kind: "HEALTH_DATA_DISCLOSURE_CONSENT", current: health ?? null, state: "GIVEN",
+      decidedVersion: health ?? null, newVersionAvailable: false, history: [],
+    }] }));
+    await act(async () => button("ถอนความยินยอม").click());
+    expect(mocks.decide).toHaveBeenCalledTimes(1);
+    expect(mocks.decide).toHaveBeenCalledWith(expect.objectContaining({
+      kind: "HEALTH_DATA_DISCLOSURE_CONSENT", documentVersionId: HEALTH_CONSENT_VERSION_ID, decision: "WITHDRAWN",
+    }));
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
   it("gives a consent with a nonce for the current version and reuses it on retry of the same click", async () => {
     mocks.decide.mockResolvedValueOnce({ status: "ERROR", code: "UNAVAILABLE", message: "ลองใหม่" }).mockResolvedValueOnce({ status: "SUCCESS" });
     render(view());

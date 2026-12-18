@@ -73,9 +73,13 @@ export function LegalAcceptanceFields({ legal, error, disabled = false, idPrefix
                   value={consent.id}
                 />
                 <div className="min-w-0 text-sm leading-6">
-                  <label className="cursor-pointer font-medium text-text" htmlFor={id}>{consent.title} (ไม่บังคับ)</label>
+                  <label className="cursor-pointer font-medium text-text" htmlFor={id}>
+                    {consent.kind === "HEALTH_DATA_DISCLOSURE_CONSENT" ? "ข้าพเจ้ายินยอมให้เปิดเผยข้อมูลสุขภาพตามเอกสารนี้" : consent.title} (ไม่บังคับ)
+                  </label>
                   <p className="text-text-muted" id={`${id}-summary`}>{CONSENT_SUMMARIES[consent.kind]}</p>
-                  <a className={linkClass} href={legalDocumentHref(consent.kind)} rel="noopener" target="_blank">อ่านฉบับเต็ม</a>
+                  <a className={linkClass} href={legalDocumentHref(consent.kind)} rel="noopener" target="_blank">
+                    อ่านฉบับเต็ม{consent.kind === "HEALTH_DATA_DISCLOSURE_CONSENT" ? ` · ${consent.title}` : null}
+                  </a>
                 </div>
               </div>
             );

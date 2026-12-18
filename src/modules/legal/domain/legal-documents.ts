@@ -31,7 +31,7 @@ export const LEGAL_DOCUMENT_TITLES: Readonly<Record<LegalDocumentKind, string>> 
 
 /** Short summaries next to the optional consent toggles (LG-2). */
 export const CONSENT_SUMMARIES: Readonly<Record<ConsentDocumentKind, string>> = {
-  HEALTH_DATA_DISCLOSURE_CONSENT: "ยินยอมให้เปิดเผยข้อมูลสุขภาพส่วนบุคคลตามหนังสือแสดงความยินยอม ไม่บังคับ และถอนได้ทุกเมื่อในการตั้งค่า",
+  HEALTH_DATA_DISCLOSURE_CONSENT: "ก่อนตัดสินใจ โปรดอ่านเอกสารฉบับเต็มเพื่อดูว่าจะเปิดเผยข้อมูลสุขภาพอะไรบ้าง เพื่ออะไร และให้ใคร การให้ความยินยอมเป็นไปโดยสมัครใจ ท่านถอนได้ในการตั้งค่า",
   MARKETING_CONSENT: "ยินยอมให้เปิดเผยข้อมูลเพื่อวัตถุประสงค์ทางการตลาด ไม่บังคับ และถอนได้ทุกเมื่อในการตั้งค่า",
 };
 
