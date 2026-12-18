@@ -8,12 +8,14 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 import type { ConsentDocumentKind } from "../domain/legal-documents";
 import type { LegalVersionView } from "../domain/legal-views";
 import { getMyLegalStatus, needsLegalReacceptance } from "../services/legal-service";
+import { isLegalDocumentEnabled } from "../services/marketing-consent";
 import { toLegalVersionView } from "./legal-page-context";
 
 export type ConsentHistoryView = { id: string; decision: ConsentDecision; decidedAt: string; versionLabel: string; channel: LegalChannel };
 
 export type ConsentStatusView = {
   kind: ConsentDocumentKind;
+  withdrawalOnly?: boolean;
   current: LegalVersionView | null;
   state: "GIVEN" | "WITHDRAWN" | "NONE";
   decidedVersion: LegalVersionView | null;
@@ -48,7 +50,8 @@ export async function getLegalSettingsView(): Promise<LegalSettingsView> {
       : null,
     needsAcceptance: status.needsAcceptance,
     consentsOffered: status.consentsOffered,
-    consents: status.consents.map((consent) => ({
+    consents: status.consents.filter(({ kind, latest }) => isLegalDocumentEnabled(kind) || latest).map((consent) => ({
+      withdrawalOnly: !isLegalDocumentEnabled(consent.kind),
       kind: consent.kind,
       current: consent.current ? toLegalVersionView(consent.current) : null,
       state: consent.state,

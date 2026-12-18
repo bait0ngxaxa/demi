@@ -52,6 +52,7 @@ import {
   type CurrentLegalVersions,
   type LegalVersionSummary,
 } from "./legal-version-reader";
+import { isLegalDocumentEnabled } from "./marketing-consent";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 export const LEGAL_VERSION_PUBLISHED_ACTION = "legal.version_published";
@@ -191,7 +192,8 @@ function toConsentEventRecord(row: Prisma.ConsentEventGetPayload<{ select: typeo
 
 export async function getCurrentLegalVersions(dependencies: LegalServiceDependencies = {}): Promise<CurrentLegalVersions> {
   try {
-    return await findCurrentLegalVersions(databaseFor(dependencies));
+    const current = await findCurrentLegalVersions(databaseFor(dependencies));
+    return isLegalDocumentEnabled("MARKETING_CONSENT") ? current : { ...current, MARKETING_CONSENT: null };
   } catch (error: unknown) {
     rethrowSafe(error, "Legal documents could not be loaded");
   }
@@ -203,7 +205,7 @@ export async function getCurrentLegalDocuments(
 ): Promise<Readonly<Record<LegalDocumentKind, LegalDocumentView | null>>> {
   try {
     const database = databaseFor(dependencies);
-    const current = await findCurrentLegalVersions(database);
+    const current = await getCurrentLegalVersions({ database });
     const ids = LEGAL_DOCUMENT_KINDS.flatMap((kind) => current[kind]?.id ?? []);
     const bodies = await database.legalDocumentVersion.findMany({ where: { id: { in: ids } }, select: { id: true, body: true } });
     const bodyById = new Map(bodies.map(({ id, body }) => [id, body]));
@@ -221,14 +223,20 @@ export async function getCurrentLegalDocuments(
 /** One PUBLISHED version by kind and label (public history); drafts are never served here. */
 export async function getLegalDocumentVersion(
   input: unknown,
-  dependencies: LegalServiceDependencies = {},
+  dependencies: LegalServiceDependencies & { actor?: ActorContext } = {},
 ): Promise<LegalDocumentView & { isCurrent: boolean }> {
   const parsed = legalVersionLocatorSchema.safeParse(input);
   if (!parsed.success) throw new NotFoundError();
+  const restricted = !isLegalDocumentEnabled(parsed.data.kind);
+  const actor = dependencies.actor;
+  if (restricted && !actor) throw new NotFoundError();
   try {
     const database = databaseFor(dependencies);
     const row = await database.legalDocumentVersion.findFirst({
-      where: { kind: parsed.data.kind, versionLabel: parsed.data.versionLabel, status: LegalDocumentStatus.PUBLISHED },
+      where: {
+        kind: parsed.data.kind, versionLabel: parsed.data.versionLabel, status: LegalDocumentStatus.PUBLISHED,
+        ...(restricted ? { consentEvents: { some: { userId: requireActor(actor).userId } } } : {}),
+      },
       select: { ...legalVersionSummarySelect, body: true },
     });
     if (!row) throw new NotFoundError();
@@ -244,6 +252,7 @@ export async function listPublishedLegalVersions(
   kind: LegalDocumentKind,
   dependencies: LegalServiceDependencies = {},
 ): Promise<LegalVersionSummary[]> {
+  if (!isLegalDocumentEnabled(kind)) return [];
   try {
     const rows = await databaseFor(dependencies).legalDocumentVersion.findMany({
       where: { kind, status: LegalDocumentStatus.PUBLISHED },
@@ -283,12 +292,13 @@ export async function getMyLegalStatus(
         select: acceptanceSelect,
       }),
       hasPatientRole(database, actor.userId),
-      database.consentEvent.findMany({
-        where: { userId: actor.userId },
+      // Bound each history separately so frequent health decisions cannot hide an older grant.
+      Promise.all(CONSENT_DOCUMENT_KINDS.map((kind) => database.consentEvent.findMany({
+        where: { userId: actor.userId, kind },
         orderBy: [{ decidedAt: "desc" }, { id: "desc" }],
-        take: LEGAL_CONSENT_HISTORY_LIMIT * CONSENT_DOCUMENT_KINDS.length,
+        take: LEGAL_CONSENT_HISTORY_LIMIT,
         select: consentEventSelect,
-      }),
+      }))),
     ]);
     const terms = current.TERMS;
     const privacy = current.PRIVACY_POLICY;
@@ -298,9 +308,9 @@ export async function getMyLegalStatus(
           select: acceptanceSelect,
         })
       : null;
-    const records = events.map(toConsentEventRecord);
+    const records = events.flat().map(toConsentEventRecord);
     const consents = CONSENT_DOCUMENT_KINDS.map((kind): ConsentStatus => {
-      const history = records.filter((event) => event.kind === kind).slice(0, LEGAL_CONSENT_HISTORY_LIMIT);
+      const history = records.filter((event) => event.kind === kind);
       const latest = history[0] ?? null;
       const kindCurrent = current[kind];
       return {
@@ -308,7 +318,7 @@ export async function getMyLegalStatus(
         current: kindCurrent,
         state: latest ? latest.decision : "NONE",
         latest,
-        newVersionAvailable: latest?.decision === ConsentDecision.GIVEN && kindCurrent !== null && latest.version.id !== kindCurrent.id,
+        newVersionAvailable: isLegalDocumentEnabled(kind) && latest?.decision === ConsentDecision.GIVEN && kindCurrent !== null && latest.version.id !== kindCurrent.id,
         history,
       };
     });
@@ -407,6 +417,7 @@ export async function recordConsentDecision(
   const parsed = recordConsentDecisionSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError("Consent decision data is invalid");
   const { kind, documentVersionId, decision, submissionNonce, channel } = parsed.data;
+  if (decision === ConsentDecision.GIVEN && !isLegalDocumentEnabled(kind)) throw new ForbiddenError();
   try {
     return await runSerializableTransaction(databaseFor(dependencies), async (transaction) => {
       if (!await hasPatientRole(transaction, actor.userId)) throw new ForbiddenError();
@@ -600,6 +611,7 @@ export async function publishLegalVersion(
         select: { id: true, kind: true, versionLabel: true, status: true, updatedAt: true },
       });
       if (!draft) throw new NotFoundError();
+      if (!isLegalDocumentEnabled(draft.kind)) throw new ForbiddenError();
       if (draft.status !== LegalDocumentStatus.DRAFT) throw new ConflictError("Legal version is already published");
       if (draft.updatedAt.getTime() !== new Date(parsed.data.expectedUpdatedAt).getTime()) {
         throw new ConflictError("Legal draft changed after preview");

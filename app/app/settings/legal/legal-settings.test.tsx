@@ -69,6 +69,18 @@ function button(text: string): HTMLButtonElement {
 }
 
 describe("settings → เงื่อนไขและการใช้งาน", () => {
+  it.each(["GIVEN", "WITHDRAWN"] as const)("allows only historical actions for disabled marketing (%s)", (state) => {
+    render(view({ consents: [{
+      kind: "MARKETING_CONSENT", current: marketing ?? null, decidedVersion: marketing ?? null, state,
+      newVersionAvailable: false, withdrawalOnly: true,
+      history: [{ id: "event", decision: state, decidedAt: "2026-11-01T03:00:00.000Z", versionLabel: "v1", channel: "WEB" }],
+    }] }));
+    expect(container.textContent).not.toContain("ให้ความยินยอมตามฉบับ");
+    expect(container.querySelector('a[href="/legal/marketing-consent/v1"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/legal/marketing-consent"]')).toBeNull();
+    expect(Array.from(container.querySelectorAll("button")).some((item) => item.textContent === "ถอนความยินยอม")).toBe(state === "GIVEN");
+  });
+
   it("lists Terms and Privacy with version and effective date and shows the recorded acceptance", () => {
     render(view());
     expect(container.textContent).toContain("ข้อกำหนดและเงื่อนไขการใช้บริการ");
@@ -86,6 +98,28 @@ describe("settings → เงื่อนไขและการใช้งา
     expect(container.textContent).toContain("การใช้งานไม่ถูกจำกัด");
     await act(async () => button("ยอมรับเวอร์ชันใหม่").click());
     expect(mocks.accept).toHaveBeenCalledWith({ termsVersionId: fixture.terms.id, privacyVersionId: fixture.privacy.id });
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it("shows health disclosure guidance and a readable link before a decision", () => {
+    render(view());
+    expect(container.textContent).toContain("ก่อนตัดสินใจ โปรดอ่านเอกสารฉบับเต็มเพื่อดูว่าจะเปิดเผยข้อมูลสุขภาพอะไรบ้าง เพื่ออะไร และให้ใคร การให้ความยินยอมเป็นไปโดยสมัครใจ ท่านถอนได้ในการตั้งค่า");
+    expect(container.querySelector('a[href="/legal/health-data-consent"]')?.textContent).toBe("อ่านฉบับเต็ม");
+    expect(button("ให้ความยินยอมตามฉบับ").disabled).toBe(false);
+    expect(mocks.decide).not.toHaveBeenCalled();
+  });
+
+  it("withdraws a health grant directly on one click", async () => {
+    mocks.decide.mockResolvedValueOnce({ status: "SUCCESS" });
+    render(view({ consents: [{
+      kind: "HEALTH_DATA_DISCLOSURE_CONSENT", current: health ?? null, state: "GIVEN",
+      decidedVersion: health ?? null, newVersionAvailable: false, history: [],
+    }] }));
+    await act(async () => button("ถอนความยินยอม").click());
+    expect(mocks.decide).toHaveBeenCalledTimes(1);
+    expect(mocks.decide).toHaveBeenCalledWith(expect.objectContaining({
+      kind: "HEALTH_DATA_DISCLOSURE_CONSENT", documentVersionId: HEALTH_CONSENT_VERSION_ID, decision: "WITHDRAWN",
+    }));
     expect(mocks.refresh).toHaveBeenCalled();
   });
 

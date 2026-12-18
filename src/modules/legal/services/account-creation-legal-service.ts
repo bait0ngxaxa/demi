@@ -7,6 +7,7 @@ import { ConsentDecision, Role, type LegalChannel, type Prisma } from "@prisma/c
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { ValidationError } from "@/shared/errors/application-error";
 
+import { isLegalDocumentEnabled } from "./marketing-consent";
 import type { AccountCreationLegalSource } from "../domain/legal-documents";
 import {
   accountCreationConsentsSchema,
@@ -56,6 +57,7 @@ export async function assertAccountCreationLegalIsCurrent(
   }
   assertCurrentTermsPair(current, acceptLegal.data);
   for (const consent of consents.data) {
+    if (!isLegalDocumentEnabled(consent.kind)) throw new ValidationError("Consent is unavailable");
     if (current[consent.kind]?.id !== consent.documentVersionId) throw new LegalVersionConflictError();
   }
 }
@@ -78,6 +80,7 @@ export async function recordAccountCreationLegal(
   const current = await findCurrentLegalVersions(transaction);
   const { terms, privacy } = assertCurrentTermsPair(current, acceptLegal.data);
   const consentVersions = consents.data.map((consent) => {
+    if (!isLegalDocumentEnabled(consent.kind)) throw new ValidationError("Consent is unavailable");
     const version = current[consent.kind];
     if (!version || version.id !== consent.documentVersionId) throw new LegalVersionConflictError();
     return version;

@@ -1178,6 +1178,7 @@ describe("Phase 5B.2 patient activation PostgreSQL workflow", () => {
 
 describe("LG-1 legal acceptance at patient activation (ADR-0028)", () => {
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await clearDatabase();
   });
 
@@ -1192,6 +1193,27 @@ describe("LG-1 legal acceptance at patient activation (ADR-0028)", () => {
     );
     return { userId: patient.userId };
   }
+
+  it("rejects a missing privacy acknowledgement and forged grant without consuming the link", async () => {
+    vi.stubEnv("FEATURE_MARKETING_CONSENT", undefined);
+    const token = "patient-activation-lg-forged";
+    const patient = await issuedPatient("INTEGRATION-PA-LG-FORGED", token);
+    const provisionIdentity = createProvisioner("44444444-4444-4444-8444-444444444445");
+    const input = { ...LEGAL, password, passwordConfirmation: password };
+    const documentVersionId = await currentConsentVersionId(prisma, "MARKETING_CONSENT");
+    await expect(completePatientActivation(token, {
+      ...input, acceptLegal: { termsVersionId: LEGAL.acceptLegal.termsVersionId },
+    } as never, { provisionIdentity })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(completePatientActivation(token, {
+      ...input, consents: [{ kind: "MARKETING_CONSENT", documentVersionId }],
+    }, { provisionIdentity })).rejects.toMatchObject({ code: "VALIDATION" });
+    expect(provisionIdentity).not.toHaveBeenCalled();
+    expect(await prisma.patientActivation.findFirstOrThrow({ where: { userId: patient.userId } }))
+      .toMatchObject({ usedAt: null, revokedAt: null, claimedAt: null });
+    vi.stubEnv("FEATURE_MARKETING_CONSENT", "true");
+    await completePatientActivation(token, input, { provisionIdentity });
+    expect(await prisma.consentEvent.count({ where: { userId: patient.userId } })).toBe(0);
+  });
 
   it("refuses without an acceptance and creates nothing", async () => {
     const patient = await issuedPatient("INTEGRATION-PA-LG-MISSING", "patient-activation-lg-missing");

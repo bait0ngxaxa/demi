@@ -152,6 +152,14 @@ describe("deployment environment check", () => {
     expect(report.variables.some(({ name }) => name === "DEMI_DEPLOYMENT_STAGE")).toBe(false);
   });
 
+  it.each([undefined, "true", "false", "TRUE", "yes"])("checks optional marketing consent configuration %j", (value) => {
+    vi.stubEnv("FEATURE_MARKETING_CONSENT", value);
+    const report = checkDeploymentEnvironment("production");
+    const valid = value === undefined || value === "true" || value === "false";
+    expect(report.valid).toBe(valid);
+    expect(status(report, "FEATURE_MARKETING_CONSENT")).toBe(value === undefined ? "UNSET" : valid ? "OK" : "INVALID");
+  });
+
   it("allows the explicit National ID test override in production mode", () => {
     vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "true");
 

@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import { ApplicationError } from "@/shared/errors/application-error";
 
+import { isLegalDocumentEnabled } from "../services/marketing-consent";
 import { getLegalVersionForAdmin, listLegalVersions, type AdminLegalVersion } from "../services/legal-service";
 
 export type AdminLegalVersionView = {
@@ -19,6 +20,7 @@ export type AdminLegalVersionView = {
   publishedAt: string | null;
   updatedAt: string;
   isCurrent: boolean;
+  publicationDisabled?: boolean;
 };
 
 function toView(version: AdminLegalVersion): AdminLegalVersionView {
@@ -33,6 +35,7 @@ function toView(version: AdminLegalVersion): AdminLegalVersionView {
     publishedAt: version.publishedAt?.toISOString() ?? null,
     updatedAt: version.updatedAt.toISOString(),
     isCurrent: version.isCurrent,
+    publicationDisabled: !isLegalDocumentEnabled(version.kind),
   };
 }
 

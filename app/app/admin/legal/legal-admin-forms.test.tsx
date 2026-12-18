@@ -65,6 +65,13 @@ function button(text: string): HTMLButtonElement {
 }
 
 describe("ADMIN legal draft editor (LG-D3)", () => {
+  it("keeps a disabled marketing draft editable without offering publication", () => {
+    act(() => root.render(createElement(LegalDraftEditor, { version: { ...draft, kind: "MARKETING_CONSENT", publicationDisabled: true } })));
+    expect(container.querySelector("textarea:enabled")).not.toBeNull();
+    expect(container.textContent).toContain("ปิดรับความยินยอมทางการตลาด");
+    expect(container.textContent).not.toContain("ประกาศใช้ฉบับนี้");
+  });
+
   it("previews the saved text and publishes only after confirmation, for the previewed revision", async () => {
     mocks.publish.mockResolvedValue({ status: "SUCCESS", versionId: draft.id });
     act(() => root.render(createElement(LegalDraftEditor, { version: draft })));

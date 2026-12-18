@@ -45,6 +45,9 @@ describe("LegalAcceptanceFields (LG-D4)", () => {
     expect(consentInputs).toHaveLength(2);
     expect(consentInputs.every((input) => !input.includes("required") && !input.includes("checked"))).toBe(true);
     expect(inputNamed(markup, "consent.HEALTH_DATA_DISCLOSURE_CONSENT")).toContain(`value="${HEALTH_CONSENT_VERSION_ID}"`);
+    expect(markup).toContain('for="t-consent-HEALTH_DATA_DISCLOSURE_CONSENT">ข้าพเจ้ายินยอมให้เปิดเผยข้อมูลสุขภาพตามเอกสารนี้');
+    expect(inputNamed(markup, "consent.HEALTH_DATA_DISCLOSURE_CONSENT")).toContain('aria-describedby="t-consent-HEALTH_DATA_DISCLOSURE_CONSENT-summary"');
+    expect(markup).toContain("ก่อนตัดสินใจ โปรดอ่านเอกสารฉบับเต็มเพื่อดูว่าจะเปิดเผยข้อมูลสุขภาพอะไรบ้าง เพื่ออะไร และให้ใคร การให้ความยินยอมเป็นไปโดยสมัครใจ ท่านถอนได้ในการตั้งค่า");
     expect(markup).toContain('href="/legal/health-data-consent"');
     expect(markup).toContain('href="/legal/marketing-consent"');
     expect(markup.match(/อ่านฉบับเต็ม/gu)).toHaveLength(2);

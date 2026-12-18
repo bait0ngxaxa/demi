@@ -52,6 +52,7 @@ const GROUPS: Readonly<Record<Exclude<DeploymentVariableGroup, "RETIRED">, reado
   ],
   OPTIONAL: [
     "DEMI_ALLOW_TEST_NATIONAL_IDS",
+    "FEATURE_MARKETING_CONSENT",
     "DEMI_LINE_LOGIN_CHANNEL_ID",
     "NEXT_PUBLIC_DEMI_LINE_LIFF_ID",
     "NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID",
@@ -167,6 +168,9 @@ function invalidProduction(): string[] {
 
 function invalidOptional(): string[] {
   const invalid: string[] = [];
+  if (!optionalBooleanSchema.safeParse(read("FEATURE_MARKETING_CONSENT")).success) {
+    invalid.push("FEATURE_MARKETING_CONSENT");
+  }
   const testNationalIds = read("DEMI_ALLOW_TEST_NATIONAL_IDS");
   if (!optionalBooleanSchema.safeParse(testNationalIds).success) {
     invalid.push("DEMI_ALLOW_TEST_NATIONAL_IDS");
