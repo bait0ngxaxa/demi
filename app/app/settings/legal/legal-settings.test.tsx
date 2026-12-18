@@ -69,6 +69,18 @@ function button(text: string): HTMLButtonElement {
 }
 
 describe("settings → เงื่อนไขและการใช้งาน", () => {
+  it.each(["GIVEN", "WITHDRAWN"] as const)("allows only historical actions for disabled marketing (%s)", (state) => {
+    render(view({ consents: [{
+      kind: "MARKETING_CONSENT", current: marketing ?? null, decidedVersion: marketing ?? null, state,
+      newVersionAvailable: false, withdrawalOnly: true,
+      history: [{ id: "event", decision: state, decidedAt: "2026-11-01T03:00:00.000Z", versionLabel: "v1", channel: "WEB" }],
+    }] }));
+    expect(container.textContent).not.toContain("ให้ความยินยอมตามฉบับ");
+    expect(container.querySelector('a[href="/legal/marketing-consent/v1"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/legal/marketing-consent"]')).toBeNull();
+    expect(Array.from(container.querySelectorAll("button")).some((item) => item.textContent === "ถอนความยินยอม")).toBe(state === "GIVEN");
+  });
+
   it("lists Terms and Privacy with version and effective date and shows the recorded acceptance", () => {
     render(view());
     expect(container.textContent).toContain("ข้อกำหนดและเงื่อนไขการใช้บริการ");

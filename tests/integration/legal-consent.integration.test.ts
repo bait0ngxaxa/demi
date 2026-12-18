@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { LegalDocumentStatus, Role, UserStatus } from "@prisma/client";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -11,6 +11,8 @@ import {
   acceptCurrentLegalTerms,
   createLegalDraft,
   getLegalDocumentVersion,
+  getCurrentLegalDocuments,
+  listPublishedLegalVersions,
   getMyLegalStatus,
   getUserLegalHistory,
   listLegalVersions,
@@ -70,6 +72,7 @@ describe("LG-1 legal documents, acceptance and consent records (ADR-0028)", () =
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await clearDatabase();
   });
 
@@ -186,7 +189,36 @@ describe("LG-1 legal documents, acceptance and consent records (ADR-0028)", () =
       expect(await auditCount("legal.consent_withdrawn")).toBe(1);
     });
 
+    it("preserves the original event and private document access when marketing is switched off", async () => {
+      const { actor } = await createUser([Role.PATIENT]);
+      const { actor: other } = await createUser([Role.PATIENT]);
+      const kind = "MARKETING_CONSENT";
+      const documentVersionId = await currentConsentVersionId(prisma, kind);
+      const locator = { kind, versionLabel: "placeholder-1" };
+      vi.stubEnv("FEATURE_MARKETING_CONSENT", "true");
+      const grant = await recordConsentDecision(actor, { kind, documentVersionId, decision: "GIVEN", submissionNonce: randomUUID(), channel: "WEB" });
+      const original = await prisma.consentEvent.findUniqueOrThrow({ where: { id: grant.eventId } });
+      await expect(getLegalDocumentVersion(locator)).resolves.toMatchObject({ id: documentVersionId });
+
+      vi.stubEnv("FEATURE_MARKETING_CONSENT", undefined);
+      expect((await getCurrentLegalDocuments())[kind]).toBeNull();
+      await expect(listPublishedLegalVersions(kind)).resolves.toEqual([]);
+      await expect(getLegalDocumentVersion(locator)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(getLegalDocumentVersion(locator, { actor: other })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      const newerId = await publishNewerLegalVersion(prisma, kind, "marketing-other");
+      const decision = { kind, documentVersionId: newerId, channel: "WEB" };
+      await expect(recordConsentDecision(actor, { ...decision, decision: "GIVEN", submissionNonce: randomUUID() }))
+        .rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect((await getMyLegalStatus(actor)).consents.find((item) => item.kind === kind))
+        .toMatchObject({ state: "GIVEN", newVersionAvailable: false });
+      await recordConsentDecision(actor, { ...decision, decision: "WITHDRAWN", submissionNonce: randomUUID() });
+      await expect(getLegalDocumentVersion(locator, { actor })).resolves.toMatchObject({ id: documentVersionId });
+      expect(await prisma.consentEvent.findUniqueOrThrow({ where: { id: grant.eventId } })).toEqual(original);
+      expect(await prisma.consentEvent.count({ where: { userId: actor.userId, kind } })).toBe(2);
+    });
+
     it("keeps a given consent and flags a newer version; only the current version is accepted", async () => {
+      vi.stubEnv("FEATURE_MARKETING_CONSENT", "true");
       const { actor } = await createUser([Role.PATIENT]);
       const marketingId = await currentConsentVersionId(prisma, "MARKETING_CONSENT");
       await recordConsentDecision(actor, { kind: "MARKETING_CONSENT", documentVersionId: marketingId, decision: "GIVEN", submissionNonce: randomUUID(), channel: "LIFF" });
@@ -201,9 +233,12 @@ describe("LG-1 legal documents, acceptance and consent records (ADR-0028)", () =
         .rejects.toMatchObject({ name: "LegalVersionConflictError" });
       await recordConsentDecision(actor, { kind: "MARKETING_CONSENT", documentVersionId: newerId, decision: "GIVEN", submissionNonce: randomUUID(), channel: "WEB" });
       expect((await getMyLegalStatus(actor)).consents.find(({ kind }) => kind === "MARKETING_CONSENT")).toMatchObject({ state: "GIVEN", newVersionAvailable: false });
+      await expect(recordConsentDecision(actor, { kind: "MARKETING_CONSENT", documentVersionId: newerId, decision: "WITHDRAWN", submissionNonce: randomUUID(), channel: "WEB" }))
+        .resolves.toMatchObject({ decision: "WITHDRAWN" });
     });
 
     it("refuses consents in an account-creation step for a User without a PATIENT role", async () => {
+      vi.stubEnv("FEATURE_MARKETING_CONSENT", "true");
       const { actor } = await createUser([Role.OSM]);
       const acceptLegal = await currentLegalAcceptance(prisma);
       const marketingId = await currentConsentVersionId(prisma, "MARKETING_CONSENT");
@@ -228,6 +263,19 @@ describe("LG-1 legal documents, acceptance and consent records (ADR-0028)", () =
   });
 
   describe("Platform ADMIN publishing (LG-D3)", () => {
+    it("allows editing but refuses publication until marketing is enabled", async () => {
+      vi.stubEnv("FEATURE_MARKETING_CONSENT", "false");
+      const { actor } = await createUser([Role.ADMIN]);
+      const draft = { versionLabel: "uat-marketing-01", title: "ร่างทดสอบ", body: "ข้อความทดสอบ" };
+      const { versionId } = await createLegalDraft(actor, { ...draft, kind: "MARKETING_CONSENT" });
+      const saved = await updateLegalDraft(actor, { ...draft, versionId, body: "ข้อความที่แก้ไข" });
+      const input = { versionId, expectedUpdatedAt: saved.updatedAt.toISOString() };
+      await expect(publishLegalVersion(actor, input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect((await listLegalVersions(actor)).find(({ id }) => id === versionId)).toMatchObject({ status: "DRAFT", body: "ข้อความที่แก้ไข" });
+      vi.stubEnv("FEATURE_MARKETING_CONSENT", "true");
+      await expect(publishLegalVersion(actor, input)).resolves.toMatchObject({ versionId });
+    });
+
     it("creates, edits, previews and publishes a draft; the published version becomes current and immutable", async () => {
       const { actor: admin } = await createUser([Role.ADMIN]);
       const { versionId } = await createLegalDraft(admin, { kind: "PRIVACY_POLICY", versionLabel: "privacy-2", title: "นโยบาย", body: "# หัวข้อ\n\nเนื้อหา" });
