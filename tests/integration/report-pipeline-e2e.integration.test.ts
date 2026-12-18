@@ -541,13 +541,9 @@ describe("report pipeline end to end (P1 Part D)", () => {
     const nationalId = syntheticNationalId(Number.parseInt(suffix, 16) % 1_000_000);
     for (const sheet of [dashboard, service]) expect(sheet.getCell("D9").numFmt).toBe("@");
     const identity = ["ทดสอบสมชาย", `รายงาน${suffix}`, nationalId, 4, `ทดสอบอสม ทดสอบ${suffix}`, startedOn];
-    expect(dashboard.columnCount).toBe(52);
-    expect(service.columnCount).toBe(87);
-    expect(dashboard.getCell("AR8").text).toBe("ครั้งเพิ่มเติม (จำนวน)");
-    expect(dashboard.getCell("AR9").value).toBe(0);
-    expect(service.getCell("CA9").value).toBe(0);
-    expect(dashboard.getCell("AS9").text).toContain("ผู้ป่วยบันทึกเอง 0");
-    expect(dashboard.getCell("AS9").text).toContain("ยังไม่ได้ทำเมื่อจบบริการ 0");
+    // E3-D1: nothing follows the last template column.
+    expect(dashboard.columnCount).toBe(43);
+    expect(service.columnCount).toBe(78);
     expect(cells(dashboard, 9, 1, 43)).toEqual([
       1, ...identity,
       // Before: CVD %, HbA1c, DTX, BW, BMI, height, waist, systolic, diastolic.

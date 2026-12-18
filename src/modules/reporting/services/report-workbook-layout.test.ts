@@ -187,11 +187,8 @@ describe.each(WORKBOOKS)("data grid of the %s workbook", (_, generate) => {
       }
       expect([...sheet.model.merges].sort(), name).toEqual([...native.model.merges].sort());
       for (let row = 1; row < FIRST_DATA_ROW; row += 1) {
-        // Rows 1–4 also hold the Hospital facts, and row 8 is raised for the appended round columns.
-        const actual = rowLayout(sheet, row, width, row > 4) as { height?: number };
-        const expected = rowLayout(native, row, width, row > 4) as { height?: number };
-        expect({ ...actual, height: row === 8 ? null : actual.height }, `${name} row ${row}`)
-          .toEqual({ ...expected, height: row === 8 ? null : expected.height });
+        // Rows 1–4 also hold the Hospital facts.
+        expect(rowLayout(sheet, row, width, row > 4), `${name} row ${row}`).toEqual(rowLayout(native, row, width, row > 4));
       }
     }
 

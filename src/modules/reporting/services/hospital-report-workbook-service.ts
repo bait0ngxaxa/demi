@@ -2,7 +2,6 @@ import "server-only";
 
 import {
   roundAchieveScore,
-  roundAchieveScoreText,
   roundEndedWithoutFollowup,
   type RoundReport,
 } from "../projections/round-report-projection";
@@ -64,6 +63,7 @@ const SERVICE_SHEET_NAME = "รายงานการจัดบริกา�
 const NETWORK_SUMMARY_SHEET_NAME = "สรุปรายหน่วยบริการ";
 const EXPLANATION_SHEET_NAME = "คำอธิบาย";
 const SERVICE_UNIT_HEADER = "หน่วยบริการ";
+const SERVICE_UNIT_HEADER_ROW = 8;
 const DATA_START_ROW = 9;
 // Dashboard rounds 1–6 (R24A-D11): round 1 = Service 1, round 2 = Goal Plan, rounds 3–6 = Follow-ups.
 const DASHBOARD_FOLLOWUPS_PER_ROW = 4;
@@ -301,13 +301,17 @@ function programContinuationGroups(
   });
 }
 
+function templateWidth(sheet: ExcelJS.Worksheet): number {
+  return sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_TEMPLATE_WIDTH : SERVICE_TEMPLATE_WIDTH;
+}
+
 function copyDataStyle(sheet: ExcelJS.Worksheet, rowNumber: number, width: number): void {
   const row = sheet.getRow(rowNumber);
   const templateRow = sheet.getRow(DATA_START_ROW);
-  const templateWidth = sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_TEMPLATE_WIDTH : SERVICE_TEMPLATE_WIDTH;
+  const nativeWidth = templateWidth(sheet);
   if (rowNumber <= 29 && rowNumber <= sheet.rowCount) {
-    for (let column = templateWidth + 1; column <= width; column += 1) {
-      const templateCell = templateRow.getCell(templateWidth);
+    for (let column = nativeWidth + 1; column <= width; column += 1) {
+      const templateCell = templateRow.getCell(nativeWidth);
       const cell = row.getCell(column);
       cell.style = {
         ...templateCell.style,
@@ -319,7 +323,7 @@ function copyDataStyle(sheet: ExcelJS.Worksheet, rowNumber: number, width: numbe
 
   row.height = templateRow.height;
   for (let column = 1; column <= width; column += 1) {
-    const templateCell = templateRow.getCell(Math.min(column, templateWidth));
+    const templateCell = templateRow.getCell(Math.min(column, nativeWidth));
     const cell = row.getCell(column);
     cell.style = {
       ...templateCell.style,
@@ -753,98 +757,6 @@ function writeServiceNoFollowupCells(row: ExcelJS.Row, program: HospitalReportPr
   }
 }
 
-function roundReportText(round: RoundReport): string {
-  return `ทำแล้ว ${round.doneItems}/${round.plannedItems} รายการในแผน; ข้าม ${round.skippedItems}; ยังไม่ได้ทำเมื่อจบบริการ ${round.notDoneAtCloseItems}; ผู้ป่วยบันทึกเอง ${round.patientRecordedItems}`;
-}
-
-/** A round that was never opened has no value. */
-function roundReportCell(round: RoundReport | undefined): WorkbookCellValue {
-  return round ? roundReportText(round) : NO_VALUE;
-}
-
-/** "label value" when the value exists; a missing value drops the whole segment. */
-function textSegment(label: string, value: number | string | NoValue): string | NoValue {
-  return value === NO_VALUE ? NO_VALUE : `${label} ${value}`;
-}
-
-/** Joins the present segments of one listed item; missing segments are left out. */
-function joinSegments(segments: readonly (string | NoValue)[]): string {
-  return segments.filter((segment): segment is string => segment !== NO_VALUE).join("; ");
-}
-
-/** One line per listed item; an empty list has no value. */
-function multiRecordCell(lines: readonly string[]): WorkbookCellValue {
-  return lines.length === 0 ? NO_VALUE : assertCellText(lines.join("\n"));
-}
-
-/** Only an actual score is listed; not recorded, no Follow-up or not scorable leave the segment out. */
-function achieveScoreSegment(round: RoundReport): string | NoValue {
-  const score = roundAchieveScore(round);
-  return score.kind === "STAFF" || score.kind === "FOLLOWUP"
-    ? `Achieve score ${roundAchieveScoreText(score)}`
-    : NO_VALUE;
-}
-
-function extraRoundLine(round: RoundReport): string {
-  const status = round.completed ? "จบบริการแล้ว" : "ยังไม่จบบริการ";
-  return `${round.title} (${status}): ${joinSegments([roundReportText(round), achieveScoreSegment(round)])}`;
-}
-
-function bloodPressureSegment(measurements: HospitalReportFollowup["measurements"]): string | NoValue {
-  const systolic = factCell(measurements.systolicBloodPressure);
-  const diastolic = factCell(measurements.diastolicBloodPressure);
-  if (systolic !== NO_VALUE && diastolic !== NO_VALUE) return `ความดัน ${systolic}/${diastolic}`;
-  return textSegment("ความดันตัวบน", systolic) ?? textSegment("ความดันตัวล่าง", diastolic);
-}
-
-function answerSegment(label: string, answer: boolean | null, words: readonly [string, string]): string | NoValue {
-  return answer === null ? NO_VALUE : `${label} ${answer ? words[0] : words[1]}`;
-}
-
-function extraFollowupLine(followup: HospitalReportFollowup): string {
-  return `ครั้งที่ ${followup.roundNumber + 2}: ${joinSegments([
-    followup.serviceDate ?? followup.recordedAt,
-    textSegment("น้ำตาล", factCell(followup.measurements.bloodSugar)),
-    textSegment("น้ำหนัก", factCell(followup.measurements.weight)),
-    textSegment("รอบเอว", factCell(followup.measurements.waistCircumference)),
-    bloodPressureSegment(followup.measurements),
-    textSegment("จำนวนวันที่ทำได้", followup.achievement?.achievedDays ?? NO_VALUE),
-    textSegment("ผลสำเร็จ", followup.achievement ? `${followup.achievement.ratePercent}%` : NO_VALUE),
-    textSegment("ผลลัพธ์", outcomeCell(followup)),
-    answerSegment("ปรับแผน", followup.planAdjusted, ["ปรับ", "ไม่ปรับ"]),
-    answerSegment("อุปสรรค", followup.hasObstacle, ["มี", "ไม่มี"]),
-  ])}`;
-}
-
-const ROUND_REPORT_HEADER_ROW = 8;
-const ROUND_REPORT_HEADERS = ["ครั้งเพิ่มเติม (จำนวน)", ...Array.from({ length: 6 }, (_, index) => `ครั้งที่ ${index + 1} · รายการในแผน`), "รายละเอียดครั้งเพิ่มเติม", "การติดตามครั้งเพิ่มเติม"];
-
-function roundReportStartColumn(sheet: ExcelJS.Worksheet): number {
-  return (sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_TEMPLATE_WIDTH : SERVICE_TEMPLATE_WIDTH) + 1;
-}
-
-/** Append after the native columns; their positions and clinical meanings stay fixed. */
-function writeRoundReportColumns(sheet: ExcelJS.Worksheet, programs: readonly HospitalReportProgramRow[]): void {
-  const start = roundReportStartColumn(sheet);
-  ROUND_REPORT_HEADERS.forEach((header, index) => {
-    const cell = sheet.getCell(ROUND_REPORT_HEADER_ROW, start + index);
-    cell.value = header;
-    cell.style = { ...sheet.getCell(ROUND_REPORT_HEADER_ROW, start - 1).style, alignment: { vertical: "top", wrapText: true } };
-    sheet.getColumn(start + index).width = index === 0 ? 22 : 42;
-  });
-  sheet.getRow(ROUND_REPORT_HEADER_ROW).height = Math.max(sheet.getRow(ROUND_REPORT_HEADER_ROW).height ?? 0, 60);
-  let rowNumber = DATA_START_ROW;
-  for (const program of programs) {
-    const row = sheet.getRow(rowNumber);
-    row.getCell(start).value = program.extraRoundsCompleted;
-    for (let round = 1; round <= 6; round += 1) row.getCell(start + round).value = roundReportCell(program.rounds.find((item) => item.roundNumber === round));
-    row.getCell(start + 7).value = multiRecordCell(program.rounds.filter((round) => round.roundNumber >= 7).map(extraRoundLine));
-    row.getCell(start + 8).value = multiRecordCell(program.followups.items.filter((followup) => followup.roundNumber >= 5).map(extraFollowupLine));
-    for (let column = start; column <= start + 8; column += 1) row.getCell(column).alignment = { vertical: "top", wrapText: true };
-    rowNumber += rowsPerProgram(program, DASHBOARD_FOLLOWUPS_PER_ROW);
-  }
-}
-
 /** The template keeps its date columns too narrow for a full date; every other width stays the template's. */
 function widenDateColumns(sheet: ExcelJS.Worksheet, columns: readonly number[]): void {
   for (const columnNumber of columns) {
@@ -902,8 +814,6 @@ function writeTemplateSheets(
   setHeaderFacts(serviceSheet, dataset, hospitalLabel);
   writeDashboardRows(dashboardSheet, dataset.programs, nationalIds);
   writeServiceRows(serviceSheet, dataset.programs, nationalIds);
-  writeRoundReportColumns(dashboardSheet, dataset.programs);
-  writeRoundReportColumns(serviceSheet, dataset.programs);
   widenDateColumns(dashboardSheet, Object.values(DASHBOARD_PROGRAM_DATE_COLUMNS));
   widenDateColumns(serviceSheet, [
     ...Object.values(SERVICE_PROGRAM_DATE_COLUMNS),
@@ -941,9 +851,9 @@ export async function generateHospitalReportWorkbook(
   return Buffer.from(await template.workbook.xlsx.writeBuffer());
 }
 
-/** ADR-0025: appended after the round report columns, so no template column moves. */
+/** ADR-0025: directly after the last template column (Dashboard AR, service sheet CA), so no template column moves. */
 function serviceUnitColumn(sheet: ExcelJS.Worksheet): number {
-  return roundReportStartColumn(sheet) + ROUND_REPORT_HEADERS.length;
+  return templateWidth(sheet) + 1;
 }
 
 /** Names only: a same-named Child gets its Parent, a same-named Parent its registration date. */
@@ -967,9 +877,9 @@ function writeServiceUnitColumn(
   labels: ReadonlyMap<string, string>,
 ): void {
   const column = serviceUnitColumn(sheet);
-  const header = sheet.getCell(ROUND_REPORT_HEADER_ROW, column);
+  const header = sheet.getCell(SERVICE_UNIT_HEADER_ROW, column);
   header.value = SERVICE_UNIT_HEADER;
-  header.style = { ...sheet.getCell(ROUND_REPORT_HEADER_ROW, roundReportStartColumn(sheet) - 1).style, alignment: { vertical: "top", wrapText: true } };
+  header.style = { ...sheet.getCell(SERVICE_UNIT_HEADER_ROW, templateWidth(sheet)).style, alignment: { vertical: "top", wrapText: true } };
   sheet.getColumn(column).width = 36;
   const followupsPerRow = sheet.name === DASHBOARD_SHEET_NAME ? DASHBOARD_FOLLOWUPS_PER_ROW : SERVICE_FOLLOWUPS_PER_ROW;
   let rowNumber = DATA_START_ROW;

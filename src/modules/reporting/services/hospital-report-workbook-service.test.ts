@@ -136,7 +136,7 @@ function dataset(): HospitalReportingDataset {
 }
 
 describe("Hospital reporting customer workbook export", () => {
-  it("keeps columns 1-6 and exports completed extras, not-done and patient-recorded counts", async () => {
+  it("keeps rounds 1-6 and writes nothing about rounds 7+ or the round plan beside the template columns (E3-D1)", async () => {
     const record = program({ id: activeProgramId, status: PatientProgramStatus.ACTIVE });
     record.rounds = Array.from({ length: 8 }, (_, index) => ({ roundNumber: index + 1, title: `ครั้งที่ ${index + 1}`, completed: true, plannedItems: 3, doneItems: 1, skippedItems: 2, notDoneAtCloseItems: 2, patientRecordedItems: 1, vitals: { weight: 66, bloodSugar: 123 } }));
     record.extraRoundsCompleted = 2;
@@ -145,17 +145,16 @@ describe("Hospital reporting customer workbook export", () => {
     await workbook.xlsx.load(Uint8Array.from(bytes).buffer);
     const dashboard = workbook.getWorksheet("Dashboard ภาพรวม");
     const service = workbook.getWorksheet("รายงานการจัดบริการ");
-    expect(dashboard?.getCell("AR8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
-    expect(dashboard?.getCell("AR9").value).toBe(2);
     expect(dashboard?.getCell("W9").value).toBe(123);
     expect(dashboard?.getCell("X9").value).toBe(66);
-    expect(service?.getCell("CA9").value).toBe(2);
-    expect(dashboard?.getCell("AS8").text).toContain("ครั้งที่ 1");
-    expect(dashboard?.getCell("AX8").text).toContain("ครั้งที่ 6");
-    expect(dashboard?.getCell("AS9").text).toContain("ทำแล้ว 1/3");
-    expect(dashboard?.getCell("AS9").text).toContain("ยังไม่ได้ทำเมื่อจบบริการ 2");
-    expect(dashboard?.getCell("AY9").text).toContain("ครั้งที่ 8");
-    expect(dashboard?.getCell("AY9").text).toContain("ผู้ป่วยบันทึกเอง 1");
+    expect(dashboard?.columnCount).toBe(43);
+    expect(service?.columnCount).toBe(78);
+    for (const sheet of [dashboard, service]) {
+      const text = JSON.stringify(sheet?.getSheetValues());
+      for (const removed of ["ครั้งเพิ่มเติม", "รายการในแผน", "ผู้ป่วยบันทึกเอง", "ครั้งที่ 7", "ครั้งที่ 8"]) {
+        expect(text, removed).not.toContain(removed);
+      }
+    }
   });
 
   it("writes the supplied national ID as text in column D of every row of the Patient (ADR-0037 NID-D7)", async () => {
@@ -208,7 +207,7 @@ describe("Hospital reporting customer workbook export", () => {
     expect([dashboard.getCell("D2").value, dashboard.getCell("D3").value]).toEqual([0, 1]);
     expect([service.getCell("C3").value, service.getCell("D3").value]).toEqual(["เบาหวาน (DM)", 0]);
     expect([service.getCell("C4").value, service.getCell("D4").value]).toEqual(["กลุ่มเสี่ยง (Pre-DM)", 1]);
-    expect(dashboard.columnCount).toBe(52);
+    expect(dashboard.columnCount).toBe(43);
     expect(dashboard.getCell("B9").value).toBe("สมชาย");
     expect(dashboard.getCell("C9").value).toBe("ใจดี");
     // ADR-0037 NID-D7: no national ID was supplied, so column D is empty, and the HN is never exported.
@@ -221,10 +220,7 @@ describe("Hospital reporting customer workbook export", () => {
     expect(dashboard.getCell("Q10").value).toBeNull();
     expect(dashboard.getCell("W9").value).toBe(1);
     expect(dashboard.getCell("W10").value).toBeNull();
-    expect(dashboard.getCell("AZ9").text).toContain("ครั้งที่ 7");
-    expect(dashboard.getCell("AZ9").text).toContain("น้ำตาล 5");
     expect(dashboard.getCell("AC10").value).toBeNull();
-    expect(dashboard.getCell("AZ9").text).toContain("ครั้งที่ 9");
     expect(dashboard.getCell("A10").value).toBe("");
     expect(dashboard.getCell("B10").value).toBe("สมชาย");
     expect(dashboard.getCell("D10").value).toBeNull();
@@ -241,7 +237,7 @@ describe("Hospital reporting customer workbook export", () => {
     expect(service.getCell("A2").value).toContain("โรงพยาบาลทดสอบ");
     expect(service.getCell("A2").value).not.toContain("DEMO-A");
     expect(service.getCell("B3").value).toBe(1);
-    expect(service.columnCount).toBe(87);
+    expect(service.columnCount).toBe(78);
     expect(service.getCell("B9").value).toBe("สมชาย");
     expect(service.getCell("D9").value).toBeNull();
     expect(service.getCell("S8").value).toBe("ทำ");
@@ -253,7 +249,6 @@ describe("Hospital reporting customer workbook export", () => {
     expect(service.getCell("AI9").value).toBe(3);
     expect(service.getCell("AJ9").value).toBeInstanceOf(Date);
     expect(service.getCell("AJ10").value).toBeNull();
-    expect(service.getCell("CI9").text).toContain("ครั้งที่ 7");
     expect(service.getCell("AJ11").value).toBeNull();
     expect(service.getCell("A10").value).toBe("");
     expect(service.getCell("B10").value).toBe("สมชาย");
@@ -304,8 +299,8 @@ describe("Hospital reporting customer workbook export", () => {
     const service = workbook.getWorksheet("รายงานการจัดบริการ")!;
     expect(dashboard.getCell(33, 2).value).toBe("สมชาย");
     expect(service.getCell(33, 2).value).toBe("สมชาย");
-    expect(dashboard.columnCount).toBe(52);
-    expect(service.columnCount).toBe(87);
+    expect(dashboard.columnCount).toBe(43);
+    expect(service.columnCount).toBe(78);
     expect(service.getCell("AJ35").value).toBe("หมายเหตุ");
     expect(service.getCell("AJ41").value).toContain("ภาพรวมความครบถ้วนการจัดบริการ");
   });
@@ -319,8 +314,8 @@ describe("Hospital reporting customer workbook export", () => {
     await workbook.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 
     expect(workbook.worksheets.map(({ name }) => name)).toEqual(["Dashboard ภาพรวม", "รายงานการจัดบริการ", "คำอธิบาย"]);
-    expect(workbook.getWorksheet("Dashboard ภาพรวม")?.columnCount).toBe(52);
-    expect(workbook.getWorksheet("รายงานการจัดบริการ")?.columnCount).toBe(87);
+    expect(workbook.getWorksheet("Dashboard ภาพรวม")?.columnCount).toBe(43);
+    expect(workbook.getWorksheet("รายงานการจัดบริการ")?.columnCount).toBe(78);
     expect(workbook.getWorksheet("Dashboard ภาพรวม")?.getCell("A9").value ?? null).toBeNull();
     expect(workbook.getWorksheet("รายงานการจัดบริการ")?.getCell("A9").value ?? null).toBeNull();
   });
@@ -411,13 +406,8 @@ describe("Hospital reporting workbook blanks", () => {
     for (const column of ["H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "W", "X", "Y", "AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI", "AK", "AM", "AN", "AQ", "AR", "AS", "AT", "AX", "AY", "AZ", "BA", "BB", "BC", "BD", "BE", "BI", "BJ", "BK", "BL", "BM", "BN", "BO", "BP", "BQ"]) {
       expect(emptyValue(service, `${column}9`), `Service!${column}9`).toBeNull();
     }
-    // Rounds never opened, and the Follow-up list after round 4 has two items but no measurements beyond DTX.
-    expect(emptyValue(dashboard, "AS9")).toBeNull();
-    expect(dashboard.getCell("AY9").text).toBe("ครั้งที่ 7 (ยังไม่จบบริการ): ทำแล้ว 0/1 รายการในแผน; ข้าม 0; ยังไม่ได้ทำเมื่อจบบริการ 0; ผู้ป่วยบันทึกเอง 0");
-    expect(dashboard.getCell("AZ9").text).toBe([
-      "ครั้งที่ 7: 2026-08-21T05:00:00.000Z; น้ำตาล 5",
-      "ครั้งที่ 8: 2026-08-22T05:00:00.000Z; น้ำตาล 6",
-    ].join("\n"));
+    // The open round 7 and the Follow-ups of rounds 7–8 add no column (E3-D1).
+    expect([dashboard.columnCount, service.columnCount]).toEqual([43, 78]);
 
     const texts = [...dataRowTexts(dashboard, [9, 10]), ...dataRowTexts(service, [9, 10])];
     for (const placeholder of REMOVED_PLACEHOLDERS) {
@@ -425,12 +415,9 @@ describe("Hospital reporting workbook blanks", () => {
     }
   });
 
-  it("leaves the multi-record cells empty when there is nothing to list", async () => {
+  it("ends both sheets at the template width when a Program has no round or Follow-up", async () => {
     const { dashboard, service } = await loadSheets({ ...dataset(), programs: [program({ id: completedProgramId, status: PatientProgramStatus.COMPLETED })] });
-    for (const [sheet, extraRounds, extraFollowups] of [[dashboard, "AY", "AZ"], [service, "CH", "CI"]] as const) {
-      expect(emptyValue(sheet, `${extraRounds}9`)).toBeNull();
-      expect(emptyValue(sheet, `${extraFollowups}9`)).toBeNull();
-    }
+    expect([dashboard.columnCount, service.columnCount]).toEqual([43, 78]);
   });
 
   it("keeps recorded zeros as 0", async () => {
@@ -516,11 +503,8 @@ describe("Hospital reporting workbook check marks and explanation sheet", () => 
     expect(service.getCell("S12").alignment?.horizontal).toBeUndefined();
     expect(service.getCell("AM12").alignment?.horizontal).toBeUndefined();
 
-    // Free text keeps the words and drops the unknown answer.
-    const extraFollowups = service.getCell("CI9").text;
-    expect(extraFollowups).toContain("ปรับแผน ปรับ");
-    expect(extraFollowups).not.toContain("อุปสรรค");
-    expect(extraFollowups).not.toContain(CHECK);
+    // Follow-up 5 (round 7) has no pair column: its ปรับแผน answer is nowhere beside the template columns (E3-D1).
+    expect(service.columnCount).toBe(78);
   });
 
   it("appends the explanation sheet last with no never-filled list and the DM / Pre-DM line (C-D4)", async () => {

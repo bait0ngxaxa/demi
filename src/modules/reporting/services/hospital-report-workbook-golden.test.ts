@@ -457,13 +457,16 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
       "รายงานการจัดบริการ",
       "คำอธิบาย",
     ]);
-    expect(dashboard.columnCount).toBe(52);
-    expect(service.columnCount).toBe(87);
-    expect(dashboard.getCell("AR8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
-    // Report template v2 ends at BZ; the round report columns start at CA.
-    expect(service.getCell("CA8").value).toBe("ครั้งเพิ่มเติม (จำนวน)");
-    expect(dashboard.getCell("AZ9").text).toContain("ครั้งที่ 7");
-    expect(service.getCell("CI9").text).toContain("ครั้งที่ 7");
+    // E3-D1: the file ends at the last template column (Dashboard AQ, service sheet BZ).
+    expect(dashboard.columnCount).toBe(43);
+    expect(service.columnCount).toBe(78);
+    for (const [sheet, templateWidth] of [[dashboard, 43], [service, 78]] as const) {
+      const outside: string[] = [];
+      sheet.eachRow((row) => row.eachCell((cell, column) => {
+        if (column > templateWidth) outside.push(cell.address);
+      }));
+      expect(outside, sheet.name).toEqual([]);
+    }
   });
 
   it("pins every Dashboard ภาพรวม customer column A–AQ and keeps round 7 out of the first six round columns", () => {
@@ -778,8 +781,14 @@ describe("customer workbook golden columns for the staff-entered Achieve score (
     expect([normalizedCell(sheet, "AO9"), normalizedCell(sheet, "AP9")]).toEqual([CHECK, null]);
   });
 
-  it("includes the score in the extra-round detail", () => {
-    expect(dashboard.getCell("AY9").text).toContain("ครั้งที่ 7");
-    expect(dashboard.getCell("AY9").text).toContain("Achieve score 80% (โรงพยาบาลประเมิน)");
+  it("leaves the staff score of round 7 out of the file (E3-D1)", () => {
+    for (const sheet of [dashboard, service]) {
+      const values: unknown[] = [];
+      sheet.eachRow((row, rowNumber) => {
+        if (rowNumber >= 9) row.eachCell((cell) => values.push(cell.value));
+      });
+      expect(values, sheet.name).not.toContain(0.8);
+      expect(values.map(String).join(" "), sheet.name).not.toMatch(/ครั้งที่ 7|Achieve score/u);
+    }
   });
 });
