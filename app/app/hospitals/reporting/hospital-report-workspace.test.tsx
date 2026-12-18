@@ -272,7 +272,7 @@ describe("Hospital reporting dashboard presentation", () => {
     expect(markup).toContain("ไม้บรรทัดวัดใจ (0–10): 6");
     expect(markup).toContain("เวลาออกกำลังกายต่อสัปดาห์: 37.5 นาที (ผู้ป่วยบันทึกเอง)");
     expect(markup).toContain("เวลาออกกำลังกายต่อสัปดาห์: ไม่มีการประเมินหลังจบโปรแกรม");
-    expect(markup).toContain("จำนวนครั้งที่ผลสำเร็จมากกว่า 70%: ดูได้ในไฟล์ Excel (แสดงการติดตามไม่ครบในหน้านี้)");
+    expect(markup).toContain("จำนวนครั้งที่ผลสำเร็จมากกว่า 70%: 0 จาก 1 ครั้งที่คำนวณได้");
     expect(markup).toContain("ครั้งที่ 1");
     expect(markup).toContain("วันที่ทำได้ / อัตราความสำเร็จ: 2/3 วัน · 67% · ผลลัพธ์ ปานกลาง");
     expect(markup).toContain("ปรับแผนใหม่: ไม่ปรับ · อุปสรรค: มี");
@@ -281,6 +281,56 @@ describe("Hospital reporting dashboard presentation", () => {
     // V2-D2: the outcome is derived per Follow-up, so the old "no source" line is gone.
     expect(markup).not.toContain("ผลลัพธ์ที่ได้: ไม่มีแหล่งข้อมูลในระบบ");
     expect(markup).toContain("ส่งออก Excel");
+  });
+
+  describe("Follow-ups and Goal Plans beyond the file (E4-D1..E4-D4)", () => {
+    const base = program("33333333-3333-4333-8333-333333333333", PatientProgramStatus.ACTIVE);
+
+    function rowText(record: HospitalReportProgramRow, view: "overview" | "service", audience: "HOSPITAL" | "GLOBAL_ADMIN"): string {
+      const container = document.createElement("div");
+      container.innerHTML = audience === "HOSPITAL" ? render(view, [record]) : renderToStaticMarkup(createElement(HospitalReportWorkspace, {
+        hospitals, hierarchy, initialView: view, page: page([record]), selectedHospitalId: hospitalId,
+        audience: "GLOBAL_ADMIN", chrome: "embedded", reportHref: `/app/admin/reporting/hospitals/${hospitalId}`,
+      }));
+      const row = container.querySelector("details");
+      if (!row) throw new Error("Expected a Program row");
+      return row.textContent ?? "";
+    }
+
+    /** Follow-ups 1–10 = rounds 3–12; the last three are above 70%. */
+    function withTenFollowups(): HospitalReportProgramRow {
+      const [first] = base.followups.items;
+      if (!first) throw new Error("Expected a Follow-up");
+      const items = Array.from({ length: 10 }, (_, index) => ({
+        ...first,
+        id: `followup-${index + 1}`,
+        roundNumber: index + 1,
+        achievement: { achievedDays: index < 7 ? 1 : 3, targetDays: 3, ratePercent: index < 7 ? 33 : 100, aboveThreshold: index >= 7 },
+      }));
+      return { ...base, followups: { totalCount: 10, hasMore: false, items } };
+    }
+
+    const cases = (["overview", "service"] as const).flatMap((view) => (["HOSPITAL", "GLOBAL_ADMIN"] as const).map((audience) => [view, audience] as const));
+
+    it.each(cases)("shows all ten Follow-ups in the %s body for %s", (view, audience) => {
+      const text = rowText(withTenFollowups(), view, audience);
+      for (let number = 1; number <= 10; number += 1) expect(text).toContain(`ครั้งที่ ${number} · บันทึก`);
+      expect(text).not.toMatch(/แสดง \d+ จาก \d+/u);
+      expect(text).not.toContain("Excel");
+      // FR-D6: the screen counts every round, unlike column R of the file.
+      if (view === "service") expect(text).toContain("จำนวนครั้งที่ผลสำเร็จมากกว่า 70%: 3 จาก 10 ครั้งที่คำนวณได้");
+    });
+
+    it.each(cases)("never points to Excel when rows are left out of the %s body for %s", (view, audience) => {
+      const text = rowText({ ...base, goalPlans: { ...base.goalPlans, totalCount: 4, hasMore: true } }, view, audience);
+      expect(text).not.toContain("Excel");
+      expect(text).toContain("แสดง 1 จาก 7 รายการ");
+      expect(text.includes("ดูทั้งหมดในรายงานโปรแกรม")).toBe(audience === "HOSPITAL");
+      if (view === "service") {
+        expect(text).toContain("แสดง 1 จาก 4 แผน");
+        expect(text.includes("เปิดรายละเอียดโปรแกรมเพื่อดูรายการทั้งหมด")).toBe(audience === "HOSPITAL");
+      }
+    });
   });
 
   it("embeds the Global ADMIN report without page chrome and never links ADMIN-only users to Program detail", () => {

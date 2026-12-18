@@ -11,6 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { FOLLOWUP_ROUND_NUMBER_OFFSET, MAX_PROGRAM_ROUNDS, isFollowupRound } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { ForbiddenError, InfrastructureError, NotFoundError } from "@/shared/errors/application-error";
 
 const mockedResolveAccess = vi.hoisted(() => vi.fn());
@@ -846,20 +847,34 @@ describe("Hospital reporting query service", () => {
     const programs = [1, 2, 3].map((index) => programRecord({
       id: index === 1 ? programA1Id : index === 2 ? programA2Id : "88888888-8888-4888-8888-000000000003",
       status: PatientProgramStatus.ACTIVE,
-      followupCount: index === 1 ? 6 : 0,
+      followupCount: index === 1 ? 10 : 0,
     }));
-    const database = createDatabase({ programs, followupCount: 7 });
+    const database = createDatabase({ programs, followupCount: 11 });
 
     const result = await getHospitalReportingPage(actor, { hospitalId: hospitalAId, pageSize: 2 }, { database });
 
     expect(result.page.items).toHaveLength(2);
-    expect(result.page.items[0]?.followups).toMatchObject({ totalCount: 7, items: expect.any(Array), hasMore: true });
+    expect(result.page.items[0]?.followups).toMatchObject({ totalCount: 11, items: expect.any(Array), hasMore: true });
     expect(result.page.nextCursor).toBeTruthy();
     expect(database.patientProgram.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 3 }));
     expect(database.patientProgram.findMany.mock.calls[0]?.[0]).toMatchObject({
       orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-      select: { followups: { take: 6 }, goalPlans: { take: 3 } },
+      select: { followups: { take: MAX_PROGRAM_ROUNDS - FOLLOWUP_ROUND_NUMBER_OFFSET }, goalPlans: { take: 3 } },
     });
+  });
+
+  it("loads every Follow-up of a Program that ran all rounds (E4-D1)", async () => {
+    const followupCount = Array.from({ length: MAX_PROGRAM_ROUNDS }, (_, index) => index + 1).filter(isFollowupRound).length;
+    const database = createDatabase({
+      programs: [programRecord({ id: programA1Id, status: PatientProgramStatus.ACTIVE, followupCount })],
+      followupCount,
+    });
+
+    const result = await getHospitalReportingPage(actor, { hospitalId: hospitalAId }, { database });
+
+    expect(database.patientProgram.findMany.mock.calls[0]?.[0]).toMatchObject({ select: { followups: { take: followupCount } } });
+    expect(result.page.items[0]?.followups).toMatchObject({ totalCount: followupCount, hasMore: false });
+    expect(result.page.items[0]?.followups.items).toHaveLength(followupCount);
   });
 
   it("continues with a valid signed cursor using the same Hospital, actor, page size, and ordering", async () => {

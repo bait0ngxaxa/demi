@@ -219,6 +219,18 @@ function ProgramDetailAccess({
   ) : null;
 }
 
+/** E4-D2: the page loads every Follow-up a Program can have, so this shows only for data beyond that maximum. */
+function FollowupsNotShown({ program, allowProgramDetail }: {
+  program: HospitalReportProgramRow; allowProgramDetail: boolean;
+}): React.JSX.Element | null {
+  if (!program.followups.hasMore) return null;
+  return (
+    <p className="mt-3 text-sm text-text-muted">
+      {`แสดง ${program.followups.items.length} จาก ${program.followups.totalCount} รายการ${allowProgramDetail ? " · ดูทั้งหมดในรายงานโปรแกรม" : ""}`}
+    </p>
+  );
+}
+
 // Rendered inside the expanded row: the summary already names the patient and status.
 function ProgramOverviewBody({
   program,
@@ -266,7 +278,7 @@ function ProgramOverviewBody({
               ))}
             </ol>
           )}
-          {program.followups.hasMore ? <p className="mt-2 text-sm text-text-muted">แสดง {program.followups.items.length} จาก {program.followups.totalCount} รายการ · {allowProgramDetail ? "ดูรายละเอียดทั้งหมดได้ที่รายงานโปรแกรม" : "ดูรายการทั้งหมดได้ในไฟล์ Excel"}</p> : null}
+          <FollowupsNotShown allowProgramDetail={allowProgramDetail} program={program} />
         </section>
 
         <section aria-labelledby={`after-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5 @5xl/workspace:border-l @5xl/workspace:border-t-0 @5xl/workspace:pl-6 @5xl/workspace:pt-0">
@@ -335,7 +347,6 @@ function achievementText(followup: HospitalReportFollowup): string {
 }
 
 function achievementOver70Text(program: HospitalReportProgramRow): string {
-  if (program.followups.hasMore) return "ดูได้ในไฟล์ Excel (แสดงการติดตามไม่ครบในหน้านี้)";
   if (program.followups.items.length === 0) return "ไม่มีการติดตาม";
   const summary = summarizeFollowupAchievements(program.followups.items.map((followup) => followup.achievement));
   return summary.scoredCount === 0
@@ -425,14 +436,14 @@ function ServiceProgramBody({
               ))}
             </ol>
           )}
-          {program.goalPlans.hasMore ? <p className="mt-3 text-sm text-text-muted">แสดง {goalPlans.length} จาก {program.goalPlans.totalCount} แผน · {allowProgramDetail ? "เปิดรายละเอียดโปรแกรมเพื่อดูรายการทั้งหมด" : "ดูรายการทั้งหมดได้ในไฟล์ Excel"}</p> : null}
+          {program.goalPlans.hasMore ? <p className="mt-3 text-sm text-text-muted">แสดง {goalPlans.length} จาก {program.goalPlans.totalCount} แผน{allowProgramDetail ? " · เปิดรายละเอียดโปรแกรมเพื่อดูรายการทั้งหมด" : ""}</p> : null}
           <p className="mt-3 text-sm text-text-muted">ค่าในแผนเป็นเป้าหมายที่บันทึก ไม่ใช่ผลการปฏิบัติ</p>
         </section>
 
         <section aria-labelledby={`service-followup-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5">
           <h3 className="mb-3 font-semibold text-text" id={`service-followup-${program.patientProgramId}`}>บริการ 3 เป็นต้นไป · การติดตามผลและความคืบหน้า</h3>
           {program.followups.items.length === 0 ? <p className="text-sm text-text-muted">ยังไม่มีบันทึกติดตามผลในโปรแกรมนี้</p> : <ol><>{program.followups.items.map((followup) => <ServiceFollowup followup={followup} key={followup.id} />)}</></ol>}
-          {program.followups.hasMore ? <p className="mt-3 text-sm text-text-muted">แสดง {program.followups.items.length} จาก {program.followups.totalCount} รายการ · {allowProgramDetail ? "ดูทั้งหมดในรายละเอียดโปรแกรมหรือไฟล์ Excel" : "ดูรายการทั้งหมดได้ในไฟล์ Excel"}</p> : null}
+          <FollowupsNotShown allowProgramDetail={allowProgramDetail} program={program} />
         </section>
       </div>
 

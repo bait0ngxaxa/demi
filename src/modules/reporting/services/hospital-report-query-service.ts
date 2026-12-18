@@ -28,7 +28,9 @@ import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/
 import { followupReviewedPlan } from "@/modules/patient-program-rounds/domain/round-steps";
 import {
   DREAM_CARD_ROUND,
+  FOLLOWUP_ROUND_NUMBER_OFFSET,
   HEALTH_CHOICE_ROUNDS,
+  MAX_PROGRAM_ROUNDS,
   PLAN_REVIEW_RECORD_ROUND,
   SERVICE_ONE_HOME_ROUND,
 } from "@/modules/patient-program-rounds/domain/round-catalog";
@@ -96,7 +98,8 @@ import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 export const HOSPITAL_REPORT_DEFAULT_PAGE_SIZE = 20;
 export const HOSPITAL_REPORT_MAX_PAGE_SIZE = 50;
-export const HOSPITAL_REPORT_FOLLOWUP_PREVIEW_LIMIT = 6;
+/** E4-D1: every Follow-up a Program can have (rounds 3–12), because the report file holds rounds 1–6 only. */
+export const HOSPITAL_REPORT_FOLLOWUP_PREVIEW_LIMIT = MAX_PROGRAM_ROUNDS - FOLLOWUP_ROUND_NUMBER_OFFSET;
 export const HOSPITAL_REPORT_GOAL_PLAN_PREVIEW_LIMIT = 3;
 export const HOSPITAL_REPORT_EXPORT_MAX_PROGRAMS = 1_000;
 export const HOSPITAL_REPORT_EXPORT_MAX_FOLLOWUPS = 10_000;

@@ -34,6 +34,8 @@
 
 ## ข้อสังเกตที่ไม่ได้แก้ใน PR นี้
 
+ทั้งสองข้อแก้แล้วใน PR-E4 ดู [Follow-up](#follow-up-pr-e4)
+
 - หน้ารายงานโรงพยาบาลแสดง Follow-up 6 รายการแรก และเมื่อมีมากกว่านั้นเขียนว่าดูทั้งหมดได้ “ในไฟล์ Excel” (`hospital-report-workspace.tsx`) ข้อความนี้ไม่ตรงแล้ว เพราะไฟล์มีเฉพาะ Follow-up ของครั้งที่ 3–6 หน้าจออยู่นอกขอบเขต (E3-D6) จึงรอเจ้าของตัดสิน
 - ช่อง Achieve score ของ Dashboard กว้าง 5 ตาม template ค่า 100% จึงแสดงเป็น `##` ใน Excel ค่าในเซลล์ถูกต้อง เป็นมาก่อน PR นี้ และความกว้างคอลัมน์อยู่นอกขอบเขต
 
@@ -42,7 +44,7 @@
 - `hospital-report-workbook-service.test.ts`, `hospital-report-workbook-golden.test.ts`: ไม่มีค่านอก AQ / BZ, Program ที่มีครั้งที่ 3–12 ได้หนึ่งแถวและไม่มีค่าจากครั้งที่ 7 ขึ้นไป, คอลัมน์ R สี่กรณี, แถวใหม่ใน `คำอธิบาย`
 - `network-report-workbook.test.ts`: “หน่วยบริการ” ที่ AR8 / CA8 และมีค่าทุกแถวข้อมูล
 - `report-workbook-layout.test.ts`: กรอบและหมายเหตุสำหรับ 0, 1, 2, 21, 22, 23 และ 40 Program รวม Program ที่เคยต้องใช้แถวต่อเนื่อง
-- `report-pipeline-e2e.integration.test.ts`: แก้ความกว้างที่คาดไว้ รันใน CI (เครื่องนี้ไม่มี Docker)
+- `report-pipeline-e2e.integration.test.ts`: แก้ความกว้างที่คาดไว้ รันใน CI
 - เทสต์หน้าจอรายงานผ่านโดยไม่แก้ไข
 
 ## ตรวจใน Microsoft Excel
@@ -56,3 +58,30 @@
 | เครือข่าย: คอลัมน์สุดท้าย | ![](./assets/report-six-rounds-only/network-dashboard-end.png) | ![](./assets/report-six-rounds-only/network-service-end.png) |
 
 ![แผ่นคำอธิบาย](./assets/report-six-rounds-only/explanation.png)
+
+## Follow-up (PR-E4)
+
+Branch `fix/report-screen-excel-pointers-and-score-width`
+
+| ข้อ | ผล |
+| --- | --- |
+| E4-D1 | หน้ารายงานโรงพยาบาลโหลด Follow-up ได้ครบทุกครั้งของ Program: `HOSPITAL_REPORT_FOLLOWUP_PREVIEW_LIMIT` = `MAX_PROGRAM_ROUNDS - FOLLOWUP_ROUND_NUMBER_OFFSET` (10, เดิม 6) |
+| E4-D2 | ไม่มีข้อความที่ชี้ไปไฟล์ Excel สำหรับ Follow-up แล้ว ถ้าข้อมูลเกินจำนวนสูงสุดจะแสดงเพียง “แสดง x จาก y รายการ” และเพิ่ม “ดูทั้งหมดในรายงานโปรแกรม” ให้ผู้ที่เปิดรายงานนั้นได้ |
+| E4-D3 | แผนสุขภาพ: ตัดข้อความที่ชี้ไปไฟล์ Excel จำนวนแผนที่แสดงไม่เปลี่ยน |
+| E4-D4 | หน้าจอยังนับผลสำเร็จมากกว่า 70% จากทุกครั้ง (FR-D6) ต่างจากคอลัมน์ R ของไฟล์ซึ่งนับครั้งที่ 3–6 |
+| E4-D5 | คอลัมน์ Achieve score ของ Dashboard (S, V, Y, AB, AE, AH) กว้างอย่างน้อย 8 |
+
+**ทำไมเป็น 8 ไม่ใช่ 7:** สเปกกำหนดอย่างน้อย 7 ใน Excel ความกว้าง 7 แสดง `100%` ได้ แต่คะแนนที่เจ้าหน้าที่กรอก (`100.0%`) ยังเป็น `####` ส่วนคอลัมน์อัตราของรายงานการจัดบริการ (AS, AZ, BL, BU) แสดง `100%` ได้ตามความกว้างเดิม จึงไม่เปลี่ยน
+
+“บริการล่าสุด” บนหน้ารายงานคำนวณจาก Follow-up ที่โหลด จึงถูกต้องสำหรับ Program ที่มี Follow-up เกิน 6 ครั้งด้วย
+
+**วัด query** (PostgreSQL ทดสอบในเครื่อง, 50 Program ต่อหน้า, Program ละ 10 Follow-up, ค่ามัธยฐานของ 6 ครั้ง สองรอบ):
+
+| จำนวนที่โหลด | SQL ต่อหน้า | เวลา | Follow-up ที่ได้ | JSON |
+| --- | --- | --- | --- | --- |
+| 6 | 80 | 243 / 204 ms | 300 | 354 KB |
+| 10 | 80 | 218 / 215 ms | 500 | 478 KB |
+
+แถว 9 เป็นคะแนนที่เจ้าหน้าที่กรอก แถว 10 เป็นอัตราที่คำนวณ (ข้อมูลสังเคราะห์ เปิดใน Microsoft Excel):
+
+![Achieve score 100%](./assets/report-six-rounds-only/dashboard-score-100.png)
