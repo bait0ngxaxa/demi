@@ -61,3 +61,7 @@ The header and `สรุปรายหน่วยบริการ` rows now
 ## Amendment 2026-12-17 — date widths and data grid
 
 On both template sheets, date columns are at least 11 wide and the bordered template grid is trimmed to the written data rows, with one empty row before the native notes ([REPORT_DATE_WIDTH_AND_GRID_TRIM.md](../phases/REPORT_DATE_WIDTH_AND_GRID_TRIM.md)).
+
+## Amendment 2026-12-18 — rounds 1–6 only
+
+The workbook no longer has round report columns (E3-D1), so "หน่วยบริการ" directly follows the last template column: Dashboard AR (44, was BA) and `รายงานการจัดบริการ` CA (79, was CJ). Each Program has exactly one row (E3-D2); continuation rows no longer exist. The header style and `สรุปรายหน่วยบริการ` are unchanged. Rounds 7+ are read in the system ([REPORT_SIX_ROUNDS_ONLY.md](../phases/REPORT_SIX_ROUNDS_ONLY.md)).
