@@ -16,6 +16,16 @@ const same = { presentation: "same", expected };
 // Read through the label correction: the recorded evidence predates it and stays as captured.
 const reviewedHome = withCurrentWellnessLabel(JSON.parse(readFileSync(new URL("../docs/verification/workspace-liff-visual-identity/home/ordinary-summary.json", import.meta.url), "utf8")));
 
+// Extend only the test fixture. The historical capture predates the ADMIN legal shortcut.
+function currentCapture() {
+  const rows = structuredClone(reviewedHome);
+  for (const { homeLinks, role, route } of rows) {
+    if (route !== "/app" || !["ADMIN", "PATIENT_ADMIN"].includes(role)) continue;
+    homeLinks.push({ ...link("/app/admin/legal"), text: "จัดการข้อกำหนดและนโยบาย", group: homeLinks.at(-1).group });
+  }
+  return rows;
+}
+
 /** A complete summary for the shared profile, with one illustrated link per case. */
 const profileAudit = () => expectedHomeAuditCases().map(({ role, viewport, route }) =>
   row(role, viewport, route, [link(`${route}/x`, "/assets/artwork/medication.svg")]));
@@ -82,14 +92,14 @@ describe("Home audit comparison", () => {
     ["wrong label", (links) => { links[0].text = "ข้อความอื่น"; }],
     ["wrong hospital", (links) => { links[0].href = links[0].href.replace("[hid]", "[network-hid]"); }],
   ])("rejects a %s shortcut in the complete current matrix", (_change, mutate) => {
-    const rows = structuredClone(reviewedHome);
+    const rows = currentCapture();
     mutate(rows.find(({ role, viewport }) => role === "OWNER" && viewport === "1440").homeLinks);
     expect(readHomeAuditRows(rows, "current")).toHaveLength(91);
     expect(() => validateCurrentHomeAudit(rows)).toThrow("Home shortcuts differ");
   });
   it("validates a current capture without a pre-artwork reference", () => {
-    expect(validateCurrentHomeAudit(reviewedHome)).toEqual({ views: 91, links: 437 });
-    const rows = structuredClone(reviewedHome);
+    expect(validateCurrentHomeAudit(currentCapture())).toEqual({ views: 91, links: 451 });
+    const rows = currentCapture();
     rows[0].homeLinks[0].artwork = null;
     expect(() => validateCurrentHomeAudit(rows)).toThrow("Home artwork differs");
     rows[0].homeLinks[0].artwork = "/assets/artwork/wellness.svg";
