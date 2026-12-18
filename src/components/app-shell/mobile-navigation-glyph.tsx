@@ -209,6 +209,7 @@ export function getMoreNavigationIcon(href: string): MobileNavigationIcon {
   if (pathname.startsWith("/app/patients")) return "patients";
   if (pathname.startsWith("/app/workforce")) return "workforce";
   if (pathname.startsWith("/app/admin/support")) return "support";
+  if (pathname.startsWith("/app/admin/legal")) return "knowledge";
   if (pathname.startsWith("/app/admin/recovery")) return "review";
   if (pathname.startsWith("/app/admin/hospital-onboarding")) return "review";
   if (pathname === "/app/hospitals/reporting" && new URLSearchParams(query).get("scope") === "network") return "areas";

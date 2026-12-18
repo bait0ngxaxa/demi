@@ -70,7 +70,7 @@ const appointmentsAt = (hospitalId: string): string => withHospital("/app/appoin
 const myVisitsAt = (hospitalId: string): string => `${appointmentsAt(hospitalId)}&assignedToMe=1`;
 // CT-D2: the OSM's จัดบริการ workspace replaces the former follow-up task tile.
 const servicesAt = (id: string): string => `/app/services?hospitalId=${id}`;
-const governance = ["/app/admin/reporting", "/app/admin/hospitals", "/app/admin/hospital-onboarding"];
+const governance = ["/app/admin/reporting", "/app/admin/hospitals", "/app/admin/hospital-onboarding", "/app/admin/legal"];
 const ownerRequests = ["/app/patients/service-requests"];
 // Home pins core care and OWNER tools before remaining Work navigation destinations.
 const ownerTiles = (id: string, areas = false) => [
@@ -216,7 +216,7 @@ const cases: Case[] = [
     workspaces: [],
     scope: "system",
     hero: "/app/admin/reporting",
-    tiles: ["/app/admin/hospital-onboarding", "/app/admin/hospitals", "/app/admin/reporting"],
+    tiles: ["/app/admin/hospital-onboarding", "/app/admin/hospitals", "/app/admin/reporting", "/app/admin/legal"],
     shared: [],
   },
   {

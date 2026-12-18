@@ -156,6 +156,18 @@ afterEach(() => {
 });
 
 describe("More menu page navigation", () => {
+  it("renders legal management in the ADMIN sidebar and More menu", () => {
+    const groups = projectApplicationNavigation(actor([Role.ADMIN]));
+    const more = projectMoreNavigation(groups, projectMobileNavigation(groups).tabsByWorkspace.work);
+    const desktop = renderToStaticMarkup(createElement(NavigationList, { availableContexts: ["work"], groups }));
+    for (const html of [desktop, renderNavigation(more, "work")]) {
+      expect(html).toContain('href="/app/admin/legal"');
+      expect(html).toContain("จัดการข้อกำหนดและนโยบาย");
+      expect(html).not.toContain('href="/app/settings"');
+    }
+    expect(getMoreNavigationIcon("/app/admin/legal")).toBe("knowledge");
+  });
+
   it("exposes account recovery in ADMIN More navigation only", () => {
     const adminNavigation = projectApplicationNavigation(actor([Role.ADMIN]));
     const adminMore = projectMoreNavigation(adminNavigation, projectMobileNavigation(adminNavigation).tabsByWorkspace.work);
