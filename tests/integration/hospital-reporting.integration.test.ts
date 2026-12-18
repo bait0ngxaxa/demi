@@ -678,7 +678,8 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     expect(completedRow?.lifecycle).toMatchObject({ status: PatientProgramStatus.COMPLETED, completedAt: { state: "RECORDED" } });
     expect(completedRow?.baseline).toMatchObject({ state: "PRESENT", value: { measurements: { weight: { state: "RECORDED", value: 72 }, bloodSugar: { state: "NOT_RECORDED" } } } });
     expect(completedRow?.finalAssessment).toEqual({ state: "MISSING" });
-    expect(completedRow?.followups).toMatchObject({ totalCount: 7, hasMore: true });
+    expect(completedRow?.followups).toMatchObject({ totalCount: 7, hasMore: false });
+    expect(completedRow?.followups.items).toHaveLength(7);
     expect(JSON.stringify(page)).not.toContain("SYNTHETIC_PRIVATE_NOTE");
     expect(page.page.items.some(({ patientProgramId }) => patientProgramId === otherHospitalProgram.id)).toBe(false);
 
