@@ -80,8 +80,20 @@ const SERVICE_TEMPLATE_WIDTH = 78;
 /** "วันที่เริ่มโปรแกรม" and "วันที่สิ้นสุดโปรแกรม" of each template sheet. */
 const DASHBOARD_PROGRAM_DATE_COLUMNS = { start: 7, end: 35 } as const;
 const SERVICE_PROGRAM_DATE_COLUMNS = { start: 7, end: 8 } as const;
+/** Dashboard rounds 1–6: three columns each (DTX, BW, Achieve score). */
+const DASHBOARD_COLUMNS_PER_ROUND = 3;
+const DASHBOARD_ROUND_START_COLUMN = 17;
+const DASHBOARD_FOLLOWUP_START_COLUMN = DASHBOARD_ROUND_START_COLUMN + 2 * DASHBOARD_COLUMNS_PER_ROUND;
+const DASHBOARD_ACHIEVE_SCORE_OFFSET = 2;
+/** S, V (rounds 1–2) and Y, AB, AE, AH (rounds 3–6). */
+const DASHBOARD_ACHIEVE_SCORE_COLUMNS: readonly number[] = Array.from(
+  { length: 2 + LAST_REPORTABLE_FOLLOWUP },
+  (_, index) => DASHBOARD_ROUND_START_COLUMN + index * DASHBOARD_COLUMNS_PER_ROUND + DASHBOARD_ACHIEVE_SCORE_OFFSET,
+);
 /** Narrowest column in which Excel shows a dd/mm/yyyy date instead of "#####". */
 const MIN_DATE_COLUMN_WIDTH = 11;
+/** Excel shows "100%" from width 7 but a staff-entered "100.0%" only above it, checked in Excel (E4-D5). */
+const MIN_ACHIEVE_SCORE_COLUMN_WIDTH = 8;
 
 /**
  * The workbook's single representation of "no value": an empty cell, whatever the reason (not recorded,
@@ -442,9 +454,6 @@ function writeDashboardRows(
   programs: readonly HospitalReportProgramRow[],
   nationalIds: ReportNationalIds = NO_NATIONAL_IDS,
 ): void {
-  const startColumn = 17;
-  const followupStartColumn = startColumn + 6;
-
   programs.forEach((program, index) => {
     const rowNumber = DATA_START_ROW + index;
     copyDataStyle(sheet, rowNumber, DASHBOARD_TEMPLATE_WIDTH);
@@ -469,31 +478,31 @@ function writeDashboardRows(
     row.getCell(16).value = baselineMeasurementCell(program, "diastolicBloodPressure");
 
     for (const [roundColumn, roundVitals, roundNumber] of [
-      [startColumn, program.roundVitals.round1, 1],
-      [startColumn + 3, program.roundVitals.round2, 2],
+      [DASHBOARD_ROUND_START_COLUMN, program.roundVitals.round1, 1],
+      [DASHBOARD_ROUND_START_COLUMN + DASHBOARD_COLUMNS_PER_ROUND, program.roundVitals.round2, 2],
     ] as const) {
       row.getCell(roundColumn).value = roundVitalsCell(roundVitals, "bloodSugar");
       row.getCell(roundColumn + 1).value = roundVitalsCell(roundVitals, "weight");
       // AS-D2: rounds 1-2 have no computed score; only the staff-entered one fills them.
-      if (!setStaffAchieveScore(row, roundColumn + 2, roundReport(program, roundNumber))) {
-        row.getCell(roundColumn + 2).value = NO_VALUE;
+      if (!setStaffAchieveScore(row, roundColumn + DASHBOARD_ACHIEVE_SCORE_OFFSET, roundReport(program, roundNumber))) {
+        row.getCell(roundColumn + DASHBOARD_ACHIEVE_SCORE_OFFSET).value = NO_VALUE;
       }
     }
     reportableFollowups(program).forEach((followup) => {
-      const column = followupStartColumn + (followup.roundNumber - 1) * 3;
+      const column = DASHBOARD_FOLLOWUP_START_COLUMN + (followup.roundNumber - 1) * DASHBOARD_COLUMNS_PER_ROUND;
       row.getCell(column).value = factCell(followup.measurements.bloodSugar);
       row.getCell(column + 1).value = factCell(followup.measurements.weight);
-      writeAchievementRateCell(row, column + 2, followup);
+      writeAchievementRateCell(row, column + DASHBOARD_ACHIEVE_SCORE_OFFSET, followup);
     });
     for (const round of program.rounds) {
       if (round.roundNumber < 3 || round.roundNumber > 6 || !round.vitals) continue;
-      const column = followupStartColumn + (round.roundNumber - 3) * 3;
+      const column = DASHBOARD_FOLLOWUP_START_COLUMN + (round.roundNumber - 3) * DASHBOARD_COLUMNS_PER_ROUND;
       row.getCell(column).value = round.vitals.bloodSugar ?? NO_VALUE;
       row.getCell(column + 1).value = round.vitals.weight ?? NO_VALUE;
     }
     for (let roundNumber = 3; roundNumber <= 6; roundNumber += 1) {
       const round = roundReport(program, roundNumber);
-      const column = followupStartColumn + (roundNumber - 3) * 3;
+      const column = DASHBOARD_FOLLOWUP_START_COLUMN + (roundNumber - 3) * DASHBOARD_COLUMNS_PER_ROUND;
       // AS-D3: the Follow-up cells of a round that ended without its Follow-up are empty; DTX/BW stay
       // from the round vitals when present.
       if (roundEndedWithoutFollowup(round)) {
@@ -501,10 +510,10 @@ function writeDashboardRows(
           row.getCell(column).value = NO_VALUE;
           row.getCell(column + 1).value = NO_VALUE;
         }
-        row.getCell(column + 2).value = NO_VALUE;
+        row.getCell(column + DASHBOARD_ACHIEVE_SCORE_OFFSET).value = NO_VALUE;
       }
       // AS-D1: a staff-entered score overrides the computed Follow-up rate.
-      setStaffAchieveScore(row, column + 2, round);
+      setStaffAchieveScore(row, column + DASHBOARD_ACHIEVE_SCORE_OFFSET, round);
     }
 
     row.getCell(DASHBOARD_PROGRAM_DATE_COLUMNS.end).value = programEndDateCell(program);
@@ -729,11 +738,11 @@ function writeServiceNoFollowupCells(row: ExcelJS.Row, program: HospitalReportPr
   }
 }
 
-/** The template keeps its date columns too narrow for a full date; every other width stays the template's. */
-function widenDateColumns(sheet: ExcelJS.Worksheet, columns: readonly number[]): void {
+/** The template keeps its date and Achieve score columns too narrow to read; every other width stays the template's. */
+function widenColumnsToMinimum(sheet: ExcelJS.Worksheet, columns: readonly number[], minimumWidth: number): void {
   for (const columnNumber of columns) {
     const column = sheet.getColumn(columnNumber);
-    column.width = Math.max(column.width ?? 0, MIN_DATE_COLUMN_WIDTH);
+    column.width = Math.max(column.width ?? 0, minimumWidth);
   }
 }
 
@@ -784,11 +793,13 @@ function writeTemplateSheets(
   setHeaderFacts(serviceSheet, dataset, hospitalLabel);
   writeDashboardRows(dashboardSheet, dataset.programs, nationalIds);
   writeServiceRows(serviceSheet, dataset.programs, nationalIds);
-  widenDateColumns(dashboardSheet, Object.values(DASHBOARD_PROGRAM_DATE_COLUMNS));
-  widenDateColumns(serviceSheet, [
+  widenColumnsToMinimum(dashboardSheet, Object.values(DASHBOARD_PROGRAM_DATE_COLUMNS), MIN_DATE_COLUMN_WIDTH);
+  widenColumnsToMinimum(dashboardSheet, DASHBOARD_ACHIEVE_SCORE_COLUMNS, MIN_ACHIEVE_SCORE_COLUMN_WIDTH);
+  // The rate columns of the service sheet keep the template width, which already shows "100%" (E4-D5).
+  widenColumnsToMinimum(serviceSheet, [
     ...Object.values(SERVICE_PROGRAM_DATE_COLUMNS),
     ...Object.values(SERVICE_FOLLOWUP_COLUMNS).map(({ date }) => date),
-  ]);
+  ], MIN_DATE_COLUMN_WIDTH);
 }
 
 /**

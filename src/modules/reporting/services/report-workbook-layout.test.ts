@@ -129,9 +129,11 @@ beforeAll(async () => {
   await template.xlsx.readFile(join(process.cwd(), "docs", "Dashboard App Demi.xlsx"));
 });
 
-describe.each(WORKBOOKS)("date column widths in the %s workbook", (_, generate) => {
-  it("shows every date in full and keeps every other template width", async () => {
+describe.each(WORKBOOKS)("date and Achieve score column widths in the %s workbook", (_, generate) => {
+  it("shows every date and a 100.0% score in full and keeps every other template width", async () => {
     const workbook = await load(await generate(2));
+    // E4-D5: S, V, Y, AB, AE and AH; the service sheet's rate columns are wide enough in the template.
+    const scoreColumns = { [DASHBOARD]: [19, 22, 25, 28, 31, 34], [SERVICE]: [] as number[] };
     const expectedDateColumns = { [DASHBOARD]: [7, 35], [SERVICE]: [7, 8, 36, 47, 61, 70] };
     for (const name of SHEETS) {
       const sheet = sheetOf(workbook, name);
@@ -143,6 +145,7 @@ describe.each(WORKBOOKS)("date column widths in the %s workbook", (_, generate) 
       for (let column = 1; column <= NATIVE_WIDTH[name]; column += 1) {
         const width = sheet.getColumn(column).width;
         if (dateColumns.has(column)) expect(width, `${name} column ${column}`).toBeGreaterThanOrEqual(11);
+        else if (scoreColumns[name].includes(column)) expect(width, `${name} column ${column}`).toBeGreaterThanOrEqual(8);
         else expect(width, `${name} column ${column}`).toBe(sheetOf(template, name).getColumn(column).width);
       }
     }
