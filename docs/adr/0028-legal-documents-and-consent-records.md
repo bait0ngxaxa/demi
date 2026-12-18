@@ -41,6 +41,14 @@ PDPA ม.19 requires a consent to be explicit, separate from other terms, and wi
 - Agency text replaces a placeholder by publishing a new version; earlier acceptances keep pointing at the version actually accepted.
 - Integration tests restore the placeholder seed after their global truncate.
 
+## Amendment 2026-12-18 — initial release marketing consent (LG-D8)
+
+Per Product Owner task direction, keep the four kinds and append-only evidence. This specific server configuration supersedes the marketing offer and public access portions of LG-D2 through LG-D6. Only exact `FEATURE_MARKETING_CONSENT=true` enables marketing. Missing, false and invalid values disable it independently of environment labels. No generic rollout system or client authority is introduced.
+
+While disabled, reject marketing grants and publication, retain ADMIN drafting and preview, and omit marketing from new offers and public listings. A version link requires an authenticated account with its own event for that version. PATIENT withdrawal still checks the current published version. No grants are inferred, revoked or migrated. When enabled, marketing remains optional and unchecked on patient activation and available in patient settings. Self-registration continues to offer neither consent. LG-D5 remains in force.
+
+[UAT drafts and decision register](../legal/README.md) do not close G-01 or authorize processing. Enabling the option does not implement message delivery or approve any published text.
+
 ## Open questions (G-01)
 
 - The agency's Terms, Privacy Policy and consent texts, the data controller and the legal basis of each processing purpose.
