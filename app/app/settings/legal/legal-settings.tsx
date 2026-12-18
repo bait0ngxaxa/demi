@@ -139,13 +139,13 @@ function ConsentCard({ consent }: { consent: ConsentStatusView }): React.JSX.Ele
           {consent.newVersionAvailable ? <StatusBadge variant="info">มีเวอร์ชันใหม่</StatusBadge> : null}
         </div>
       </div>
-      <p className="text-sm leading-6 text-text-muted">{CONSENT_SUMMARIES[consent.kind]}</p>
+      <p className="text-sm leading-6 text-text-muted">{consent.withdrawalOnly ? "ปิดรับความยินยอมใหม่ คุณยังดูประวัติและถอนความยินยอมเดิมได้" : CONSENT_SUMMARIES[consent.kind]}</p>
       {consent.decidedVersion && consent.state === "GIVEN" ? (
         <p className="text-sm leading-6 text-text-muted">ให้ไว้ตามฉบับ {consent.decidedVersion.versionLabel}{consent.newVersionAvailable && current ? ` · ฉบับปัจจุบันคือ ${current.versionLabel}` : ""}</p>
       ) : null}
       {error ? <Alert role="alert" variant="danger">{error}</Alert> : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {current ? (
+        {consent.withdrawalOnly && giving ? null : current ? (
           <Button disabled={pending} loading={pending} onClick={() => decide(decision)} size="compact" variant={giving ? "primary" : "secondary"}>
             {pending ? "กำลังบันทึก..." : giving ? `ให้ความยินยอมตามฉบับ ${current.versionLabel}` : "ถอนความยินยอม"}
           </Button>
@@ -153,7 +153,7 @@ function ConsentCard({ consent }: { consent: ConsentStatusView }): React.JSX.Ele
         {consent.state === "GIVEN" && consent.newVersionAvailable ? (
           <Button disabled={pending} onClick={() => decide("WITHDRAWN")} size="compact" variant="secondary">ถอนความยินยอม</Button>
         ) : null}
-        {current ? <Link className={linkClass} href={legalDocumentHref(consent.kind)}>อ่านฉบับเต็ม</Link> : null}
+        {current && !consent.withdrawalOnly ? <Link className={linkClass} href={legalDocumentHref(consent.kind)}>อ่านฉบับเต็ม</Link> : null}
       </div>
       {consent.history.length > 0 ? (
         <details className="group border-t border-border pt-2">
@@ -163,7 +163,7 @@ function ConsentCard({ consent }: { consent: ConsentStatusView }): React.JSX.Ele
           <ol className="mt-1 divide-y divide-border text-sm">
             {consent.history.map((event) => (
               <li className="flex flex-wrap justify-between gap-x-4 py-2" key={event.id}>
-                <span className="text-text">{CONSENT_DECISION_LABELS[event.decision]} · ฉบับ {event.versionLabel}</span>
+                <Link className={linkClass} href={legalDocumentHref(consent.kind, event.versionLabel)}>{CONSENT_DECISION_LABELS[event.decision]} · ฉบับ {event.versionLabel}</Link>
                 <span className="text-text-muted">
                   <time dateTime={event.decidedAt}>{formatLegalDateTime(event.decidedAt)}</time> · {LEGAL_CHANNEL_LABELS[event.channel]}
                 </span>

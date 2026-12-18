@@ -147,7 +147,9 @@ export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }
       <section aria-labelledby="legal-preview-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text" id="legal-preview-heading">ตัวอย่างฉบับที่บันทึกแล้ว</h2>
-          <Button disabled={dirty || saving || publishing} onClick={() => setConfirmOpen(true)}>ประกาศใช้ฉบับนี้</Button>
+          {version.publicationDisabled ? <Alert variant="warning">ปิดรับความยินยอมทางการตลาด บันทึกร่างได้แต่ยังประกาศใช้ไม่ได้</Alert> : (
+            <Button disabled={dirty || saving || publishing} onClick={() => setConfirmOpen(true)}>ประกาศใช้ฉบับนี้</Button>
+          )}
         </div>
         {dirty ? <Alert variant="warning">มีการแก้ไขที่ยังไม่บันทึก บันทึกร่างก่อนเพื่อดูตัวอย่างและประกาศใช้</Alert> : null}
         {publishError ? <Alert variant="danger">{publishError}</Alert> : null}

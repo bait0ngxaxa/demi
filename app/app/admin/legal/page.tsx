@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LEGAL_DOCUMENT_KINDS, LEGAL_DOCUMENT_TITLES } from "@/modules/legal/domain/legal-documents";
 import { formatLegalDate } from "@/modules/legal/domain/legal-views";
+import { isLegalDocumentEnabled } from "@/modules/legal/services/marketing-consent";
 import { getAdminLegalVersionsView, type AdminLegalVersionView } from "@/modules/legal/transport/legal-admin-context";
 
 import { LegalDraftCreateForm, UserLegalHistoryLookup } from "./legal-admin-forms";
@@ -38,6 +39,7 @@ export default async function AdminLegalPage(): Promise<React.JSX.Element> {
         return (
           <section aria-labelledby={`legal-kind-${kind}`} className="space-y-2" key={kind}>
             <h2 className="text-lg font-semibold text-text" id={`legal-kind-${kind}`}>{LEGAL_DOCUMENT_TITLES[kind]}</h2>
+            {!isLegalDocumentEnabled(kind) ? <StatusBadge variant="warning">ปิดรับความยินยอมทางการตลาด · ยังประกาศใช้ไม่ได้</StatusBadge> : null}
             {ofKind.length === 0 ? <p className="text-sm text-text-muted">ยังไม่มีฉบับใด</p> : (
               <ul className="divide-y divide-border border-y border-border">
                 {ofKind.map((version) => (
@@ -49,7 +51,7 @@ export default async function AdminLegalPage(): Promise<React.JSX.Element> {
                       </p>
                       <p className="text-sm text-text-muted">{version.publishedAt ? `ประกาศใช้ ${formatLegalDate(version.publishedAt)}` : "ยังไม่ประกาศใช้"}</p>
                     </div>
-                    <Link className={linkClass} href={`/app/admin/legal/${version.id}`}>{version.status === "DRAFT" ? "แก้ไขและประกาศใช้" : "ดู"}</Link>
+                    <Link className={linkClass} href={`/app/admin/legal/${version.id}`}>{version.status === "DRAFT" ? (version.publicationDisabled ? "แก้ไขร่าง" : "แก้ไขและประกาศใช้") : "ดู"}</Link>
                   </li>
                 ))}
               </ul>

@@ -13,11 +13,12 @@ const linkClass =
 export type LegalDocumentPageProps = {
   document: LegalVersionView & { body: string };
   isCurrent: boolean;
+  historicalOnly?: boolean;
   history: readonly LegalVersionView[];
 };
 
 /** Public `/legal/*` page: one published version with its label, effective date and the version history. */
-export function LegalDocumentPage({ document, isCurrent, history }: LegalDocumentPageProps): React.JSX.Element {
+export function LegalDocumentPage({ document, isCurrent, history, historicalOnly }: LegalDocumentPageProps): React.JSX.Element {
   return (
     <main className="min-h-svh bg-canvas text-text">
       <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
@@ -33,7 +34,7 @@ export function LegalDocumentPage({ document, isCurrent, history }: LegalDocumen
               <span>ฉบับ {document.versionLabel}</span>
               <span aria-hidden="true">·</span>
               <span>มีผลตั้งแต่ <time dateTime={document.publishedAt}>{formatLegalDate(document.publishedAt)}</time></span>
-              {isCurrent ? <StatusBadge variant="success">ฉบับปัจจุบัน</StatusBadge> : <StatusBadge>ฉบับก่อนหน้า</StatusBadge>}
+              {historicalOnly ? <StatusBadge>ฉบับในประวัติของคุณ</StatusBadge> : isCurrent ? <StatusBadge variant="success">ฉบับปัจจุบัน</StatusBadge> : <StatusBadge>ฉบับก่อนหน้า</StatusBadge>}
             </p>
           </header>
 
@@ -43,7 +44,7 @@ export function LegalDocumentPage({ document, isCurrent, history }: LegalDocumen
               <p className="mt-1">เอกสารฉบับนี้เป็นร่างที่ระบบใช้ระหว่างรอข้อความจริงจากหน่วยงานผู้ให้บริการ</p>
             </Alert>
           ) : null}
-          {!isCurrent ? (
+          {!historicalOnly && !isCurrent ? (
             <Alert variant="info">
               ฉบับนี้ไม่ใช่ฉบับปัจจุบัน <Link className="font-semibold underline underline-offset-4" href={legalDocumentHref(document.kind)}>อ่านฉบับปัจจุบัน</Link>
             </Alert>
