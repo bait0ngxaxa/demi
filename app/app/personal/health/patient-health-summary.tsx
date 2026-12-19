@@ -103,7 +103,7 @@ function Measurement({ fact, unit, unavailable = false }: {
   // Value and unit stay one text run ("70 กก."), large below lg.
   return fact ? <>
     <p className="font-semibold tabular-nums text-text max-lg:text-xl max-lg:leading-tight">{fact.value}{unit ? ` ${unit}` : ""}</p>
-    <p className="mt-1 text-sm max-lg:text-xs max-lg:leading-5">{formatPatientDateOnly(fact.date)} · {fact.source}</p>
+    <p className="mt-1 text-sm leading-5">{formatPatientDateOnly(fact.date)} · {fact.source}</p>
   </> : <p className="max-lg:text-sm">{empty}</p>;
 }
 
@@ -151,7 +151,7 @@ export function PatientHealthSummary({ hospitals, selected, summary }: {
           <HealthItem layout="tile" number={3} title="น้ำหนัก"><Measurement fact={summary.measurements?.weight ?? null} unit="กก." unavailable={summary.readFailures.measurements} /></HealthItem>
           <HealthItem layout="tile" number={4} title="ส่วนสูง"><Measurement fact={summary.measurements?.heightCm ?? null} unit="ซม." unavailable={summary.readFailures.measurements} /></HealthItem>
           <HealthItem layout="tile" number={5} title="BMI"><Measurement fact={summary.measurements?.bmi ?? null} unit="" unavailable={summary.readFailures.measurements} />
-            {summary.measurements?.bmi ? <p className="mt-1 text-sm max-lg:line-clamp-2 max-lg:text-xs max-lg:leading-5">คำนวณจากน้ำหนักข้างต้นและส่วนสูงล่าสุด · {formatPatientDateOnly(summary.measurements.bmi.heightDate)} · {summary.measurements.bmi.heightSource}</p> : null}
+            {summary.measurements?.bmi ? <p className="mt-1 text-sm leading-5">คำนวณจากน้ำหนักข้างต้นและส่วนสูงล่าสุด · {formatPatientDateOnly(summary.measurements.bmi.heightDate)} · {summary.measurements.bmi.heightSource}</p> : null}
           </HealthItem>
           <HealthItem layout="tile" number={6} title="รอบเอว"><Measurement fact={summary.measurements?.waistCircumference ?? null} unit="ซม." unavailable={summary.readFailures.measurements} /></HealthItem>
         </div>

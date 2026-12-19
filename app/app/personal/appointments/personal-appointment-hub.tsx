@@ -64,7 +64,7 @@ function SubjectSwitcher({ context }: { context: PersonalAppointmentHubPageConte
               >
                 <span className="break-words">{subjectLabel(subject)}</span>
                 {subject.kind === "FAMILY" ? (
-                  <span className="break-words text-xs font-medium text-text-muted max-lg:truncate">สมาชิกครอบครัว · {subject.hospitalName}</span>
+                  <span className="break-words text-sm leading-5 font-medium text-text-muted max-lg:truncate">สมาชิกครอบครัว · {subject.hospitalName}</span>
                 ) : null}
               </Link>
             </li>

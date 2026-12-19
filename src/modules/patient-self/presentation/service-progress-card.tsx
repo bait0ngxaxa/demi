@@ -73,7 +73,7 @@ export function ServiceProgressCard({ progress, viewer = "CAREGIVER", links, ren
     if (step.status !== "TODO") return null;
     const recordable = selfRecordable.has(roundStepKey(step));
     return <>
-      <span className="mt-1 block text-xs font-semibold leading-5 text-text-muted" data-step-responsibility="">
+      <span className="mt-1 block text-sm font-semibold leading-5 text-text-muted" data-step-responsibility="">
         {recordable ? SELF_RECORDABLE_LABELS[viewer] : STAFF_WILL_DO_LABEL}
       </span>
       {recordable ? renderStepAction?.(step) : null}

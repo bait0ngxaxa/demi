@@ -56,7 +56,7 @@ export function PasswordChangeForm(): React.JSX.Element {
         />
         {state.fieldErrors?.newPassword
           ? <p className="mt-1 text-sm leading-5 text-danger" id="newPassword-error" role="alert">{state.fieldErrors.newPassword}</p>
-          : <p className="mt-1 text-xs leading-5 text-text-muted" id="newPassword-hint">{PASSWORD_POLICY_HINT}</p>}
+          : <p className="mt-1 text-sm leading-5 text-text-muted" id="newPassword-hint">{PASSWORD_POLICY_HINT}</p>}
       </div>
       <div className="min-w-0">
         <label className="block text-sm font-semibold text-text" htmlFor="passwordConfirmation">
