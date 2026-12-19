@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -86,6 +88,24 @@ describe("Parent-to-Child Hospital report workspace", () => {
     expect(markup).toContain("ไฟล์ Excel มีเฉพาะตัวเลขสรุป 9 ค่านี้");
     expect(markup).toContain(`href="/app?hospitalId=${parentHospitalId}"`);
     expect(markup).not.toContain(`href="/app?hospitalId=${childHospitalId}"`);
+  });
+
+  it("puts the scope switch under the header with ลูกข่าย as the current scope", () => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(createElement(ParentChildHospitalReportWorkspace, {
+      hospitals,
+      parentGroups,
+      selection: { kind: "PARENT_CHILD", parentHospitalId, hospitalId: childHospitalId },
+      report,
+    }));
+    const nav = root.querySelector('nav[aria-label="ขอบเขตรายงาน"]');
+    const [own, network] = nav?.querySelectorAll("a") ?? [];
+
+    expect(root.querySelector("header")?.nextElementSibling?.contains(nav)).toBe(true);
+    expect(network?.getAttribute("aria-current")).toBe("page");
+    expect(network?.classList).toContain("shadow-surface");
+    expect(own?.hasAttribute("aria-current")).toBe(false);
+    expect(own?.classList).not.toContain("shadow-surface");
   });
 
   it("charts only the nine allowlisted values without filter links or Program drill-down", () => {

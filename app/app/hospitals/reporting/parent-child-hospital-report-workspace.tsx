@@ -30,7 +30,6 @@ export function ParentChildHospitalReportWorkspace({
 
   return (
     <div className="content-workspace">
-      <HospitalReportTargetSelector hospitals={hospitals} parentGroups={parentGroups} routeBase="/app/hospitals/reporting" selection={selection} />
       <PageHeader
         actions={(
           <ExportButton
@@ -47,6 +46,8 @@ export function ParentChildHospitalReportWorkspace({
         description="เลือกโรงพยาบาลลูกข่ายในเครือข่ายเพื่อดูรายงานได้ครั้งละ 1 แห่ง"
         title="รายงานโรงพยาบาล"
       />
+
+      <HospitalReportTargetSelector hospitals={hospitals} parentGroups={parentGroups} routeBase="/app/hospitals/reporting" selection={selection} />
 
       <Link className="mt-4 inline-flex min-h-11 items-center text-brand-strong underline" href="/app/hospitals/reporting?scope=network">กลับไปรายชื่อลูกข่าย</Link>
 

@@ -46,3 +46,31 @@ Desktop Chrome 2x, real components with the app's CSS and font and sample data i
 - Skeleton tile and title start at the same position as in the real header when the title is one line.
 
 Signed-in screenshots of every route are in the CI artifact `mobile-layout-<PR number>`.
+
+## Follow-up: report header actions (2026-12-19)
+
+**Problem.** On รายงานโรงพยาบาล for a parent Hospital, "ส่งออก Excel" floated about 60px above the title.
+
+**Cause.** The report page passed its two header buttons as a vertical stack. `PageHeader` aligns the actions with the bottom of the title, so only the second button sat on the title line. This dates from #67; the taller tile made it easier to see.
+
+**Fix.** The buttons are one row (`flex-wrap`, and `sm:flex-nowrap` from `sm`). The nowrap is an addition to the requested classes: without it, at 640px a long error message still pushed the network link to the next line. `PageHeader` and `ExportButton` are unchanged, and `DESIGN.md` now says header `actions` are a single row.
+
+**Screenshots**, before and after, with no message, after a successful export and after a failed one: [360px](../verification/page-header-h1/report-actions-360.png), [768px](../verification/page-header-h1/report-actions-768.png), [1280px](../verification/page-header-h1/report-actions-1280.png). Real components with sample data and a stubbed download, not a signed-in session.
+
+**What remains**, because `PageHeader` and the message column stay as they are:
+
+- The success message makes the actions taller than the title, so the buttons rise about 25px from the centre of the title while it shows.
+- A long error message makes the actions too wide to sit beside the title at 768px and 1280px, so the row moves under the title.
+- At 360px the two buttons do not fit on one line. They stack under the title as before, with the message between them.
+
+## Follow-up: report scope switch (2026-12-19)
+
+**Problem.** On รายงานโรงพยาบาล, "โรงพยาบาลของฉัน" and "ลูกข่าย (N)" sat above the header: against the panel's top edge on desktop, and above the mobile top bar on phones.
+
+**Cause.** Both report workspaces rendered `HospitalReportTargetSelector` before `PageHeader`, and `PageHeader` starts with the mobile top bar. The links also used button styles, so the page showed two green primary buttons. The child list at `?scope=network` had its own copy of the switch, with the network export as a third button.
+
+**Fix.** The selector is now the first thing under the header, including the Hospital select for accounts with several Hospitals. The links use the segmented look of `LocalNavigation`, which exports its class names for this; its own markup and behaviour are unchanged. They are still links with `aria-current="page"`, and fill the width below `lg`. `DESIGN.md` has the rule.
+
+`HospitalReportScopeSwitch` holds the two links once. The child list uses it too, and its "ส่งออกรายงานเครือข่าย" moved into the header actions. A Hospital without children gets no switch, because one selected segment does nothing; an account with several Hospitals keeps the Hospital select.
+
+**Screenshots**, before and after, for a parent Hospital, its child list, one of its child Hospitals, several Hospitals, and Hospitals without children (one, and several): [360px](../verification/page-header-h1/report-scope-360.png), [768px](../verification/page-header-h1/report-scope-768.png), [1280px](../verification/page-header-h1/report-scope-1280.png). Real components with sample data, not a signed-in session.
