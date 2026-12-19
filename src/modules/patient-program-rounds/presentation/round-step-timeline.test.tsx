@@ -71,6 +71,16 @@ describe("RoundStepTimeline", () => {
     expect(render({ currentStep: "SUMMARY", hrefForStep }).querySelector('[aria-current="step"]')?.getAttribute("href")).toBe("/round?step=SUMMARY");
   });
 
+  it("shows the origin, by-patient label and meta line at 14px", () => {
+    const first = { ...steps[0], origin: "GUIDELINE" as const, evidence: { at, byDisplayName: "สมศรี ผู้บันทึก", byPatient: true } };
+    const node = render({ steps: [first], audience: "PATIENT" }).querySelector("li");
+    for (const text of ["ตามแนวทาง", "คุณบันทึกแล้ว", `${formatRoundDate(at)} · สมศรี ผู้บันทึก`]) {
+      const line = [...node?.querySelectorAll("span") ?? []].find((element) => element.textContent === text);
+      expect(line?.classList.contains("text-sm"), text).toBe(true);
+      expect(line?.classList.contains("leading-5"), text).toBe(true);
+    }
+  });
+
   it("renders static mode without links and shows completed/locked summary metadata", () => {
     expect(render().querySelector("a")).toBeNull();
     const completion = { completedAt: at, completedByDisplayName: "สมศรี ผู้บันทึก" };
