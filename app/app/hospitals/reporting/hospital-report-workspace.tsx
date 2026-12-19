@@ -583,14 +583,6 @@ export function HospitalReportWorkspace({
     <div className="content-workspace">
       {embedded ? null : (
         <>
-          <HospitalReportTargetSelector
-            hospitals={hospitals}
-            parentGroups={parentGroups}
-            routeBase={routeBase}
-            selection={targetSelection}
-            view={view}
-          />
-
           <PageHeader
             artwork={MODULE_HEADER_ARTWORK.hospitalReporting}
             actions={
@@ -607,6 +599,14 @@ export function HospitalReportWorkspace({
             }
             breadcrumbs={[{ label: "งานโรงพยาบาล", href: `/app?hospitalId=${encodeURIComponent(selectedHospitalId)}` }, { label: "รายงานโรงพยาบาล" }]}
             title="รายงานโรงพยาบาล"
+          />
+
+          <HospitalReportTargetSelector
+            hospitals={hospitals}
+            parentGroups={parentGroups}
+            routeBase={routeBase}
+            selection={targetSelection}
+            view={view}
           />
 
           <HospitalReportingHierarchy hierarchy={hierarchy} network={parentGroups.find((group) => group.parent.id === selectedHospitalId)} />
