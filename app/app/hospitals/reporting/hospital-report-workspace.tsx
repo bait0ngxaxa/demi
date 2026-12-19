@@ -594,11 +594,12 @@ export function HospitalReportWorkspace({
           <PageHeader
             artwork={MODULE_HEADER_ARTWORK.hospitalReporting}
             actions={
-              <div className="flex min-w-0 flex-col items-start gap-3 sm:items-end">
+              // One row: from sm a long export message narrows its own column instead of wrapping the network link below it.
+              <div className="flex min-w-0 flex-wrap items-start gap-3 sm:flex-nowrap sm:justify-end">
                 <ExportButton cohort={page.cohort} endpoint="/api/v1/hospital/reporting/export" hospitalId={selectedHospitalId} />
                 {/* ADR-0025: a Parent's network workbook is chosen on the export page. */}
                 {parentGroups.some((group) => group.parent.id === selectedHospitalId) ? (
-                  <Link className={buttonClassName({ variant: "secondary" })} href="/app/hospitals/reporting/export" prefetch={false}>
+                  <Link className={buttonClassName({ variant: "secondary", className: "shrink-0" })} href="/app/hospitals/reporting/export" prefetch={false}>
                     ส่งออกรายงานเครือข่าย
                   </Link>
                 ) : null}

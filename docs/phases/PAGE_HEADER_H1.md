@@ -46,3 +46,19 @@ Desktop Chrome 2x, real components with the app's CSS and font and sample data i
 - Skeleton tile and title start at the same position as in the real header when the title is one line.
 
 Signed-in screenshots of every route are in the CI artifact `mobile-layout-<PR number>`.
+
+## Follow-up: report header actions (2026-12-19)
+
+**Problem.** On รายงานโรงพยาบาล for a parent Hospital, "ส่งออก Excel" floated about 60px above the title.
+
+**Cause.** The report page passed its two header buttons as a vertical stack. `PageHeader` aligns the actions with the bottom of the title, so only the second button sat on the title line. This dates from #67; the taller tile made it easier to see.
+
+**Fix.** The buttons are one row (`flex-wrap`, and `sm:flex-nowrap` from `sm`). The nowrap is an addition to the requested classes: without it, at 640px a long error message still pushed the network link to the next line. `PageHeader` and `ExportButton` are unchanged, and `DESIGN.md` now says header `actions` are a single row.
+
+**Screenshots**, before and after, with no message, after a successful export and after a failed one: [360px](../verification/page-header-h1/report-actions-360.png), [768px](../verification/page-header-h1/report-actions-768.png), [1280px](../verification/page-header-h1/report-actions-1280.png). Real components with sample data and a stubbed download, not a signed-in session.
+
+**What remains**, because `PageHeader` and the message column stay as they are:
+
+- The success message makes the actions taller than the title, so the buttons rise about 25px from the centre of the title while it shows.
+- A long error message makes the actions too wide to sit beside the title at 768px and 1280px, so the row moves under the title.
+- At 360px the two buttons do not fit on one line. They stack under the title as before, with the message between them.

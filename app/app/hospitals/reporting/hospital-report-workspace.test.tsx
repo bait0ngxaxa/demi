@@ -283,6 +283,27 @@ describe("Hospital reporting dashboard presentation", () => {
     expect(markup).toContain("ส่งออก Excel");
   });
 
+  it.each([
+    ["a parent Hospital", true, ["ส่งออก Excel", "ส่งออกรายงานเครือข่าย"]],
+    ["a Hospital that is not a parent", false, ["ส่งออก Excel"]],
+  ] as const)("lays the header actions of %s out as one wrapping row", (_case, parent, labels) => {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(createElement(HospitalReportWorkspace, {
+      hospitals,
+      hierarchy,
+      initialView: "overview",
+      page: page([]),
+      selectedHospitalId: hospitalId,
+      parentGroups: [{ parent: { id: parent ? hospitalId : "another-parent", name: "แม่ข่าย" }, children: [] }],
+    }));
+    const row = root.querySelector("header button")?.parentElement?.parentElement;
+
+    expect(Array.from(row?.querySelectorAll("button, a") ?? [], (control) => control.textContent)).toEqual(labels);
+    expect(row?.children).toHaveLength(labels.length);
+    for (const name of ["flex", "flex-wrap", "items-start", "sm:justify-end"]) expect(row?.classList).toContain(name);
+    expect(row?.className).not.toContain("flex-col");
+  });
+
   describe("Follow-ups and Goal Plans beyond the file (E4-D1..E4-D4)", () => {
     const base = program("33333333-3333-4333-8333-333333333333", PatientProgramStatus.ACTIVE);
 
