@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -11,7 +12,7 @@ import type { MealActionState } from "@/modules/meals/transport/action-state";
 import { listPersonalMealsAction } from "@/modules/meals/transport/server-actions";
 import { MealEditor, MealDeleteForm, type MealDraft } from "./personal-meal-controls";
 import type { WellnessPrivateAuthority } from "./wellness-private-authority";
-import { SavedRecordActions, SavedRecordCard, SavedRecordEmpty } from "../saved-record-card";
+import { SavedRecordActions, SavedRecordCard } from "../saved-record-card";
 
 export function MealReadback({ item, titleAs: Title = "p" }: { item: PersonalMealDto; titleAs?: "p" | "h4" }): React.JSX.Element {
   // Display the civil truth directly; never format a carrier instant in browser TZ.
@@ -182,7 +183,7 @@ export function PersonalMealWorkspace({ initialPage, today, maxDate, initialNonc
         <h3 ref={historyHeading} tabIndex={-1} className="text-xl font-semibold">มื้ออาหารที่บันทึกแล้ว</h3>
         <Button variant="secondary" size="compact" disabled={saving || pending} onClick={() => refresh()}>โหลดรายการล่าสุด</Button>
       </div>
-      {!page.items.length ? <SavedRecordEmpty>ยังไม่มีบันทึกมื้ออาหาร{date ? <> ในวันที่ <time className="tabular-nums" dateTime={date}>{date}</time></> : null}</SavedRecordEmpty> : <ul aria-label="รายการมื้ออาหารที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
+      {!page.items.length ? <EmptyState title={date ? `ยังไม่มีบันทึกมื้ออาหาร ในวันที่ ${date}` : "ยังไม่มีบันทึกมื้ออาหาร"} /> : <ul aria-label="รายการมื้ออาหารที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
         const context = `${MEAL_CATEGORY_LABELS[item.category]} วันที่ ${item.occurredOn}`;
         const disabled = saving || pending || recoveringCreate || reviewRequired;
         return <SavedRecordCard as="li" key={item.id}><MealReadback item={item} titleAs="h4" />

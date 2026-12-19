@@ -1,9 +1,10 @@
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PersonalWeightGoalDto } from "@/modules/weight-goals/domain/personal-weight-goal";
 import type { PersonalWeightGoalActionState } from "@/modules/weight-goals/transport/action-state";
 import type { MealActionState } from "@/modules/meals/transport/action-state";
 import type { ExerciseActionState } from "@/modules/exercises/transport/action-state";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PersonalExerciseWorkspace } from "./personal-exercise-workspace";
 import { ExerciseEditor } from "./personal-exercise-controls";
 import { PersonalMealWorkspace } from "./personal-meal-workspace";
@@ -99,18 +100,23 @@ vi.mock("@/modules/weight-goals/transport/server-actions", () => ({
 
 type Element = ReactElement<Record<string, unknown>>;
 
+/** An empty box holds its text and button in `title` and `action`, so walk what it renders. */
+function childrenOf(element: Element): unknown {
+  return element.type === EmptyState ? EmptyState(element.props as ComponentProps<typeof EmptyState>) : element.props.children;
+}
+
 function elements(node: unknown): Element[] {
   if (Array.isArray(node)) return node.flatMap(elements);
   if (node === null || typeof node !== "object" || !("type" in node) || !("props" in node)) return [];
   const element = node as Element;
-  return [element, ...elements(element.props.children)];
+  return [element, ...elements(childrenOf(element))];
 }
 
 function textContent(node: unknown): string {
   if (Array.isArray(node)) return node.map(textContent).join("");
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (node === null || typeof node !== "object" || !("props" in node)) return "";
-  return textContent((node as Element).props.children);
+  return textContent(childrenOf(node as Element));
 }
 
 function renderWithHooks<T>(component: string, render: () => T): T {

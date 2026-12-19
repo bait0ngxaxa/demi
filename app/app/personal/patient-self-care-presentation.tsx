@@ -150,21 +150,6 @@ export function PatientSelfHospitalContext({
   );
 }
 
-export function PatientSelfEmptyState({
-  title,
-  children,
-}: {
-  title: string;
-  children?: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-6 sm:px-7">
-      <p className="font-semibold text-text">{title}</p>
-      {children ? <div className="mt-2 text-sm leading-6 text-text-muted">{children}</div> : null}
-    </div>
-  );
-}
-
 export const patientProgramStatusLabels = {
   ACTIVE: "กำลังดำเนินการ",
   COMPLETED: "สิ้นสุดแล้ว",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { DirectoryFilterSelect, DirectoryFilters } from "@/components/ui/directory-filters";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
@@ -322,16 +323,14 @@ export function PatientDirectoryView({
                 <PatientDirectoryPagination result={result} />
               </div>
             ) : (
-              <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
-                <p className="font-semibold text-text">
-                  {patientDirectoryEmptyCopy(result.value, appliedFilters.length, "ยังไม่มีผู้ป่วยในโรงพยาบาลนี้")}
-                </p>
-                {value || appliedFilters.length ? (
-                  <p className="mt-2 text-sm text-text-muted">ลองเปลี่ยนคำค้นหาหรือล้างเงื่อนไขด้านบน</p>
-                ) : scopes.length > 1 ? (
-                  <p className="mt-2 text-sm text-text-muted">เลือกโรงพยาบาลอื่นเพื่อดูรายชื่อในขอบเขตนั้น</p>
-                ) : null}
-              </div>
+              <EmptyState
+                className="mt-4"
+                title={patientDirectoryEmptyCopy(result.value, appliedFilters.length, "ยังไม่มีผู้ป่วยในโรงพยาบาลนี้")}
+              >
+                {value || appliedFilters.length
+                  ? "ลองเปลี่ยนคำค้นหาหรือล้างเงื่อนไขด้านบน"
+                  : scopes.length > 1 ? "เลือกโรงพยาบาลอื่นเพื่อดูรายชื่อในขอบเขตนั้น" : null}
+              </EmptyState>
             )}
           </section>
         ) : null}

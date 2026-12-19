@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonClassName } from "@/components/ui/button";
 import { parentChildSummaryFields } from "@/modules/reporting/projections/parent-child-summary-fields";
@@ -18,7 +19,7 @@ export async function NetworkReportWorkspace(): Promise<React.JSX.Element> {
     <p className="mt-4 text-sm text-text-muted">สรุป 9 ค่าของแต่ละลูกข่าย เฉพาะผู้ที่ยังอยู่ในการดูแล เลือกชื่อโรงพยาบาลเพื่อเปิดรายงานและส่งออก Excel</p>
     {groups.map((group) => <section className="mt-6 min-w-0" key={group.parent.id} aria-labelledby={`network-${group.parent.id}`}>
       <h2 className="mb-3 text-xl font-semibold" id={`network-${group.parent.id}`}>{group.parent.name}</h2>
-      {group.areas.length === 0 ? <p className="rounded-panel border border-border p-5 text-text-muted">ยังไม่มีลูกข่ายที่พร้อมแสดงรายงาน</p> :
+      {group.areas.length === 0 ? <EmptyState title="ยังไม่มีลูกข่ายที่พร้อมแสดงรายงาน" /> :
         <table className="block w-full min-w-0 border-collapse text-sm xl:table">
           <caption className="sr-only">รายงานสรุปลูกข่ายของ {group.parent.name}</caption>
           <thead className="sr-only xl:not-sr-only xl:table-header-group"><tr><th scope="col" className="p-2 text-left">โรงพยาบาลลูกข่าย</th>{parentChildSummaryFields(group.areas[0].content).map((field) => <th scope="col" className="p-2 text-right" key={field.key}>{field.label}</th>)}</tr></thead>

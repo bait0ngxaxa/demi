@@ -6,12 +6,12 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input, inputClassName } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
-import { SavedRecordEmpty } from "../saved-record-card";
 import { PatientSelfSessionExpiredAlert } from "../patient-self-session-expired-alert";
 import {
   PATIENT_SELF_MEASUREMENT_BLOOD_SUGAR_UNIT,
@@ -269,7 +269,7 @@ export function PatientSelfMeasurementWorkspace({ items, nonce, defaultMeasuredA
       <section aria-labelledby="measurement-history" className="space-y-4">
         <h2 className="text-lg font-semibold" id="measurement-history">รายการที่บันทึกไว้</h2>
         {items.length === 0 ? (
-          <SavedRecordEmpty>ยังไม่มีรายการที่บันทึกเอง</SavedRecordEmpty>
+          <EmptyState title="ยังไม่มีรายการที่บันทึกเอง" />
         ) : (
           <ul aria-label="ประวัติค่าวัดที่บันทึกเอง" className="space-y-3">
             {items.map((item) => (

@@ -9,6 +9,7 @@ import { AssigneeSearchPicker, type AssigneeOption } from "@/components/assignee
 import type { ServerSearchPageResult } from "@/components/search/server-search-paging";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { PageHeader } from "@/components/ui/page-header";
@@ -418,9 +419,7 @@ export function PatientOsmBulkAssignmentWorkspace({
                 </div>
 
                 {pagePatients.length === 0 ? (
-                  <p className="mt-4 rounded-control border border-dashed border-border bg-surface-muted px-4 py-4 text-sm leading-6 text-text-muted">
-                    ผู้ป่วยทุกคนในโรงพยาบาลนี้มี อสม. ผู้รับผิดชอบแล้ว
-                  </p>
+                  <EmptyState className="mt-4" title="ผู้ป่วยทุกคนในโรงพยาบาลนี้มี อสม. ผู้รับผิดชอบแล้ว" />
                 ) : (
                   <div className="mt-4 overflow-hidden rounded-panel border border-border bg-surface">
                     <label className="flex items-center gap-3 border-b border-border bg-canvas px-4 py-3 text-sm font-semibold">

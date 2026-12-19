@@ -1,6 +1,7 @@
 import { AppointmentServiceSource, OneOffVisitNote } from "../../../appointment-service-source";
 import Link from "next/link";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
@@ -209,12 +210,9 @@ export function AppointmentHistoryView({ history }: { history: AppointmentHistor
               </details>
             </div>
           ) : (
-            <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
-              <p className="font-semibold text-text">ยังไม่มีนัดหมายสำหรับผู้ป่วยรายนี้</p>
-              <p className="mt-2 text-sm leading-6 text-text-muted">
-                {history.canCreate ? "ใช้ปุ่มสร้างนัดหมายด้านบนเพื่อบันทึกกำหนดการใหม่" : "เมื่อมีรายการนัดหมายที่บัญชีนี้อ่านได้ ข้อมูลจะแสดงที่นี่"}
-              </p>
-            </div>
+            <EmptyState className="mt-4" title="ยังไม่มีนัดหมายสำหรับผู้ป่วยรายนี้">
+              {history.canCreate ? "ใช้ปุ่มสร้างนัดหมายด้านบนเพื่อบันทึกกำหนดการใหม่" : "เมื่อมีรายการนัดหมายที่บัญชีนี้อ่านได้ ข้อมูลจะแสดงที่นี่"}
+            </EmptyState>
           )}
         </section>
       </div>

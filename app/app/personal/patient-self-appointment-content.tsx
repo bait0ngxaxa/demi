@@ -1,4 +1,5 @@
 import { AppointmentServiceSource, appointmentServiceText } from "../appointment-service-source";
+import { EmptyState } from "@/components/ui/empty-state";
 import { appointmentAssigneePresentation } from "@/modules/appointments/domain/appointment-people";
 
 import {
@@ -19,7 +20,6 @@ import {
   type AppointmentRowChip,
 } from "../appointment-summary";
 import {
-  PatientSelfEmptyState,
   PatientSelfHospitalContext,
   PatientSelfHistoryMoreLink,
   patientSelfHistoryPageHref,
@@ -115,7 +115,7 @@ export function PatientSelfAppointmentHistoryContent({
           ))}
         </ul>
       ) : (
-        <PatientSelfEmptyState title="ยังไม่มีรายการนัดหมาย" />
+        <EmptyState className="mt-4" title="ยังไม่มีรายการนัดหมาย" />
       )}
       {history.historyPage.hasMore ? (
         <PatientSelfHistoryMoreLink

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -12,7 +13,6 @@ import {
   displayPatientMeasurement,
   formatPatientDateTime,
   patientProgramStatusLabels,
-  PatientSelfEmptyState,
   PatientSelfHospitalContext,
   PatientSelfHistoryMoreLink,
   patientFollowupDateText,
@@ -147,7 +147,7 @@ export function PatientSelfProgramDetailView({
               ))}
             </ul>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีแผนสุขภาพในโปรแกรมนี้" />
+            <EmptyState className="mt-4" title="ยังไม่มีแผนสุขภาพในโปรแกรมนี้" />
           )}
           {detail.historyPages.goalPlans.hasMore ? (
             <PatientSelfHistoryMoreLink
@@ -185,7 +185,7 @@ export function PatientSelfProgramDetailView({
               ))}
             </ul>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีข้อมูลติดตามในโปรแกรมนี้" />
+            <EmptyState className="mt-4" title="ยังไม่มีข้อมูลติดตามในโปรแกรมนี้" />
           )}
           {detail.historyPages.followups.hasMore ? (
             <PatientSelfHistoryMoreLink
@@ -232,7 +232,7 @@ export function PatientSelfProgramDetailView({
               </dl>
             </Panel>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีการประเมินสิ้นสุด" />
+            <EmptyState className="mt-4" title="ยังไม่มีการประเมินสิ้นสุด" />
           )}
         </section>
       </div>

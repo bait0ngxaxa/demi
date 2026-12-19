@@ -9,6 +9,7 @@ import { ActionRequiredDot, type PendingAction } from "@/components/ui/action-re
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { CollapsibleBelowLg } from "@/components/ui/collapsible-below-lg";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
@@ -394,10 +395,9 @@ export function WorkAppointmentView({
             {page.items.map((item) => <AppointmentRow page={page} item={item} key={item.appointmentId} />)}
           </ul>
         ) : (
-          <div className="rounded-panel border border-dashed border-border bg-surface px-4 py-6 text-center lg:px-7 lg:py-9">
-            <p className="font-semibold text-text">{emptyCopy}</p>
-            <p className="mt-2 text-sm leading-6 text-text-muted">ลองปรับตัวกรอง หรือเลือกโรงพยาบาลที่ต้องการดู</p>
-          </div>
+          <EmptyState title={emptyCopy}>
+            ลองปรับตัวกรอง หรือเลือกโรงพยาบาลที่ต้องการดู
+          </EmptyState>
         )}
       </section>
 

@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "rea
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { connectionFailureMessage } from "@/components/ui/mutation-action-state";
@@ -468,9 +469,7 @@ export function PreviewTable({ preview }: { preview: PatientImportPreviewBinding
 
   if (rows.length === 0) {
     return (
-      <p className="rounded-panel border border-dashed border-border bg-surface-muted px-4 py-8 text-center text-sm leading-6 text-text-muted">
-        ไม่พบแถวข้อมูลที่พร้อมตรวจสอบในไฟล์นี้
-      </p>
+      <EmptyState title="ไม่พบแถวข้อมูลที่พร้อมตรวจสอบในไฟล์นี้" />
     );
   }
 

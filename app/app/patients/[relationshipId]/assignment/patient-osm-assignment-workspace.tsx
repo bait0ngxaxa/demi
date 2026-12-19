@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -245,9 +246,7 @@ export function PatientOsmAssignmentWorkspace({
               </form>
             </div>
           ) : (
-            <p className="mt-4 rounded-control border border-dashed border-border bg-surface-muted px-4 py-4 text-sm leading-6 text-text-muted">
-              ผู้ป่วยรายนี้ยังไม่มี อสม. ผู้รับผิดชอบ
-            </p>
+            <EmptyState className="mt-4" title="ผู้ป่วยรายนี้ยังไม่มี อสม. ผู้รับผิดชอบ" />
           )}
 
           {!busy ? <AssignmentFeedback state={latestOperation === "assign" ? assignState : unassignState} /> : null}
@@ -302,9 +301,7 @@ export function PatientOsmAssignmentWorkspace({
               </Button>
             </form>
           ) : (
-            <p className="mt-5 rounded-control border border-dashed border-border bg-surface-muted px-4 py-4 text-sm leading-6 text-text-muted">
-              ไม่พบ อสม. ที่เปิดใช้งานในโรงพยาบาลนี้
-            </p>
+            <EmptyState className="mt-5" title="ไม่พบ อสม. ที่เปิดใช้งานในโรงพยาบาลนี้" />
           )}
         </Panel>
 

@@ -6,6 +6,7 @@ import { useActionState, useCallback, useEffect, useState, useTransition } from 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
   connectionFailureMessage,
@@ -447,10 +448,9 @@ export function PatientActivationActionsWorkspace({
                 ))}
               </div>
             ) : (
-              <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center text-sm leading-6 text-text-muted sm:px-7">
-                <p className="font-semibold text-ink">ไม่พบผู้ป่วยตามข้อมูลค้นหา</p>
-                <p className="mt-1">ลองตรวจสอบการสะกดชื่อ หรือเลือกค้นหาด้วย HN/เลขบัตรประชาชน</p>
-              </div>
+              <EmptyState className="mt-4" title="ไม่พบผู้ป่วยตามข้อมูลค้นหา">
+                ลองตรวจสอบการสะกดชื่อ หรือเลือกค้นหาด้วย HN/เลขบัตรประชาชน
+              </EmptyState>
             )}
           </section>
         ) : null}

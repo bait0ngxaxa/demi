@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -74,20 +75,19 @@ export function ProgramFollowupHistoryView({
             relationshipId={relationshipId}
           />
         ) : (
-          <div className="rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
-            <p className="font-semibold text-text">ยังไม่มีการติดตามผลในโปรแกรมนี้</p>
-            <p className="mt-2 text-sm leading-6 text-text-muted">
-              การติดตามผลไม่จำเป็นต้องอ้างอิงแผนสุขภาพ และจะปรากฏในประวัติหลังจากบันทึกสำเร็จ
-            </p>
-            {canCreate ? (
+          <EmptyState
+            action={canCreate ? (
               <Link
-                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-action-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                className="inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-action-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
                 href={`/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId)}/followups/new`}
               >
                 บันทึกการติดตามผล
               </Link>
             ) : null}
-          </div>
+            title="ยังไม่มีการติดตามผลในโปรแกรมนี้"
+          >
+            การติดตามผลไม่จำเป็นต้องอ้างอิงแผนสุขภาพ และจะปรากฏในประวัติหลังจากบันทึกสำเร็จ
+          </EmptyState>
         )}
       </div>
     </div>

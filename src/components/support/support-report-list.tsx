@@ -1,6 +1,7 @@
 import type { SupportReportCategory, SupportReportStatus } from "@prisma/client";
 import Link from "next/link";
 import { ActionRequiredDot } from "@/components/ui/action-required-dot";
+import { EmptyState } from "@/components/ui/empty-state";
 
 import { SUPPORT_REPORT_CATEGORY_LABELS } from "@/modules/support/domain/support-report";
 
@@ -19,7 +20,7 @@ const dateTime = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeSty
 /** One bordered panel of report rows: category as the row title, date and Hospital as metadata, status as a badge. */
 export function SupportReportList({ items, detailHref, emptyText, canReview = false }: { items: readonly SupportReportListRow[]; detailHref: (id: string) => string; emptyText: string; canReview?: boolean }): React.JSX.Element {
   if (items.length === 0) {
-    return <p className="rounded-panel border border-dashed border-border bg-surface px-5 py-10 text-center text-text-muted">{emptyText}</p>;
+    return <EmptyState title={emptyText} />;
   }
   return <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
     {items.map((item) => <li key={item.id}>

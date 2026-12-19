@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { HospitalMapLink } from "@/components/hospital-contact/hospital-map-link";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getHospitalWorkContactsPageContext } from "@/modules/hospital-contact/transport/hospital-contact-work-page-context";
 
@@ -19,9 +20,7 @@ export default async function HospitalWorkContactsPage(): Promise<React.JSX.Elem
       />
 
       {contacts.length === 0 ? (
-        <p className="rounded-panel border border-border p-5 text-text-muted">
-          ไม่พบโรงพยาบาลที่คุณทำงานด้วยในขณะนี้
-        </p>
+        <EmptyState title="ไม่พบโรงพยาบาลที่คุณทำงานด้วยในขณะนี้" />
       ) : (
         <ul className="divide-y divide-border">
           {contacts.map((contact) => (

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { Panel } from "@/components/ui/panel";
@@ -126,10 +127,9 @@ export function AppointmentPatientPicker({
               />
             </section>
           ) : (
-            <div className="rounded-panel border border-dashed border-border bg-surface px-5 py-9 text-center sm:px-7">
-              <p className="font-semibold text-text">{value ? "ไม่พบผู้ป่วยตามคำค้นหา" : "ยังไม่มีผู้ป่วยที่สร้างนัดหมายได้ในโรงพยาบาลนี้"}</p>
-              <p className="mt-2 text-sm leading-6 text-text-muted">ลองเปลี่ยนคำค้นหาหรือเลือกโรงพยาบาลอื่น</p>
-            </div>
+            <EmptyState title={value ? "ไม่พบผู้ป่วยตามคำค้นหา" : "ยังไม่มีผู้ป่วยที่สร้างนัดหมายได้ในโรงพยาบาลนี้"}>
+              ลองเปลี่ยนคำค้นหาหรือเลือกโรงพยาบาลอื่น
+            </EmptyState>
           ))}
         </>
       )}

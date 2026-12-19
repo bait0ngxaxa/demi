@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PersonalWeightGoalDto } from "@/modules/weight-goals/domain/personal-weight-goal";
 
@@ -41,6 +41,7 @@ vi.mock("@/modules/weight-goals/transport/server-actions", () => ({
 }));
 
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { readPersonalWeightGoalAction } from "@/modules/weight-goals/transport/server-actions";
 import { PersonalWeightGoalEditor, type Coordination } from "./personal-weight-goal-controls";
 import { PersonalWeightGoalWorkspace } from "./personal-weight-goal-workspace";
@@ -61,18 +62,23 @@ const goal: PersonalWeightGoalDto = {
   createdAt: "2026-10-04T00:00:00.000Z", updatedAt: "2026-10-04T00:00:00.000Z",
 };
 
+/** An empty box holds its text and button in `title` and `action`, so walk what it renders. */
+function childrenOf(element: ReactElement): unknown {
+  return element.type === EmptyState ? EmptyState(element.props as ComponentProps<typeof EmptyState>) : (element as ReactElement<ElementProps>).props.children;
+}
+
 function elements(node: unknown): ReactElement<ElementProps>[] {
   if (Array.isArray(node)) return node.flatMap(elements);
   if (!node || typeof node !== "object" || !("props" in node) || !("type" in node)) return [];
   const element = node as ReactElement<ElementProps>;
-  return [element, ...elements(element.props.children)];
+  return [element, ...elements(childrenOf(element))];
 }
 
 function textContent(node: unknown): string {
   if (typeof node === "string") return node;
   if (Array.isArray(node)) return node.map(textContent).join("");
   if (!node || typeof node !== "object" || !("props" in node)) return "";
-  return textContent((node as ReactElement<ElementProps>).props.children);
+  return textContent(childrenOf(node as ReactElement));
 }
 
 function button(tree: ReactElement, label: string): ReactElement<ElementProps> | undefined {

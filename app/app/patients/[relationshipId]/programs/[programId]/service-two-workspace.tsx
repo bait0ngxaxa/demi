@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getGoalTargetUnitLabel } from "@/modules/goals/presentation/goal-labels";
@@ -172,12 +173,9 @@ export function PatientProgramServiceTwoWorkspace({
           />
         </div>
       ) : (
-        <div className="mt-5 rounded-panel border border-dashed border-border bg-surface px-5 py-8 sm:px-7">
-          <p className="font-semibold text-text">ยังไม่มีแผนสุขภาพในโปรแกรมนี้</p>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-text-muted">
-            เมื่อพร้อม สามารถบันทึกแผนรอบแรกได้ แผนสุขภาพไม่จำเป็นต้องมีลำดับต่อจาก Service 1
-          </p>
-        </div>
+        <EmptyState className="mt-5" title="ยังไม่มีแผนสุขภาพในโปรแกรมนี้">
+          เมื่อพร้อม สามารถบันทึกแผนรอบแรกได้ แผนสุขภาพไม่จำเป็นต้องมีลำดับต่อจาก Service 1
+        </EmptyState>
       )}
 
       {historyPreview.length > 0 ? (

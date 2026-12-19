@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -186,15 +187,13 @@ function GlobalHospitalDirectory({
       </div>
 
       {directory.hierarchy.hospitalCount === 0 ? (
-        <Panel className="mt-5 border-dashed text-center">
-          <p className="font-semibold text-text">ยังไม่มีโรงพยาบาลในฐานข้อมูล</p>
-          <p className="mt-2 text-sm leading-6 text-text-muted">โรงพยาบาลและหน่วยบริการจะแสดงตามสถานะและโครงสร้างเครือข่ายปัจจุบัน</p>
-        </Panel>
+        <EmptyState className="mt-5" title="ยังไม่มีโรงพยาบาลในฐานข้อมูล">
+          โรงพยาบาลและหน่วยบริการจะแสดงตามสถานะและโครงสร้างเครือข่ายปัจจุบัน
+        </EmptyState>
       ) : visibleCount === 0 ? (
-        <Panel className="mt-5 border-dashed text-center">
-          <p className="font-semibold text-text">ไม่พบโรงพยาบาลตามเงื่อนไขนี้</p>
-          <p className="mt-2 text-sm leading-6 text-text-muted">ลองค้นหาด้วยชื่ออื่น หรือเลือกทุกสถานะ</p>
-        </Panel>
+        <EmptyState className="mt-5" title="ไม่พบโรงพยาบาลตามเงื่อนไขนี้">
+          ลองค้นหาด้วยชื่ออื่น หรือเลือกทุกสถานะ
+        </EmptyState>
       ) : (
         <ul className="mt-5 grid min-w-0 gap-4">
           {visibleGroups.map(({ mainHospital, directChildren, visibleChildren, showMainAsResult }) => (

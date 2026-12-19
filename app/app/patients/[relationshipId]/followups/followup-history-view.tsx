@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { PersonNameText } from "@/components/ui/person-name-text";
@@ -170,20 +171,20 @@ export function FollowupHistoryView({
               </ul>
             </div>
           ) : (
-            <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
-              <p className="font-semibold text-text">ยังไม่มีรายการติดตามผลสำหรับผู้ป่วยรายนี้</p>
-              <p className="mt-2 text-sm leading-6 text-text-muted">
-                บันทึกรอบแรกเพื่อเริ่มติดตามข้อมูลของผู้ป่วย
-              </p>
-              {showCreateAction && history.canRecord ? (
+            <EmptyState
+              action={showCreateAction && history.canRecord ? (
                 <Link
-                  className="mt-5 inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-action-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                  className="inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-action-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
                   href={createHref}
                 >
                   {activeProgram ? "บันทึกในโปรแกรมปัจจุบัน" : "บันทึกการติดตามผลรอบแรก"}
                 </Link>
               ) : null}
-            </div>
+              className="mt-4"
+              title="ยังไม่มีรายการติดตามผลสำหรับผู้ป่วยรายนี้"
+            >
+              บันทึกรอบแรกเพื่อเริ่มติดตามข้อมูลของผู้ป่วย
+            </EmptyState>
           )}
         </section>
       </div>

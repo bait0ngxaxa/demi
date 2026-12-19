@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   APPOINTMENT_TYPE_LABELS,
   type AppointmentTypeValue,
@@ -139,12 +140,9 @@ export function PatientProgramFollowupWorkspace({
           </div>
         </div>
       ) : (
-        <div className="mt-5 rounded-panel border border-dashed border-border bg-surface px-5 py-8 sm:px-7">
-          <p className="font-semibold text-text">ยังไม่มีการติดตามผลในโปรแกรมนี้</p>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-text-muted">
-            สามารถบันทึกการติดตามผลได้แม้ยังไม่ได้เลือกแผนสุขภาพ
-          </p>
-        </div>
+        <EmptyState className="mt-5" title="ยังไม่มีการติดตามผลในโปรแกรมนี้">
+          สามารถบันทึกการติดตามผลได้แม้ยังไม่ได้เลือกแผนสุขภาพ
+        </EmptyState>
       )}
     </section>
   );

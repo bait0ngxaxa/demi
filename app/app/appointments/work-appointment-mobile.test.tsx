@@ -259,18 +259,16 @@ describe("M5-4 appointments work list", () => {
       expect(tab?.className).toContain("min-h-12");
     });
 
-    it("tightens the pending-scope summary and the empty state below lg, keeping the hospital links", () => {
+    it("tightens the pending-scope summary below lg, keeping the hospital links", () => {
       const scope: WorkAppointmentPendingScope = {
         tab: "PENDING_REQUESTS", label: "คำขอนัดหมายรอพิจารณา", totalCount: 3,
         hospitals: [{ hospitalId: "hospital-a", hospitalName: "โรงพยาบาล ก", count: 1 }, { hospitalId: "hospital-b", hospitalName: "โรงพยาบาล ข", count: 2 }],
       };
       const host = render(workPage({ tab: "PENDING_REQUESTS", canResolveRequests: true, items: [], hasNextPage: false }), null, scope);
       const summary = host.querySelector('section[aria-labelledby="pending-scope-heading"]');
-      const empty = [...host.querySelectorAll("div")].find((box) => box.className.includes("border-dashed"));
 
       expect(summary?.className).toContain("px-4 py-3 lg:px-7 lg:py-4");
       expect(summary?.querySelectorAll("a")).toHaveLength(2);
-      for (const token of ["px-4", "py-6", "lg:px-7", "lg:py-9"]) expect(empty?.classList.contains(token)).toBe(true);
     });
   });
 });
