@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
@@ -332,27 +333,24 @@ function hasFilters(state: ServicesUrlState): boolean {
   return state.stages.length > 0 || state.signals.length > 0 || state.search !== "" || state.includeEnded;
 }
 
-function EmptyState({ state, result }: { state: ServicesUrlState; result: CareTrackingPage }): React.JSX.Element {
-  const noPatientsInScope = result.summary.total === 0 && !hasFilters(state);
-  const clearHref = servicesHref({ ...state, stages: [], signals: [], search: "", includeEnded: false, page: 1 });
+function NoPatients({ state, result }: { state: ServicesUrlState; result: CareTrackingPage }): React.JSX.Element {
+  if (result.summary.total === 0 && !hasFilters(state)) {
+    return (
+      <EmptyState className="mt-4" title="ยังไม่มีผู้ป่วยที่ต้องจัดบริการในโรงพยาบาลนี้">
+        เลือก &ldquo;แสดงผู้ป่วยที่จบโปรแกรม/สิ้นสุดการดูแล&rdquo; เพื่อดูผู้ป่วยที่จบแล้ว
+      </EmptyState>
+    );
+  }
 
+  const clearHref = servicesHref({ ...state, stages: [], signals: [], search: "", includeEnded: false, page: 1 });
   return (
-    <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
-      {noPatientsInScope ? (
-        <>
-          <p className="font-semibold text-text">ยังไม่มีผู้ป่วยที่ต้องจัดบริการในโรงพยาบาลนี้</p>
-          <p className="mt-2 text-sm leading-6 text-text-muted">
-            เลือก &ldquo;แสดงผู้ป่วยที่จบโปรแกรม/สิ้นสุดการดูแล&rdquo; เพื่อดูผู้ป่วยที่จบแล้ว
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="font-semibold text-text">ไม่พบผู้ป่วยตามตัวกรองที่เลือก</p>
-          <p className="mt-2 text-sm leading-6 text-text-muted">ลองเปลี่ยนคำค้นหาหรือสถานะที่เลือก</p>
-          <Link className={`${linkClassName} mt-3`} href={clearHref}>ล้างตัวกรอง</Link>
-        </>
-      )}
-    </div>
+    <EmptyState
+      action={<Link className={linkClassName} href={clearHref}>ล้างตัวกรอง</Link>}
+      className="mt-4"
+      title="ไม่พบผู้ป่วยตามตัวกรองที่เลือก"
+    >
+      ลองเปลี่ยนคำค้นหาหรือสถานะที่เลือก
+    </EmptyState>
   );
 }
 
@@ -482,7 +480,7 @@ export function CareTrackingWorkspaceView({
                 <CareTrackingPagination result={result} state={state} />
               </>
             ) : (
-              <EmptyState result={result} state={state} />
+              <NoPatients result={result} state={state} />
             )}
           </section>
         ) : null}

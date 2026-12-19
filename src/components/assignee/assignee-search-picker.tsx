@@ -2,6 +2,7 @@
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { useServerSearch } from "@/components/search/use-server-search";
@@ -186,9 +187,7 @@ export function AssigneeSearchPicker({
             {retryButton}
           </Alert>
         ) : results.length === 0 ? (
-          <p className="mt-2 rounded-control border border-dashed border-border bg-surface-muted px-4 py-4 text-sm leading-6 text-text-muted">
-            {trimmedQuery === "" ? copy.emptyAll : copy.emptyQuery}
-          </p>
+          <EmptyState className="mt-2" title={trimmedQuery === "" ? copy.emptyAll : copy.emptyQuery} />
         ) : (
           <>
             {shown.error ? (

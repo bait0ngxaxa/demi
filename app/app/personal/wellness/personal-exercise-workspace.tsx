@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -11,7 +12,7 @@ import type { ExerciseActionState } from "@/modules/exercises/transport/action-s
 import { listPersonalExercisesAction } from "@/modules/exercises/transport/server-actions";
 import { ExerciseEditor, ExerciseDeleteForm, type ExerciseDraft } from "./personal-exercise-controls";
 import type { WellnessPrivateAuthority } from "./wellness-private-authority";
-import { SavedRecordActions, SavedRecordCard, SavedRecordEmpty } from "../saved-record-card";
+import { SavedRecordActions, SavedRecordCard } from "../saved-record-card";
 
 export function ExerciseReadback({ item, titleAs: Title = "p" }: { item: PersonalExerciseDto; titleAs?: "p" | "h4" }): React.JSX.Element {
   // Display the civil truth directly; never format a carrier instant in browser TZ.
@@ -192,7 +193,7 @@ export function PersonalExerciseWorkspace({ initialPage, today, maxDate, initial
       <div aria-label="สรุปกิจกรรมที่บันทึกแล้ว" className="rounded-control bg-surface-muted px-4 py-3">
         <p role="status" className="text-sm text-text-muted"><span className="font-medium text-text">สรุปของวัน</span> · {dailySummary ? dailySummary.count === 0 ? "ยังไม่มีบันทึกการออกกำลังกาย" : `${dailySummary.count.toLocaleString("th-TH")} รายการ · ${dailySummary.durationMinutes === null ? "ไม่ได้บันทึกระยะเวลา" : `รวมเฉพาะเวลาที่ระบุ ${dailySummary.durationMinutes.toLocaleString("th-TH")} นาที`}` : "ข้อมูลสรุปล่าสุดยังไม่พร้อม"}</p>
       </div>
-      {!page.items.length ? <SavedRecordEmpty>ยังไม่มีบันทึกการออกกำลังกาย{date ? <> ในวันที่ <time className="tabular-nums" dateTime={date}>{date}</time></> : null}</SavedRecordEmpty> : <ul aria-label="รายการกิจกรรมที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
+      {!page.items.length ? <EmptyState title={date ? `ยังไม่มีบันทึกการออกกำลังกาย ในวันที่ ${date}` : "ยังไม่มีบันทึกการออกกำลังกาย"} /> : <ul aria-label="รายการกิจกรรมที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
         const context = `${item.activityName} วันที่ ${item.occurredOn}`;
         const disabled = saving || pending || recoveringCreate || reviewRequired;
         return <SavedRecordCard as="li" key={item.id}><ExerciseReadback item={item} titleAs="h4" />

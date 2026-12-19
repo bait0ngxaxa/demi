@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -12,7 +13,7 @@ import type { PersonalWeightGoalActionState } from "@/modules/weight-goals/trans
 import { readPersonalWeightGoalAction } from "@/modules/weight-goals/transport/server-actions";
 import { PersonalWeightGoalEditor, PersonalWeightGoalRemoveConfirmation, type Coordination, type WeightGoalDraft } from "./personal-weight-goal-controls";
 import type { WellnessPrivateAuthority } from "./wellness-private-authority";
-import { SavedRecordActions, SavedRecordCard, SavedRecordEmpty } from "../saved-record-card";
+import { SavedRecordActions, SavedRecordCard } from "../saved-record-card";
 
 /** Target-only readback: the saved target and optional date, with no observation, progress or judgement. */
 export function PersonalWeightGoalReadback({ goal }: { goal: PersonalWeightGoalDto }): React.JSX.Element {
@@ -244,12 +245,10 @@ export function PersonalWeightGoalWorkspace({
         <PersonalWeightGoalEditor key={nonce} nonce={nonce} coordination={coordination} />
         <Button type="button" variant="ghost" disabled={saving || pending || feedback.status === "UNCONFIRMED"} onClick={() => { setCreating(false); setFeedback({ status: "IDLE" }); }}>ยกเลิก</Button>
       </div>
-    </Panel> : <SavedRecordEmpty>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p>ยังไม่ได้ตั้งเป้าหมายน้ำหนักส่วนตัว</p>
-        <Button disabled={saving || pending} onClick={startCreate}>ตั้งเป้าหมายน้ำหนัก</Button>
-      </div>
-    </SavedRecordEmpty>}
+    </Panel> : <EmptyState
+      action={<Button disabled={saving || pending} onClick={startCreate}>ตั้งเป้าหมายน้ำหนัก</Button>}
+      title="ยังไม่ได้ตั้งเป้าหมายน้ำหนักส่วนตัว"
+    />}
 
     {lockedForReview && !editorOpen ? <Button variant="secondary" loading={pending} disabled={saving} onClick={refresh}>โหลดข้อมูลล่าสุด</Button> : null}
   </div>;

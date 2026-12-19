@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { useRetainedDraft } from "@/components/ui/use-retained-draft";
@@ -12,7 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
-import { SavedRecordActions, SavedRecordCard, SavedRecordEmpty } from "../saved-record-card";
+import { SavedRecordActions, SavedRecordCard } from "../saved-record-card";
 import type { PersonalMedicationDetailDto, PersonalMedicationDto, PersonalMedicationPage } from "@/modules/medications/domain/personal-medication-definitions";
 import type { PersonalMedicationActionState } from "@/modules/medications/transport/action-state";
 import type { OwnMedicationLineReminderPreference } from "@/modules/medications/services/medication-line-reminder-preference-service";
@@ -162,7 +163,7 @@ function MedicationList({ page, status, selectedId }: { page: PersonalMedication
   const cursorParam = status === "ACTIVE" ? "activeCursor" : "stoppedCursor";
   return <section aria-label={label} className="space-y-4 max-lg:space-y-3">
     <h2 className="text-xl font-semibold text-text max-lg:text-lg">{label}</h2>
-    {page.items.length === 0 ? <SavedRecordEmpty>{status === "ACTIVE" ? "ยังไม่มีรายการที่กำลังติดตาม" : "ยังไม่มีประวัติหยุดติดตาม"}</SavedRecordEmpty> :
+    {page.items.length === 0 ? <EmptyState title={status === "ACTIVE" ? "ยังไม่มีรายการที่กำลังติดตาม" : "ยังไม่มีประวัติหยุดติดตาม"} /> :
       <ul aria-label={`รายการยา${label}`} className="space-y-3 max-lg:space-y-2">{page.items.map((item) => {
         const selected = item.id === selectedId;
         const recordedOn = new Date(status === "ACTIVE" ? item.createdAt : item.stoppedAt ?? item.updatedAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" });

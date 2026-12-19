@@ -45,8 +45,3 @@ export function SavedRecordActions({ children, separated = true, density = "defa
     "flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none",
   )}>{children}</div>;
 }
-
-/** Bounded empty state for a saved-record collection; it never offers an action the page does not already have. */
-export function SavedRecordEmpty({ children }: { children: ReactNode }): React.JSX.Element {
-  return <div className="rounded-panel border border-dashed border-border-strong px-4 py-5 text-text-muted sm:px-5">{children}</div>;
-}

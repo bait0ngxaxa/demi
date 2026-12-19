@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -154,7 +155,7 @@ export function NetworkExportPanel({
             </Button>
           </div>
           {visible.length === 0 ? (
-            <p className="rounded-panel border border-border p-4 text-sm text-text-muted" role="status">ไม่พบหน่วยบริการที่ตรงกับคำค้น</p>
+            <div role="status"><EmptyState title="ไม่พบหน่วยบริการที่ตรงกับคำค้น" /></div>
           ) : (
             <ul aria-label="หน่วยบริการที่เลือกได้" className="min-w-0 divide-y divide-border rounded-panel border border-border">
               {visible.map((hospital) => (

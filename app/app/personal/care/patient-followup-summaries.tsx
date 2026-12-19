@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
   followupAchievementLine,
@@ -14,7 +15,6 @@ import {
   patientFollowupDateText,
   patientFollowupRoundLabel,
 } from "../patient-self-care-presentation";
-import { SavedRecordEmpty } from "../saved-record-card";
 
 const linkClassName = "font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 hover:text-brand focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
 
@@ -60,7 +60,7 @@ export function PatientFollowupSummaries({ relationshipId, followups, plan }: {
       </Link>
     </div> : null}
 
-    {followups.length === 0 ? <div className="mt-4"><SavedRecordEmpty>การติดตามผลเริ่มตั้งแต่ครั้งที่ 3</SavedRecordEmpty></div>
+    {followups.length === 0 ? <EmptyState className="mt-4" title="การติดตามผลเริ่มตั้งแต่ครั้งที่ 3" />
       : <ul className="mt-4 divide-y divide-border border-y border-border max-lg:space-y-3 max-lg:divide-y-0 max-lg:border-y-0">
         {followups.map((item) => {
           const outcome = outcomeText(item);

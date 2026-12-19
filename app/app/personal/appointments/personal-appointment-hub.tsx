@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { TabLinks } from "@/components/ui/tab-links";
 import { formatFamilyParticipantName } from "@/modules/family/presentation/caregiver-relationship-presentation";
@@ -17,7 +18,6 @@ import { FamilyAppointmentRow } from "../../family/grants/[grantId]/appointments
 import { familyHealthSummaryHref } from "../../family/members/family-health-summary-href";
 import { RefreshDelegatedRead } from "../../family/grants/[grantId]/appointments/refresh-delegated-read";
 import { ORDINARY_PATIENT_APPOINTMENT_LINKS, PatientSelfAppointmentRow } from "../patient-self-appointment-content";
-import { PatientSelfEmptyState } from "../patient-self-care-presentation";
 import { personalAppointmentHubHref } from "./personal-appointment-hub-href";
 
 const tabs: readonly { id: PatientSelfAppointmentHubTab; label: string }[] = [
@@ -140,7 +140,7 @@ function SelfAppointments({
           ))}
         </ul>
       ) : self.relationships.length > 0 ? (
-        <PatientSelfEmptyState title={context.tab === "upcoming" ? "ยังไม่มีนัดหมายที่จะถึง" : "ยังไม่มีประวัติการนัดหมาย"} />
+        <EmptyState className="mt-4" title={context.tab === "upcoming" ? "ยังไม่มีนัดหมายที่จะถึง" : "ยังไม่มีประวัติการนัดหมาย"} />
       ) : null}
       {self.nextCursor ? (
         <div className="flex justify-center">
@@ -234,7 +234,7 @@ function FamilyAppointments({
           ))}
         </ul>
       ) : (
-        <PatientSelfEmptyState title={context.tab === "history" ? "ไม่มีประวัติการนัดหมายในช่วง 90 วันที่ผ่านมา" : "ไม่มีนัดหมายที่เข้าเกณฑ์ในช่วง 90 วันข้างหน้า"} />
+        <EmptyState className="mt-4" title={context.tab === "history" ? "ไม่มีประวัติการนัดหมายในช่วง 90 วันที่ผ่านมา" : "ไม่มีนัดหมายที่เข้าเกณฑ์ในช่วง 90 วันข้างหน้า"} />
       )}
       {context.family.nextCursor ? (
         <div className="flex justify-center">

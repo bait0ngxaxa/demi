@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -404,7 +405,7 @@ export function WorkforceImportWorkspace({
           <p className="mt-2 text-sm leading-6 text-muted">
             เลือกรายชื่อเพื่อออกลิงก์ใหม่และพิมพ์ใบ ลิงก์ใช้ได้ 72 ชั่วโมงและใช้ได้ครั้งเดียว
           </p>
-          {pendingRows.length === 0 ? <p className="mt-4 rounded-panel border border-border bg-surface px-4 py-8 text-center text-sm text-muted">ไม่มีรายชื่อที่ต้องเปิดใช้งานในรายการนี้</p> : (
+          {pendingRows.length === 0 ? <EmptyState className="mt-4" title="ไม่มีรายชื่อที่ต้องเปิดใช้งานในรายการนี้" /> : (
             <div className="mt-4 grid gap-6 @5xl/workspace:grid-cols-2">
               {([ ["เจ้าหน้าที่โรงพยาบาลที่รอเปิดใช้งาน", "HOSPITAL_MEMBER"], ["อสม. ที่รอเปิดใช้งาน", "OSM"] ] as const).map(([title, kind]) => {
                 const groupRows = pendingRows.filter((row) => row.kind === kind);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -17,7 +18,6 @@ import {
   formatPatientDateOnly,
   formatPatientDateTime,
   patientProgramStatusLabels,
-  PatientSelfEmptyState,
   PatientSelfHospitalContext,
   PatientSelfHistoryMoreLink,
   patientFollowupDateText,
@@ -180,7 +180,7 @@ export function PatientSelfCareJourneyView({
               ))}
             </HistoryList>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีข้อมูลการคัดกรอง" />
+            <EmptyState className="mt-4" title="ยังไม่มีข้อมูลการคัดกรอง" />
           )}
           {journey.historyPages.screenings.hasMore ? (
             <PatientSelfHistoryMoreLink
@@ -241,7 +241,7 @@ export function PatientSelfCareJourneyView({
               </dl>
             </Panel>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีข้อมูลเริ่มต้น" />
+            <EmptyState className="mt-4" title="ยังไม่มีข้อมูลเริ่มต้น" />
           )}
         </section>
 
@@ -256,7 +256,7 @@ export function PatientSelfCareJourneyView({
               ))}
             </HistoryList>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีโปรแกรมการดูแล" />
+            <EmptyState className="mt-4" title="ยังไม่มีโปรแกรมการดูแล" />
           )}
           {journey.historyPages.programs.hasMore ? (
             <PatientSelfHistoryMoreLink
@@ -284,7 +284,7 @@ export function PatientSelfCareJourneyView({
               ))}
             </HistoryList>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีแผนสุขภาพ" />
+            <EmptyState className="mt-4" title="ยังไม่มีแผนสุขภาพ" />
           )}
           {journey.historyPages.goalPlans.hasMore ? (
             <PatientSelfHistoryMoreLink
@@ -311,7 +311,7 @@ export function PatientSelfCareJourneyView({
               ))}
             </HistoryList>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีข้อมูลติดตาม" />
+            <EmptyState className="mt-4" title="ยังไม่มีข้อมูลติดตาม" />
           )}
           {journey.historyPages.followups.hasMore ? (
             <PatientSelfHistoryMoreLink

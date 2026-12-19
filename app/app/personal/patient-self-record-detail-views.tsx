@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -26,7 +27,6 @@ import {
   formatPatientDateOnly,
   formatPatientDateTime,
   patientProgramStatusLabels,
-  PatientSelfEmptyState,
   PatientSelfHospitalContext,
   patientFollowupRoundLabel,
   patientFollowupServiceRound,
@@ -147,7 +147,7 @@ export function PatientSelfGoalPlanDetailView({
               ))}
             </ul>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีรายการกิจกรรมในแผนนี้" />
+            <EmptyState className="mt-4" title="ยังไม่มีรายการกิจกรรมในแผนนี้" />
           )}
         </section>
       </div>
@@ -235,7 +235,7 @@ export function PatientSelfFollowupDetailView({
               ))}
             </ul>
           ) : (
-            <PatientSelfEmptyState title="ยังไม่มีข้อมูลกิจกรรมในครั้งนี้" />
+            <EmptyState className="mt-4" title="ยังไม่มีข้อมูลกิจกรรมในครั้งนี้" />
           )}
         </section>
 

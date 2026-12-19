@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -196,12 +197,9 @@ export function GoalPlanOverviewView({
               <HistoryRow item={overview.latest} relationshipId={relationshipId} />
             </div>
           ) : (
-            <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
-              <p className="font-semibold text-text">ยังไม่มีแผนสุขภาพสำหรับผู้ป่วยรายนี้</p>
-              <p className="mt-2 text-sm leading-6 text-text-muted">
-                สร้างรอบแรกเพื่อบันทึกเป้าหมายและกิจกรรมของผู้ป่วย
-              </p>
-            </div>
+            <EmptyState className="mt-4" title="ยังไม่มีแผนสุขภาพสำหรับผู้ป่วยรายนี้">
+              สร้างรอบแรกเพื่อบันทึกเป้าหมายและกิจกรรมของผู้ป่วย
+            </EmptyState>
           )}
         </section>
 
@@ -224,10 +222,9 @@ export function GoalPlanOverviewView({
               </ul>
             </div>
           ) : (
-            <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-5 py-8 text-center sm:px-7">
-              <p className="font-semibold text-text">ยังไม่มีประวัติแผนสุขภาพ</p>
-              <p className="mt-2 text-sm leading-6 text-text-muted">ข้อมูลจะปรากฏหลังจากบันทึกแผนสุขภาพรอบแรก</p>
-            </div>
+            <EmptyState className="mt-4" title="ยังไม่มีประวัติแผนสุขภาพ">
+              ข้อมูลจะปรากฏหลังจากบันทึกแผนสุขภาพรอบแรก
+            </EmptyState>
           )}
         </section>
       </div>

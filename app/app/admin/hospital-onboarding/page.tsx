@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
 import { ActionRequiredDot } from "@/components/ui/action-required-dot";
@@ -67,12 +68,9 @@ export default async function HospitalOnboardingReviewPage({
           รายการคำขอที่รอตรวจสอบ
         </h2>
         {applications.length === 0 ? (
-          <div className="rounded-panel border border-dashed border-border bg-surface px-5 py-12 text-center sm:px-8">
-            <p className="text-lg font-semibold">ไม่มีคำขอที่รอตรวจสอบ</p>
-            <p className="mt-2 text-sm leading-6 text-muted">
-              เมื่อมีผู้สมัครส่งคำขอ รายการจะปรากฏที่หน้านี้
-            </p>
-          </div>
+          <EmptyState title="ไม่มีคำขอที่รอตรวจสอบ">
+            เมื่อมีผู้สมัครส่งคำขอ รายการจะปรากฏที่หน้านี้
+          </EmptyState>
         ) : (
           <div className="overflow-hidden rounded-panel border border-border bg-surface">
             <div className="divide-y divide-line">

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { DirectoryFilterSelect, DirectoryFilters } from "@/components/ui/directory-filters";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
@@ -238,16 +239,11 @@ export function AssignedPatientDirectoryView({
                 <Pagination result={result} />
               </div>
             ) : (
-              <div className="mt-4 rounded-panel border border-dashed border-border bg-surface px-4 py-6 text-center lg:px-7 lg:py-8">
-                <p className="font-semibold text-text">
-                  {patientDirectoryEmptyCopy(result.value, appliedFilters.length, "ยังไม่มีผู้ป่วยที่ได้รับมอบหมายในขอบเขตที่ใช้งานได้")}
-                </p>
-                <p className="mt-2 text-sm leading-6 text-text-muted">
-                  {hasCriteria
+              <EmptyState className="mt-4" title={patientDirectoryEmptyCopy(result.value, appliedFilters.length, "ยังไม่มีผู้ป่วยที่ได้รับมอบหมายในขอบเขตที่ใช้งานได้")}>
+                {hasCriteria
                     ? "ลองเปลี่ยนคำค้นหาหรือล้างตัวกรอง"
                     : "หากรายชื่อไม่ครบ ติดต่อแอดมินโรงพยาบาล"}
-                </p>
-              </div>
+              </EmptyState>
             )}
           </section>
         ) : null}
