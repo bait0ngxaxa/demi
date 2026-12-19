@@ -334,7 +334,7 @@ describe("Hospital reporting dashboard presentation", () => {
       for (const link of links) expect(link.className).not.toMatch(/bg-action|border-border/u);
     });
 
-    it("shows no switch for a Hospital without child Hospitals, but keeps the select of several Hospitals", () => {
+    it("shows no switch for a Hospital without child Hospitals, but keeps the picker of several Hospitals", () => {
       const single = renderScope([]);
       expect(single.querySelector('nav[aria-label="ขอบเขตรายงาน"]')).toBeNull();
       expect(single.querySelector("#hospital-report-target")).toBeNull();
@@ -344,7 +344,10 @@ describe("Hospital reporting dashboard presentation", () => {
       expect(several.querySelector('nav[aria-label="ขอบเขตรายงาน"]')).toBeNull();
       expect(select?.querySelectorAll("option")).toHaveLength(2);
       expect(several.querySelector("header")?.nextElementSibling?.contains(select)).toBe(true);
-      expect(select?.closest("form")?.querySelector('button[type="submit"]')?.textContent).toBe("เปิดรายงาน");
+      const form = select?.closest("form");
+      expect(form?.querySelector<HTMLInputElement>('input[type="hidden"][name="view"]')?.value).toBe("overview");
+      expect(form?.querySelector("button")).toBeNull();
+      for (const name of ["max-w-xl", "rounded-control", "border-border-strong", "bg-surface", "px-4", "py-1.5"]) expect(form?.parentElement?.classList).toContain(name);
     });
   });
 

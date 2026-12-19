@@ -9,6 +9,7 @@ vi.mock("next/form", () => ({ default: (props: ComponentProps<"form">) => <form 
 
 import { MobileNavigationGlyph } from "@/components/app-shell/mobile-navigation-glyph";
 import { HomeHospitalChip } from "./home-hospital-chip";
+import { HomeHospitalSwitcher } from "./home-hospital-switcher";
 
 function renderChip(props: React.ComponentProps<typeof HomeHospitalChip>): HTMLElement {
   const root = document.createElement("div");
@@ -43,6 +44,35 @@ describe("layout contract — DESIGN.md HOSPITAL-SUBTITLE-A", () => {
     for (const name of ["absolute", "inset-0", "size-full", "opacity-0", "cursor-pointer"]) expect(select?.classList).toContain(name);
     for (const name of ["relative", "min-h-12", "has-[select:focus-visible]:ring-4", "has-[select:focus-visible]:ring-offset-header-surface"]) expect(row?.classList).toContain(name);
     expect(root.innerHTML).not.toMatch(/rounded-pill|bg-surface|truncate|text-white/u);
+  });
+});
+
+describe("HomeHospitalSwitcher options", () => {
+  function renderSwitcher(props: Partial<React.ComponentProps<typeof HomeHospitalSwitcher>> = {}): HTMLFormElement {
+    const root = document.createElement("div");
+    root.innerHTML = renderToStaticMarkup(<HomeHospitalSwitcher {...context} {...several} {...props} />);
+    const form = root.querySelector("form");
+    if (!form) throw new Error("Expected a hospital selection form");
+    return form;
+  }
+
+  it("submits hidden fields with the Hospital, and has none by default", () => {
+    const form = renderSwitcher({ hiddenFields: { view: "service" } });
+    expect([...form.querySelectorAll("input")].map(({ name, type, value }) => [name, type, value])).toEqual([["view", "hidden", "service"]]);
+    expect([...new FormData(form)]).toEqual([["view", "service"], ["hospitalId", "id-2"]]);
+    expect([...new FormData(renderSwitcher())]).toEqual([["hospitalId", "id-2"]]);
+  });
+
+  it.each([
+    [undefined, "header-surface", "surface"],
+    ["header", "header-surface", "surface"],
+    ["surface", "surface", "header-surface"],
+  ] as const)("offsets the focus ring of the row and the no-JS button for surface=%s", (surface, used, unused) => {
+    const form = renderSwitcher({ surface });
+    const row = form.querySelector("select")?.parentElement;
+    expect(row?.classList.contains(`has-[select:focus-visible]:ring-offset-${used}`)).toBe(true);
+    expect(row?.classList.contains(`has-[select:focus-visible]:ring-offset-${unused}`)).toBe(false);
+    expect(form.querySelector("noscript")?.textContent).toMatch(new RegExp(`focus-visible:ring-offset-${used}"`, "u"));
   });
 });
 
