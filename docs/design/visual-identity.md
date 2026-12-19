@@ -83,7 +83,7 @@ The header family keeps four separate jobs. Phase VI.7 adds decorative artwork t
 
 | Component | Job | Artwork |
 | --- | --- | --- |
-| [`HomeHero`](../../src/components/home/home-hero.tsx) | Title of `/app` and `/app/personal`, Hospital chip, next appointment or primary action | Optional `artwork`: 48 px on phones, 56 px from `sm`, beside the title only |
+| [`HomeHero`](../../src/components/home/home-hero.tsx) | Title of `/app` and `/app/personal`, Hospital subtitle or switch row, next appointment or primary action | Optional `artwork`: 48 px on phones, 56 px from `sm`, beside the title and Hospital subtitle only |
 | [`PageHeader`](../../src/components/ui/page-header.tsx) | Content header: title, description, desktop breadcrumbs, context, actions; first renders the `MobileTopBar` | Optional `artwork`: 40 px, 48 px from `lg`, beside the title only. Callers opt in. |
 | [`AppHeader`](../../src/components/app-shell/app-header.tsx) | Mobile/tablet root-screen bar: DEMI wordmark and workspace label, 56 px, sticky | 32 px `workspace-entry` beside the wordmark, Personal workspace only |
 | `MobileTopBar` | Up/Close and title on stack and flow screens (ADR-0036) | None |
