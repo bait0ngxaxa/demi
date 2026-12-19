@@ -24,20 +24,17 @@ export function HospitalReportTargetSelector({ hospitals, parentGroups, selectio
   return <div className="mt-5 min-w-0 space-y-3">
     {/* A single, already selected segment would do nothing. */}
     {hasNetwork ? <HospitalReportScopeSwitch childCount={count} current={network ? "network" : "own"} ownHref={`${routeBase}?hospitalId=${encodeURIComponent(ownId)}`} routeBase={routeBase} /> : null}
-    {/* The vertical padding is the ring's offset plus width, so keyboard focus stays inside the field. */}
     {ownHospital ? (
-      <div className="max-w-xl rounded-control border border-border-strong bg-surface px-4 py-1.5">
-        <HomeHospitalSwitcher
-          action={routeBase}
-          fieldName="hospitalId"
-          groups={[{ label: null, options: hospitals.map(({ id, name }) => ({ value: id, label: name })) }]}
-          hiddenFields={view ? { view } : undefined}
-          selectId="hospital-report-target"
-          selectedLabel={ownHospital.name}
-          selectedValue={ownHospital.id}
-          surface="surface"
-        />
-      </div>
+      <HomeHospitalSwitcher
+        action={routeBase}
+        fieldName="hospitalId"
+        groups={[{ label: null, options: hospitals.map(({ id, name }) => ({ value: id, label: name })) }]}
+        hiddenFields={view ? { view } : undefined}
+        presentation="field"
+        selectId="hospital-report-target"
+        selectedLabel={ownHospital.name}
+        selectedValue={ownHospital.id}
+      />
     ) : null}
   </div>;
 }

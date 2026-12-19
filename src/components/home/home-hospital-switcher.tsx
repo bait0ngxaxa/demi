@@ -31,17 +31,18 @@ function opensList({ altKey, key }: KeyboardEvent): boolean {
 type HomeHospitalSwitcherProps = SwitchableHomeHospital & {
   /** Submitted together with the Hospital, e.g. the report's current view. */
   hiddenFields?: Readonly<Record<string, string>>;
-  /** What the row sits on: the focus ring's offset is painted in that colour. */
-  surface?: "header" | "surface";
+  /** `row` sits on a header panel; `field` is a white form field on the page, and all of it opens the picker. */
+  presentation?: "row" | "field";
 };
 
-const ROW_RING_OFFSET = {
-  header: "has-[select:focus-visible]:ring-offset-header-surface",
-  surface: "has-[select:focus-visible]:ring-offset-surface",
+const ROW_CLASS = {
+  row: "min-h-12 has-[select:focus-visible]:ring-offset-header-surface",
+  field: "min-h-15.5 max-w-xl border border-border-strong bg-surface px-4 py-1.5 has-[select:focus-visible]:ring-offset-surface",
 } as const;
+/** The no-JS button is below the row, so in `field` it sits on the page, not on the white field. */
 const BUTTON_RING_OFFSET = {
-  header: "focus-visible:ring-offset-header-surface",
-  surface: "focus-visible:ring-offset-surface",
+  row: "focus-visible:ring-offset-header-surface",
+  field: "focus-visible:ring-offset-canvas",
 } as const;
 
 /**
@@ -54,10 +55,10 @@ export function HomeHospitalSwitcher({
   fieldName,
   groups,
   hiddenFields = {},
+  presentation = "row",
   selectId,
   selectedLabel,
   selectedValue,
-  surface = "header",
 }: HomeHospitalSwitcherProps): React.JSX.Element {
   const [value, setValue] = useState(selectedValue);
   const [renderedValue, setRenderedValue] = useState(selectedValue);
@@ -112,7 +113,7 @@ export function HomeHospitalSwitcher({
     <Form action={action} className="min-w-0">
       {Object.entries(hiddenFields).map(([name, hiddenValue]) => <input key={name} name={name} type="hidden" value={hiddenValue} />)}
       <label className="sr-only" htmlFor={selectId}>เปลี่ยนโรงพยาบาล</label>
-      <div className={classNames("relative flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-control has-[select:focus-visible]:ring-4 has-[select:focus-visible]:ring-focus-ring has-[select:focus-visible]:ring-offset-2", ROW_RING_OFFSET[surface])}>
+      <div className={classNames("relative flex min-w-0 items-center justify-between gap-3 rounded-control has-[select:focus-visible]:ring-4 has-[select:focus-visible]:ring-focus-ring has-[select:focus-visible]:ring-offset-2", ROW_CLASS[presentation])}>
         {/* The select already announces its label and value. */}
         <span aria-hidden="true" className="min-w-0"><HomeHospitalName name={currentLabel} /></span>
         <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong">
@@ -147,7 +148,7 @@ export function HomeHospitalSwitcher({
         </select>
       </div>
       <noscript>
-        <button className={classNames("min-h-11 rounded-control text-sm font-semibold text-brand-strong underline underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2", BUTTON_RING_OFFSET[surface])} type="submit">เปลี่ยน</button>
+        <button className={classNames("min-h-11 rounded-control text-sm font-semibold text-brand-strong underline underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2", BUTTON_RING_OFFSET[presentation])} type="submit">เปลี่ยน</button>
       </noscript>
     </Form>
   );
