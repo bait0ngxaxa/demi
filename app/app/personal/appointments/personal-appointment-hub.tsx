@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
+import { TabLinks } from "@/components/ui/tab-links";
 import { formatFamilyParticipantName } from "@/modules/family/presentation/caregiver-relationship-presentation";
 import type { PatientSelfAppointmentHubTab } from "@/modules/patient-self/services/patient-self-care-query-service";
 import type {
@@ -76,27 +77,21 @@ function SubjectSwitcher({ context }: { context: PersonalAppointmentHubPageConte
 
 function HubTabs({ context }: { context: PersonalAppointmentHubPageContext }): React.JSX.Element {
   return (
-    <nav aria-label="ส่วนของรายการนัดหมาย" className="overflow-x-auto border-b border-border max-lg:border-b-0">
-      {/* Below lg a two-segment control filling the width (LocalNavigation look); from lg underlined tabs. */}
-      <ul className="flex min-w-max gap-2 max-lg:min-w-0 max-lg:gap-1 max-lg:rounded-panel max-lg:bg-surface-muted max-lg:p-1">
-        {tabs.map(({ id, label }) => (
-          <li className="max-lg:flex-1" key={id}>
-            <Link
-              aria-current={context.tab === id ? "page" : undefined}
-              className={`inline-flex min-h-12 items-center border-b-2 px-4 text-sm font-semibold max-lg:min-h-11 max-lg:w-full max-lg:justify-center max-lg:rounded-control max-lg:border-b-0 max-lg:focus-visible:outline-none max-lg:focus-visible:ring-4 max-lg:focus-visible:ring-focus-ring ${context.tab === id ? "border-action-primary text-brand-strong max-lg:bg-surface max-lg:shadow-surface" : "border-transparent text-text-muted hover:text-text"}`}
-              href={personalAppointmentHubHref({
-                subject: context.selected?.key,
-                tab: id,
-                hospital: context.self?.selectedRelationshipId,
-              })}
-              prefetch={false}
-            >
-              {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <TabLinks
+      items={tabs.map(({ id, label }) => ({
+        key: id,
+        label,
+        href: personalAppointmentHubHref({
+          subject: context.selected?.key,
+          tab: id,
+          hospital: context.self?.selectedRelationshipId,
+        }),
+        current: context.tab === id,
+      }))}
+      label="ส่วนของรายการนัดหมาย"
+      segmentedBelowLg
+      variant="underline"
+    />
   );
 }
 

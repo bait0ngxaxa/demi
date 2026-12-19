@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { TabLinks } from "@/components/ui/tab-links";
 import { SearchInput } from "@/components/ui/search-input";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import type {
@@ -136,25 +137,24 @@ export function WorkforceWorkspace({
           <Link className={buttonClassName({ variant: "primary" })} href={addHref}>เพิ่มเจ้าหน้าที่ / อสม.</Link>
         </div>
 
-        <nav aria-label="ประเภทเจ้าหน้าที่และ อสม." className="mt-6 flex flex-wrap gap-2 border-b border-line">
-          {([
+        <TabLinks
+          className="mt-6"
+          items={([
             ["staff", "เจ้าหน้าที่โรงพยาบาล"],
             ["osm", "อสม."],
             ["pending", `รอเปิดใช้งาน (${workforce.pendingCount})`],
-          ] as const).map(([value, label]) => (
-            <Link
-              aria-current={tab === value ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-semibold ${tab === value ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
-              href={directoryHref(selectedHospitalId, value, pageInfo.search, pageInfo.status, pageInfo.selfRegistration, {
-                staffCursor: pageInfo.staffCursor,
-                osmCursor: pageInfo.osmCursor,
-              })}
-              key={value}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+          ] as const).map(([value, label]) => ({
+            key: value,
+            label,
+            href: directoryHref(selectedHospitalId, value, pageInfo.search, pageInfo.status, pageInfo.selfRegistration, {
+              staffCursor: pageInfo.staffCursor,
+              osmCursor: pageInfo.osmCursor,
+            }),
+            current: tab === value,
+          }))}
+          label="ประเภทเจ้าหน้าที่และ อสม."
+          variant="underline"
+        />
 
         <Panel className="mt-6">
           <Form action="/app/workforce" className="grid gap-4 sm:grid-cols-[1fr_16rem_16rem_auto] sm:items-end">

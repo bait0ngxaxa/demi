@@ -10,12 +10,12 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { CollapsibleBelowLg } from "@/components/ui/collapsible-below-lg";
 import { ChevronGlyph } from "@/components/ui/glyphs";
-import { HorizontalTabNav } from "@/components/ui/horizontal-tab-nav";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
 import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { TabLinks } from "@/components/ui/tab-links";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import {
   APPOINTMENT_LOCATION_LABELS,
@@ -380,22 +380,11 @@ export function WorkAppointmentView({
         </CollapsibleBelowLg>
       </Panel>
 
-      <HorizontalTabNav className="overflow-x-auto border-b border-border" label="ส่วนของรายการนัดหมาย">
-        <ul className="flex min-w-max gap-2">
-          {visibleTabs.map(({ id, label }) => (
-            <li key={id}>
-              <Link
-                aria-current={page.tab === id ? "page" : undefined}
-                className={`inline-flex min-h-12 items-center border-b-2 px-3 text-sm font-semibold lg:px-4 ${page.tab === id ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
-                href={buildHref(page, id)}
-                prefetch={false}
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </HorizontalTabNav>
+      <TabLinks
+        items={visibleTabs.map(({ id, label }) => ({ key: id, label, href: buildHref(page, id), current: page.tab === id }))}
+        label="ส่วนของรายการนัดหมาย"
+        variant="underline"
+      />
 
       {pendingScope ? <PendingScopeSummary page={page} scope={pendingScope} /> : null}
 

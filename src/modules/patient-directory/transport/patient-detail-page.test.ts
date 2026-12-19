@@ -132,6 +132,7 @@ const expandedPageComponents = new Set([
   "PatientNextStepPanel",
   "PatientProgramView",
   "PatientSummary",
+  "TabLinks",
 ]);
 
 function containsString(value: unknown, needle: string, seen = new Set<object>()): boolean {

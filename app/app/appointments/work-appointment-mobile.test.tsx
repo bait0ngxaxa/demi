@@ -254,8 +254,8 @@ describe("M5-4 appointments work list", () => {
       expect(search?.className).toContain("max-lg:w-full");
       expect(clear?.className).not.toContain("w-full");
       expect(next?.className).toContain("max-lg:w-full");
-      expect(tab?.className).toContain("px-3");
-      expect(tab?.className).toContain("lg:px-4");
+      expect(tab?.classList.contains("px-4")).toBe(true);
+      expect(tab?.classList.contains("max-lg:px-3")).toBe(true);
       expect(tab?.className).toContain("min-h-12");
     });
 
