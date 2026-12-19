@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { TabLinks } from "@/components/ui/tab-links";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import type { ActivationMethodFilter, UserDirectoryStatus, UserKind } from "@/modules/user-management/domain/user-management-values";
 import type { UserDirectoryPage } from "@/modules/user-management/services/user-directory-service";
@@ -161,18 +162,17 @@ export function UsersDirectory({ hospitals, page, filters }: {
           </div>
         </Panel>
 
-        <nav aria-label="ประเภทผู้ใช้งาน" className="mt-6 flex flex-wrap gap-2 border-b border-line">
-          {(["staff", "osm", "patient"] as const).map((kind) => (
-            <Link
-              aria-current={filters.kind === kind ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-semibold ${filters.kind === kind ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
-              href={directoryHref(hospitalId, filters, { kind, cursor: null })}
-              key={kind}
-            >
-              {USER_KIND_LABELS[kind]}
-            </Link>
-          ))}
-        </nav>
+        <TabLinks
+          className="mt-6"
+          items={(["staff", "osm", "patient"] as const).map((kind) => ({
+            key: kind,
+            label: USER_KIND_LABELS[kind],
+            href: directoryHref(hospitalId, filters, { kind, cursor: null }),
+            current: filters.kind === kind,
+          }))}
+          label="ประเภทผู้ใช้งาน"
+          variant="underline"
+        />
 
         <Panel aria-label="ค้นหาและกรองผู้ใช้" className="mt-4 space-y-3">
           <DirectoryFilters

@@ -5,12 +5,11 @@ import { expect, it } from "vitest";
 import { listRepoSourceFiles, readRepoSource, REPO_SCAN_TEST_TIMEOUT_MS } from "../tests/support/repo-source-index";
 
 const EXEMPT: Readonly<Record<string, string>> = {
-  "app/app/appointments/work-appointment-view.tsx": "The tabs are links in HorizontalTabNav.",
   "app/app/hospitals/reporting/hospital-report-workspace.tsx": "LocalNavigation items are buttons.",
-  "app/app/patients/[relationshipId]/page.tsx": "The patient detail tabs are links in HorizontalTabNav.",
-  "app/app/personal/appointments/personal-appointment-hub.tsx": "The scrollable tab and filter rows contain links.",
+  "app/app/personal/appointments/personal-appointment-hub.tsx": "The scrollable filter rows contain links.",
   "app/app/services/care-tracking-workspace-view.tsx": "The two filter rows contain submit buttons. RoundStrip uses ScrollRegion.",
   "src/components/hospital-content/hospital-content-image-carousel.tsx": "The carousel scroller already has a tab stop and handles arrow keys.",
+  "src/components/ui/tab-links.tsx": "The tabs are links in HorizontalTabNav.",
 };
 
 const OVERFLOW_UTILITY = /(?:^|[\s:])!?overflow-x-(?:auto|scroll)!?(?=\s|$)/u;

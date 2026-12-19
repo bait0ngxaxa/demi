@@ -141,8 +141,11 @@ describe("layout contract — DESIGN.md Content Width and Responsive Layout", ()
     const detail = source("app/app/patients/[relationshipId]/page.tsx");
     expect(detail).toContain("content-detail");
     expect(detail).toContain("grid-cols-2");
-    expect(detail).toContain("overflow-x-auto");
-    expect(detail).toContain("min-w-max");
+    // TABS-1: the detail tabs scroll sideways through the shared underline bar.
+    expect(detail).toMatch(/<TabLinks\b[\s\S]*?variant="underline"/u);
+    const tabLinks = source("src/components/ui/tab-links.tsx");
+    expect(tabLinks).toContain("overflow-x-auto");
+    expect(tabLinks).toContain("min-w-max");
     const assigned = source("app/app/patients/assigned/assigned-patient-directory-view.tsx");
     expect(assigned).toContain("content-workspace");
     expect(assigned).toContain("<PatientLookupForm");

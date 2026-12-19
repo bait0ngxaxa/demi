@@ -72,6 +72,22 @@ beforeEach(() => {
   hooks.pending = false;
 });
 
+function groupLinks(group: HospitalPatientServiceRequestPage["group"]): string[] {
+  const nav = /<nav[^>]*aria-label="กลุ่มคำขอบริการ"[^>]*>[\s\S]*?<\/nav>/u.exec(render([], { group }))?.[0] ?? "";
+  return [...nav.matchAll(/<a\b[^>]*>/gu)].map(([tag]) => tag);
+}
+
+describe("layout contract — DESIGN.md TABS-1", () => {
+  it("draws the request groups as tabs, not buttons", () => {
+    const links = groupLinks("PENDING");
+    expect(links).toHaveLength(3);
+    for (const tag of links) {
+      expect(tag).toContain("border-b-2");
+      expect(tag).not.toMatch(/bg-action|bg-surface|border-border|active:/u);
+    }
+  });
+});
+
 describe("Hospital request review workspace", () => {
   it("marks pending review rows and clears the dot when the record leaves PENDING", () => {
     expect(render([request])).toContain("คำขอรับบริการรอพิจารณา 1 รายการ");
@@ -88,6 +104,15 @@ describe("Hospital request review workspace", () => {
     expect(markup).not.toContain("หน้านี้ไม่ได้กรองตามโรงพยาบาล");
     expect(markup).not.toContain("พบ 0");
     expect(markup).not.toContain("hospitalId=");
+  });
+
+  it("shows the groups as links with the open group current", () => {
+    const links = groupLinks("APPROVED");
+    expect(links.map((tag) => [/group=(\w+)/u.exec(tag)?.[1], tag.includes('aria-current="page"')])).toEqual([
+      ["PENDING", false],
+      ["APPROVED", true],
+      ["HISTORY", false],
+    ]);
   });
 
   it.each([

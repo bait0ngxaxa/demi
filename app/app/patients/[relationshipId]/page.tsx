@@ -8,13 +8,13 @@ import { decideAccountRecoveryIssuePolicy } from "@/modules/account-security/pol
 import { hasPatientActivationHospitalScope } from "@/modules/patient-activation/policies/patient-activation-policy";
 import { getPatientActivationCandidateForRelationship } from "@/modules/patient-activation/services/patient-activation-query-service";
 import type { PatientActivationCandidate } from "@/modules/patient-activation/services/patient-activation-query-service";
-import { HorizontalTabNav } from "@/components/ui/horizontal-tab-nav";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { TabLinks } from "@/components/ui/tab-links";
 import { getPatientClassificationLabel } from "@/modules/patient-classification/presentation/patient-classification-labels";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import { getPatientBaselineNavigationState } from "@/modules/patient-baseline/services/patient-baseline-query-service";
@@ -641,22 +641,17 @@ export default async function PatientDetailPage({
         />
       )}
 
-      <HorizontalTabNav className="mt-6 overflow-x-auto border-b border-border" label="แท็บรายละเอียดผู้ป่วย">
-        <ul className="flex min-w-max gap-2">
-          {visibleTabs.map(({ id, label }) => (
-            <li key={id}>
-              <Link
-                aria-current={tab === id ? "page" : undefined}
-                className={`inline-flex min-h-12 items-center border-b-2 px-4 text-sm font-semibold max-lg:px-3 ${tab === id ? "border-action-primary text-brand-strong" : "border-transparent text-text-muted hover:text-text"}`}
-                href={patientTabHref(patient.patientHospitalRelationshipId, id)}
-                prefetch={false}
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </HorizontalTabNav>
+      <TabLinks
+        className="mt-6"
+        items={visibleTabs.map(({ id, label }) => ({
+          key: id,
+          label,
+          href: patientTabHref(patient.patientHospitalRelationshipId, id),
+          current: tab === id,
+        }))}
+        label="แท็บรายละเอียดผู้ป่วย"
+        variant="underline"
+      />
 
       <div className="pt-6">
         {tab === "overview" ? (

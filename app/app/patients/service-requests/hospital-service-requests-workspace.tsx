@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { ActionRequiredDot } from "@/components/ui/action-required-dot";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { TabLinks } from "@/components/ui/tab-links";
 import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
@@ -143,19 +144,17 @@ export function HospitalPatientServiceRequestsWorkspace({
         title="คำขอบริการผู้ป่วย"
       />
 
-      <nav aria-label="กลุ่มคำขอบริการ" className="mt-6 flex flex-wrap gap-2">
-        {hospitalServiceRequestGroups.map(({ key, label }) => (
-          <Link
-            aria-current={key === page.group ? "page" : undefined}
-            className={buttonClassName({ variant: key === page.group ? "primary" : "secondary", size: "compact" })}
-            href={hospitalServiceRequestListHref(key)}
-            key={key}
-            prefetch={false}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <TabLinks
+        className="mt-6"
+        items={hospitalServiceRequestGroups.map(({ key, label }) => ({
+          key,
+          label,
+          href: hospitalServiceRequestListHref(key),
+          current: key === page.group,
+        }))}
+        label="กลุ่มคำขอบริการ"
+        variant="underline"
+      />
 
       <div aria-atomic="true" aria-live="polite" className="mt-4 rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" ref={feedbackRef} tabIndex={-1}>
         {pending ? <Alert variant="info">กำลังบันทึกผลการดำเนินการ กรุณารอสักครู่</Alert> : null}
