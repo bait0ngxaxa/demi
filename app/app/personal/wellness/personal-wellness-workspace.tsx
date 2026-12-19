@@ -17,6 +17,7 @@ import { PersonalMealWorkspace } from "./personal-meal-workspace";
 import { PersonalExerciseWorkspace } from "./personal-exercise-workspace";
 import { PersonalWeightGoalWorkspace } from "./personal-weight-goal-workspace";
 import { createWellnessPrivateAuthority } from "./wellness-private-authority";
+import { formatPatientIsoDate } from "../patient-self-care-presentation";
 
 type Props = { mealPage: PersonalMealPage; exercisePage: PersonalExercisePage; weightGoal: PersonalWeightGoalDto | null; today: string; mealNonce: string; exerciseNonce: string; weightGoalNonce: string };
 type Session = Pick<Props, "mealPage" | "exercisePage" | "weightGoal" | "mealNonce" | "exerciseNonce" | "weightGoalNonce">;
@@ -106,7 +107,7 @@ export function PersonalWellnessWorkspace({ mealPage, exercisePage, weightGoal, 
         <p id="wellness-date-help" className="text-sm text-text-muted">วันนี้หรือย้อนหลัง</p>
         {dateError ? <Alert variant="warning">{dateError}</Alert> : null}
         <div aria-live="polite" aria-busy={pending} className="space-y-3">
-          <h2 className="text-xl font-semibold">ภาพรวมวันที่ <time dateTime={date}>{date}</time></h2>
+          <h2 className="text-xl font-semibold">ภาพรวมวันที่ <time dateTime={date}>{formatPatientIsoDate(date)}</time></h2>
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-control bg-surface-muted p-4"><dt className="text-sm text-text-muted">มื้ออาหารที่บันทึก</dt><dd className={`mt-2 font-semibold leading-relaxed text-brand-strong ${mealSummary?.count ? "text-2xl" : "text-base"}`}>{mealSummary ? mealSummary.count ? `${mealSummary.count.toLocaleString("th-TH")} รายการ` : "ยังไม่มีบันทึกมื้ออาหาร" : "ข้อมูลสรุปล่าสุดยังไม่พร้อม กรุณาโหลดรายการล่าสุดในหัวข้อนี้"}</dd></div>
             <div className="rounded-control bg-surface-muted p-4"><dt className="text-sm text-text-muted">กิจกรรมที่บันทึก</dt><dd className={`mt-2 font-semibold leading-relaxed text-brand-strong ${exerciseSummary?.count ? "text-2xl" : "text-base"}`}>{exerciseSummary ? exerciseSummary.count ? `${exerciseSummary.count.toLocaleString("th-TH")} รายการ` : "ยังไม่มีบันทึกการออกกำลังกาย" : "ข้อมูลสรุปล่าสุดยังไม่พร้อม กรุณาโหลดรายการล่าสุดในหัวข้อนี้"}</dd>

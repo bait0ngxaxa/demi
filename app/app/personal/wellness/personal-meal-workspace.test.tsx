@@ -114,7 +114,7 @@ describe("Meal UI contract states (server-rendered evidence)", () => {
       expect(card.querySelector(`time[datetime="${row.occurredOn}"]`)).not.toBeNull();
       expect([...card.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["แก้ไข", "ลบ"]);
     }
-    expect(cards[0].querySelector("button")?.getAttribute("aria-label")).toBe(`แก้ไข ของว่าง วันที่ ${row.occurredOn}`);
+    expect(cards[0].querySelector("button")?.getAttribute("aria-label")).toBe(`แก้ไข ของว่าง วันที่ 3 ตุลาคม 2569`);
     const longText = [...cards[1].querySelectorAll("p")].find((element) => element.textContent === long);
     expect(longText?.className).toContain("break-words"); expect(longText?.className).toContain("whitespace-pre-wrap");
     expect(cards[2].textContent).toContain("ไม่ได้บันทึกรายละเอียด");
@@ -128,7 +128,7 @@ describe("Meal UI contract states (server-rendered evidence)", () => {
     host.innerHTML = renderToStaticMarkup(<PersonalMealWorkspace initialPage={{ items: [], nextCursor: null }} today={row.occurredOn} date={row.occurredOn} initialNonce={row.id} authority={authority} />);
     const history = host.querySelector('[aria-label="ประวัติมื้ออาหาร"]');
     expect(history?.querySelector("ul")).toBeNull();
-    expect(history?.textContent).toContain("ยังไม่มีบันทึกมื้ออาหาร ในวันที่ 2026-10-03");
+    expect(history?.textContent).toContain("ยังไม่มีบันทึกมื้ออาหาร ในวันที่ 3 ตุลาคม 2569");
     expect(history?.textContent).toContain("โหลดรายการล่าสุด");
   });
 });

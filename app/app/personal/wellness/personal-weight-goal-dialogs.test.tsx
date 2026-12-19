@@ -100,7 +100,7 @@ describe("weight goal focused dialogs", () => {
     expect(payload.get("targetWeightKg")).toBe("72.5");
     expect(payload.get("expectedUpdatedAt")).toBe(goal.updatedAt);
     expect(dialog()).toBeNull();
-    expect(host.textContent).toContain("2027-03-01");
+    expect(host.querySelector('time[datetime="2027-03-01"]')?.textContent).toBe("1 มีนาคม 2570");
     expect(host.textContent).toContain("บันทึกเป้าหมายแล้ว");
   });
 
@@ -151,7 +151,7 @@ describe("weight goal focused dialogs", () => {
 
     expect(dialog()?.querySelector("h2")?.textContent).toBe("ยืนยันการลบเป้าหมาย");
     expect(dialog()?.textContent).toContain("72.5 กก.");
-    expect(dialog()?.textContent).toContain("2025-02-01");
+    expect(dialog()?.querySelector('time[datetime="2025-02-01"]')?.textContent).toBe("1 กุมภาพันธ์ 2568");
     expect(dialog()?.textContent).toContain("ไม่ลบบันทึกน้ำหนักที่คุณวัดเอง");
     expect(document.activeElement).toBe(button("ยกเลิก", dialog() ?? host));
 
