@@ -5,10 +5,22 @@ import { describe, expect, it } from "vitest";
 
 import { HomeHero } from "./home-hero";
 
+const single: React.ComponentProps<typeof HomeHero>["hospital"] = {
+  action: "/app",
+  fieldName: "hospitalId",
+  groups: [{ label: null, options: [{ value: "h1", label: "โรงพยาบาลเดมิ" }] }],
+  selectId: "home-hospital",
+  selectedLabel: "โรงพยาบาลเดมิ",
+  selectedValue: "h1",
+};
+const none = { ...single, emptyLabel: "ระบบ DEMI ทั้งหมด", groups: [], selectedLabel: null, selectedValue: null };
+// Two groups of one: "several" counts the options across groups.
+const several = { ...single, groups: [...single.groups, { label: "เครือข่ายเดมิ", options: [{ value: "h2", label: "รพ.สต. บ้านใหม่" }] }] };
+
 function renderHero(props: Partial<React.ComponentProps<typeof HomeHero>> = {}): HTMLElement {
   const root = document.createElement("div");
   root.innerHTML = renderToStaticMarkup(
-    <HomeHero chip={<p data-chip="">โรงพยาบาลเดมิ</p>} headingId="home-heading" name="สมหญิง" title="สวัสดี" {...props}>
+    <HomeHero headingId="home-heading" hospital={single} name="สมหญิง" title="สวัสดี" {...props}>
       <article data-child="">นัดถัดไป</article>
     </HomeHero>,
   );
@@ -16,15 +28,27 @@ function renderHero(props: Partial<React.ComponentProps<typeof HomeHero>> = {}):
 }
 
 describe("HomeHero", () => {
-  it("keeps the original title row without artwork", () => {
-    const root = renderHero();
-    const heading = root.querySelector("h1");
-    expect(root.querySelector("img")).toBeNull();
-    expect(heading?.parentElement?.lastElementChild?.hasAttribute("data-chip")).toBe(true);
-    expect(heading?.parentElement?.firstElementChild).toBe(heading);
+  it.each([["one Hospital", single, "โรงพยาบาลเดมิ"], ["no Hospital", none, "ระบบ DEMI ทั้งหมด"]] as const)(
+    "puts %s directly under the heading in the heading's own column, with or without artwork", (_case, hospital, text) => {
+      for (const artwork of [undefined, "patient-workspace"] as const) {
+        const root = renderHero({ artwork, hospital });
+        const column = root.querySelector("h1")?.parentElement;
+        expect(Array.from(column?.children ?? [], (child) => child.tagName)).toEqual(["H1", "P"]);
+        expect(column?.lastElementChild?.textContent).toBe(text);
+        expect(root.querySelector("form, select")).toBeNull();
+        expect(root.querySelectorAll("img")).toHaveLength(artwork ? 1 : 0);
+      }
+    });
+
+  it("gives several Hospitals a row of their own after the artwork and title", () => {
+    const root = renderHero({ artwork: "patient-workspace", hospital: several });
+    const column = root.querySelector("h1")?.parentElement;
+    expect(Array.from(column?.children ?? [], (child) => child.tagName)).toEqual(["H1"]);
+    expect(column?.parentElement?.nextElementSibling?.querySelector("form select")?.id).toBe("home-hospital");
+    expect(root.querySelector("section")?.lastElementChild?.hasAttribute("data-child")).toBe(true);
   });
 
-  it("places decorative workspace artwork beside the title and leaves the chip and content in place", () => {
+  it("places decorative workspace artwork beside the heading column and leaves the content in place", () => {
     const root = renderHero({ artwork: "patient-workspace" });
     const section = root.querySelector("section");
     const image = root.querySelector("img");
@@ -36,10 +60,11 @@ describe("HomeHero", () => {
     expect(image?.getAttribute("alt")).toBe("");
     expect(image?.getAttribute("aria-hidden")).toBe("true");
     expect(image?.getAttribute("width")).toBe("56");
-    // Artwork and title share one group; the Hospital chip remains the title row's sibling and the card follows it.
+    // The artwork is centred on the heading column (title and subtitle); the card follows the title row.
     const group = image?.parentElement;
-    expect(Array.from(group?.children ?? [], (child) => child.tagName)).toEqual(["IMG", "H1"]);
-    expect(group?.nextElementSibling?.hasAttribute("data-chip")).toBe(true);
+    expect(Array.from(group?.children ?? [], (child) => child.tagName)).toEqual(["IMG", "DIV"]);
+    expect(group?.classList).toContain("items-center");
+    expect(group?.lastElementChild).toBe(root.querySelector("h1")?.parentElement);
     expect(section?.lastElementChild?.hasAttribute("data-child")).toBe(true);
   });
 

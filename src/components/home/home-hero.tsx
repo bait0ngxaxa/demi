@@ -7,6 +7,9 @@ import { ChevronGlyph } from "@/components/ui/glyphs";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
+import { HomeHospitalSubtitle, isSwitchableHomeHospital, type HomeHospitalProps } from "./home-hospital-chip";
+import { HomeHospitalSwitcher } from "./home-hospital-switcher";
+
 export type HomeAppointment = {
   href: string;
   scheduledAt: Date;
@@ -32,42 +35,51 @@ export function formatHomeAppointmentShortDate(scheduledAt: Date): string {
 export function HomeHero({
   artwork,
   children,
-  chip,
   headingId,
+  hospital,
   name,
   title,
 }: {
   /** Decorative workspace identity beside the title; omit it to keep the original hero (Platform governance). */
   artwork?: ArtworkKey;
   children?: React.ReactNode;
-  chip: React.ReactNode;
   headingId: string;
+  /** The current Hospital: the heading's subtitle, or a switch row of its own when there are several. */
+  hospital: HomeHospitalProps;
   /** A person's name after the greeting (`title, name`); its parts never break inside a word (DESIGN.md Typography). */
   name?: string | null;
   title: string;
 }): React.JSX.Element {
   const personName = name?.trim() ? name : null;
+  const switchable = isSwitchableHomeHospital(hospital);
   // No text-balance: balancing moves the break toward the middle, i.e. into the name. break-words stays as the
   // overflow fallback for a single part wider than the column.
   const heading = (
-    <h1 className={classNames("min-w-0 break-words text-2xl font-bold leading-tight tracking-[-0.03em] text-brand-deep sm:text-3xl lg:text-2xl", artwork ? "flex-1" : undefined)} id={headingId}>
-      {title}
-      {personName ? <>, <PersonNameText name={personName} /></> : null}
-    </h1>
+    <div className={classNames("min-w-0 space-y-0.5", artwork ? "flex-1" : undefined)}>
+      <h1 className="break-words text-2xl font-bold leading-tight tracking-[-0.03em] text-brand-deep sm:text-3xl lg:text-2xl" id={headingId}>
+        {title}
+        {personName ? <>, <PersonNameText name={personName} /></> : null}
+      </h1>
+      {switchable ? null : <HomeHospitalSubtitle {...hospital} />}
+    </div>
   );
 
   return (
     <section aria-labelledby={headingId} className="min-w-0 rounded-[16px] border border-header-border bg-header-surface p-5 sm:p-7 lg:px-6 lg:py-5">
-      {/* lg+: title and Hospital chip share one row so the menu starts above the fold (UI-4.1). */}
+      {/* lg+: title and Hospital switcher share one row so the menu starts above the fold (UI-4.1). */}
       <div className="min-w-0 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:gap-y-2">
         {artwork ? (
-          // The artwork joins the title only; the chip keeps its own line below lg and its own slot from lg.
+          // The artwork joins the heading column only; the switcher keeps its own line below lg and its own slot from lg.
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <CanonicalArtwork artwork={artwork} className={HOME_HERO_ARTWORK.className} size={HOME_HERO_ARTWORK.size} />
             {heading}
           </div>
         ) : heading}
-        {chip}
+        {switchable ? (
+          <div className="mt-2.5 border-t border-header-border pt-2.5 lg:mt-0 lg:w-full lg:max-w-md lg:border-t-0 lg:pt-0">
+            <HomeHospitalSwitcher {...hospital} />
+          </div>
+        ) : null}
       </div>
       {children}
     </section>

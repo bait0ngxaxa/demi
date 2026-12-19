@@ -646,7 +646,7 @@ describe("application home workspace routing", () => {
       expect(hero).toContain("<select");
       expect(hero).toContain('type="submit"');
       expect(hero).toContain('href="/app/personal"');
-      expect(hero.match(/focus-visible:ring-focus-ring/gu)).toHaveLength(4);
+      expect(hero.match(/focus-visible\]?:ring-focus-ring/gu)).toHaveLength(4);
     });
 
     describe("layout contract — DESIGN.md HEADER-A", () => {

@@ -405,7 +405,7 @@ describe("Patient Personal pages", () => {
       expect(hero).toContain("<select");
       expect(hero).toContain('type="submit"');
       expect(hero).toContain("ดูรายละเอียดนัด");
-      expect(hero.match(/focus-visible:ring-focus-ring/gu)).toHaveLength(3);
+      expect(hero.match(/focus-visible\]?:ring-focus-ring/gu)).toHaveLength(3);
     });
 
     describe("layout contract — DESIGN.md HEADER-A", () => {

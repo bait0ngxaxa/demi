@@ -14,7 +14,7 @@ import { roleLabels } from "@/components/app-shell/actor-presentation";
 import { resolveWorkHomeArtwork } from "@/components/artwork/workspace-header-artwork";
 import { HomeContentSection } from "@/components/home/home-content-section";
 import { HomeHero, HomeHeroCard } from "@/components/home/home-hero";
-import { HomeHospitalChip } from "@/components/home/home-hospital-chip";
+import type { HomeHospitalProps } from "@/components/home/home-hospital-chip";
 import { HomeShortcutGrid } from "@/components/home/home-shortcut-grid";
 import { loadHomeSection } from "@/components/home/load-home-section";
 import {
@@ -56,34 +56,27 @@ async function resolveProtectedActor(): Promise<ActorContext> {
   }
 }
 
-function WorkHomeChip({ scope }: { scope: WorkHomeScope }): React.JSX.Element {
+function workHomeHospital(scope: WorkHomeScope): HomeHospitalProps {
+  const field = { action: "/app", fieldName: "hospitalId", selectId: "work-home-hospital" };
   if (scope.kind === "hospital") {
-    return (
-      <HomeHospitalChip
-        action="/app"
-        fieldName="hospitalId"
-        groups={scope.groups.map(({ network, hospitals }) => ({
-          label: `เครือข่าย ${network.name}`,
-          options: hospitals.map(({ hospitalId, hospitalName }) => ({ value: hospitalId, label: hospitalName })),
-        }))}
-        selectId="work-home-hospital"
-        selectedLabel={scope.hospital.hospitalName}
-        selectedValue={scope.hospital.hospitalId}
-      />
-    );
+    return {
+      ...field,
+      groups: scope.groups.map(({ network, hospitals }) => ({
+        label: `เครือข่าย ${network.name}`,
+        options: hospitals.map(({ hospitalId, hospitalName }) => ({ value: hospitalId, label: hospitalName })),
+      })),
+      selectedLabel: scope.hospital.hospitalName,
+      selectedValue: scope.hospital.hospitalId,
+    };
   }
 
-  return (
-    <HomeHospitalChip
-      action="/app"
-      emptyLabel={scope.kind === "system" ? "ระบบ DEMI ทั้งหมด" : undefined}
-      fieldName="hospitalId"
-      groups={[]}
-      selectId="work-home-hospital"
-      selectedLabel={null}
-      selectedValue={null}
-    />
-  );
+  return {
+    ...field,
+    emptyLabel: scope.kind === "system" ? "ระบบ DEMI ทั้งหมด" : undefined,
+    groups: [],
+    selectedLabel: null,
+    selectedValue: null,
+  };
 }
 
 function WorkHomePrimaryAction({ action }: { action: ApplicationWorkspaceAction }): React.JSX.Element {
@@ -225,8 +218,8 @@ export default async function ApplicationPage(
     <div className="content-workspace min-w-0 break-words">
       <HomeHero
         artwork={resolveWorkHomeArtwork(home.scope, activeOsmHospitalIds)}
-        chip={<WorkHomeChip scope={home.scope} />}
         headingId="work-home-heading"
+        hospital={workHomeHospital(home.scope)}
         title="พื้นที่ทำงาน"
       >
         {home.hero ? <WorkHomePrimaryAction action={home.hero} /> : null}
