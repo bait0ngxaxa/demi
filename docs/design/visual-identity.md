@@ -83,10 +83,12 @@ The header family keeps four separate jobs. Phase VI.7 adds decorative artwork t
 
 | Component | Job | Artwork |
 | --- | --- | --- |
-| [`HomeHero`](../../src/components/home/home-hero.tsx) | Title of `/app` and `/app/personal`, Hospital subtitle or switch row, next appointment or primary action | Optional `artwork`: 48 px on phones, 56 px from `sm`, beside the title and Hospital subtitle only |
-| [`PageHeader`](../../src/components/ui/page-header.tsx) | Content header: title, description, desktop breadcrumbs, context, actions; first renders the `MobileTopBar` | Optional `artwork`: 40 px, 48 px from `lg`, beside the title only. Callers opt in. |
+| [`HomeHero`](../../src/components/home/home-hero.tsx) | Title of `/app` and `/app/personal`, Hospital subtitle or switch row, next appointment or primary action | Optional `artwork`: 42 px on a 60 px raised tile, 44 px on 64 px from `sm`, beside the title and Hospital subtitle only |
+| [`PageHeader`](../../src/components/ui/page-header.tsx) | Content header: title, description, desktop breadcrumbs, context, actions; first renders the `MobileTopBar` | Optional `artwork`: 36 px on a 52 px raised tile, 40 px on 56 px from `lg`, beside the title only. Callers opt in. Without it, the module's 24 px line glyph sits on a 44 px tile (48 px from `lg`). |
 | [`AppHeader`](../../src/components/app-shell/app-header.tsx) | Mobile/tablet root-screen bar: DEMI wordmark and workspace label, 56 px, sticky | 32 px `workspace-entry` beside the wordmark, Personal workspace only |
 | `MobileTopBar` | Up/Close and title on stack and flow screens (ADR-0036) | None |
+
+HEADER-H1 (2026-12-19) added the raised tiles, the glyph tile and the background circles; [`header-depth.tsx`](../../src/components/ui/header-depth.tsx) draws them. The glyph comes from the pathname through `getMoreNavigationIcon`, or from the `icon` prop. Artwork is still never chosen from the pathname.
 
 [The header artwork module](../../src/components/artwork/workspace-header-artwork.ts) owns every choice. It reads state the page already projected. It never reads copy, pathnames or `actor.roles` order, and it grants nothing.
 
@@ -101,7 +103,7 @@ The header family keeps four separate jobs. Phase VI.7 adds decorative artwork t
 | Mobile root `AppHeader`, Personal workspace | `workspace-entry` |
 | Mobile root `AppHeader`, `work` or unresolved | None. The client context cannot tell governance from operational work. |
 
-Module headers use the `MODULE_HEADER_ARTWORK` key that their Home shortcut, or LINE action, already uses. Detail, form, import-step, assessment, recovery, confirmation and error headers stay plain. `PageHeaderSkeleton`, `DirectorySkeleton`, `FormSkeleton` and `HomeHeroSkeleton` take an opt-in `artwork` flag. It reserves the same blank square ([shared sizes](../../src/components/artwork/header-artwork-size.ts)) and never shows an identity before the context is known. No artwork was added; the registry stays at 23 drawings. The [module header inventory](../verification/workspace-header-visual-identity/module-header-inventory.md) lists every integrated route, and the [verification record](../verification/workspace-header-visual-identity/README.md) holds the browser evidence.
+Module headers use the `MODULE_HEADER_ARTWORK` key that their Home shortcut, or LINE action, already uses. Detail, form, import-step, assessment, recovery, confirmation and error headers have no artwork; they show the glyph tile. `PageHeaderSkeleton`, `DirectorySkeleton`, `FormSkeleton` and `HomeHeroSkeleton` take an opt-in `artwork` flag. It reserves the same blank tile ([shared sizes](../../src/components/artwork/header-artwork-size.ts)) and never shows an identity before the context is known. No artwork was added; the registry stays at 23 drawings. The [module header inventory](../verification/workspace-header-visual-identity/module-header-inventory.md) lists every integrated route, and the [verification record](../verification/workspace-header-visual-identity/README.md) holds the browser evidence.
 
 ## Phase VI.8 Compact navigation
 
@@ -142,8 +144,8 @@ Dependency direction is **canonical semantic identity → presentation variant �
 | Home shortcuts | Full | 56 px below `lg`, 40 px for desktop Patient cards | Projected destination, including meaningful query or fragment |
 | Work tool rows | Full | 32 px | Projected destination in an operational group |
 | Workspace LIFF entry | Full | 64 px, 72 px from `lg` | Public entry state always uses `workspace-entry` |
-| HomeHero | Full | 48 px, 56 px from `sm` | Trusted Personal or Work context |
-| PageHeader | Full | 40 px, 48 px from `lg` | Explicit module opt-in |
+| HomeHero | Full | 42 px, 44 px from `sm`, on a raised tile | Trusted Personal or Work context |
+| PageHeader | Full | 36 px, 40 px from `lg`, on a raised tile | Explicit module opt-in |
 | Mobile root AppHeader | Full | 32 px in a 56 px bar | Personal workspace only |
 | Desktop brand | Full | 32 px in an expanded 72 px row | Personal workspace only |
 | Desktop sidebar and collapsed rail | Compact | 24 px drawing in the 20 px glyph slot | Active, supported projected destination |
@@ -151,7 +153,7 @@ Dependency direction is **canonical semantic identity → presentation variant �
 
 1. Reuse a key when the destination has the same meaning across surfaces. Create a canonical key when the user task or destination is distinct and the current drawings would mislead. Keep appointment check separate from appointment history, network reporting from Hospital reporting, OSM assigned patients from the Hospital directory, health information from wellness, and Patient services from operational coordination.
 2. Put a new full SVG in `public/assets/artwork/` and register its semantic key and file in `registry.ts`. Use a self-contained 128-unit canvas with 8 units clear. Use the 32-unit canvas with 2 units clear for a compact drawing. Both reserve the same proportion of their canvas. For compact artwork, use the canonical file name and palette and add the existing key to `compact-registry.ts`. Add a compact variant when a supported active navigation destination needs it and the drawing remains readable at 24 px.
-3. An approved module landing should opt in through `MODULE_HEADER_ARTWORK`. If its loading boundary supports the same landing, reserve the existing square in the skeleton using the `artwork` prop. Shared skeletons serving detail, transactional or flow screens should stay plain.
+3. An approved module landing should opt in through `MODULE_HEADER_ARTWORK`. If its loading boundary supports the same landing, reserve the artwork tile in the skeleton using the `artwork` prop. Shared skeletons serving detail, transactional or flow screens keep the default glyph tile.
 
    ```tsx
    <PageHeader title="รายงานโรงพยาบาล" artwork={MODULE_HEADER_ARTWORK.hospitalReporting} />
