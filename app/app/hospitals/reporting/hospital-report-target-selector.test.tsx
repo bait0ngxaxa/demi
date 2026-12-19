@@ -95,6 +95,15 @@ describe("accessible own-hospital report picker", () => {
       expect(container.textContent).not.toContain("โรงพยาบาลของฉัน");
     }));
 
+  it("is one white field that the select fills, with no padding outside the select", () =>
+    withPicker({}, async ({ container, select }) => {
+      const boxes = container.querySelectorAll(".bg-surface");
+      expect(boxes).toHaveLength(1);
+      expect(boxes[0]).toBe(select.parentElement);
+      for (const name of ["relative", "border", "px-4", "has-[select:focus-visible]:ring-4"]) expect(boxes[0]?.classList).toContain(name);
+      for (const name of ["absolute", "inset-0", "size-full"]) expect(select.classList).toContain(name);
+    }));
+
   it("sits below the scope switch of a parent Hospital", () =>
     withPicker({ parentGroups: [{ parent: hospitals[0], children: [{ id: "child", name: "ลูกข่าย" }] }] as unknown as Selector["parentGroups"] }, async ({ container, select }) => {
       const nav = container.querySelector('nav[aria-label="ขอบเขตรายงาน"]');

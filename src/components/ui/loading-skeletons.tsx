@@ -39,6 +39,8 @@ export function PageHeaderSkeleton({
   breadcrumbs = true,
   context,
 }: { actions?: boolean; artwork?: boolean; breadcrumbs?: boolean; context?: ReactNode }): React.JSX.Element {
+  const tile = artwork ? PAGE_HEADER_ARTWORK : PAGE_HEADER_GLYPH_TILE;
+
   return (
     <>
       <MobileTopBarSkeleton />
@@ -50,9 +52,10 @@ export function PageHeaderSkeleton({
         ) : null}
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 basis-80 flex-1">
-            <div className="flex min-w-0 items-center gap-3 lg:gap-4">
-              <Skeleton className={(artwork ? PAGE_HEADER_ARTWORK : PAGE_HEADER_GLYPH_TILE).tileClassName} />
-              <Skeleton className="h-8 w-full min-w-0 max-w-sm flex-1 sm:h-9" />
+            <div className="flex min-w-0 items-start gap-3 lg:gap-4">
+              <Skeleton className={tile.tileClassName} data-header-tile="" />
+              {/* The line height equals the bar's height, which the title's offset is computed from. */}
+              <Skeleton className={classNames("h-8 w-full min-w-0 max-w-sm flex-1 leading-8 sm:h-9 sm:leading-9", tile.titleClassName)} />
             </div>
             <Skeleton className="mt-1.5 h-6 w-full max-w-2xl sm:h-7" />
             {context != null ? <div className="mt-3">{context}</div> : null}

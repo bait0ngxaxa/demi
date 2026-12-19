@@ -76,7 +76,7 @@ export function LinePasswordRecoveryNudge({
             <h3 className="font-semibold text-text" id="owner-line-recovery-readiness-title">{getReadinessTitle(readiness)}</h3>
             <p className="mt-1 text-sm leading-6 text-text-muted">{getReadinessMessage(readiness)}</p>
             {readiness.status === "READY" ? (
-              <p className="mt-1 text-xs leading-5 text-text-muted">
+              <p className="mt-1 text-sm leading-6 text-text-muted">
                 ยืนยันล่าสุด <time dateTime={readiness.observedAt}>{new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }).format(new Date(readiness.observedAt))}</time>
               </p>
             ) : null}

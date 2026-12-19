@@ -97,7 +97,7 @@ function PatientRow({ item }: { item: PatientAssignedDirectoryItem }): React.JSX
             </dl>
           </div>
           <div className="min-w-0 max-lg:hidden lg:text-right">
-            <p className="text-xs text-text-muted">สถานะผู้ป่วย</p>
+            <p className="text-sm leading-5 text-text-muted">สถานะผู้ป่วย</p>
             <StatusBadge variant={item.classification ? "info" : "neutral"}>
               {classificationLabel}
             </StatusBadge>

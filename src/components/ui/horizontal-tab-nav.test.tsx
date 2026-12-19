@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { HorizontalTabNav, revealActiveTab } from "./horizontal-tab-nav";
+import { HorizontalTabNav, revealTab } from "./horizontal-tab-nav";
 
 type Box = { left: number; width: number };
 
@@ -34,7 +34,13 @@ function tabs(active: string): string {
     .join("");
 }
 
-describe("revealActiveTab", () => {
+function activeTab(nav: HTMLElement): HTMLElement {
+  const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!active) throw new Error("Expected an active tab");
+  return active;
+}
+
+describe("revealTab", () => {
   let scrollIntoView: ReturnType<typeof vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>>;
   let scrollTo: ReturnType<typeof vi.spyOn>;
 
@@ -48,28 +54,28 @@ describe("revealActiveTab", () => {
     scrollTo.mockRestore();
   });
 
-  it("scrolls only the nav, sideways, so an off-screen active tab is fully visible", () => {
+  it("scrolls only the nav, sideways, so an off-screen tab is fully visible", () => {
     const nav = document.createElement("nav");
     nav.innerHTML = `<ul>${tabs("จัดการ")}</ul>`;
     stubLayout(nav, phoneBoxes);
 
-    revealActiveTab(nav);
+    const active = activeTab(nav);
+    revealTab(nav, active);
 
     // Centred: 286 - (300 - 70) / 2.
     expect(nav.scrollLeft).toBe(171);
-    const active = nav.querySelector<HTMLElement>('[aria-current="page"]') as HTMLElement;
     expect(active.getBoundingClientRect().right).toBeLessThanOrEqual(300);
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it("leaves the scroll position alone when the active tab is already visible", () => {
+  it("leaves the scroll position alone when the tab is already visible", () => {
     const nav = document.createElement("nav");
     nav.innerHTML = `<ul>${tabs("ประวัติ")}</ul>`;
     stubLayout(nav, phoneBoxes);
     const setScrollLeft = vi.spyOn(nav, "scrollLeft", "set");
 
-    revealActiveTab(nav);
+    revealTab(nav, activeTab(nav));
 
     expect(setScrollLeft).not.toHaveBeenCalled();
   });
@@ -124,5 +130,48 @@ describe("HorizontalTabNav", () => {
     expect(setScrollLeft.mock.contexts[0]).toBe(nav);
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  /** Renders the phone tabs with "ภาพรวม" current, focuses one, and returns the nav's scroll position. */
+  function scrollLeftAfterFocus(label: string, { keyboard = true } = {}): number {
+    const scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    act(() => root.render(
+      <HorizontalTabNav label="แท็บรายละเอียดผู้ป่วย">
+        <ul>
+          {Object.keys(phoneBoxes).map((name) => (
+            <li key={name}><a aria-current={name === "ภาพรวม" ? "page" : undefined} href={`/app/patients/r?tab=${name}`}>{name}</a></li>
+          ))}
+        </ul>
+      </HorizontalTabNav>,
+    ));
+    const nav = container.querySelector("nav");
+    const link = [...container.querySelectorAll("a")].find(({ textContent }) => textContent === label);
+    if (!nav || !link) throw new Error("Expected the tab bar and the tab");
+    stubLayout(nav, phoneBoxes);
+    // jsdom does not track whether focus came from the keyboard or a pointer.
+    const matches = link.matches.bind(link);
+    link.matches = (selector: string) => selector === ":focus-visible" ? keyboard : matches(selector);
+
+    act(() => link.focus());
+
+    expect(document.activeElement).toBe(link);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+    return nav.scrollLeft;
+  }
+
+  it("reveals a partly hidden tab fully when it gets keyboard focus", () => {
+    // Its right edge is at 356 of 300; centred: 286 - (300 - 70) / 2.
+    expect(scrollLeftAfterFocus("จัดการ")).toBe(171);
+  });
+
+  it("does not scroll when the focused tab is already fully visible", () => {
+    expect(scrollLeftAfterFocus("ข้อมูลผู้ป่วย")).toBe(0);
+  });
+
+  it("does not move a tab under the pointer when a press focuses it", () => {
+    expect(scrollLeftAfterFocus("จัดการ", { keyboard: false })).toBe(0);
   });
 });

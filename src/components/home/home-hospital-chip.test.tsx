@@ -63,16 +63,26 @@ describe("HomeHospitalSwitcher options", () => {
     expect([...new FormData(renderSwitcher())]).toEqual([["hospitalId", "id-2"]]);
   });
 
-  it.each([
-    [undefined, "header-surface", "surface"],
-    ["header", "header-surface", "surface"],
-    ["surface", "surface", "header-surface"],
-  ] as const)("offsets the focus ring of the row and the no-JS button for surface=%s", (surface, used, unused) => {
-    const form = renderSwitcher({ surface });
-    const row = form.querySelector("select")?.parentElement;
-    expect(row?.classList.contains(`has-[select:focus-visible]:ring-offset-${used}`)).toBe(true);
-    expect(row?.classList.contains(`has-[select:focus-visible]:ring-offset-${unused}`)).toBe(false);
-    expect(form.querySelector("noscript")?.textContent).toMatch(new RegExp(`focus-visible:ring-offset-${used}"`, "u"));
+  describe("layout contract — DESIGN.md UI-POLISH presentation", () => {
+    it.each([undefined, "row"] as const)("is an unboxed row on the header for presentation=%s", (presentation) => {
+      const form = renderSwitcher({ presentation });
+      const row = form.querySelector("select")?.parentElement;
+      for (const name of ["relative", "min-h-12", "has-[select:focus-visible]:ring-offset-header-surface"]) expect(row?.classList).toContain(name);
+      expect(row?.className).not.toMatch(/(?:^| )(?:border|bg-|p[xy]?-|max-w-)/u);
+      expect(form.querySelector("noscript")?.textContent).toContain('focus-visible:ring-offset-header-surface"');
+    });
+
+    it("puts the white field on the select's own row, so the select and the focus ring cover all of it", () => {
+      const form = renderSwitcher({ presentation: "field" });
+      const select = form.querySelector("select");
+      const field = select?.parentElement;
+      for (const name of ["absolute", "inset-0", "size-full"]) expect(select?.classList).toContain(name);
+      for (const name of ["relative", "rounded-control", "border", "border-border-strong", "bg-surface", "px-4", "py-1.5", "has-[select:focus-visible]:ring-4", "has-[select:focus-visible]:ring-offset-surface"]) {
+        expect(field?.classList).toContain(name);
+      }
+      expect(field?.className).not.toContain("header-surface");
+      expect(form.querySelector("noscript")?.textContent).toContain('focus-visible:ring-offset-canvas"');
+    });
   });
 });
 

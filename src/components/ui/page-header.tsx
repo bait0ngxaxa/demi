@@ -3,7 +3,7 @@ import type { MouseEventHandler, ReactNode } from "react";
 
 import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
 import type { MobileNavigationIcon } from "@/components/app-shell/mobile-tab-projection";
-import { PAGE_HEADER_ARTWORK } from "@/components/artwork/header-artwork-size";
+import { PAGE_HEADER_ARTWORK, PAGE_HEADER_GLYPH_TILE } from "@/components/artwork/header-artwork-size";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
 import { classNames } from "./class-names";
@@ -58,7 +58,7 @@ export function PageHeader({
   const upHref = breadcrumbs?.findLast(({ href }) => Boolean(href))?.href ?? null;
   const breadcrumbFocus = "focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-header-surface";
   const heading = (
-    <h1 className={classNames(titleIsPersonName ? undefined : "text-balance", "min-w-0 flex-1 break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl")}>
+    <h1 className={classNames(titleIsPersonName ? undefined : "text-balance", "min-w-0 flex-1 break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl", (artwork ? PAGE_HEADER_ARTWORK : PAGE_HEADER_GLYPH_TILE).titleClassName)}>
       {titleIsPersonName ? <PersonNameText name={title} /> : title}
     </h1>
   );
@@ -93,7 +93,7 @@ export function PageHeader({
         <div className="relative flex min-w-0 flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 basis-80 flex-1">
             {/* Only the title shares the row, so the description, context and actions keep their full width. */}
-            <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+            <div className="flex min-w-0 items-start gap-3 lg:gap-4">
               {artwork ? (
                 <HeaderTile className={PAGE_HEADER_ARTWORK.tileClassName}>
                   <CanonicalArtwork artwork={artwork} className={PAGE_HEADER_ARTWORK.className} size={PAGE_HEADER_ARTWORK.size} />

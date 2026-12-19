@@ -347,7 +347,7 @@ describe("Hospital reporting dashboard presentation", () => {
       const form = select?.closest("form");
       expect(form?.querySelector<HTMLInputElement>('input[type="hidden"][name="view"]')?.value).toBe("overview");
       expect(form?.querySelector("button")).toBeNull();
-      for (const name of ["max-w-xl", "rounded-control", "border-border-strong", "bg-surface", "px-4", "py-1.5"]) expect(form?.parentElement?.classList).toContain(name);
+      for (const name of ["max-w-xl", "rounded-control", "border-border-strong", "bg-surface", "px-4", "py-1.5"]) expect(form?.querySelector("select")?.parentElement?.classList).toContain(name);
     });
   });
 

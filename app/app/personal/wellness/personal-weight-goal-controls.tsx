@@ -127,7 +127,7 @@ export function PersonalWeightGoalEditor({
       <div className="space-y-3 rounded-control bg-surface-muted p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={`${prefix}-weeks`} className="text-sm font-medium">ระยะเวลาจากวันนี้</label><output htmlFor={`${prefix}-weeks`} className="font-semibold text-brand-strong">{weeks} สัปดาห์</output></div>
         <input id={`${prefix}-weeks`} type="range" min={1} max={26} step={1} value={weeks} onChange={(event) => setWeeks(Number(event.target.value))} aria-valuetext={`${weeks} สัปดาห์`} aria-describedby={`${prefix}-weeks-help`} className="min-h-11 w-full accent-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" />
-        <div className="flex justify-between text-xs text-text-muted"><span>1 สัปดาห์</span><span>26 สัปดาห์</span></div>
+        <div className="flex justify-between text-sm leading-5 text-text-muted"><span>1 สัปดาห์</span><span>26 สัปดาห์</span></div>
         <p id={`${prefix}-weeks-help`} className="text-sm text-text-muted">เลือกระยะเวลา แล้วกดใช้</p>
         <Button variant="secondary" size="compact" onClick={() => setTargetDate(weightGoalDateAfterWeeks(weeks, new Date()))}>ใช้ระยะเวลานี้</Button>
       </div>

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MobileNavigationGlyph } from "@/components/app-shell/mobile-navigation-glyph";
+import { PAGE_HEADER_ARTWORK, PAGE_HEADER_GLYPH_TILE } from "@/components/artwork/header-artwork-size";
 import { useMobileScreen } from "@/components/app-shell/mobile-screen-provider";
 
 import { PageHeader } from "./page-header";
@@ -205,15 +206,32 @@ describe("PageHeader", () => {
     describe("layout contract — Phase VI.7 module artwork", () => {
       it("keeps the heading typography when no artwork is supplied", () => {
         expect(renderHeader({ title: "รายชื่อผู้ป่วย" }).querySelector("header h1")?.className)
-          .toBe("text-balance min-w-0 flex-1 break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl");
+          .toBe(`text-balance min-w-0 flex-1 break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl ${PAGE_HEADER_GLYPH_TILE.titleClassName}`);
       });
 
-      it("shows the artwork at 36px on a 52px tile, 40px on 56px from lg, centred on the title", () => {
+      it("shows the artwork at 36px on a 52px tile, 40px on 56px from lg", () => {
         const image = renderHeader({ artwork: "hospital-reporting", title: "รายงานโรงพยาบาล" }).querySelector("header img");
         for (const name of ["size-9", "lg:size-10"]) expect(image?.classList).toContain(name);
         const tile = image?.parentElement;
         for (const name of ["size-13", "lg:size-14", "shrink-0", "shadow-raised", "bg-surface"]) expect(tile?.classList).toContain(name);
-        expect(tile?.parentElement?.classList).toContain("items-center");
+      });
+
+      it.each([
+        ["artwork", { artwork: "hospital-reporting" }, PAGE_HEADER_ARTWORK],
+        ["glyph", { icon: "reports" }, PAGE_HEADER_GLYPH_TILE],
+      ] as const)("centres the %s tile on the first line of the title, however many lines follow", (_, props, sizes) => {
+        const root = renderHeader({ title: "รายงานโรงพยาบาล", ...props });
+        const heading = root.querySelector("header h1");
+        const tile = heading?.previousElementSibling;
+        expect(tile?.hasAttribute("data-header-tile")).toBe(true);
+        expect(heading?.parentElement?.classList).toContain("items-start");
+        // The title's offset is half of (tile - one line), so it uses the tile's own size at both breakpoints.
+        const [below, fromLg] = [/(?:^| )size-(\d+)/u, /lg:size-(\d+)/u].map((size) => size.exec(tile?.className ?? "")?.[1]);
+        expect(sizes.titleClassName.split(" ")).toEqual([
+          `[[data-header-tile]+&]:mt-[calc((--spacing(${below})_-_1lh)/2)]`,
+          `lg:[[data-header-tile]+&]:mt-[calc((--spacing(${fromLg})_-_1lh)/2)]`,
+        ]);
+        for (const name of sizes.titleClassName.split(" ")) expect(heading?.classList).toContain(name);
       });
     });
   });
