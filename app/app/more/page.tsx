@@ -88,9 +88,9 @@ export default async function MorePage({ searchParams }: MorePageProps): Promise
   return (
     <div className="content-workspace break-words">
       {isProfileHub ? (
-        <PageHeader description="บัญชี การตั้งค่า และเมนูอื่นตามสิทธิ์ของคุณ" title="โปรไฟล์" />
+        <PageHeader description="บัญชี การตั้งค่า และเมนูอื่นตามสิทธิ์ของคุณ" icon="profile" title="โปรไฟล์" />
       ) : (
-        <PageHeader description="เมนูและการตั้งค่าบัญชีของคุณ" title="เพิ่มเติม" />
+        <PageHeader description="เมนูและการตั้งค่าบัญชีของคุณ" icon="more" title="เพิ่มเติม" />
       )}
 
       <section aria-label="บัญชีผู้ใช้" className="border-b border-border py-6">

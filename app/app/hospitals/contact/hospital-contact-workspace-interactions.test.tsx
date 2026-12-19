@@ -60,7 +60,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: harness.push }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: harness.push }) }));
 vi.mock("@/modules/hospital-contact/transport/server-actions", () => ({
   readHospitalContactForOwnerAction: mocks.read,
   updateHospitalContactAction: mocks.update,

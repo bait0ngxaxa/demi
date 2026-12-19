@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   notFound: mocks.notFound,
   redirect: mocks.redirect,
 }));

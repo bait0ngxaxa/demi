@@ -31,8 +31,12 @@ const MODULE_HEADERS: Readonly<Record<string, { route: string; module: ModuleHea
   "app/app/patients/provision/patient-provisioning-workspace.tsx": { route: "/app/patients/provision", module: "hospitalPatientImport", headers: 1 },
 };
 
-/** Loading screens that reserve the artwork square: each serves only artwork-enabled pages. */
+/**
+ * Loading screens that reserve the artwork tile: each serves artwork-enabled pages. Work Home's hero has artwork for
+ * every account except Platform governance, which keeps the plain hero.
+ */
 const ARTWORK_SKELETONS = [
+  "app/app/loading.tsx",
   "app/app/appointments/loading.tsx",
   "app/app/patients/assigned/loading.tsx",
   "app/app/patients/loading.tsx",

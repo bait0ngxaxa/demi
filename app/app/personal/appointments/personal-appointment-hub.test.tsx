@@ -8,7 +8,7 @@ import type { PersonalAppointmentHubPageContext } from "@/modules/patient-self/t
 
 const mocks = vi.hoisted(() => ({ history: vi.fn(), redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), redirect: mocks.redirect }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }), redirect: mocks.redirect }));
 vi.mock("@/modules/patient-self/transport/patient-self-care-page-context", () => ({
   getPatientSelfAppointmentHistoryPageContext: mocks.history,
 }));

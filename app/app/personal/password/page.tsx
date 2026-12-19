@@ -24,6 +24,7 @@ export default async function AccountPasswordPage(): Promise<React.JSX.Element> 
           { label: "ตั้งค่า", href: "/app/settings" },
           { label: "เปลี่ยนรหัสผ่าน" },
         ]}
+        icon="settings"
         title="เปลี่ยนรหัสผ่าน"
       />
       <Panel className="mt-6">

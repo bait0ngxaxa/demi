@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { HospitalHierarchyContext } from "@/modules/hospital-hierarchy/services/hospital-hierarchy-service";
 import type { HospitalReportingPageProjection } from "@/modules/reporting/projections/hospital-report-projection";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/modules/reporting/transport/global-reporting-search-actions", () => ({
   searchGlobalReportingHospitalsAction: vi.fn(),
 }));

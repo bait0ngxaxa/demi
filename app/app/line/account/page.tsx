@@ -38,7 +38,7 @@ export default async function ApplicationLineAccountPage(): Promise<React.JSX.El
 
   return (
     <div className="min-w-0 max-w-3xl space-y-6">
-      <PageHeader title="บัญชี LINE" description="ตรวจสอบและจัดการการเชื่อมต่อ LINE กับบัญชี DEMI ของคุณ" />
+      <PageHeader icon="settings" title="บัญชี LINE" description="ตรวจสอบและจัดการการเชื่อมต่อ LINE กับบัญชี DEMI ของคุณ" />
       <Panel>
         <h2 className="text-xl font-semibold text-text">สถานะการเชื่อมต่อ</h2>
         <p className="mt-2 text-sm leading-6 text-text-muted" role="status">

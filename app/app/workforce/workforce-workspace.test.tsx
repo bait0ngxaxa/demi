@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { WorkforceListResult, WorkforceListRow } from "@/modules/workforce/services/workforce-service";
 import { DETAIL_ACTION_ROW_GRID, directChildren, listRows, rowSkeleton } from "../../../tests/support/detail-action-row";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn() }) }));
 
 import { WorkforceWorkspace } from "./workforce-workspace";
 

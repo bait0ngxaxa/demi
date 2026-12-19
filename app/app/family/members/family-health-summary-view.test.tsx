@@ -6,7 +6,7 @@ import type { FamilyHealthSummary } from "@/modules/family/services/family-healt
 import { buildServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
 import { progressRelationship, progressPatient } from "../../../../tests/support/service-progress";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { FamilyAppointmentSummary } from "../grants/[grantId]/appointments/appointment-fields";
 import { FamilyHealthSummaryView } from "./family-health-summary-view";

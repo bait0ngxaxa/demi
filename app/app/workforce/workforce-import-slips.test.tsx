@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ bulk: vi.fn(), push: vi.fn(), refresh: vi.fn(), confirm: vi.fn(() => false) }));
-vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn(), useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, unstable_rethrow: vi.fn(), useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
 vi.mock("@/modules/workforce/transport/server-actions", () => ({ provisionWorkforceBulkAction: mocks.bulk }));
 
 import type { WorkforceListRow } from "@/modules/workforce/services/workforce-service";

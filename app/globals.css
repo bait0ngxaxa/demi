@@ -38,6 +38,7 @@
   --demi-radius-panel: 0.875rem;
   --demi-radius-dialog: 1rem;
   --demi-shadow-surface: 0 1px 2px rgb(16 38 32 / 0.06);
+  --demi-shadow-raised: 0 1px 2px rgb(16 38 32 / 0.06), 0 8px 20px rgb(14 60 53 / 0.14);
   --demi-shadow-floating: 0 18px 48px rgb(8 35 31 / 0.22);
   --font-weight-body: 400;
   --font-weight-label: 500;
@@ -107,6 +108,7 @@
   --radius-dialog: var(--demi-radius-dialog);
   --radius-pill: 9999px;
   --shadow-surface: var(--demi-shadow-surface);
+  --shadow-raised: var(--demi-shadow-raised);
   --shadow-floating: var(--demi-shadow-floating);
   --spacing-app-sidebar: var(--app-sidebar-width);
   --spacing-app-sidebar-collapsed: var(--app-sidebar-collapsed-width);

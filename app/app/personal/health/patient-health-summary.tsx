@@ -124,6 +124,7 @@ export function PatientHealthSummary({ hospitals, selected, summary }: {
   const retryHref = id ? `/app/personal/health?relationshipId=${encodeURIComponent(id)}` : "/app/personal/health";
   return <div className="min-w-0 max-w-4xl">
     <PageHeader
+      icon="care"
       title="ข้อมูลสุขภาพ"
       context={<HomeHospitalChip action="/app/personal/health" fieldName="relationshipId" selectId="health-hospital"
         groups={[{ label: null, options: hospitals.map((hospital) => ({ value: hospital.relationshipId, label: hospital.hospitalName })) }]}

@@ -16,7 +16,7 @@ import {
 
 const actions = vi.hoisted(() => ({ update: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-hospital-profile/transport/server-actions", () => ({
   updateOwnPatientHospitalProfileAction: actions.update,
 }));

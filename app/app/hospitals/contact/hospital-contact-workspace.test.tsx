@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => router }));
 vi.mock("@/modules/hospital-contact/transport/server-actions", () => ({
   readHospitalContactForOwnerAction: vi.fn(),
   updateHospitalContactAction: vi.fn(),

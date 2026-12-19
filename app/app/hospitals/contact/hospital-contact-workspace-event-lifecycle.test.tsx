@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/modules/hospital-contact/transport/server-actions", () => ({
   readHospitalContactForOwnerAction: mocks.read,
   updateHospitalContactAction: mocks.update,

@@ -8,7 +8,7 @@ import { getOwnMedicationLineReminderPreference } from "@/modules/medications/se
 import Page from "./page";
 
 vi.mock("next/server", () => ({ connection: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }), redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }) }));
 vi.mock("@/modules/auth/services/application-access-service", () => ({ getProtectedApplicationActor: vi.fn() }));
 vi.mock("@/modules/medications/services/personal-medication-query-service", () => ({ listOwnPersonalMedications: vi.fn(), getOwnPersonalMedication: vi.fn() }));
 vi.mock("@/modules/medications/services/medication-line-reminder-preference-service", () => ({ getOwnMedicationLineReminderPreference: vi.fn() }));
