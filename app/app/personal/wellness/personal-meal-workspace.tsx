@@ -13,12 +13,13 @@ import { listPersonalMealsAction } from "@/modules/meals/transport/server-action
 import { MealEditor, MealDeleteForm, type MealDraft } from "./personal-meal-controls";
 import type { WellnessPrivateAuthority } from "./wellness-private-authority";
 import { SavedRecordActions, SavedRecordCard } from "../saved-record-card";
+import { formatPatientIsoDate } from "../patient-self-care-presentation";
 
 export function MealReadback({ item, titleAs: Title = "p" }: { item: PersonalMealDto; titleAs?: "p" | "h4" }): React.JSX.Element {
-  // Display the civil truth directly; never format a carrier instant in browser TZ.
+  // Format the stored calendar date; never a carrier instant in browser TZ.
   return <div className="min-w-0 space-y-1">
     <Title className="break-words text-base font-semibold text-text">{MEAL_CATEGORY_LABELS[item.category]}</Title>
-    <p className="text-sm text-text-muted">วันที่รับประทาน <time className="tabular-nums" dateTime={item.occurredOn}>{item.occurredOn}</time></p>
+    <p className="text-sm text-text-muted">วันที่รับประทาน <time className="tabular-nums" dateTime={item.occurredOn}>{formatPatientIsoDate(item.occurredOn)}</time></p>
     <p className={`max-w-prose whitespace-pre-wrap break-words pt-2 leading-relaxed ${item.description ? "text-text" : "text-text-muted"}`}>{item.description ?? "ไม่ได้บันทึกรายละเอียด"}</p>
   </div>;
 }
@@ -154,7 +155,7 @@ export function PersonalMealWorkspace({ initialPage, today, maxDate, initialNonc
   return <div className="max-w-4xl space-y-6">
     <header className="space-y-1.5">
       <h2 className="text-2xl font-semibold">อาหาร</h2>
-      {date ? <p className="text-sm font-medium text-brand-strong">บันทึกประจำวันที่ <time dateTime={date}>{date}</time></p> : null}
+      {date ? <p className="text-sm font-medium text-brand-strong">บันทึกประจำวันที่ <time dateTime={date}>{formatPatientIsoDate(date)}</time></p> : null}
     </header>
     {selected ? null : <UnknownOutcomeAlert active={reviewRequired} recovery={{ kind: "review", label: "โหลดรายการล่าสุด", onReview: () => refresh(), reviewing: pending, disabled: saving }} />}
     {readError ? <Alert variant="warning">{readError}</Alert> : null}
@@ -183,8 +184,8 @@ export function PersonalMealWorkspace({ initialPage, today, maxDate, initialNonc
         <h3 ref={historyHeading} tabIndex={-1} className="text-xl font-semibold">มื้ออาหารที่บันทึกแล้ว</h3>
         <Button variant="secondary" size="compact" disabled={saving || pending} onClick={() => refresh()}>โหลดรายการล่าสุด</Button>
       </div>
-      {!page.items.length ? <EmptyState title={date ? `ยังไม่มีบันทึกมื้ออาหาร ในวันที่ ${date}` : "ยังไม่มีบันทึกมื้ออาหาร"} /> : <ul aria-label="รายการมื้ออาหารที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
-        const context = `${MEAL_CATEGORY_LABELS[item.category]} วันที่ ${item.occurredOn}`;
+      {!page.items.length ? <EmptyState title={date ? `ยังไม่มีบันทึกมื้ออาหาร ในวันที่ ${formatPatientIsoDate(date)}` : "ยังไม่มีบันทึกมื้ออาหาร"} /> : <ul aria-label="รายการมื้ออาหารที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
+        const context = `${MEAL_CATEGORY_LABELS[item.category]} วันที่ ${formatPatientIsoDate(item.occurredOn)}`;
         const disabled = saving || pending || recoveringCreate || reviewRequired;
         return <SavedRecordCard as="li" key={item.id}><MealReadback item={item} titleAs="h4" />
           <SavedRecordActions>
@@ -197,7 +198,7 @@ export function PersonalMealWorkspace({ initialPage, today, maxDate, initialNonc
       {pending ? <p role="status">กำลังโหลดรายการ...</p> : null}
     </section>
     {selected ? <ModalDialog
-      description={<>{MEAL_CATEGORY_LABELS[selected.category]} · บันทึกวันที่ <time dateTime={selected.occurredOn}>{selected.occurredOn}</time></>}
+      description={<>{MEAL_CATEGORY_LABELS[selected.category]} · บันทึกวันที่ <time dateTime={selected.occurredOn}>{formatPatientIsoDate(selected.occurredOn)}</time></>}
       dismissible={entryDialogDismissible}
       onRequestClose={closeEntry}
       returnFocusTarget={entryReturnFocus}

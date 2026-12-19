@@ -14,6 +14,7 @@ import { readPersonalWeightGoalAction } from "@/modules/weight-goals/transport/s
 import { PersonalWeightGoalEditor, PersonalWeightGoalRemoveConfirmation, type Coordination, type WeightGoalDraft } from "./personal-weight-goal-controls";
 import type { WellnessPrivateAuthority } from "./wellness-private-authority";
 import { SavedRecordActions, SavedRecordCard } from "../saved-record-card";
+import { formatPatientIsoDate } from "../patient-self-care-presentation";
 
 /** Target-only readback: the saved target and optional date, with no observation, progress or judgement. */
 export function PersonalWeightGoalReadback({ goal }: { goal: PersonalWeightGoalDto }): React.JSX.Element {
@@ -21,7 +22,7 @@ export function PersonalWeightGoalReadback({ goal }: { goal: PersonalWeightGoalD
     <div className="min-w-0"><dt className="text-sm text-text-muted">น้ำหนักเป้าหมายที่คุณตั้งไว้</dt>
       <dd className="mt-1 break-words text-3xl font-semibold tabular-nums text-text">{goal.targetWeightKg} กก.</dd></div>
     {goal.targetDate ? <div className="min-w-0"><dt className="text-sm text-text-muted">วันที่เป้าหมาย</dt>
-      <dd className="mt-1 text-lg font-semibold tabular-nums text-text"><time dateTime={goal.targetDate}>{goal.targetDate}</time></dd></div> : null}
+      <dd className="mt-1 text-lg font-semibold tabular-nums text-text"><time dateTime={goal.targetDate}>{formatPatientIsoDate(goal.targetDate)}</time></dd></div> : null}
   </dl>;
 }
 

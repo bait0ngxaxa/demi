@@ -170,7 +170,7 @@ function PatientSummary({
           <dt className="text-xs font-semibold text-text-muted lg:text-sm">สถานะโปรแกรม</dt>
           <dd className="mt-1"><StatusBadge variant={programStatusVariant(latestProgram)}>{programStatusLabel(latestProgram)}</StatusBadge></dd>
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 max-lg:col-span-2">
           <dt className="text-xs font-semibold text-text-muted lg:text-sm">ความคืบหน้ารอบ</dt>
           <dd className="mt-1"><StatusBadge variant={roundProgressVariant(latestProgram, roundsOverview, roundsError)}>{roundProgressLabel(latestProgram, roundsOverview, roundsError)}</StatusBadge></dd>
         </div>

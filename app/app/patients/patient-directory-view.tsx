@@ -118,7 +118,7 @@ function PatientDirectoryList({
                       <PersonNameText name={item.displayName} />
                     </h3>
                     {item.selfRegisteredAt ? (
-                      <StatusBadge className="mt-2" variant="info">
+                      <StatusBadge className="mt-2 whitespace-nowrap" variant="info">
                         ลงทะเบียนเองเมื่อ {new Intl.DateTimeFormat("th-TH", { dateStyle: "medium" }).format(item.selfRegisteredAt)}
                       </StatusBadge>
                     ) : null}

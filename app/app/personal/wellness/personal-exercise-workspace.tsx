@@ -13,12 +13,13 @@ import { listPersonalExercisesAction } from "@/modules/exercises/transport/serve
 import { ExerciseEditor, ExerciseDeleteForm, type ExerciseDraft } from "./personal-exercise-controls";
 import type { WellnessPrivateAuthority } from "./wellness-private-authority";
 import { SavedRecordActions, SavedRecordCard } from "../saved-record-card";
+import { formatPatientIsoDate } from "../patient-self-care-presentation";
 
 export function ExerciseReadback({ item, titleAs: Title = "p" }: { item: PersonalExerciseDto; titleAs?: "p" | "h4" }): React.JSX.Element {
-  // Display the civil truth directly; never format a carrier instant in browser TZ.
+  // Format the stored calendar date; never a carrier instant in browser TZ.
   return <div className="min-w-0 space-y-1">
     <Title className="whitespace-pre-wrap break-words text-base font-semibold text-text">{item.activityName}</Title>
-    <p className="text-sm text-text-muted">วันที่ออกกำลังกาย <time className="tabular-nums" dateTime={item.occurredOn}>{item.occurredOn}</time></p>
+    <p className="text-sm text-text-muted">วันที่ออกกำลังกาย <time className="tabular-nums" dateTime={item.occurredOn}>{formatPatientIsoDate(item.occurredOn)}</time></p>
     <p className={item.durationMinutes === null ? "pt-2 text-text-muted" : "pt-2 text-lg font-semibold tabular-nums text-text"}>{item.durationMinutes === null ? "ไม่ได้บันทึกระยะเวลา" : `${item.durationMinutes.toLocaleString("th-TH")} นาที`}</p>
     <p className={`max-w-prose whitespace-pre-wrap break-words leading-relaxed ${item.note ? "text-text" : "text-text-muted"}`}>{item.note ?? "ไม่ได้บันทึกเพิ่มเติม"}</p>
   </div>;
@@ -159,7 +160,7 @@ export function PersonalExerciseWorkspace({ initialPage, today, maxDate, initial
   return <div className="space-y-6">
     <header className="space-y-1.5">
       <h2 className="text-2xl font-semibold">การออกกำลังกาย</h2>
-      {date ? <p className="text-sm font-medium text-brand-strong">บันทึกประจำวันที่ <time dateTime={date}>{date}</time></p> : null}
+      {date ? <p className="text-sm font-medium text-brand-strong">บันทึกประจำวันที่ <time dateTime={date}>{formatPatientIsoDate(date)}</time></p> : null}
       <p className="max-w-prose text-text-muted">เลือกกิจกรรมที่คุณทำจริง หรือกรอกเอง</p>
     </header>
     {selected ? null : <UnknownOutcomeAlert active={reviewRequired} recovery={{ kind: "review", label: "โหลดรายการล่าสุด", onReview: () => refresh(), reviewing: pending, disabled: saving }} />}
@@ -193,8 +194,8 @@ export function PersonalExerciseWorkspace({ initialPage, today, maxDate, initial
       <div aria-label="สรุปกิจกรรมที่บันทึกแล้ว" className="rounded-control bg-surface-muted px-4 py-3">
         <p role="status" className="text-sm text-text-muted"><span className="font-medium text-text">สรุปของวัน</span> · {dailySummary ? dailySummary.count === 0 ? "ยังไม่มีบันทึกการออกกำลังกาย" : `${dailySummary.count.toLocaleString("th-TH")} รายการ · ${dailySummary.durationMinutes === null ? "ไม่ได้บันทึกระยะเวลา" : `รวมเฉพาะเวลาที่ระบุ ${dailySummary.durationMinutes.toLocaleString("th-TH")} นาที`}` : "ข้อมูลสรุปล่าสุดยังไม่พร้อม"}</p>
       </div>
-      {!page.items.length ? <EmptyState title={date ? `ยังไม่มีบันทึกการออกกำลังกาย ในวันที่ ${date}` : "ยังไม่มีบันทึกการออกกำลังกาย"} /> : <ul aria-label="รายการกิจกรรมที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
-        const context = `${item.activityName} วันที่ ${item.occurredOn}`;
+      {!page.items.length ? <EmptyState title={date ? `ยังไม่มีบันทึกการออกกำลังกาย ในวันที่ ${formatPatientIsoDate(date)}` : "ยังไม่มีบันทึกการออกกำลังกาย"} /> : <ul aria-label="รายการกิจกรรมที่บันทึกแล้ว" className="space-y-3">{page.items.map((item) => {
+        const context = `${item.activityName} วันที่ ${formatPatientIsoDate(item.occurredOn)}`;
         const disabled = saving || pending || recoveringCreate || reviewRequired;
         return <SavedRecordCard as="li" key={item.id}><ExerciseReadback item={item} titleAs="h4" />
           <SavedRecordActions>
@@ -207,7 +208,7 @@ export function PersonalExerciseWorkspace({ initialPage, today, maxDate, initial
       {pending ? <p role="status">กำลังโหลดรายการ...</p> : null}
     </section>
     {selected ? <ModalDialog
-      description={<><span className="break-words">{selected.activityName}</span> · บันทึกวันที่ <time dateTime={selected.occurredOn}>{selected.occurredOn}</time></>}
+      description={<><span className="break-words">{selected.activityName}</span> · บันทึกวันที่ <time dateTime={selected.occurredOn}>{formatPatientIsoDate(selected.occurredOn)}</time></>}
       dismissible={entryDialogDismissible}
       onRequestClose={closeEntry}
       returnFocusTarget={entryReturnFocus}

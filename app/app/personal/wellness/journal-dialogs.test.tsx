@@ -116,7 +116,7 @@ describe.each(["meal", "exercise"] as const)("%s journal dialogs", (kind) => {
     expect(dialog()?.querySelector('input[name="submissionNonce"]')).toBeNull();
     expect(createForm()?.closest("dialog")).toBeNull();
     expect(createForm()?.querySelector<HTMLInputElement>('input[name="submissionNonce"]')?.value).toBe(nonce);
-    expect(rowButton("แก้ไข").getAttribute("aria-label")).toContain(date);
+    expect(rowButton("แก้ไข").getAttribute("aria-label")).toContain("29 ตุลาคม 2569");
 
     await act(() => button("ยกเลิก", dialog() ?? host).click());
     expect(dialog()).toBeNull();

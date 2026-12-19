@@ -57,6 +57,8 @@ Measured at 360, 390, 640, 1023 and 1280px: one-line titles and the skeletons ha
 
 ## Still 12px, outside this phase's list
 
+Decided in [UI-FINISH](UI_FINISH.md): badges and step text are now 14px, the rest of the named components stay at 12px.
+
 These also reach patients, caregivers or อสม., and need an owner decision because staff screens share them:
 
 - `round-step-timeline.tsx`: ตามแนวทาง, ผู้ป่วยบันทึกเอง and the date under a step, on the patient's service card; `round-strip.tsx`: the round numbers.

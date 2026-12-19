@@ -13,6 +13,12 @@ const GUARDED_DIRECTORIES = [
   "src/modules/patient-self/presentation",
 ] as const;
 
+/** Shared components those screens also use (UI-FINISH, 2026-12-19). */
+const GUARDED_FILES = [
+  "src/components/ui/status-badge.tsx",
+  "src/modules/patient-program-rounds/presentation/round-step-timeline.tsx",
+] as const;
+
 /** Decorative labels inside a graphic only, each with its reason. */
 const ALLOWED: readonly { file: string; reason: string }[] = [];
 
@@ -35,6 +41,10 @@ describe("DESIGN.md Typography — at least 14px on patient, caregiver and อ�
       .filter((file) => !ALLOWED.some((entry) => entry.file === file))
       .flatMap((file) => smallTextLines(readRepoSource(file), file))).toEqual([]);
   }, REPO_SCAN_TEST_TIMEOUT_MS);
+
+  it.each(GUARDED_FILES)("%s has no smaller text", (file) => {
+    expect(smallTextLines(readRepoSource(file), file)).toEqual([]);
+  });
 
   it("recognises small sizes at any breakpoint and leaves 14px and up alone", () => {
     for (const name of ["text-xs", "max-lg:text-xs", "text-xs/5", "text-[12px]", "lg:text-[13.5px]", "text-[0.75rem]"]) {

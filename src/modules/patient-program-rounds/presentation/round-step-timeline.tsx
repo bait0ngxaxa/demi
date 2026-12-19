@@ -85,12 +85,12 @@ export function RoundStepTimeline({
             </span>
             <Body className="min-w-0 flex-1 break-words pb-3">
               <span className="block font-semibold text-text">{node.label}</span>
-              {node.origin ? <span className="block text-xs text-text-muted">{node.origin === "GUIDELINE" ? "ตามแนวทาง" : "เพิ่มเอง"}</span> : null}
-              {node.byPatient ? <span className="block text-xs text-brand-strong">{BY_PATIENT_LABELS[audience]}</span> : null}
+              {node.origin ? <span className="block text-sm leading-5 text-text-muted">{node.origin === "GUIDELINE" ? "ตามแนวทาง" : "เพิ่มเอง"}</span> : null}
+              {node.byPatient ? <span className="block text-sm leading-5 text-brand-strong">{BY_PATIENT_LABELS[audience]}</span> : null}
               <span className={`mt-1 flex items-center gap-1 ${node.status === "DONE" ? "text-success" : node.status === "SKIPPED" ? "text-warning" : "text-text-muted"}`}>
                 <RoundStateIcon status={node.status} />{node.statusLabel}
               </span>
-              {node.meta === null ? null : <span className="mt-1 block text-xs leading-5 text-text-subtle">{node.meta}</span>}
+              {node.meta === null ? null : <span className="mt-1 block text-sm leading-5 text-text-subtle">{node.meta}</span>}
               {action}
             </Body>
           </>

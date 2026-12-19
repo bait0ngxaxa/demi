@@ -32,6 +32,16 @@ export function formatPatientDateOnly(value: Date): string {
   }).format(calendarDate);
 }
 
+/** A stored `YYYY-MM-DD` calendar date in the same Thai format; anything else is returned unchanged. */
+export function formatPatientIsoDate(isoDate: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(isoDate);
+  if (!parts) return isoDate;
+
+  const calendarDate = new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])));
+  // Date.UTC rolls 30 February into March, and reads years 0-99 as 1900-1999.
+  return calendarDate.toISOString().slice(0, 10) === isoDate ? formatPatientDateOnly(calendarDate) : isoDate;
+}
+
 /** Patient wording for one Follow-up: its service round (ครั้งที่), or before the Program when it has none. */
 export function patientFollowupRoundLabel(serviceRoundNumber: number | null): string {
   return serviceRoundNumber === null ? "ก่อนเริ่มโปรแกรม" : `ครั้งที่ ${serviceRoundNumber}`;

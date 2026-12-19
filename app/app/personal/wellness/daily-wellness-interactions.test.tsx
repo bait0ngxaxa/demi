@@ -111,7 +111,7 @@ describe("Daily Wellness interactions", () => {
     mock.daily.mockResolvedValue({ status: "SUCCESS", mealPage: { items: [], nextCursor: null }, exercisePage: { items: [], nextCursor: null } });
     await chooseDate("2026-10-01");
     expect(mock.daily).toHaveBeenCalledOnce();
-    expect(host.querySelector('time[datetime="2026-10-01"]')).not.toBeNull();
+    expect(host.querySelector('h2 time[datetime="2026-10-01"]')?.textContent).toBe("1 ตุลาคม 2569");
   });
   it("uses server totals, shows partial duration and loads an older day into both editors", async () => {
     expect(host.textContent).toContain("61 รายการ"); expect(host.textContent).toContain("รวมเฉพาะเวลาที่ระบุ 25 นาที"); expect(host.textContent).toContain("ไม่ระบุเวลา 1 รายการ");
