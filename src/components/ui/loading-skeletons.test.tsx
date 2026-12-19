@@ -51,6 +51,13 @@ describe("header skeleton tile (HEADER-H1)", () => {
     expect(hero.querySelector("img")).toBeNull();
   });
 
+  it.each([[false, PAGE_HEADER_GLYPH_TILE], [true, PAGE_HEADER_ARTWORK]] as const)("aligns the tile and the title bar like the real header (artwork: %s)", (artwork, sizes) => {
+    const slot = findSlot(render(<PageHeaderSkeleton artwork={artwork} />), sizes.tileClassName);
+    expect(slot?.hasAttribute("data-header-tile")).toBe(true);
+    expect(slot?.parentElement?.classList).toContain("items-start");
+    for (const name of ["h-8", "leading-8", "sm:h-9", "sm:leading-9", ...sizes.titleClassName.split(" ")]) expect(slot?.nextElementSibling?.classList).toContain(name);
+  });
+
   it("keeps the loading announcement and mobile top bar placeholder", () => {
     const root = render(<DirectorySkeleton artwork label="กำลังโหลดรายชื่อผู้ป่วย..." />);
     expect(root.querySelector('[role="status"]')?.textContent).toBe("กำลังโหลดรายชื่อผู้ป่วย...");
