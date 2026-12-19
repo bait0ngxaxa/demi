@@ -31,6 +31,7 @@ import { PatientSelfProgramDetailView } from "./patient-self-program-detail-view
 import { PatientSelfRelationshipNavigation } from "./patient-self-relationship-navigation";
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/modules/appointments/transport/reschedule-request-actions", () => ({

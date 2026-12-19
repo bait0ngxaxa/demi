@@ -2,12 +2,14 @@ import Link from "next/link";
 import type { MouseEventHandler, ReactNode } from "react";
 
 import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
+import type { MobileNavigationIcon } from "@/components/app-shell/mobile-tab-projection";
 import { PAGE_HEADER_ARTWORK } from "@/components/artwork/header-artwork-size";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
 import { classNames } from "./class-names";
 import { HeaderBackdrop, HeaderTile } from "./header-depth";
 import { MobileTopBar } from "./mobile-top-bar";
+import { PageHeaderGlyphTile } from "./page-header-glyph-tile";
 import { PersonNameText } from "./person-name-text";
 
 type PageHeaderBreadcrumb = {
@@ -30,6 +32,11 @@ type PageHeaderProps = {
    */
   artwork?: ArtworkKey;
   /**
+   * Line glyph on the tile of a header without artwork. Omit it to use the glyph of the module in the current
+   * pathname; name one where no module matches, or pass `null` for no tile.
+   */
+  icon?: MobileNavigationIcon | null;
+  /**
    * The title is a person's name: its parts wrap only between words and the heading is not balanced, which would
    * move the break into the name (DESIGN.md Typography). The mobile top bar keeps its one-line ellipsis.
    */
@@ -45,12 +52,13 @@ export function PageHeader({
   context,
   onBreadcrumbClick,
   artwork,
+  icon,
   titleIsPersonName = false,
 }: PageHeaderProps): React.JSX.Element {
   const upHref = breadcrumbs?.findLast(({ href }) => Boolean(href))?.href ?? null;
   const breadcrumbFocus = "focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-header-surface";
   const heading = (
-    <h1 className={classNames(titleIsPersonName ? undefined : "text-balance", "break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl", artwork ? "min-w-0 flex-1" : undefined)}>
+    <h1 className={classNames(titleIsPersonName ? undefined : "text-balance", "min-w-0 flex-1 break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl")}>
       {titleIsPersonName ? <PersonNameText name={title} /> : title}
     </h1>
   );
@@ -84,15 +92,15 @@ export function PageHeader({
         ) : null}
         <div className="relative flex min-w-0 flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 basis-80 flex-1">
-            {artwork ? (
-              // Only the title shares the row, so the description, context and actions keep their full width.
-              <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+            {/* Only the title shares the row, so the description, context and actions keep their full width. */}
+            <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+              {artwork ? (
                 <HeaderTile className={PAGE_HEADER_ARTWORK.tileClassName}>
                   <CanonicalArtwork artwork={artwork} className={PAGE_HEADER_ARTWORK.className} size={PAGE_HEADER_ARTWORK.size} />
                 </HeaderTile>
-                {heading}
-              </div>
-            ) : heading}
+              ) : icon === null ? null : <PageHeaderGlyphTile icon={icon} />}
+              {heading}
+            </div>
             {description ? <p className="type-readable mt-1.5 break-words text-[15px] leading-6 text-header-muted sm:text-base sm:leading-7">{description}</p> : null}
             {context != null ? <div className="mt-3 min-w-0">{context}</div> : null}
           </div>

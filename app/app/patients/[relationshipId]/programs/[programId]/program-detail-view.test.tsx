@@ -13,7 +13,7 @@ vi.mock("react", async (importOriginal) => ({
   ...await importOriginal<typeof import("react")>(),
   useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false],
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/modules/patient-program/transport/server-actions", () => ({
   openPatientProgramAction: vi.fn(), completePatientProgramAction: vi.fn(),
 }));

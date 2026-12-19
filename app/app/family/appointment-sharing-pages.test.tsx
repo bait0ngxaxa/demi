@@ -10,7 +10,7 @@ import type { ResourceGrantManagementItem } from "@/modules/family/services/care
 import type { FamilyManagementOverview } from "@/modules/family/services/caregiver-relationship-query-service";
 const mocks = vi.hoisted(() => ({ detail: vi.fn(), connection: vi.fn(), redirect: vi.fn(), pageAccess: vi.fn() }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), redirect: mocks.redirect }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }), redirect: mocks.redirect }));
 vi.mock("@/modules/family/transport/appointment-grant-page-context", () => ({ getDelegatedAppointmentPageContext: mocks.detail, assertFamilyWorkspacePageAccess: mocks.pageAccess }));
 import ListPage from "./grants/[grantId]/appointments/page";
 import DetailPage from "./grants/[grantId]/appointments/[appointmentId]/page";

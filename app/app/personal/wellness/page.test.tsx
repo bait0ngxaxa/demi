@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 const mock = vi.hoisted(() => ({ actor: vi.fn(), list: vi.fn(), exercises: vi.fn(), weightGoal: vi.fn(), connection: vi.fn(), redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }) }));
 vi.mock("next/server", () => ({ connection: mock.connection }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), redirect: mock.redirect }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }), redirect: mock.redirect }));
 vi.mock("@/modules/auth/services/application-access-service", () => ({ getProtectedApplicationActor: mock.actor }));
 vi.mock("@/modules/meals/services/personal-meal-query-service", () => ({ listOwnPersonalMeals: mock.list }));
 vi.mock("@/modules/exercises/services/personal-exercise-query-service", () => ({ listOwnPersonalExercises: mock.exercises }));

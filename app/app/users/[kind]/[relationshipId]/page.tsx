@@ -96,6 +96,7 @@ function UserDetailView({ detail, workforce, recoveryEligibility }: { detail: Us
           <StatusBadge variant={relationshipStatus.variant}>{relationshipStatus.label}</StatusBadge>
         </div>}
         breadcrumbs={[{ href: directoryHref, label: "จัดการผู้ใช้งาน" }, { label: "รายละเอียด" }]}
+        icon="profile"
         description={`${USER_KIND_LABELS[detail.kind]} · ${detail.hospital.name}`}
         title={detail.displayName}
         titleIsPersonName

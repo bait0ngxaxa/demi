@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/server", () => ({ connection: () => Promise.resolve() }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   redirect: (href: string) => mocks.redirect(href),
   notFound: () => mocks.notFound(),
 }));

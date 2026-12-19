@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { buildHospitalHierarchyDirectory } from "@/modules/hospital-hierarchy/services/hospital-hierarchy-service";
 import type { GlobalReportingDirectory } from "@/modules/reporting/projections/global-reporting-projection";
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(window.location.search) }));
 
 import { GlobalAdminReportingWorkspace } from "./global-admin-reporting-workspace";
 

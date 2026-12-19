@@ -11,7 +11,7 @@ import { PatientServicesWorkspace } from "../personal/services/patient-services-
 import type { WorkAppointmentPage } from "@/modules/appointments/services/work-appointment-query-service";
 import type { PatientServiceRequestStatusView } from "@/modules/patient-service-requests/services/patient-service-request-service";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/modules/appointments/transport/server-actions", () => ({ createAppointmentAction: vi.fn(), rescheduleAppointmentAction: vi.fn() }));
 vi.mock("@/modules/patient-service-requests/transport/server-actions", () => ({ createPatientServiceRequestAction: vi.fn(), withdrawOwnPatientServiceRequestAction: vi.fn() }));
 

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/modules/auth/services/application-access-service", () => ({
   getProtectedApplicationActor: mocks.getActor,
 }));

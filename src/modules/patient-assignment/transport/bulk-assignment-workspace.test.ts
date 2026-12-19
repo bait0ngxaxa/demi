@@ -13,7 +13,7 @@ vi.mock("react", async (importOriginal) => {
 
   return { ...actual, useActionState: mockedUseActionState };
 });
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./server-actions", () => ({
   bulkAssignOsmToPatientsAction: vi.fn(),
   searchPatientOsmBulkCandidatesAction: vi.fn(),

@@ -14,6 +14,7 @@ vi.mock("react", async (importOriginal) => {
 });
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   useRouter: () => ({ replace: vi.fn() }),
 }));
 

@@ -28,7 +28,7 @@ vi.mock("@/modules/followups/transport/server-actions", () => ({
   createFollowupAction: actions.createFollowupAction,
   createFollowupForProgramAction: actions.createFollowupForProgramAction,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
 
 const patient = {
   patientHospitalRelationshipId: "relationship",

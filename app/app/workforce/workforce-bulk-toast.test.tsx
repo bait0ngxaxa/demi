@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   unstable_rethrow: vi.fn(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));

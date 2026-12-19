@@ -35,6 +35,7 @@ const {
 
 vi.mock("next/server", () => ({ connection: mockedConnection }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => null,
   notFound: mockedNotFound,
   redirect: mockedRedirect,
 }));

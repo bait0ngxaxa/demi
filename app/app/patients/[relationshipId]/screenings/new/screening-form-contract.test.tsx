@@ -21,7 +21,7 @@ const actions = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/screening/transport/server-actions", () => ({ submitScreeningAction: actions.submit }));
 
 import { ScreeningForm } from "./screening-form";

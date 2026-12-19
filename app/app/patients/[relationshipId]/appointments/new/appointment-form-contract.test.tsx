@@ -26,7 +26,7 @@ const actions = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/appointments/transport/server-actions", () => ({
   createAppointmentAction: actions.create,
   rescheduleAppointmentAction: actions.reschedule,

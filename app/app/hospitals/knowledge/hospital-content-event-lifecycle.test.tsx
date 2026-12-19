@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   withdraw: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/modules/hospital-content/transport/server-actions", () => ({
   archiveHospitalContentAction: mocks.archive,
   createHospitalContentAction: mocks.create,

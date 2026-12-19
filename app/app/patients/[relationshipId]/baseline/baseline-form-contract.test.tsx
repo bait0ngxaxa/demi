@@ -32,7 +32,7 @@ const actions = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() },
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-baseline/transport/server-actions", () => ({
   createPatientBaselineAction: actions.create,
   updatePatientBaselineAction: actions.update,

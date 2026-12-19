@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { PatientSelfAppointmentDetail } from "@/modules/patient-self/services/patient-self-care-query-service";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/modules/appointments/transport/server-actions", () => ({
   acknowledgeOwnPatientAppointmentAction: vi.fn(),
   requestOwnPatientAppointmentCancellationAction: vi.fn(),

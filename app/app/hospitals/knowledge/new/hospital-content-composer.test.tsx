@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn<(message: string) => void>(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: mocks.push, refresh: vi.fn() }) }));
 vi.mock("@/components/ui/notify", () => ({ notify: { success: mocks.success, warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/modules/hospital-content/transport/server-actions", () => ({
   createHospitalContentAction: mocks.create,

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { HospitalContentDetailProjection, HospitalContentListProjection } from "@/modules/hospital-content/types/hospital-content-projections";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
 import { HospitalContentCreateForm } from "./new/hospital-content-create-form";
 import { HospitalContentListWorkspace } from "./hospital-content-list-workspace";

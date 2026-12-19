@@ -10,7 +10,7 @@ import {
 import type { GlobalReportingDirectory } from "@/modules/reporting/projections/global-reporting-projection";
 
 const { searchParams } = vi.hoisted(() => ({ searchParams: { current: new URLSearchParams() } }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => searchParams.current }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => searchParams.current }));
 
 import { GlobalAdminReportingWorkspace } from "./global-admin-reporting-workspace";
 

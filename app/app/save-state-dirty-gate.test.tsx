@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh }), unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh }), unstable_rethrow: vi.fn() }));
 vi.mock("@/components/ui/notify", () => ({ notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/modules/patient-hospital-profile/transport/hospital-patient-edit-actions", () => ({
   correctPatientNameAction: (_relationshipId: string, ...args: unknown[]) => mocks.name(...args),
