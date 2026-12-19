@@ -3,7 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { HOME_HERO_ARTWORK, PAGE_HEADER_ARTWORK } from "@/components/artwork/header-artwork-size";
+import { HOME_HERO_ARTWORK, PAGE_HEADER_ARTWORK, PAGE_HEADER_GLYPH_TILE } from "@/components/artwork/header-artwork-size";
 
 import { DirectorySkeleton, FormSkeleton, HomeHeroSkeleton, PageHeaderSkeleton } from "./loading-skeletons";
 
@@ -19,18 +19,23 @@ function findSlot(root: HTMLElement, className: string): Element | null {
   return Array.from(root.querySelectorAll("*")).find((element) => names.every((name) => element.classList.contains(name))) ?? null;
 }
 
-const pageArtworkSlot = PAGE_HEADER_ARTWORK.className;
-const heroArtworkSlot = HOME_HERO_ARTWORK.className;
+const pageArtworkSlot = PAGE_HEADER_ARTWORK.tileClassName;
+const heroArtworkSlot = HOME_HERO_ARTWORK.tileClassName;
+const glyphSlot = PAGE_HEADER_GLYPH_TILE.tileClassName;
 
-describe("header skeleton artwork slot (Phase VI.7)", () => {
-  it("is opt-in, so unrelated loading screens keep their header", () => {
-    expect(findSlot(render(<PageHeaderSkeleton />), pageArtworkSlot)).toBeNull();
-    expect(findSlot(render(<DirectorySkeleton />), pageArtworkSlot)).toBeNull();
-    expect(findSlot(render(<FormSkeleton />), pageArtworkSlot)).toBeNull();
+describe("header skeleton tile (HEADER-H1)", () => {
+  it("reserves the glyph tile by default, and the larger artwork tile only where it is asked for", () => {
+    for (const root of [render(<PageHeaderSkeleton />), render(<DirectorySkeleton />), render(<FormSkeleton />)]) {
+      expect(findSlot(root, pageArtworkSlot)).toBeNull();
+      const slot = findSlot(root, glyphSlot);
+      expect(slot?.closest("header")?.getAttribute("aria-hidden")).toBe("true");
+      expect(slot?.nextElementSibling?.classList).toContain("flex-1");
+    }
+    expect(findSlot(render(<PageHeaderSkeleton artwork />), glyphSlot)).toBeNull();
     expect(findSlot(render(<HomeHeroSkeleton appointment />), heroArtworkSlot)).toBeNull();
   });
 
-  it("reserves the same square as the real header without showing an identity", () => {
+  it("reserves the same tile as the real header without showing an identity", () => {
     for (const root of [
       render(<PageHeaderSkeleton artwork />),
       render(<DirectorySkeleton artwork />),

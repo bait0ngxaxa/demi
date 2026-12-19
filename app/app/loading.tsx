@@ -7,7 +7,7 @@ import {
 export default function ApplicationLoading(): React.JSX.Element {
   return (
     <LoadingRegion className="content-workspace" label="กำลังโหลดข้อมูล...">
-      <HomeHeroSkeleton />
+      <HomeHeroSkeleton artwork />
       <div className="grid gap-6 pt-8 @5xl/workspace:grid-cols-2">
         <PanelSkeleton rows={3} />
         <PanelSkeleton rows={3} />

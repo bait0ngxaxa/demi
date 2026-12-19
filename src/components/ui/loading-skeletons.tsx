@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { HOME_HERO_ARTWORK, PAGE_HEADER_ARTWORK } from "@/components/artwork/header-artwork-size";
+import { HOME_HERO_ARTWORK, PAGE_HEADER_ARTWORK, PAGE_HEADER_GLYPH_TILE } from "@/components/artwork/header-artwork-size";
 
 import { classNames } from "./class-names";
 import { MobileTopBarSkeleton } from "./mobile-top-bar-skeleton";
@@ -29,8 +29,9 @@ export function LoadingRegion({
 }
 
 /**
- * `artwork` reserves the square beside the title for a page whose header opts into module artwork, so the title does
- * not shift when the real header streams in. The placeholder is blank: it never shows an identity before it is known.
+ * The tile beside the title is reserved at its real size, the larger one with `artwork` for a page whose header opts
+ * into module artwork, so the title does not shift when the real header streams in. The placeholder is blank: it never
+ * shows an identity before it is known.
  */
 export function PageHeaderSkeleton({
   actions = false,
@@ -38,8 +39,6 @@ export function PageHeaderSkeleton({
   breadcrumbs = true,
   context,
 }: { actions?: boolean; artwork?: boolean; breadcrumbs?: boolean; context?: ReactNode }): React.JSX.Element {
-  const title = <Skeleton className={classNames("h-8 w-full max-w-sm sm:h-9", artwork ? "min-w-0 flex-1" : undefined)} />;
-
   return (
     <>
       <MobileTopBarSkeleton />
@@ -51,12 +50,10 @@ export function PageHeaderSkeleton({
         ) : null}
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 basis-80 flex-1">
-            {artwork ? (
-              <div className="flex min-w-0 items-center gap-3 lg:gap-4">
-                <Skeleton className={PAGE_HEADER_ARTWORK.className} />
-                {title}
-              </div>
-            ) : title}
+            <div className="flex min-w-0 items-center gap-3 lg:gap-4">
+              <Skeleton className={(artwork ? PAGE_HEADER_ARTWORK : PAGE_HEADER_GLYPH_TILE).tileClassName} />
+              <Skeleton className="h-8 w-full min-w-0 max-w-sm flex-1 sm:h-9" />
+            </div>
             <Skeleton className="mt-1.5 h-6 w-full max-w-2xl sm:h-7" />
             {context != null ? <div className="mt-3">{context}</div> : null}
           </div>
@@ -67,7 +64,7 @@ export function PageHeaderSkeleton({
   );
 }
 
-/** `artwork` reserves the blank square of a hero that shows workspace artwork once its context is known. */
+/** `artwork` reserves the blank tile of a hero that shows workspace artwork once its context is known. */
 export function HomeHeroSkeleton({
   appointment = false,
   artwork = false,
@@ -83,7 +80,7 @@ export function HomeHeroSkeleton({
     <header aria-hidden="true" className="min-w-0 rounded-[16px] border border-header-border bg-header-surface p-5 sm:p-7 lg:px-6 lg:py-5">
       {artwork ? (
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <Skeleton className={HOME_HERO_ARTWORK.className} />
+          <Skeleton className={HOME_HERO_ARTWORK.tileClassName} />
           {heading}
         </div>
       ) : heading}
