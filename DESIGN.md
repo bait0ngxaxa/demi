@@ -170,11 +170,13 @@ Palette เป็น restrained clinical green: brand ทำหน้าที�
 - **Section title** (600, 1.25rem–1.5rem, line-height ราว 1.35): ชื่อส่วน, panel และ bounded section ที่แบ่งงานเป็นกลุ่ม
 - **Body** (400, 1rem, line-height ราว 1.65–1.75): คำอธิบายและข้อความการทำงาน โดยจำกัด prose ให้อ่านง่ายราว 68ch
 - **Label / action** (500 สำหรับ label และ 600 สำหรับ primary action, 0.875rem, line-height ราว 1.5): form label, navigation label และข้อความบน control
-- **Utility / status** (400–600, 0.75rem–0.875rem): metadata, helper text และ role/context badge โดยใช้สีและ tracking ช่วยลด/เพิ่มลำดับ
+- **Utility / status** (400–600, 0.75rem–0.875rem; badge และข้อความขั้นตอน 0.875rem): metadata, helper text และ role/context badge โดยใช้สีและ tracking ช่วยลด/เพิ่มลำดับ
 
 น้ำหนักของ `font-semibold` ใน utility layer ใช้เป็น label weight (500) เพื่อไม่ให้ทุกข้อความดูเท่ากัน ส่วน heading และสถานะสำคัญใช้ semantic type class หรือ heading selector ที่หนักขึ้นตามบทบาท
 
-**The Readable-Text Rule (UI-POLISH, 2026-12-19).** บนหน้าของผู้ป่วย ผู้ดูแล และ อสม. ข้อความเนื้อหา คำอธิบาย และ label ต้องไม่เล็กกว่า 14px (`text-sm`) ทุกขนาดจอ; `text-xs` ใช้ได้เฉพาะ label ตกแต่งภายในภาพ (เช่น tile วันที่) หรือคำใบ้บน desktop สำหรับเจ้าหน้าที่เท่านั้น. `app/readable-text.test.ts` ตรวจโฟลเดอร์ของหน้าเหล่านี้
+**The Readable-Text Rule (UI-POLISH, UI-FINISH, 2026-12-19).** บนหน้าของผู้ป่วย ผู้ดูแล และ อสม. ข้อความเนื้อหา คำอธิบาย และ label ต้องไม่เล็กกว่า 14px (`text-sm`) ทุกขนาดจอ รวมถึง `StatusBadge` และข้อความใต้ชื่อขั้นตอนใน `RoundStepTimeline` ที่ใช้ร่วมกับเจ้าหน้าที่. `text-xs` (12px) ใช้ได้เฉพาะ: ป้ายใต้ไอคอนของแถบนำทางล่างและ `mobile-workspace-label.tsx` (ไอคอนคู่ข้อความตามแบบแผนของมือถือ), เลขครั้งในวง 28px ของ `round-strip.tsx`, ชื่อเดือนบน tile วันที่ของหน้าแรก, คำอธิบายทางลัดที่แสดงตั้งแต่ `lg` และป้าย “N รูป” บนภาพเนื้อหา. `app/readable-text.test.ts` ตรวจโฟลเดอร์ของหน้าเหล่านี้และ component สองตัวข้างต้น
+
+**The Patient Date Rule (UI-FINISH, 2026-12-19).** วันที่ที่ผู้ป่วยเห็นเป็นวันที่ไทยแบบยาว เช่น “19 ธันวาคม 2569”: ใช้ `formatPatientDateOnly` กับ `Date` และ `formatPatientIsoDate` กับค่า `YYYY-MM-DD` (`app/app/personal/patient-self-care-presentation.tsx`) รวมถึงข้อความใน accessible name. ค่า ISO อยู่ได้เฉพาะใน `dateTime`, ค่าของ `<input type="date">` และข้อมูลที่ส่ง
 
 **The Thai-First Rule.** ใช้ภาษาไทยเป็นภาษาหลักของ UI; English ที่คงไว้ควรเป็นคำเทคนิคที่จำเป็นใน source หรือ provider boundary เท่านั้น
 
@@ -259,7 +261,7 @@ Form controls ใช้ corner 12px (`control`), panel ใช้ 14px (`panel`) 
 
 ### Status / Alerts
 
-- **StatusBadge:** pill ขนาดเล็กสำหรับ role, count และสถานะที่ scan ได้เร็ว โดยใช้ semantic success/warning/danger/info/neutral variant
+- **StatusBadge:** pill ขนาดเล็ก (14px, padding 12px/4px, สูงราว 27px) สำหรับ role, count และสถานะที่ scan ได้เร็ว โดยใช้ semantic success/warning/danger/info/neutral variant
 - **Alert:** panel-like bounded message สำหรับ result, warning, error, reconciliation และ info พร้อมข้อความที่อธิบายความหมาย
 - Status color ต้องมีข้อความหรือ label เสมอ ไม่ใช้สีเพียงอย่างเดียว
 
