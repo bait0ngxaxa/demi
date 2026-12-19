@@ -11,6 +11,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   "app/app/personal/appointments/personal-appointment-hub.tsx": "The scrollable tab and filter rows contain links.",
   "app/app/services/care-tracking-workspace-view.tsx": "The two filter rows contain submit buttons. RoundStrip uses ScrollRegion.",
   "src/components/hospital-content/hospital-content-image-carousel.tsx": "The carousel scroller already has a tab stop and handles arrow keys.",
+  "src/components/ui/tab-links.tsx": "The tabs are links in HorizontalTabNav.",
 };
 
 const OVERFLOW_UTILITY = /(?:^|[\s:])!?overflow-x-(?:auto|scroll)!?(?=\s|$)/u;
