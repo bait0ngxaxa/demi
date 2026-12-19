@@ -283,48 +283,52 @@ describe("Hospital reporting dashboard presentation", () => {
     expect(markup).toContain("ส่งออก Excel");
   });
 
-  it.each([
-    ["a parent Hospital", true, ["ส่งออก Excel", "ส่งออกรายงานเครือข่าย"]],
-    ["a Hospital that is not a parent", false, ["ส่งออก Excel"]],
-  ] as const)("lays the header actions of %s out as one wrapping row", (_case, parent, labels) => {
-    const root = document.createElement("div");
-    root.innerHTML = renderToStaticMarkup(createElement(HospitalReportWorkspace, {
-      hospitals,
-      hierarchy,
-      initialView: "overview",
-      page: page([]),
-      selectedHospitalId: hospitalId,
-      parentGroups: [{ parent: { id: parent ? hospitalId : "another-parent", name: "แม่ข่าย" }, children: [] }],
-    }));
-    const row = root.querySelector("header button")?.parentElement?.parentElement;
+  describe("layout contract — DESIGN.md HEADER-A header actions are one row", () => {
+    it.each([
+      ["a parent Hospital", true, ["ส่งออก Excel", "ส่งออกรายงานเครือข่าย"]],
+      ["a Hospital that is not a parent", false, ["ส่งออก Excel"]],
+    ] as const)("lays the header actions of %s out as one wrapping row", (_case, parent, labels) => {
+      const root = document.createElement("div");
+      root.innerHTML = renderToStaticMarkup(createElement(HospitalReportWorkspace, {
+        hospitals,
+        hierarchy,
+        initialView: "overview",
+        page: page([]),
+        selectedHospitalId: hospitalId,
+        parentGroups: [{ parent: { id: parent ? hospitalId : "another-parent", name: "แม่ข่าย" }, children: [] }],
+      }));
+      const row = root.querySelector("header button")?.parentElement?.parentElement;
 
-    expect(Array.from(row?.querySelectorAll("button, a") ?? [], (control) => control.textContent)).toEqual(labels);
-    expect(row?.children).toHaveLength(labels.length);
-    for (const name of ["flex", "flex-wrap", "items-start", "sm:justify-end"]) expect(row?.classList).toContain(name);
-    expect(row?.className).not.toContain("flex-col");
+      expect(Array.from(row?.querySelectorAll("button, a") ?? [], (control) => control.textContent)).toEqual(labels);
+      expect(row?.children).toHaveLength(labels.length);
+      for (const name of ["flex", "flex-wrap", "items-start", "sm:justify-end"]) expect(row?.classList).toContain(name);
+      expect(row?.className).not.toContain("flex-col");
+    });
   });
 
-  it.each([["a parent Hospital", true], ["a Hospital without child Hospitals", false]] as const)("puts the scope switch of %s under the header as navigation", (_case, parent) => {
-    const root = document.createElement("div");
-    root.innerHTML = renderToStaticMarkup(createElement(HospitalReportWorkspace, {
-      hospitals,
-      hierarchy,
-      initialView: "overview",
-      page: page([]),
-      selectedHospitalId: hospitalId,
-      parentGroups: parent ? [{ parent: { id: hospitalId, name: "แม่ข่าย" }, children: [{ id: "child-1", name: "ลูกข่ายหนึ่ง" }, { id: "child-2", name: "ลูกข่ายสอง" }] }] : [],
-    }));
-    const nav = root.querySelector('nav[aria-label="ขอบเขตรายงาน"]');
-    const links = [...nav?.querySelectorAll("a") ?? []];
+  describe("layout contract — DESIGN.md HEADER-A scope switch is navigation under the header", () => {
+    it.each([["a parent Hospital", true], ["a Hospital without child Hospitals", false]] as const)("puts the scope switch of %s under the header as navigation", (_case, parent) => {
+      const root = document.createElement("div");
+      root.innerHTML = renderToStaticMarkup(createElement(HospitalReportWorkspace, {
+        hospitals,
+        hierarchy,
+        initialView: "overview",
+        page: page([]),
+        selectedHospitalId: hospitalId,
+        parentGroups: parent ? [{ parent: { id: hospitalId, name: "แม่ข่าย" }, children: [{ id: "child-1", name: "ลูกข่ายหนึ่ง" }, { id: "child-2", name: "ลูกข่ายสอง" }] }] : [],
+      }));
+      const nav = root.querySelector('nav[aria-label="ขอบเขตรายงาน"]');
+      const links = [...nav?.querySelectorAll("a") ?? []];
 
-    expect(root.querySelector("header")?.nextElementSibling?.contains(nav)).toBe(true);
-    expect(links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
-      ["โรงพยาบาลของฉัน", `/app/hospitals/reporting?hospitalId=${hospitalId}`, "page"],
-      ...(parent ? [["ลูกข่าย (2)", "/app/hospitals/reporting?scope=network", null]] : []),
-    ]);
-    expect(links[0]?.classList).toContain("shadow-surface");
-    expect(links[1]?.classList.contains("shadow-surface") ?? false).toBe(false);
-    for (const link of links) expect(link.className).not.toMatch(/bg-action|border-border/u);
+      expect(root.querySelector("header")?.nextElementSibling?.contains(nav)).toBe(true);
+      expect(links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
+        ["โรงพยาบาลของฉัน", `/app/hospitals/reporting?hospitalId=${hospitalId}`, "page"],
+        ...(parent ? [["ลูกข่าย (2)", "/app/hospitals/reporting?scope=network", null]] : []),
+      ]);
+      expect(links[0]?.classList).toContain("shadow-surface");
+      expect(links[1]?.classList.contains("shadow-surface") ?? false).toBe(false);
+      for (const link of links) expect(link.className).not.toMatch(/bg-action|border-border/u);
+    });
   });
 
   describe("Follow-ups and Goal Plans beyond the file (E4-D1..E4-D4)", () => {
