@@ -69,7 +69,7 @@ describe("HomeHospitalChip", () => {
 
     expect(form.getAttribute("action")).toBe(selector.action);
     expect(form.method).toBe("get");
-    expect(select.labels?.[0]?.textContent).toBe("โรงพยาบาลปัจจุบัน");
+    expect(select.labels?.[0]?.textContent).toBe("เปลี่ยนโรงพยาบาล");
     expect(select.labels?.[0]?.classList).toContain("sr-only");
     expect(select.parentElement?.querySelector('[aria-hidden="true"]')?.textContent).toBe(several.selectedLabel);
     expect(select.querySelector("optgroup")?.label).toBe("เครือข่ายเดมิ");
@@ -100,7 +100,18 @@ describe("HomeHospitalChip", () => {
 });
 
 describe("HomeHospitalSwitcher", () => {
-  it("submits the chosen Hospital at once, shows its name, and follows the URL afterwards without losing focus", async () => {
+  const [other, current] = several.groups.flatMap(({ options }) => options);
+  if (!other || !current) throw new Error("Expected two Hospitals");
+
+  async function withSwitcher(run: (switcher: {
+    select: HTMLSelectElement;
+    submitted: (FormDataEntryValue | null)[];
+    visibleName: () => string | null | undefined;
+    render: (selected: { value: string; label: string }) => Promise<void>;
+    change: (value: string) => Promise<void>;
+    press: (key: string, init?: KeyboardEventInit) => Promise<void>;
+    blur: () => Promise<void>;
+  }) => Promise<void>): Promise<void> {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     const container = document.createElement("div");
     document.body.append(container);
@@ -109,39 +120,129 @@ describe("HomeHospitalSwitcher", () => {
     const requestSubmit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(function (this: HTMLFormElement) {
       submitted.push(new FormData(this).get("hospitalId"));
     });
-    const [first, second] = several.groups.flatMap(({ options }) => options);
-    if (!first || !second) throw new Error("Expected two Hospitals");
     const render = (selected: { value: string; label: string }) => act(async () => root.render(
       <HomeHospitalChip {...context} {...several} selectedLabel={selected.label} selectedValue={selected.value} />,
     ));
-    const visibleName = () => container.querySelector('form [aria-hidden="true"]')?.textContent;
 
     try {
-      await render(second);
+      await render(current);
       const select = container.querySelector("select");
       if (!select) throw new Error("Expected a Hospital select");
       select.focus();
-      expect(visibleName()).toBe(second.label);
-
-      await act(async () => {
-        select.value = first.value;
-        select.dispatchEvent(new Event("change", { bubbles: true }));
+      await run({
+        select,
+        submitted,
+        visibleName: () => container.querySelector('form [aria-hidden="true"]')?.textContent,
+        render,
+        change: (value) => act(async () => {
+          select.value = value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }),
+        press: (key, init) => act(async () => {
+          select.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+        }),
+        blur: () => act(async () => select.blur()),
       });
-      expect(submitted).toEqual([first.value]);
-      expect(visibleName()).toBe(first.label);
-
-      // The navigation lands on the choice, then Back returns to the earlier Hospital.
-      await render(first);
-      expect(visibleName()).toBe(first.label);
-      await render(second);
-      expect(visibleName()).toBe(second.label);
-      expect(select.value).toBe(second.value);
-      expect(document.activeElement).toBe(select);
-      expect(requestSubmit).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => root.unmount());
       requestSubmit.mockRestore();
       container.remove();
     }
-  });
+  }
+
+  it("submits a picked Hospital at once, shows its name, and follows the URL afterwards without losing focus", () =>
+    withSwitcher(async ({ select, submitted, visibleName, render, change, blur }) => {
+      expect(visibleName()).toBe(current.label);
+      await change(other.value);
+      expect(submitted).toEqual([other.value]);
+      expect(visibleName()).toBe(other.label);
+
+      // The navigation lands on the choice, then Back returns to the earlier Hospital.
+      await render(other);
+      expect(visibleName()).toBe(other.label);
+      await render(current);
+      expect(visibleName()).toBe(current.label);
+      expect(select.value).toBe(current.value);
+      expect(document.activeElement).toBe(select);
+      await blur();
+      expect(submitted).toHaveLength(1);
+    }));
+
+  it.each(["ArrowDown", "Home", "PageDown", "ร"])("%s on the closed select only updates the name; Enter then submits once, also after blur", (key) =>
+    withSwitcher(async ({ submitted, visibleName, change, press, blur }) => {
+      await press(key);
+      await change(other.value);
+      expect(submitted).toEqual([]);
+      expect(visibleName()).toBe(other.label);
+
+      await press("Enter");
+      await blur();
+      expect(submitted).toEqual([other.value]);
+    }));
+
+  it("submits a pending keyboard change once on blur", () =>
+    withSwitcher(async ({ submitted, change, press, blur }) => {
+      await press("ArrowDown");
+      await change(other.value);
+      await blur();
+      expect(submitted).toEqual([other.value]);
+    }));
+
+  it("restores the rendered Hospital on Escape without submitting, then or on blur", () =>
+    withSwitcher(async ({ select, submitted, visibleName, change, press, blur }) => {
+      await press("ArrowDown");
+      await change(other.value);
+      await press("Escape");
+      expect(select.value).toBe(current.value);
+      expect(visibleName()).toBe(current.label);
+      await blur();
+      expect(submitted).toEqual([]);
+    }));
+
+  it("does not submit on blur when the keys end on the rendered Hospital", () =>
+    withSwitcher(async ({ submitted, change, press, blur }) => {
+      await press("ArrowUp");
+      await change(other.value);
+      await press("ArrowDown");
+      await change(current.value);
+      await blur();
+      expect(submitted).toEqual([]);
+    }));
+
+  it.each([["ArrowDown", { altKey: true }], ["F4", {}], [" ", {}]] as const)("submits at once after %j opened the list, even after an earlier key", (key, init) =>
+    withSwitcher(async ({ submitted, change, press }) => {
+      await press("End");
+      await press("Alt");
+      await press(key, init);
+      await change(other.value);
+      expect(submitted).toEqual([other.value]);
+    }));
+
+  it("treats a pointer press as opening the list after an earlier key", () =>
+    withSwitcher(async ({ select, submitted, change, press }) => {
+      await press("End");
+      await act(async () => { select.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      await change(other.value);
+      expect(submitted).toEqual([other.value]);
+    }));
+
+  it("keeps waiting when a space is part of a typed name", () =>
+    withSwitcher(async ({ submitted, change, press }) => {
+      await press("ร");
+      await press(" ");
+      await change(other.value);
+      expect(submitted).toEqual([]);
+    }));
+
+  it("treats plain arrows as opening the list on macOS", () =>
+    withSwitcher(async ({ submitted, change, press }) => {
+      const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)");
+      try {
+        await press("ArrowDown");
+        await change(other.value);
+        expect(submitted).toEqual([other.value]);
+      } finally {
+        userAgent.mockRestore();
+      }
+    }));
 });

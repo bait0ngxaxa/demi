@@ -1,16 +1,36 @@
 "use client";
 
 import Form from "next/form";
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
 import { ChevronGlyph } from "@/components/ui/glyphs";
 
 import type { SwitchableHomeHospital } from "./home-hospital-chip";
 import { HomeHospitalName } from "./home-hospital-name";
 
+const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "Control", "Meta", "Shift"]);
+/** Browsers treat Space as part of a typed name, not as "open", for one second after the last typed character. */
+const TYPE_AHEAD_MS = 1_000;
+
+/** `false` where `:open` is unsupported: a key in the open list then waits for Enter or blur instead of navigating. */
+function isListOpen(select: HTMLSelectElement): boolean {
+  try {
+    return select.matches(":open");
+  } catch {
+    return false;
+  }
+}
+
+function opensList({ altKey, key }: KeyboardEvent): boolean {
+  if (key === " " || key === "F4") return true;
+  // Plain arrows open the list on macOS and change the closed select everywhere else.
+  return (key === "ArrowDown" || key === "ArrowUp") && (altKey || /Mac/u.test(navigator.userAgent));
+}
+
 /**
  * Several Hospitals: the visible row is a label that can wrap a long name, and the native select lies transparent
- * over all of it, so the OS picker, optgroups and screen-reader behaviour stay native. Choosing submits at once.
+ * over all of it, so the OS picker, optgroups and screen-reader behaviour stay native. Choosing from the list submits
+ * at once; keys that change the closed select wait for Enter or blur, and Escape undoes them (WCAG 3.2.2).
  */
 export function HomeHospitalSwitcher({
   action,
@@ -22,23 +42,56 @@ export function HomeHospitalSwitcher({
 }: SwitchableHomeHospital): React.JSX.Element {
   const [value, setValue] = useState(selectedValue);
   const [renderedValue, setRenderedValue] = useState(selectedValue);
+  // What the page shows or is already loading, so Enter followed by blur submits once.
+  const [committedValue, setCommittedValue] = useState(selectedValue);
+  const closedKeyChange = useRef(false);
+  const lastTypedAt = useRef(Number.NEGATIVE_INFINITY);
   // The URL decides the Hospital: a navigation (including back) replaces the optimistic choice. Not a `key`, which
   // would remount the select and drop keyboard focus.
   if (renderedValue !== selectedValue) {
     setRenderedValue(selectedValue);
     setValue(selectedValue);
+    setCommittedValue(selectedValue);
   }
 
   const currentLabel = groups.flatMap(({ options }) => options).find((option) => option.value === value)?.label ?? selectedLabel;
 
+  function submit(select: HTMLSelectElement): void {
+    closedKeyChange.current = false;
+    if (select.value === committedValue) return;
+    setCommittedValue(select.value);
+    select.form?.requestSubmit();
+  }
+
   function handleChange(event: ChangeEvent<HTMLSelectElement>): void {
     setValue(event.currentTarget.value);
-    event.currentTarget.form?.requestSubmit();
+    if (!closedKeyChange.current) submit(event.currentTarget);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLSelectElement>): void {
+    const select = event.currentTarget;
+    if (isListOpen(select) || MODIFIER_KEYS.has(event.key)) return;
+
+    if (event.key === "Enter" || event.key === "Escape") {
+      if (select.value === committedValue) return;
+      event.preventDefault();
+      if (event.key === "Enter") {
+        submit(select);
+      } else {
+        closedKeyChange.current = false;
+        setValue(committedValue);
+      }
+      return;
+    }
+
+    const typing = event.key !== " " || event.timeStamp - lastTypedAt.current < TYPE_AHEAD_MS;
+    if (event.key.length === 1 && typing) lastTypedAt.current = event.timeStamp;
+    closedKeyChange.current = !opensList(event) || (event.key === " " && typing);
   }
 
   return (
     <Form action={action} className="min-w-0">
-      <label className="sr-only" htmlFor={selectId}>โรงพยาบาลปัจจุบัน</label>
+      <label className="sr-only" htmlFor={selectId}>เปลี่ยนโรงพยาบาล</label>
       <div className="relative flex min-h-12 min-w-0 items-center justify-between gap-3 rounded-control has-[select:focus-visible]:ring-4 has-[select:focus-visible]:ring-focus-ring has-[select:focus-visible]:ring-offset-2 has-[select:focus-visible]:ring-offset-header-surface">
         {/* The select already announces its label and value. */}
         <span aria-hidden="true" className="min-w-0"><HomeHospitalName name={currentLabel} /></span>
@@ -52,7 +105,10 @@ export function HomeHospitalSwitcher({
           className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0"
           id={selectId}
           name={fieldName}
+          onBlur={(event) => submit(event.currentTarget)}
           onChange={handleChange}
+          onKeyDown={handleKeyDown}
+          onPointerDown={() => { closedKeyChange.current = false; }}
           value={value}
         >
           {groups.map(({ label, options }, index) => {
