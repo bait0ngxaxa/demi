@@ -7,7 +7,8 @@ import { ChevronGlyph } from "@/components/ui/glyphs";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
-import { HomeHospitalSubtitle, HomeHospitalSwitcher, isSwitchableHomeHospital, type HomeHospitalProps } from "./home-hospital-chip";
+import { HomeHospitalSubtitle, isSwitchableHomeHospital, type HomeHospitalProps } from "./home-hospital-chip";
+import { HomeHospitalSwitcher } from "./home-hospital-switcher";
 
 export type HomeAppointment = {
   href: string;
@@ -74,7 +75,11 @@ export function HomeHero({
             {heading}
           </div>
         ) : heading}
-        {switchable ? <div className="mt-3 lg:mt-0 lg:w-full lg:max-w-md"><HomeHospitalSwitcher {...hospital} /></div> : null}
+        {switchable ? (
+          <div className="mt-2.5 border-t border-header-border pt-2.5 lg:mt-0 lg:w-full lg:max-w-md lg:border-t-0 lg:pt-0">
+            <HomeHospitalSwitcher {...hospital} />
+          </div>
+        ) : null}
       </div>
       {children}
     </section>
