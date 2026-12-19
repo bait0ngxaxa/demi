@@ -14,19 +14,12 @@ function renderChip(props: React.ComponentProps<typeof HomeHospitalChip>): HTMLE
 
 const context = { action: "/app", fieldName: "hospitalId", selectId: "work-home-hospital" };
 
-describe("layout contract — DESIGN.md HEADER-A hospital pill", () => {
-  it("shows one Hospital as a pill and several as a pill-shaped select, never on the dark brand surface", () => {
-    const single = renderChip({ ...context, groups: [{ label: null, options: [{ value: "h1", label: "โรงพยาบาลเดมิทดสอบ" }] }], selectedValue: "h1", selectedLabel: "โรงพยาบาลเดมิทดสอบ" });
-    const several = renderChip({
-      ...context,
-      groups: [{ label: null, options: [{ value: "h1", label: "โรงพยาบาลเดมิทดสอบ" }, { value: "h2", label: "รพ.สต. บ้านใหม่" }] }],
-      selectedValue: "h1",
-      selectedLabel: "โรงพยาบาลเดมิทดสอบ",
-    });
+describe("layout contract — DESIGN.md HOSPITAL-SUBTITLE-A", () => {
+  it("shows one Hospital as unboxed subtitle text on the header surface", () => {
+    const root = renderChip({ ...context, groups: [{ label: null, options: [{ value: "h1", label: "โรงพยาบาลเดมิทดสอบ" }] }], selectedValue: "h1", selectedLabel: "โรงพยาบาลเดมิทดสอบ" });
 
-    expect(single.querySelector("p")?.classList).toContain("rounded-pill");
-    expect(several.querySelector("select")?.classList).toContain("rounded-pill");
-    for (const root of [single, several]) expect(root.innerHTML).not.toMatch(/bg-brand-deep|text-white|ring-brand-bright/u);
+    expect(root.querySelector("p .text-brand-strong")?.textContent).toBe("โรงพยาบาลเดมิทดสอบ");
+    expect(root.innerHTML).not.toMatch(/rounded|\bbg-|\bborder|shadow|truncate/u);
   });
 });
 

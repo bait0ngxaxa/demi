@@ -3,6 +3,8 @@ import Form from "next/form";
 import { MobileNavigationGlyph } from "@/components/app-shell/mobile-navigation-glyph";
 import { ChevronGlyph } from "@/components/ui/glyphs";
 
+import { HomeHospitalName } from "./home-hospital-name";
+
 export type HomeHospitalOption = {
   relationshipId: string;
   hospitalName: string;
@@ -14,39 +16,52 @@ export type HomeHospitalChipGroup = {
   options: readonly { value: string; label: string }[];
 };
 
-export function HomeHospitalChip({
-  action,
-  emptyLabel = "ยังไม่มีโรงพยาบาลที่พร้อมใช้งาน",
-  fieldName,
-  groups,
-  selectId,
-  selectedLabel,
-  selectedValue,
-}: {
+export type HomeHospitalProps = {
   action: string;
+  /** Shown instead of a name when no Hospital is selected. */
   emptyLabel?: string;
   fieldName: string;
   groups: readonly HomeHospitalChipGroup[];
   selectId: string;
   selectedLabel: string | null;
   selectedValue: string | null;
-}): React.JSX.Element {
-  // Nothing to choose: plain text, never styled like a control (UI-4.1).
+};
+
+export type SwitchableHomeHospital = HomeHospitalProps & { selectedLabel: string; selectedValue: string };
+
+/** The only rule for "can switch": a selected Hospital and at least two options across all groups. */
+export function isSwitchableHomeHospital(hospital: HomeHospitalProps): hospital is SwitchableHomeHospital {
+  return hospital.selectedValue !== null && hospital.selectedLabel !== null &&
+    hospital.groups.reduce((count, { options }) => count + options.length, 0) >= 2;
+}
+
+/** One Hospital, or the plain empty/system label: text under the heading, never styled like a control. */
+export function HomeHospitalSubtitle({
+  emptyLabel = "ยังไม่มีโรงพยาบาลที่พร้อมใช้งาน",
+  selectedLabel,
+  selectedValue,
+}: Pick<HomeHospitalProps, "emptyLabel" | "selectedLabel" | "selectedValue">): React.JSX.Element {
   if (selectedValue === null || selectedLabel === null) {
-    return <p className="mt-2 max-w-full break-words text-sm leading-6 text-header-muted lg:mt-0">{emptyLabel}</p>;
+    return <p className="break-words text-sm leading-6 text-header-muted">{emptyLabel}</p>;
   }
 
-  if (groups.flatMap(({ options }) => options).length < 2) {
-    return (
-      <p className="mt-2 inline-flex min-h-8 min-w-0 max-w-full items-center gap-1.5 rounded-pill bg-surface px-3 text-[13px] font-semibold text-brand-strong lg:mt-0">
-        <span className="shrink-0"><MobileNavigationGlyph icon="hospital" /></span>
-        <span className="min-w-0 break-words">{selectedLabel}</span>
-      </p>
-    );
-  }
+  return <p className="min-w-0"><HomeHospitalName name={selectedLabel} /></p>;
+}
 
+/** The current Hospital for a `PageHeader` `context`; `HomeHero` places the same two parts itself. */
+export function HomeHospitalChip(hospital: HomeHospitalProps): React.JSX.Element {
+  return isSwitchableHomeHospital(hospital) ? <HomeHospitalSwitcher {...hospital} /> : <HomeHospitalSubtitle {...hospital} />;
+}
+
+export function HomeHospitalSwitcher({
+  action,
+  fieldName,
+  groups,
+  selectId,
+  selectedValue,
+}: SwitchableHomeHospital): React.JSX.Element {
   return (
-    <Form action={action} className="mt-3 flex max-w-full flex-wrap items-end gap-2 lg:mt-0 lg:w-full lg:max-w-md">
+    <Form action={action} className="flex max-w-full flex-wrap items-end gap-2">
       <div className="min-w-0 flex-1">
         <label className="mb-1 block text-xs font-medium text-header-muted" htmlFor={selectId}>
           โรงพยาบาลปัจจุบัน

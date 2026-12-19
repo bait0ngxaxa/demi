@@ -72,19 +72,21 @@ export function HomeHeroSkeleton({
   appointment = false,
   artwork = false,
 }: { appointment?: boolean; artwork?: boolean }): React.JSX.Element {
-  const title = <Skeleton className="h-8 w-48 max-w-full sm:h-9 lg:h-8" />;
+  const heading = (
+    <div className="min-w-0 flex-1 space-y-0.5">
+      <Skeleton className="h-8 w-48 max-w-full sm:h-9 lg:h-8" />
+      <Skeleton className="h-6 w-52 max-w-full" />
+    </div>
+  );
 
   return (
     <header aria-hidden="true" className="min-w-0 rounded-[16px] border border-header-border bg-header-surface p-5 sm:p-7 lg:px-6 lg:py-5">
-      <div className="lg:flex lg:items-center lg:justify-between lg:gap-6">
-        {artwork ? (
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <Skeleton className={HOME_HERO_ARTWORK.className} />
-            {title}
-          </div>
-        ) : title}
-        <Skeleton className="mt-2 h-11 w-52 max-w-full rounded-pill lg:mt-0" />
-      </div>
+      {artwork ? (
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <Skeleton className={HOME_HERO_ARTWORK.className} />
+          {heading}
+        </div>
+      ) : heading}
       <div className="mt-5 rounded-control bg-surface p-4 shadow-surface lg:mt-4 lg:flex lg:items-center lg:gap-4 lg:py-3">
         <Skeleton className="h-5 w-20" />
         <div className="mt-2 flex min-w-0 flex-1 items-center gap-3 lg:mt-0">

@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { HomeContentSection } from "@/components/home/home-content-section";
 import { HomeHospitalContact } from "@/components/home/home-hospital-contact";
 import { HomeHero, HomeNextAppointment } from "@/components/home/home-hero";
-import { HomeHospitalChip, type HomeHospitalOption } from "@/components/home/home-hospital-chip";
+import type { HomeHospitalOption } from "@/components/home/home-hospital-chip";
 import { HomeShortcutGrid, type HomeShortcut } from "@/components/home/home-shortcut-grid";
 import { HomeSupportLink } from "@/components/home/home-top-menu";
 import type { HospitalContentPatientListItem } from "@/modules/hospital-content/types/hospital-content-patient-projections";
@@ -95,20 +95,18 @@ export function PatientPersonalHome({
     <div className="min-w-0 max-w-5xl">
       <HomeHero
         artwork={PERSONAL_WORKSPACE_ARTWORK}
-        chip={(
-          <HomeHospitalChip
-            action="/app/personal"
-            fieldName="hospital"
-            groups={[{
-              label: null,
-              options: (activeHospitals ?? []).map(({ relationshipId, hospitalName }) => ({ value: relationshipId, label: hospitalName })),
-            }]}
-            selectId="personal-home-hospital"
-            selectedLabel={currentHospital?.hospitalName ?? null}
-            selectedValue={currentHospital?.relationshipId ?? null}
-          />
-        )}
         headingId="personal-home-heading"
+        hospital={{
+          action: "/app/personal",
+          fieldName: "hospital",
+          groups: [{
+            label: null,
+            options: (activeHospitals ?? []).map(({ relationshipId, hospitalName }) => ({ value: relationshipId, label: hospitalName })),
+          }],
+          selectId: "personal-home-hospital",
+          selectedLabel: currentHospital?.hospitalName ?? null,
+          selectedValue: currentHospital?.relationshipId ?? null,
+        }}
         name={displayName}
         title="สวัสดี"
       >
