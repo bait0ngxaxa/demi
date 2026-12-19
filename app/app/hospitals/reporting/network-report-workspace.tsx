@@ -5,16 +5,16 @@ import { buttonClassName } from "@/components/ui/button";
 import { parentChildSummaryFields } from "@/modules/reporting/projections/parent-child-summary-fields";
 import { getParentAreaOverviewContext } from "@/modules/reporting/transport/parent-area-overview-context";
 
+import { HospitalReportScopeSwitch } from "./hospital-report-scope-switch";
+
 export async function NetworkReportWorkspace(): Promise<React.JSX.Element> {
   const groups = await getParentAreaOverviewContext();
   const count = groups.reduce((sum, group) => sum + group.children.length, 0);
   return <div className="content-workspace min-w-0">
-    <PageHeader artwork={MODULE_HEADER_ARTWORK.hospitalNetworkReporting} description="รายงานสรุปแยกตามโรงพยาบาลลูกข่ายในเครือข่ายปัจจุบัน" title="รายงานโรงพยาบาล" breadcrumbs={[{ label: "หน้าหลัก", href: "/app" }, { label: "รายงานโรงพยาบาล", href: "/app/hospitals/reporting" }, { label: "ลูกข่าย" }]} />
-    <nav aria-label="ขอบเขตรายงาน" className="mt-5 flex flex-wrap gap-2">
-      <Link className={buttonClassName({ variant: "secondary" })} href="/app/hospitals/reporting">โรงพยาบาลของฉัน</Link>
-      <Link aria-current="page" className={buttonClassName({ variant: "primary" })} href="/app/hospitals/reporting?scope=network">ลูกข่าย ({count})</Link>
-      <Link className={buttonClassName({ variant: "secondary" })} href="/app/hospitals/reporting/export" prefetch={false}>ส่งออกรายงานเครือข่าย</Link>
-    </nav>
+    <PageHeader artwork={MODULE_HEADER_ARTWORK.hospitalNetworkReporting} actions={<Link className={buttonClassName({ variant: "secondary" })} href="/app/hospitals/reporting/export" prefetch={false}>ส่งออกรายงานเครือข่าย</Link>} description="รายงานสรุปแยกตามโรงพยาบาลลูกข่ายในเครือข่ายปัจจุบัน" title="รายงานโรงพยาบาล" breadcrumbs={[{ label: "หน้าหลัก", href: "/app" }, { label: "รายงานโรงพยาบาล", href: "/app/hospitals/reporting" }, { label: "ลูกข่าย" }]} />
+    <div className="mt-5 min-w-0">
+      <HospitalReportScopeSwitch childCount={count} current="network" ownHref="/app/hospitals/reporting" routeBase="/app/hospitals/reporting" />
+    </div>
     <p className="mt-4 text-sm text-text-muted">สรุป 9 ค่าของแต่ละลูกข่าย เฉพาะผู้ที่ยังอยู่ในการดูแล เลือกชื่อโรงพยาบาลเพื่อเปิดรายงานและส่งออก Excel</p>
     {groups.map((group) => <section className="mt-6 min-w-0" key={group.parent.id} aria-labelledby={`network-${group.parent.id}`}>
       <h2 className="mb-3 text-xl font-semibold" id={`network-${group.parent.id}`}>{group.parent.name}</h2>

@@ -307,27 +307,44 @@ describe("Hospital reporting dashboard presentation", () => {
   });
 
   describe("layout contract — DESIGN.md HEADER-A scope switch is navigation under the header", () => {
-    it.each([["a parent Hospital", true], ["a Hospital without child Hospitals", false]] as const)("puts the scope switch of %s under the header as navigation", (_case, parent) => {
+    function renderScope(children: readonly { id: string; name: string }[], several = false): HTMLElement {
       const root = document.createElement("div");
       root.innerHTML = renderToStaticMarkup(createElement(HospitalReportWorkspace, {
-        hospitals,
+        hospitals: several ? [...hospitals, { ...hospitals[0]!, id: "second-hospital", name: "โรงพยาบาลที่สอง" }] : hospitals,
         hierarchy,
         initialView: "overview",
         page: page([]),
         selectedHospitalId: hospitalId,
-        parentGroups: parent ? [{ parent: { id: hospitalId, name: "แม่ข่าย" }, children: [{ id: "child-1", name: "ลูกข่ายหนึ่ง" }, { id: "child-2", name: "ลูกข่ายสอง" }] }] : [],
+        parentGroups: children.length > 0 ? [{ parent: { id: hospitalId, name: "แม่ข่าย" }, children }] : [],
       }));
+      return root;
+    }
+
+    it("puts the switch of a parent Hospital directly under the header", () => {
+      const root = renderScope([{ id: "child-1", name: "ลูกข่ายหนึ่ง" }, { id: "child-2", name: "ลูกข่ายสอง" }]);
       const nav = root.querySelector('nav[aria-label="ขอบเขตรายงาน"]');
       const links = [...nav?.querySelectorAll("a") ?? []];
 
       expect(root.querySelector("header")?.nextElementSibling?.contains(nav)).toBe(true);
       expect(links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
         ["โรงพยาบาลของฉัน", `/app/hospitals/reporting?hospitalId=${hospitalId}`, "page"],
-        ...(parent ? [["ลูกข่าย (2)", "/app/hospitals/reporting?scope=network", null]] : []),
+        ["ลูกข่าย (2)", "/app/hospitals/reporting?scope=network", null],
       ]);
-      expect(links[0]?.classList).toContain("shadow-surface");
-      expect(links[1]?.classList.contains("shadow-surface") ?? false).toBe(false);
+      expect(links.map((link) => link.classList.contains("shadow-surface"))).toEqual([true, false]);
       for (const link of links) expect(link.className).not.toMatch(/bg-action|border-border/u);
+    });
+
+    it("shows no switch for a Hospital without child Hospitals, but keeps the select of several Hospitals", () => {
+      const single = renderScope([]);
+      expect(single.querySelector('nav[aria-label="ขอบเขตรายงาน"]')).toBeNull();
+      expect(single.querySelector("#hospital-report-target")).toBeNull();
+
+      const several = renderScope([], true);
+      const select = several.querySelector("#hospital-report-target");
+      expect(several.querySelector('nav[aria-label="ขอบเขตรายงาน"]')).toBeNull();
+      expect(select?.querySelectorAll("option")).toHaveLength(2);
+      expect(several.querySelector("header")?.nextElementSibling?.contains(select)).toBe(true);
+      expect(select?.closest("form")?.querySelector('button[type="submit"]')?.textContent).toBe("เปิดรายงาน");
     });
   });
 

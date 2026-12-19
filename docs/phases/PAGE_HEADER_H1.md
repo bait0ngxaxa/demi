@@ -67,13 +67,10 @@ Signed-in screenshots of every route are in the CI artifact `mobile-layout-<PR n
 
 **Problem.** On รายงานโรงพยาบาล, "โรงพยาบาลของฉัน" and "ลูกข่าย (N)" sat above the header: against the panel's top edge on desktop, and above the mobile top bar on phones.
 
-**Cause.** Both report workspaces rendered `HospitalReportTargetSelector` before `PageHeader`, and `PageHeader` starts with the mobile top bar. The links also used button styles, so the page showed two green primary buttons.
+**Cause.** Both report workspaces rendered `HospitalReportTargetSelector` before `PageHeader`, and `PageHeader` starts with the mobile top bar. The links also used button styles, so the page showed two green primary buttons. The child list at `?scope=network` had its own copy of the switch, with the network export as a third button.
 
 **Fix.** The selector is now the first thing under the header, including the Hospital select for accounts with several Hospitals. The links use the segmented look of `LocalNavigation`, which exports its class names for this; its own markup and behaviour are unchanged. They are still links with `aria-current="page"`, and fill the width below `lg`. `DESIGN.md` has the rule.
 
-**Screenshots**, before and after, for a parent Hospital, one of its child Hospitals, several Hospitals, and a Hospital without children: [360px](../verification/page-header-h1/report-scope-360.png), [768px](../verification/page-header-h1/report-scope-768.png), [1280px](../verification/page-header-h1/report-scope-1280.png). Real components with sample data, not a signed-in session.
+`HospitalReportScopeSwitch` holds the two links once. The child list uses it too, and its "ส่งออกรายงานเครือข่าย" moved into the header actions. A Hospital without children gets no switch, because one selected segment does nothing; an account with several Hospitals keeps the Hospital select.
 
-**Not changed:**
-
-- The child list at `?scope=network` (`NetworkReportWorkspace`) has its own copy of the switch. It was already under the header, but still uses button styles and holds "ส่งออกรายงานเครือข่าย" as a third button, so the switch changes look when someone opens "ลูกข่าย".
-- A Hospital without children still gets a switch with one segment.
+**Screenshots**, before and after, for a parent Hospital, its child list, one of its child Hospitals, several Hospitals, and Hospitals without children (one, and several): [360px](../verification/page-header-h1/report-scope-360.png), [768px](../verification/page-header-h1/report-scope-768.png), [1280px](../verification/page-header-h1/report-scope-1280.png). Real components with sample data, not a signed-in session.

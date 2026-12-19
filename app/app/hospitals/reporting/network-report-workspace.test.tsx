@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const { getContext, redirect } = vi.hoisted(() => ({ getContext: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/modules/reporting/transport/parent-area-overview-context", () => ({ getParentAreaOverviewContext: getContext }));
-vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/navigation", () => ({ redirect, usePathname: () => null }));
 
 import { NetworkReportWorkspace } from "./network-report-workspace";
 import AreasPage from "../areas/page";
@@ -40,6 +42,31 @@ describe("unified network reporting", () => {
     expect(html).toContain("รายการผู้ป่วยที่ยังไม่มีโปรแกรม");
     expect(html).not.toContain("/app/patients/");
     expect(html).not.toContain("<details");
+  });
+
+  describe("layout contract — DESIGN.md HEADER-A scope switch is navigation under the header", () => {
+    it("shows the shared switch with ลูกข่าย current and keeps the export in the header", async () => {
+      getContext.mockResolvedValue([{ parent: { id: "parent", name: "แม่ข่าย" }, children: [{ id: "child", name: "ลูกข่าย" }], areas: [] }]);
+      const root = document.createElement("div");
+      root.innerHTML = renderToStaticMarkup(await NetworkReportWorkspace());
+      const header = root.querySelector("header");
+      const nav = root.querySelector('nav[aria-label="ขอบเขตรายงาน"]');
+      const links = [...nav?.querySelectorAll("a") ?? []];
+
+      expect(header?.querySelector("h1")).not.toBeNull();
+      expect(header?.nextElementSibling?.contains(nav)).toBe(true);
+      expect(links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
+        ["โรงพยาบาลของฉัน", "/app/hospitals/reporting", null],
+        ["ลูกข่าย (1)", "/app/hospitals/reporting?scope=network", "page"],
+      ]);
+      expect(links.map((link) => link.classList.contains("shadow-surface"))).toEqual([false, true]);
+      for (const link of links) {
+        expect(link.classList).toContain("max-lg:flex-1");
+        expect(link.className).not.toMatch(/bg-action|border-border/u);
+      }
+      expect(root.querySelectorAll('a[href="/app/hospitals/reporting/export"]')).toHaveLength(1);
+      expect(header?.querySelector('a[href="/app/hospitals/reporting/export"]')?.textContent).toBe("ส่งออกรายงานเครือข่าย");
+    });
   });
 
   it("explains an empty active network", async () => {
