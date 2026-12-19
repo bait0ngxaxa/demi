@@ -4,6 +4,7 @@ import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
 import { HOME_HERO_ARTWORK } from "@/components/artwork/header-artwork-size";
 import { classNames } from "@/components/ui/class-names";
 import { ChevronGlyph } from "@/components/ui/glyphs";
+import { HeaderBackdrop, HeaderTile } from "@/components/ui/header-depth";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
@@ -65,13 +66,16 @@ export function HomeHero({
   );
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 rounded-[16px] border border-header-border bg-header-surface p-5 sm:p-7 lg:px-6 lg:py-5">
+    <section aria-labelledby={headingId} className="relative min-w-0 rounded-[16px] border border-header-border bg-header-surface p-5 sm:p-7 lg:px-6 lg:py-5">
+      <HeaderBackdrop />
       {/* lg+: title and Hospital switcher share one row so the menu starts above the fold (UI-4.1). */}
-      <div className="min-w-0 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:gap-y-2">
+      <div className="relative min-w-0 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:gap-y-2">
         {artwork ? (
           // The artwork joins the heading column only; the switcher keeps its own line below lg and its own slot from lg.
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <CanonicalArtwork artwork={artwork} className={HOME_HERO_ARTWORK.className} size={HOME_HERO_ARTWORK.size} />
+            <HeaderTile className={HOME_HERO_ARTWORK.tileClassName}>
+              <CanonicalArtwork artwork={artwork} className={HOME_HERO_ARTWORK.className} size={HOME_HERO_ARTWORK.size} />
+            </HeaderTile>
             {heading}
           </div>
         ) : heading}
@@ -81,7 +85,7 @@ export function HomeHero({
           </div>
         ) : null}
       </div>
-      {children}
+      <div className="relative">{children}</div>
     </section>
   );
 }

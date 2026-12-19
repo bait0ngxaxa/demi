@@ -63,6 +63,17 @@ describe("PageHeader", () => {
       expect(renderHeader({ title: "ข้อมูลสุขภาพ" }).querySelector("header")?.classList).toContain("bg-header-surface");
     });
 
+    it("paints decorative shapes under the content, and clips only them so an open list in the actions stays visible", () => {
+      const header = renderHeader({ title: "ข้อมูลสุขภาพ", breadcrumbs }).querySelector("header");
+      const shapes = header?.firstElementChild;
+      expect(shapes?.hasAttribute("data-header-backdrop")).toBe(true);
+      expect(shapes?.getAttribute("aria-hidden")).toBe("true");
+      expect(shapes?.classList).toContain("pointer-events-none");
+      expect(shapes?.classList).toContain("overflow-hidden");
+      expect(header?.className).not.toMatch(/overflow-hidden|isolate/u);
+      expect(Array.from(header?.children ?? []).slice(1).every((child) => child.classList.contains("relative"))).toBe(true);
+    });
+
     it("shows the breadcrumb trail from lg only", () => {
       const nav = renderHeader({ title: "รายละเอียดผู้ป่วย", breadcrumbs }).querySelector('nav[aria-label="ลำดับหน้า"]');
       expect(nav?.classList).toContain("hidden");
@@ -109,12 +120,14 @@ describe("PageHeader", () => {
       expect(image?.getAttribute("src")).toBe("/assets/artwork/hospital-patient-directory.svg");
       expect(image?.getAttribute("alt")).toBe("");
       expect(image?.getAttribute("aria-hidden")).toBe("true");
-      expect(image?.getAttribute("width")).toBe("48");
-      expect(image?.getAttribute("height")).toBe("48");
+      expect(image?.getAttribute("width")).toBe("40");
+      expect(image?.getAttribute("height")).toBe("40");
       expect(image?.closest("a, button, [tabindex]")).toBeNull();
-      // The row holds only the artwork and the heading; description, context and actions keep their full width.
-      const row = image?.parentElement;
-      expect(Array.from(row?.children ?? [], (child) => child.tagName)).toEqual(["IMG", "H1"]);
+      // The row holds only the tile and the heading; description, context and actions keep their full width.
+      const tile = image?.parentElement;
+      expect(tile?.hasAttribute("data-header-tile")).toBe(true);
+      const row = tile?.parentElement;
+      expect(Array.from(row?.children ?? [], (child) => child.tagName)).toEqual(["SPAN", "H1"]);
       expect(root.querySelectorAll("h1")).toHaveLength(1);
       expect(row?.nextElementSibling?.textContent).toBe("ผู้ป่วยในโรงพยาบาลนี้");
       expect(root.querySelector("header p + div")?.textContent).toBe("โรงพยาบาลเดมิ");
@@ -134,12 +147,12 @@ describe("PageHeader", () => {
           .toBe("text-balance break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl");
       });
 
-      it("shows the artwork at 40px below lg and 48px from lg, centred on the title", () => {
+      it("shows the artwork at 36px on a 52px tile, 40px on 56px from lg, centred on the title", () => {
         const image = renderHeader({ artwork: "hospital-reporting", title: "รายงานโรงพยาบาล" }).querySelector("header img");
-        expect(image?.classList).toContain("size-10");
-        expect(image?.classList).toContain("lg:size-12");
-        expect(image?.classList).toContain("shrink-0");
-        expect(image?.parentElement?.classList).toContain("items-center");
+        for (const name of ["size-9", "lg:size-10"]) expect(image?.classList).toContain(name);
+        const tile = image?.parentElement;
+        for (const name of ["size-13", "lg:size-14", "shrink-0", "shadow-raised", "bg-surface"]) expect(tile?.classList).toContain(name);
+        expect(tile?.parentElement?.classList).toContain("items-center");
       });
     });
   });

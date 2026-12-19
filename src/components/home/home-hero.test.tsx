@@ -45,7 +45,7 @@ describe("HomeHero", () => {
     const column = root.querySelector("h1")?.parentElement;
     expect(Array.from(column?.children ?? [], (child) => child.tagName)).toEqual(["H1"]);
     expect(column?.parentElement?.nextElementSibling?.querySelector("form select")?.id).toBe("home-hospital");
-    expect(root.querySelector("section")?.lastElementChild?.hasAttribute("data-child")).toBe(true);
+    expect(root.querySelector("section > :last-child > [data-child]") !== null).toBe(true);
   });
 
   it("places decorative workspace artwork beside the heading column and leaves the content in place", () => {
@@ -59,13 +59,15 @@ describe("HomeHero", () => {
     expect(image?.getAttribute("src")).toBe("/assets/artwork/patient-workspace.svg");
     expect(image?.getAttribute("alt")).toBe("");
     expect(image?.getAttribute("aria-hidden")).toBe("true");
-    expect(image?.getAttribute("width")).toBe("56");
+    expect(image?.getAttribute("width")).toBe("44");
     // The artwork is centred on the heading column (title and subtitle); the card follows the title row.
-    const group = image?.parentElement;
-    expect(Array.from(group?.children ?? [], (child) => child.tagName)).toEqual(["IMG", "DIV"]);
+    const tile = image?.parentElement;
+    expect(tile?.hasAttribute("data-header-tile")).toBe(true);
+    const group = tile?.parentElement;
+    expect(Array.from(group?.children ?? [], (child) => child.tagName)).toEqual(["SPAN", "DIV"]);
     expect(group?.classList).toContain("items-center");
     expect(group?.lastElementChild).toBe(root.querySelector("h1")?.parentElement);
-    expect(section?.lastElementChild?.hasAttribute("data-child")).toBe(true);
+    expect(section?.querySelector(":scope > :last-child > [data-child]") !== null).toBe(true);
   });
 
   describe("person name in the title — Thai names never break inside a word", () => {
@@ -90,12 +92,19 @@ describe("HomeHero", () => {
     });
   });
 
-  describe("layout contract — Phase VI.7 workspace artwork", () => {
-    it("shows the artwork at 48px on phones and 56px from sm", () => {
+  it("paints the decorative shapes first, so the title row and the cards lie over them", () => {
+    const section = renderHero({ artwork: "patient-workspace" }).querySelector("section");
+    expect(section?.firstElementChild?.hasAttribute("data-header-backdrop")).toBe(true);
+    expect(section?.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+    expect(section?.firstElementChild?.classList).toContain("pointer-events-none");
+    expect(Array.from(section?.children ?? []).slice(1).every((child) => child.classList.contains("relative"))).toBe(true);
+  });
+
+  describe("layout contract — DESIGN.md HEADER-H1 raised tile", () => {
+    it("shows the artwork at 42px on a 60px tile, 44px on 64px from sm", () => {
       const image = renderHero({ artwork: "hospital-operations" }).querySelector("img");
-      expect(image?.classList).toContain("size-12");
-      expect(image?.classList).toContain("sm:size-14");
-      expect(image?.classList).toContain("shrink-0");
+      for (const name of ["size-10.5", "sm:size-11"]) expect(image?.classList).toContain(name);
+      for (const name of ["size-15", "sm:size-16", "shrink-0", "shadow-raised", "bg-surface"]) expect(image?.parentElement?.classList).toContain(name);
     });
   });
 });

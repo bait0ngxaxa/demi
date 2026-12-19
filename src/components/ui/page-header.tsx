@@ -6,6 +6,7 @@ import { PAGE_HEADER_ARTWORK } from "@/components/artwork/header-artwork-size";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
 import { classNames } from "./class-names";
+import { HeaderBackdrop, HeaderTile } from "./header-depth";
 import { MobileTopBar } from "./mobile-top-bar";
 import { PersonNameText } from "./person-name-text";
 
@@ -24,8 +25,8 @@ type PageHeaderProps = {
   context?: ReactNode;
   onBreadcrumbClick?: MouseEventHandler<HTMLAnchorElement>;
   /**
-   * Decorative module identity beside the title (40px, 48px from lg). Only primary module landing pages opt in; it
-   * never enters the MobileTopBar, and the header renders exactly as before without it.
+   * Decorative module identity on a raised tile beside the title (52px, 56px from lg). Only primary module landing pages opt in; it
+   * never enters the MobileTopBar.
    */
   artwork?: ArtworkKey;
   /**
@@ -57,9 +58,10 @@ export function PageHeader({
   return (
     <>
       <MobileTopBar breadcrumbHref={upHref} onBreadcrumbClick={onBreadcrumbClick} title={title} />
-      <header className="rounded-[16px] border border-header-border bg-header-surface px-5 pb-5 pt-5 sm:px-6 lg:px-7 lg:pb-6 lg:pt-5">
+      <header className="relative rounded-[16px] border border-header-border bg-header-surface px-5 pb-5 pt-5 sm:px-6 lg:px-7 lg:pb-6 lg:pt-5">
+        <HeaderBackdrop />
         {breadcrumbs?.length ? (
-          <nav aria-label="ลำดับหน้า" className="mb-4 hidden lg:block">
+          <nav aria-label="ลำดับหน้า" className="relative mb-4 hidden lg:block">
             <ol className="hidden flex-wrap items-center gap-2 text-sm leading-6 text-header-muted lg:flex">
               {breadcrumbs.map((breadcrumb, index) => (
                 <li className="flex min-w-0 max-w-full items-start gap-2" key={`${breadcrumb.label}-${index}`}>
@@ -80,12 +82,14 @@ export function PageHeader({
             </ol>
           </nav>
         ) : null}
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-5">
+        <div className="relative flex min-w-0 flex-wrap items-end justify-between gap-5">
           <div className="min-w-0 basis-80 flex-1">
             {artwork ? (
               // Only the title shares the row, so the description, context and actions keep their full width.
               <div className="flex min-w-0 items-center gap-3 lg:gap-4">
-                <CanonicalArtwork artwork={artwork} className={PAGE_HEADER_ARTWORK.className} size={PAGE_HEADER_ARTWORK.size} />
+                <HeaderTile className={PAGE_HEADER_ARTWORK.tileClassName}>
+                  <CanonicalArtwork artwork={artwork} className={PAGE_HEADER_ARTWORK.className} size={PAGE_HEADER_ARTWORK.size} />
+                </HeaderTile>
                 {heading}
               </div>
             ) : heading}
