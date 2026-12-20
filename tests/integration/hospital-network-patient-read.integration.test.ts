@@ -26,6 +26,9 @@ import { clearProgramRoundCompletions } from "./support/program-rounds";
 import { promoteHospitalOwner } from "@/modules/workforce/services/workforce-service";
 import { ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
 
+// Appointment reads use the real clock, so a fixed date would leave the UPCOMING tab once it passes.
+const upcomingAppointmentAt = `${new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)}T10:00:00+07:00`;
+
 const db = getPrisma();
 const hospitals: string[] = [];
 const users: string[] = [];
@@ -188,7 +191,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
     const inNetworkAppointment = await createAppointment(n.childOwner, {
       patientHospitalRelationshipId: n.relationshipId,
       submissionNonce: randomUUID(),
-      scheduledAt: "2026-12-20T10:00:00+07:00",
+      scheduledAt: upcomingAppointmentAt,
       type: "FOLLOW_UP",
       responsibleUserId: null,
       locationType: "CLINIC",
@@ -197,7 +200,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
     const outsideNetworkAppointment = await createAppointment(n.otherChildOwner, {
       patientHospitalRelationshipId: n.otherChildRelationshipId,
       submissionNonce: randomUUID(),
-      scheduledAt: "2026-12-20T10:00:00+07:00",
+      scheduledAt: upcomingAppointmentAt,
       type: "FOLLOW_UP",
       responsibleUserId: null,
       locationType: "CLINIC",
@@ -261,7 +264,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
         patientHospitalRelationshipId,
         assignedOsmUserId: visitor.userId,
         submissionNonce: randomUUID(),
-        scheduledAt: "2026-12-20T10:00:00+07:00",
+        scheduledAt: upcomingAppointmentAt,
         type: "FOLLOW_UP",
         responsibleUserId: null,
         locationType: "CLINIC",
@@ -303,7 +306,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
     const appointment = {
       patientHospitalRelationshipId: n.relationshipId,
       submissionNonce: randomUUID(),
-      scheduledAt: "2026-12-20T10:00:00+07:00",
+      scheduledAt: upcomingAppointmentAt,
       type: "FOLLOW_UP",
       responsibleUserId: null,
       locationType: "CLINIC",
