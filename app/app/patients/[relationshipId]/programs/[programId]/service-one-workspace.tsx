@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { FileInput } from "@/components/ui/file-input";
 import { inputClassName } from "@/components/ui/input";
 import { classNames } from "@/components/ui/class-names";
 import { SURFACE_NESTED_BELOW_LG_CLASS_NAME, type SurfaceMode } from "@/components/ui/panel";
@@ -412,14 +413,12 @@ export function EvidenceAttachmentControl({
           <form className="mt-4 space-y-4" ref={formRef} onSubmit={handleSubmit}>
             <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={`service-one-${activityKey.toLowerCase()}-file`}>
               <span>รูปภาพ</span>
-              <input
+              <FileInput
                 accept={PATIENT_EVIDENCE_FILE_ACCEPT}
                 capture="environment"
-                className={inputClassName}
                 disabled={pending}
                 id={`service-one-${activityKey.toLowerCase()}-file`}
                 name="file"
-                type="file"
               />
               <span className="text-xs font-normal leading-5 text-text-muted">
                 JPG, PNG หรือ WEBP ไม่เกิน 25 MB

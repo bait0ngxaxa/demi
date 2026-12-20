@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FileInput } from "@/components/ui/file-input";
 import { HOSPITAL_CONTENT_IMAGE_LIMIT } from "@/modules/hospital-content/domain/hospital-content";
 import { getEvidenceImageOptimizationErrorMessage, optimizeEvidenceImage } from "@/modules/patient-evidence/client/patient-evidence-image-optimizer";
 
@@ -72,14 +73,13 @@ export function HospitalContentComposerImages({
       {remaining > 0 ? (
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <label className="text-sm font-medium text-text" htmlFor="hospital-content-composer-image-files">เลือกรูปภาพ</label>
-          <input
+          <FileInput
             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            className="min-h-11 min-w-0 max-w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
+            className="sm:flex-1"
             disabled={disabled || optimizing}
             id="hospital-content-composer-image-files"
             multiple
             onChange={(event) => void handleFiles(event)}
-            type="file"
           />
           {optimizing ? <Button disabled loading type="button" variant="secondary">กำลังปรับขนาดรูป...</Button> : null}
         </div>
