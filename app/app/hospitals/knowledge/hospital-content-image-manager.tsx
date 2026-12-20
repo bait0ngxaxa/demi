@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FileInput } from "@/components/ui/file-input";
 import { notify } from "@/components/ui/notify";
 import { optimizeEvidenceImage, getEvidenceImageOptimizationErrorMessage } from "@/modules/patient-evidence/client/patient-evidence-image-optimizer";
 import { HOSPITAL_CONTENT_IMAGE_LIMIT } from "@/modules/hospital-content/domain/hospital-content";
@@ -160,7 +161,7 @@ export function HospitalContentImageManager({ contentId, imageIds }: { contentId
     /> : <p className="mt-3 text-sm text-text-muted">ยังไม่มีภาพประกอบ</p>}
     {images.length < HOSPITAL_CONTENT_IMAGE_LIMIT ? <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
       <label className="text-sm font-medium text-text" htmlFor="hospital-content-image-files">เลือกรูปภาพ</label>
-      <input accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" className="min-h-11 min-w-0 max-w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-sm text-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" disabled={busy} id="hospital-content-image-files" multiple onChange={(event) => void handleFiles(event)} type="file" />
+      <FileInput accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" className="sm:flex-1" disabled={busy} id="hospital-content-image-files" multiple onChange={(event) => void handleFiles(event)} />
       {busy ? <Button disabled loading type="button" variant="secondary">กำลังปรับขนาดและอัปโหลด...</Button> : null}
     </div> : <p className="mt-4 text-sm text-text-muted">เพิ่มรูปครบ {HOSPITAL_CONTENT_IMAGE_LIMIT} รูปแล้ว</p>}
     {/* Each Alert carries its own live role; the count is set only together with a Toast, which announces it. */}

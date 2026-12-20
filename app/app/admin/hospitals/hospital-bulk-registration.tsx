@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FileInput } from "@/components/ui/file-input";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
@@ -97,13 +98,12 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
         <input name="submissionNonce" type="hidden" value={submissionNonce} />
         <div className="min-w-0 flex-1">
           <label className="text-sm font-semibold text-text" htmlFor="bulk-hospital-file">ไฟล์ CSV</label>
-          <input
+          <FileInput
             accept=".csv,text/csv"
-            className="mt-2 block w-full min-w-0 text-sm text-text file:mr-3 file:min-h-11 file:rounded-control file:border file:border-border-strong file:bg-surface file:px-3 file:font-semibold"
+            className="mt-2"
             id="bulk-hospital-file"
             name="file"
             required
-            type="file"
           />
         </div>
         <Button disabled={previewPending} loading={previewPending} size="compact" type="submit" variant="secondary">

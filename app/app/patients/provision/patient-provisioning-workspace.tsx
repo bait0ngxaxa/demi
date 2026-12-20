@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "rea
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FileInput } from "@/components/ui/file-input";
 import { Input } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { connectionFailureMessage } from "@/components/ui/mutation-action-state";
@@ -1377,16 +1378,14 @@ export function PatientProvisioningWorkspace({
 
                 <label className="block space-y-2 text-sm font-semibold" htmlFor={PATIENT_IMPORT_FILE_INPUT_ID}>
                   <span>ไฟล์ Excel (.xlsx)</span>
-                  <input
+                  <FileInput
                     accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                    className="block min-h-12 w-full rounded-control border border-border bg-surface px-3 py-3 text-sm font-normal file:mr-3 file:rounded-control file:border-0 file:bg-brand-soft file:px-3 file:py-2 file:font-semibold file:text-brand-strong focus:outline-none focus:ring-4 focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={previewPending || importLocked}
                     id={PATIENT_IMPORT_FILE_INPUT_ID}
                     key={fileInputKey}
                     name="file"
                     onChange={handleFileChange}
                     required
-                    type="file"
                   />
                 </label>
 

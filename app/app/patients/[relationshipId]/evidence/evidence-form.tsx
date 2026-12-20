@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FileInput } from "@/components/ui/file-input";
 import { inputClassName } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
 import { getEvidenceImageOptimizationErrorMessage } from "@/modules/patient-evidence/client/patient-evidence-image-optimizer";
@@ -129,15 +130,13 @@ export function PatientEvidenceForm({ relationshipId }: PatientEvidenceFormProps
       <form className="mt-6 space-y-5" ref={formRef} onSubmit={handleSubmit}>
         <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="patient-evidence-file">
           <span>รูปหลักฐาน</span>
-          <input
+          <FileInput
             accept={PATIENT_EVIDENCE_FILE_ACCEPT}
             capture="environment"
-            className={inputClassName}
             disabled={pending}
             id="patient-evidence-file"
             name="file"
             required
-            type="file"
           />
           <span className="text-xs font-normal leading-5 text-text-muted">
             JPG, PNG หรือ WEBP ไม่เกิน 25 MB

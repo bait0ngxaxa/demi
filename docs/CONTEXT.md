@@ -1,5 +1,9 @@
 # DEMI Project Context
 
+## CURRENT-status addendum — ช่องเลือกไฟล์แบบเดียวกันทุกหน้า (FILE-INPUT, 2026-12-20)
+
+ช่องเลือกไฟล์ทั้งหกจุด (นำเข้าผู้ป่วยจาก Excel, ลงทะเบียนโรงพยาบาลจาก CSV, รูปหลักฐานของผู้ป่วย, หลักฐานรูปในกิจกรรมของโปรแกรม และรูปภาพคลังความรู้ทั้งหน้าแก้ไขและหน้าสร้าง) ใช้คอมโพเนนต์เดียว `FileInput` (`src/components/ui/file-input.tsx`) ตามรูปแบบเดิมของหน้านำเข้าผู้ป่วย: กล่องมีกรอบและปุ่มเลือกไฟล์สีเขียวอ่อน. ชนิดไฟล์ที่รับ ขนาดสูงสุด การตรวจสอบไฟล์ การย่อรูป และ server action ไม่เปลี่ยน. `app/file-input-guard.test.ts` กันการใช้ `type="file"` ตรง ๆ นอกคอมโพเนนต์นี้; กติกาอยู่ที่ [DESIGN.md](../DESIGN.md) (FILE-INPUT).
+
 ## CURRENT-status addendum — รวมการเตือนยาเป็น LINE push เดียวต่อผู้รับต่อเวลา (2026-12-20)
 
 Product Owner 2026-12-20: ยาทุกตัวของผู้ป่วยคนเดียวกันที่ถึงเวลาในนาทีเดียวกัน (Asia/Bangkok) รวมเป็น LINE push เดียวและใช้ retry key เดียว ตาม [ADR-0038](./adr/0038-grouped-medication-reminders.md) จากเดิมที่ส่งหนึ่ง push ต่อยาหนึ่งตัว. การ์ดแสดงชื่อยาได้ถึง 5 ตัว; มากกว่านั้นแสดง 4 ตัวแรกแล้วตามด้วย “และอีก N รายการ”; `altText` ยังมีแค่เวลา. รายการยาถูก freeze ตอน attempt แรก: ยาที่เปลี่ยนหรือหยุดก่อน freeze ถูกตัดออกจากการ์ด ส่วนยาที่เปลี่ยนหลัง freeze ทำให้ทั้ง dispatch เป็น `SUPPRESSED`/`STALE_SOURCE` เพื่อไม่ให้ retry ส่งเนื้อหาต่างจากเดิม. migration `20261220100000_medication_reminder_dispatch` แทนตาราง `MedicationLineReminderNotification` ด้วย `MedicationLineReminderDispatch` และ `MedicationLineReminderDispatchItem` (เปิด RLS ทั้งคู่, ไม่มี backfill เพราะยังไม่มีข้อมูลจริง). ตัวเลข drain และ readiness ของการเตือนยานับเป็น dispatch และ drain เพิ่ม `itemsIncluded`/`itemsExcluded`. เกณฑ์ผู้รับ, opt-in, ความล่าช้า 15 นาที, retry และ quota ไม่เปลี่ยน. การตรวจ: typecheck, lint, unit ทั้งชุด และ PostgreSQL integration ของ `phase-c-engagement`, `notification-scheduler`, `application-readiness` และ `personal-medication`; ยังไม่ได้ตรวจการ์ดจริงบน LINE (ยา 1, 5 และ 7 ตัว)
