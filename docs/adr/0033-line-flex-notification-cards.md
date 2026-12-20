@@ -22,7 +22,7 @@ Cards may show appointment details: the event kind, the appointment type, the da
 - An อสม. sees the Patient's name only when they currently have access to that Patient (assigned อสม., or the appointment's own อสม.). A preferred อสม. who is not the Patient's assigned อสม. does not see the Patient's name on a new service request card, because a pending request gives them no access to the Patient.
 - Never shown anywhere in a card: national ID, phone number, notes, free-text reasons, location detail text, staff names, clinical detail.
 
-Medication reminders may list the scheduled medication's name in the card body (the Patient is the only recipient and the name is their own entry). Password notices show only the time and fixed copy.
+Medication reminders may list the scheduled medication's name in the card body (the Patient is the only recipient and the name is their own entry). [ADR-0038](./0038-grouped-medication-reminders.md) (2026-12-20) groups every medication due at the same minute into one card, one Push and one retry key. Password notices show only the time and fixed copy.
 
 ### Lock-screen rule (engineering default inside D1)
 

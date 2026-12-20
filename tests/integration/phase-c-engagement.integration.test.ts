@@ -3,11 +3,11 @@ import { HospitalStatus, LineReachability, MembershipStatus, MembershipType, Pro
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
-import { createPersonalMedication, stopPersonalMedication } from "@/modules/medications/services/personal-medication-service";
+import { createPersonalMedication, stopPersonalMedication, updatePersonalMedication } from "@/modules/medications/services/personal-medication-service";
 import { setOwnMedicationLineReminderPreference } from "@/modules/medications/services/medication-line-reminder-preference-service";
 import { LineMessagingClient, type LineFlexMessage, type LinePushResult } from "@/modules/line/adapters/line-messaging-client";
-import { drainMedicationLineReminderOutbox, medicationLineReminderDeliveryInternals } from "@/modules/medications/services/medication-line-reminder-delivery-service";
-import { MEDICATION_LINE_REMINDER_TEXT } from "@/modules/medications/domain/medication-line-reminders";
+import { drainMedicationLineReminderOutbox, medicationLineReminderDeliveryInternals, purgeTerminalMedicationLineReminderNotifications } from "@/modules/medications/services/medication-line-reminder-delivery-service";
+import { MEDICATION_LINE_REMINDER_TERMINAL_RETENTION_MS, MEDICATION_LINE_REMINDER_TEXT } from "@/modules/medications/domain/medication-line-reminders";
 import { refreshLineAccountReachabilityIfStale } from "@/modules/line/services/line-account-service";
 import { getNotificationSchedulerReadiness } from "@/modules/notification-scheduler/services/notification-scheduler-readiness-service";
 import { runNotificationSchedulerTick } from "@/modules/notification-scheduler/services/notification-scheduler-tick-service";
@@ -36,7 +36,7 @@ let connected = false;
 async function cleanup(): Promise<void> {
   if (!connected) return;
   if (medicationIds.length) {
-    await prisma.medicationLineReminderNotification.deleteMany({ where: { personalMedicationId: { in: medicationIds } } });
+    await prisma.medicationLineReminderDispatch.deleteMany({ where: { items: { some: { personalMedicationId: { in: medicationIds } } } } });
     await prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`ALTER TABLE "MedicationSchedule" DISABLE TRIGGER "MedicationSchedule_guard_write_trigger"`;
       try {
@@ -48,7 +48,7 @@ async function cleanup(): Promise<void> {
     await prisma.personalMedication.deleteMany({ where: { id: { in: medicationIds } } });
   }
   if (userIds.length) {
-    await prisma.medicationLineReminderNotification.deleteMany({ where: { recipientUserId: { in: userIds } } });
+    await prisma.medicationLineReminderDispatch.deleteMany({ where: { recipientUserId: { in: userIds } } });
     await prisma.lineMedicationReminderPreference.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.userContactSetting.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.supportReport.deleteMany({ where: { OR: [{ reporterUserId: { in: userIds } }, { statusUpdaterUserId: { in: userIds } }] } });
@@ -111,8 +111,8 @@ async function createWorkforce(hospitalId: string, role: Role): Promise<ActorCon
   return created.actor;
 }
 
-async function addMedication(actor: ActorContext, times: string[]): Promise<string> {
-  const medication = await createPersonalMedication(actor, { medicationName: "ชื่อยาที่ห้ามอยู่ในข้อความ", instructionText: null, times }, { database: prisma, now: () => reminderNow });
+async function addMedication(actor: ActorContext, times: string[], medicationName = "ชื่อยาที่ห้ามอยู่ในข้อความ"): Promise<string> {
+  const medication = await createPersonalMedication(actor, { medicationName, instructionText: null, times }, { database: prisma, now: () => reminderNow });
   medicationIds.push(medication.id);
   return medication.id;
 }
@@ -144,9 +144,45 @@ function drainAt(now: Date | (() => Date), calls: PushCall[], respond: (call: Pu
   });
 }
 
+/** The dispatches that carry any of these medications. */
 function reminderRows(ids: string[]) {
-  return prisma.medicationLineReminderNotification.findMany({ where: { personalMedicationId: { in: ids } }, orderBy: [{ localDate: "asc" }, { localTime: "asc" }, { personalMedicationId: "asc" }] });
+  return prisma.medicationLineReminderDispatch.findMany({
+    where: { items: { some: { personalMedicationId: { in: ids } } } },
+    include: { items: { orderBy: { personalMedicationId: "asc" } } },
+    orderBy: [{ localDate: "asc" }, { localTime: "asc" }, { recipientUserId: "asc" }],
+  });
 }
+
+async function renameMedication(actor: ActorContext, medicationId: string, medicationName: string): Promise<void> {
+  const { updatedAt } = await prisma.personalMedication.findUniqueOrThrow({ where: { id: medicationId }, select: { updatedAt: true } });
+  await updatePersonalMedication(actor, { medicationId, expectedUpdatedAt: updatedAt.toISOString(), medicationName, instructionText: null }, { database: prisma, now: () => reminderNow });
+}
+
+type FlexCall = { lineUserId: string; message: LineFlexMessage; retryKey: string };
+// The card's action needs a Workspace LIFF and a valid LINE Login configuration.
+function stubFlexEnvironment(): void {
+  vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
+  vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
+  vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_LIFF_ID", "1234567890-AbCdEfGh");
+  vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID", "1234567890-WorkSpace");
+}
+function drainFlexAt(now: Date, calls: FlexCall[], respond: () => LinePushResult = () => ({ kind: "ACCEPTED" })) {
+  return drainMedicationLineReminderOutbox({
+    database: prisma, now: () => now, random: () => 0.5, logSummary: () => undefined, flexMessages: true,
+    pushFlex: async (lineUserId, message, retryKey) => { calls.push({ lineUserId, message, retryKey }); return respond(); },
+  });
+}
+
+/** One Patient with ยาก, ยาข and ยาค, all due at 07:00. */
+async function setupGroupedSubject() {
+  const subject = await setupReminderSubject();
+  await renameMedication(subject.patient.actor, subject.medicationId, "ยาก");
+  const second = await addMedication(subject.patient.actor, ["07:00"], "ยาข");
+  const third = await addMedication(subject.patient.actor, ["07:00"], "ยาค");
+  return { ...subject, ids: [subject.medicationId, second, third] as const };
+}
+const itemStates = (row: { items: Array<{ personalMedicationId: string; state: string }> } | undefined, ids: readonly string[]): Array<string | undefined> =>
+  ids.map((id) => row?.items.find(({ personalMedicationId }) => personalMedicationId === id)?.state);
 
 function barrier(): { entered: Promise<void>; release: () => void; wait: () => Promise<void> } {
   let signalEntered: () => void = () => undefined;
@@ -189,7 +225,7 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     const overlapping = await drainMedicationLineReminderOutbox(dependencies);
     callBarrier.release();
     const completed = await first;
-    const rows = await prisma.medicationLineReminderNotification.findMany({ where: { personalMedicationId: subject.medicationId } });
+    const rows = await reminderRows([subject.medicationId]);
     expect(overlapping.claimed).toBe(0);
     expect(completed.providerAccepted).toBe(1);
     expect(calls).toHaveLength(1);
@@ -316,7 +352,7 @@ describe("Phase C engagement PostgreSQL workflow", () => {
 
   it("settles an owned slow attempt, stops mid-batch and recovers the remaining durable work after restart", async () => {
     const subject = await setupReminderSubject();
-    await addMedication(subject.patient.actor, ["07:00"]);
+    await addMedication(subject.patient.actor, ["07:01"]);
     let clock = 0;
     const push = vi.fn(async (): Promise<LinePushResult> => { clock += 8_000; return { kind: "AMBIGUOUS_TRANSPORT_FAILURE" }; });
     const first = await drainMedicationLineReminderOutbox({ database: prisma, now: () => new Date(reminderNow.getTime() + clock),
@@ -360,16 +396,15 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     expect(await reminderRows([subject.medicationId])).toMatchObject([{ localTime: new Date("1970-01-01T20:00:00.000Z"), dueAt: bangkok("2026-10-14T20:00:00.000"), state: "PROVIDER_ACCEPTED" }]);
   });
 
-  it("delivers medications sharing one time exactly once each across overlapping drains", async () => {
+  it("delivers medications sharing one time in exactly one Push across overlapping drains", async () => {
     const subject = await setupReminderSubject();
     const secondMedicationId = await addMedication(subject.patient.actor, ["07:00"]);
     const calls: PushCall[] = [];
     const results = await Promise.all([drainAt(reminderNow, calls), drainAt(reminderNow, calls)]);
     const rows = await reminderRows([subject.medicationId, secondMedicationId]);
-    expect(results.reduce((sum, { providerAccepted }) => sum + providerAccepted, 0)).toBe(2);
-    expect(rows).toHaveLength(2);
-    expect(rows.every(({ state, attemptCount }) => state === "PROVIDER_ACCEPTED" && attemptCount === 1)).toBe(true);
-    expect(calls.map(({ retryKey }) => retryKey).sort()).toEqual(rows.map(({ retryKey }) => retryKey).sort());
+    expect(results.reduce((sum, { providerAccepted }) => sum + providerAccepted, 0)).toBe(1);
+    expect(rows).toMatchObject([{ state: "PROVIDER_ACCEPTED", attemptCount: 1, items: [{ state: "INCLUDED" }, { state: "INCLUDED" }] }]);
+    expect(calls.map(({ retryKey }) => retryKey)).toEqual(rows.map(({ retryKey }) => retryKey));
     expect(calls.every(({ text }) => !text.includes("ชื่อยาที่ห้ามอยู่ในข้อความ"))).toBe(true);
   });
 
@@ -398,10 +433,10 @@ describe("Phase C engagement PostgreSQL workflow", () => {
 
   it("does not start a first attempt that became late while the same batch was running", async () => {
     const subject = await setupReminderSubject();
-    const secondMedicationId = await addMedication(subject.patient.actor, ["07:00"]);
+    const secondMedicationId = await addMedication(subject.patient.actor, ["07:01"]);
     let clock = reminderNow;
     const calls: PushCall[] = [];
-    const result = await drainAt(() => clock, calls, () => { clock = bangkok("2026-10-14T07:16:00.000"); return { kind: "ACCEPTED" }; });
+    const result = await drainAt(() => clock, calls, () => { clock = bangkok("2026-10-14T07:16:00.001"); return { kind: "ACCEPTED" }; });
     expect(result).toMatchObject({ materialized: 2, claimed: 2, providerAccepted: 1, suppressed: 1, deliveryWindowExpired: 1 });
     expect(calls).toHaveLength(1);
     const rows = await reminderRows([subject.medicationId, secondMedicationId]);
@@ -412,7 +447,7 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     const first = await setupReminderSubject();
     await drainAt(reminderNow, [], () => ({ kind: "RETRYABLE_HTTP_FAILURE" }));
     const fresh = await setupReminderSubject();
-    await prisma.medicationLineReminderNotification.updateMany({ where: { personalMedicationId: first.medicationId }, data: { dueAt: new Date(reminderNow.getTime() - 1) } });
+    await prisma.medicationLineReminderDispatch.updateMany({ where: { items: { some: { personalMedicationId: first.medicationId } } }, data: { dueAt: new Date(reminderNow.getTime() - 1) } });
     const calls: string[] = [];
     await drainMedicationLineReminderOutbox({ database: prisma, now: () => reminderNow, batchSize: 1,
       push: async (user) => { calls.push(user); return { kind: "ACCEPTED" }; }, logSummary: () => undefined });
@@ -552,10 +587,224 @@ describe("Phase C engagement PostgreSQL workflow", () => {
     const logged = logs.flatMap((spy) => spy.mock.calls);
     expect(logged.map(([label]) => label)).toEqual(expect.arrayContaining(["notification_scheduler_tick", "medication_line_reminder_drain", "appointment_line_notification_drain"]));
     const serialized = JSON.stringify(logged);
-    for (const forbidden of [subject.patient.userId, subject.patient.actor.personId, subject.patient.profileId, subject.patient.relationshipId, subject.medicationId, subject.lineUserId, binding.id, row?.id, row?.scheduleId, row?.retryKey, "ชื่อยาที่ห้ามอยู่ในข้อความ", MEDICATION_LINE_REMINDER_TEXT]) {
+    for (const forbidden of [subject.patient.userId, subject.patient.actor.personId, subject.patient.profileId, subject.patient.relationshipId, subject.medicationId, subject.lineUserId, binding.id, row?.id, row?.items[0]?.id, row?.items[0]?.scheduleId, row?.retryKey, "ชื่อยาที่ห้ามอยู่ในข้อความ", MEDICATION_LINE_REMINDER_TEXT]) {
       expect(forbidden).toBeTruthy();
       expect(serialized).not.toContain(forbidden as string);
     }
+  });
+
+  describe("ADR-0038 one Push per recipient and time", () => {
+    it("materializes one dispatch per exact minute with one item per medication, idempotently and concurrently", async () => {
+      const subject = await setupGroupedSubject();
+      const later = await addMedication(subject.patient.actor, ["07:05"], "ยาง");
+      const { materializeDueOccurrences } = medicationLineReminderDeliveryInternals;
+      const inserted = await Promise.all([materializeDueOccurrences(prisma, reminderNow), materializeDueOccurrences(prisma, reminderNow)]);
+      expect(inserted.reduce((sum, count) => sum + count, 0)).toBe(2);
+      expect(await materializeDueOccurrences(prisma, reminderNow)).toBe(0);
+      const rows = await reminderRows([...subject.ids, later]);
+      expect(rows.map(({ localTime, items }) => [localTime.toISOString().slice(11, 16), items.length])).toEqual([["07:00", 3], ["07:05", 1]]);
+      expect(rows.every(({ itemsFrozenAt, recipientUserId }) => itemsFrozenAt === null && recipientUserId === subject.patient.userId)).toBe(true);
+      for (const row of rows) {
+        for (const item of row.items) expect(item).toMatchObject({ localDate: row.localDate, localTime: row.localTime, state: "CANDIDATE" });
+      }
+    });
+
+    it("groups each side of the Bangkok midnight on its own date", async () => {
+      const subject = await setupReminderSubject({ times: ["00:00", "23:55"] });
+      const second = await addMedication(subject.patient.actor, ["00:00", "23:55"]);
+      expect(await medicationLineReminderDeliveryInternals.materializeDueOccurrences(prisma, bangkok("2026-10-15T00:05:00"))).toBe(2);
+      const rows = await reminderRows([subject.medicationId, second]);
+      expect(rows.map(({ localDate, items }) => [localDate.toISOString().slice(0, 10), items.length])).toEqual([["2026-10-14", 2], ["2026-10-15", 2]]);
+    });
+
+    it("materializes nothing for an opted-out, unlinked or relinked recipient", async () => {
+      const optedOut = await setupGroupedSubject();
+      await setOwnMedicationLineReminderPreference(optedOut.patient.actor, false, { database: prisma, now: () => reminderNow });
+      const unlinked = await setupGroupedSubject();
+      const relinked = await setupGroupedSubject();
+      await prisma.lineAccountBinding.updateMany({ where: { userId: { in: [unlinked.patient.userId, relinked.patient.userId] } }, data: { unlinkedAt: reminderNow } });
+      // The opt-in still names the first binding; the database allows only one active binding per User.
+      const lineUserId = `U${randomUUID().replace(/-/gu, "")}`;
+      await prisma.lineAccountBinding.create({ data: {
+        userId: relinked.patient.userId, lineUserId, lineSubjectFingerprint: createHash("sha256").update(lineUserId).digest("hex"),
+        lineSubjectFingerprintKeyId: "phase-c-integration-v1", reachability: LineReachability.FRIEND, reachabilityObservedAt: reminderNow,
+      } });
+      expect(await medicationLineReminderDeliveryInternals.materializeDueOccurrences(prisma, reminderNow)).toBe(0);
+      expect(await reminderRows([...optedOut.ids, ...unlinked.ids, ...relinked.ids])).toEqual([]);
+    });
+
+    it("sends one card that names every medication due at the minute", async () => {
+      stubFlexEnvironment();
+      const subject = await setupGroupedSubject();
+      const calls: FlexCall[] = [];
+      expect(await drainFlexAt(reminderNow, calls)).toMatchObject({ materialized: 1, claimed: 1, providerAccepted: 1, itemsIncluded: 3, itemsExcluded: 0 });
+      const rows = await reminderRows([...subject.ids]);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({ lineUserId: subject.lineUserId, retryKey: rows[0]?.retryKey });
+      expect(calls[0]?.message.altText).toBe("ยาถึงเวลาแล้ว: 07:00 น.");
+      expect(JSON.stringify(calls[0]?.message.contents)).toMatch(/ยาก.*ยาข.*ยาค/u);
+      expect(rows).toMatchObject([{ state: "PROVIDER_ACCEPTED", attemptCount: 1, itemsFrozenAt: reminderNow }]);
+      expect(itemStates(rows[0], subject.ids)).toEqual(["INCLUDED", "INCLUDED", "INCLUDED"]);
+    });
+
+    it("leaves a medication that went stale before the first attempt out of the card", async () => {
+      stubFlexEnvironment();
+      const subject = await setupGroupedSubject();
+      await medicationLineReminderDeliveryInternals.materializeDueOccurrences(prisma, reminderNow);
+      await renameMedication(subject.patient.actor, subject.ids[1], "ยาเปลี่ยนชื่อ");
+      const calls: FlexCall[] = [];
+      expect(await drainFlexAt(reminderNow, calls)).toMatchObject({ providerAccepted: 1, itemsIncluded: 2, itemsExcluded: 1 });
+      expect(calls).toHaveLength(1);
+      const body = JSON.stringify(calls[0]?.message.contents);
+      expect(body).toMatch(/ยาก.*ยาค/u);
+      expect(body).not.toContain("ยาข");
+      expect(body).not.toContain("ยาเปลี่ยนชื่อ");
+      expect(itemStates((await reminderRows([...subject.ids]))[0], subject.ids)).toEqual(["INCLUDED", "EXCLUDED", "INCLUDED"]);
+    });
+
+    it("suppresses the dispatch without calling LINE when every medication went stale", async () => {
+      const subject = await setupGroupedSubject();
+      await medicationLineReminderDeliveryInternals.materializeDueOccurrences(prisma, reminderNow);
+      for (const id of subject.ids) await renameMedication(subject.patient.actor, id, "ยาเปลี่ยนชื่อ");
+      const calls: PushCall[] = [];
+      expect(await drainAt(reminderNow, calls)).toMatchObject({ claimed: 1, suppressed: 1, providerAccepted: 0, itemsIncluded: 0, itemsExcluded: 3 });
+      expect(calls).toEqual([]);
+      const rows = await reminderRows([...subject.ids]);
+      expect(rows).toMatchObject([{ state: "SUPPRESSED", safeOutcome: "STALE_SOURCE", attemptCount: 0, firstAttemptAt: null, itemsFrozenAt: null }]);
+      expect(itemStates(rows[0], subject.ids)).toEqual(["EXCLUDED", "EXCLUDED", "EXCLUDED"]);
+    });
+
+    it("suppresses the dispatch when a medication goes stale between the freeze and the Push", async () => {
+      const subject = await setupGroupedSubject();
+      let checks = 0;
+      // Three checks run before the freeze; the next item read is the final check's.
+      revalidation.beforeEach = () => { checks += 1; };
+      const calls: PushCall[] = [];
+      let renamed: Promise<void> | null = null;
+      const result = await drainMedicationLineReminderOutbox({
+        database: prisma.$extends({ query: { medicationLineReminderDispatchItem: { async findMany({ args, query }) {
+          if (checks === 3 && !renamed) { renamed = renameMedication(subject.patient.actor, subject.ids[2], "ยาเปลี่ยนชื่อ"); await renamed; }
+          return query(args);
+        } } } }) as unknown as typeof prisma,
+        now: () => reminderNow, logSummary: () => undefined,
+        push: async (lineUserId, text, retryKey) => { calls.push({ lineUserId, text, retryKey }); return { kind: "ACCEPTED" }; },
+      });
+      expect(renamed).not.toBeNull();
+      expect(result).toMatchObject({ claimed: 1, suppressed: 1, providerAccepted: 0, itemsIncluded: 3 });
+      expect(calls).toEqual([]);
+      expect(await reminderRows([...subject.ids])).toMatchObject([{ state: "SUPPRESSED", safeOutcome: "STALE_SOURCE", attemptCount: 1 }]);
+    });
+
+    it("retries a byte-identical message with the same retry key", async () => {
+      stubFlexEnvironment();
+      const subject = await setupGroupedSubject();
+      const calls: FlexCall[] = [];
+      expect(await drainFlexAt(reminderNow, calls, () => ({ kind: "RETRYABLE_HTTP_FAILURE" }))).toMatchObject({ retryScheduled: 1, itemsIncluded: 3 });
+      // Due at the same minute but added after the freeze: recorded, never added to the frozen card.
+      const late = await addMedication(subject.patient.actor, ["07:00"], "ยามาทีหลัง");
+      expect(await drainFlexAt(bangkok("2026-10-14T07:10:00"), calls)).toMatchObject({ materialized: 0, claimed: 1, providerAccepted: 1, itemsIncluded: 0, itemsExcluded: 0 });
+      expect(calls).toHaveLength(2);
+      expect(JSON.stringify(calls[1])).toBe(JSON.stringify(calls[0]));
+      const rows = await reminderRows([...subject.ids, late]);
+      expect(rows).toMatchObject([{ state: "PROVIDER_ACCEPTED", attemptCount: 2, itemsFrozenAt: reminderNow }]);
+      expect(itemStates(rows[0], [...subject.ids, late])).toEqual(["INCLUDED", "INCLUDED", "INCLUDED", "EXCLUDED"]);
+    });
+
+    it("records a medication as EXCLUDED when the dispatch is frozen while it is being materialized", async () => {
+      const subject = await setupReminderSubject();
+      await medicationLineReminderDeliveryInternals.materializeDueOccurrences(prisma, reminderNow);
+      const late = await addMedication(subject.patient.actor, ["07:00"]);
+      const frozen = barrier();
+      const freeze = prisma.$transaction(async (transaction) => {
+        await transaction.medicationLineReminderDispatch.updateMany({ where: { recipientUserId: subject.patient.userId }, data: { itemsFrozenAt: reminderNow, firstAttemptAt: reminderNow, attemptCount: 1 } });
+        await frozen.wait();
+      });
+      await frozen.entered;
+      const materializing = medicationLineReminderDeliveryInternals.materializeDueOccurrences(prisma, reminderNow);
+      const waiting = async (): Promise<boolean> => (await prisma.$queryRaw<Array<{ count: number }>>`
+        SELECT count(*)::int AS "count" FROM pg_stat_activity WHERE "datname" = current_database() AND "wait_event_type" = 'Lock' AND "query" LIKE '%INSERT INTO "MedicationLineReminderDispatchItem"%' AND "pid" <> pg_backend_pid()`)[0]?.count === 1;
+      try {
+        await vi.waitFor(async () => { expect(await waiting()).toBe(true); }, { timeout: 3_000, interval: 25 });
+      } finally {
+        frozen.release();
+        await freeze;
+      }
+      expect(await materializing).toBe(0);
+      expect(itemStates((await reminderRows([late]))[0], [subject.medicationId, late])).toEqual(["CANDIDATE", "EXCLUDED"]);
+    });
+
+    it("suppresses the retry instead of sending a different card after a frozen medication is renamed", async () => {
+      const subject = await setupGroupedSubject();
+      const calls: PushCall[] = [];
+      expect(await drainAt(reminderNow, calls, () => ({ kind: "RETRYABLE_HTTP_FAILURE" }))).toMatchObject({ retryScheduled: 1 });
+      await renameMedication(subject.patient.actor, subject.ids[0], "ยาเปลี่ยนชื่อ");
+      expect(await drainAt(bangkok("2026-10-14T07:10:00"), calls)).toMatchObject({ claimed: 1, suppressed: 1, providerAccepted: 0 });
+      expect(calls).toHaveLength(1);
+      const rows = await reminderRows([...subject.ids]);
+      expect(rows).toMatchObject([{ state: "SUPPRESSED", safeOutcome: "STALE_SOURCE", attemptCount: 1 }]);
+      expect(itemStates(rows[0], subject.ids)).toEqual(["INCLUDED", "INCLUDED", "INCLUDED"]);
+    });
+
+    it("suppresses the retry when the Patient opts out between attempts", async () => {
+      const subject = await setupGroupedSubject();
+      const calls: PushCall[] = [];
+      await drainAt(reminderNow, calls, () => ({ kind: "RETRYABLE_HTTP_FAILURE" }));
+      await setOwnMedicationLineReminderPreference(subject.patient.actor, false, { database: prisma, now: () => reminderNow });
+      expect(await drainAt(bangkok("2026-10-14T07:10:00"), calls)).toMatchObject({ claimed: 1, suppressed: 1 });
+      expect(calls).toHaveLength(1);
+      expect(await reminderRows([...subject.ids])).toMatchObject([{ state: "SUPPRESSED", safeOutcome: "OPT_IN_REVOKED", attemptCount: 1 }]);
+    });
+
+    it.each(["QUOTA_EXHAUSTED", "BUDGET_STOP"] as const)("undoes the freeze of a first attempt released by %s and freezes again on the next claim", async (reason) => {
+      stubFlexEnvironment();
+      const subject = await setupGroupedSubject();
+      await medicationLineReminderDeliveryInternals.materializeDueOccurrences(prisma, reminderNow);
+      await renameMedication(subject.patient.actor, subject.ids[1], "ยาเปลี่ยนชื่อ");
+      const calls: FlexCall[] = [];
+      let checks = 0;
+      revalidation.beforeEach = () => { checks += 1; };
+      const released = await drainMedicationLineReminderOutbox({
+        database: prisma, now: () => reminderNow, logSummary: () => undefined, flexMessages: true,
+        // Two current medications: the fourth check is the last one before the Push.
+        shouldContinue: () => reason !== "BUDGET_STOP" || checks < 4,
+        pushFlex: async (lineUserId, message, retryKey) => { calls.push({ lineUserId, message, retryKey }); return { kind: "QUOTA_EXHAUSTED" }; },
+      });
+      expect(checks).toBe(4);
+      expect(calls).toHaveLength(reason === "QUOTA_EXHAUSTED" ? 1 : 0);
+      expect(released).toMatchObject({ claimed: 1, itemsIncluded: 0, itemsExcluded: 0, remainingDue: 1 });
+      const [row] = await reminderRows([...subject.ids]);
+      expect(row).toMatchObject({ state: "PENDING", attemptCount: 0, firstAttemptAt: null, itemsFrozenAt: null, leaseToken: null });
+      expect(itemStates(row, subject.ids)).toEqual(["CANDIDATE", "CANDIDATE", "CANDIDATE"]);
+
+      await renameMedication(subject.patient.actor, subject.ids[2], "ยาเปลี่ยนชื่ออีกตัว");
+      calls.length = 0;
+      expect(await drainFlexAt(reminderNow, calls)).toMatchObject({ providerAccepted: 1, itemsIncluded: 1, itemsExcluded: 2 });
+      expect(calls.map(({ retryKey }) => retryKey)).toEqual([row?.retryKey]);
+    });
+
+    it("restores the candidates when the first-attempt deadline passes after the freeze", async () => {
+      const subject = await setupGroupedSubject();
+      let clock = reminderNow;
+      let checks = 0;
+      revalidation.beforeEach = () => { checks += 1; if (checks === 6) clock = bangkok("2026-10-14T07:15:00.001"); };
+      const calls: PushCall[] = [];
+      expect(await drainAt(() => clock, calls)).toMatchObject({ suppressed: 1, deliveryWindowExpired: 1, itemsIncluded: 0, itemsExcluded: 0 });
+      expect(calls).toEqual([]);
+      const [row] = await reminderRows([...subject.ids]);
+      expect(row).toMatchObject({ state: "SUPPRESSED", safeOutcome: "DELIVERY_WINDOW_EXPIRED", attemptCount: 0, firstAttemptAt: null, itemsFrozenAt: null });
+      expect(itemStates(row, subject.ids)).toEqual(["CANDIDATE", "CANDIDATE", "CANDIDATE"]);
+    });
+
+    it("purges an expired terminal dispatch together with its items", async () => {
+      const subject = await setupGroupedSubject();
+      await drainAt(reminderNow, []);
+      const [row] = await reminderRows([...subject.ids]);
+      if (!row) throw new Error("expected a delivered dispatch");
+      const bound = reminderNow.getTime() + MEDICATION_LINE_REMINDER_TERMINAL_RETENTION_MS;
+      expect(await purgeTerminalMedicationLineReminderNotifications({ database: prisma, now: new Date(bound) })).toBe(0);
+      expect(await purgeTerminalMedicationLineReminderNotifications({ database: prisma, now: new Date(bound + 1) })).toBe(1);
+      expect(await prisma.medicationLineReminderDispatchItem.count({ where: { dispatchId: row.id } })).toBe(0);
+    });
   });
 
   // WB-DF-14 (Product Owner 2026-10-26): reports go to the platform ADMIN only; no Hospital role reads them.

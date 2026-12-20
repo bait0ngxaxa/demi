@@ -92,15 +92,15 @@ export async function getNotificationSchedulerReadiness(
       _count: { _all: true },
       _min: { createdAt: true, dueAt: true },
     }),
-    database.medicationLineReminderNotification.aggregate({
+    database.medicationLineReminderDispatch.aggregate({
       where: { state: { in: [MedicationLineReminderState.PENDING, MedicationLineReminderState.RETRY_SCHEDULED, MedicationLineReminderState.CLAIMED] } },
       _count: { _all: true },
       _min: { createdAt: true, dueAt: true },
     }),
-    database.medicationLineReminderNotification.count({ where: {
+    database.medicationLineReminderDispatch.count({ where: {
       state: MedicationLineReminderState.SUPPRESSED, safeOutcome: MedicationLineReminderOutcome.DELIVERY_WINDOW_EXPIRED, terminalAt: { gte: since, lte: now },
     } }),
-    database.medicationLineReminderNotification.count({ where: {
+    database.medicationLineReminderDispatch.count({ where: {
       state: { in: [MedicationLineReminderState.PERMANENT_FAILURE, MedicationLineReminderState.OUTCOME_UNKNOWN] }, terminalAt: { gte: since, lte: now },
     } }),
     database.appointmentLineNotification.count({ where: {
@@ -109,7 +109,7 @@ export async function getNotificationSchedulerReadiness(
     database.appointmentLineNotification.count({ where: {
       state: AppointmentLineNotificationState.SUPPRESSED, safeOutcome: AppointmentLineNotificationOutcome.LINE_INELIGIBLE, terminalAt: { gte: ineligibleSince, lte: now },
     } }),
-    database.medicationLineReminderNotification.count({ where: {
+    database.medicationLineReminderDispatch.count({ where: {
       state: MedicationLineReminderState.SUPPRESSED, safeOutcome: MedicationLineReminderOutcome.LINE_INELIGIBLE, terminalAt: { gte: ineligibleSince, lte: now },
     } }),
   ]);

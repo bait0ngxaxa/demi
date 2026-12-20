@@ -4,20 +4,36 @@ import type { LineNotificationCardCopy } from "@/modules/line/services/line-noti
 
 export const MEDICATION_LINE_REMINDER_TEXT = "ถึงเวลาตามการแจ้งเตือนยาที่คุณตั้งไว้แล้ว กรุณาเปิด DEMI เพื่อตรวจสอบ";
 
+/** Up to this many medications are named one by one; a longer list names one fewer and counts the rest. */
+const MAX_NAMED_MEDICATIONS = 5;
+
+/** ADR-0038 D6: the one card order, so every attempt of a dispatch renders the same payload. */
+export function orderMedicationReminderNames(items: ReadonlyArray<{ scheduleId: string; medicationName: string }>): string[] {
+  return [...items]
+    .sort((a, b) => a.medicationName.localeCompare(b.medicationName, "th") || (a.scheduleId < b.scheduleId ? -1 : a.scheduleId > b.scheduleId ? 1 : 0))
+    .map(({ medicationName }) => medicationName);
+}
+
+function boundedMedicationName(name: string): string {
+  return [...name].length <= 120 ? name : `${[...name].slice(0, 119).join("")}…`;
+}
+
 /**
- * ADR-0033: the reminder card. A reminder row references exactly one
- * schedule of one PersonalMedication, so the body names that medication; the
- * altText (lock screen, chat list) carries the time only, never the name.
- * `localTime` is the occurrence's immutable "HH:mm" (Asia/Bangkok).
+ * ADR-0033 and ADR-0038: the reminder card for every medication due at one
+ * minute, in the given order (see orderMedicationReminderNames). The body names
+ * the medications; the altText (lock screen, chat list) carries the time only,
+ * never a name. `localTime` is the dispatch's immutable "HH:mm" (Asia/Bangkok).
  */
-export function medicationLineReminderCopy(input: { localTime: string; medicationName: string | null }): {
+export function medicationLineReminderCopy(input: { localTime: string; medicationNames: readonly string[] }): {
   text: string;
   card: LineNotificationCardCopy;
 } {
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(input.localTime)) throw new RangeError("Reminder time is not HH:mm");
+  if (input.medicationNames.length === 0) throw new RangeError("Reminder has no medication");
   const time = `${input.localTime} น.`;
-  const name = input.medicationName?.trim();
-  const boundedName = name ? ([...name].length <= 120 ? name : `${[...name].slice(0, 119).join("")}…`) : null;
+  const names = input.medicationNames.map((name) => name.trim()).filter((name) => name !== "").map(boundedMedicationName);
+  const named = names.length > MAX_NAMED_MEDICATIONS ? names.slice(0, MAX_NAMED_MEDICATIONS - 1) : names;
+  const unnamedCount = names.length - named.length;
   return {
     text: MEDICATION_LINE_REMINDER_TEXT,
     card: {
@@ -25,7 +41,8 @@ export function medicationLineReminderCopy(input: { localTime: string; medicatio
       title: "ยาถึงเวลาแล้ว",
       fields: [
         { label: "เวลา", value: time },
-        ...(boundedName ? [{ label: "ยา", value: boundedName }] : []),
+        ...named.map((value) => ({ label: "ยา", value })),
+        ...(unnamedCount > 0 ? [{ label: "ยาอื่น", value: `และอีก ${unnamedCount} รายการ` }] : []),
       ],
       note: "ตามการแจ้งเตือนยาที่คุณตั้งไว้",
       destination: "OPEN_PATIENT_MEDICATIONS",
