@@ -48,7 +48,7 @@ function steps(overrides: Partial<NotificationSchedulerTickDependencies> = {}): 
   return {
     now: () => now,
     monotonicNow: () => 0,
-    drainMedication: vi.fn(async () => ({ materialized: 1, ...drainCounts(1) })),
+    drainMedication: vi.fn(async () => ({ materialized: 1, ...drainCounts(1), itemsIncluded: 3, itemsExcluded: 1 })),
     drainAppointment: vi.fn(async () => drainCounts(2)),
     purgeAppointment: vi.fn(async () => 3),
     purgeMedication: vi.fn(async () => 4),
@@ -105,7 +105,7 @@ describe("notification scheduler tick", () => {
       status: "COMPLETED",
       durationMs: 0,
       steps: {
-        medicationDrain: { status: "COMPLETED", batches: 1, counts: { materialized: 1, ...drainCounts(1) } },
+        medicationDrain: { status: "COMPLETED", batches: 1, counts: { materialized: 1, ...drainCounts(1), itemsIncluded: 3, itemsExcluded: 1 } },
         appointmentDrain: { status: "COMPLETED", batches: 1, counts: drainCounts(2) },
         appointmentPurge: { status: "COMPLETED", batches: 1, counts: { deleted: 3 } },
         medicationPurge: { status: "COMPLETED", batches: 1, counts: { deleted: 4 } },

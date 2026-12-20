@@ -80,10 +80,13 @@ export const LINE_FLEX_SAMPLES: readonly LineFlexSample[] = [
       return buildLineNotificationCard(reply.card);
     },
   },
-  {
-    name: "medication:reminder",
-    build: () => buildLineNotificationCard(medicationLineReminderCopy({ localTime: "08:00", medicationName: "ยาตัวอย่าง 5 mg" }).card),
-  },
+  ...[1, 5, 7].map((count): LineFlexSample => ({
+    name: `medication:reminder:${count}`,
+    build: () => buildLineNotificationCard(medicationLineReminderCopy({
+      localTime: "08:00",
+      medicationNames: Array.from({ length: count }, (_, index) => `ยาตัวอย่าง ${index + 1} 5 mg`),
+    }).card),
+  })),
   { name: "password:changed", build: () => passwordChangeLineNotificationMessages(new Date("2026-11-12T02:30:00.000Z")).card },
   {
     name: "password:recovery",

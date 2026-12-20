@@ -28,7 +28,7 @@ function readinessDatabase(
   return {
     notificationSchedulerState: { findUnique: vi.fn(async () => ({ lastTickCompletedAt, lastTickStatus, lineQuotaExhaustedAt, ...quotaSnapshot })) },
     appointmentLineNotification: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
-    medicationLineReminderNotification: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
+    medicationLineReminderDispatch: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
   } as unknown as PrismaClient;
 }
 
@@ -55,13 +55,13 @@ describe("notification scheduler readiness", () => {
     const db = readinessDatabase(lastSuccess, NotificationSchedulerTickStatus.DEFERRED);
     expect((await getNotificationSchedulerReadiness({ database: db, now })).healthy).toBe(true);
     expect((await getNotificationSchedulerReadiness({ database: db, now: new Date(lastSuccess.getTime() + 600_001) })).healthy).toBe(false);
-    vi.mocked(db.medicationLineReminderNotification.aggregate).mockResolvedValue({ ...emptyAggregate, _min: { createdAt: lastSuccess, dueAt: new Date(now.getTime() - 300_000) } } as never);
+    vi.mocked(db.medicationLineReminderDispatch.aggregate).mockResolvedValue({ ...emptyAggregate, _min: { createdAt: lastSuccess, dueAt: new Date(now.getTime() - 300_000) } } as never);
     expect((await getNotificationSchedulerReadiness({ database: db, now })).healthy).toBe(false);
-    vi.mocked(db.medicationLineReminderNotification.aggregate).mockResolvedValue(emptyAggregate as never);
+    vi.mocked(db.medicationLineReminderDispatch.aggregate).mockResolvedValue(emptyAggregate as never);
     vi.mocked(db.appointmentLineNotification.aggregate).mockResolvedValue({ ...emptyAggregate, _min: { createdAt: lastSuccess, dueAt: new Date(now.getTime() - 600_000) } } as never);
     expect((await getNotificationSchedulerReadiness({ database: db, now })).healthy).toBe(false);
     vi.mocked(db.appointmentLineNotification.aggregate).mockResolvedValue(emptyAggregate as never);
-    vi.mocked(db.medicationLineReminderNotification.count).mockResolvedValueOnce(1);
+    vi.mocked(db.medicationLineReminderDispatch.count).mockResolvedValueOnce(1);
     expect(await getNotificationSchedulerReadiness({ database: db, now })).toMatchObject({ healthy: false, deliveryWindowExpiredLast10Minutes: 1 });
     vi.mocked(db.appointmentLineNotification.count).mockResolvedValueOnce(1);
     expect(await getNotificationSchedulerReadiness({ database: db, now })).toMatchObject({ healthy: false, terminalDeliveryFailuresLast10Minutes: 1 });
@@ -72,7 +72,7 @@ describe("notification scheduler readiness", () => {
     const db = readinessDatabase(lastSuccess);
     const ineligible = (where: { safeOutcome?: string }, count: number): number => where.safeOutcome === "LINE_INELIGIBLE" ? count : 0;
     vi.mocked(db.appointmentLineNotification.count).mockImplementation((async ({ where }: { where: { safeOutcome?: string } }) => ineligible(where, 2)) as never);
-    vi.mocked(db.medicationLineReminderNotification.count).mockImplementation((async ({ where }: { where: { safeOutcome?: string } }) => ineligible(where, 5)) as never);
+    vi.mocked(db.medicationLineReminderDispatch.count).mockImplementation((async ({ where }: { where: { safeOutcome?: string } }) => ineligible(where, 5)) as never);
     const readiness = await getNotificationSchedulerReadiness({ database: db, now });
     expect(readiness).toMatchObject({
       healthy: true,
@@ -82,7 +82,7 @@ describe("notification scheduler readiness", () => {
       },
     });
     const since = new Date(now.getTime() - 24 * 60 * 60_000);
-    for (const count of [db.appointmentLineNotification.count, db.medicationLineReminderNotification.count]) {
+    for (const count of [db.appointmentLineNotification.count, db.medicationLineReminderDispatch.count]) {
       expect(count).toHaveBeenCalledWith({ where: { state: "SUPPRESSED", safeOutcome: "LINE_INELIGIBLE", terminalAt: { gte: since, lte: now } } });
     }
   });
@@ -156,7 +156,7 @@ describe("notification scheduler readiness", () => {
       $transaction: vi.fn(async (operation: (transaction: unknown) => Promise<unknown>) => operation({ $queryRaw: queryRaw, $executeRaw: executeRaw })),
       notificationSchedulerState: { findUnique: vi.fn(async () => ({ ...state })) },
       appointmentLineNotification: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
-      medicationLineReminderNotification: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
+      medicationLineReminderDispatch: { count: vi.fn(async () => 0), aggregate: vi.fn(async () => emptyAggregate) },
     } as unknown as PrismaClient;
 
     const successful = await runNotificationSchedulerTick({

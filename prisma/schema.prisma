@@ -179,6 +179,12 @@ enum MedicationLineReminderOutcome {
   REMINDERS_DISABLED
 }
 
+enum MedicationLineReminderItemState {
+  CANDIDATE
+  INCLUDED
+  EXCLUDED
+}
+
 enum HospitalOnboardingApplicationStatus {
   PENDING
   APPROVED
@@ -691,7 +697,7 @@ model User {
   appointmentLineNotificationIntents AppointmentLineNotification[] @relation("AppointmentLineNotificationRecipient")
   contactSetting UserContactSetting?
   lineMedicationReminderPreference LineMedicationReminderPreference?
-  medicationLineReminderIntents MedicationLineReminderNotification[] @relation("MedicationLineReminderRecipient")
+  medicationLineReminderIntents MedicationLineReminderDispatch[] @relation("MedicationLineReminderRecipient")
   supportReports SupportReport[] @relation("SupportReportReporter")
   supportReportsUpdated SupportReport[] @relation("SupportReportStatusUpdater")
   hospitalOnboardingApplications HospitalOnboardingApplication[] @relation("HospitalOnboardingApplicant")
@@ -2607,37 +2613,57 @@ model LineMedicationReminderPreference {
   binding LineAccountBinding @relation(fields: [bindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 }
 
-model MedicationLineReminderNotification {
-  id                        String                       @id @default(uuid()) @db.Uuid
-  scheduleId                String                       @db.Uuid
-  personalMedicationId      String                       @db.Uuid
-  localDate                 DateTime                     @db.Date
-  localTime                 DateTime                     @db.Time(6)
-  dueAt                     DateTime                     @db.Timestamptz(3)
-  sourceUpdatedAt            DateTime                     @db.Timestamptz(3)
-  recipientUserId            String?                      @db.Uuid
-  bindingId                  String?                      @db.Uuid
-  bindingLifecycleVersion    Int?
-  preferenceVersion          Int?
-  state                      MedicationLineReminderState @default(PENDING)
-  attemptCount               Int                          @default(0)
-  retryKey                   String                       @unique @default(uuid()) @db.Uuid
-  leaseToken                 String?                      @unique @db.Uuid
-  leaseExpiresAt             DateTime?                    @db.Timestamptz(3)
-  firstAttemptAt             DateTime?                    @db.Timestamptz(3)
-  lastAttemptAt              DateTime?                    @db.Timestamptz(3)
-  safeOutcome                MedicationLineReminderOutcome?
-  terminalAt                 DateTime?                    @db.Timestamptz(3)
-  createdAt                  DateTime                     @default(now()) @db.Timestamptz(3)
-  updatedAt                  DateTime                     @updatedAt @db.Timestamptz(3)
+/// ADR-0038: one LINE Push per recipient, Bangkok date and exact minute; one retry key for its frozen items.
+model MedicationLineReminderDispatch {
+  id                      String                         @id @default(uuid()) @db.Uuid
+  localDate               DateTime                       @db.Date
+  localTime               DateTime                       @db.Time(6)
+  dueAt                   DateTime                       @db.Timestamptz(3)
+  recipientUserId         String                         @db.Uuid
+  bindingId               String?                        @db.Uuid
+  bindingLifecycleVersion Int?
+  preferenceVersion       Int?
+  state                   MedicationLineReminderState    @default(PENDING)
+  attemptCount            Int                            @default(0)
+  retryKey                String                         @unique @default(uuid()) @db.Uuid
+  leaseToken              String?                        @unique @db.Uuid
+  leaseExpiresAt          DateTime?                      @db.Timestamptz(3)
+  /// Set together with firstAttemptAt; every later attempt renders exactly the INCLUDED items.
+  itemsFrozenAt           DateTime?                      @db.Timestamptz(3)
+  firstAttemptAt          DateTime?                      @db.Timestamptz(3)
+  lastAttemptAt           DateTime?                      @db.Timestamptz(3)
+  safeOutcome             MedicationLineReminderOutcome?
+  terminalAt              DateTime?                      @db.Timestamptz(3)
+  createdAt               DateTime                       @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                       @updatedAt @db.Timestamptz(3)
 
-  recipient User?              @relation("MedicationLineReminderRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  binding   LineAccountBinding? @relation(fields: [bindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recipient User                                 @relation("MedicationLineReminderRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  binding   LineAccountBinding?                  @relation(fields: [bindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  items     MedicationLineReminderDispatchItem[]
 
-  @@unique([scheduleId, localDate, localTime], map: "MedicationLineReminder_schedule_day_time_key")
-  @@index([state, dueAt], map: "MedicationLineReminder_state_due_idx")
-  @@index([state, leaseExpiresAt], map: "MedicationLineReminder_state_lease_idx")
-  @@index([state, terminalAt], map: "MedicationLineReminder_state_terminal_idx")
+  @@unique([recipientUserId, localDate, localTime], map: "MedicationLineReminderDispatch_recipient_day_time_key")
+  @@index([state, dueAt], map: "MedicationLineReminderDispatch_state_due_idx")
+  @@index([state, leaseExpiresAt], map: "MedicationLineReminderDispatch_state_lease_idx")
+  @@index([state, terminalAt], map: "MedicationLineReminderDispatch_state_terminal_idx")
+}
+
+/// One due MedicationSchedule of a dispatch. Never stores the medication name; it is read at send time.
+model MedicationLineReminderDispatchItem {
+  id                   String                          @id @default(uuid()) @db.Uuid
+  dispatchId           String                          @db.Uuid
+  scheduleId           String                          @db.Uuid
+  personalMedicationId String                          @db.Uuid
+  localDate            DateTime                        @db.Date
+  localTime            DateTime                        @db.Time(6)
+  sourceUpdatedAt      DateTime                        @db.Timestamptz(3)
+  state                MedicationLineReminderItemState @default(CANDIDATE)
+  createdAt            DateTime                        @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime                        @updatedAt @db.Timestamptz(3)
+
+  dispatch MedicationLineReminderDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([scheduleId, localDate, localTime], map: "MedicationLineReminderDispatchItem_schedule_day_time_key")
+  @@index([dispatchId], map: "MedicationLineReminderDispatchItem_dispatch_idx")
 }
 
 model MedicationLineReminderWorkerState {
@@ -2743,7 +2769,7 @@ model LineAccountBinding {
   appointmentNotificationPreference LineAppointmentNotificationPreference?
   appointmentLineNotificationIntents AppointmentLineNotification[]
   medicationReminderPreference LineMedicationReminderPreference?
-  medicationLineReminderIntents MedicationLineReminderNotification[]
+  medicationLineReminderIntents MedicationLineReminderDispatch[]
   passwordRecoveryCapabilities LinePasswordRecoveryCapability[]
 
   @@index([userId])

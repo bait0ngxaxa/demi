@@ -1114,8 +1114,22 @@
   },
   {
     "file": "src/modules/medications/services/medication-line-reminder-delivery-service.ts",
-    "function": "eligibility",
-    "target": "person.user.roles",
+    "function": "attemptItems",
+    "target": "medicationLineReminderDispatchItem",
+    "occurrence": 1,
+    "reason": "Items of one dispatch: one patient's own medications due at one minute."
+  },
+  {
+    "file": "src/modules/medications/services/medication-line-reminder-delivery-service.ts",
+    "function": "itemRevalidation",
+    "target": "medicationSchedule",
+    "occurrence": 1,
+    "reason": "id IN list of one dispatch's items."
+  },
+  {
+    "file": "src/modules/medications/services/medication-line-reminder-delivery-service.ts",
+    "function": "recipientEligibility",
+    "target": "user.roles",
     "occurrence": 1,
     "reason": "A user's roles: one row per Role value (primary key userId, role)."
   },
