@@ -39,8 +39,8 @@ export type ActorContextUserIdStore = {
 type ActorContextDatabase = PrismaClient | Prisma.TransactionClient;
 
 export type ActorAuthenticationProvider = {
-  observe?: (subject: string, actor: ActorContext) => Promise<void>;
   getUser(): Promise<{
+    observe?: (actor: ActorContext) => Promise<void>;
     data: { user: { id: string } | null };
     error: unknown;
   }>;
@@ -234,11 +234,10 @@ export async function resolveCurrentActorAccess(
   provider?: ActorAuthenticationProvider,
   expectedAuthSubject?: string,
 ): Promise<CurrentActorAccess> {
-  let authProvider: ActorAuthenticationProvider;
   let authResponse: Awaited<ReturnType<ActorAuthenticationProvider["getUser"]>>;
 
   try {
-    authProvider = provider ?? await createActorProvider("REQUEST");
+    const authProvider = provider ?? await createActorProvider("REQUEST");
     authResponse = await authProvider.getUser();
   } catch (error) {
     if (isUnauthenticatedAuthError(error)) {
@@ -275,7 +274,7 @@ export async function resolveCurrentActorAccess(
   const actorAccess = await resolveActorAccessByAuthSubject(user.id, store);
 
   if (actorAccess.status === "AUTHORIZED") {
-    await authProvider.observe?.(user.id, actorAccess.actor);
+    await authResponse.observe?.(actorAccess.actor);
     return actorAccess;
   }
 

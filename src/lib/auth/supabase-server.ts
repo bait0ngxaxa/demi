@@ -10,7 +10,7 @@ import { getServerEnv } from "@/lib/env/server";
 export type ServerSupabaseClientOptions = {
   requireWritableCookies?: boolean;
   /** Actor clients only. Transport evidence for the SDK's own getUser request. */
-  captureUserBearer?: (jwt: string) => void;
+  captureUserBearer?: (jwt: string | null) => void;
   /** Sensitive exact-session checks must not replace the captured session. */
   exactSessionDeadline?: AbortSignal;
   /**
@@ -36,12 +36,16 @@ export async function getServerSupabaseClient(
       return fetch(input, { ...init, cache: "no-store", signal: clientOptions.exactSessionDeadline });
     } } } : {}),
     ...(!clientOptions.exactSessionDeadline && clientOptions.captureUserBearer ? { global: { fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url === env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/u, "") + "/auth/v1/user" && init?.method === "GET") {
-        const bearer = new Headers(init.headers).get("authorization");
-        if (bearer?.startsWith("Bearer ")) clientOptions.captureUserBearer?.(bearer.slice(7));
-      }
-      return fetch(input, init);
+      const request = input instanceof Request ? input : undefined;
+      const endpoint = env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/u, "") + "/auth/v1/user";
+      const method = init?.method ?? request?.method ?? "GET";
+      if (method !== "GET" || (request?.url ?? String(input)) !== endpoint) return fetch(input, init);
+
+      const header = new Headers(init?.headers ?? request?.headers).get("authorization");
+      const response = await fetch(input, init);
+      const verified = response.status === 200 && !response.redirected && response.url === endpoint;
+      clientOptions.captureUserBearer?.(verified && header?.startsWith("Bearer ") ? header.slice(7) : null);
+      return response;
     } } } : {}),
     cookies: {
       getAll() {
