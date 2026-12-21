@@ -6,22 +6,25 @@ The decision record is [ADR-0040](../adr/0040-account-session-revocation.md). Th
 
 | Entry point | Identity source | Existing decision | Session evidence | Enforcement location | Failure behaviour | Regression tests |
 | --- | --- | --- | --- | --- | --- | --- |
-| Password login (`loginAction` → `authenticateWithPassword`) | `signInWithPassword` + `getUser` (actor client, `LOGIN`) | expected subject, `ACTIVE`, recovery exclusions | bearer of the 200 `GET /auth/v1/user` | `resolveCurrentActorAccess` → `authorizeSession` | registry outage → `AUTH_INFRASTRUCTURE_FAILURE`; may enroll under a pending boundary | `actor-provider.test.ts`, `authentication-service.test.ts` |
+| Password login (`loginAction` → `authenticateWithPassword`) | `signInWithPassword` + `getUser` (actor client, `LOGIN`) | expected subject, `ACTIVE`, recovery exclusions | bearer of the 200 `GET /auth/v1/user`; owner generation captured before the grant | `resolveCurrentActorAccess` → `authorizeSession` (generation compared under the owner lock) | stale login → terminal witness, local sign-out of the new session, retry message; outage → `AUTH_INFRASTRUCTURE_FAILURE` | `actor-provider.test.ts`, `authentication-service.test.ts`, revocation integration (ordering) |
 | SSR render with cookies (layout, pages, page contexts) | `getRequestApplicationActor` (one resolution per render) | same | same | same | revoked → `UNAUTHENTICATED` → `/login`; outage → error boundary | `request-application-actor.test.ts`, `family-scoped-sharing.integration.test.ts` |
 | Access-token refresh (`getUser` refreshes near expiry) | refreshed bearer, same `session_id` | same | renewed bearer | same | same digest, so still revoked | `actor-provider.test.ts` (renewed bearer); registry keyed by `session_id` |
 | Server Actions | `getProtectedApplicationActor` (fresh) | same, plus domain checks | same | same | `UnauthenticatedError` | `request-application-actor.test.ts` |
 | Route Handlers (`/api/v1/*`, evidence, slips, content images) | `getProtectedApplicationActor` | same | same | same | 401 or controlled error | same resolver |
 | Exact-session operations (LINE disconnect, recovery prepare, release) | `getLiveExactSession`: getSession transport → getClaims(jwt) → getUser(jwt) | `ACTIVE`, recovery exclusions | verified claims `session_id` | after the owner check | `UNAUTHENTICATED`; outage → `INFRASTRUCTURE` | `exact-session-service.test.ts` |
-| LINE account APIs (`/api/line/account/*`) | `getCurrentLineSession`: getClaims + getUser subject match | DEMI mapping | claims `session_id` | after the mapping | `UNAUTHENTICATED` / `INFRASTRUCTURE` | `line-session-service.test.ts` |
+| LINE account APIs (`/api/line/account/*`) | `getCurrentLineSession`: one captured JWT → `getClaims(jwt)` + `getUser(jwt)`, subject match | DEMI mapping; issuer, audience, expiry, session UUID | claims `session_id` of that JWT | after the mapping | `UNAUTHENTICATED` / `INFRASTRUCTURE` | `line-session-service.test.ts` |
 | LINE link and unlink transactions | `CurrentLineSession` | `User FOR UPDATE`, intent | `accountSessionHash` | `assertAccountSessionAllowedInTransaction` (owner lock held) | rolls back with `UNAUTHENTICATED` | helper covered in `account-session-revocation.integration.test.ts` |
 | Workspace, hospital and family context switches | route and service selection on the same actor | membership, grant and relationship checks | ordinary actor | ordinary actor | denied like any request | `family-scoped-sharing.integration.test.ts` |
 | Legal acceptance pages and actions | ordinary actor | legal gates | ordinary actor | ordinary actor | denied | ordinary resolver |
-| Password change | ordinary actor + `updateAuthenticatedPassword` | verifier isolation, fence | bound digest captured before the provider call | `reconcileAccountSessionsAfterPasswordChange` | registry failure → `otherSessionsRevoked: false` | `password-change-service.test.ts`, integration |
+| Password change | ordinary actor + exact session (same digest) before the provider call | verifier isolation, fence | exact-session JWT | exact session before; `reconcileAccountSessionsAfterPasswordChange` under the owner lock after | see ADR-0040 partial-failure table | `password-change-service.test.ts`, revocation integration, reset suite |
+| Mediated reset issuance, suspected-takeover lock | ordinary actor | existing issuer and owner rules | bound digest | `assertActorSessionInTransaction`, first statement | rolls back with `UNAUTHENTICATED` | revocation integration (helper), existing suites |
 | Mediated and LINE credential reset | capability, not a session | existing reset rules | n/a | `revokeAllAccountSessionsInTransaction` in the `authSubject` switch | rolls back with the switch | integration |
-| Local logout | cookie client | n/a | n/a | unchanged `signOut({ scope: "local" })` | works during a database outage | `authentication-service.test.ts` |
+| Local logout (`logoutAction`) | writable sign-out client: one `GET /auth/v1/user` | canonical owner | bearer of that response | `revokeCurrentAccountSessionOnSignOut`, then the unchanged local sign-out | registry or provider outage never blocks clearing cookies | `actor-provider.test.ts`, revocation integration |
 | Direct Supabase resource access | user JWT | PostgREST, Storage, Realtime policy | none | **not covered** | release blocker (ADR-0040) | manual |
 
 ## Manual verification checklist (isolated Supabase project only)
+
+The production release gate and the evidence status live in [ACCOUNT_SESSION_RELEASE_CHECKLIST.md](./ACCOUNT_SESSION_RELEASE_CHECKLIST.md).
 
 Never use production or shared data. Record each result with its date, project ref and commit.
 
@@ -43,7 +46,7 @@ Server Actions live in `src/modules/auth/transport/account-session-actions.ts`. 
 ```ts
 listMyAccountSessionsAction(cursor?: string): Promise<AccountSessionActionResult<AccountSessionPage>>
 revokeMyAccountSessionAction(accountSessionId: string): Promise<AccountSessionActionResult<{ status: "REVOKED" | "NOT_ACTIVE" | "CURRENT_SESSION" }>>
-revokeAllOtherMyAccountSessionsAction(): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" }>>
+revokeAllOtherMyAccountSessionsAction(): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" | "UNCONFIRMED" }>>
 
 type AccountSessionActionResult<T> =
   | { status: "SUCCESS"; data: T }
@@ -69,6 +72,7 @@ UI copy rules for PR3:
 - Say "first seen by DEMI" and "last activity seen", never "signed in at" or "online".
 - `NOT_ACTIVE` means the session is already gone; refresh the list.
 - `UNAVAILABLE` is temporary; never show it as signed out.
-- `providerInvalidation: "FAILED"` means DEMI already blocks the other devices, but the provider step must be retried. Offer a retry.
+- `providerInvalidation: "FAILED"` or `"UNCONFIRMED"` means DEMI already blocks the other devices, but the provider step is not confirmed. Offer a retry; each retry is a new operation that again ends every other session at the provider.
+- A device that signs out through `logoutAction` disappears from the list. A device that simply stops being used stays listed until its session ends (PR4 retention).
 - `UNAUTHENTICATED` means this device itself was signed out; send the User to login.
 - Server Components may call `listMyAccountSessions(await getRequestApplicationActor())`. The page that PR3 creates must revalidate itself after a mutation.

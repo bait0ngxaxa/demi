@@ -1,6 +1,6 @@
 # ADR-0040 — Account session revocation and application authorization enforcement
 
-Proposed 2026-12-22 for PR2 of Account Session & Device Management. Builds on [ADR-0039](./0039-account-session-registry.md), which stays in force except where this ADR turns observation into a fail-closed authorization decision.
+Proposed 2026-12-22 for PR2 of Account Session & Device Management; revised 2026-12-23 after review findings F-01 to F-08. Builds on [ADR-0039](./0039-account-session-registry.md), which stays in force except where this ADR turns observation into a fail-closed authorization decision.
 
 ## Context
 
@@ -23,7 +23,8 @@ Installed versions: `@supabase/ssr` 0.12.4, `@supabase/supabase-js` 2.112.3 and 
 | --- | --- | --- |
 | Revoke an arbitrary session by ID | No | `GoTrueAdminApi` has no session list, get or delete. `admin.signOut(jwt, scope)` needs that session's own JWT. DEMI stores no tokens, so single-session revocation is application-level only. |
 | End all other sessions of the caller | Yes | `logout?scope=others` with the current JWT ([sign-out guide](https://supabase.com/docs/guides/auth/signout)). Used for revoke-all-others. |
-| Accurate outcome of `others` | Only through `admin.signOut` | `GoTrueClient._signOut` treats 401/403/404 as success. DEMI calls `client.auth.admin.signOut(verifiedJwt, "others")`, which returns every error. |
+| Accurate outcome of a logout | Only through `admin.signOut` | `GoTrueClient._signOut` treats 401/403/404 as success. `GoTrueAdminApi.signOut(jwt, scope)` only sends `POST /logout?scope=` with the anon key and that JWT (no service key). DEMI calls it on a stateless anon-key client with its own 10 s timeout and maps the result: no error → `CONFIRMED`; `AuthApiError` (401/403/404) → `FAILED`; 5xx (raised by the SDK as a retryable fetch error), network failure, timeout or a request that was never sent → `UNCONFIRMED`. |
+| Target a logout by creation time | No | `others` ends every session of the user except the caller's **at the moment it runs**. A session created after DEMI's local commit but before the provider call executes is ended too. |
 | Detect a provider-ended session | Yes, through `getUser` | [Advanced SSR guide](https://supabase.com/docs/guides/auth/server-side/advanced-guide): only `getUser()` sees server-side session end; `getClaims()` does not. Ordinary DEMI resolution already calls `getUser`. |
 | Invalidate issued access tokens | No | "Access Tokens of revoked sessions remain valid until their expiry time" ([sign-out guide](https://supabase.com/docs/guides/auth/signout)). |
 | Verified original session creation time | No | `iat` changes on refresh. `firstSeenAt` is a DEMI observation. `amr[].timestamp` is not documented as session creation. None is used. |
@@ -44,7 +45,7 @@ Callers:
 
 - **Ordinary actor** (`createActorProvider` → `resolveCurrentActorAccess`): `authorizeSession` replaces PR1's `observe`. It covers every render (`getRequestApplicationActor`), Server Action and Route Handler that uses `getProtectedApplicationActor`, plus the login, landing and legal pages. A provider response without `authorizeSession` fails closed with `InfrastructureError`. `REVOKED` and `CONFLICT` map to `UNAUTHENTICATED`.
 - **Exact session** (`getLiveExactSession`): after its getClaims, getUser(jwt) and owner checks, it authorizes the same `session_id`. This covers LINE disconnect, recovery preparation and recovery release.
-- **LINE session** (`getCurrentLineSession`): authorizes the `session_id` from verified claims whose `sub` matches `getUser`. This covers every `/api/line/account/*` handler.
+- **LINE session** (`getCurrentLineSession`): captures one access token from the session (transport only; it may refresh, as the ambient `getClaims()` did before), then calls `getClaims(jwt)` and `getUser(jwt)` for that same token. Claims go through the shared issuer, audience, expiry and session-UUID validation. The account digest and the unchanged LINE session HMAC both derive from that one `session_id`. Before this revision both SDK calls read the stored session independently, so nothing tied them to one bearer (review F-05). This covers every `/api/line/account/*` handler.
 - Only `ALLOWED` binds the digest to that exact actor object, through a process-local `WeakMap` in `verified-account-session.ts`. The digest is never placed on `ActorContext`, which `getActorContextAction` can return to the browser. A copied or fabricated actor has no binding, and session operations reject it.
 
 The proxy keeps refreshing cookies only. It is not an authorization gate.
@@ -63,7 +64,7 @@ A revoked browser is denied on every protected request. The login page shows the
 
 ### Revocation semantics
 
-- **Reasons:** `USER_REVOKED`, `OTHER_SESSIONS_REVOKED`, `PASSWORD_CHANGED` and `CREDENTIAL_RESET`. Every revocation updates only rows with `revokedAt IS NULL`, so the original timestamp and reason are never rewritten and a row never reactivates. The activity write also requires `revokedAt IS NULL`.
+- **Reasons:** `USER_REVOKED`, `OTHER_SESSIONS_REVOKED`, `PASSWORD_CHANGED`, `CREDENTIAL_RESET` and `SIGNED_OUT`. Every revocation updates only rows with `revokedAt IS NULL`, so the original timestamp and reason are never rewritten and a row never reactivates. The activity write also requires `revokedAt IS NULL`.
 - **Revoke one (`revokeMyAccountSession`):**
   - Input is the internal `AccountSession.id` only.
   - Under the owner lock it rechecks the current session, refuses to revoke it (`CURRENT_SESSION`) and conditionally updates `id + userId + revokedAt IS NULL`.
@@ -73,11 +74,11 @@ A revoked browser is denied on every protected request. The login page shows the
 - **Revoke all others (`revokeAllOtherMyAccountSessions`):**
   1. The Server Action resolves the ordinary actor freshly.
   2. The exact session is verified again and must carry the same digest; this also provides the verified JWT.
-  3. One transaction: owner lock, recheck the current session, revoke every other unrevoked row, insert an `AccountSessionBoundary`. `OTHER_SESSIONS_REVOKED` (with `revokedCount`) is audited only when `revokedCount > 0`.
-  4. After commit, the provider `others` logout runs with the verified JWT.
-  5. On success, every pending boundary created at or before this one gets `providerConfirmedAt`. On failure, the boundaries stay pending, `SESSION_PROVIDER_INVALIDATION_FAILED` is audited and the result reports `providerInvalidation: "FAILED"`.
+  3. One transaction: owner lock, recheck the current session, revoke every other unrevoked row, increment `User.accountSessionGeneration` to G and insert the pending `AccountSessionBoundary` with generation G. `OTHER_SESSIONS_REVOKED` (with `revokedCount` and `generation`) is audited only when `revokedCount > 0`. Everything rolls back together: generation, boundary, revocations and audit.
+  4. After commit, outside any lock, one provider `others` logout runs with the verified JWT.
+  5. Only `CONFIRMED` sets `providerConfirmedAt` on pending boundaries with `generation <= G`. `FAILED` and `UNCONFIRMED` leave them pending, audit `SESSION_PROVIDER_INVALIDATION_FAILED` (`scope`, `outcome`, `generation`) and are returned as `providerInvalidation`.
 
-  Local denial is never undone. A repeated call is a fresh, User-initiated retry: zero new local rows, a new provider attempt. Nothing retries automatically, so no delayed retry can sign out a session created later without a new request from the User.
+  Local denial is never undone. A repeated call is a new operation with generation G+1, so nothing is retried automatically and no delayed retry can sign out a session created later without a new request from the User. Within a single call, step 4 can still end a password login that DEMI admitted after step 3 (provider limitation above). The result does not promise otherwise.
 - **Listing (`listMyAccountSessions`):**
   - Owner-scoped, unrevoked, hash version 1. The verified current session comes first on page one, then the others by `lastSeenAt DESC, id DESC`.
   - Pages hold 20 rows. The cursor is an owned session id; an unknown or foreign cursor returns page one.
@@ -86,13 +87,16 @@ A revoked browser is denied on every protected request. The login page shows the
   - The DTO holds id, device, browser, OS and client families, `firstObservedAt`, `lastObservedAt` and `isCurrent`. It contains no digest, token, user agent or IP.
   - These are observations only: not sign-in time, not online presence, not proof that the provider session is valid.
 
-### Unseen and predeployment sessions
+### Durable revocation ordering and unseen sessions
 
-PR1 was observational, so a provider session may exist that DEMI has never registered. Updating registered rows cannot reach it. The durable account-wide boundary covers it:
+PR1 was observational, so a provider session may exist that DEMI has never registered. Updating registered rows cannot reach it. The first version of this ADR admitted every `LOGIN` enrollment and closed boundaries by `createdAt <= application clock`. Review found that a password login which started before a committed revoke-all, and enrolled after it, was admitted (F-01). It also found that a delayed confirmation could close a newer boundary under skewed or equal clocks (F-04). Both reproduced on PostgreSQL. Ordering now comes from the database:
 
-- While any `AccountSessionBoundary` of the owner has `providerConfirmedAt IS NULL`, an unregistered digest first seen on an ordinary request (`REQUEST`) is inserted already revoked (`OTHER_SESSIONS_REVOKED`, one `SESSION_REVOKED` audit) and denied. A missing registry row therefore cannot bypass the decision. Later requests find the terminal row.
-- A password login (`LOGIN`) proves a new session: DEMI just created it with `signInWithPassword` in the same request. It enrolls normally, so a genuine new login after the boundary stays possible. No other flow creates a DEMI provider session; verifier clients are isolated.
-- Once the provider confirms `others` logout, every session that existed at that moment except the current one has ended at the provider. Their next `getUser` fails with `session_not_found` before the registry is consulted, so new unseen digests may enroll again.
+- **Generation.** `User.accountSessionGeneration` (default 0) only increases. It is incremented under the owner lock by every account-wide revocation: revoke-all, password-change reconciliation and credential reset. Each boundary stores the generation it allocated (`UNIQUE (userId, generation)`). Timestamps stay for audit and display only.
+- **Password login.** `authenticateWithPassword` reads the generation of the canonical User mapped from the national ID before `signInWithPassword`. Unknown identities perform the same read against a fixed non-subject, so the read does not reveal account existence. The capture is bound to that login's actor provider (server-only, never from the client). It must name the same User that the provider subject maps to, otherwise the result is `CONFLICT` and nothing is written. Enrollment compares it, under the owner lock, with the current generation:
+  - higher now → a boundary committed after the login began. The session may predate it, so it is inserted already revoked (`OTHER_SESSIONS_REVOKED`, audit `source: STALE_LOGIN`), whatever the provider outcome. The login then ends only that new provider session (`signOut({ scope: "local" })`, so no cookie remains) and fails with the existing retry message. A fresh login captures the new generation and succeeds.
+  - equal → the provider session was created after every committed boundary. It is admitted even while a boundary is pending.
+- **Anything else** (an ordinary request, or a login without a capture): while any boundary of the owner is pending, the unregistered digest is inserted already revoked (`source: ENROLLMENT_BOUNDARY`). A missing registry row cannot bypass the decision, and later requests find the terminal row.
+- **Confirmation.** A provider confirmation for the operation that allocated G closes pending boundaries with `generation <= G`. Those were all committed before that operation's provider call, so every session they guard against existed when the provider ended all other sessions. Later generations stay pending, whatever the clocks say. A late `FAILED` reopens nothing, and confirmation never touches `AccountSession`, so no revoked row can come back.
 - `iat`, `firstSeenAt` and `amr` are never used as creation evidence.
 
 Coverage is complete for DEMI-mediated access only when the provider step succeeds, or until it does, through the pending boundary. Outside DEMI, see "Direct resource access".
@@ -101,49 +105,113 @@ Coverage is complete for DEMI-mediated access only when the provider step succee
 
 Lock order is always the `User` row, then that User's `AccountSession` rows:
 
-- Enrollment, single revoke, revoke-all, password-change reconciliation and credential reset take `FOR NO KEY UPDATE` on `User`.
+- Enrollment, single revoke, revoke-all, password-change reconciliation, sign-out reconciliation and credential reset take `FOR NO KEY UPDATE` on `User`; generation reads and increments happen under that lock.
 - Sensitive rechecks (`assertAccountSessionAllowedInTransaction`) take `FOR SHARE` on `User`, then `FOR SHARE` on the session row.
 
 Consequences:
 
 - Concurrent first observations still insert once (`ON CONFLICT DO NOTHING`, unique digest).
 - Revoke versus revoke: one terminal transition and one audit event.
-- Revoke-all versus enrollment: an enrollment that commits first is revoked; one that commits later sees the boundary and is recorded revoked.
+- Revoke-all versus enrollment: an enrollment that commits first is revoked; one that commits later sees the boundary (ordinary request) or a higher generation (stale login) and is recorded revoked.
+- Revoke-all versus password-change reconciliation: whichever gets the owner lock second sees the first one's result; a changer whose session was revoked first keeps nothing.
 - Two devices revoking each other: the second to get the lock fails its own recheck, so exactly one keeps access.
 - A sensitive mutation that already holds the share lock commits before a revocation. A mutation that starts after the revocation is denied.
 - Locks are per owner, never global. No process-local mutex is used for correctness. The `WeakMap` is an association only; revocation state is always read from PostgreSQL.
 - Provider HTTP never runs inside a transaction or while holding a lock.
 
-In-transaction rechecks run in the revocation operations, in password-change reconciliation and in LINE link and unlink (after their existing `User FOR UPDATE`). Other domain mutations keep fresh pre-transaction authorization. A request already authorized when a revocation commits may finish; the next one is denied. Product Owner scope decision, 2026-12-22.
+See "Sensitive mutation coverage" for which mutations recheck inside their transaction.
 
 ### Password and credential lifecycle
 
-- **Self-service password change:** existing provider behaviour is unchanged (the verifier session is isolated, then `signOut({ scope: "others" })` runs on the cookie client). The new step `reconcileAccountSessionsAfterPasswordChange` then revokes every other registered session with `PASSWORD_CHANGED` and keeps the digest captured before the provider call. If the provider did not confirm, it also adds a pending boundary.
-  - The User is told other devices are signed out only when both the provider and the registry confirm.
-  - An actor without a verified session gets `false` and no registry change.
-  - That SDK call still treats 401/403/404 as success. This is unchanged and is listed under remaining risks.
+- **Self-service password change** (review F-02, F-03). Password policy, throttling, the isolated verifier session, the fence and the 60 s provider deadline are unchanged.
+  1. Before any provider effect, `getLiveExactSessionWithProviderLogout()` re-verifies the exact session. It must be the session this request's actor was authorized with (same User, same digest), otherwise `UNAUTHENTICATED` and nothing changes. A session already revoked stops here.
+  2. The provider password update runs. The adapter no longer sends its own `signOut({ scope: "others" })`, which hid 401/403/404, and reports no session outcome; a missing outcome is never read as success.
+  3. Mandatory reconciliation, not authorization. Under the owner lock it rechecks the session from step 1 (unrevoked, owned, hash version 1). It keeps that session only if it is still valid, revokes every other unrevoked session (`PASSWORD_CHANGED`) and allocates generation G with a pending boundary. A terminal row is never reopened.
+  4. One provider request with the step-1 JWT: `others` when the session was kept; `global` when it was not, because the credential changed and no session may be preserved. This matches the existing policy that a password change ends every other session.
+  5. `CONFIRMED` closes boundaries `<= G`; anything else leaves them pending and is audited.
+  6. Reported `otherSessionsRevoked` is true only for `RECONCILED` plus `CONFIRMED`. The change itself is always reported successful once the provider confirmed it, and the LINE security notice is sent as before.
 - **Mediated or LINE credential reset:** the transaction that switches `authSubject` also revokes every registered session (`CREDENTIAL_RESET`). Old JWTs already fail the canonical mapping, and the old provider identity is deleted through the existing cleanup.
 - **Workforce activation and provisioning:** these set the first `authSubject`, so there are no prior sessions.
 - **Patient account recovery:** remains disabled (`assertIndependentCredentialRecoverySupported`).
 - **Deactivation and suspension:** denied by account status before the session check.
-- **Partial failures:** a provider password change that succeeds while the registry reconciliation fails returns `otherSessionsRevoked: false`, and the sanitized failure is reported. A provider `others` failure leaves a pending boundary.
+- **Partial failures** (password change; the provider credential update cannot be rolled back once confirmed):
 
-### Local logout
+  | Situation | Registry | Provider request | Reported |
+  | --- | --- | --- | --- |
+  | Session revoked before step 1 | unchanged | none (no credential change) | `UNAUTHENTICATED` |
+  | All succeed | others revoked, boundary G confirmed | `others` CONFIRMED | changed, others signed out |
+  | Provider logout FAILED/UNCONFIRMED | others revoked, boundary G pending (unseen sessions denied) | `others` once | changed, others not confirmed |
+  | Session revoked during step 2 | all revoked, terminal row kept, boundary G | `global` once | changed; this device must sign in again |
+  | Registry unavailable at step 3 | unchanged | `others` once, nothing to confirm | changed, others not confirmed |
+  | Password update ambiguous | existing fence and reconciliation | none | existing uncertain outcome |
 
-Unchanged: `signOut({ scope: "local" })` with writable cookies, which also works during a registry or database outage. Logout does not mark the registry row, because that would need verified session evidence and an extra provider GET. The provider ends the session, so its next `getUser` fails. The stale row stays listed until PR4 retention. A revoked row is never recreated: the digest is unique and terminal.
+### Local logout (review F-06)
+
+`logoutAction` and the LINE account switch call `signOutCurrentDevice()`:
+
+1. one bounded `GET /auth/v1/user` on a writable sign-out client, whose transport binds the bearer exactly as for actors;
+2. the canonical owner is read;
+3. `revokeCurrentAccountSessionOnSignOut` marks only that owner's matching unrevoked row `SIGNED_OUT`, with its `SESSION_REVOKED` audit in the same transaction;
+4. the existing `signOut({ scope: "local" })` runs.
+
+Rules:
+
+- Steps 1–3 are best effort and never block step 4. A provider-ended or unmapped session changes nothing.
+- Missing transport evidence never falls back to cookie contents.
+- A registry outage is reported (sanitized) and the row may stay listed until it expires (PR4 retention).
+- The SDK removes the local session even when the provider logout fails, so cookies are always cleared. The existing retry message is still shown on a provider error.
+- Repeated or already-revoked sign-outs change nothing.
+- No other device is affected, and no global scope is used.
+- The sign-out client never authorizes or enrolls a session.
 
 ### Audit and privacy
 
 Events:
 
-- `SESSION_REVOKED`: resource is the target `AccountSession`; metadata holds `reason` and, for enrollment-time denial, `source`.
-- `OTHER_SESSIONS_REVOKED`: metadata holds `reason`, `revokedCount` and `currentSessionPreserved`.
-- `SESSION_PROVIDER_INVALIDATION_FAILED`: metadata holds `scope` and `revokedCount`.
+- `SESSION_REVOKED`: resource is the target `AccountSession`; metadata holds `reason` and, for enrollment-time denial, `source` (`ENROLLMENT_BOUNDARY` or `STALE_LOGIN`).
+- `OTHER_SESSIONS_REVOKED`: metadata holds `reason`, `revokedCount`, `currentSessionPreserved` and, for revoke-all, `generation`.
+- `SESSION_PROVIDER_INVALIDATION_FAILED`: metadata holds `scope` (`OTHERS`/`GLOBAL`), `outcome` (`FAILED`/`UNCONFIRMED`), `revokedCount` and `generation`.
 - `SESSION_REGISTERED`: unchanged from ADR-0039.
 
 Local revocation audits commit atomically with the change, and an audit failure rolls the revocation back. The provider-failure audit is best effort after commit.
 
 Never logged or persisted: tokens, cookies, authorization headers, raw provider errors, user agents, IP addresses or digests in DTOs, audit records or error reports.
+
+### Sensitive mutation coverage (review F-07)
+
+The first version of this ADR attributed its recheck scope to a Product Owner decision. No such recorded approval exists; the requester chose that scope while PR2 was being implemented. The text below is an engineering proposal with its residual risk, pending Product Owner confirmation.
+
+Risk model:
+
+- **Tier 1** changes credentials, sessions or sign-in capabilities.
+- **Tier 2** grants or removes authority over other accounts or organisations.
+- **Tier 3** changes domain data.
+
+Every listed entry point resolves the actor freshly through `getProtectedApplicationActor` (registry check before the transaction). "Recheck" means `assertActorSessionInTransaction` / `assertAccountSessionAllowedInTransaction` inside the mutation's transaction, taken first (actor `User` then its `AccountSession`, both `FOR SHARE`, before any domain lock).
+
+| Tier | Operation (entry point) | Transaction and locks | In-transaction recheck | Tests |
+| --- | --- | --- | --- | --- |
+| 1 | Revoke one, revoke all others (`account-session-actions.ts`) | owner `User` NO KEY UPDATE | yes | revocation integration |
+| 1 | Password change (`changeAuthenticatedPasswordAction`) | fence/lease; reconciliation under owner lock | exact session before the provider call; reconciliation recheck after it | unit + integration |
+| 1 | Local sign-out (`logoutAction`) | owner lock | marks only the verified row | SDK HTTP + integration |
+| 1 | LINE link and unlink (`/api/line/account/link`, `/unlink`) | serializable; `User FOR UPDATE`, intent | yes (after the existing `User` lock) | LINE integration suites (existing behaviour); helper covered |
+| 1 | LINE disconnect, recovery prepare and release | exact session before the transaction | fresh exact session only | exact-session unit |
+| 1 | Mediated reset issuance (`issueMediatedPasswordResetAction`) | serializable; target credential lock | yes, first statement | helper integration; existing reset suite |
+| 1 | Suspected-takeover lock (`lockSuspectedTakeoverAction`) | serializable; target credential lock | yes, first statement | helper integration; existing suite |
+| 1 | Mediated reset completion | capability, not a session | n/a (credential reset revokes all sessions) | reset suite |
+| 2 | User record deletion, workforce person-name correction | service transactions | **no**: fresh authorization at entry only | — |
+| 2 | Membership and OSM suspension, membership changes, hospital suspension and restore, governance | service transactions | **no**: fresh authorization at entry only | — |
+| 2 | Family and caregiver grants (propose, accept, revoke) | service transactions | **no**: fresh authorization at entry only | — |
+| 3 | Patient health data, evidence upload, appointments, follow-ups, reports | service transactions | **no**: fresh authorization at entry only | — |
+
+What each class means:
+
+- **Requests authorized after a revocation commits** are denied on every path above.
+- **Requests already authorized before the commit:** Tier 2 and 3 mutations may still commit. The window is one request, bounded by the database transaction and its timeouts.
+- **Rechecked transactions** are serialized against the revocation: either they commit first, or they roll back with `UNAUTHENTICATED`.
+- **External side effects** cannot be rolled back: provider credential updates, LINE pushes, provider logouts, and evidence files already uploaded or downloaded through a signed URL.
+
+**Unresolved (engineering follow-up, not an approved reduction):** extend the first-statement recheck to the Tier 2 operations above. Each needs its own lock-order review, because several lock target `User` rows that may equal the actor's. Risk if left: an administrator whose session is revoked during a request can complete that one Tier 2 change.
 
 ### Direct resource access
 
@@ -159,7 +227,17 @@ The PostgREST, Storage and Realtime row is a **release blocker** for the remote-
 
 ## Rollout
 
-Additive migration `20261222100000_account_session_boundary` adds one table with an FK to `User` (`RESTRICT`), the `(userId, providerConfirmedAt)` index, RLS, and revokes `PUBLIC`, `anon` and `authenticated`. It needs no backfill and no new secret, service or dependency. `IDENTITY_HASH_SECRET` must stay stable.
+Two additive migrations:
+
+- `20261222100000_account_session_boundary`: one table with an FK to `User` (`RESTRICT`), the `(userId, providerConfirmedAt)` index, RLS, and revokes `PUBLIC`, `anon` and `authenticated`.
+- `20261223100000_account_session_generation`:
+  - adds `User.accountSessionGeneration INT NOT NULL DEFAULT 0` (`CHECK >= 0`);
+  - adds `AccountSessionBoundary.generation` (`NOT NULL`, `CHECK > 0`, `UNIQUE (userId, generation)`);
+  - backfills existing boundaries with generations 1..n per owner in `(createdAt, id)` order and sets each owner's generation to their maximum. Pending boundaries stay pending, which is the conservative choice.
+
+  Neither migration rewrites `AccountSession`. Upgrade was verified manually on the disposable database (see the PR); a clean install is exercised in CI.
+
+No new secret, service or dependency. `IDENTITY_HASH_SECRET` must stay stable.
 
 1. `npm ci`
 2. `npm run prisma:generate`
@@ -169,7 +247,10 @@ Additive migration `20261222100000_account_session_boundary` adds one table with
 
 **Behaviour change at deploy:** every authorized request now requires the registry. A database outage, which PR1 already made fatal for actor reads, now also blocks on the registry lookup. Predeployment sessions enroll on first request unless a boundary is pending, and no boundary exists at deploy.
 
-**Rollback:** redeploy the previous application. Keep both tables. The PR1 code ignores `AccountSessionBoundary` and treats revoked rows as observation-only, so revocations stop being enforced until PR2 is redeployed. Never drop the tables or rewrite `revokedAt`.
+**Rollback:** redeploy the previous application and keep the schema; both migrations are additive.
+
+- PR1 code ignores `AccountSessionBoundary` and the generation, and treats revoked rows as observation-only. Revocations stop being enforced until PR2 is redeployed.
+- Never drop the tables or columns, rewrite `revokedAt`, or lower a generation.
 
 ## Query budget
 
@@ -180,28 +261,32 @@ Prisma statements per decision, excluding `BEGIN`/`COMMIT`. Counts only; no late
 | Normal authenticated request (seen < 5 min) | 1 read | 1 read |
 | Shared SSR render (`cache()`) | 1 read per render | 1 read per render |
 | Activity due | 1 read + 1 update | same |
-| First login or lazy enrollment | 1 read + insert + audit | 1 read + owner lock + insert + audit (`REQUEST` adds 1 boundary read) |
+| Password login | provider grant + 1 GET; 1 read + insert + audit | +1 generation read before the grant; enrollment: 1 read + owner lock (returns generation) + insert + audit. A stale login adds 1 provider logout (local). |
+| Lazy enrollment (ordinary request) | 1 read + insert + audit | 1 read + owner lock + 1 boundary read + insert + audit |
 | Token refresh with same `session_id` | as normal request | as normal request |
 | Revoked session | 1 read, then allowed | 1 read, then denied; no write |
 | Unseen session under pending boundary | n/a | 1 read + lock + boundary read + insert + audit, once; then 1 read |
-| Exact session or LINE session | 0 | +1 read (same budget as normal) |
+| Exact session | 0 | +1 registry read |
+| LINE session | getClaims() + getUser() HTTP | getSession (no HTTP unless refresh) + getClaims(jwt) + getUser(jwt): same HTTP; +1 registry read |
+| Local sign-out | 1 provider logout | +1 provider GET /user, +1 owner read, owner lock + conditional update + audit (only if a row changes) |
+| Password change | 5 provider requests | +exact-session getClaims/getUser (1–2 HTTP); the adapter's SDK logout is replaced by the verified logout (same count); +registry read, reconciliation transaction (lock, recheck, update, generation update, boundary insert, audit if any), +confirmation update or failure audit |
 | List sessions | n/a | 2 bounded reads (+1 anchor on later pages) |
 | Revoke one | n/a | lock + recheck + update + audit |
-| Revoke all others | n/a | exact-session checks + lock + recheck + update + boundary insert + audit (if any), provider logout, boundary update |
-| Sensitive recheck | n/a | 2 locking reads |
+| Revoke all others | n/a | exact-session checks + lock + recheck + update + generation update + boundary insert + audit (if any), provider logout, boundary update or failure audit |
+| Sensitive recheck (Tier 1 above) | n/a | 2 locking reads |
+
+Lock contention: owner locks are per User and held only for these short transactions, never across HTTP. An enrollment or sign-out waits behind a revocation of the same account, and the reverse. Serializable callers (reset issuance, takeover lock) may retry on a serialization failure under their existing retry policy.
 
 No provider request is added to ordinary resolution. Revoke-all adds one `getUser` (exact session) and one `logout` call.
 
 ## Remaining release prerequisites
 
-1. Verify `anon` and `authenticated` grants, RLS policies and Storage bucket policies in the deployed project (blocker above).
-2. In an isolated Supabase project, verify:
-   - `admin.signOut(jwt, "others")` ends other sessions and keeps the current one;
-   - `getUser` returns `session_not_found` for ended sessions;
-   - refresh keeps `session_id`;
-   - the response URL and evidence binding hold through the deployed fetch.
-3. Run the manual two-browser checklist in `docs/engineering/ACCOUNT_SESSION_REVOCATION.md`.
-4. Decide whether password change should switch to `admin.signOut(verifiedJwt, "others")` to get an accurate provider outcome. Today an SDK-masked 401/403 is reported as success, so no boundary is added in that case.
+The production release gate (review F-08) is tracked in [`docs/engineering/ACCOUNT_SESSION_RELEASE_CHECKLIST.md`](../engineering/ACCOUNT_SESSION_RELEASE_CHECKLIST.md). No live provider verification has been performed. It needs:
+
+- the direct-access review (grants, RLS, Storage, Realtime);
+- isolated-provider verification of logout scopes, `session_not_found`, refresh continuity and propagation;
+- the manual two-browser checklist;
+- Product Owner confirmation of the Tier 2 and 3 recheck scope above.
 
 ## Consequences
 
