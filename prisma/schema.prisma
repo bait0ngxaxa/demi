@@ -611,6 +611,8 @@ model User {
   passwordChangeOperationId String? @db.Uuid
   passwordChangeStartedAt DateTime? @db.Timestamptz(3)
   passwordChangeReconciliationRequiredAt DateTime? @db.Timestamptz(3)
+  /// ADR-0040: account-wide session revocation generation, incremented under the owner lock.
+  accountSessionGeneration Int @default(0)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -3024,9 +3026,12 @@ model AccountSession {
 model AccountSessionBoundary {
   id                  String    @id @default(uuid()) @db.Uuid
   userId              String    @db.Uuid
+  /// The owner generation this boundary allocated; orders boundaries and provider confirmations.
+  generation          Int
   createdAt           DateTime  @default(now()) @db.Timestamptz(3)
   providerConfirmedAt DateTime? @db.Timestamptz(3)
   user                User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([userId, providerConfirmedAt])
+  @@unique([userId, generation])
 }
