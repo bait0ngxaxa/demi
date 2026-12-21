@@ -592,6 +592,7 @@ model PersonNationalIdentity {
 }
 
 model User {
+  accountSessions AccountSession[]
   serviceAreasCreated HospitalServiceArea[] @relation("ServiceAreaCreator")
   serviceAreasEnded HospitalServiceArea[] @relation("ServiceAreaEnder")
   networkRolesClassified HospitalServiceAreaEligibility[] @relation("NetworkRoleClassifier")
@@ -2981,4 +2982,38 @@ model ConsentEvent {
 
   @@index([userId, kind, decidedAt])
   @@index([documentVersionId])
+}
+
+enum AccountDevice {
+  DESKTOP
+  MOBILE
+  TABLET
+  UNKNOWN
+}
+
+enum AccountClient {
+  WEB
+  LINE_IN_APP
+  UNKNOWN
+}
+
+model AccountSession {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @db.Uuid
+  sessionHash  String        @unique @db.Char(64)
+  hashVersion  Int           @default(1)
+  deviceType   AccountDevice @default(UNKNOWN)
+  browserName  String        @default("Unknown") @db.VarChar(32)
+  osName       String        @default("Unknown") @db.VarChar(32)
+  clientType   AccountClient @default(UNKNOWN)
+  signedInAt   DateTime?     @db.Timestamptz(3)
+  firstSeenAt  DateTime      @default(now()) @db.Timestamptz(3)
+  lastSeenAt   DateTime      @default(now()) @db.Timestamptz(3)
+  revokedAt    DateTime?     @db.Timestamptz(3)
+  revokeReason String?       @db.VarChar(64)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, revokedAt, lastSeenAt(sort: Desc)])
 }
