@@ -6,18 +6,63 @@ import { getPrisma } from "@/lib/db/prisma";
 
 const db = getPrisma();
 
-it("denies browser roles by default and requires a real owner", async () => {
+it("uses the Prisma owner with RLS, no policies or PUBLIC privileges and a real owner FK", async () => {
   const rows = await db.$queryRaw<{ protected: boolean }[]>`
-    SELECT relrowsecurity AND NOT EXISTS (
-      SELECT FROM pg_policy WHERE polrelid = c.oid
-    ) AND NOT EXISTS (
-      SELECT FROM pg_roles WHERE rolname IN ('anon','authenticated')
-      AND has_table_privilege(rolname, c.oid, 'SELECT,INSERT,UPDATE,DELETE')
-    ) AS protected FROM pg_class c WHERE c.oid = 'public."AccountSession"'::regclass`;
+    SELECT relrowsecurity AND pg_get_userbyid(relowner) = current_user
+      AND NOT EXISTS (SELECT FROM pg_policy WHERE polrelid = c.oid)
+      AND NOT EXISTS (
+        SELECT FROM aclexplode(coalesce(relacl, acldefault('r', relowner))) WHERE grantee = 0
+      ) AS protected
+    FROM pg_class c WHERE c.oid = 'public."AccountSession"'::regclass`;
   expect(rows).toEqual([{ protected: true }]);
   await expect(db.accountSession.create({ data: {
     userId: randomUUID(), sessionHash: randomBytes(32).toString("hex"),
   } })).rejects.toMatchObject({ code: "P2003" });
+});
+
+it("rejects browser SQL after revoking the fixture grants", async () => {
+  expect(await db.$queryRaw`
+    SELECT obj_description(oid, 'pg_event_trigger') AS marker
+    FROM pg_event_trigger WHERE evtname = 'fixture_account_session_grants'
+  `).toEqual([{ marker: "browser grants applied" }]);
+  expect(await db.$queryRaw`
+    SELECT rolname, rolsuper OR rolbypassrls OR has_table_privilege(rolname, 'public."AccountSession"',
+      'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') AS privileged
+    FROM pg_roles WHERE rolname IN ('anon', 'authenticated') ORDER BY rolname
+  `).toEqual([{ rolname: "anon", privileged: false }, { rolname: "authenticated", privileged: false }]);
+
+  const person = await db.person.create({ data: {
+    identityKeyHash: randomBytes(32).toString("hex"), givenName: "ทดสอบ", familyName: "Browser",
+    user: { create: { status: "ACTIVE" } },
+  }, include: { user: true } });
+  if (!person.user) throw new Error("Missing fixture owner");
+  const userId = person.user.id;
+  try {
+    const { id } = await db.accountSession.create({ data: { userId, sessionHash: randomBytes(32).toString("hex") } });
+    expect(await db.accountSession.count({ where: { id } })).toBe(1);
+    for (const role of ["anon", "authenticated"]) {
+      for (const operation of ["select", "insert", "update", "delete"]) {
+        await expect(db.$transaction(async tx => {
+          if (role === "anon") await tx.$executeRaw`SET LOCAL ROLE anon`;
+          else await tx.$executeRaw`SET LOCAL ROLE authenticated`;
+          expect(await tx.$queryRaw`SELECT current_user AS name`).toEqual([{ name: role }]);
+          switch (operation) {
+            case "select": return tx.$queryRaw`SELECT id FROM "AccountSession" WHERE id = ${id}::uuid`;
+            case "insert": return tx.$executeRaw`INSERT INTO "AccountSession" (id, "userId", "sessionHash", "updatedAt")
+              VALUES (gen_random_uuid(), ${userId}::uuid, ${randomBytes(32).toString("hex")}, now())`;
+            case "update": return tx.$executeRaw`UPDATE "AccountSession" SET "lastSeenAt" = now() WHERE id = ${id}::uuid`;
+            case "delete": return tx.$executeRaw`DELETE FROM "AccountSession" WHERE id = ${id}::uuid`;
+          }
+        }), role + " " + operation).rejects.toMatchObject({
+          code: "P2010", meta: { code: "42501", message: expect.stringContaining("permission denied for table AccountSession") },
+        });
+      }
+    }
+  } finally {
+    await db.accountSession.deleteMany({ where: { userId } });
+    await db.user.delete({ where: { id: userId } });
+    await db.person.delete({ where: { id: person.id } });
+  }
 });
 
 it("serializes first observation and preserves ownership, activity and terminal state", async () => {

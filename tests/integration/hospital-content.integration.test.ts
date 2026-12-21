@@ -444,25 +444,16 @@ describe("Phase 17I.2 Hospital Content PostgreSQL behavior", () => {
         has_table_privilege("rolname", 'public."HospitalContent"', 'DELETE') AS "canDelete"
       FROM pg_roles WHERE "rolname" IN ('anon', 'authenticated', 'service_role')
     `);
-    expect(roles).toHaveLength(0);
+    expect(roles.map(role => role.rolname).sort()).toEqual(["anon", "authenticated"]);
+    for (const role of roles) {
+      expect([role.canSelect, role.canInsert, role.canUpdate, role.canDelete]).toEqual([false, false, false, false]);
+    }
     const canCreateRoles = await database.$queryRaw<Array<{ allowed: boolean }>>(Prisma.sql`
       SELECT "rolsuper" OR "rolcreaterole" AS "allowed" FROM pg_roles WHERE "rolname" = current_user
     `);
     expect(canCreateRoles[0]?.allowed).toBe(true);
     try {
-      await database.$executeRaw`
-        DO $$
-        DECLARE role_name NAME;
-        BEGIN
-          FOR role_name IN SELECT unnest(ARRAY['anon', 'authenticated', 'service_role']::NAME[])
-          LOOP
-            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
-              EXECUTE format('CREATE ROLE %I NOLOGIN', role_name);
-            END IF;
-          END LOOP;
-        END
-        $$
-      `;
+      await database.$executeRaw`CREATE ROLE service_role NOLOGIN`;
       const hardeningSql = migration.slice(migration.indexOf("DO $$"));
       await database.$executeRawUnsafe(hardeningSql);
       const providerRoles = await database.$queryRaw<Array<{ rolname: string; canSelect: boolean; canInsert: boolean; canUpdate: boolean; canDelete: boolean }>>(Prisma.sql`
@@ -478,7 +469,7 @@ describe("Phase 17I.2 Hospital Content PostgreSQL behavior", () => {
         expect([role.canSelect, role.canInsert, role.canUpdate, role.canDelete], role.rolname).toEqual([false, false, false, false]);
       }
     } finally {
-      await database.$executeRaw`DROP ROLE IF EXISTS service_role, authenticated, anon`;
+      await database.$executeRaw`DROP ROLE IF EXISTS service_role`;
     }
   });
 
