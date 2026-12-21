@@ -38,6 +38,7 @@ type RelationRule = "OWNER_SIDE" | "CHECKED" | "EMPTY";
 type Relations<Include> = Exclude<keyof Include, "_count">;
 
 export const userRelationRules = {
+  accountSessions: "EMPTY",
   person: "OWNER_SIDE",
   roles: "CHECKED",
   memberships: "CHECKED",

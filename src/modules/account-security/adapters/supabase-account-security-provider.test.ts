@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const observeSession = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/auth/services/account-session-registry", () => ({ observeAccountSession: observeSession }));
+
 const {
   mockedCreateClient,
   mockedGetServerEnv,
@@ -122,6 +125,7 @@ describe("Supabase account security provider boundary", () => {
       password: "current password",
     });
     expect(isolatedAuth.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(observeSession).not.toHaveBeenCalled();
     expect(isolatedAuth.updateUser).toHaveBeenCalledWith({
       password: "new long password",
       current_password: "current password",
@@ -294,6 +298,7 @@ describe("Supabase account security provider boundary", () => {
       }),
     ).rejects.toBeInstanceOf(PasswordChangeProviderNotStartedError);
     expect(isolatedAuth.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(observeSession).not.toHaveBeenCalled();
     expect(isolatedAuth.updateUser).not.toHaveBeenCalled();
   });
 

@@ -32,7 +32,15 @@ it("observes the actual SSR bearer on login and lazy resolution without changing
   const jwt = [encode({ alg: "HS256", typ: "JWT" }), encode({ sub, session_id, exp,
     aud: "authenticated", iss: origin + "/auth/v1" }), encode("signature")].join(".");
   const requests: (string | null)[] = [];
+  let refreshed = false;
+  const renewed = [encode({ alg: "HS256", typ: "JWT" }), encode({ sub, session_id, exp: exp + 3600,
+    aud: "authenticated", iss: origin + "/auth/v1" }), encode("renewed")].join(".");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url.includes("grant_type=refresh_token")) {
+      refreshed = true;
+      return Response.json({ access_token: renewed, refresh_token: randomUUID(), token_type: "bearer",
+        expires_in: 3600, expires_at: exp + 3600, user });
+    }
     if (url.includes("/token?")) return Response.json({
       access_token: jwt, refresh_token: randomUUID(), token_type: "bearer", expires_in: 3600, expires_at: exp, user,
     });
@@ -47,9 +55,12 @@ it("observes the actual SSR bearer on login and lazy resolution without changing
   expect(login.status).toBe("AUTHORIZED");
   expect(observe).toHaveBeenCalledWith(expect.objectContaining({ userId: record.id }), expect.stringMatching(/^[a-f0-9]{64}$/), "LOGIN", "Android Mobile Line/14");
   expect(requests).toEqual(["Bearer " + jwt, "Bearer " + jwt]);
+  vi.spyOn(Date, "now").mockReturnValue(exp * 1000 + 1000);
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   observe.mockRejectedValueOnce(new Error(jwt));
   expect((await resolveCurrentActorAccess(store)).status).toBe("AUTHORIZED");
+  expect(refreshed).toBe(true);
+  expect(requests.slice(-2)).toEqual(["Bearer " + renewed, "Bearer " + renewed]);
   expect(observe.mock.calls[1]?.slice(1, 3)).toEqual([observe.mock.calls[0][1], "REQUEST"]);
   expect(log).toHaveBeenCalled();
   expect(JSON.stringify(log.mock.calls)).not.toContain(jwt);

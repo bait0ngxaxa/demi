@@ -22,3 +22,20 @@ PR1 reports sanitized integrity or availability failures and retries on later ac
 PR2 must independently fail closed on missing evidence, inconsistent ownership, unavailable checks or revocation at every protected boundary including exact-session, LINE, legal/password and fresh mutation paths. Serialize enrollment and account-wide revocation per owner, conditionally mark owned rows once, excluding the verified current digest for others. Recheck inside sensitive transactions. Cover unseen predeployment sessions with a provider-wide cutoff or verified invalidation before promising complete coverage. Reconcile password/reset events and separately track provider refresh invalidation, retry partial failures without clearing local denial. Review direct Auth, REST, Storage (including issued patient evidence signed URLs), Realtime and any external consumers. Uncovered access blocks remote logout release.
 
 Do not rotate persistent keys in place. Before rotation deploy multi-key reads everywhere, lock across versions, deny on any revoked match or missing required key, migrate on verified presentation and retain old keys and witnesses until provider reuse and outstanding JWTs are impossible. Digests cannot be rehashed offline. Otherwise require confirmed provider invalidation and JWT expiry first. Define privacy retention for stale observations and audit separately in PR4. No scheduled deletion.
+
+## Rollout and query budget
+
+Keep IDENTITY_HASH_SECRET stable across instances. Use existing npm ci, prisma:generate, build and prisma:migrate:deploy pipeline. Apply migration 20261221100000 before serving new code. Check that the trusted Prisma role owns the table under the existing RLS convention and that browser roles have no effective grants or policies. Observation needs SELECT, INSERT and conditional UPDATE plus audit insertion. No DELETE is used. No configuration, backfill, new service or seed. Roll back application code only and retain the additive schema. Existing audit and session references block hard deletion.
+
+Expected additional Prisma operations per authorized actor resolution, excluding transaction control and retries (not a latency benchmark)
+
+| Path | Reads | Write statements |
+| --- | ---: | --- |
+| Login or existing cookie first observed | 1 | Registry INSERT RETURNING and audit INSERT in one transaction |
+| Seen under five minutes or revoked | 1 | 0 |
+| Due at five minutes | 1 | 1 guarded UPDATE |
+| Concurrent first insert loser | 2 | 1 attempted INSERT ON CONFLICT DO NOTHING, plus guarded UPDATE only if due |
+
+Each process pays its own reads and competing due requests each issue SQL even when only one updates. Render components sharing getRequestApplicationActor pay once. Independent fresh resolutions pay separately. Exact-session-only and LINE-only operations without ordinary actor resolution do not touch activity. No general online presence or exhaustive activity guarantee.
+
+Local PostgreSQL proves migration, uniqueness, FK, terminal preservation and audit count under contention. SDK tests use simulated HTTP, including rotation with stable session identity. Confirm effective deployed role grants, custom domain issuer, actual JWKS caching, logout propagation, session limits and operational latency in an isolated provider environment before PR2. Monitor sanitized observation failures since unavailable tracking can leave gaps.
