@@ -7,6 +7,8 @@ import { WorkforceActivationOperationState, type Prisma, type PrismaClient } fro
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
+import { reconcileAccountSessionsAfterPasswordChange } from "@/modules/auth/services/account-session-registry";
+import { verifiedAccountSessionOf } from "@/modules/auth/services/verified-account-session";
 import type { AuditEventInput } from "@/modules/audit/schemas/audit-schemas";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { createAuthAttemptThrottle, type AuthAttemptThrottle } from "@/modules/auth/services/auth-attempt-throttle-service";
@@ -54,6 +56,8 @@ export type PasswordChangeDependencies = {
   clientIpAddress?: string | null;
   now?: () => Date;
   sendLineMessage?: (lineUserId: string, message: string, retryKey: string) => Promise<{ kind: string }>;
+  /** ADR-0040 registry reconciliation; true when the registry now denies every other session. */
+  reconcileAccountSessions?: (input: { userId: string; otherProviderSessionsRevoked: boolean; now: Date }) => Promise<boolean>;
 };
 
 export class PasswordChangeAttemptThrottledError extends Error {
@@ -319,6 +323,7 @@ export async function changeAuthenticatedUserPassword(
   }
 
   const updatePassword = dependencies.provider ?? updateAuthenticatedPassword;
+  const currentSessionHash = verifiedAccountSessionOf(actor);
   const database = dependencies.database ?? getPrisma();
   const user = await database.user.findUnique({
     where: { id: actor.userId },
@@ -399,8 +404,17 @@ export async function changeAuthenticatedUserPassword(
     // Provider success is confirmed; do not tell the User the old password still works.
     console.error("Password change succeeded but the security audit event could not be stored");
   }
+  const otherProviderSessionsRevoked = providerResult?.otherSessionsRevoked ?? true;
+  // Captured before the provider call: the session this request was authorized with is the one to keep.
+  const reconcile = dependencies.reconcileAccountSessions ?? ((reconciliation) =>
+    reconcileAccountSessionsAfterPasswordChange({ ...reconciliation, database, currentSessionHash }));
+  const registryReconciled = await reconcile({
+    userId: actor.userId, otherProviderSessionsRevoked, now: dependencies.now?.() ?? new Date(),
+  });
+  // Both must hold before the User is told other devices are signed out.
+  const otherSessionsRevoked = otherProviderSessionsRevoked && registryReconciled;
   await notifyPasswordChangeLineBindings(database, actor.userId, now, dependencies.sendLineMessage);
-  return { otherSessionsRevoked: providerResult?.otherSessionsRevoked ?? true };
+  return { otherSessionsRevoked };
 }
 
 /**

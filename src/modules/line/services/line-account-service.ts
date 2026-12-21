@@ -22,6 +22,7 @@ import { createAuthAttemptThrottle, type AuthAttemptThrottle } from "@/modules/a
 import { LineFailure } from "../domain/line-errors";
 import { verifyLineFriendship, verifyLineIdToken, verifyFreshLineIdToken } from "../adapters/line-login-client";
 import { createLineSubjectFingerprint } from "./line-identity-fingerprint";
+import { assertAccountSessionAllowedInTransaction } from "@/modules/auth/services/account-session-registry";
 import { getCurrentLineSession, lineSessionHashMatches, type CurrentLineSession } from "./line-session-service";
 import { recordLineFriendshipObservation, type ReachabilityEventState } from "./line-reachability-service";
 import { resolveEligibleLineRoles } from "./line-eligibility-service";
@@ -177,6 +178,17 @@ function isUniqueError(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
+/**
+ * ADR-0040: the binding change commits only while the verified DEMI session is still unrevoked. Runs after the User
+ * lock (lock order: User, then AccountSession). getCurrentLineSession always supplies the digest; an injected test
+ * session without one is already trusted wholesale by that seam.
+ */
+async function recheckAccountSession(transaction: Prisma.TransactionClient, session: CurrentLineSession): Promise<void> {
+  if (session.accountSessionHash) {
+    await assertAccountSessionAllowedInTransaction(transaction, session.userId, session.accountSessionHash, "HELD");
+  }
+}
+
 async function lockUserAndIntent(
   transaction: Prisma.TransactionClient,
   userId: string,
@@ -229,6 +241,7 @@ export async function linkLineAccount(
   try {
     const result = await runSerializableTransaction(database, async (transaction) => {
       await lockUserAndIntent(transaction, session.userId, input.intentId);
+      await recheckAccountSession(transaction, session);
       const user = await transaction.user.findUnique({ where: { id: session.userId }, select: { status: true } });
       const intent = await transaction.lineAccountActionIntent.findUnique({ where: { id: input.intentId } });
       if (!user || user.status !== UserStatus.ACTIVE) throw new LineFailure("DEMI_ACCOUNT_INELIGIBLE");
@@ -453,6 +466,7 @@ export async function unlinkLineAccount(
   try {
     return await runSerializableTransaction(database, async (transaction) => {
       await lockUserAndIntent(transaction, session.userId, input.intentId);
+      await recheckAccountSession(transaction, session);
       const user = await transaction.user.findUnique({ where: { id: session.userId }, select: { status: true } });
       const intent = await transaction.lineAccountActionIntent.findUnique({ where: { id: input.intentId } });
       if (!user || user.status !== UserStatus.ACTIVE) throw new LineFailure("UNLINK_UNAUTHORIZED");

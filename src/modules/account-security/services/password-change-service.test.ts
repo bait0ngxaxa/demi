@@ -107,7 +107,10 @@ describe("authenticated account password change", () => {
     const attemptThrottle = createThrottle();
     const { database, state } = createDatabase();
 
-    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle })).resolves.toEqual({ otherSessionsRevoked: true });
+    const reconcileAccountSessions = vi.fn().mockResolvedValue(true);
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle, reconcileAccountSessions })).resolves.toEqual({ otherSessionsRevoked: true });
+    expect(reconcileAccountSessions).toHaveBeenCalledWith({ userId: actor.userId, otherProviderSessionsRevoked: true, now: expect.any(Date) });
     expect(provider).toHaveBeenCalledOnce();
     expect(provider).toHaveBeenCalledWith({
       userId: actor.userId,
@@ -146,6 +149,31 @@ describe("authenticated account password change", () => {
     expect(state.operationId).toBeNull();
   });
 
+  it.each([
+    [true, false, false],
+    [false, true, false],
+    [true, true, true],
+  ])("reports other sessions ended only when provider (%s) and registry (%s) both confirm", async (providerRevoked, registryReconciled, expected) => {
+    const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: providerRevoked });
+    const reconcileAccountSessions = vi.fn().mockResolvedValue(registryReconciled);
+    const { database } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(actor, input, {
+      provider, database, attemptThrottle: createThrottle(), reconcileAccountSessions,
+    })).resolves.toEqual({ otherSessionsRevoked: expected });
+    expect(reconcileAccountSessions).toHaveBeenCalledWith(expect.objectContaining({ otherProviderSessionsRevoked: providerRevoked }));
+  });
+
+  it("never reports other sessions ended for an actor without a verified current session", async () => {
+    const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: true });
+    const { database } = createDatabase();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() }))
+      .resolves.toEqual({ otherSessionsRevoked: false });
+    consoleError.mockRestore();
+  });
+
   it("accepts an 8-character letters-only password", async () => {
     const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: true });
     const { database } = createDatabase();
@@ -154,6 +182,7 @@ describe("authenticated account password change", () => {
       provider,
       database,
       attemptThrottle: createThrottle(),
+      reconcileAccountSessions: async () => true,
     })).resolves.toEqual({ otherSessionsRevoked: true });
     expect(provider).toHaveBeenCalledWith(expect.objectContaining({ newPassword: "lanternf" }));
   });
@@ -209,7 +238,7 @@ describe("authenticated account password change", () => {
     const { database } = createDatabase();
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle: createThrottle() })).resolves.toEqual({ otherSessionsRevoked: true });
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle: createThrottle(), reconcileAccountSessions: async () => true })).resolves.toEqual({ otherSessionsRevoked: true });
     expect(consoleError).toHaveBeenCalledWith(
       "Password change succeeded but the security audit event could not be stored",
     );
