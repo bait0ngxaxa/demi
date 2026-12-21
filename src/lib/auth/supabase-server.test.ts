@@ -69,6 +69,30 @@ describe("Supabase server cookie boundary", () => {
     );
   });
 
+  it("binds only successful direct user GETs and respects Request overrides", async () => {
+    mockedCookies.mockResolvedValue(createCookieStore());
+    const captureUserBearer = vi.fn();
+    await getServerSupabaseClient({ captureUserBearer });
+    const send = capturedFetch;
+    if (!send) throw new Error("Missing actor transport");
+    const url = serverEnv.NEXT_PUBLIC_SUPABASE_URL + "/auth/v1/user";
+    const request = new Request(url, { headers: { authorization: "Bearer first" } });
+    const network = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Object.defineProperty(Response.json({}), "url", { value: url }));
+    try {
+      await send(request, { method: "POST" });
+      await send("https://other.invalid/auth/v1/user", { headers: request.headers });
+      await send(url + "/other", { headers: request.headers });
+      expect(captureUserBearer).not.toHaveBeenCalled();
+      await send(request);
+      await send(request, { headers: {} });
+      await send(new URL(url), { headers: { authorization: "Bearer next" } });
+      expect(captureUserBearer.mock.calls).toEqual([["first"], [null], ["next"]]);
+    } finally {
+      network.mockRestore();
+    }
+  });
+
   it("keeps read-only server component cookie writes best effort", async () => {
     const cookieStore = createCookieStore();
     vi.mocked(cookieStore.set).mockImplementation(() => {

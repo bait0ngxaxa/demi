@@ -11,6 +11,8 @@ import { describe, expect, it } from "vitest";
 const ALLOWED_READERS = new Set([
   "src/lib/env/server.ts",
   "src/lib/env/deployment-environment.ts",
+  // ADR-0039 requires a persistent digest across app signing key rotations.
+  "src/modules/auth/services/account-session-identity.ts",
   "src/modules/identity/services/identity-service.ts",
   "src/modules/line/services/line-identity-fingerprint.ts",
 ]);
@@ -27,7 +29,7 @@ function sourceFiles(directory: string): string[] {
 }
 
 describe("IDENTITY_HASH_SECRET readers", () => {
-  it("are limited to the identity hash, the LINE subject fingerprint and the env modules", () => {
+  it("are limited to persistent identity, LINE and account session hashes and the env modules", () => {
     const readers = ["src", "app"]
       .flatMap((directory) => sourceFiles(join(root, directory)))
       .filter((path) => readFileSync(path, "utf8").includes("IDENTITY_HASH_SECRET"))

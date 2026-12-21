@@ -290,6 +290,7 @@ describe("password authentication service", () => {
 
     expect(mockedGetServerSupabaseClient).toHaveBeenCalledWith({
       requireWritableCookies: true,
+      captureUserBearer: expect.any(Function),
     });
   });
 

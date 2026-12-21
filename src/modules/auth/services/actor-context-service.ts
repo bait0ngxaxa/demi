@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma, UserStatus, type Role, type PrismaClient } from "@prisma/client";
 import { isAuthError, isAuthSessionMissingError } from "@supabase/supabase-js";
 
-import { getServerSupabaseClient } from "@/lib/auth/supabase-server";
+import { createActorProvider } from "./actor-provider";
 import { getPrisma } from "@/lib/db/prisma";
 import { InfrastructureError } from "@/shared/errors/application-error";
 import {
@@ -40,6 +40,7 @@ type ActorContextDatabase = PrismaClient | Prisma.TransactionClient;
 
 export type ActorAuthenticationProvider = {
   getUser(): Promise<{
+    observe?: (actor: ActorContext) => Promise<void>;
     data: { user: { id: string } | null };
     error: unknown;
   }>;
@@ -236,7 +237,7 @@ export async function resolveCurrentActorAccess(
   let authResponse: Awaited<ReturnType<ActorAuthenticationProvider["getUser"]>>;
 
   try {
-    const authProvider = provider ?? (await getServerSupabaseClient()).auth;
+    const authProvider = provider ?? await createActorProvider("REQUEST");
     authResponse = await authProvider.getUser();
   } catch (error) {
     if (isUnauthenticatedAuthError(error)) {
@@ -273,6 +274,7 @@ export async function resolveCurrentActorAccess(
   const actorAccess = await resolveActorAccessByAuthSubject(user.id, store);
 
   if (actorAccess.status === "AUTHORIZED") {
+    await authResponse.observe?.(actorAccess.actor);
     return actorAccess;
   }
 

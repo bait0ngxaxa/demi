@@ -9,6 +9,8 @@ import { getServerEnv } from "@/lib/env/server";
 
 export type ServerSupabaseClientOptions = {
   requireWritableCookies?: boolean;
+  /** Actor clients only. Transport evidence for the SDK's own getUser request. */
+  captureUserBearer?: (jwt: string | null) => void;
   /** Sensitive exact-session checks must not replace the captured session. */
   exactSessionDeadline?: AbortSignal;
   /**
@@ -32,6 +34,18 @@ export async function getServerSupabaseClient(
       // getSession may otherwise refresh an expired/near-expiry cookie before capture.
       if (url.pathname.endsWith("/token")) return Response.json({ error: "invalid_grant", error_description: "Session verification required" }, { status: 401 });
       return fetch(input, { ...init, cache: "no-store", signal: clientOptions.exactSessionDeadline });
+    } } } : {}),
+    ...(!clientOptions.exactSessionDeadline && clientOptions.captureUserBearer ? { global: { fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const request = input instanceof Request ? input : undefined;
+      const endpoint = env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/u, "") + "/auth/v1/user";
+      const method = init?.method ?? request?.method ?? "GET";
+      if (method !== "GET" || (request?.url ?? String(input)) !== endpoint) return fetch(input, init);
+
+      const header = new Headers(init?.headers ?? request?.headers).get("authorization");
+      const response = await fetch(input, init);
+      const verified = response.status === 200 && !response.redirected && response.url === endpoint;
+      clientOptions.captureUserBearer?.(verified && header?.startsWith("Bearer ") ? header.slice(7) : null);
+      return response;
     } } } : {}),
     cookies: {
       getAll() {

@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Role } from "@prisma/client";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { getAvailableApplicationWorkspaces } from "@/components/app-shell/application-workspace-context";
+import { resolveWorkspaceContextForPathname } from "@/components/app-shell/navigation-state";
+import { getServerEnv } from "@/lib/env/server";
+import * as registry from "@/modules/auth/services/account-session-registry";
+import { authenticateWithPassword } from "@/modules/auth/services/authentication-service";
+import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
+import { getHospitalContactPageContext } from "@/modules/hospital-contact/transport/hospital-contact-page-context";
+import { resolveOwnPatientContext } from "@/modules/patient-self/services/patient-self-query-service";
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
@@ -23,6 +31,15 @@ import { getDelegatedAppointment, listDelegatedAppointments } from "@/modules/fa
 import { getFamilyHealthSummary } from "@/modules/family/services/family-health-summary-query-service";
 import { clearProgramRoundCompletions, openProgramRound } from "./support/program-rounds";
 import { accountCreationLegalFields, clearLegalRecords } from "./support/legal";
+
+const cookies = new Map<string, string>();
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    getAll: () => Array.from(cookies, ([name, value]) => ({ name, value })),
+    set: (name: string, value: string) => cookies.set(name, value),
+  }),
+  headers: async () => new Headers(),
+}));
 
 const db = getPrisma();
 
@@ -57,7 +74,7 @@ async function patientFixture() {
   const hospitalB = await hospital("โรงพยาบาลทดสอบ", "022222222");
   const relationshipA = (await db.patientHospitalRelationship.create({ data: { patientProfileId: profile.id, hospitalId: hospitalA } })).id;
   const relationshipB = (await db.patientHospitalRelationship.create({ data: { patientProfileId: profile.id, hospitalId: hospitalB } })).id;
-  return { patient, profileId: profile.id, hospitalA, relationshipA, relationshipB };
+  return { patient, profileId: profile.id, hospitalA, hospitalB, relationshipA, relationshipB };
 }
 
 type Fixture = Awaited<ReturnType<typeof patientFixture>>;
@@ -99,6 +116,7 @@ async function clear(): Promise<void> {
   await db.patientProgramServiceOnePlanReview.deleteMany();
   await clearLegalRecords(db);
   await db.auditEvent.deleteMany();
+  await db.accountSession.deleteMany();
   await db.appointmentLineNotification.deleteMany();
   await db.caregiverResourceGrant.deleteMany();
   await db.caregiverAppointmentGrant.deleteMany();
@@ -129,6 +147,84 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
   beforeAll(async () => { await db.$connect(); });
   afterEach(clear);
   afterAll(async () => { await db.$disconnect(); });
+
+  it("keeps one registration across personal, work, hospital and family routes until a new login", async () => {
+    const f = await patientFixture();
+    const accountOwner = await account([Role.PATIENT, Role.HOSPITAL, Role.CAREGIVER], caregiverNationalId, "ลูก");
+    const { userId, personId } = accountOwner;
+    const { authSubject } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { authSubject: true } });
+    if (!authSubject) throw new Error("Missing fixture subject");
+    await db.patientProfile.create({ data: { personId, dateOfBirth: new Date("1990-01-01"), phoneNumber: "0899999998" } });
+    await db.hospitalMembership.createMany({ data: [f.hospitalA, f.hospitalB].map(hospitalId => ({
+      userId, hospitalId, membershipType: "OWNER" as const, status: "ACTIVE" as const, profession: "DOCTOR" as const,
+    })) });
+    const invitation = await createCaregiverInvitation(f.patient, {
+      nationalId: caregiverNationalId, relationshipLabel: "CHILD",
+    }, deps);
+
+    const issuer = getServerEnv().NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/u, "") + "/auth/v1";
+    const user = { id: authSubject, aud: "authenticated", user_metadata: {}, app_metadata: {} };
+    const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const login = () => authenticateWithPassword({ nationalId: caregiverNationalId, password: "valid-password" }, {
+      resolveLoginIdentity: async () => ({ authSubject, providerLoginAlias: "family@example.invalid" }),
+      attemptThrottle: { isBlocked: async () => false, recordFailure: vi.fn() },
+    });
+    const observations = vi.spyOn(registry, "observeAccountSession");
+    let bearer = "";
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url === issuer + "/token?grant_type=password") {
+        const exp = Math.floor(Date.now() / 1000) + 3600;
+        bearer = [encode({ alg: "HS256", typ: "JWT" }), encode({
+          sub: authSubject, session_id: randomUUID(), iss: issuer, aud: "authenticated", exp,
+        }), encode("signature")].join(".");
+        return Response.json({ access_token: bearer, refresh_token: randomUUID(), token_type: "bearer",
+          expires_in: 3600, expires_at: exp, user });
+      }
+      if (url !== issuer + "/user" || !bearer || new Headers(init.headers).get("authorization") !== "Bearer " + bearer) {
+        throw new Error("Unexpected provider request");
+      }
+      return Object.defineProperty(Response.json(user), "url", { value: url });
+    });
+    const registrations = () => db.auditEvent.findMany({
+      where: { action: "SESSION_REGISTERED" }, select: { actorUserId: true, resourceId: true }, take: 3,
+    });
+    try {
+      expect((await login()).status).toBe("AUTHORIZED");
+      const first = await db.accountSession.findFirstOrThrow({ where: { userId } });
+      const personal = await getProtectedApplicationActor();
+      const available = getAvailableApplicationWorkspaces(personal);
+      expect(resolveWorkspaceContextForPathname("/app/personal/profile", available, null)).toBe("personal");
+      expect((await resolveOwnPatientContext(personal))?.person.givenName).toBe("ลูก");
+      const work = await getProtectedApplicationActor();
+      expect(resolveWorkspaceContextForPathname("/app/workforce", getAvailableApplicationWorkspaces(work), "personal")).toBe("work");
+      for (const id of [f.hospitalA, f.hospitalB]) {
+        expect((await getHospitalContactPageContext(id)).selectedHospitalId).toBe(id);
+      }
+      const { relationshipId } = await acceptCaregiverInvitation(await getProtectedApplicationActor(), invitation.plaintextToken, deps);
+      const summary = await getFamilyHealthSummary(await getProtectedApplicationActor(), relationshipId, deps);
+      expect(summary.patient.givenName).toBe("แม่");
+      expect((await resolveOwnPatientContext(await getProtectedApplicationActor()))?.person.givenName).toBe("ลูก");
+      // Login plus seven fresh resolutions, including both hospital page contexts.
+      expect(observations).toHaveBeenCalledTimes(8);
+      for (const [actor, hash] of observations.mock.calls) {
+        expect(actor.userId).toBe(userId);
+        expect(hash).toBe(first.sessionHash);
+      }
+      expect(await db.accountSession.findMany({ take: 3 })).toEqual([first]);
+      expect(await registrations()).toEqual([{ actorUserId: userId, resourceId: first.id }]);
+
+      expect((await login()).status).toBe("AUTHORIZED");
+      const sessions = await db.accountSession.findMany({ take: 3 });
+      expect(sessions).toHaveLength(2);
+      expect(new Set(sessions.map(row => row.sessionHash)).size).toBe(2);
+      expect(sessions.every(row => row.userId === userId)).toBe(true);
+      expect(await registrations()).toHaveLength(2);
+    } finally {
+      observations.mockRestore();
+      vi.unstubAllGlobals();
+      cookies.clear();
+    }
+  });
 
   it("PP-2: reads progress only with an active HEALTH_PLAN grant, hides private data and checks the relationship again", async () => {
     const f = await patientFixture();
