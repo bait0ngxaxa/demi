@@ -9,6 +9,8 @@ import { getServerEnv } from "@/lib/env/server";
 
 export type ServerSupabaseClientOptions = {
   requireWritableCookies?: boolean;
+  /** Actor clients only. Transport evidence for the SDK's own getUser request. */
+  captureUserBearer?: (jwt: string) => void;
   /** Sensitive exact-session checks must not replace the captured session. */
   exactSessionDeadline?: AbortSignal;
   /**
@@ -32,6 +34,14 @@ export async function getServerSupabaseClient(
       // getSession may otherwise refresh an expired/near-expiry cookie before capture.
       if (url.pathname.endsWith("/token")) return Response.json({ error: "invalid_grant", error_description: "Session verification required" }, { status: 401 });
       return fetch(input, { ...init, cache: "no-store", signal: clientOptions.exactSessionDeadline });
+    } } } : {}),
+    ...(!clientOptions.exactSessionDeadline && clientOptions.captureUserBearer ? { global: { fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/u, "") + "/auth/v1/user" && init?.method === "GET") {
+        const bearer = new Headers(init.headers).get("authorization");
+        if (bearer?.startsWith("Bearer ")) clientOptions.captureUserBearer?.(bearer.slice(7));
+      }
+      return fetch(input, init);
     } } } : {}),
     cookies: {
       getAll() {

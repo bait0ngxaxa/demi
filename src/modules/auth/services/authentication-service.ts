@@ -3,6 +3,7 @@ import "server-only";
 import { isAuthError } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { createActorProvider } from "./actor-provider";
 import { getServerSupabaseClient } from "@/lib/auth/supabase-server";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
@@ -71,8 +72,9 @@ function isInvalidCredentialsError(error: unknown): boolean {
   );
 }
 
-async function getPasswordAuthenticationProvider(): Promise<PasswordAuthenticationProvider> {
+async function getPasswordAuthenticationProvider(login = false): Promise<PasswordAuthenticationProvider> {
   try {
+    if (login) return await createActorProvider("LOGIN");
     return (await getServerSupabaseClient({ requireWritableCookies: true })).auth;
   } catch (error: unknown) {
     throw toInfrastructureError("auth.getPasswordAuthenticationProvider", error, "Authentication service could not be reached");
@@ -124,7 +126,7 @@ export async function authenticateWithPassword(
   const resolveLoginIdentity =
     dependencies.resolveLoginIdentity ?? resolvePasswordLoginIdentity;
   const loginIdentity = await resolveLoginIdentity(parsed.data.nationalId);
-  const provider = dependencies.provider ?? (await getPasswordAuthenticationProvider());
+  const provider = dependencies.provider ?? (await getPasswordAuthenticationProvider(true));
   let response: Awaited<ReturnType<PasswordAuthenticationProvider["signInWithPassword"]>>;
 
   try {
