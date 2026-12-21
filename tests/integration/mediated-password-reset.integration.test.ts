@@ -18,13 +18,15 @@ import {
   type Prisma,
 } from "@prisma/client";
 import { AuthApiError } from "@supabase/supabase-js";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPrisma } from "@/lib/db/prisma";
 import { createActorContextStore, resolveActorAccessByAuthSubject } from "@/modules/auth/services/actor-context-service";
 import { authenticateWithPassword } from "@/modules/auth/services/authentication-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
+import { bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
 import { createProviderResetLoginAlias } from "@/modules/auth/services/provider-login-alias";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
@@ -551,7 +553,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => password === "new-password-for-rec1"
         ? { data: { user: { id: caregiverResetProvider.replacementSubject } }, error: null }
         : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") }),
-      getUser: vi.fn(async () => ({ data: { user: { id: caregiverResetProvider.replacementSubject } }, error: null })),
+      getUser: vi.fn(async () => ({ data: { user: { id: caregiverResetProvider.replacementSubject } }, error: null, authorizeSession: async () => "ALLOWED" as const })),
       signOut: vi.fn(async () => ({ error: null })),
     };
     await expect(authenticateWithPassword({ nationalId: caregiverPatient.nationalId, password: "new-password-for-rec1" }, {
@@ -1824,7 +1826,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => password === "correct-password"
         ? { data: { user: { id: authSubject } }, error: null }
         : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") }),
-      getUser: vi.fn(async () => ({ data: { user: { id: authSubject } }, error: null })),
+      getUser: vi.fn(async () => ({ data: { user: { id: authSubject } }, error: null, authorizeSession: async () => "ALLOWED" as const })),
       signOut: vi.fn(async () => ({ error: null })),
     };
     const dependencies = (clientIpAddress: string) => ({
@@ -2372,7 +2374,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => password === "old-password-before-reset"
           ? { data: { user: { id: lost.authSubject } }, error: null }
           : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") }),
-        getUser: vi.fn(async () => ({ data: { user: { id: lost.authSubject } }, error: null })),
+        getUser: vi.fn(async () => ({ data: { user: { id: lost.authSubject } }, error: null, authorizeSession: async () => "ALLOWED" as const })),
         signOut: vi.fn(async () => ({ error: null })),
       };
       await expect(authenticateWithPassword({ nationalId: lost.nationalId, password: "old-password-before-reset" }, {
@@ -2435,8 +2437,11 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
     });
     afterEach(() => vi.unstubAllEnvs());
 
+    /** As getProtectedApplicationActor returns it: bound to the verified session that authorized the request. */
     function actorFor(target: { userId: string; personId: string }, role: Role): ActorContext {
-      return { userId: target.userId, personId: target.personId, roles: [role], hospitalMemberships: [], osmHospitalRelationships: [] };
+      const actor: ActorContext = { userId: target.userId, personId: target.personId, roles: [role], hospitalMemberships: [], osmHospitalRelationships: [] };
+      bindVerifiedAccountSession(actor, randomBytes(32).toString("hex") as AccountSessionHash);
+      return actor;
     }
 
     /** Fails the nth serializable transaction to model a database outage after the provider answered. */

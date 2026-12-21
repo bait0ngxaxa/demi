@@ -7,6 +7,9 @@ import { getCurrentLineSession, hashLineSessionId, lineRecoveryHandoffScope } fr
 
 vi.mock("@/lib/db/prisma", () => ({ getPrisma: vi.fn() }));
 vi.mock("@/lib/auth/supabase-server", () => ({ getServerSupabaseClient: vi.fn() }));
+const authorize = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/auth/services/account-session-registry", () => ({ authorizeAccountSession: authorize }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 const authSubject = "supabase-auth-subject-1";
 const demiUserId = "83da3ab8-2895-4cab-bb63-19f807246288";
@@ -15,6 +18,7 @@ const sessionId = "70f59f2e-c97a-46d2-8c9f-bf35de411057";
 describe("exact Supabase session binding", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authorize.mockResolvedValue("ALLOWED");
     vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
     vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
     vi.stubEnv("IDENTITY_HASH_SECRET", "line-test-identity-hash-secret-at-least-32");
@@ -52,6 +56,15 @@ describe("exact Supabase session binding", () => {
       where: { authSubject },
       select: { id: true },
     });
+  });
+
+  it.each(["REVOKED", "CONFLICT"])("rejects a %s DEMI account session and propagates registry outages", async (decision) => {
+    setAuth({ sub: authSubject, session_id: sessionId });
+    authorize.mockResolvedValueOnce(decision);
+    await expect(getCurrentLineSession()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(authorize).toHaveBeenCalledWith({ userId: demiUserId }, expect.stringMatching(/^[a-f0-9]{64}$/u), "REQUEST", null);
+    authorize.mockRejectedValueOnce(Object.assign(new Error("unavailable"), { code: "INFRASTRUCTURE" }));
+    await expect(getCurrentLineSession()).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   });
 
   it("rejects missing session_id and mismatched current Supabase user", async () => {

@@ -5,7 +5,7 @@ import { isAuthError, isAuthSessionMissingError } from "@supabase/supabase-js";
 
 import { createActorProvider } from "./actor-provider";
 import { getPrisma } from "@/lib/db/prisma";
-import { InfrastructureError } from "@/shared/errors/application-error";
+import { InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
 import {
   unreconciledAccountRecoveryWhere,
   unreconciledLinePasswordRecoveryWhere,
@@ -40,7 +40,11 @@ type ActorContextDatabase = PrismaClient | Prisma.TransactionClient;
 
 export type ActorAuthenticationProvider = {
   getUser(): Promise<{
-    observe?: (actor: ActorContext) => Promise<void>;
+    /**
+     * Required for an authorized result: the account session decision bound to this exact getUser response
+     * (ADR-0040). A response without it cannot authorize and fails closed.
+     */
+    authorizeSession?: (actor: ActorContext) => Promise<"ALLOWED" | "REVOKED" | "CONFLICT">;
     data: { user: { id: string } | null };
     error: unknown;
   }>;
@@ -274,8 +278,17 @@ export async function resolveCurrentActorAccess(
   const actorAccess = await resolveActorAccessByAuthSubject(user.id, store);
 
   if (actorAccess.status === "AUTHORIZED") {
-    await authResponse.observe?.(actorAccess.actor);
-    return actorAccess;
+    // Account eligibility (status, recovery quarantine) is checked first; a valid session never overrides it.
+    if (!authResponse.authorizeSession) {
+      throw new InfrastructureError("Account session evidence is unavailable");
+    }
+    try {
+      const decision = await authResponse.authorizeSession(actorAccess.actor);
+      return decision === "ALLOWED" ? actorAccess : { status: "UNAUTHENTICATED" };
+    } catch (error: unknown) {
+      if (error instanceof UnauthenticatedError) return { status: "UNAUTHENTICATED" };
+      throw error;
+    }
   }
 
   return {

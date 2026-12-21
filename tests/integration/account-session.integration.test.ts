@@ -1,4 +1,4 @@
-import { observeAccountSession } from "@/modules/auth/services/account-session-registry";
+import { authorizeAccountSession } from "@/modules/auth/services/account-session-registry";
 import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
@@ -74,9 +74,9 @@ it("serializes first observation and preserves ownership, activity and terminal 
   const sessionHash = hash();
   const read = () => db.accountSession.findUniqueOrThrow({ where: { sessionHash } });
   const observe = (ms: number, owner = userId) =>
-    observeAccountSession({ userId: owner }, sessionHash, "REQUEST", "private", new Date(ms));
+    authorizeAccountSession({ userId: owner }, sessionHash, "REQUEST", "private", new Date(ms));
   try {
-    await Promise.all([observe(0), observe(0), observe(0)]);
+    expect(await Promise.all([observe(0), observe(0), observe(0)])).toEqual(["ALLOWED", "ALLOWED", "ALLOWED"]);
     const first = await read();
     expect(first).toMatchObject({ userId, signedInAt: null, firstSeenAt: new Date(0), lastSeenAt: new Date(0) });
     expect(JSON.stringify(first)).not.toContain("private");
@@ -85,7 +85,7 @@ it("serializes first observation and preserves ownership, activity and terminal 
     ]);
     await expect(db.accountSession.create({ data: { sessionHash, userId } })).rejects.toMatchObject({ code: "P2002" });
     await observe(299999);
-    await observe(600000, randomUUID());
+    expect(await observe(600000, randomUUID())).toBe("CONFLICT");
     expect(await read()).toEqual(first);
     await Promise.all([observe(300000), observe(300000)]);
     await observe(0);
@@ -93,9 +93,9 @@ it("serializes first observation and preserves ownership, activity and terminal 
     await observe(600001);
     const revoked = await db.accountSession.update({ where: { sessionHash }, data: { revokedAt: new Date(700000) } });
     expect(revoked.lastSeenAt).toEqual(new Date(600001));
-    await Promise.all([observe(1000000), observe(1100000)]);
+    expect(await Promise.all([observe(1000000), observe(1100000)])).toEqual(["REVOKED", "REVOKED"]);
     expect(await read()).toEqual(revoked);
-    await observeAccountSession({ userId }, hash(), "LOGIN", null);
+    await authorizeAccountSession({ userId }, hash(), "LOGIN", null);
     expect(await db.accountSession.count({ where: { userId } })).toBe(2);
   } finally {
     await db.auditEvent.deleteMany({ where: { actorUserId: userId } });

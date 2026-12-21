@@ -68,6 +68,7 @@ function createProvider(): PasswordAuthenticationProvider {
     getUser: vi.fn().mockResolvedValue({
       data: { user: { id: "provider-user-1" } },
       error: null,
+      authorizeSession: vi.fn().mockResolvedValue("ALLOWED"),
     }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
   };
@@ -274,10 +275,11 @@ describe("password authentication service", () => {
     expect(provider.signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it("uses a writable cookie context for provider-backed login", async () => {
+  it("uses a writable cookie context for provider-backed login and fails closed without transport evidence", async () => {
     const provider = createProvider();
     mockedGetServerSupabaseClient.mockResolvedValue({ auth: provider });
 
+    // This fake client never sends GET /auth/v1/user, so no verified bearer is captured (ADR-0040).
     await expect(
       authenticateWithPassword(
         loginInput,
@@ -286,7 +288,7 @@ describe("password authentication service", () => {
           resolveLoginIdentity: createLoginIdentityResolver(),
         },
       ),
-    ).resolves.toMatchObject({ status: "AUTHORIZED" });
+    ).rejects.toBeInstanceOf(InfrastructureError);
 
     expect(mockedGetServerSupabaseClient).toHaveBeenCalledWith({
       requireWritableCookies: true,
@@ -366,6 +368,7 @@ describe("password authentication service", () => {
     vi.mocked(provider.getUser).mockImplementation(async () => ({
       data: { user: hasSession ? { id: "provider-user-1" } : null },
       error: null,
+      authorizeSession: vi.fn().mockResolvedValue("ALLOWED"),
     }));
     vi.mocked(provider.signOut).mockImplementation(async () => {
       hasSession = false;

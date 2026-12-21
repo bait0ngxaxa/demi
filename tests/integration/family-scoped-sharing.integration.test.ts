@@ -169,7 +169,7 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
       resolveLoginIdentity: async () => ({ authSubject, providerLoginAlias: "family@example.invalid" }),
       attemptThrottle: { isBlocked: async () => false, recordFailure: vi.fn() },
     });
-    const observations = vi.spyOn(registry, "observeAccountSession");
+    const observations = vi.spyOn(registry, "authorizeAccountSession");
     let bearer = "";
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       if (url === issuer + "/token?grant_type=password") {
@@ -212,6 +212,15 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
       }
       expect(await db.accountSession.findMany({ take: 3 })).toEqual([first]);
       expect(await registrations()).toEqual([{ actorUserId: userId, resourceId: first.id }]);
+
+      // ADR-0040: once the revocation commits, no context switch regains access with the same session,
+      // including after a refresh that keeps the session_id (the registry is keyed by it, not by the token).
+      await db.accountSession.update({ where: { id: first.id }, data: { revokedAt: new Date(), revokeReason: "USER_REVOKED" } });
+      await expect(getProtectedApplicationActor()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+      await expect(getHospitalContactPageContext(f.hospitalA)).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+      await expect(getHospitalContactPageContext(f.hospitalB)).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+      expect(await db.accountSession.findMany({ take: 3 })).toEqual([{ ...first, revokedAt: expect.any(Date), revokeReason: "USER_REVOKED", updatedAt: expect.any(Date) }]);
+      expect(await registrations()).toHaveLength(1);
 
       expect((await login()).status).toBe("AUTHORIZED");
       const sessions = await db.accountSession.findMany({ take: 3 });

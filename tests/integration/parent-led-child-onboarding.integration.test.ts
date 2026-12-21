@@ -498,7 +498,7 @@ describe("O1-C: Parent creates a Child and invites its first OWNER", () => {
         sessionSubject = providerSubject;
         return { data: { user: { id: providerSubject } }, error: null };
       },
-      getUser: async () => ({ data: { user: sessionSubject ? { id: sessionSubject } : null }, error: null }),
+      getUser: async () => ({ data: { user: sessionSubject ? { id: sessionSubject } : null }, error: null, authorizeSession: async () => "ALLOWED" as const }),
       signOut: async () => ({ error: null }),
     };
     await expect(authenticateWithPassword({ nationalId: targetNationalId, password: acceptedPassword }, {

@@ -2,22 +2,30 @@ import "server-only";
 import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { getServerSupabaseClient } from "@/lib/auth/supabase-server";
-import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
+import { InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
+import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 import type { ActorContext } from "../types/actor-context";
 import type { PasswordAuthenticationProvider } from "./authentication-service";
 import { hashAccountSessionId } from "./account-session-identity";
-import { observeAccountSession } from "./account-session-registry";
+import { authorizeAccountSession, type AccountSessionDecision } from "./account-session-registry";
 import { parseSessionClaims } from "./session-claims";
+import { bindVerifiedAccountSession } from "./verified-account-session";
 
 /** Private to the successful provider response. Never decode a cookie or getSession result. */
 function hashVerifiedBearer(jwt: string | null, subject: string) {
   const parts = jwt?.split(".");
+  // Missing or ambiguous transport evidence is our failure, not a logout: deny without clearing credentials.
   if (!parts || parts.length !== 3 || !parts.every(part => /^[A-Za-z0-9_-]+$/.test(part))) {
-    throw new Error("Missing or malformed verified bearer");
+    throw new InfrastructureError("Verified session evidence is unavailable");
   }
-  const payload: unknown = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  let payload: unknown;
+  try {
+    payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  } catch {
+    throw new InfrastructureError("Verified session evidence is unavailable");
+  }
   const claims = parseSessionClaims(payload);
-  if (claims.sub !== subject) throw new Error("Session subject mismatch");
+  if (claims.sub !== subject) throw new UnauthenticatedError();
   return hashAccountSessionId(claims.session_id);
 }
 
@@ -44,14 +52,18 @@ export async function createActorProvider(source: "LOGIN" | "REQUEST"): Promise<
         if (!capture) token = null;
         return {
           ...result,
-          async observe(actor: ActorContext) {
+          /** Fail closed: throws UnauthenticatedError or InfrastructureError, never grants on failure. */
+          async authorizeSession(actor: ActorContext): Promise<AccountSessionDecision> {
             try {
               const hash = hashVerifiedBearer(token, subject);
               token = null;
-              await observeAccountSession(actor, hash, source, (await headers()).get("user-agent"));
+              const decision = await authorizeAccountSession(actor, hash, source, (await headers()).get("user-agent"));
+              if (decision === "ALLOWED") bindVerifiedAccountSession(actor, hash);
+              return decision;
             } catch (error) {
               unstable_rethrow(error);
-              reportUnexpectedError("auth.account-session.observation", new Error("Session observation unavailable"));
+              if (error instanceof UnauthenticatedError || error instanceof InfrastructureError) throw error;
+              throw toInfrastructureError("auth.account-session.authorization", error, "Account session could not be verified");
             } finally {
               token = null;
             }

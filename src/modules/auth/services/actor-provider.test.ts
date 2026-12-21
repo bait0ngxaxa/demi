@@ -1,11 +1,11 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createActorProvider } from "./actor-provider";
 import { authenticateWithPassword } from "./authentication-service";
 import { resolveCurrentActorAccess, type ActorUserRecord } from "./actor-context-service";
 
 const observe = vi.hoisted(() => vi.fn());
-vi.mock("./account-session-registry", () => ({ observeAccountSession: observe }));
+vi.mock("./account-session-registry", () => ({ authorizeAccountSession: observe }));
 let jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "user-agent": "Android Mobile Line/14" }),
@@ -32,6 +32,10 @@ vi.mock("@/lib/auth/supabase-server", async importOriginal => {
       return client;
     },
   };
+});
+
+beforeEach(() => {
+  observe.mockResolvedValue("ALLOWED");
 });
 
 afterEach(() => {
@@ -96,7 +100,8 @@ it("never performs a secondary /user that could sign out the primary session", a
   control.rejectAfter = 2;
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   observe.mockRejectedValueOnce(new Error(token(id)));
-  expect((await resolveCurrentActorAccess(store)).status).toBe("AUTHORIZED");
+  // A registry outage fails closed as a service failure: no access, but credentials are not cleared.
+  await expect(resolveCurrentActorAccess(store)).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   expect(calls).toEqual(["password", "/auth/v1/user", "/auth/v1/user"]);
   expect(jar).toEqual(cookies);
   expect(events).not.toContain("SIGNED_OUT");
@@ -130,15 +135,27 @@ it.each([
   ["audience", token(randomUUID(), { aud: "other" })], ["expired", token(randomUUID(), { exp: 1 })],
   ["subject", token(randomUUID(), { sub: randomUUID() })], ["redirect", token(randomUUID())],
   ["destination", token(randomUUID())],
-])("ignores %s evidence after provider success", async (reason, jwt) => {
+])("denies %s evidence after provider success", async (reason, jwt) => {
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const { control } = fixture(jwt);
   control.redirected = reason === "redirect";
   if (reason === "destination") control.responseUrl = "https://other.invalid/auth/v1/user";
-  expect((await login()).status).toBe("AUTHORIZED");
+  await expect(login()).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   expect(observe).not.toHaveBeenCalled();
-  expect(log).toHaveBeenCalled();
   expect(JSON.stringify(log.mock.calls)).not.toContain(jwt);
+  expect(events).not.toContain("SIGNED_OUT");
+  expect([...jar.values()].some(Boolean)).toBe(true);
+});
+
+it.each(["REVOKED", "CONFLICT"])("treats a %s registry decision as unauthenticated without clearing cookies", async decision => {
+  const id = randomUUID();
+  fixture(token(id));
+  expect((await login()).status).toBe("AUTHORIZED");
+  const cookies = new Map(jar);
+  observe.mockResolvedValueOnce(decision);
+  expect(await resolveCurrentActorAccess(store)).toEqual({ status: "UNAUTHENTICATED" });
+  expect(observe.mock.calls[1]?.slice(1, 3)).toEqual([digest(id), "REQUEST"]);
+  expect(jar).toEqual(cookies);
   expect(events).not.toContain("SIGNED_OUT");
 });
 
@@ -169,6 +186,6 @@ it("cannot reuse a failed operation's bearer when the next response is ambiguous
   control.rejectAfter = Infinity;
   control.redirected = true;
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  expect((await resolveCurrentActorAccess(store, client)).status).toBe("AUTHORIZED");
+  await expect(resolveCurrentActorAccess(store, client)).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   expect(observe).toHaveBeenCalledTimes(1);
 });

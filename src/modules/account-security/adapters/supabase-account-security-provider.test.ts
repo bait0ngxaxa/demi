@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const observeSession = vi.hoisted(() => vi.fn());
-vi.mock("@/modules/auth/services/account-session-registry", () => ({ observeAccountSession: observeSession }));
+vi.mock("@/modules/auth/services/account-session-registry", () => ({ authorizeAccountSession: observeSession }));
 
 const {
   mockedCreateClient,
