@@ -8,10 +8,12 @@ import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/un
 import type { ActorContext } from "../types/actor-context";
 import {
   AccountSessionRevokeReason,
+  allocateRevocationBoundaryInTransaction,
   assertAccountSessionAllowedInTransaction,
+  confirmRevocationBoundaries,
   lockAccountSessionOwner,
 } from "./account-session-registry";
-import { getLiveExactSessionWithProviderLogout } from "./exact-session-service";
+import { getLiveExactSessionWithProviderLogout, type ProviderInvalidationOutcome } from "./exact-session-service";
 import { requireVerifiedAccountSession } from "./verified-account-session";
 
 export const ACCOUNT_SESSION_PAGE_SIZE = 20;
@@ -39,8 +41,8 @@ export type RevokeAccountSessionResult = { status: "REVOKED" | "NOT_ACTIVE" | "C
 export type RevokeOtherAccountSessionsResult = {
   /** Registered sessions that this call moved to revoked; 0 when nothing was newly eligible. */
   revokedCount: number;
-  /** Whether the provider confirmed `others` logout. FAILED keeps the local denial and a pending boundary. */
-  providerInvalidation: "CONFIRMED" | "FAILED";
+  /** Only CONFIRMED means the provider ended the other sessions. Otherwise local denial and a pending boundary stay. */
+  providerInvalidation: ProviderInvalidationOutcome;
 };
 
 type Database = Pick<PrismaClient, "$transaction" | "accountSession" | "accountSessionBoundary">;
@@ -165,11 +167,14 @@ export async function revokeMyAccountSession(
  * Revokes every other session of the authenticated account and asks the provider to end them (ADR-0040).
  *
  * 1. Re-verify the exact current session (provider liveness and registry) and bind it to the ordinary actor.
- * 2. One transaction under the owner lock: recheck the current session, revoke every other registered session, add a
- *    pending boundary for sessions DEMI has never seen, and audit only when rows were newly revoked.
- * 3. After commit, outside any lock: provider `others` logout with the verified JWT.
- * 4. On confirmation, close the pending boundaries that existed before it. On failure, keep them and audit the
- *    failure; local denial is unaffected and a repeat call retries the provider step.
+ * 2. One transaction under the owner lock: recheck the current session, revoke every other registered session,
+ *    allocate the next owner generation with a pending boundary, and audit only when rows were newly revoked.
+ * 3. After commit, outside any lock: one provider `others` logout with the verified JWT.
+ * 4. Only CONFIRMED closes boundaries, and only up to this operation's generation. FAILED or UNCONFIRMED keeps them
+ *    pending and is audited; local denial is unaffected and a repeat call is a new operation with a new generation.
+ *
+ * Provider limitation: `others` ends every session except the caller's at the moment it runs, including a password
+ * login that completed after step 2. Nothing is retried automatically, so that can only happen within this request.
  */
 export async function revokeAllOtherMyAccountSessions(
   actor: ActorContext,
@@ -180,51 +185,60 @@ export async function revokeAllOtherMyAccountSessions(
   if (live.userId !== actor.userId || live.sessionHash !== sessionHash) throw new UnauthenticatedError();
   const db = dependencies.database ?? getPrisma();
   const clock = (): Date => dependencies.now?.() ?? new Date();
-  const boundaryAt = clock();
-  let revokedCount: number;
+  let local: { revokedCount: number; generation: number };
   try {
-    revokedCount = await db.$transaction(async tx => {
+    local = await db.$transaction(async tx => {
       await lockAccountSessionOwner(tx, actor.userId, "NO KEY UPDATE");
       const currentId = await assertAccountSessionAllowedInTransaction(tx, actor.userId, sessionHash, "HELD");
+      const now = clock();
       const { count } = await tx.accountSession.updateMany({
         where: { userId: actor.userId, revokedAt: null, id: { not: currentId } },
-        data: { revokedAt: boundaryAt, revokeReason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED },
+        data: { revokedAt: now, revokeReason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED },
       });
-      await tx.accountSessionBoundary.create({ data: { userId: actor.userId, createdAt: boundaryAt }, select: { id: true } });
+      const generation = await allocateRevocationBoundaryInTransaction(tx, actor.userId, now);
       if (count > 0) {
         await recordAuditEvent({
           actorUserId: actor.userId, action: "OTHER_SESSIONS_REVOKED", resourceType: "AccountSession", resourceId: currentId,
-          metadata: { reason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED, revokedCount: count, currentSessionPreserved: true },
+          metadata: { reason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED, revokedCount: count, currentSessionPreserved: true, generation },
         }, tx);
       }
-      return count;
+      return { revokedCount: count, generation };
     });
   } catch (error: unknown) {
     if (error instanceof UnauthenticatedError) throw error;
     throw toInfrastructureError("auth.revokeAllOtherMyAccountSessions", error, "Account sessions could not be revoked");
   }
 
-  const providerInvalidation = await live.signOutOtherProviderSessions();
-  if (providerInvalidation === "CONFIRMED") {
+  const providerInvalidation = await live.signOutProviderSessions("others");
+  await settleProviderInvalidation(db, actor.userId, local.generation, providerInvalidation, "OTHERS", local.revokedCount, clock);
+  return { revokedCount: local.revokedCount, providerInvalidation };
+}
+
+/** Confirms boundaries up to `generation` on CONFIRMED; otherwise records a sanitized failure. Never throws. */
+export async function settleProviderInvalidation(
+  db: Pick<PrismaClient, "accountSessionBoundary">,
+  userId: string,
+  generation: number,
+  outcome: ProviderInvalidationOutcome,
+  scope: "OTHERS" | "GLOBAL",
+  revokedCount: number,
+  clock: () => Date = () => new Date(),
+): Promise<void> {
+  if (outcome === "CONFIRMED") {
     try {
-      // Only boundaries that existed when the provider logout ran are covered by it.
-      await db.accountSessionBoundary.updateMany({
-        where: { userId: actor.userId, providerConfirmedAt: null, createdAt: { lte: boundaryAt } },
-        data: { providerConfirmedAt: clock() },
-      });
+      await confirmRevocationBoundaries(db, userId, generation, clock());
     } catch {
       // Fail safe: the boundary stays pending, so unseen sessions keep being denied until a later confirmation.
       reportUnexpectedError("auth.account-session.boundary", new Error("Provider confirmation could not be recorded"));
     }
-  } else {
-    try {
-      await recordAuditEvent({
-        actorUserId: actor.userId, action: "SESSION_PROVIDER_INVALIDATION_FAILED", resourceType: "User",
-        resourceId: actor.userId, metadata: { scope: "OTHERS", revokedCount },
-      });
-    } catch {
-      reportUnexpectedError("auth.account-session.provider-audit", new Error("Provider failure audit could not be stored"));
-    }
+    return;
   }
-  return { revokedCount, providerInvalidation };
+  try {
+    await recordAuditEvent({
+      actorUserId: userId, action: "SESSION_PROVIDER_INVALIDATION_FAILED", resourceType: "User",
+      resourceId: userId, metadata: { scope, outcome, revokedCount, generation },
+    });
+  } catch {
+    reportUnexpectedError("auth.account-session.provider-audit", new Error("Provider failure audit could not be stored"));
+  }
 }

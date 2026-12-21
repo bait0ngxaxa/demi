@@ -4,6 +4,7 @@ import { Prisma, UserStatus, type Role, type PrismaClient } from "@prisma/client
 import { isAuthError, isAuthSessionMissingError } from "@supabase/supabase-js";
 
 import { createActorProvider } from "./actor-provider";
+import type { AccountSessionHash } from "./account-session-identity";
 import { getPrisma } from "@/lib/db/prisma";
 import { InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
 import {
@@ -45,6 +46,8 @@ export type ActorAuthenticationProvider = {
      * (ADR-0040). A response without it cannot authorize and fails closed.
      */
     authorizeSession?: (actor: ActorContext) => Promise<"ALLOWED" | "REVOKED" | "CONFLICT">;
+    /** Explicit sign-out only: the digest of the bearer this response verified (ADR-0040). */
+    verifiedSessionHash?: () => AccountSessionHash;
     data: { user: { id: string } | null };
     error: unknown;
   }>;

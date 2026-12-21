@@ -10,7 +10,7 @@ import {
 } from "../schemas/login-schema";
 import {
   authenticateWithPassword,
-  signOutCurrentSession,
+  signOutCurrentDevice,
 } from "../services/authentication-service";
 import { AuthProviderRateLimitedError } from "../services/supabase-auth-rate-limit";
 import { resolveCurrentActorContext } from "../services/actor-context-service";
@@ -75,7 +75,8 @@ export async function loginAction(
 
 async function signOutAndRedirect(destination: string): Promise<LogoutActionState> {
   try {
-    await signOutCurrentSession();
+    // The registry outcome is not shown: the User asked to leave, and the sign-out itself has completed.
+    await signOutCurrentDevice();
   } catch {
     return {
       status: "ERROR",

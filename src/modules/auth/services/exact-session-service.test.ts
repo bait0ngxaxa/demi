@@ -17,12 +17,11 @@ function provider(values = claims()) {
     getSession: vi.fn(async () => ({ data: { session: { access_token: "captured-jwt" } }, error: null })),
     getClaims: vi.fn(async () => ({ data: { claims: values }, error: null })),
     getUser: vi.fn(async () => ({ data: { user: { id: subject } }, error: null })),
-    admin: { signOut: vi.fn(async (): Promise<{ error: unknown }> => ({ error: null })) },
   };
   mocks.client.mockResolvedValue({ auth }); return auth;
 }
 describe("Auth-owned current live exact-session verification", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.env.mockReturnValue({ NEXT_PUBLIC_SUPABASE_URL: "https://test.supabase.co" }); mocks.owner.mockResolvedValue({ id: "canonical-owner", status: "ACTIVE" }); mocks.authorize.mockResolvedValue("ALLOWED"); });
+  beforeEach(() => { vi.clearAllMocks(); mocks.env.mockReturnValue({ NEXT_PUBLIC_SUPABASE_URL: "https://test.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon" }); mocks.owner.mockResolvedValue({ id: "canonical-owner", status: "ACTIVE" }); mocks.authorize.mockResolvedValue("ALLOWED"); });
   it.each(["REVOKED", "CONFLICT"])("rejects a %s registry decision for the verified session", async (decision) => {
     provider(); mocks.authorize.mockResolvedValue(decision);
     await expect(getLiveExactSession()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
@@ -32,23 +31,42 @@ describe("Auth-owned current live exact-session verification", () => {
     provider(); mocks.authorize.mockRejectedValue(Object.assign(new Error("db down"), { code: "INFRASTRUCTURE" }));
     await expect(getLiveExactSession()).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   });
-  it("signs out other provider sessions once, with the verified JWT, and reports provider errors", async () => {
-    const auth = provider();
-    const live = await getLiveExactSessionWithProviderLogout();
-    expect(live).toMatchObject({ userId: "canonical-owner", sessionHash: "digest:" + sessionId });
-    expect(JSON.stringify(live)).not.toContain("captured-jwt");
-    expect(auth.admin.signOut).not.toHaveBeenCalled();
-    expect(await live.signOutOtherProviderSessions()).toBe("CONFIRMED");
-    expect(auth.admin.signOut).toHaveBeenCalledWith("captured-jwt", "others");
-    expect(await live.signOutOtherProviderSessions()).toBe("FAILED");
-    expect(auth.admin.signOut).toHaveBeenCalledOnce();
-    // The SDK's own signOut would swallow these; the admin endpoint result is reported as is.
-    for (const error of [{ status: 403, code: "session_not_found" }, { status: 401 }, { status: 503 }]) {
-      auth.admin.signOut.mockResolvedValueOnce({ error });
-      expect(await (await getLiveExactSessionWithProviderLogout()).signOutOtherProviderSessions()).toBe("FAILED");
+  it("ends other provider sessions once, through the real SDK, with the verified JWT and an explicit outcome", async () => {
+    provider();
+    const requests: { url: string; authorization: string | null }[] = [];
+    let respond: () => Promise<Response> = async () => new Response(null, { status: 204 });
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({ url: String(input), authorization: new Headers(init?.headers).get("authorization") });
+      return respond();
+    });
+    try {
+      const live = await getLiveExactSessionWithProviderLogout();
+      expect(live).toMatchObject({ userId: "canonical-owner", sessionHash: "digest:" + sessionId });
+      expect(JSON.stringify(live)).not.toContain("captured-jwt");
+      expect(requests).toEqual([]);
+      expect(await live.signOutProviderSessions("others")).toBe("CONFIRMED");
+      expect(requests).toEqual([{ url: "https://test.supabase.co/auth/v1/logout?scope=others", authorization: "Bearer captured-jwt" }]);
+      // One shot: a second call sends nothing and confirms nothing.
+      expect(await live.signOutProviderSessions("others")).toBe("UNCONFIRMED");
+      expect(requests).toHaveLength(1);
+      // The SDK's own signOut() would report 401/403/404 as success; here every Auth API error is FAILED.
+      for (const [status, code] of [[401, "bad_jwt"], [403, "session_not_found"], [404, "user_not_found"]] as const) {
+        respond = async () => Response.json({ code, msg: "denied" }, { status });
+        expect(await (await getLiveExactSessionWithProviderLogout()).signOutProviderSessions("others"), String(status)).toBe("FAILED");
+      }
+      // A 5xx may or may not have been applied: the SDK raises a retryable fetch error, reported as UNCONFIRMED.
+      for (const status of [500, 503]) {
+        respond = async () => Response.json({ code: "unexpected_failure", msg: "error" }, { status });
+        expect(await (await getLiveExactSessionWithProviderLogout()).signOutProviderSessions("others"), String(status)).toBe("UNCONFIRMED");
+      }
+      respond = async () => { throw new TypeError("fetch failed"); };
+      expect(await (await getLiveExactSessionWithProviderLogout()).signOutProviderSessions("others")).toBe("UNCONFIRMED");
+      respond = async () => { throw new DOMException("The operation timed out.", "TimeoutError"); };
+      expect(await (await getLiveExactSessionWithProviderLogout()).signOutProviderSessions("global")).toBe("UNCONFIRMED");
+      expect(requests.at(-1)?.url).toBe("https://test.supabase.co/auth/v1/logout?scope=global");
+    } finally {
+      vi.unstubAllGlobals();
     }
-    auth.admin.signOut.mockRejectedValueOnce(new Error("network"));
-    expect(await (await getLiveExactSessionWithProviderLogout()).signOutOtherProviderSessions()).toBe("FAILED");
   });
   it("uses one captured JWT for both verified claims and uncached provider liveness", async () => {
     const auth = provider();

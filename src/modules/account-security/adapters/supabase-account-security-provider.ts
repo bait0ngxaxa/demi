@@ -47,7 +47,7 @@ export async function updateAuthenticatedPassword(input: {
   newPassword: string;
   deadline: number;
   signal: AbortSignal;
-}): Promise<{ otherSessionsRevoked: boolean }> {
+}): Promise<void> {
   let passwordUpdateOutcome: "NOT_STARTED" | "AMBIGUOUS" | "REJECTED" | "CONFIRMED" = "NOT_STARTED";
   let passwordChangeConfirmed = false;
   let definiteRejection:
@@ -140,14 +140,8 @@ export async function updateAuthenticatedPassword(input: {
       }
     }
 
-    try {
-      const { error } = await client.auth.signOut({ scope: "others" });
-      if (error) console.error("Password changed but other provider sessions could not be revoked");
-      return { otherSessionsRevoked: !error };
-    } catch {
-      console.error("Password changed but other provider sessions could not be revoked");
-      return { otherSessionsRevoked: false };
-    }
+    // Other sessions are ended by the caller with the exact verified JWT and an explicit outcome (ADR-0040);
+    // `signOut({ scope: "others" })` here reported 401/403/404 as success.
   } catch (error: unknown) {
     if (definiteRejection) {
       throw definiteRejection;
@@ -155,7 +149,7 @@ export async function updateAuthenticatedPassword(input: {
     if (error instanceof CurrentPasswordRejectedError || error instanceof PasswordChangeProviderRejectedError) throw error;
     if (passwordChangeConfirmed) {
       console.error("Password changed but provider session cleanup could not be confirmed");
-      return { otherSessionsRevoked: false };
+      return;
     }
     if (passwordUpdateOutcome === "NOT_STARTED") {
       throw new PasswordChangeProviderNotStartedError();

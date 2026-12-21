@@ -7,7 +7,16 @@ import { WorkforceActivationOperationState, type Prisma, type PrismaClient } fro
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
-import { reconcileAccountSessionsAfterPasswordChange } from "@/modules/auth/services/account-session-registry";
+import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
+import {
+  reconcileAccountSessionsAfterPasswordChange,
+  type PasswordChangeSessionReconciliation,
+} from "@/modules/auth/services/account-session-registry";
+import { settleProviderInvalidation } from "@/modules/auth/services/account-session-management-service";
+import {
+  getLiveExactSessionWithProviderLogout,
+  type ProviderInvalidationOutcome,
+} from "@/modules/auth/services/exact-session-service";
 import { verifiedAccountSessionOf } from "@/modules/auth/services/verified-account-session";
 import type { AuditEventInput } from "@/modules/audit/schemas/audit-schemas";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -19,7 +28,7 @@ import {
 } from "@/modules/auth/services/credential-recovery-state";
 import { lockCredentialOperation } from "@/modules/identity/services/first-credential-serialization";
 import { notifyPasswordChangeLineBindings } from "./password-change-notification";
-import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 
 import { authenticatedPasswordChangeSchema } from "../schemas/account-security-schemas";
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
@@ -39,7 +48,14 @@ export type AuthenticatedPasswordChangeProvider = (input: {
   /** Epoch ms after which the provider must not send, and must abort, the password update. */
   deadline: number;
   signal: AbortSignal;
-}) => Promise<{ otherSessionsRevoked: boolean } | void>;
+}) => Promise<void>;
+
+/** The exact current session, re-verified before the provider effect, and its one-shot provider logout (ADR-0040). */
+export type PasswordChangeSessionAuthority = {
+  userId: string;
+  sessionHash: AccountSessionHash;
+  signOutProviderSessions(scope: "others" | "global"): Promise<ProviderInvalidationOutcome>;
+};
 
 /** Hard bound on the provider request, enforced by the provider adapter. */
 export const PASSWORD_CHANGE_PROVIDER_DEADLINE_MS = 60 * 1000;
@@ -56,8 +72,10 @@ export type PasswordChangeDependencies = {
   clientIpAddress?: string | null;
   now?: () => Date;
   sendLineMessage?: (lineUserId: string, message: string, retryKey: string) => Promise<{ kind: string }>;
-  /** ADR-0040 registry reconciliation; true when the registry now denies every other session. */
-  reconcileAccountSessions?: (input: { userId: string; otherProviderSessionsRevoked: boolean; now: Date }) => Promise<boolean>;
+  liveSession?: () => Promise<PasswordChangeSessionAuthority>;
+  reconcileAccountSessions?: (input: {
+    userId: string; currentSessionHash: AccountSessionHash; now: Date;
+  }) => Promise<PasswordChangeSessionReconciliation>;
 };
 
 export class PasswordChangeAttemptThrottledError extends Error {
@@ -323,7 +341,6 @@ export async function changeAuthenticatedUserPassword(
   }
 
   const updatePassword = dependencies.provider ?? updateAuthenticatedPassword;
-  const currentSessionHash = verifiedAccountSessionOf(actor);
   const database = dependencies.database ?? getPrisma();
   const user = await database.user.findUnique({
     where: { id: actor.userId },
@@ -342,17 +359,23 @@ export async function changeAuthenticatedUserPassword(
   if (await attemptThrottle.isBlocked(throttleInput)) throw new PasswordChangeAttemptThrottledError();
   // ADR-0030: before any provider effect; a rejection can only reveal the signed-in User's own data.
   await assertUserPasswordNotPersonal(database, actor.userId, parsed.data.newPassword);
+  // ADR-0040: a fresh exact-session decision before the provider effect, bound to the session that authorized this
+  // request. A revoked or replaced session stops here with nothing changed. Network work ends before the lease.
+  const authorizedSessionHash = verifiedAccountSessionOf(actor);
+  const live = await (dependencies.liveSession ?? getLiveExactSessionWithProviderLogout)();
+  if (!authorizedSessionHash || live.userId !== actor.userId || live.sessionHash !== authorizedSessionHash) {
+    throw new UnauthenticatedError();
+  }
 
   const operationId = randomUUID();
   // Fixed before the fence exists, so the deadline never ends later than the fence start plus the bound.
   const deadline = Date.now() + PASSWORD_CHANGE_PROVIDER_DEADLINE_MS;
   const signal = AbortSignal.timeout(PASSWORD_CHANGE_PROVIDER_DEADLINE_MS);
-  const providerResult = await withPasswordChangeLease(database, actor.userId, async () => {
+  await withPasswordChangeLease(database, actor.userId, async () => {
     await beginPasswordChangeOperation(database, actor.userId, operationId, now);
 
-    let result: { otherSessionsRevoked: boolean } | void;
     try {
-      result = await updatePassword({
+      await updatePassword({
         userId: actor.userId,
         currentPassword: parsed.data.currentPassword,
         newPassword: parsed.data.newPassword,
@@ -388,7 +411,6 @@ export async function changeAuthenticatedUserPassword(
       });
       throw new PasswordChangeOutcomeUncertainError();
     }
-    return result;
   });
 
   const audit = dependencies.audit ?? recordAuditEvent;
@@ -404,17 +426,28 @@ export async function changeAuthenticatedUserPassword(
     // Provider success is confirmed; do not tell the User the old password still works.
     console.error("Password change succeeded but the security audit event could not be stored");
   }
-  const otherProviderSessionsRevoked = providerResult?.otherSessionsRevoked ?? true;
-  // Captured before the provider call: the session this request was authorized with is the one to keep.
+  // The credential has changed; from here nothing may report failure. Mandatory reconciliation (not authorization):
+  // the session is kept only if it is still unrevoked under the owner lock (a revocation during the provider call wins).
   const reconcile = dependencies.reconcileAccountSessions ?? ((reconciliation) =>
-    reconcileAccountSessionsAfterPasswordChange({ ...reconciliation, database, currentSessionHash }));
-  const registryReconciled = await reconcile({
-    userId: actor.userId, otherProviderSessionsRevoked, now: dependencies.now?.() ?? new Date(),
+    reconcileAccountSessionsAfterPasswordChange({ ...reconciliation, database }));
+  const reconciliation = await reconcile({
+    userId: actor.userId, currentSessionHash: live.sessionHash, now: dependencies.now?.() ?? new Date(),
   });
-  // Both must hold before the User is told other devices are signed out.
-  const otherSessionsRevoked = otherProviderSessionsRevoked && registryReconciled;
+  // One provider request, after commit: `others` keeps the current session; `global` when it may not be kept.
+  // Registry unavailable: still end the other provider sessions, but nothing is reported as reconciled.
+  const keepCurrent = reconciliation.status === "UNAVAILABLE" || reconciliation.currentSessionPreserved;
+  const providerInvalidation = await live.signOutProviderSessions(keepCurrent ? "others" : "global");
+  if (reconciliation.status === "RECONCILED") {
+    await settleProviderInvalidation(
+      database, actor.userId, reconciliation.generation, providerInvalidation,
+      keepCurrent ? "OTHERS" : "GLOBAL", reconciliation.revokedCount,
+    );
+  } else if (providerInvalidation !== "CONFIRMED") {
+    console.error("Password changed but other sessions could not be ended");
+  }
   await notifyPasswordChangeLineBindings(database, actor.userId, now, dependencies.sendLineMessage);
-  return { otherSessionsRevoked };
+  // Only explicit provider confirmation plus committed registry reconciliation reports other devices signed out.
+  return { otherSessionsRevoked: reconciliation.status === "RECONCILED" && providerInvalidation === "CONFIRMED" };
 }
 
 /**

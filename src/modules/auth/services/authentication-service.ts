@@ -23,6 +23,14 @@ import {
   type ResolvedPasswordLoginIdentity,
 } from "./password-login-identity-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import {
+  captureLoginGeneration,
+  revokeCurrentAccountSessionOnSignOut,
+  type LoginGenerationCapture,
+} from "./account-session-registry";
+import { getPrisma } from "@/lib/db/prisma";
+import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
+import { unstable_rethrow } from "next/navigation";
 import { isSupabaseAuthRateLimited, supabaseAuthRateLimited } from "./supabase-auth-rate-limit";
 
 type SupabaseSignOutOptions = Parameters<SupabaseClient["auth"]["signOut"]>[0];
@@ -33,6 +41,8 @@ export type PasswordAuthenticationProvider = ActorAuthenticationProvider & {
     error: unknown;
   }>;
   signOut(options?: SupabaseSignOutOptions): Promise<{ error: unknown }>;
+  /** Password login only (ADR-0040): the owner generation captured before the password grant. */
+  bindLoginGeneration?(generation: LoginGenerationCapture | null): void;
 };
 
 export type AuthenticationResult =
@@ -54,9 +64,12 @@ export type AuthenticationDependencies = {
   attemptThrottle?: AuthAttemptThrottle;
   clientIpAddress?: string | null;
   now?: () => Date;
+  captureLoginGeneration?: (authSubject: string) => Promise<LoginGenerationCapture | null>;
 };
 
 const DECOY_PROVIDER_LOGIN_ALIAS = "invalid-login@auth.demi.internal";
+/** Never a provider subject; keeps the generation read identical for unknown identities. */
+const DECOY_AUTH_SUBJECT = "00000000-0000-0000-0000-000000000000";
 
 const invalidCredentialErrorCodes = new Set([
   "email_not_confirmed",
@@ -105,6 +118,46 @@ export async function signOutCurrentSession(
   }
 }
 
+export type CurrentDeviceSignOut = {
+  /** REVOKED: the verified session left the device list. UNCHANGED: nothing to mark (already terminal, expired or
+   * unmapped). UNAVAILABLE: registry or evidence unavailable; the session may stay listed until it expires. */
+  registry: "REVOKED" | "UNCHANGED" | "UNAVAILABLE";
+};
+
+/**
+ * Explicit sign-out of this device (ADR-0040). One bounded provider GET verifies the session, its registry row is
+ * marked SIGNED_OUT, then the existing local provider sign-out runs. Registry reconciliation is best effort: an
+ * outage never blocks the sign-out, and unverified cookie contents never reach a registry mutation.
+ */
+export async function signOutCurrentDevice(): Promise<CurrentDeviceSignOut> {
+  let provider: PasswordAuthenticationProvider;
+  try {
+    provider = await createActorProvider("LOGOUT");
+  } catch (error: unknown) {
+    throw toInfrastructureError("auth.signOutCurrentDevice", error, "Authentication service could not be reached");
+  }
+  const registry = await reconcileSignedOutSession(provider);
+  await signOutCurrentSession(provider);
+  return { registry };
+}
+
+async function reconcileSignedOutSession(provider: PasswordAuthenticationProvider): Promise<CurrentDeviceSignOut["registry"]> {
+  try {
+    const verified = await provider.getUser();
+    const subject = verified.data.user?.id;
+    if (verified.error || !subject) return "UNCHANGED";
+    if (!verified.verifiedSessionHash) return "UNAVAILABLE";
+    const sessionHash = verified.verifiedSessionHash();
+    const owner = await getPrisma().user.findUnique({ where: { authSubject: subject }, select: { id: true } });
+    if (!owner) return "UNCHANGED";
+    return await revokeCurrentAccountSessionOnSignOut(owner.id, sessionHash) ? "REVOKED" : "UNCHANGED";
+  } catch (error: unknown) {
+    unstable_rethrow(error);
+    reportUnexpectedError("auth.account-session.sign-out", new Error("Signed-out session could not be reconciled"));
+    return "UNAVAILABLE";
+  }
+}
+
 export async function authenticateWithPassword(
   input: LoginInput,
   dependencies: AuthenticationDependencies = {},
@@ -126,7 +179,12 @@ export async function authenticateWithPassword(
   const resolveLoginIdentity =
     dependencies.resolveLoginIdentity ?? resolvePasswordLoginIdentity;
   const loginIdentity = await resolveLoginIdentity(parsed.data.nationalId);
+  // Read before any provider side effect: a session the grant creates is newer than every boundary seen here.
+  const capture = await (dependencies.captureLoginGeneration ?? captureLoginGeneration)(
+    loginIdentity?.authSubject ?? DECOY_AUTH_SUBJECT,
+  );
   const provider = dependencies.provider ?? (await getPasswordAuthenticationProvider(true));
+  provider.bindLoginGeneration?.(loginIdentity ? capture : null);
   let response: Awaited<ReturnType<PasswordAuthenticationProvider["signInWithPassword"]>>;
 
   try {
@@ -174,6 +232,9 @@ export async function authenticateWithPassword(
   );
 
   if (access.status === "UNAUTHENTICATED") {
+    // Includes a login that started before a revocation committed: its registry row is already terminal. End only
+    // this new provider session so the browser keeps no cookie for it; the User can simply sign in again.
+    await signOutCurrentSession(provider).catch(() => undefined);
     throw new InfrastructureError("Authenticated identity could not be validated");
   }
 

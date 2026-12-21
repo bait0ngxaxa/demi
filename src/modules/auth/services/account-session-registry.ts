@@ -16,6 +16,7 @@ export const AccountSessionRevokeReason = {
   OTHER_SESSIONS_REVOKED: "OTHER_SESSIONS_REVOKED",
   PASSWORD_CHANGED: "PASSWORD_CHANGED",
   CREDENTIAL_RESET: "CREDENTIAL_RESET",
+  SIGNED_OUT: "SIGNED_OUT",
 } as const;
 export type AccountSessionRevokeReason = (typeof AccountSessionRevokeReason)[keyof typeof AccountSessionRevokeReason];
 
@@ -25,19 +26,58 @@ export type AccountSessionDecision = "ALLOWED" | "REVOKED" | "CONFLICT";
 type RegistryRow = { userId: string; revokedAt: Date | null; lastSeenAt: Date; hashVersion: number };
 
 /**
+ * Generation the owner had before a password login sent credentials to the provider. A provider session created by
+ * that login can only be newer than every boundary of this generation or lower. Never taken from the client.
+ */
+export type LoginGenerationCapture = { readonly userId: string; readonly generation: number };
+
+/**
  * Lock order for every registry write and sensitive recheck: the owning User row first, then its sessions.
  * Enrollment and revocation take NO KEY UPDATE; sensitive rechecks take SHARE, so they queue behind a
- * revocation that is already running and a later revocation waits for them (ADR-0040).
+ * revocation that is already running and a later revocation waits for them (ADR-0040). Returns the owner's
+ * current revocation generation as read under that lock.
  */
 export async function lockAccountSessionOwner(
   tx: Prisma.TransactionClient,
   userId: string,
   mode: "SHARE" | "NO KEY UPDATE",
-): Promise<void> {
+): Promise<number> {
   const rows = mode === "SHARE"
-    ? await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR SHARE`
-    : await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
+    ? await tx.$queryRaw<{ generation: number }[]>`
+      SELECT "accountSessionGeneration" AS "generation" FROM "User" WHERE "id" = ${userId}::uuid FOR SHARE`
+    : await tx.$queryRaw<{ generation: number }[]>`
+      SELECT "accountSessionGeneration" AS "generation" FROM "User" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
   if (rows.length !== 1) throw new UnauthenticatedError();
+  return rows[0].generation;
+}
+
+/**
+ * Reads the owner generation for a password login, before the provider password grant. Returns null for an unmapped
+ * subject (the login is then rejected by the existing mapping checks).
+ */
+export async function captureLoginGeneration(authSubject: string): Promise<LoginGenerationCapture | null> {
+  try {
+    const user = await getPrisma().user.findUnique({
+      where: { authSubject },
+      select: { id: true, accountSessionGeneration: true },
+    });
+    return user ? { userId: user.id, generation: user.accountSessionGeneration } : null;
+  } catch (error: unknown) {
+    throw toInfrastructureError("auth.account-session.capture", error, "Account session state could not be loaded");
+  }
+}
+
+/** The owner's unrevoked, version-1 session with this digest, share-locked; null when there is none. */
+async function findAllowedAccountSessionInTransaction(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  sessionHash: AccountSessionHash,
+): Promise<string | null> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "AccountSession"
+    WHERE "sessionHash" = ${sessionHash} AND "userId" = ${userId}::uuid AND "hashVersion" = 1 AND "revokedAt" IS NULL
+    FOR SHARE`;
+  return rows.length === 1 ? rows[0].id : null;
 }
 
 /**
@@ -51,12 +91,43 @@ export async function assertAccountSessionAllowedInTransaction(
   ownerLock: "SHARE" | "NO KEY UPDATE" | "HELD" = "SHARE",
 ): Promise<string> {
   if (ownerLock !== "HELD") await lockAccountSessionOwner(tx, userId, ownerLock);
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "AccountSession"
-    WHERE "sessionHash" = ${sessionHash} AND "userId" = ${userId}::uuid AND "hashVersion" = 1 AND "revokedAt" IS NULL
-    FOR SHARE`;
-  if (rows.length !== 1) throw new UnauthenticatedError();
-  return rows[0].id;
+  const id = await findAllowedAccountSessionInTransaction(tx, userId, sessionHash);
+  if (!id) throw new UnauthenticatedError();
+  return id;
+}
+
+/**
+ * Allocates the next owner generation and its pending boundary. The owner lock must be held, so the generation is
+ * ordered by PostgreSQL across every process; timestamps are kept for audit and display only.
+ */
+export async function allocateRevocationBoundaryInTransaction(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  now: Date,
+): Promise<number> {
+  const [{ generation }] = await tx.$queryRaw<{ generation: number }[]>`
+    UPDATE "User" SET "accountSessionGeneration" = "accountSessionGeneration" + 1
+    WHERE "id" = ${userId}::uuid RETURNING "accountSessionGeneration" AS "generation"`;
+  await tx.accountSessionBoundary.create({ data: { userId, generation, createdAt: now }, select: { id: true } });
+  return generation;
+}
+
+/**
+ * Records that a provider `others`/`global` logout which ran after boundary `generation` committed succeeded. Every
+ * boundary up to that generation was committed before the call, so every session it protects against existed when the
+ * provider ended all other sessions. Later generations stay pending. Never touches AccountSession rows, so it cannot
+ * authorize a session that is already revoked.
+ */
+export async function confirmRevocationBoundaries(
+  database: Pick<PrismaClient, "accountSessionBoundary">,
+  userId: string,
+  generation: number,
+  now: Date,
+): Promise<void> {
+  await database.accountSessionBoundary.updateMany({
+    where: { userId, providerConfirmedAt: null, generation: { lte: generation } },
+    data: { providerConfirmedAt: now },
+  });
 }
 
 async function hasPendingBoundary(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
@@ -66,37 +137,48 @@ async function hasPendingBoundary(tx: Prisma.TransactionClient, userId: string):
   })) !== null;
 }
 
-/** Inserts the first observation under the owner lock. Returns null when a concurrent insert won. */
+/**
+ * Inserts the first observation under the owner lock. Returns null when a concurrent insert won.
+ * - Password login with a capture: admitted only if no boundary was committed since the capture (a stale login whose
+ *   provider session may predate the boundary is recorded revoked, whatever the provider outcome).
+ * - Anything else (ordinary request, login without capture): denied while any boundary is pending, because DEMI
+ *   cannot tell whether the provider session predates it.
+ */
 async function enroll(
   userId: string,
   sessionHash: AccountSessionHash,
   source: "LOGIN" | "REQUEST",
   userAgent: string | null,
   now: Date,
-): Promise<"ALLOWED" | "REVOKED" | null> {
+  login: LoginGenerationCapture | undefined,
+): Promise<"ALLOWED" | "REVOKED" | "CONFLICT" | null> {
+  if (source === "LOGIN" && login && login.userId !== userId) {
+    reportUnexpectedError("auth.account-session.integrity", new Error("Login capture owner conflict"));
+    return "CONFLICT";
+  }
   const device = accountDevice(userAgent);
   return getPrisma().$transaction(async tx => {
-    await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
-    // A pending boundary means some session that existed before it may still be valid at the provider. An unseen
-    // session can only prove it is newer by arriving through password login, so ordinary requests are denied.
-    const denied = source === "REQUEST" && await hasPendingBoundary(tx, userId);
+    const generation = await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
+    const denial = source === "LOGIN" && login
+      ? (generation > login.generation ? "STALE_LOGIN" : null)
+      : (await hasPendingBoundary(tx, userId) ? "ENROLLMENT_BOUNDARY" : null);
     const [inserted] = await tx.accountSession.createManyAndReturn({
       data: [{
         userId, sessionHash, ...device, firstSeenAt: now, lastSeenAt: now,
-        ...(denied ? { revokedAt: now, revokeReason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED } : {}),
+        ...(denial ? { revokedAt: now, revokeReason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED } : {}),
       }],
       skipDuplicates: true,
       select: { id: true },
     });
     if (!inserted) return null;
-    await recordAuditEvent(denied ? {
+    await recordAuditEvent(denial ? {
       actorUserId: userId, action: "SESSION_REVOKED", resourceType: "AccountSession", resourceId: inserted.id,
-      metadata: { reason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED, source: "ENROLLMENT_BOUNDARY" },
+      metadata: { reason: AccountSessionRevokeReason.OTHER_SESSIONS_REVOKED, source: denial },
     } : {
       actorUserId: userId, action: "SESSION_REGISTERED", resourceType: "AccountSession",
       resourceId: inserted.id, metadata: { source },
     }, tx);
-    return denied ? "REVOKED" : "ALLOWED";
+    return denial ? "REVOKED" : "ALLOWED";
   });
 }
 
@@ -110,6 +192,7 @@ export async function authorizeAccountSession(
   source: "LOGIN" | "REQUEST",
   userAgent: string | null,
   now = new Date(),
+  login?: LoginGenerationCapture,
 ): Promise<AccountSessionDecision> {
   const db = getPrisma();
   const read = (): Promise<RegistryRow | null> => db.accountSession.findUnique({
@@ -120,7 +203,7 @@ export async function authorizeAccountSession(
   try {
     row = await read();
     if (!row) {
-      const enrolled = await enroll(userId, sessionHash, source, userAgent, now);
+      const enrolled = await enroll(userId, sessionHash, source, userAgent, now, login);
       if (enrolled) return enrolled;
       // A concurrent insert won. Check its owner and state even if the session is terminal.
       row = await read();
@@ -150,7 +233,10 @@ export async function authorizeAccountSession(
   return "ALLOWED";
 }
 
-/** Marks every unrevoked session of the owner terminal inside the caller's transaction (credential replacement). */
+/**
+ * Marks every unrevoked session of the owner terminal inside the caller's transaction (credential replacement) and
+ * advances the owner generation, so a password login that started against the old credential cannot enroll.
+ */
 export async function revokeAllAccountSessionsInTransaction(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -158,6 +244,8 @@ export async function revokeAllAccountSessionsInTransaction(
   now: Date,
 ): Promise<number> {
   await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
+  await tx.$executeRaw`
+    UPDATE "User" SET "accountSessionGeneration" = "accountSessionGeneration" + 1 WHERE "id" = ${userId}::uuid`;
   const { count } = await tx.accountSession.updateMany({
     where: { userId, revokedAt: null },
     data: { revokedAt: now, revokeReason: reason },
@@ -171,44 +259,68 @@ export async function revokeAllAccountSessionsInTransaction(
   return count;
 }
 
+export type PasswordChangeSessionReconciliation =
+  | { status: "RECONCILED"; generation: number; currentSessionPreserved: boolean; revokedCount: number }
+  | { status: "UNAVAILABLE" };
+
 /**
- * After a confirmed self-service password change: revoke every other registered session of the owner and keep the
- * verified current one. When the provider did not confirm its `others` logout, a pending boundary also denies sessions
- * DEMI has never seen. Returns true once that commits. Returns false, changing nothing, when the current session cannot
- * be identified or the registry is unavailable, so the caller never reports other devices as signed out.
+ * Mandatory security reconciliation after a confirmed password change (never a fresh authorization):
+ * - under the owner lock, recheck the session that started the change; it is kept only while it is still this owner's
+ *   unrevoked version-1 session, otherwise nothing is kept and a terminal row is never reopened;
+ * - revoke every other unrevoked session (PASSWORD_CHANGED) and allocate a pending boundary for unseen sessions.
+ * The caller then asks the provider to end the other sessions and confirms the boundary only on explicit success.
  */
 export async function reconcileAccountSessionsAfterPasswordChange(input: {
   database?: Pick<PrismaClient, "$transaction">;
   userId: string;
-  currentSessionHash: AccountSessionHash | null;
-  otherProviderSessionsRevoked: boolean;
+  currentSessionHash: AccountSessionHash;
   now: Date;
-}): Promise<boolean> {
+}): Promise<PasswordChangeSessionReconciliation> {
   const { userId, currentSessionHash, now } = input;
-  if (!currentSessionHash) {
-    reportUnexpectedError("auth.account-session.password-change", new Error("Current session is not verified"));
-    return false;
-  }
   try {
     return await (input.database ?? getPrisma()).$transaction(async tx => {
       await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
+      const currentId = await findAllowedAccountSessionInTransaction(tx, userId, currentSessionHash);
       const { count } = await tx.accountSession.updateMany({
-        where: { userId, revokedAt: null, sessionHash: { not: currentSessionHash } },
+        where: { userId, revokedAt: null, ...(currentId ? { id: { not: currentId } } : {}) },
         data: { revokedAt: now, revokeReason: AccountSessionRevokeReason.PASSWORD_CHANGED },
       });
-      if (!input.otherProviderSessionsRevoked) {
-        await tx.accountSessionBoundary.create({ data: { userId, createdAt: now }, select: { id: true } });
-      }
+      const generation = await allocateRevocationBoundaryInTransaction(tx, userId, now);
       if (count > 0) {
         await recordAuditEvent({
           actorUserId: userId, action: "OTHER_SESSIONS_REVOKED", resourceType: "User", resourceId: userId,
-          metadata: { reason: AccountSessionRevokeReason.PASSWORD_CHANGED, revokedCount: count, currentSessionPreserved: true },
+          metadata: { reason: AccountSessionRevokeReason.PASSWORD_CHANGED, revokedCount: count, currentSessionPreserved: currentId !== null },
         }, tx);
       }
-      return true;
+      return { status: "RECONCILED" as const, generation, currentSessionPreserved: currentId !== null, revokedCount: count };
     });
   } catch {
     reportUnexpectedError("auth.account-session.password-change", new Error("Session registry could not be reconciled"));
-    return false;
+    return { status: "UNAVAILABLE" };
   }
+}
+
+/**
+ * Explicit local logout: marks only the owner's matching unrevoked session SIGNED_OUT, with its audit event in the same
+ * transaction. Returns false when there was nothing to change (already terminal, unknown or another owner's).
+ */
+export async function revokeCurrentAccountSessionOnSignOut(
+  userId: string,
+  sessionHash: AccountSessionHash,
+  now = new Date(),
+): Promise<boolean> {
+  return getPrisma().$transaction(async tx => {
+    await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
+    const [revoked] = await tx.accountSession.updateManyAndReturn({
+      where: { userId, sessionHash, hashVersion: 1, revokedAt: null },
+      data: { revokedAt: now, revokeReason: AccountSessionRevokeReason.SIGNED_OUT },
+      select: { id: true },
+    });
+    if (!revoked) return false;
+    await recordAuditEvent({
+      actorUserId: userId, action: "SESSION_REVOKED", resourceType: "AccountSession", resourceId: revoked.id,
+      metadata: { reason: AccountSessionRevokeReason.SIGNED_OUT },
+    }, tx);
+    return true;
+  });
 }

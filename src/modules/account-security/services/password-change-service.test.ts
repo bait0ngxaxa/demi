@@ -1,7 +1,9 @@
 import { Role, type PrismaClient } from "@prisma/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
+import { bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
 import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
 import { ForbiddenError, ValidationError } from "@/shared/errors/application-error";
 
@@ -14,6 +16,17 @@ import {
 } from "./password-change-service";
 
 vi.mock("@/modules/audit/services/audit-service", () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+const session = vi.hoisted(() => ({
+  signOut: vi.fn(),
+  live: vi.fn(),
+  reconcile: vi.fn(),
+  settle: vi.fn(),
+}));
+// The real outcomes are covered with controlled HTTP (exact-session-service.test.ts) and PostgreSQL
+// (account-session-revocation.integration.test.ts); here only the orchestration and its reporting are under test.
+vi.mock("@/modules/auth/services/exact-session-service", () => ({ getLiveExactSessionWithProviderLogout: session.live }));
+vi.mock("@/modules/auth/services/account-session-registry", () => ({ reconcileAccountSessionsAfterPasswordChange: session.reconcile }));
+vi.mock("@/modules/auth/services/account-session-management-service", () => ({ settleProviderInvalidation: session.settle }));
 
 const actor: ActorContext = {
   userId: "11111111-1111-4111-8111-111111111111",
@@ -22,6 +35,17 @@ const actor: ActorContext = {
   hospitalMemberships: [],
   osmHospitalRelationships: [],
 };
+const sessionHash = "a".repeat(64) as AccountSessionHash;
+bindVerifiedAccountSession(actor, sessionHash);
+const unbound: ActorContext = { ...actor };
+
+beforeEach(() => {
+  session.signOut.mockReset().mockResolvedValue("CONFIRMED");
+  session.live.mockReset().mockImplementation(async () => ({ userId: actor.userId, sessionHash, signOutProviderSessions: session.signOut }));
+  session.reconcile.mockReset().mockResolvedValue({ status: "RECONCILED", generation: 4, currentSessionPreserved: true, revokedCount: 2 });
+  session.settle.mockReset().mockResolvedValue(undefined);
+});
+
 const input = {
   currentPassword: "current-password",
   newPassword: "a-different-long-password",
@@ -107,10 +131,13 @@ describe("authenticated account password change", () => {
     const attemptThrottle = createThrottle();
     const { database, state } = createDatabase();
 
-    const reconcileAccountSessions = vi.fn().mockResolvedValue(true);
-
-    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle, reconcileAccountSessions })).resolves.toEqual({ otherSessionsRevoked: true });
-    expect(reconcileAccountSessions).toHaveBeenCalledWith({ userId: actor.userId, otherProviderSessionsRevoked: true, now: expect.any(Date) });
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle })).resolves.toEqual({ otherSessionsRevoked: true });
+    expect(session.reconcile).toHaveBeenCalledWith({ userId: actor.userId, currentSessionHash: sessionHash, now: expect.any(Date), database });
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("others");
+    expect(session.settle).toHaveBeenCalledWith(database, actor.userId, 4, "CONFIRMED", "OTHERS", 2);
+    expect(session.live.mock.invocationCallOrder[0]).toBeLessThan(provider.mock.invocationCallOrder[0]);
+    expect(provider.mock.invocationCallOrder[0]).toBeLessThan(session.signOut.mock.invocationCallOrder[0]);
     expect(provider).toHaveBeenCalledOnce();
     expect(provider).toHaveBeenCalledWith({
       userId: actor.userId,
@@ -150,28 +177,66 @@ describe("authenticated account password change", () => {
   });
 
   it.each([
-    [true, false, false],
-    [false, true, false],
-    [true, true, true],
-  ])("reports other sessions ended only when provider (%s) and registry (%s) both confirm", async (providerRevoked, registryReconciled, expected) => {
-    const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: providerRevoked });
-    const reconcileAccountSessions = vi.fn().mockResolvedValue(registryReconciled);
+    ["CONFIRMED", "RECONCILED", true],
+    ["FAILED", "RECONCILED", false],
+    ["UNCONFIRMED", "RECONCILED", false],
+    ["CONFIRMED", "UNAVAILABLE", false],
+    ["FAILED", "UNAVAILABLE", false],
+  ] as const)("reports other sessions ended only for provider %s with registry %s", async (outcome, registry, expected) => {
+    const provider = vi.fn().mockResolvedValue(undefined); // the adapter reports no session outcome at all
+    session.signOut.mockResolvedValue(outcome);
+    if (registry === "UNAVAILABLE") session.reconcile.mockResolvedValue({ status: "UNAVAILABLE" });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { database } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() }))
+      .resolves.toEqual({ otherSessionsRevoked: expected });
+    // Exactly one provider request; the registry outage still ends other provider sessions, keeping this one.
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("others");
+    expect(session.settle).toHaveBeenCalledTimes(registry === "RECONCILED" ? 1 : 0);
+    consoleError.mockRestore();
+  });
+
+  it("ends every provider session when the current one was revoked during the change, still reporting success", async () => {
+    session.reconcile.mockResolvedValue({ status: "RECONCILED", generation: 7, currentSessionPreserved: false, revokedCount: 3 });
+    const lineNotice = vi.fn(async () => ({ kind: "ACCEPTED" }));
     const { database } = createDatabase();
 
     await expect(changeAuthenticatedUserPassword(actor, input, {
-      provider, database, attemptThrottle: createThrottle(), reconcileAccountSessions,
-    })).resolves.toEqual({ otherSessionsRevoked: expected });
-    expect(reconcileAccountSessions).toHaveBeenCalledWith(expect.objectContaining({ otherProviderSessionsRevoked: providerRevoked }));
+      provider: vi.fn().mockResolvedValue(undefined), database, attemptThrottle: createThrottle(), sendLineMessage: lineNotice,
+    })).resolves.toEqual({ otherSessionsRevoked: true });
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("global");
+    expect(session.settle).toHaveBeenCalledWith(database, actor.userId, 7, "CONFIRMED", "GLOBAL", 3);
   });
 
-  it("never reports other sessions ended for an actor without a verified current session", async () => {
-    const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: true });
+  it.each([
+    ["an actor without a verified session", unbound, undefined],
+    ["a different exact session", actor, { sessionHash: "b".repeat(64) }],
+    ["another account's exact session", actor, { userId: "33333333-3333-4333-8333-333333333333" }],
+  ])("stops before any provider effect for %s", async (_label, subject, override) => {
+    if (override) {
+      session.live.mockImplementation(async () => ({ userId: actor.userId, sessionHash, signOutProviderSessions: session.signOut, ...override }));
+    }
+    const provider = vi.fn();
+    const { database, state } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(subject, input, { provider, database, attemptThrottle: createThrottle() }))
+      .rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(provider).not.toHaveBeenCalled();
+    expect(session.signOut).not.toHaveBeenCalled();
+    expect(state.operationId).toBeNull();
+  });
+
+  it("stops before any provider effect when the current session is already revoked", async () => {
+    session.live.mockRejectedValue(Object.assign(new Error("revoked"), { code: "UNAUTHENTICATED" }));
+    const provider = vi.fn();
     const { database } = createDatabase();
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() }))
-      .resolves.toEqual({ otherSessionsRevoked: false });
-    consoleError.mockRestore();
+      .rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(provider).not.toHaveBeenCalled();
   });
 
   it("accepts an 8-character letters-only password", async () => {
@@ -182,7 +247,6 @@ describe("authenticated account password change", () => {
       provider,
       database,
       attemptThrottle: createThrottle(),
-      reconcileAccountSessions: async () => true,
     })).resolves.toEqual({ otherSessionsRevoked: true });
     expect(provider).toHaveBeenCalledWith(expect.objectContaining({ newPassword: "lanternf" }));
   });
@@ -238,7 +302,7 @@ describe("authenticated account password change", () => {
     const { database } = createDatabase();
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle: createThrottle(), reconcileAccountSessions: async () => true })).resolves.toEqual({ otherSessionsRevoked: true });
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle: createThrottle() })).resolves.toEqual({ otherSessionsRevoked: true });
     expect(consoleError).toHaveBeenCalledWith(
       "Password change succeeded but the security audit event could not be stored",
     );
