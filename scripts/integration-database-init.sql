@@ -7,7 +7,7 @@ CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 
 CREATE FUNCTION public.fixture_account_session_grants() RETURNS event_trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   IF EXISTS (
     SELECT FROM pg_event_trigger_ddl_commands()
