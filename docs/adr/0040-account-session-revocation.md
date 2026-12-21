@@ -76,7 +76,7 @@ A revoked browser is denied on every protected request. The login page shows the
   3. One transaction: owner lock, recheck the current session, revoke every other unrevoked row, insert an `AccountSessionBoundary`. `OTHER_SESSIONS_REVOKED` (with `revokedCount`) is audited only when `revokedCount > 0`.
   4. After commit, the provider `others` logout runs with the verified JWT.
   5. On success, every pending boundary created at or before this one gets `providerConfirmedAt`. On failure, the boundaries stay pending, `SESSION_PROVIDER_INVALIDATION_FAILED` is audited and the result reports `providerInvalidation: "FAILED"`.
-  
+
   Local denial is never undone. A repeated call is a fresh, User-initiated retry: zero new local rows, a new provider attempt. Nothing retries automatically, so no delayed retry can sign out a session created later without a new request from the User.
 - **Listing (`listMyAccountSessions`):**
   - Owner-scoped, unrevoked, hash version 1. The verified current session comes first on page one, then the others by `lastSeenAt DESC, id DESC`.
