@@ -443,7 +443,7 @@ describe("password change finalization outcomes and concurrency (review F-09)", 
     await expect(changeAuthenticatedUserPassword(changer.actor, input, {
       database: db, attemptThrottle: throttle, liveSession: logout.liveSession,
       provider: async () => {
-        await revokeAllOtherMyAccountSessions(revoker.actor, { liveSession: live(revoker, "CONFIRMED").liveSession });
+        await revokeAllOtherMyAccountSessions(revoker.actor, { expectedCurrentSessionId: revoker.id }, { liveSession: live(revoker, "CONFIRMED").liveSession });
       },
     })).resolves.toEqual({ otherSessionsRevoked: true });
     expect(logout.signOutProviderSessions).toHaveBeenCalledWith("global");
