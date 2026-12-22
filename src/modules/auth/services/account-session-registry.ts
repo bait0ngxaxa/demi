@@ -259,45 +259,47 @@ export async function revokeAllAccountSessionsInTransaction(
   return count;
 }
 
-export type PasswordChangeSessionReconciliation =
-  | { status: "RECONCILED"; generation: number; currentSessionPreserved: boolean; revokedCount: number }
-  | { status: "UNAVAILABLE" };
+export type PasswordChangeSessionReconciliation = {
+  generation: number;
+  currentSessionPreserved: boolean;
+  revokedCount: number;
+};
 
 /**
- * Mandatory security reconciliation after a confirmed password change (never a fresh authorization):
+ * Mandatory session reconciliation for a credential that was, or may have been, replaced by a password change. Runs in
+ * the caller's transaction (never its own), so it commits or rolls back with the credential operation it finalizes,
+ * and every failure propagates to roll that transaction back (ADR-0040, review F-09). Never a fresh authorization:
  * - under the owner lock, recheck the session that started the change; it is kept only while it is still this owner's
- *   unrevoked version-1 session, otherwise nothing is kept and a terminal row is never reopened;
+ *   unrevoked version-1 session. `null` (manual reconciliation, no verified session) keeps nothing. A terminal row is
+ *   never reopened and keeps its original revokedAt and reason;
  * - revoke every other unrevoked session (PASSWORD_CHANGED) and allocate a pending boundary for unseen sessions.
- * The caller then asks the provider to end the other sessions and confirms the boundary only on explicit success.
+ * After commit the caller may ask the provider to end the other sessions and confirm the boundary only on explicit
+ * success. The caller must already hold any credential-operation lock it needs (that lock comes before the owner lock).
  */
-export async function reconcileAccountSessionsAfterPasswordChange(input: {
-  database?: Pick<PrismaClient, "$transaction">;
-  userId: string;
-  currentSessionHash: AccountSessionHash;
-  now: Date;
-}): Promise<PasswordChangeSessionReconciliation> {
+export async function reconcileAccountSessionsAfterPasswordChangeInTransaction(
+  tx: Prisma.TransactionClient,
+  input: { userId: string; currentSessionHash: AccountSessionHash | null; now: Date; actorUserId: string | null },
+): Promise<PasswordChangeSessionReconciliation> {
   const { userId, currentSessionHash, now } = input;
-  try {
-    return await (input.database ?? getPrisma()).$transaction(async tx => {
-      await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
-      const currentId = await findAllowedAccountSessionInTransaction(tx, userId, currentSessionHash);
-      const { count } = await tx.accountSession.updateMany({
-        where: { userId, revokedAt: null, ...(currentId ? { id: { not: currentId } } : {}) },
-        data: { revokedAt: now, revokeReason: AccountSessionRevokeReason.PASSWORD_CHANGED },
-      });
-      const generation = await allocateRevocationBoundaryInTransaction(tx, userId, now);
-      if (count > 0) {
-        await recordAuditEvent({
-          actorUserId: userId, action: "OTHER_SESSIONS_REVOKED", resourceType: "User", resourceId: userId,
-          metadata: { reason: AccountSessionRevokeReason.PASSWORD_CHANGED, revokedCount: count, currentSessionPreserved: currentId !== null },
-        }, tx);
-      }
-      return { status: "RECONCILED" as const, generation, currentSessionPreserved: currentId !== null, revokedCount: count };
-    });
-  } catch {
-    reportUnexpectedError("auth.account-session.password-change", new Error("Session registry could not be reconciled"));
-    return { status: "UNAVAILABLE" };
+  await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
+  const currentId = currentSessionHash
+    ? await findAllowedAccountSessionInTransaction(tx, userId, currentSessionHash)
+    : null;
+  const { count } = await tx.accountSession.updateMany({
+    where: { userId, revokedAt: null, ...(currentId ? { id: { not: currentId } } : {}) },
+    data: { revokedAt: now, revokeReason: AccountSessionRevokeReason.PASSWORD_CHANGED },
+  });
+  const generation = await allocateRevocationBoundaryInTransaction(tx, userId, now);
+  if (count > 0) {
+    await recordAuditEvent({
+      actorUserId: input.actorUserId, action: "OTHER_SESSIONS_REVOKED", resourceType: "User", resourceId: userId,
+      metadata: {
+        reason: AccountSessionRevokeReason.PASSWORD_CHANGED, revokedCount: count,
+        currentSessionPreserved: currentId !== null, generation,
+      },
+    }, tx);
   }
+  return { generation, currentSessionPreserved: currentId !== null, revokedCount: count };
 }
 
 /**

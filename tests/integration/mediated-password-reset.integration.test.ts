@@ -2553,9 +2553,21 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       expect((await listUnresolvedPasswordChangeOperations({ database: db })).map(({ operationId }) => operationId).sort())
         .toEqual([staffOperation, patientOperation, lineOperation].sort());
 
-      await expect(reconcile(staff.userId, staffOperation)).resolves.toEqual({ outcome: "RELEASED", revoked: { workforce: 1, patient: 0, line: 0 } });
-      await expect(reconcile(patient.userId, patientOperation)).resolves.toEqual({ outcome: "RELEASED", revoked: { workforce: 0, patient: 1, line: 0 } });
-      await expect(reconcile(line.userId, lineOperation)).resolves.toEqual({ outcome: "RELEASED", revoked: { workforce: 0, patient: 0, line: 1 } });
+      // Review F-09: the release also revokes every registered session and leaves a pending boundary, atomically.
+      await expect(reconcile(staff.userId, staffOperation)).resolves.toEqual({
+        outcome: "RELEASED", revoked: { workforce: 1, patient: 0, line: 0 }, sessions: { revokedCount: 1, generation: 1 },
+      });
+      await expect(reconcile(patient.userId, patientOperation)).resolves.toEqual({
+        outcome: "RELEASED", revoked: { workforce: 0, patient: 1, line: 0 }, sessions: { revokedCount: 1, generation: 1 },
+      });
+      await expect(reconcile(line.userId, lineOperation)).resolves.toEqual({
+        outcome: "RELEASED", revoked: { workforce: 0, patient: 0, line: 1 }, sessions: { revokedCount: 0, generation: 1 },
+      });
+      for (const userId of [staff.userId, patient.userId, line.userId]) {
+        expect(await db.accountSession.count({ where: { userId, revokedAt: null } })).toBe(0);
+        expect(await db.accountSessionBoundary.findMany({ where: { userId }, select: { generation: true, providerConfirmedAt: true }, take: 2 }))
+          .toEqual([{ generation: 1, providerConfirmedAt: null }]);
+      }
 
       expect(await db.workforceActivation.findUniqueOrThrow({ where: { id: staffReset.resetId } })).toMatchObject({ revokedAt: later, claimedAt: null });
       expect(await db.accountRecovery.findUniqueOrThrow({ where: { id: patientReset.resetId } })).toMatchObject({ revokedAt: later, claimedAt: null });
@@ -2582,12 +2594,14 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
           reconciliationRequiredAt: now.toISOString(),
           fenceReason: "OUTCOME_UNCERTAIN",
           providerOutcome: "UNVERIFIED",
-          procedure: "REVOKE_UNCLAIMED_AND_RELEASE",
+          procedure: "REVOKE_UNCLAIMED_AND_SESSIONS_AND_RELEASE",
           operatorNote,
           outcome: "RELEASED",
           revokedWorkforceResets: 1,
           revokedPatientRecoveries: 0,
           revokedLineCapabilities: 0,
+          revokedAccountSessions: 1,
+          sessionGeneration: 1,
         },
       });
       expect(auditFor(line.userId)).toMatchObject({ metadata: { operationId: lineOperation, reconciliationRequiredAt: null, fenceReason: "PROCESS_INTERRUPTED", revokedLineCapabilities: 1 } });

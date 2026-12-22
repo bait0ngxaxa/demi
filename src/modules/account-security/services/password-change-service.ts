@@ -9,7 +9,7 @@ import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
 import {
-  reconcileAccountSessionsAfterPasswordChange,
+  reconcileAccountSessionsAfterPasswordChangeInTransaction,
   type PasswordChangeSessionReconciliation,
 } from "@/modules/auth/services/account-session-registry";
 import { settleProviderInvalidation } from "@/modules/auth/services/account-session-management-service";
@@ -22,6 +22,7 @@ import type { AuditEventInput } from "@/modules/audit/schemas/audit-schemas";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { createAuthAttemptThrottle, type AuthAttemptThrottle } from "@/modules/auth/services/auth-attempt-throttle-service";
 import {
+  PASSWORD_CHANGE_SETTLEMENT_WINDOW_MS,
   unreconciledAccountRecoveryWhere,
   unreconciledLinePasswordRecoveryWhere,
   unreconciledWorkforceResetWhere,
@@ -59,10 +60,16 @@ export type PasswordChangeSessionAuthority = {
 
 /** Hard bound on the provider request, enforced by the provider adapter. */
 export const PASSWORD_CHANGE_PROVIDER_DEADLINE_MS = 60 * 1000;
-/** The lease spans fence reservation, the provider request and the fence resolution. */
-const PASSWORD_CHANGE_LEASE_TIMEOUT_MS = PASSWORD_CHANGE_PROVIDER_DEADLINE_MS + 60 * 1000;
+/**
+ * The lease spans fence reservation, the provider request and the fence resolution. It equals the settlement window
+ * after which an unresolved operation quarantines application access, so a healthy request is never quarantined.
+ */
+const PASSWORD_CHANGE_LEASE_TIMEOUT_MS = PASSWORD_CHANGE_SETTLEMENT_WINDOW_MS;
+/** Serialization retries of the local finalization; the callback has no external effect, so a retry is safe. */
+const PASSWORD_CHANGE_FINALIZATION_RETRIES = 4;
 
-export type PasswordChangeAuditWriter = (input: AuditEventInput) => Promise<void>;
+/** Writes the required password-change audit event inside the finalization transaction. */
+export type PasswordChangeAuditWriter = (input: AuditEventInput, transaction: Prisma.TransactionClient) => Promise<void>;
 
 export type PasswordChangeDependencies = {
   provider?: AuthenticatedPasswordChangeProvider;
@@ -73,9 +80,6 @@ export type PasswordChangeDependencies = {
   now?: () => Date;
   sendLineMessage?: (lineUserId: string, message: string, retryKey: string) => Promise<{ kind: string }>;
   liveSession?: () => Promise<PasswordChangeSessionAuthority>;
-  reconcileAccountSessions?: (input: {
-    userId: string; currentSessionHash: AccountSessionHash; now: Date;
-  }) => Promise<PasswordChangeSessionReconciliation>;
 };
 
 export class PasswordChangeAttemptThrottledError extends Error {
@@ -292,13 +296,26 @@ async function revokeUnclaimedRecoveryCapabilities(
   return { workforce: workforce.count, patient: patient.count, line: line.count };
 }
 
+/**
+ * The one local security transition of a confirmed password change (ADR-0040, review F-09). In one Serializable
+ * transaction, under the credential-operation lock and then the owner lock: revalidate the operation and the recovery
+ * fences, revoke earlier unclaimed recovery capabilities, reconcile account sessions (recheck the current session,
+ * revoke the others, allocate generation G and its pending boundary), write the required audit, and only then clear the
+ * operation. Any failure rolls all of it back and leaves the operation outstanding for reconciliation. The callback has
+ * no provider or notification effect, so a serialization retry repeats only local work.
+ */
 async function finalizePasswordChangeOperation(
   database: PrismaClient,
-  userId: string,
-  operationId: string,
-  now: Date,
-): Promise<void> {
-  await runSerializableTransaction(database, async (transaction) => {
+  input: {
+    userId: string;
+    operationId: string;
+    currentSessionHash: AccountSessionHash;
+    now: Date;
+    audit: PasswordChangeAuditWriter;
+  },
+): Promise<PasswordChangeSessionReconciliation> {
+  const { userId, operationId, now } = input;
+  return runSerializableTransaction(database, async (transaction) => {
     await lockCredentialOperation(transaction, userId);
     const user = await transaction.user.findUnique({
       where: { id: userId },
@@ -312,6 +329,21 @@ async function finalizePasswordChangeOperation(
     }
 
     await revokeUnclaimedRecoveryCapabilities(transaction, userId, now);
+    const sessions = await reconcileAccountSessionsAfterPasswordChangeInTransaction(transaction, {
+      userId, currentSessionHash: input.currentSessionHash, now, actorUserId: userId,
+    });
+    await input.audit({
+      actorUserId: userId,
+      action: "ACCOUNT_PASSWORD_CHANGED",
+      resourceType: "USER",
+      resourceId: userId,
+      metadata: {
+        operationId,
+        sessionGeneration: sessions.generation,
+        currentSessionPreserved: sessions.currentSessionPreserved,
+        revokedSessionCount: sessions.revokedCount,
+      },
+    }, transaction);
     const cleared = await transaction.user.updateMany({
       where: { id: userId, passwordChangeOperationId: operationId, passwordChangeReconciliationRequiredAt: null },
       data: {
@@ -321,7 +353,19 @@ async function finalizePasswordChangeOperation(
       },
     });
     if (cleared.count !== 1) throw new PasswordChangeOutcomeUncertainError();
-  });
+    return sessions;
+  }, PASSWORD_CHANGE_FINALIZATION_RETRIES);
+}
+
+/**
+ * The credential may have changed but local finalization did not commit: the account is quarantined until
+ * reconciliation (settledPasswordChangeWhere). As defence in depth, spend the one verified provider logout on `global`.
+ * Nothing is confirmed or reported from it: no boundary exists for this operation yet.
+ */
+async function endProviderSessionsAfterUnsettledChange(live: PasswordChangeSessionAuthority): Promise<void> {
+  if (await live.signOutProviderSessions("global") !== "CONFIRMED") {
+    console.error("Password change is unsettled and provider sessions could not be ended");
+  }
 }
 
 export async function changeAuthenticatedUserPassword(
@@ -368,86 +412,80 @@ export async function changeAuthenticatedUserPassword(
   }
 
   const operationId = randomUUID();
+  const clock = (): Date => dependencies.now?.() ?? new Date();
+  const audit = dependencies.audit ?? recordAuditEvent;
   // Fixed before the fence exists, so the deadline never ends later than the fence start plus the bound.
   const deadline = Date.now() + PASSWORD_CHANGE_PROVIDER_DEADLINE_MS;
   const signal = AbortSignal.timeout(PASSWORD_CHANGE_PROVIDER_DEADLINE_MS);
-  await withPasswordChangeLease(database, actor.userId, async () => {
-    await beginPasswordChangeOperation(database, actor.userId, operationId, now);
-
-    try {
-      await updatePassword({
-        userId: actor.userId,
-        currentPassword: parsed.data.currentPassword,
-        newPassword: parsed.data.newPassword,
-        deadline,
-        signal,
-      });
-    } catch (error: unknown) {
-      if (
-        error instanceof CurrentPasswordRejectedError ||
-        error instanceof PasswordChangeProviderRejectedError ||
-        error instanceof PasswordChangeProviderNotStartedError ||
-        error instanceof AuthProviderRateLimitedError
-      ) {
-        try {
-          await clearPasswordChangeOperation(database, actor.userId, operationId);
-        } catch {
-          throw new PasswordChangeOutcomeUncertainError();
-        }
-        if (error instanceof CurrentPasswordRejectedError) await attemptThrottle.recordFailure(throttleInput);
-        throw error;
-      }
-      await markPasswordChangeReconciliationRequired(database, actor.userId, operationId, dependencies.now?.() ?? new Date()).catch(() => {
-        console.error("Password change outcome is unknown; credential recovery remains fenced");
-      });
-      throw new PasswordChangeOutcomeUncertainError();
-    }
-
-    try {
-      await finalizePasswordChangeOperation(database, actor.userId, operationId, dependencies.now?.() ?? new Date());
-    } catch {
-      await markPasswordChangeReconciliationRequired(database, actor.userId, operationId, dependencies.now?.() ?? new Date()).catch(() => {
-        console.error("Password change outcome is unknown; credential recovery remains fenced");
-      });
-      throw new PasswordChangeOutcomeUncertainError();
-    }
-  });
-
-  const audit = dependencies.audit ?? recordAuditEvent;
-
+  // Set once the provider may have replaced the credential while the operation is still outstanding.
+  let credentialMayHaveChanged = false;
+  let finalized: PasswordChangeSessionReconciliation | undefined;
   try {
-    await audit({
-      actorUserId: actor.userId,
-      action: "ACCOUNT_PASSWORD_CHANGED",
-      resourceType: "USER",
-      resourceId: actor.userId,
+    await withPasswordChangeLease(database, actor.userId, async () => {
+      // Started now, not at request start, so the settlement window measures only the leased operation.
+      await beginPasswordChangeOperation(database, actor.userId, operationId, clock());
+
+      try {
+        await updatePassword({
+          userId: actor.userId,
+          currentPassword: parsed.data.currentPassword,
+          newPassword: parsed.data.newPassword,
+          deadline,
+          signal,
+        });
+      } catch (error: unknown) {
+        if (
+          error instanceof CurrentPasswordRejectedError ||
+          error instanceof PasswordChangeProviderRejectedError ||
+          error instanceof PasswordChangeProviderNotStartedError ||
+          error instanceof AuthProviderRateLimitedError
+        ) {
+          try {
+            await clearPasswordChangeOperation(database, actor.userId, operationId);
+          } catch {
+            throw new PasswordChangeOutcomeUncertainError();
+          }
+          if (error instanceof CurrentPasswordRejectedError) await attemptThrottle.recordFailure(throttleInput);
+          throw error;
+        }
+        credentialMayHaveChanged = true;
+        await markPasswordChangeReconciliationRequired(database, actor.userId, operationId, clock()).catch(() => {
+          console.error("Password change outcome is unknown; credential recovery remains fenced");
+        });
+        throw new PasswordChangeOutcomeUncertainError();
+      }
+
+      // Confirmed provider update. From here the operation is cleared only by the transaction that also commits the
+      // session revocation, generation, boundary and audit; on failure it stays outstanding (and quarantining).
+      credentialMayHaveChanged = true;
+      try {
+        finalized = await finalizePasswordChangeOperation(database, {
+          userId: actor.userId, operationId, currentSessionHash: live.sessionHash, now: clock(), audit,
+        });
+      } catch {
+        await markPasswordChangeReconciliationRequired(database, actor.userId, operationId, clock()).catch(() => {
+          console.error("Password change outcome is unknown; credential recovery remains fenced");
+        });
+        throw new PasswordChangeOutcomeUncertainError();
+      }
     });
-  } catch {
-    // Provider success is confirmed; do not tell the User the old password still works.
-    console.error("Password change succeeded but the security audit event could not be stored");
+  } catch (error: unknown) {
+    // Never a database retry: the lease callback above ran exactly once, and so does this provider request.
+    if (credentialMayHaveChanged && !finalized) await endProviderSessionsAfterUnsettledChange(live);
+    throw error;
   }
-  // The credential has changed; from here nothing may report failure. Mandatory reconciliation (not authorization):
-  // the session is kept only if it is still unrevoked under the owner lock (a revocation during the provider call wins).
-  const reconcile = dependencies.reconcileAccountSessions ?? ((reconciliation) =>
-    reconcileAccountSessionsAfterPasswordChange({ ...reconciliation, database }));
-  const reconciliation = await reconcile({
-    userId: actor.userId, currentSessionHash: live.sessionHash, now: dependencies.now?.() ?? new Date(),
-  });
-  // One provider request, after commit: `others` keeps the current session; `global` when it may not be kept.
-  // Registry unavailable: still end the other provider sessions, but nothing is reported as reconciled.
-  const keepCurrent = reconciliation.status === "UNAVAILABLE" || reconciliation.currentSessionPreserved;
-  const providerInvalidation = await live.signOutProviderSessions(keepCurrent ? "others" : "global");
-  if (reconciliation.status === "RECONCILED") {
-    await settleProviderInvalidation(
-      database, actor.userId, reconciliation.generation, providerInvalidation,
-      keepCurrent ? "OTHERS" : "GLOBAL", reconciliation.revokedCount,
-    );
-  } else if (providerInvalidation !== "CONFIRMED") {
-    console.error("Password changed but other sessions could not be ended");
-  }
+  if (!finalized) throw new PasswordChangeOutcomeUncertainError();
+
+  // Local security state is durable. One provider request, after commit: `others` keeps the current session; `global`
+  // when it may not be kept. Only CONFIRMED closes boundaries up to this operation's generation.
+  const scope = finalized.currentSessionPreserved ? "OTHERS" : "GLOBAL";
+  const providerInvalidation = await live.signOutProviderSessions(scope === "OTHERS" ? "others" : "global");
+  await settleProviderInvalidation(
+    database, actor.userId, finalized.generation, providerInvalidation, scope, finalized.revokedCount,
+  );
   await notifyPasswordChangeLineBindings(database, actor.userId, now, dependencies.sendLineMessage);
-  // Only explicit provider confirmation plus committed registry reconciliation reports other devices signed out.
-  return { otherSessionsRevoked: reconciliation.status === "RECONCILED" && providerInvalidation === "CONFIRMED" };
+  // Committed local reconciliation plus explicit provider confirmation is the only "other devices signed out" report.
+  return { otherSessionsRevoked: providerInvalidation === "CONFIRMED" };
 }
 
 /**
@@ -465,7 +503,11 @@ const passwordChangeReconciliationSchema = z.object({
 }).strict();
 
 export type PasswordChangeReconciliationResult =
-  | { outcome: "RELEASED"; revoked: { workforce: number; patient: number; line: number } }
+  | {
+    outcome: "RELEASED";
+    revoked: { workforce: number; patient: number; line: number };
+    sessions: { revokedCount: number; generation: number };
+  }
   | { outcome: "ALREADY_RELEASED" }
   | { outcome: "RETAINED"; reason: "OPERATION_TOO_RECENT" | "OPERATION_IN_FLIGHT" | "RECOVERY_UNRESOLVED" };
 
@@ -521,10 +563,13 @@ export async function listUnresolvedPasswordChangeOperations(
 
 /**
  * Resolves one unresolved authenticated password change. The provider outcome cannot be proven either way, so the
- * operation is always reconciled as possibly changed: every earlier unclaimed capability is revoked in the same
- * transaction that releases the fence, which is the confirmed-success end state and safe for either credential. The
- * account owner can then use an existing recovery ceremony to establish a new credential. Claimed or
- * reconciliation-required resets keep the fence; their own reconciliation runs first.
+ * operation is always reconciled as possibly changed. In the same Serializable transaction that releases the fence:
+ * every earlier unclaimed capability is revoked, every registered account session is revoked (no session is kept: no
+ * verified session exists here and none is reconstructed from operator input), a new generation with a pending
+ * boundary denies unseen sessions, and the release is audited. No provider request is made: DEMI keeps no token for it.
+ * The account owner then signs in again with whichever password is valid, or uses an existing recovery ceremony.
+ * Claimed or reconciliation-required resets keep the fence; their own reconciliation runs first.
+ * Idempotent per operation: a repeat finds the release audit and returns ALREADY_RELEASED without new effects.
  */
 export async function reconcileUnresolvedPasswordChange(
   input: unknown,
@@ -563,7 +608,7 @@ export async function reconcileUnresolvedPasswordChange(
       reconciliationRequiredAt: user.passwordChangeReconciliationRequiredAt?.toISOString() ?? null,
       fenceReason: user.passwordChangeReconciliationRequiredAt ? "OUTCOME_UNCERTAIN" : "PROCESS_INTERRUPTED",
       providerOutcome: "UNVERIFIED",
-      procedure: "REVOKE_UNCLAIMED_AND_RELEASE",
+      procedure: "REVOKE_UNCLAIMED_AND_SESSIONS_AND_RELEASE",
       providerDeadlineMs: PASSWORD_CHANGE_PROVIDER_DEADLINE_MS,
       operatorNote,
     };
@@ -583,6 +628,10 @@ export async function reconcileUnresolvedPasswordChange(
     }
 
     const revoked = await revokeUnclaimedRecoveryCapabilities(transaction, userId, now);
+    // Credential lock (held) before the owner lock, as in finalization and mediated reset.
+    const sessions = await reconcileAccountSessionsAfterPasswordChangeInTransaction(transaction, {
+      userId, currentSessionHash: null, now, actorUserId: null,
+    });
     const cleared = await transaction.user.updateMany({
       where: { id: userId, passwordChangeOperationId: operationId },
       data: {
@@ -604,8 +653,14 @@ export async function reconcileUnresolvedPasswordChange(
         revokedWorkforceResets: revoked.workforce,
         revokedPatientRecoveries: revoked.patient,
         revokedLineCapabilities: revoked.line,
+        revokedAccountSessions: sessions.revokedCount,
+        sessionGeneration: sessions.generation,
       },
     }, transaction);
-    return { outcome: "RELEASED", revoked };
+    return {
+      outcome: "RELEASED",
+      revoked,
+      sessions: { revokedCount: sessions.revokedCount, generation: sessions.generation },
+    };
   });
 }

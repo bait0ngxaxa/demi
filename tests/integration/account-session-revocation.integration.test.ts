@@ -8,7 +8,7 @@ import {
   assertAccountSessionAllowedInTransaction,
   authorizeAccountSession,
   captureLoginGeneration,
-  reconcileAccountSessionsAfterPasswordChange,
+  reconcileAccountSessionsAfterPasswordChangeInTransaction,
   revokeAllAccountSessionsInTransaction,
   revokeCurrentAccountSessionOnSignOut,
   type LoginGenerationCapture,
@@ -90,6 +90,10 @@ const generationOf = async (userId: string): Promise<number> =>
   (await db.user.findUniqueOrThrow({ where: { id: userId }, select: { accountSessionGeneration: true } })).accountSessionGeneration;
 const subjectOf = async (userId: string): Promise<string> =>
   (await db.user.findUniqueOrThrow({ where: { id: userId }, select: { authSubject: true } })).authSubject ?? "";
+
+/** The transaction-aware password-change primitive in a transaction of its own (finalization adds the credential work). */
+const reconcileAfterPasswordChange = (userId: string, currentSessionHash: AccountSessionHash) => db.$transaction(tx =>
+  reconcileAccountSessionsAfterPasswordChangeInTransaction(tx, { userId, currentSessionHash, now: new Date(), actorUserId: userId }));
 
 const events = (userId: string, action: string) => db.auditEvent.findMany({
   where: { action, OR: [{ actorUserId: userId }, { resourceId: userId }] }, select: { resourceId: true, metadata: true }, take: 50,
@@ -367,8 +371,8 @@ describe("credential lifecycle reconciliation", () => {
     const userId = await account();
     const current = await device(userId);
     const other = await device(userId);
-    expect(await reconcileAccountSessionsAfterPasswordChange({ userId, currentSessionHash: current.sessionHash, now: new Date() }))
-      .toEqual({ status: "RECONCILED", generation: 1, currentSessionPreserved: true, revokedCount: 1 });
+    expect(await reconcileAfterPasswordChange(userId, current.sessionHash))
+      .toEqual({ generation: 1, currentSessionPreserved: true, revokedCount: 1 });
     expect(await authorizeAccountSession({ userId }, current.sessionHash, "REQUEST", ua)).toBe("ALLOWED");
     expect(await db.accountSession.findUniqueOrThrow({ where: { id: other.id } })).toMatchObject({ revokeReason: "PASSWORD_CHANGED" });
     expect(await db.accountSessionBoundary.findMany({ where: { userId }, select: { generation: true, providerConfirmedAt: true }, take: 5 }))
@@ -397,8 +401,8 @@ describe("credential lifecycle reconciliation", () => {
     } else {
       await db.accountSession.update({ where: { id: current.id }, data: { hashVersion: 2 } });
     }
-    const result = await reconcileAccountSessionsAfterPasswordChange({ userId, currentSessionHash: sessionHash, now: new Date() });
-    expect(result).toMatchObject({ status: "RECONCILED", currentSessionPreserved: false });
+    const result = await reconcileAfterPasswordChange(userId, sessionHash);
+    expect(result).toMatchObject({ currentSessionPreserved: false });
     expect(await db.accountSession.count({ where: { userId, revokedAt: null } })).toBe(0);
     expect(await db.accountSession.findUniqueOrThrow({ where: { id: other.id } })).toMatchObject({ revokeReason: "PASSWORD_CHANGED" });
     if (state === "REVOKED") {
@@ -423,7 +427,7 @@ describe("credential lifecycle reconciliation", () => {
       const blockerPid = await entered.promise;
       // Queue the first operation behind the held owner lock, then the second; PostgreSQL grants them in order.
       const revokeAll = () => revokeAllOtherMyAccountSessions(other.actor, { liveSession: live(other, "CONFIRMED").liveSession });
-      const password = () => reconcileAccountSessionsAfterPasswordChange({ userId, currentSessionHash: changer.sessionHash, now: new Date() });
+      const password = () => reconcileAfterPasswordChange(userId, changer.sessionHash);
       const firstRun = first === "REVOKE_ALL" ? revokeAll() : password();
       await untilBlockedBy(blockerPid);
       hold.resolve();
