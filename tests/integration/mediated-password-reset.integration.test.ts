@@ -25,6 +25,8 @@ import { getPrisma } from "@/lib/db/prisma";
 import { createActorContextStore, resolveActorAccessByAuthSubject } from "@/modules/auth/services/actor-context-service";
 import { authenticateWithPassword } from "@/modules/auth/services/authentication-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
+import { bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
 import { createProviderResetLoginAlias } from "@/modules/auth/services/provider-login-alias";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
@@ -57,6 +59,7 @@ import {
   PasswordChangeOutcomeUncertainError,
   PasswordChangeRecoveryPendingError,
   reconcileUnresolvedPasswordChange,
+  type PasswordChangeSessionAuthority,
 } from "@/modules/account-security/services/password-change-service";
 import { createAuthAttemptThrottle } from "@/modules/auth/services/auth-attempt-throttle-service";
 import { lockSuspectedTakeover } from "@/modules/user-management/services/user-takeover-service";
@@ -74,6 +77,22 @@ import { provisionHospitalMember } from "@/modules/workforce/services/workforce-
 import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 
 const db = getPrisma();
+
+/** One deterministic verified session per test User, registered like a real login (ADR-0040). */
+function testSessionHash(userId: string): AccountSessionHash {
+  return createHash("sha256").update("test-session:" + userId).digest("hex") as AccountSessionHash;
+}
+
+/** The exact-session authority for that session, with a provider logout that confirms (verified via SDK HTTP tests). */
+function liveFor(userId: string, actor?: ActorContext): () => Promise<PasswordChangeSessionAuthority> {
+  if (actor) bindVerifiedAccountSession(actor, testSessionHash(userId));
+  return async () => {
+    const sessionHash = testSessionHash(userId);
+    await getPrisma().accountSession.createMany({ data: [{ userId, sessionHash }], skipDuplicates: true });
+    return { userId, sessionHash, signOutProviderSessions: async () => "CONFIRMED" as const };
+  };
+}
+
 const now = new Date("2026-10-22T03:00:00.000Z");
 let sequence = 51_000;
 
@@ -107,6 +126,8 @@ async function clearDatabase(): Promise<void> {
     db.hospitalServiceArea.deleteMany(),
   ]);
   await db.hospitalServiceAreaEligibility.deleteMany();
+  await db.accountSessionBoundary.deleteMany();
+  await db.accountSession.deleteMany();
   await db.user.deleteMany();
   await db.hospital.deleteMany();
   await db.person.deleteMany();
@@ -551,7 +572,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => password === "new-password-for-rec1"
         ? { data: { user: { id: caregiverResetProvider.replacementSubject } }, error: null }
         : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") }),
-      getUser: vi.fn(async () => ({ data: { user: { id: caregiverResetProvider.replacementSubject } }, error: null })),
+      getUser: vi.fn(async () => ({ data: { user: { id: caregiverResetProvider.replacementSubject } }, error: null, authorizeSession: async () => "ALLOWED" as const })),
       signOut: vi.fn(async () => ({ error: null })),
     };
     await expect(authenticateWithPassword({ nationalId: caregiverPatient.nationalId, password: "new-password-for-rec1" }, {
@@ -1824,7 +1845,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => password === "correct-password"
         ? { data: { user: { id: authSubject } }, error: null }
         : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") }),
-      getUser: vi.fn(async () => ({ data: { user: { id: authSubject } }, error: null })),
+      getUser: vi.fn(async () => ({ data: { user: { id: authSubject } }, error: null, authorizeSession: async () => "ALLOWED" as const })),
       signOut: vi.fn(async () => ({ error: null })),
     };
     const dependencies = (clientIpAddress: string) => ({
@@ -1937,8 +1958,8 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         newPassword: "new-credential-password-123",
         passwordConfirmation: "new-credential-password-123",
       }, {
-        database: db,
-        provider: vi.fn(async () => ({ otherSessionsRevoked: true })),
+        liveSession: liveFor(actor.userId, actor), database: db,
+        provider: vi.fn(async () => undefined),
         attemptThrottle: { isBlocked: async () => false, recordFailure: async () => undefined },
         now: () => now,
         sendLineMessage: lineNotice,
@@ -1981,7 +2002,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         newPassword: "new-credential-password-123",
         passwordConfirmation: "new-credential-password-123",
       }, {
-        database: db,
+        liveSession: liveFor(failedActor.userId, failedActor), database: db,
         provider: vi.fn(async () => { throw new CurrentPasswordRejectedError(); }),
         attemptThrottle: { isBlocked: async () => false, recordFailure: async () => undefined },
         now: () => now,
@@ -2016,11 +2037,11 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         newPassword: "new-credential-password-123",
         passwordConfirmation: "new-credential-password-123",
       }, {
-        database: db,
+        liveSession: liveFor(passwordFirstActor.userId, passwordFirstActor), database: db,
         provider: vi.fn(async () => {
           signalPasswordProviderStarted?.();
           await passwordProviderCanFinish;
-          return { otherSessionsRevoked: true };
+          return undefined;
         }),
         attemptThrottle: { isBlocked: async () => false, recordFailure: async () => undefined },
         now: () => now,
@@ -2077,7 +2098,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         newPassword: "new-credential-password-123",
         passwordConfirmation: "new-credential-password-123",
       }, {
-        database: db,
+        liveSession: liveFor(resetFirstActor.userId, resetFirstActor), database: db,
         provider: competingPasswordProvider,
         attemptThrottle: { isBlocked: async () => false, recordFailure: async () => undefined },
         now: () => now,
@@ -2372,7 +2393,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         signInWithPassword: vi.fn(async ({ password }: { email: string; password: string }) => password === "old-password-before-reset"
           ? { data: { user: { id: lost.authSubject } }, error: null }
           : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") }),
-        getUser: vi.fn(async () => ({ data: { user: { id: lost.authSubject } }, error: null })),
+        getUser: vi.fn(async () => ({ data: { user: { id: lost.authSubject } }, error: null, authorizeSession: async () => "ALLOWED" as const })),
         signOut: vi.fn(async () => ({ error: null })),
       };
       await expect(authenticateWithPassword({ nationalId: lost.nationalId, password: "old-password-before-reset" }, {
@@ -2435,8 +2456,11 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
     });
     afterEach(() => vi.unstubAllEnvs());
 
+    /** As getProtectedApplicationActor returns it: bound to the verified session that authorized the request. */
     function actorFor(target: { userId: string; personId: string }, role: Role): ActorContext {
-      return { userId: target.userId, personId: target.personId, roles: [role], hospitalMemberships: [], osmHospitalRelationships: [] };
+      const actor: ActorContext = { userId: target.userId, personId: target.personId, roles: [role], hospitalMemberships: [], osmHospitalRelationships: [] };
+      bindVerifiedAccountSession(actor, testSessionHash(target.userId));
+      return actor;
     }
 
     /** Fails the nth serializable transaction to model a database outage after the provider answered. */
@@ -2462,7 +2486,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
 
     async function fenceByProviderTimeout(actor: ActorContext): Promise<string> {
       await expect(changeAuthenticatedUserPassword(actor, changeInput, {
-        database: db,
+        liveSession: liveFor(actor.userId), database: db,
         provider: vi.fn(async () => { throw new Error("provider request timed out"); }),
         attemptThrottle: throttle,
         now: () => now,
@@ -2505,10 +2529,10 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       expect(await db.accountRecovery.count({ where: { id: patientReset.resetId } })).toBe(1);
 
       // Confirmed provider success, then the finalizing transaction fails: the capability revocation never committed.
-      const confirmedProvider = vi.fn(async () => ({ otherSessionsRevoked: true }));
+      const confirmedProvider = vi.fn(async () => undefined);
       await expect(changeAuthenticatedUserPassword(actorFor(staff, Role.HOSPITAL), changeInput, {
         // 1: process lease, 2: fence reservation, 3: finalization.
-        database: databaseFailingTransaction(3),
+        liveSession: liveFor(staff.userId), database: databaseFailingTransaction(3),
         provider: confirmedProvider,
         attemptThrottle: throttle,
         now: () => now,
@@ -2529,9 +2553,21 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       expect((await listUnresolvedPasswordChangeOperations({ database: db })).map(({ operationId }) => operationId).sort())
         .toEqual([staffOperation, patientOperation, lineOperation].sort());
 
-      await expect(reconcile(staff.userId, staffOperation)).resolves.toEqual({ outcome: "RELEASED", revoked: { workforce: 1, patient: 0, line: 0 } });
-      await expect(reconcile(patient.userId, patientOperation)).resolves.toEqual({ outcome: "RELEASED", revoked: { workforce: 0, patient: 1, line: 0 } });
-      await expect(reconcile(line.userId, lineOperation)).resolves.toEqual({ outcome: "RELEASED", revoked: { workforce: 0, patient: 0, line: 1 } });
+      // Review F-09: the release also revokes every registered session and leaves a pending boundary, atomically.
+      await expect(reconcile(staff.userId, staffOperation)).resolves.toEqual({
+        outcome: "RELEASED", revoked: { workforce: 1, patient: 0, line: 0 }, sessions: { revokedCount: 1, generation: 1 },
+      });
+      await expect(reconcile(patient.userId, patientOperation)).resolves.toEqual({
+        outcome: "RELEASED", revoked: { workforce: 0, patient: 1, line: 0 }, sessions: { revokedCount: 1, generation: 1 },
+      });
+      await expect(reconcile(line.userId, lineOperation)).resolves.toEqual({
+        outcome: "RELEASED", revoked: { workforce: 0, patient: 0, line: 1 }, sessions: { revokedCount: 0, generation: 1 },
+      });
+      for (const userId of [staff.userId, patient.userId, line.userId]) {
+        expect(await db.accountSession.count({ where: { userId, revokedAt: null } })).toBe(0);
+        expect(await db.accountSessionBoundary.findMany({ where: { userId }, select: { generation: true, providerConfirmedAt: true }, take: 2 }))
+          .toEqual([{ generation: 1, providerConfirmedAt: null }]);
+      }
 
       expect(await db.workforceActivation.findUniqueOrThrow({ where: { id: staffReset.resetId } })).toMatchObject({ revokedAt: later, claimedAt: null });
       expect(await db.accountRecovery.findUniqueOrThrow({ where: { id: patientReset.resetId } })).toMatchObject({ revokedAt: later, claimedAt: null });
@@ -2558,12 +2594,14 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
           reconciliationRequiredAt: now.toISOString(),
           fenceReason: "OUTCOME_UNCERTAIN",
           providerOutcome: "UNVERIFIED",
-          procedure: "REVOKE_UNCLAIMED_AND_RELEASE",
+          procedure: "REVOKE_UNCLAIMED_AND_SESSIONS_AND_RELEASE",
           operatorNote,
           outcome: "RELEASED",
           revokedWorkforceResets: 1,
           revokedPatientRecoveries: 0,
           revokedLineCapabilities: 0,
+          revokedAccountSessions: 1,
+          sessionGeneration: 1,
         },
       });
       expect(auditFor(line.userId)).toMatchObject({ metadata: { operationId: lineOperation, reconciliationRequiredAt: null, fenceReason: "PROCESS_INTERRUPTED", revokedLineCapabilities: 1 } });
@@ -2574,8 +2612,8 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
 
       // Released accounts resume permitted credential operations.
       await expect(changeAuthenticatedUserPassword(actorFor(staff, Role.HOSPITAL), changeInput, {
-        database: db,
-        provider: vi.fn(async () => ({ otherSessionsRevoked: true })),
+        liveSession: liveFor(staff.userId), database: db,
+        provider: vi.fn(async () => undefined),
         attemptThrottle: throttle,
         now: () => later,
       })).resolves.toEqual({ otherSessionsRevoked: true });
@@ -2591,7 +2629,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
 
       for (const error of [new PasswordChangeProviderRejectedError(), new PasswordChangeProviderNotStartedError()]) {
         await expect(changeAuthenticatedUserPassword(actorFor(line, Role.PATIENT), changeInput, {
-          database: db,
+          liveSession: liveFor(line.userId), database: db,
           provider: vi.fn(async () => { throw error; }),
           attemptThrottle: throttle,
           now: () => now,
@@ -2646,10 +2684,9 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         expect(input.signal.aborted).toBe(false);
         signalProviderStarted?.();
         if (await providerOutcome === "TIMEOUT") throw new Error("provider request timed out");
-        return { otherSessionsRevoked: true };
       });
       const change = changeAuthenticatedUserPassword(actorFor(line, Role.PATIENT), changeInput, {
-        database: db, provider, attemptThrottle: throttle, now: () => now, sendLineMessage: async () => ({ kind: "ACCEPTED" }),
+        liveSession: liveFor(line.userId), database: db, provider, attemptThrottle: throttle, now: () => now, sendLineMessage: async () => ({ kind: "ACCEPTED" }),
       });
       await providerStarted;
       const operationId = await fenceOperationId(line.userId);
@@ -2664,7 +2701,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
         identityKeyHash: hashIdentityReference({ namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: line.nationalId }),
       }, { database: db, now: () => stuck })).rejects.toBeInstanceOf(ConflictError);
       await expect(changeAuthenticatedUserPassword(actorFor(line, Role.PATIENT), changeInput, {
-        database: db, provider: vi.fn(), attemptThrottle: throttle, now: () => stuck,
+        liveSession: liveFor(line.userId), database: db, provider: vi.fn(), attemptThrottle: throttle, now: () => stuck,
       })).rejects.toBeInstanceOf(PasswordChangeRecoveryPendingError);
       expect(await db.auditEvent.findFirstOrThrow({ where: { action: "account.password_change.reconciliation_retained", resourceId: line.userId } }))
         .toMatchObject({ metadata: { operationId, retainedReason: "OPERATION_IN_FLIGHT", providerDeadlineMs: 60_000 } });
@@ -2682,7 +2719,7 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
       const secondStarted = new Promise<void>((resolve) => { signalSecondStarted = resolve; });
       const secondCanFinish = new Promise<void>((resolve) => { finishSecond = resolve; });
       const secondChange = changeAuthenticatedUserPassword(actorFor(second, Role.PATIENT), changeInput, {
-        database: db,
+        liveSession: liveFor(second.userId), database: db,
         provider: vi.fn(async () => { signalSecondStarted?.(); await secondCanFinish; throw new Error("provider request timed out"); }),
         attemptThrottle: throttle,
         now: () => now,

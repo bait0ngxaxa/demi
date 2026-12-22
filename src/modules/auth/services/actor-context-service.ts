@@ -4,9 +4,11 @@ import { Prisma, UserStatus, type Role, type PrismaClient } from "@prisma/client
 import { isAuthError, isAuthSessionMissingError } from "@supabase/supabase-js";
 
 import { createActorProvider } from "./actor-provider";
+import type { AccountSessionHash } from "./account-session-identity";
 import { getPrisma } from "@/lib/db/prisma";
-import { InfrastructureError } from "@/shared/errors/application-error";
+import { InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
 import {
+  settledPasswordChangeWhere,
   unreconciledAccountRecoveryWhere,
   unreconciledLinePasswordRecoveryWhere,
   unreconciledWorkforceResetWhere,
@@ -40,7 +42,13 @@ type ActorContextDatabase = PrismaClient | Prisma.TransactionClient;
 
 export type ActorAuthenticationProvider = {
   getUser(): Promise<{
-    observe?: (actor: ActorContext) => Promise<void>;
+    /**
+     * Required for an authorized result: the account session decision bound to this exact getUser response
+     * (ADR-0040). A response without it cannot authorize and fails closed.
+     */
+    authorizeSession?: (actor: ActorContext) => Promise<"ALLOWED" | "REVOKED" | "CONFLICT">;
+    /** Explicit sign-out only: the digest of the bearer this response verified (ADR-0040). */
+    verifiedSessionHash?: () => AccountSessionHash;
     data: { user: { id: string } | null };
     error: unknown;
   }>;
@@ -151,6 +159,8 @@ async function readActorUser(
         workforceActivations: { none: unreconciledWorkforceResetWhere },
         accountRecoveries: { none: unreconciledAccountRecoveryWhere },
         linePasswordRecoveryCapabilities: { none: unreconciledLinePasswordRecoveryWhere },
+        // An unsettled password change may already have replaced the credential while old sessions survive.
+        AND: settledPasswordChangeWhere(new Date()),
       },
       select: actorContextUserSelect,
     });
@@ -274,8 +284,17 @@ export async function resolveCurrentActorAccess(
   const actorAccess = await resolveActorAccessByAuthSubject(user.id, store);
 
   if (actorAccess.status === "AUTHORIZED") {
-    await authResponse.observe?.(actorAccess.actor);
-    return actorAccess;
+    // Account eligibility (status, recovery quarantine) is checked first; a valid session never overrides it.
+    if (!authResponse.authorizeSession) {
+      throw new InfrastructureError("Account session evidence is unavailable");
+    }
+    try {
+      const decision = await authResponse.authorizeSession(actorAccess.actor);
+      return decision === "ALLOWED" ? actorAccess : { status: "UNAUTHENTICATED" };
+    } catch (error: unknown) {
+      if (error instanceof UnauthenticatedError) return { status: "UNAUTHENTICATED" };
+      throw error;
+    }
   }
 
   return {

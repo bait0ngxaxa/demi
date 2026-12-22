@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   authenticateWithPassword,
-  signOutCurrentSession,
+  signOutCurrentDevice,
 } from "../services/authentication-service";
 import { AuthProviderRateLimitedError } from "../services/supabase-auth-rate-limit";
 import { initialLoginActionState, initialLogoutActionState } from "./action-state";
@@ -16,11 +16,11 @@ vi.mock("next/cache", () => ({ revalidatePath: mockedRevalidatePath }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": "192.0.2.1" }) }));
 vi.mock("../services/authentication-service", () => ({
   authenticateWithPassword: vi.fn(),
-  signOutCurrentSession: vi.fn(),
+  signOutCurrentDevice: vi.fn(),
 }));
 
 const mockedAuthenticateWithPassword = vi.mocked(authenticateWithPassword);
-const mockedSignOutCurrentSession = vi.mocked(signOutCurrentSession);
+const mockedSignOutCurrentDevice = vi.mocked(signOutCurrentDevice);
 
 function createLoginFormData(nationalId: string, password: string): FormData {
   const formData = new FormData();
@@ -214,7 +214,7 @@ describe("authentication Server Actions", () => {
   });
 
   it("redirects to login only after sign-out succeeds", async () => {
-    mockedSignOutCurrentSession.mockResolvedValue();
+    mockedSignOutCurrentDevice.mockResolvedValue({ registry: "REVOKED" });
 
     await logoutAction(initialLogoutActionState, new FormData());
 
@@ -223,7 +223,7 @@ describe("authentication Server Actions", () => {
   });
 
   it("keeps the user on the page with a safe error when sign-out fails", async () => {
-    mockedSignOutCurrentSession.mockRejectedValue(new Error("raw provider failure"));
+    mockedSignOutCurrentDevice.mockRejectedValue(new Error("raw provider failure"));
 
     const result = await logoutAction(initialLogoutActionState, new FormData());
 
@@ -235,16 +235,16 @@ describe("authentication Server Actions", () => {
   });
 
   it("ends only the DEMI session and returns to the LINE account screen after login", async () => {
-    mockedSignOutCurrentSession.mockResolvedValue();
+    mockedSignOutCurrentDevice.mockResolvedValue({ registry: "REVOKED" });
 
     await switchDemiAccountForLineAction(initialLogoutActionState, new FormData());
 
-    expect(mockedSignOutCurrentSession).toHaveBeenCalledOnce();
+    expect(mockedSignOutCurrentDevice).toHaveBeenCalledOnce();
     expect(mockedRedirect).toHaveBeenCalledWith("/login?returnTo=%2Fline%2Faccount");
   });
 
   it("does not leave the LINE screen when the DEMI sign-out fails", async () => {
-    mockedSignOutCurrentSession.mockRejectedValue(new Error("raw provider failure"));
+    mockedSignOutCurrentDevice.mockRejectedValue(new Error("raw provider failure"));
 
     const result = await switchDemiAccountForLineAction(initialLogoutActionState, new FormData());
 

@@ -27,6 +27,11 @@ vi.mock("@/lib/auth/supabase-server", () => ({
   getServerSupabaseClient: mockedGetServerSupabaseClient,
 }));
 vi.mock("./auth-attempt-throttle-service", () => ({ createAuthAttemptThrottle: () => mockedThrottle }));
+const mockedCapture = vi.hoisted(() => vi.fn());
+vi.mock("./account-session-registry", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./account-session-registry")>(),
+  captureLoginGeneration: mockedCapture,
+}));
 
 const activeUser: ActorUserRecord = {
   id: "user-1",
@@ -68,6 +73,7 @@ function createProvider(): PasswordAuthenticationProvider {
     getUser: vi.fn().mockResolvedValue({
       data: { user: { id: "provider-user-1" } },
       error: null,
+      authorizeSession: vi.fn().mockResolvedValue("ALLOWED"),
     }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
   };
@@ -78,6 +84,51 @@ describe("password authentication service", () => {
     vi.clearAllMocks();
     mockedThrottle.isBlocked.mockResolvedValue(false);
     mockedThrottle.recordFailure.mockResolvedValue(undefined);
+    mockedCapture.mockResolvedValue({ userId: "user-1", generation: 2 });
+  });
+
+  it("reads the owner generation before the password grant and binds it to that login only (ADR-0040)", async () => {
+    const provider = { ...createProvider(), bindLoginGeneration: vi.fn() };
+
+    await authenticateWithPassword(loginInput, {
+      provider, actorStore: createStore(), resolveLoginIdentity: createLoginIdentityResolver(),
+    });
+
+    expect(mockedCapture).toHaveBeenCalledWith("provider-user-1");
+    expect(provider.bindLoginGeneration).toHaveBeenCalledWith({ userId: "user-1", generation: 2 });
+    expect(mockedCapture.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(provider.signInWithPassword).mock.invocationCallOrder[0]);
+  });
+
+  it("performs the same generation read for an unknown identity and binds nothing", async () => {
+    const provider = { ...createProvider(), bindLoginGeneration: vi.fn() };
+
+    await authenticateWithPassword(loginInput, { provider, actorStore: createStore(), resolveLoginIdentity: async () => null });
+
+    expect(mockedCapture).toHaveBeenCalledWith("00000000-0000-0000-0000-000000000000");
+    expect(provider.bindLoginGeneration).toHaveBeenCalledWith(null);
+  });
+
+  it("sends no credentials when the generation cannot be read", async () => {
+    const provider = createProvider();
+    mockedCapture.mockRejectedValue(new InfrastructureError("database down"));
+
+    await expect(authenticateWithPassword(loginInput, {
+      provider, actorStore: createStore(), resolveLoginIdentity: createLoginIdentityResolver(),
+    })).rejects.toBeInstanceOf(InfrastructureError);
+    expect(provider.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it("ends only the new provider session when a stale login is refused, and asks for a retry", async () => {
+    const provider = createProvider();
+    vi.mocked(provider.getUser).mockResolvedValue({
+      data: { user: { id: "provider-user-1" } }, error: null, authorizeSession: vi.fn().mockResolvedValue("REVOKED"),
+    });
+
+    await expect(authenticateWithPassword(loginInput, {
+      provider, actorStore: createStore(), resolveLoginIdentity: createLoginIdentityResolver(),
+    })).rejects.toBeInstanceOf(InfrastructureError);
+    expect(provider.signOut).toHaveBeenCalledOnce();
+    expect(provider.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 
   it("returns a safe invalid-credentials result", async () => {
@@ -274,10 +325,11 @@ describe("password authentication service", () => {
     expect(provider.signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it("uses a writable cookie context for provider-backed login", async () => {
+  it("uses a writable cookie context for provider-backed login and fails closed without transport evidence", async () => {
     const provider = createProvider();
     mockedGetServerSupabaseClient.mockResolvedValue({ auth: provider });
 
+    // This fake client never sends GET /auth/v1/user, so no verified bearer is captured (ADR-0040).
     await expect(
       authenticateWithPassword(
         loginInput,
@@ -286,7 +338,7 @@ describe("password authentication service", () => {
           resolveLoginIdentity: createLoginIdentityResolver(),
         },
       ),
-    ).resolves.toMatchObject({ status: "AUTHORIZED" });
+    ).rejects.toBeInstanceOf(InfrastructureError);
 
     expect(mockedGetServerSupabaseClient).toHaveBeenCalledWith({
       requireWritableCookies: true,
@@ -366,6 +418,7 @@ describe("password authentication service", () => {
     vi.mocked(provider.getUser).mockImplementation(async () => ({
       data: { user: hasSession ? { id: "provider-user-1" } : null },
       error: null,
+      authorizeSession: vi.fn().mockResolvedValue("ALLOWED"),
     }));
     vi.mocked(provider.signOut).mockImplementation(async () => {
       hasSession = false;

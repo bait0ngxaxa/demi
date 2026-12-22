@@ -593,6 +593,7 @@ model PersonNationalIdentity {
 
 model User {
   accountSessions AccountSession[]
+  accountSessionBoundaries AccountSessionBoundary[]
   serviceAreasCreated HospitalServiceArea[] @relation("ServiceAreaCreator")
   serviceAreasEnded HospitalServiceArea[] @relation("ServiceAreaEnder")
   networkRolesClassified HospitalServiceAreaEligibility[] @relation("NetworkRoleClassifier")
@@ -610,6 +611,8 @@ model User {
   passwordChangeOperationId String? @db.Uuid
   passwordChangeStartedAt DateTime? @db.Timestamptz(3)
   passwordChangeReconciliationRequiredAt DateTime? @db.Timestamptz(3)
+  /// ADR-0040: account-wide session revocation generation, incremented under the owner lock.
+  accountSessionGeneration Int @default(0)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -3016,4 +3019,19 @@ model AccountSession {
   user         User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([userId, revokedAt, lastSeenAt(sort: Desc)])
+}
+
+/// Durable revoke-all-others boundary (ADR-0040). While providerConfirmedAt is null, an unregistered
+/// session first observed on an ordinary request is recorded as revoked instead of enrolled.
+model AccountSessionBoundary {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @db.Uuid
+  /// The owner generation this boundary allocated; orders boundaries and provider confirmations.
+  generation          Int
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  providerConfirmedAt DateTime? @db.Timestamptz(3)
+  user                User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, providerConfirmedAt])
+  @@unique([userId, generation])
 }

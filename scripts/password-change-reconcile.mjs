@@ -68,7 +68,8 @@ async function main() {
   });
   if (result.outcome === "RELEASED") {
     const { workforce, patient, line } = result.revoked;
-    console.log(`RELEASED: ยกเลิกลิงก์กู้คืนที่ยังไม่ถูกใช้แล้ว (workforce=${workforce}, patient=${patient}, line=${line}) และปลด fence แล้ว ยังยืนยันไม่ได้ว่ารหัสผ่านใดใช้ได้ หากเจ้าของบัญชีเข้าสู่ระบบไม่ได้ ให้ใช้การกู้คืนรหัสผ่านตามปกติ`);
+    const { revokedCount, generation } = result.sessions;
+    console.log(`RELEASED: ยกเลิกลิงก์กู้คืนที่ยังไม่ถูกใช้แล้ว (workforce=${workforce}, patient=${patient}, line=${line}) ยกเลิก session ที่ลงทะเบียนไว้ทั้งหมด (sessions=${revokedCount}, generation=${generation}) และปลด fence แล้ว ยังยืนยันไม่ได้ว่ารหัสผ่านใดใช้ได้ เจ้าของบัญชีต้องเข้าสู่ระบบใหม่ หากเข้าสู่ระบบไม่ได้ ให้ใช้การกู้คืนรหัสผ่านตามปกติ`);
     return;
   }
   if (result.outcome === "ALREADY_RELEASED") {

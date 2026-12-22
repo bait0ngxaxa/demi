@@ -26,6 +26,8 @@ import { HOSPITAL_SEARCH_MAX_LENGTH, HOSPITAL_SEARCH_RESULT_LIMIT } from "@/shar
 import { assertWorkforceRelationshipsCompatible } from "@/modules/identity/services/workforce-relationship-compatibility";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
+import { AccountSessionRevokeReason, revokeAllAccountSessionsInTransaction } from "@/modules/auth/services/account-session-registry";
+import { assertActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { assertPlatformAdminInDatabase } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE, thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
@@ -713,6 +715,7 @@ export async function issueMediatedPasswordReset(
 
   try {
     const issued = await runSerializableTransaction(database, async (transaction) => {
+      await assertActorSessionInTransaction(transaction, actor);
       const { target, mode } = await authorizeIssuerAndTarget(transaction, actor.userId, parsed.data);
       await lockFirstCredentialOperation(transaction, target.userId);
       await assertPasswordChangeRecoveryAvailable(transaction, target.userId);
@@ -1483,6 +1486,8 @@ async function switchIdentityAndFinalize(
       },
     });
     if (updatedUser.count !== 1) throw new ConflictError("The target credential changed during reset");
+    // The previous provider identity (and every session of it) is retired: no registered session survives (ADR-0040).
+    await revokeAllAccountSessionsInTransaction(transaction, record.userId, AccountSessionRevokeReason.CREDENTIAL_RESET, now);
     await restoreTakeoverRelationships(transaction, target, record.issuerUserId, now);
     const completed = await updateReset(transaction, record, completionUpdate(record, now), true);
     if (completed !== 1) throw new ConflictError("The reset operation changed");

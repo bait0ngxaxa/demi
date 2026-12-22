@@ -35,8 +35,11 @@ vi.mock("react", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/lib/auth/supabase-server", () => ({
-  getServerSupabaseClient: async () => ({ auth: { getUser: mocks.getUser } }),
+// The real provider binds the registry decision to its own getUser response (actor-provider.test.ts); ADR-0040.
+vi.mock("@/modules/auth/services/actor-provider", () => ({
+  createActorProvider: async () => ({
+    getUser: async () => ({ ...(await mocks.getUser()), authorizeSession: async () => "ALLOWED" as const }),
+  }),
 }));
 vi.mock("@/lib/db/prisma", () => ({
   getPrisma: () => ({ user: { findUnique: mocks.findUnique }, patientServiceRequest: { count: mocks.services } }),

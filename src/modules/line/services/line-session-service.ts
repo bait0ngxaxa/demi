@@ -1,21 +1,22 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { z } from "zod";
+import { headers } from "next/headers";
 
 import { getServerSupabaseClient } from "@/lib/auth/supabase-server";
+import { hashAccountSessionId, type AccountSessionHash } from "@/modules/auth/services/account-session-identity";
+import { authorizeAccountSession } from "@/modules/auth/services/account-session-registry";
+import { settledPasswordChangeWhere } from "@/modules/auth/services/credential-recovery-state";
+import { parseSessionClaims } from "@/modules/auth/services/session-claims";
 import { getLineLoginEnv } from "@/lib/env/server";
 import { getPrisma } from "@/lib/db/prisma";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 
-const claimsSchema = z.object({
-  sub: z.string().min(1),
-  session_id: z.string().uuid(),
-}).passthrough();
-
 export type CurrentLineSession = {
   userId: string;
   sessionHash: string;
+  /** DEMI account-session digest (ADR-0040) for in-transaction revocation rechecks. Never leaves the server. */
+  accountSessionHash?: AccountSessionHash;
 };
 
 export function hashLineSessionId(sessionId: string): string {
@@ -43,21 +44,32 @@ export function timingSafeHashMatch(leftHex: string, rightHex: string): boolean 
 
 export async function getCurrentLineSession(): Promise<CurrentLineSession> {
   const client = await getServerSupabaseClient();
-  const claimsResult = await client.auth.getClaims();
+  // ADR-0040: one bearer for every piece of evidence. getSession is transport only (it may refresh as getClaims()
+  // did); the claims and the provider user are then both verified for exactly this JWT.
+  const captured = await client.auth.getSession();
+  const jwt = captured.data.session?.access_token;
+  if (captured.error || !jwt) throw new UnauthenticatedError();
+  const claimsResult = await client.auth.getClaims(jwt);
   if (claimsResult.error || !claimsResult.data?.claims) throw new UnauthenticatedError();
-  const claims = claimsSchema.safeParse(claimsResult.data.claims);
-  if (!claims.success) throw new UnauthenticatedError();
+  const claims = parseSessionClaims(claimsResult.data.claims);
 
-  const authUser = await client.auth.getUser();
-  if (authUser.error || !authUser.data.user || authUser.data.user.id !== claims.data.sub) {
+  const authUser = await client.auth.getUser(jwt);
+  if (authUser.error || !authUser.data.user || authUser.data.user.id !== claims.sub) {
     throw new UnauthenticatedError();
   }
   const demiUser = await getPrisma().user.findUnique({
-    where: { authSubject: authUser.data.user.id },
+    // An unsettled password change quarantines the account here too (ADR-0040, review F-09).
+    where: { authSubject: authUser.data.user.id, AND: settledPasswordChangeWhere(new Date()) },
     select: { id: true },
   });
   if (!demiUser) throw new ForbiddenError();
-  return { userId: demiUser.id, sessionHash: hashLineSessionId(claims.data.session_id) };
+  // The same verified session must not be revoked in the DEMI registry (ADR-0040); a lookup failure throws.
+  const accountSessionHash = hashAccountSessionId(claims.session_id);
+  const decision = await authorizeAccountSession(
+    { userId: demiUser.id }, accountSessionHash, "REQUEST", (await headers()).get("user-agent"),
+  );
+  if (decision !== "ALLOWED") throw new UnauthenticatedError();
+  return { userId: demiUser.id, sessionHash: hashLineSessionId(claims.session_id), accountSessionHash };
 }
 
 export function lineSessionHashMatches(expectedHash: string, currentHash: string): boolean {

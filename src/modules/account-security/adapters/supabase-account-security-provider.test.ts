@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const observeSession = vi.hoisted(() => vi.fn());
-vi.mock("@/modules/auth/services/account-session-registry", () => ({ observeAccountSession: observeSession }));
+vi.mock("@/modules/auth/services/account-session-registry", () => ({ authorizeAccountSession: observeSession }));
 
 const {
   mockedCreateClient,
@@ -116,7 +116,7 @@ describe("Supabase account security provider boundary", () => {
         currentPassword: "current password",
         newPassword: "new long password",
       }),
-    ).resolves.toEqual({ otherSessionsRevoked: true });
+    ).resolves.toBeUndefined();
 
     expect(mockedGetServerSupabaseClient).toHaveBeenCalledWith({ requireWritableCookies: true });
     expect(mockedCreateProviderLoginAlias).toHaveBeenCalledWith(targetUserId);
@@ -130,7 +130,8 @@ describe("Supabase account security provider boundary", () => {
       password: "new long password",
       current_password: "current password",
     });
-    expect(authenticatedAuth.signOut).toHaveBeenCalledWith({ scope: "others" });
+    // ADR-0040: other sessions are ended by the caller with the verified JWT; no second, error-masking request here.
+    expect(authenticatedAuth.signOut).not.toHaveBeenCalled();
   });
 
   it("does not send the password update once the operation deadline has passed", async () => {
@@ -239,19 +240,17 @@ describe("Supabase account security provider boundary", () => {
     expect(isolatedAuth.updateUser).not.toHaveBeenCalled();
   });
 
-  it("reports when Supabase could not sign out the user's other sessions", async () => {
+  it("never ends the user's other sessions through the cookie client, which reports 401/403/404 as success", async () => {
     isolatedAuth.updateUser.mockResolvedValue({ data: { user: { id: authSubject } }, error: null });
-    authenticatedAuth.signOut.mockResolvedValue({ data: null, error: new Error("session revocation unavailable") });
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     await expect(updateAuthenticatedPassword({
       ...providerWindow(),
       userId: targetUserId,
       currentPassword: "current password",
       newPassword: "new long password",
-    })).resolves.toEqual({ otherSessionsRevoked: false });
-    expect(authenticatedAuth.signOut).toHaveBeenCalledWith({ scope: "others" });
-    consoleError.mockRestore();
+    })).resolves.toBeUndefined();
+    expect(authenticatedAuth.signOut).not.toHaveBeenCalled();
+    expect(isolatedAuth.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 
   it("hides current-password provider errors behind a generic service error", async () => {

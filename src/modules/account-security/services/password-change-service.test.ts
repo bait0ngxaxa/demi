@@ -1,7 +1,9 @@
-import { Role, type PrismaClient } from "@prisma/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { Prisma, Role, type PrismaClient } from "@prisma/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
+import { bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
 import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
 import { ForbiddenError, ValidationError } from "@/shared/errors/application-error";
 
@@ -14,6 +16,17 @@ import {
 } from "./password-change-service";
 
 vi.mock("@/modules/audit/services/audit-service", () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+const session = vi.hoisted(() => ({
+  signOut: vi.fn(),
+  live: vi.fn(),
+  reconcile: vi.fn(),
+  settle: vi.fn(),
+}));
+// The real outcomes are covered with controlled HTTP (exact-session-service.test.ts) and PostgreSQL
+// (account-session-revocation.integration.test.ts); here only the orchestration and its reporting are under test.
+vi.mock("@/modules/auth/services/exact-session-service", () => ({ getLiveExactSessionWithProviderLogout: session.live }));
+vi.mock("@/modules/auth/services/account-session-registry", () => ({ reconcileAccountSessionsAfterPasswordChangeInTransaction: session.reconcile }));
+vi.mock("@/modules/auth/services/account-session-management-service", () => ({ settleProviderInvalidation: session.settle }));
 
 const actor: ActorContext = {
   userId: "11111111-1111-4111-8111-111111111111",
@@ -22,6 +35,17 @@ const actor: ActorContext = {
   hospitalMemberships: [],
   osmHospitalRelationships: [],
 };
+const sessionHash = "a".repeat(64) as AccountSessionHash;
+bindVerifiedAccountSession(actor, sessionHash);
+const unbound: ActorContext = { ...actor };
+
+beforeEach(() => {
+  session.signOut.mockReset().mockResolvedValue("CONFIRMED");
+  session.live.mockReset().mockImplementation(async () => ({ userId: actor.userId, sessionHash, signOutProviderSessions: session.signOut }));
+  session.reconcile.mockReset().mockResolvedValue({ generation: 4, currentSessionPreserved: true, revokedCount: 2 });
+  session.settle.mockReset().mockResolvedValue(undefined);
+});
+
 const input = {
   currentPassword: "current-password",
   newPassword: "a-different-long-password",
@@ -36,7 +60,10 @@ type PasswordChangeTestState = {
   revocations: { workforce: number; patient: number; line: number };
 };
 
-function createDatabase(initial: Partial<PasswordChangeTestState> = {}): { database: PrismaClient; state: PasswordChangeTestState } {
+function createDatabase(
+  initial: Partial<PasswordChangeTestState> = {},
+  failTransaction?: (call: number) => Error | undefined,
+): { database: PrismaClient; state: PasswordChangeTestState; transaction: unknown } {
   const state: PasswordChangeTestState = {
     operationId: null,
     startedAt: null,
@@ -83,12 +110,25 @@ function createDatabase(initial: Partial<PasswordChangeTestState> = {}): { datab
     linePasswordRecoveryCapability: recoveryTable("line"),
     $queryRaw: vi.fn(async () => [{ acquired: true }]),
   };
+  let calls = 0;
   const database = {
     ...transaction,
     lineAccountBinding: { findMany: vi.fn().mockResolvedValue([]) },
-    $transaction: vi.fn(async (operation: (client: typeof transaction) => Promise<unknown>) => operation(transaction)),
+    // Each call stands for one database transaction; state written by a callback that throws is rolled back.
+    $transaction: vi.fn(async (operation: (client: typeof transaction) => Promise<unknown>) => {
+      calls += 1;
+      const failure = failTransaction?.(calls);
+      if (failure) throw failure;
+      const snapshot = structuredClone(state);
+      try {
+        return await operation(transaction);
+      } catch (error: unknown) {
+        Object.assign(state, snapshot);
+        throw error;
+      }
+    }),
   } as unknown as PrismaClient;
-  return { database, state };
+  return { database, state, transaction };
 }
 
 function createThrottle(blocked = false) {
@@ -105,9 +145,27 @@ describe("authenticated account password change", () => {
     const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: true });
     const audit = vi.fn().mockResolvedValue(undefined);
     const attemptThrottle = createThrottle();
-    const { database, state } = createDatabase();
+    const { database, state, transaction } = createDatabase();
+    const operationAtReconcile: (string | null)[] = [];
+    session.reconcile.mockImplementation(async () => {
+      operationAtReconcile.push(state.operationId);
+      return { generation: 4, currentSessionPreserved: true, revokedCount: 2 };
+    });
 
     await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle })).resolves.toEqual({ otherSessionsRevoked: true });
+    // Review F-09: session reconciliation runs inside the finalization transaction, before the operation is cleared.
+    expect(session.reconcile).toHaveBeenCalledOnce();
+    expect(session.reconcile).toHaveBeenCalledWith(transaction, {
+      userId: actor.userId, currentSessionHash: sessionHash, now: expect.any(Date), actorUserId: actor.userId,
+    });
+    expect(operationAtReconcile).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/iu)]);
+    expect(session.reconcile.mock.invocationCallOrder[0]).toBeLessThan(audit.mock.invocationCallOrder[0]);
+    expect(audit.mock.invocationCallOrder[0]).toBeLessThan(session.signOut.mock.invocationCallOrder[0]);
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("others");
+    expect(session.settle).toHaveBeenCalledWith(database, actor.userId, 4, "CONFIRMED", "OTHERS", 2);
+    expect(session.live.mock.invocationCallOrder[0]).toBeLessThan(provider.mock.invocationCallOrder[0]);
+    expect(provider.mock.invocationCallOrder[0]).toBeLessThan(session.signOut.mock.invocationCallOrder[0]);
     expect(provider).toHaveBeenCalledOnce();
     expect(provider).toHaveBeenCalledWith({
       userId: actor.userId,
@@ -121,7 +179,13 @@ describe("authenticated account password change", () => {
       action: "ACCOUNT_PASSWORD_CHANGED",
       resourceType: "USER",
       resourceId: actor.userId,
-    });
+      metadata: {
+        operationId: operationAtReconcile[0],
+        sessionGeneration: 4,
+        currentSessionPreserved: true,
+        revokedSessionCount: 2,
+      },
+    }, transaction);
     expect(attemptThrottle.isBlocked).toHaveBeenCalledWith(expect.objectContaining({ scope: "PASSWORD_CHANGE", clientIp: null }));
     expect(attemptThrottle.recordFailure).not.toHaveBeenCalled();
     expect(state.operationId).toBeNull();
@@ -146,6 +210,65 @@ describe("authenticated account password change", () => {
     expect(state.operationId).toBeNull();
   });
 
+  it.each([
+    ["CONFIRMED", true],
+    ["FAILED", false],
+    ["UNCONFIRMED", false],
+  ] as const)("reports other sessions ended only for provider logout %s after the committed finalization", async (outcome, expected) => {
+    const provider = vi.fn().mockResolvedValue(undefined); // the adapter reports no session outcome at all
+    session.signOut.mockResolvedValue(outcome);
+    const { database, state } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() }))
+      .resolves.toEqual({ otherSessionsRevoked: expected });
+    // Exactly one provider request; the generation it settles is the one the finalization committed.
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("others");
+    expect(session.settle).toHaveBeenCalledWith(database, actor.userId, 4, outcome, "OTHERS", 2);
+    expect(state.operationId).toBeNull();
+  });
+
+  it("ends every provider session when the current one was revoked during the change, still reporting success", async () => {
+    session.reconcile.mockResolvedValue({ generation: 7, currentSessionPreserved: false, revokedCount: 3 });
+    const lineNotice = vi.fn(async () => ({ kind: "ACCEPTED" }));
+    const { database } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(actor, input, {
+      provider: vi.fn().mockResolvedValue(undefined), database, attemptThrottle: createThrottle(), sendLineMessage: lineNotice,
+    })).resolves.toEqual({ otherSessionsRevoked: true });
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("global");
+    expect(session.settle).toHaveBeenCalledWith(database, actor.userId, 7, "CONFIRMED", "GLOBAL", 3);
+  });
+
+  it.each([
+    ["an actor without a verified session", unbound, undefined],
+    ["a different exact session", actor, { sessionHash: "b".repeat(64) }],
+    ["another account's exact session", actor, { userId: "33333333-3333-4333-8333-333333333333" }],
+  ])("stops before any provider effect for %s", async (_label, subject, override) => {
+    if (override) {
+      session.live.mockImplementation(async () => ({ userId: actor.userId, sessionHash, signOutProviderSessions: session.signOut, ...override }));
+    }
+    const provider = vi.fn();
+    const { database, state } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(subject, input, { provider, database, attemptThrottle: createThrottle() }))
+      .rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(provider).not.toHaveBeenCalled();
+    expect(session.signOut).not.toHaveBeenCalled();
+    expect(state.operationId).toBeNull();
+  });
+
+  it("stops before any provider effect when the current session is already revoked", async () => {
+    session.live.mockRejectedValue(Object.assign(new Error("revoked"), { code: "UNAUTHENTICATED" }));
+    const provider = vi.fn();
+    const { database } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() }))
+      .rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it("accepts an 8-character letters-only password", async () => {
     const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: true });
     const { database } = createDatabase();
@@ -162,11 +285,21 @@ describe("authenticated account password change", () => {
     const provider = vi.fn().mockRejectedValue(new Error("provider timeout"));
     const { database, state } = createDatabase();
 
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    session.signOut.mockResolvedValue("UNCONFIRMED");
+
     await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() })).rejects.toBeInstanceOf(PasswordChangeOutcomeUncertainError);
     expect(provider).toHaveBeenCalledOnce();
     expect(state.operationId).toMatch(/^[0-9a-f-]{36}$/iu);
     expect(state.reconciliationRequiredAt).toBeInstanceOf(Date);
     expect(state.revocations).toEqual({ workforce: 0, patient: 0, line: 0 });
+    // No local finalization: nothing reconciled or confirmed; the one verified logout is spent on `global`.
+    expect(session.reconcile).not.toHaveBeenCalled();
+    expect(session.settle).not.toHaveBeenCalled();
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("global");
+    expect(consoleError).toHaveBeenCalledWith("Password change is unsettled and provider sessions could not be ended");
+    consoleError.mockRestore();
   });
 
   it("releases the fence without revoking links when provider update never started", async () => {
@@ -203,19 +336,60 @@ describe("authenticated account password change", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
-  it("does not report a credential as unchanged when only the audit write fails", async () => {
-    const provider = vi.fn().mockResolvedValue({ otherSessionsRevoked: true });
-    const audit = vi.fn().mockRejectedValue(new Error("database details"));
-    const { database } = createDatabase();
+  it.each([
+    ["the required audit write", "audit"],
+    ["session reconciliation", "reconcile"],
+  ] as const)("keeps the confirmed operation outstanding and fenced when %s fails inside finalization", async (_label, failing) => {
+    const provider = vi.fn().mockResolvedValue(undefined);
+    const audit = vi.fn().mockResolvedValue(undefined);
+    if (failing === "audit") audit.mockRejectedValue(new Error("database details"));
+    else session.reconcile.mockRejectedValue(new Error("database details"));
+    const lineNotice = vi.fn(async () => ({ kind: "ACCEPTED" }));
+    const { database, state } = createDatabase();
+    vi.mocked(database.lineAccountBinding.findMany).mockResolvedValue([{ lineUserId: "LINE-USER" }] as never);
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    await expect(changeAuthenticatedUserPassword(actor, input, { provider, audit, database, attemptThrottle: createThrottle() })).resolves.toEqual({ otherSessionsRevoked: true });
-    expect(consoleError).toHaveBeenCalledWith(
-      "Password change succeeded but the security audit event could not be stored",
-    );
+    // Never "unchanged": the provider confirmed the update, but the local security transition did not commit.
+    await expect(changeAuthenticatedUserPassword(actor, input, {
+      provider, audit, database, attemptThrottle: createThrottle(), sendLineMessage: lineNotice,
+    })).rejects.toBeInstanceOf(PasswordChangeOutcomeUncertainError);
+    expect(provider).toHaveBeenCalledOnce();
+    // Rolled back together: recovery capabilities untouched and the operation kept, now marked for reconciliation.
+    expect(state.revocations).toEqual({ workforce: 0, patient: 0, line: 0 });
+    expect(state.operationId).toMatch(/^[0-9a-f-]{36}$/iu);
+    expect(state.reconciliationRequiredAt).toBeInstanceOf(Date);
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledWith("global");
+    expect(session.settle).not.toHaveBeenCalled();
+    expect(lineNotice).not.toHaveBeenCalled();
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain(input.currentPassword);
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain(input.newPassword);
     consoleError.mockRestore();
+  });
+
+  it("repeats only the local finalization on a serialization retry, never the provider update or logout", async () => {
+    const provider = vi.fn().mockResolvedValue(undefined);
+    // Transactions: 1 lease, 2 fence reservation, 3 finalization (fails with a serialization error), 4 its retry.
+    const serializationFailure = new Prisma.PrismaClientKnownRequestError("serialization failure", { code: "P2034", clientVersion: "test" });
+    const { database, state } = createDatabase({}, (call) => call === 3 ? serializationFailure : undefined);
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() }))
+      .resolves.toEqual({ otherSessionsRevoked: true });
+    expect(provider).toHaveBeenCalledOnce();
+    expect(session.reconcile).toHaveBeenCalledOnce();
+    expect(session.signOut).toHaveBeenCalledOnce();
+    expect(session.settle).toHaveBeenCalledOnce();
+    expect(state.operationId).toBeNull();
+  });
+
+  it("does not finalize, and spends no provider logout, after a definite provider rejection", async () => {
+    const provider = vi.fn().mockRejectedValue(new CurrentPasswordRejectedError());
+    const { database } = createDatabase();
+
+    await expect(changeAuthenticatedUserPassword(actor, input, { provider, database, attemptThrottle: createThrottle() }))
+      .rejects.toBeInstanceOf(CurrentPasswordRejectedError);
+    expect(session.reconcile).not.toHaveBeenCalled();
+    expect(session.signOut).not.toHaveBeenCalled();
   });
 
   it("returns a specific current-password rejection and counts it", async () => {

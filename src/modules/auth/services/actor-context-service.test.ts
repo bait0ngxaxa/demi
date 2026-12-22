@@ -217,6 +217,11 @@ describe("ActorContext resolution", () => {
         workforceActivations: { none: { purpose: "RESET", claimedAt: { not: null }, usedAt: null } },
         accountRecoveries: { none: { claimedAt: { not: null }, completedAt: null } },
         linePasswordRecoveryCapabilities: { none: { claimedAt: { not: null }, completedAt: null } },
+        // Review F-09: an unsettled password change (marked, or past the 2-minute window) quarantines access.
+        AND: { OR: [
+          { passwordChangeOperationId: null },
+          { passwordChangeReconciliationRequiredAt: null, passwordChangeStartedAt: { gt: expect.any(Date) } },
+        ] },
       } }),
     );
   });

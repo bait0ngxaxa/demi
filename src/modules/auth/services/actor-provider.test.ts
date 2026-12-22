@@ -1,11 +1,17 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActorProvider } from "./actor-provider";
-import { authenticateWithPassword } from "./authentication-service";
+import { authenticateWithPassword, signOutCurrentDevice } from "./authentication-service";
 import { resolveCurrentActorAccess, type ActorUserRecord } from "./actor-context-service";
 
 const observe = vi.hoisted(() => vi.fn());
-vi.mock("./account-session-registry", () => ({ observeAccountSession: observe }));
+const capture = vi.hoisted(() => vi.fn());
+const signedOut = vi.hoisted(() => vi.fn());
+vi.mock("./account-session-registry", () => ({
+  authorizeAccountSession: observe, captureLoginGeneration: capture, revokeCurrentAccountSessionOnSignOut: signedOut,
+}));
+const owner = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/db/prisma", () => ({ getPrisma: () => ({ user: { findUnique: owner } }) }));
 let jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "user-agent": "Android Mobile Line/14" }),
@@ -34,6 +40,13 @@ vi.mock("@/lib/auth/supabase-server", async importOriginal => {
   };
 });
 
+beforeEach(() => {
+  owner.mockReset().mockResolvedValue({ id: record.id });
+  signedOut.mockReset().mockResolvedValue(true);
+  observe.mockResolvedValue("ALLOWED");
+  capture.mockResolvedValue({ userId: record.id, generation: 3 });
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -58,9 +71,14 @@ function fixture(jwt: string, renewed = jwt) {
   const user = { id: sub, aud: "authenticated", user_metadata: {}, app_metadata: {} };
   const calls: string[] = [];
   const requests: (string | null)[] = [];
-  const control = { rejectAfter: Infinity, redirected: false, responseUrl: origin + "/auth/v1/user" };
+  const control = { rejectAfter: Infinity, redirected: false, responseUrl: origin + "/auth/v1/user", logoutStatus: 204 };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const grant = new URL(url).searchParams.get("grant_type");
+    if (new URL(url).pathname.endsWith("/logout")) {
+      calls.push("logout:" + new URL(url).searchParams.get("scope"));
+      return control.logoutStatus === 204 ? new Response(null, { status: 204 })
+        : Response.json({ code: control.logoutStatus === 401 ? "bad_jwt" : "unexpected_failure", msg: "x" }, { status: control.logoutStatus });
+    }
     calls.push(grant ?? new URL(url).pathname);
     if (grant) return Response.json({
       access_token: grant === "refresh_token" ? renewed : jwt, refresh_token: randomUUID(),
@@ -90,13 +108,17 @@ it("never performs a secondary /user that could sign out the primary session", a
   control.rejectAfter = 1;
   expect((await login()).status).toBe("AUTHORIZED");
   expect(calls).toEqual(["password", "/auth/v1/user"]);
-  expect(observe).toHaveBeenCalledWith(expect.objectContaining({ userId: record.id }), digest(id), "LOGIN", "Android Mobile Line/14");
+  // The generation read before the password grant travels with the login to enrollment (ADR-0040).
+  expect(capture).toHaveBeenCalledWith(sub);
+  expect(observe).toHaveBeenCalledWith(expect.objectContaining({ userId: record.id }), digest(id), "LOGIN", "Android Mobile Line/14",
+    expect.any(Date), { userId: record.id, generation: 3 });
   expect([...jar.values()].some(Boolean)).toBe(true);
   const cookies = new Map(jar);
   control.rejectAfter = 2;
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   observe.mockRejectedValueOnce(new Error(token(id)));
-  expect((await resolveCurrentActorAccess(store)).status).toBe("AUTHORIZED");
+  // A registry outage fails closed as a service failure: no access, but credentials are not cleared.
+  await expect(resolveCurrentActorAccess(store)).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   expect(calls).toEqual(["password", "/auth/v1/user", "/auth/v1/user"]);
   expect(jar).toEqual(cookies);
   expect(events).not.toContain("SIGNED_OUT");
@@ -130,15 +152,34 @@ it.each([
   ["audience", token(randomUUID(), { aud: "other" })], ["expired", token(randomUUID(), { exp: 1 })],
   ["subject", token(randomUUID(), { sub: randomUUID() })], ["redirect", token(randomUUID())],
   ["destination", token(randomUUID())],
-])("ignores %s evidence after provider success", async (reason, jwt) => {
+])("denies %s evidence after provider success", async (reason, jwt) => {
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const { control } = fixture(jwt);
   control.redirected = reason === "redirect";
   if (reason === "destination") control.responseUrl = "https://other.invalid/auth/v1/user";
-  expect((await login()).status).toBe("AUTHORIZED");
+  await expect(login()).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   expect(observe).not.toHaveBeenCalled();
-  expect(log).toHaveBeenCalled();
   expect(JSON.stringify(log.mock.calls)).not.toContain(jwt);
+  if (["malformed", "redirect", "destination"].includes(reason)) {
+    // Our own transport evidence failed: a service error, the provider session is left alone.
+    expect(events).not.toContain("SIGNED_OUT");
+    expect([...jar.values()].some(Boolean)).toBe(true);
+  } else {
+    // The provider-issued session is unusable for DEMI: only that new session is ended locally, so no cookie remains.
+    expect(events).toContain("SIGNED_OUT");
+    expect([...jar.values()].some(Boolean)).toBe(false);
+  }
+});
+
+it.each(["REVOKED", "CONFLICT"])("treats a %s registry decision as unauthenticated without clearing cookies", async decision => {
+  const id = randomUUID();
+  fixture(token(id));
+  expect((await login()).status).toBe("AUTHORIZED");
+  const cookies = new Map(jar);
+  observe.mockResolvedValueOnce(decision);
+  expect(await resolveCurrentActorAccess(store)).toEqual({ status: "UNAUTHENTICATED" });
+  expect(observe.mock.calls[1]?.slice(1, 3)).toEqual([digest(id), "REQUEST"]);
+  expect(jar).toEqual(cookies);
   expect(events).not.toContain("SIGNED_OUT");
 });
 
@@ -155,8 +196,8 @@ it("keeps concurrent sessions for the same subject bound to their own successful
   observe.mockClear();
   await Promise.all([resolveCurrentActorAccess(store, left), resolveCurrentActorAccess(store, right)]);
   expect(observe).toHaveBeenCalledTimes(2);
-  expect(observe).toHaveBeenCalledWith(expect.objectContaining({ userId: record.id }), digest(first), "REQUEST", expect.any(String));
-  expect(observe).toHaveBeenCalledWith(expect.objectContaining({ userId: record.id }), digest(second), "REQUEST", expect.any(String));
+  expect(observe).toHaveBeenCalledWith(expect.objectContaining({ userId: record.id }), digest(first), "REQUEST", expect.any(String), expect.any(Date), undefined);
+  expect(observe).toHaveBeenCalledWith(expect.objectContaining({ userId: record.id }), digest(second), "REQUEST", expect.any(String), expect.any(Date), undefined);
 });
 
 it("cannot reuse a failed operation's bearer when the next response is ambiguous", async () => {
@@ -169,6 +210,69 @@ it("cannot reuse a failed operation's bearer when the next response is ambiguous
   control.rejectAfter = Infinity;
   control.redirected = true;
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  expect((await resolveCurrentActorAccess(store, client)).status).toBe("AUTHORIZED");
+  await expect(resolveCurrentActorAccess(store, client)).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
   expect(observe).toHaveBeenCalledTimes(1);
+});
+
+describe("explicit sign-out of this device (ADR-0040)", () => {
+  it("marks only the verified session signed out, then ends it locally and clears the cookies", async () => {
+    const id = randomUUID();
+    const { calls } = fixture(token(id));
+    await login();
+    calls.length = 0;
+    expect(await signOutCurrentDevice()).toEqual({ registry: "REVOKED" });
+    expect(owner).toHaveBeenCalledWith({ where: { authSubject: sub }, select: { id: true } });
+    expect(signedOut).toHaveBeenCalledWith(record.id, digest(id));
+    expect(calls).toEqual(["/auth/v1/user", "logout:local"]);
+    expect([...jar.values()].some(Boolean)).toBe(false);
+    expect(observe).toHaveBeenCalledTimes(1); // only the login: sign-out never authorizes or enrolls
+  });
+
+  it("still signs out locally when the registry is unavailable, without leaking evidence", async () => {
+    const id = randomUUID();
+    const { calls } = fixture(token(id));
+    await login();
+    calls.length = 0;
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    signedOut.mockRejectedValueOnce(new Error("connection refused " + token(id)));
+    expect(await signOutCurrentDevice()).toEqual({ registry: "UNAVAILABLE" });
+    expect(calls).toEqual(["/auth/v1/user", "logout:local"]);
+    expect([...jar.values()].some(Boolean)).toBe(false);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(token(id));
+  });
+
+  it("changes nothing in the registry for a session the provider already ended, and clears the cookies", async () => {
+    const { calls, control } = fixture(token(randomUUID()));
+    await login();
+    calls.length = 0;
+    control.rejectAfter = 1;
+    expect(await signOutCurrentDevice()).toEqual({ registry: "UNCHANGED" });
+    expect(signedOut).not.toHaveBeenCalled();
+    expect([...jar.values()].some(Boolean)).toBe(false);
+    expect(calls.filter(call => call.startsWith("logout"))).not.toContain("logout:global");
+  });
+
+  it("never trusts unverified cookie contents for the registry when transport evidence is missing", async () => {
+    const { control } = fixture(token(randomUUID()));
+    await login();
+    control.redirected = true;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await signOutCurrentDevice()).toEqual({ registry: "UNAVAILABLE" });
+    expect(signedOut).not.toHaveBeenCalled();
+    expect([...jar.values()].some(Boolean)).toBe(false);
+  });
+
+  it("clears local cookies when the provider rejects or cannot process the logout", async () => {
+    const { control } = fixture(token(randomUUID()));
+    await login();
+    control.logoutStatus = 401;
+    expect(await signOutCurrentDevice()).toEqual({ registry: "REVOKED" });
+    expect([...jar.values()].some(Boolean)).toBe(false);
+
+    fixture(token(randomUUID())).control.logoutStatus = 503;
+    await login();
+    // Unchanged reporting: the action shows its retry message, but the SDK has already removed the local session.
+    await expect(signOutCurrentDevice()).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
+    expect([...jar.values()].some(Boolean)).toBe(false);
+  });
 });
