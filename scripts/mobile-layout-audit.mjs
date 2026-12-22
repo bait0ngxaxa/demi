@@ -36,7 +36,7 @@ import {
 } from "./navigation-visual-audit-profile.mjs";
 import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS, expectedHomeAuditCases } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
-import { DEVICES_ROUTE, DEVICES_ROUTES, DEVICES_VIEWPORTS, exerciseAccountDevices } from "./account-devices-audit-profile.mjs";
+import { DEVICES_ROUTE, DEVICES_ROUTES, DEVICES_VIEWPORTS, exerciseAccountDevices, exerciseStaleDeviceConfirmation } from "./account-devices-audit-profile.mjs";
 import { assertSearchDirectoryLayout, exerciseNetworkDirectoryScope, exercisePatientDirectorySearch, SEARCH_DIRECTORY_ROUTES, SEARCH_DIRECTORY_VIEWPORTS } from "./search-directory-audit-profile.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
@@ -1036,6 +1036,22 @@ try {
                 await captureEvidence(page, file.replace(/\.png$/u, `-${state}.png`), fullPage);
               },
             });
+            // The transport is the same at every width, so one phone and one desktop width are enough.
+            if ([390, 1280, 1440].includes(viewport.width)) {
+              const second = fixture.accounts.find((candidate) => candidate.role === "CAREGIVER");
+              const secondUser = await database.user.findFirstOrThrow({ where: { authSubject: second.authSubject }, select: { id: true } });
+              await exerciseStaleDeviceConfirmation(browser, {
+                base, password, database, stepTimeout,
+                contextOptions: { viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.phone, hasTouch: viewport.phone },
+                first: { ...account, userId }, second: { ...second, userId: secondUser.id },
+                // A new sign-in gets a new provider session_id; earlier tokens stay valid.
+                renewProviderSession: (candidate) => syntheticSession(authUrl, candidate),
+                capture: async (tab, state) => {
+                  assert.equal(await tab.evaluate(measureOverflow), null, `Device management state fits: ${state}`);
+                  await captureEvidence(tab, file.replace(/\.png$/u, `-${state}.png`), true);
+                },
+              });
+            }
           }
           if (!baseline && !profileMode && role === "ADMIN" && pattern === "/app/admin/legal" && result.status === "ok") {
             stage = "legal management from the authenticated shell";
