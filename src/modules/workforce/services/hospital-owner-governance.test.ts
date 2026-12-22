@@ -15,6 +15,7 @@ import {
   promoteHospitalOwner,
   type WorkforceDatabase,
 } from "./workforce-service";
+import { boundActor, withAuthorizedSession } from "../../../../tests/support/authorized-session-mock";
 
 const mockedRecordAuditEvent = vi.hoisted(() => vi.fn());
 
@@ -51,7 +52,7 @@ type FakeState = {
 };
 
 function createActor(): ActorContext {
-  return {
+  return boundActor({
     userId: actorUserId,
     personId: "66666666-6666-4666-8666-666666666666",
     roles: [Role.HOSPITAL],
@@ -65,7 +66,7 @@ function createActor(): ActorContext {
       },
     ],
     osmHospitalRelationships: [],
-  };
+  });
 }
 
 function createState(targetType: MembershipType): FakeState {
@@ -101,7 +102,7 @@ function createState(targetType: MembershipType): FakeState {
 }
 
 function createDatabase(state: FakeState): WorkforceDatabase {
-  const database = {
+  const database: unknown = withAuthorizedSession({
     $transaction: async (
       operation: (transaction: unknown) => Promise<unknown>,
     ): Promise<unknown> => operation(database),
@@ -205,9 +206,9 @@ function createDatabase(state: FakeState): WorkforceDatabase {
           : null;
       }),
     },
-  } as unknown as WorkforceDatabase;
+  });
 
-  return database;
+  return database as WorkforceDatabase;
 }
 
 function inputFor(membershipId: string, expectedUpdatedAt = initialUpdatedAt): {
