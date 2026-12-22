@@ -54,8 +54,10 @@ The page (`/app/settings/devices`) makes these operations available to Users. It
 
 | # | Check | Expected |
 | --- | --- | --- |
-| 18 | Repeat rows 2, 4 and 5 through the page on a phone, once in the LINE in-app browser. | Row 5 shows "ยังยืนยันการออกจากระบบทั้งหมดไม่ได้" and a manual retry; the retry with the network restored shows the confirmed message. |
+| 18 | Repeat rows 2, 4 and 5 through the page on a phone, once in the LINE in-app browser. | Row 5 shows "ออกจากระบบยังไม่ครบทุกขั้นตอน" and a manual retry; the retry with the network restored shows the confirmed message. |
 | 19 | Revoke D1 from D2 while D1 has the page open, then use any button on D1. | D1 clears the list and goes to `/login`, without a redirect loop. |
+| 20 | On D1 open the sign-out-all confirmation as A. In a second tab sign out and sign in as B, then confirm in the first tab. Repeat with a new sign-in of the same account. | "บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง"; no other session of A or B ends, at DEMI or at the provider. |
+| 21 | Leave a confirmation open until the access token has been refreshed (see the JWT expiry), then confirm. | The operation succeeds: a refresh keeps the session. |
 
 ## Also outstanding
 
