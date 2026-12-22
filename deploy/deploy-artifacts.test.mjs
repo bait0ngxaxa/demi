@@ -1,11 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { SCHEDULER_TICK_TIMEOUT_MS, SCHEDULER_TICK_URL } from "../scripts/scheduler-tick.mjs";
+import { createReleaseLayout, inLayout, runNode } from "../tests/support/release-layout.mjs";
 
 const deployDirectory = fileURLToPath(new URL(".", import.meta.url));
 const repositoryRoot = resolve(deployDirectory, "..");
@@ -70,6 +71,47 @@ describe("account session cleanup example units", () => {
     expect(service).toMatch(/^SuccessExitStatus=2$/mu);
     expect(timer).toMatch(/^OnCalendar=\*-\*-\* 03:15:00 Asia\/Bangkok$/mu);
     expect(timer).toMatch(/^Unit=demi-account-session-cleanup\.service$/mu);
+  });
+});
+
+describe("operator commands in the runbooks", () => {
+  const layout = createReleaseLayout();
+  const runbook = read("../docs/operations/ACCOUNT_SESSION_MAINTENANCE.md");
+  /** Working directory and node arguments of every documented `sudo … sh -c 'cd … && /usr/bin/node …'` command. */
+  const commands = [...runbook.matchAll(/^sudo -u demi -H sh -c 'cd (\S+) && \/usr\/bin\/node ([^'\n]+)'$/gmu)]
+    .map(([, directory, args]) => ({ directory, args: args.split(" ") }));
+  beforeAll(() => {
+    layout.switchTo(layout.addRelease("release-001"));
+    layout.writeEnvironment({ DEMI_RUNBOOK_SECRET: "synthetic-secret-value" });
+  });
+  afterAll(() => layout.remove());
+
+  it("starts the documented dry run and apply through the release symlink", async () => {
+    expect(commands.map(({ args }) => args.at(-1))).toEqual(["--dry-run", "--apply"]);
+    for (const { directory, args } of commands) {
+      expect(directory).toBe("/srv/demi/current");
+      // An unknown last option proves that the command itself ran, without reaching a database.
+      const run = await runNode([...inLayout(args, layout), "--bogus"], { cwd: layout.current });
+      expect(run).toEqual({ code: 1, stdout: "", stderr: expect.stringContaining("account_session_maintenance INVALID_OPTIONS") });
+      expect(run.stderr).not.toContain("synthetic-secret-value");
+    }
+  });
+
+  it("loads the environment file, and stops visibly without one", async () => {
+    const [environmentOption] = inLayout(commands[0].args, layout);
+    expect(await runNode([environmentOption, "-p", "process.env.DEMI_RUNBOOK_SECRET.length"])).toMatchObject({ code: 0, stdout: "22\n" });
+    const missing = await runNode([`${environmentOption}.missing`, ...commands[0].args.slice(1)], { cwd: layout.current });
+    expect(missing).toMatchObject({ code: 9, stdout: "" });
+    expect(missing.stderr).toContain("not found");
+  });
+
+  it("documents no --env-file in NODE_OPTIONS, which Node.js refuses", async () => {
+    const [environmentOption] = inLayout(commands[0].args, layout);
+    const refused = await runNode(["-e", "0"], { env: { NODE_OPTIONS: environmentOption } });
+    expect(refused.code).toBe(9);
+    expect(refused.stderr).toContain("not allowed in NODE_OPTIONS");
+    const runbooks = readdirSync(join(repositoryRoot, "docs/operations")).filter((name) => name.endsWith(".md"));
+    for (const name of runbooks) expect(read(`../docs/operations/${name}`), name).not.toMatch(/NODE_OPTIONS=\S*--env-file/u);
   });
 });
 

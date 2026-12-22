@@ -9,12 +9,15 @@ Runbook for the retention maintenance of [ADR-0042](../adr/0042-account-session-
 On the VPS, from the current release, after `prisma migrate deploy`:
 
 ```sh
-cd /srv/demi/current
 # Dry run (the default): counts only, writes nothing.
-sudo -u demi -H env NODE_OPTIONS='--env-file=/etc/demi/demi.env' npm run account:sessions:cleanup -- --dry-run
+sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/account-session-cleanup.mjs --dry-run'
 # Apply.
-sudo -u demi -H env NODE_OPTIONS='--env-file=/etc/demi/demi.env' npm run account:sessions:cleanup -- --apply
+sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/account-session-cleanup.mjs --apply'
 ```
+
+Node.js accepts `--env-file` only on its own command line. In `NODE_OPTIONS` it is refused with exit code 9. `npm run account:sessions:cleanup -- --dry-run` runs the same script where the environment is already loaded. The command needs the development dependencies that the documented `npm ci --include=dev` installs (`jiti`).
+
+**Check the output, not only the exit code:** every run that did its work prints one `account_session_maintenance` report.
 
 Options: `--batch-size N` (default 500, at most 1000) and `--max-batches N` for each of the two steps (default 20, at most 200).
 
@@ -22,6 +25,7 @@ Options: `--batch-size N` (default 500, at most 1000) and `--max-batches N` for 
 | --- | --- | --- |
 | 0 | every eligible record was handled (dry run: counted) | none |
 | 1 | invalid options, no database, or a step failed | read the output, correct the cause, run again |
+| 9 | Node.js itself refused to start, for example because the environment file is missing or unreadable | correct the path or its permissions |
 | 2 | no failure, but eligible records remain | run again, or wait for the next scheduled run |
 
 ## Output

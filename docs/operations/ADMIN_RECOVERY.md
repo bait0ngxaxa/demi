@@ -11,13 +11,13 @@ Use the authenticated REC-1 ceremony for a second active ADMIN: an active platfo
 Run from the deployed release directory as the `demi` service account so the Node process reads the protected environment file and the matching application code:
 
 ```sh
-sudo -u demi -H env NODE_OPTIONS='--env-file=/etc/demi/demi.env' npm run admin:recover
+sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/admin-recover.mjs'
 ```
 
 The command refuses if another ACTIVE ADMIN exists. If the approved incident procedure requires bypassing that peer check, pass an incident reference and a concise reason. This reason is written to the `account.password_reset.break_glass` audit event; do not put a National ID, password, token, service key, or other secret in it.
 
 ```sh
-sudo -u demi -H env NODE_OPTIONS='--env-file=/etc/demi/demi.env' npm run admin:recover -- --no-active-peer --reason "INC-1234: normal ADMIN recovery unavailable"
+sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/admin-recover.mjs --no-active-peer --reason "INC-1234: normal ADMIN recovery unavailable"'
 ```
 
 The command prompts for the target ADMIN login identifier. With no override, it also prompts for an operator note. Password and confirmation are hidden terminal input. Do not pass the login identifier or password as arguments or environment variables. The CLI prints only a safe outcome; it never prints a token, password, Supabase key or provider subject.
@@ -25,7 +25,7 @@ The command prompts for the target ADMIN login identifier. With no override, it 
 The reset creates a claimed REC-1 `WorkforceActivation` record and reuses the same provider replacement, canonical identity switch, cleanup and reconciliation code. A confirmed success emits `account.password_reset.completed` with `verificationMethod: BREAK_GLASS_CLI`. If provider or database state is ambiguous, do not rerun the reset or edit the reset row. When another ADMIN can sign in, use `/app/admin/recovery` and reconcile from provider facts. For a last-ADMIN incident, use the CLI reconciliation mode, which reuses REC-1's provider probes and state transitions and records an `account.password_reset.reconciled` event with the operator note:
 
 ```sh
-sudo -u demi -H env NODE_OPTIONS='--env-file=/etc/demi/demi.env' npm run admin:recover -- --reconcile --reason "INC-1234: reconcile provider outcome"
+sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/admin-recover.mjs --reconcile --reason "INC-1234: reconcile provider outcome"'
 ```
 
 ### Evidence to retain
@@ -50,7 +50,7 @@ Only the designated server operator described above may run the command, from th
 1. **Identify.** List outstanding operations. The output shows only internal identifiers and timestamps:
 
    ```sh
-   sudo -u demi -H env NODE_OPTIONS='--env-file=/etc/demi/demi.env' npm run account:password-change:reconcile -- --list
+   sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/password-change-reconcile.mjs --list'
    ```
 
    A non-empty `reconciliationRequiredAt` means the request recorded an uncertain outcome. `-` means the process stopped before it could record one.
@@ -58,7 +58,7 @@ Only the designated server operator described above may run the command, from th
 3. **Reconcile.** Run the command for exactly one User and operation, with the incident reference. The reason is stored in the audit, so keep National IDs, passwords, tokens and keys out of it:
 
    ```sh
-   sudo -u demi -H env NODE_OPTIONS='--env-file=/etc/demi/demi.env' npm run account:password-change:reconcile -- --user-id <userId> --operation-id <operationId> --reason "INC-1234: password change outcome unconfirmed"
+   sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/password-change-reconcile.mjs --user-id <userId> --operation-id <operationId> --reason "INC-1234: password change outcome unconfirmed"'
    ```
 
 4. **Close.** Act on the result code:
