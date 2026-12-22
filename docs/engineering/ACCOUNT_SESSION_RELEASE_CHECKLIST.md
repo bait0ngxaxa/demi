@@ -30,7 +30,7 @@ No simulated result above may be reported as live evidence.
 
 | # | Check | Expected |
 | --- | --- | --- |
-| 1 | Sign A in on D1 and D2. Call `listMyAccountSessionsAction()` on each. | Two entries, each `isCurrent` only on its own browser. |
+| 1 | Sign A in on D1 and D2. Open ตั้งค่าบัญชีส่วนตัว → อุปกรณ์ที่เข้าสู่ระบบ on each. | Two entries, each `isCurrent` only on its own browser. |
 | 2 | On D1, revoke D2 by id. Replay D2's pre-revocation access token to a protected Route Handler. | D2's next page goes to `/login`; the replay is denied. |
 | 3 | Wait for D2's token to expire. D2 refreshes at the provider, then makes a DEMI request. | Refresh may succeed (no provider API ends one session); DEMI denies (same `session_id`). |
 | 4 | Sign A in on D3. On D1, revoke all others. | `providerInvalidation: "CONFIRMED"`. D3 is denied. Raw `GET /auth/v1/user` with D3's token returns 403 `session_not_found`. D1 still works. |
@@ -48,6 +48,18 @@ No simulated result above may be reported as live evidence.
 | 16 | Observe through the deployed fetch implementation. | The `GET /auth/v1/user` response URL equals `NEXT_PUBLIC_SUPABASE_URL/auth/v1/user` without redirect. |
 | 17 | Real process interruption (F-09): change the password on D1 and stop the app process (for example `pm2 stop`) right after the provider update is sent, before the response. Restart it. | Within 2 minutes D1 and D2 are denied (account quarantined). `--list` shows the operation. After 15 minutes the reconcile command returns `RELEASED` with every session revoked; A signs in again with the new password (or the old one if the update never applied). No automated test kills a process; this row is the only such evidence. |
 
+## Device management page
+
+The page (`/app/settings/devices`) makes these operations available to Users. It changes no status in the table above: its automated browser run uses a simulated provider, so F-08 and the process interruption check (row 17) stay open. During the live run, also record:
+
+| # | Check | Expected |
+| --- | --- | --- |
+| 18 | Repeat rows 2, 4 and 5 through the page on a phone, once in the LINE in-app browser. | Row 5 shows "ออกจากระบบยังไม่ครบทุกขั้นตอน" and a manual retry; the retry with the network restored shows the confirmed message. |
+| 19 | Revoke D1 from D2 while D1 has the page open, then use any button on D1. | D1 clears the list and goes to `/login`, without a redirect loop. |
+| 20 | On D1 open the sign-out-all confirmation as A. In a second tab sign out and sign in as B, then confirm in the first tab. Repeat with a new sign-in of the same account. | "บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง"; no other session of A or B ends, at DEMI or at the provider. |
+| 21 | Leave a confirmation open until the access token has been refreshed (see the JWT expiry), then confirm. | The operation succeeds: a refresh keeps the session. |
+
 ## Also outstanding
 
+- Session retention (PR4): unused devices stay listed until they are signed out.
 - Product Owner confirmation that Tier 3 mutations keep request-entry authorization only (ADR-0040). Tier 2 mutations recheck the session in their transaction (ADR-0041).

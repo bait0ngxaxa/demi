@@ -46,13 +46,13 @@ Never use production or shared data. Record each result with its date, project r
 Server Actions live in `src/modules/auth/transport/account-session-actions.ts`. Each one resolves the actor freshly and accepts no account id.
 
 ```ts
-listMyAccountSessionsAction(cursor?: string): Promise<AccountSessionActionResult<AccountSessionPage>>
-revokeMyAccountSessionAction(accountSessionId: string): Promise<AccountSessionActionResult<{ status: "REVOKED" | "NOT_ACTIVE" | "CURRENT_SESSION" }>>
-revokeAllOtherMyAccountSessionsAction(): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" | "UNCONFIRMED" }>>
+listMyAccountSessionsAction(input?: { cursor?: string; expectedCurrentSessionId?: string }): Promise<AccountSessionActionResult<AccountSessionPage>>
+revokeMyAccountSessionAction(input: { accountSessionId: string; expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ status: "REVOKED" | "NOT_ACTIVE" | "CURRENT_SESSION" }>>
+revokeAllOtherMyAccountSessionsAction(input: { expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" | "UNCONFIRMED" }>>
 
 type AccountSessionActionResult<T> =
   | { status: "SUCCESS"; data: T }
-  | { status: "ERROR"; code: "UNAUTHENTICATED" | "FORBIDDEN" | "INVALID_INPUT" | "UNAVAILABLE" };
+  | { status: "ERROR"; code: "UNAUTHENTICATED" | "FORBIDDEN" | "SESSION_CHANGED" | "INVALID_INPUT" | "UNAVAILABLE" };
 ```
 
 Example page:
@@ -69,6 +69,17 @@ Example page:
 }
 ```
 
+### Confirmation bound to the current session
+
+`expectedCurrentSessionId` is the `id` of the `isCurrent` entry on screen when the confirmation dialog opened. Both revocations require it, and a missing or malformed value is `INVALID_INPUT`.
+
+- **Where it is checked:** inside the revocation transaction, after the owner lock and the recheck of the verified session, and before the first write. The id it is compared with is the one that recheck already returns, so there is no extra query.
+- **Mismatch:** `SESSION_CHANGED`. No session, generation, boundary or success audit is written and the provider is not called. The answer does not say whose session the reference was.
+- **It never authorizes anything.** The acting account and session still come only from verified evidence. A reference can stop an operation; it cannot select an account or a session. A revoked current session is still `UNAUTHENTICATED`, whatever reference is sent.
+- **New sign-in of the same account:** another session, so the earlier confirmation is refused.
+- **Access-token refresh:** the same provider `session_id`, so the same registered session, and the confirmation stays valid.
+- **Listing:** a cursor page continues the list only when the reference names this request's session. Otherwise the answer is this session's own first page. For lists the reference is optional, because reading changes nothing.
+
 UI copy rules for PR3:
 
 - Say "first seen by DEMI" and "last activity seen", never "signed in at" or "online".
@@ -76,5 +87,76 @@ UI copy rules for PR3:
 - `UNAVAILABLE` is temporary; never show it as signed out.
 - `providerInvalidation: "FAILED"` or `"UNCONFIRMED"` means DEMI already blocks the other devices, but the provider step is not confirmed. Offer a retry; each retry is a new operation that again ends every other session at the provider.
 - A device that signs out through `logoutAction` disappears from the list. A device that simply stops being used stays listed until its session ends (PR4 retention).
+- `SESSION_CHANGED` means that the person is signed in, but not as the session they confirmed with. Reload, explain, and ask again; never repeat the operation for them and never sign them out.
 - `UNAUTHENTICATED` means this device itself was signed out; send the User to login.
-- Server Components may call `listMyAccountSessions(await getRequestApplicationActor())`. The page that PR3 creates must revalidate itself after a mutation.
+- Server Components may call `listMyAccountSessions(await getRequestApplicationActor())`. Both revocation actions revalidate `/app/settings/devices` when they return `SUCCESS` or `SESSION_CHANGED`, so the response carries the new first page.
+
+## Device management page (PR3)
+
+Route: `/app/settings/devices` (`app/app/settings/devices/`). Entry: ตั้งค่าบัญชีส่วนตัว → ความปลอดภัยของบัญชี → อุปกรณ์ที่เข้าสู่ระบบ. The link is shown to every signed-in account and does not depend on `canChangePassword`. The page is about the account, not the workspace: it takes no Hospital, Patient or relationship parameter and lists only the verified actor's own sessions.
+
+| Shown | Source | Notes |
+| --- | --- | --- |
+| Device name and icon | `osName`, `browserName`, `deviceType`, `clientType` | "Windows · Chrome"; a LINE in-app browser reads "Android · LINE". Unknown values get one short Thai fallback. |
+| พบการใช้งานล่าสุด, พบครั้งแรก | `lastObservedAt`, `firstObservedAt` | DEMI observations in Asia/Bangkok, Buddhist Era. Never a sign-in time or online status. |
+| อุปกรณ์นี้ | `isCurrent` only | No sign-out button; the ordinary logout ends this session. |
+
+Session ids are used as action arguments and React keys only. They are not rendered. The dialog and the name of each row's button give both observation times. Entries that still look exactly alike get "(รายการที่ N)": a label for the current list only, never the target of an operation.
+
+### Outcomes
+
+| Operation | Backend result | Visible feedback | List | Next action |
+| --- | --- | --- | --- | --- |
+| Sign out one | `REVOKED` | ออกจากระบบ DEMI บนอุปกรณ์ที่เลือกแล้ว | session removed; revalidated first page | none |
+| Sign out one | `NOT_ACTIVE` | already signed out or no longer listed (information, not an alarm) | session removed; revalidated first page | none |
+| Sign out one | `CURRENT_SESSION` | use the ordinary logout menu | revalidated first page | ordinary logout |
+| Sign out all others | `CONFIRMED` (any `revokedCount`) | all other devices are signed out, this one still works | others removed; revalidated first page | none |
+| Sign out all others | `FAILED`, `UNCONFIRMED` | "ออกจากระบบยังไม่ครบทุกขั้นตอน", which stays until a later operation is `CONFIRMED` | others removed; revalidated first page | ลองอีกครั้ง, which opens a new confirmation |
+| Either | `SESSION_CHANGED` | บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง … | cleared; the revalidated page of the signed-in session replaces it | review the list, then confirm again |
+| Either | `UNAVAILABLE` | temporary failure | unchanged | repeat by hand |
+| Either | `INVALID_INPUT` | check the latest list | reloaded | choose again |
+| Either | connection lost, no answer | the result is not known | reloaded; if that fails, marked as possibly out of date | check the list, then repeat by hand |
+| Any | `UNAUTHENTICATED` | this device is signed out | cleared from the screen | `/login` |
+| Any | `FORBIDDEN` | cannot manage devices now | cleared from the screen | `/app` |
+
+- Nothing is removed before the server answers, and no sign-out is repeated automatically. The UI does not show `revokedCount` because it counts registered sessions, not physical devices.
+- Every retry is a new operation. Its dialog says that devices that have just signed in are also signed out.
+- The warning lives in the open page only. After leaving the page, "ออกจากระบบอุปกรณ์อื่นทั้งหมด" is still available, also when no other device is listed, because the provider may hold sessions that DEMI has not seen.
+
+### When the signed-in session changes
+
+Another tab can sign out and in again while this page is open. The page notices when a server answer carries another `isCurrent` id or `SESSION_CHANGED`.
+
+- The list, ended ids, cursor, open dialog, messages and provider warning are dropped together. The panel is keyed by the list's identity.
+- Late answers to the earlier session's requests are ignored, including their `UNAUTHENTICATED`.
+- If the new list cannot be loaded, nothing of the earlier one is shown and the person can load it again.
+- An ordinary refresh of the same session keeps the provider warning and the ended ids.
+
+The shell already refreshes a stale page on focus (`PendingActionRefresh`, at most every 30 s), which usually replaces the list before the person acts. Correctness does not depend on it, and there is no other cross-tab signal, polling or browser storage.
+
+### List and paging
+
+- The server renders the first page; the client does not fetch it again. "แสดงเพิ่มเติม" loads the next cursor page and "รีเฟรชรายการ" reloads the first one. There is no polling.
+- One operation runs at a time. A cursor page requested before the list restarted is dropped.
+- Revocation is terminal, so ids confirmed as ended are filtered from every later response while the page is open.
+- When a cursor is no longer usable the server answers with a first page (the only page that contains the current session). The client then restarts the list from it.
+- A failed read keeps what is on screen.
+
+| Request budget | Server requests | Session list queries |
+| --- | --- | --- |
+| Open the page | 1 document or RSC request | 2 (current, others) |
+| Sign out one or all others | 1 Server Action; the revalidated page is in the same response, rendered with the shell like any navigation | 2, after the operation's own |
+| Load more | 1 Server Action | 3 (cursor row, current, others); the current session is read to check whose list it is |
+| Refresh | 1 Server Action | 2 |
+| Refused as `SESSION_CHANGED` | 1 Server Action with the revalidated page; for all others, the same exact-session check as before and no provider logout | 2 |
+| Settings page | unchanged; it reads no session data | 0 |
+
+### Verification
+
+`npm run test:mobile:layout -- --devices` runs the page, the Server Actions and PostgreSQL in Chromium at 320 to 1440 px and saves every state to `.artifacts/account-devices/`. The default audit runs the same exercise at 390 and 1280 px, so CI covers it. At 390, 1280 and 1440 px it also uses two tabs that share cookies: the second signs out and in as another account, then as the same account with a new session, and the first tab's open confirmation must be refused. Sign-in, logout and sessions at the provider are simulated there: this is not evidence for the live checks above.
+
+### Left for PR4
+
+The provider warning is not kept across a full reload or a later visit (F-05). "ออกจากระบบอุปกรณ์อื่นทั้งหมด" stays available, and the pending boundary keeps denying unseen sessions meanwhile.
+
+A device that is no longer used stays listed until it is signed out: nothing removes old rows yet. Retention must keep revoked rows for as long as a refreshed token of that session could still be presented.

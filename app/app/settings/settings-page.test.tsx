@@ -26,8 +26,19 @@ describe("personal account settings", () => {
     expect(html.includes('href="/app/personal/password"')).toBe(shown);
     expect(html.includes('href="/app/line/account"')).toBe(shown);
     expect(html.includes("เปลี่ยนรหัสผ่าน")).toBe(shown);
+    expect(html).toContain('href="/app/settings/devices"');
     expect(html).toContain("<form>contact</form>");
     expect(html).toContain("ตั้งค่าบัญชีส่วนตัว");
     expect(html).not.toContain("การลงทะเบียนบัญชี");
+  });
+
+  it("orders the account security links as password, devices, LINE", async () => {
+    context.value = { contact: {}, patient: null, canChangePassword: true };
+    const html = renderToStaticMarkup(await SettingsPage());
+    const security = html.slice(html.indexOf("settings-security-heading"));
+
+    expect([...security.matchAll(/href="([^"]+)"/gu)].map((match) => match[1])).toEqual([
+      "/app/personal/password", "/app/settings/devices", "/app/line/account",
+    ]);
   });
 });

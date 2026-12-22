@@ -51,6 +51,7 @@ export const ROUTES = [
   { role: "PATIENT", page: "/app/family/invitations", path: "/app/family/invitations" },
   { role: "PATIENT", page: "/app/line/account", path: "/app/line/account" },
   { role: "PATIENT", page: "/app/settings", path: "/app/settings" },
+  { role: "PATIENT", page: "/app/settings/devices", path: "/app/settings/devices" },
   { role: "PATIENT", page: "/app/settings/legal", path: "/app/settings/legal" },
   { role: "PATIENT", page: "/app/support", path: "/app/support" },
   { role: "PATIENT", page: "/app/support/reports", path: "/app/support/reports" },

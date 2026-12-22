@@ -578,7 +578,7 @@ describe("ordering against a revocation of the acting session", () => {
     const mutation = scenario.run(signedIn.actor, held.database);
     const pid = await held.reached;
     let revoked = false;
-    const revocation = revokeMyAccountSession(otherDevice.actor, { accountSessionId: signedIn.session.id }).then(result => { revoked = true; return result; });
+    const revocation = revokeMyAccountSession(otherDevice.actor, { accountSessionId: signedIn.session.id, expectedCurrentSessionId: otherDevice.session.id }).then(result => { revoked = true; return result; });
     await untilBlockedBy(pid);
     expect(revoked).toBe(false);
     held.release();
@@ -601,7 +601,7 @@ describe("ordering against a revocation of the acting session", () => {
     const held = heldBeforeCommit(second);
     const mutation = scenario.run(signedIn.actor, held.database);
     const pid = await held.reached;
-    const revocation = revokeAllOtherMyAccountSessions(keeper.actor, { liveSession: async () => ({
+    const revocation = revokeAllOtherMyAccountSessions(keeper.actor, { expectedCurrentSessionId: keeper.session.id }, { liveSession: async () => ({
       userId: keeper.actor.userId, sessionId: randomUUID(), authSubject: randomUUID(), checkedAt: new Date(),
       sessionHash: keeper.session.hash, signOutProviderSessions: async () => "CONFIRMED" as const,
     }) });
@@ -781,7 +781,7 @@ describe("overlapping governance changes", () => {
           if (attempts > 1) return target.$transaction(tx => work(tx as never), options);
           const conflict = new Prisma.PrismaClientKnownRequestError("write conflict", { code: "P2034", clientVersion: "test" });
           await expect(target.$transaction(async tx => { await work(tx as never); throw conflict; }, options)).rejects.toBe(conflict);
-          await revokeMyAccountSession(otherDevice.actor, { accountSessionId: signedIn.session.id });
+          await revokeMyAccountSession(otherDevice.actor, { accountSessionId: signedIn.session.id, expectedCurrentSessionId: otherDevice.session.id });
           throw conflict;
         };
       },
@@ -809,7 +809,7 @@ describe("overlapping governance changes", () => {
         return async (work: (tx: never) => Promise<unknown>, options?: object) => {
           transactions += 1;
           // 1 establishes the batch, 2 is the first row; the revocation commits before the second row.
-          if (transactions === 3) await revokeMyAccountSession(otherDevice.actor, { accountSessionId: signedIn.session.id });
+          if (transactions === 3) await revokeMyAccountSession(otherDevice.actor, { accountSessionId: signedIn.session.id, expectedCurrentSessionId: otherDevice.session.id });
           return target.$transaction(tx => work(tx as never), options);
         };
       },

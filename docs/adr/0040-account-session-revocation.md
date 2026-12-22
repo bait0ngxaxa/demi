@@ -66,11 +66,12 @@ A revoked browser is denied on every protected request. The login page shows the
 
 - **Reasons:** `USER_REVOKED`, `OTHER_SESSIONS_REVOKED`, `PASSWORD_CHANGED`, `CREDENTIAL_RESET` and `SIGNED_OUT`. Every revocation updates only rows with `revokedAt IS NULL`, so the original timestamp and reason are never rewritten and a row never reactivates. The activity write also requires `revokedAt IS NULL`.
 - **Revoke one (`revokeMyAccountSession`):**
-  - Input is the internal `AccountSession.id` only.
+  - Input is the internal `AccountSession.id` of the target and the confirmed current session.
   - Under the owner lock it rechecks the current session, refuses to revoke it (`CURRENT_SESSION`) and conditionally updates `id + userId + revokedAt IS NULL`.
   - Unknown, foreign and already revoked targets all return `NOT_ACTIVE`.
   - `SESSION_REVOKED` is audited in the same transaction only when the update changed a row.
   - No provider call: none is supported.
+- **Confirmed session (added 2026-12-22, PR #134):** both revocations require `expectedCurrentSessionId`, the internal id of the current session the person confirmed with. It is compared with the id from the in-transaction recheck, before any write or provider call; a mismatch is `SESSION_CHANGED` and changes nothing. It is a consistency condition and never an authorization source.
 - **Revoke all others (`revokeAllOtherMyAccountSessions`):**
   1. The Server Action resolves the ordinary actor freshly.
   2. The exact session is verified again and must carry the same digest; this also provides the verified JWT.
@@ -81,8 +82,8 @@ A revoked browser is denied on every protected request. The login page shows the
   Local denial is never undone. A repeated call is a new operation with generation G+1, so nothing is retried automatically and no delayed retry can sign out a session created later without a new request from the User. Within a single call, step 4 can still end a password login that DEMI admitted after step 3 (provider limitation above). The result does not promise otherwise.
 - **Listing (`listMyAccountSessions`):**
   - Owner-scoped, unrevoked, hash version 1. The verified current session comes first on page one, then the others by `lastSeenAt DESC, id DESC`.
-  - Pages hold 20 rows. The cursor is an owned session id; an unknown or foreign cursor returns page one.
-  - Two bounded queries per page, plus an anchor read on later pages.
+  - Pages hold 20 rows. The cursor is an owned session id; an unknown or foreign cursor, or one that continues the list of another current session, returns page one.
+  - Two bounded queries on page one; three on later pages (the anchor, the current session and the rows).
   - Revoked history stays in the database and is not listed.
   - The DTO holds id, device, browser, OS and client families, `firstObservedAt`, `lastObservedAt` and `isCurrent`. It contains no digest, token, user agent or IP.
   - These are observations only: not sign-in time, not online presence, not proof that the provider session is valid.

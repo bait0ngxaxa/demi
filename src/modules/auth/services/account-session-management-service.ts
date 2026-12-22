@@ -3,7 +3,7 @@ import type { AccountClient, AccountDevice, PrismaClient } from "@prisma/client"
 import { z } from "zod";
 import { getPrisma } from "@/lib/db/prisma";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
-import { UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 import type { ActorContext } from "../types/actor-context";
 import {
@@ -45,6 +45,27 @@ export type RevokeOtherAccountSessionsResult = {
   providerInvalidation: ProviderInvalidationOutcome;
 };
 
+/**
+ * The verified session of this request is not the one the person was looking at when they confirmed: another account,
+ * or a new sign-in of the same one. Nothing was changed. It says nothing about who the earlier session belonged to.
+ */
+export class AccountSessionChangedError extends ConflictError {
+  constructor() {
+    super("The current account session changed after the operation was confirmed");
+    this.name = "AccountSessionChangedError";
+  }
+}
+
+const sessionReference = z.string().uuid().transform(value => value.toLowerCase());
+
+/**
+ * Consistency condition only. `currentId` comes from the verified digest under the owner lock; the client's reference
+ * never selects or authorizes a session, it can only make the operation stop before its first write.
+ */
+function assertConfirmedSession(currentId: string, expectedCurrentSessionId: string): void {
+  if (currentId !== expectedCurrentSessionId) throw new AccountSessionChangedError();
+}
+
 type Database = Pick<PrismaClient, "$transaction" | "accountSession" | "accountSessionBoundary">;
 
 export type AccountSessionManagementDependencies = {
@@ -70,13 +91,17 @@ function toSummary(row: SummaryRow, isCurrent: boolean): AccountSessionSummary {
 }
 
 const listInputSchema = z.object({
-  cursor: z.string().uuid().transform(value => value.toLowerCase()).optional().catch(undefined),
+  cursor: sessionReference.optional().catch(undefined),
+  expectedCurrentSessionId: sessionReference.optional().catch(undefined),
 }).strip();
 
 /**
  * Lists the authenticated account's unrevoked observed sessions: the verified current session first on the first page,
  * then the others by latest observation (id breaks ties). Revoked history stays in the database and is not listed.
- * An unknown or foreign cursor falls back to the first page. Two bounded queries per page, no per-row lookups.
+ * A cursor page continues the list of one current session, named by expectedCurrentSessionId. When the cursor is
+ * unknown or foreign, or this request is another session, the answer is this session's own first page, so a caller
+ * never continues a list that belongs to an earlier sign-in. Two bounded queries for a first page and three for a
+ * cursor page, no per-row lookups.
  */
 export async function listMyAccountSessions(
   actor: ActorContext,
@@ -84,37 +109,46 @@ export async function listMyAccountSessions(
   dependencies: Pick<AccountSessionManagementDependencies, "database"> = {},
 ): Promise<AccountSessionPage> {
   const sessionHash = requireVerifiedAccountSession(actor);
-  const { cursor } = listInputSchema.parse(input ?? {});
+  const { cursor, expectedCurrentSessionId } = listInputSchema.parse(input ?? {});
   const db = dependencies.database ?? getPrisma();
   const owned = { userId: actor.userId, hashVersion: 1, revokedAt: null };
   try {
-    const anchor = cursor
-      ? await db.accountSession.findFirst({
+    const readCurrent = () => db.accountSession.findFirst({ where: { ...owned, sessionHash }, select: summarySelect });
+    const readOthers = (after: { id: string; lastSeenAt: Date } | null) => db.accountSession.findMany({
+      where: {
+        ...owned,
+        sessionHash: { not: sessionHash },
+        ...(after ? { OR: [
+          { lastSeenAt: { lt: after.lastSeenAt } },
+          { lastSeenAt: after.lastSeenAt, id: { lt: after.id } },
+        ] } : {}),
+      },
+      orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
+      take: ACCOUNT_SESSION_PAGE_SIZE + 1,
+      select: summarySelect,
+    });
+    let anchor: { id: string; lastSeenAt: Date } | null = null;
+    let current: SummaryRow | null;
+    let others: SummaryRow[];
+    if (cursor) {
+      const [verified, found] = await Promise.all([
+        readCurrent(),
+        db.accountSession.findFirst({
           where: { ...owned, id: cursor, sessionHash: { not: sessionHash } },
           select: { id: true, lastSeenAt: true },
-        })
-      : null;
-    const [current, others] = await Promise.all([
-      anchor ? null : db.accountSession.findFirst({ where: { ...owned, sessionHash }, select: summarySelect }),
-      db.accountSession.findMany({
-        where: {
-          ...owned,
-          sessionHash: { not: sessionHash },
-          ...(anchor ? { OR: [
-            { lastSeenAt: { lt: anchor.lastSeenAt } },
-            { lastSeenAt: anchor.lastSeenAt, id: { lt: anchor.id } },
-          ] } : {}),
-        },
-        orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
-        take: ACCOUNT_SESSION_PAGE_SIZE + 1,
-        select: summarySelect,
-      }),
-    ]);
+        }),
+      ]);
+      current = verified;
+      anchor = verified && verified.id === expectedCurrentSessionId ? found : null;
+      others = await readOthers(anchor);
+    } else {
+      [current, others] = await Promise.all([readCurrent(), readOthers(null)]);
+    }
     // The current session was authorized moments ago; if it is gone now it was revoked concurrently.
-    if (!anchor && !current) throw new UnauthenticatedError();
+    if (!current) throw new UnauthenticatedError();
     const page = others.slice(0, ACCOUNT_SESSION_PAGE_SIZE);
     return {
-      sessions: [...(current ? [toSummary(current, true)] : []), ...page.map(row => toSummary(row, false))],
+      sessions: [...(anchor ? [] : [toSummary(current, true)]), ...page.map(row => toSummary(row, false))],
       nextCursor: others.length > ACCOUNT_SESSION_PAGE_SIZE ? page[page.length - 1].id : null,
     };
   } catch (error: unknown) {
@@ -123,12 +157,14 @@ export async function listMyAccountSessions(
   }
 }
 
-const revokeInputSchema = z.object({ accountSessionId: z.string().uuid() }).strict();
+const revokeInputSchema = z.object({ accountSessionId: sessionReference, expectedCurrentSessionId: sessionReference }).strict();
+const revokeOthersInputSchema = z.object({ expectedCurrentSessionId: sessionReference }).strict();
 
 /**
  * Revokes one other session owned by the authenticated account. Unknown, foreign and already-revoked ids give the same
  * NOT_ACTIVE result, so the call reveals nothing about other accounts. The conditional update makes the terminal
  * transition happen once; the audit event commits with it. The original revokedAt and reason are never rewritten.
+ * A confirmation made for another current session is refused before any write (AccountSessionChangedError).
  */
 export async function revokeMyAccountSession(
   actor: ActorContext,
@@ -138,12 +174,13 @@ export async function revokeMyAccountSession(
   const sessionHash = requireVerifiedAccountSession(actor);
   const parsed = revokeInputSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError("Account session reference is invalid");
-  const targetId = parsed.data.accountSessionId.toLowerCase();
+  const { accountSessionId: targetId, expectedCurrentSessionId } = parsed.data;
   const db = dependencies.database ?? getPrisma();
   try {
     return await db.$transaction(async tx => {
       await lockAccountSessionOwner(tx, actor.userId, "NO KEY UPDATE");
       const currentId = await assertAccountSessionAllowedInTransaction(tx, actor.userId, sessionHash, "HELD");
+      assertConfirmedSession(currentId, expectedCurrentSessionId);
       if (currentId === targetId) return { status: "CURRENT_SESSION" as const };
       const now = dependencies.now?.() ?? new Date();
       const { count } = await tx.accountSession.updateMany({
@@ -158,7 +195,7 @@ export async function revokeMyAccountSession(
       return { status: "REVOKED" as const };
     });
   } catch (error: unknown) {
-    if (error instanceof UnauthenticatedError) throw error;
+    if (error instanceof UnauthenticatedError || error instanceof AccountSessionChangedError) throw error;
     throw toInfrastructureError("auth.revokeMyAccountSession", error, "Account session could not be revoked");
   }
 }
@@ -167,7 +204,8 @@ export async function revokeMyAccountSession(
  * Revokes every other session of the authenticated account and asks the provider to end them (ADR-0040).
  *
  * 1. Re-verify the exact current session (provider liveness and registry) and bind it to the ordinary actor.
- * 2. One transaction under the owner lock: recheck the current session, revoke every other registered session,
+ * 2. One transaction under the owner lock: recheck the current session, refuse a confirmation made for another one
+ *    (AccountSessionChangedError, before any write or provider call), revoke every other registered session,
  *    allocate the next owner generation with a pending boundary, and audit only when rows were newly revoked.
  * 3. After commit, outside any lock: one provider `others` logout with the verified JWT.
  * 4. Only CONFIRMED closes boundaries, and only up to this operation's generation. FAILED or UNCONFIRMED keeps them
@@ -178,9 +216,13 @@ export async function revokeMyAccountSession(
  */
 export async function revokeAllOtherMyAccountSessions(
   actor: ActorContext,
+  input: unknown,
   dependencies: AccountSessionManagementDependencies = {},
 ): Promise<RevokeOtherAccountSessionsResult> {
   const sessionHash = requireVerifiedAccountSession(actor);
+  const parsed = revokeOthersInputSchema.safeParse(input);
+  if (!parsed.success) throw new ValidationError("Account session reference is invalid");
+  const { expectedCurrentSessionId } = parsed.data;
   const live = await (dependencies.liveSession ?? getLiveExactSessionWithProviderLogout)();
   if (live.userId !== actor.userId || live.sessionHash !== sessionHash) throw new UnauthenticatedError();
   const db = dependencies.database ?? getPrisma();
@@ -190,6 +232,7 @@ export async function revokeAllOtherMyAccountSessions(
     local = await db.$transaction(async tx => {
       await lockAccountSessionOwner(tx, actor.userId, "NO KEY UPDATE");
       const currentId = await assertAccountSessionAllowedInTransaction(tx, actor.userId, sessionHash, "HELD");
+      assertConfirmedSession(currentId, expectedCurrentSessionId);
       const now = clock();
       const { count } = await tx.accountSession.updateMany({
         where: { userId: actor.userId, revokedAt: null, id: { not: currentId } },
@@ -205,7 +248,7 @@ export async function revokeAllOtherMyAccountSessions(
       return { revokedCount: count, generation };
     });
   } catch (error: unknown) {
-    if (error instanceof UnauthenticatedError) throw error;
+    if (error instanceof UnauthenticatedError || error instanceof AccountSessionChangedError) throw error;
     throw toInfrastructureError("auth.revokeAllOtherMyAccountSessions", error, "Account sessions could not be revoked");
   }
 

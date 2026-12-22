@@ -8,6 +8,7 @@
 // --header (Phase VI.7, scripts/header-visual-audit-profile.mjs) measures workspace and module headers instead and
 // accepts --output <dir>, --baseline <git-ref> (render that commit's app/ and src/ in the copy, for before captures)
 // and --compare <before-dir> (before | after sheets); its directories stay inside .artifacts/ (artifact-output-path.mjs).
+// --devices (scripts/account-devices-audit-profile.mjs) exercises account device management at eight widths.
 // --navigation (Phase VI.8, scripts/navigation-visual-audit-profile.mjs) measures the desktop sidebar and the mobile
 // bottom navigation with the same --output, --baseline and --compare options and the same directory safeguards.
 import assert from "node:assert/strict";
@@ -35,6 +36,7 @@ import {
 } from "./navigation-visual-audit-profile.mjs";
 import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS, expectedHomeAuditCases } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
+import { DEVICES_ROUTE, DEVICES_ROUTES, DEVICES_VIEWPORTS, exerciseAccountDevices, exerciseStaleDeviceConfirmation } from "./account-devices-audit-profile.mjs";
 import { assertSearchDirectoryLayout, exerciseNetworkDirectoryScope, exercisePatientDirectorySearch, SEARCH_DIRECTORY_ROUTES, SEARCH_DIRECTORY_VIEWPORTS } from "./search-directory-audit-profile.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
@@ -50,12 +52,13 @@ const stepTimeout = workspaceLiff ? 45_000 : 120_000;
 const headerProfile = process.argv.includes("--header");
 const navigationProfile = process.argv.includes("--navigation");
 const searchProfile = process.argv.includes("--search");
+const devicesProfile = process.argv.includes("--devices");
 const desktopOnly = process.argv.includes("--desktop");
-assert([homeOnly, headerProfile, navigationProfile, searchProfile].filter(Boolean).length <= 1, "Home, header, navigation and search are separate profiles");
+assert([homeOnly, headerProfile, navigationProfile, searchProfile, devicesProfile].filter(Boolean).length <= 1, "Home, header, navigation, search and devices are separate profiles");
 assert(!workspaceLiff || homeOnly || headerProfile || navigationProfile, "--liff is only supported with --home, --header or --navigation");
 assert(!desktopOnly || homeOnly || headerProfile, "--desktop is a focused recheck for --home or --header");
 /** Header and navigation evidence: --output, --baseline and --compare, a manifest, and screenshots of the first viewport. */
-const evidenceProfile = headerProfile || navigationProfile || searchProfile;
+const evidenceProfile = headerProfile || navigationProfile || searchProfile || devicesProfile;
 /** Home, header and navigation profiles sign in only their own roles and seed the multi-role Home accounts. */
 const profileMode = homeOnly || evidenceProfile;
 const progress = (message) => { if (profileMode) console.log(`[audit] ${message}`); };
@@ -68,6 +71,7 @@ const argument = (name) => {
 const baseline = evidenceProfile ? argument("--baseline") : null;
 assert(baseline === null || /^[\w./-]+$/u.test(baseline), "--baseline must be a plain git ref or commit");
 const defaultEvidenceDirectory = searchProfile ? ".artifacts/search-directory"
+  : devicesProfile ? ".artifacts/account-devices"
   : navigationProfile ? ".artifacts/navigation-visual-identity" : ".artifacts/workspace-header-visual-identity";
 const profileSuffix = `${workspaceLiff ? "-liff" : ""}${desktopOnly ? "-desktop" : ""}`;
 const defaultHomeDirectory = `.artifacts/home-visual-identity${profileSuffix}`;
@@ -92,6 +96,7 @@ const ROUTES = homeOnly ? HOME_AUDIT_ROUTES
   : headerProfile ? headerAuditRoutes({ liff: workspaceLiff })
   : navigationProfile ? navigationAuditRoutes({ liff: workspaceLiff })
   : searchProfile ? SEARCH_DIRECTORY_ROUTES
+  : devicesProfile ? DEVICES_ROUTES
   : Object.fromEntries(ROLES.map((role) => [role, ROUTE_LIST.filter((route) => route.role === role).map(({ path }) => path)]));
 const homeViewports = HOME_AUDIT_VIEWPORTS;
 const isDesktopRecheckWidth = (width) => Number(width) === 1440;
@@ -447,6 +452,8 @@ const nationalIdKeys = `1:${randomBytes(32).toString("base64")}`;
 /** providerLoginAlias -> synthetic Supabase session; access token -> user. */
 const sessionsByAlias = new Map();
 const usersByToken = new Map();
+/** What the synthetic provider answers to a logout request; the device exercise also makes it fail. */
+let providerLogoutStatus = 204;
 const provider = createServer(async (request, response) => {
   const url = new URL(request.url, "http://local.invalid");
   let status = 404;
@@ -465,9 +472,12 @@ const provider = createServer(async (request, response) => {
     const user = usersByToken.get((request.headers.authorization ?? "").replace(/^Bearer /u, ""));
     status = user ? 200 : 401;
     body = user ?? { code: "session_not_found", message: "Synthetic session expired" };
+  } else if (url.pathname === "/auth/v1/logout" && request.method === "POST") {
+    status = providerLogoutStatus;
+    body = status === 204 ? null : { code: "unexpected_failure", message: "Synthetic logout failure" };
   }
   response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-supabase-api-version": "2024-01-01" });
-  response.end(JSON.stringify(body));
+  response.end(body === null ? undefined : JSON.stringify(body));
 });
 
 function syntheticSession(authUrl, account) {
@@ -519,7 +529,7 @@ try {
     await resetDisposableDatabase();
     const { seedMobileLayoutFixture } = await jiti.import(resolve(root, "tests/mobile-layout/mobile-layout-fixture.ts"));
     fixturePrisma = (await jiti.import(resolve(root, "src/lib/db/prisma.ts"))).getPrisma();
-    const fixture = await seedMobileLayoutFixture({ tutorialIntake: tutorial?.intake, tutorialClosing: tutorial?.closing, tutorialStage: tutorial?.stage, homeOnly: profileMode && !searchProfile, longNamePatient: headerProfile || searchProfile });
+    const fixture = await seedMobileLayoutFixture({ tutorialIntake: tutorial?.intake, tutorialClosing: tutorial?.closing, tutorialStage: tutorial?.stage, homeOnly: profileMode && !searchProfile && !devicesProfile, longNamePatient: headerProfile || searchProfile });
     if (tutorial?.intake) {
       assert(fixture.intakeRelationshipId);
       fixture.relationshipId = fixture.intakeRelationshipId;
@@ -683,8 +693,12 @@ try {
   } else {
   const knownOverflow = new Set(allowlist.map(({ viewport, route }) => `${viewport} ${route}`));
   const viewports = homeOnly ? homeViewports : headerProfile ? HEADER_AUDIT_VIEWPORTS
-    : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : searchProfile ? SEARCH_DIRECTORY_VIEWPORTS : VIEWPORTS;
-  const runViewports = desktopOnly ? viewports.filter(({ width }) => isDesktopRecheckWidth(width)) : viewports;
+    : navigationProfile ? navigationAuditViewports({ liff: workspaceLiff }) : searchProfile ? SEARCH_DIRECTORY_VIEWPORTS : devicesProfile ? DEVICES_VIEWPORTS : VIEWPORTS;
+  // --devices --widths 390,1440 rechecks only the named widths.
+  const widths = devicesProfile && process.argv.includes("--widths") ? (argument("--widths") ?? "").split(",").map(Number) : null;
+  assert(!widths || widths.every((width) => viewports.some((viewport) => viewport.width === width)), "--widths names widths of the devices profile");
+  const runViewports = desktopOnly ? viewports.filter(({ width }) => isDesktopRecheckWidth(width))
+    : widths ? viewports.filter(({ width }) => widths.includes(width)) : viewports;
   for (const viewport of runViewports) {
     const reducedMotion = (navigationProfile && viewport.width === NAVIGATION_REDUCED_MOTION_WIDTH) || (searchProfile && viewport.width === 430);
     for (const [role, patterns] of Object.entries(ROUTES)) {
@@ -780,7 +794,7 @@ try {
               .filter((image) => image.getClientRects().length > 0).every((image) => image.complete));
           }
           // The header and navigation profiles keep the first viewport: the header, sidebar and bottom tabs.
-          await captureEvidence(page, file, !evidenceProfile || searchProfile);
+          await captureEvidence(page, file, !evidenceProfile || searchProfile || devicesProfile);
           if (navigationProfile && result.status === "ok") {
             const unresolveLinks = (measured) => ({
               ...measured,
@@ -1009,6 +1023,35 @@ try {
               });
             }
             if (searchProfile && role === "NETWORK_OWNER") await exerciseNetworkDirectoryScope(page);
+          }
+          if (!baseline && role === "PATIENT" && pattern === DEVICES_ROUTE && result.status === "ok"
+            && (devicesProfile || (!profileMode && [390, 1280].includes(viewport.width)))) {
+            const account = fixture.accounts.find((candidate) => candidate.role === role);
+            const { id: userId } = await database.user.findFirstOrThrow({ where: { authSubject: account.authSubject }, select: { id: true } });
+            await exerciseAccountDevices(page, {
+              database, userId, stepTimeout,
+              setProviderLogoutStatus: (status) => { providerLogoutStatus = status; },
+              capture: async (state, fullPage = true) => {
+                assert.equal(await page.evaluate(measureOverflow), null, `Device management state fits: ${state}`);
+                await captureEvidence(page, file.replace(/\.png$/u, `-${state}.png`), fullPage);
+              },
+            });
+            // The transport is the same at every width, so one phone and one desktop width are enough.
+            if ([390, 1280, 1440].includes(viewport.width)) {
+              const second = fixture.accounts.find((candidate) => candidate.role === "CAREGIVER");
+              const secondUser = await database.user.findFirstOrThrow({ where: { authSubject: second.authSubject }, select: { id: true } });
+              await exerciseStaleDeviceConfirmation(browser, {
+                base, password, database, stepTimeout,
+                contextOptions: { viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.phone, hasTouch: viewport.phone },
+                first: { ...account, userId }, second: { ...second, userId: secondUser.id },
+                // A new sign-in gets a new provider session_id; earlier tokens stay valid.
+                renewProviderSession: (candidate) => syntheticSession(authUrl, candidate),
+                capture: async (tab, state) => {
+                  assert.equal(await tab.evaluate(measureOverflow), null, `Device management state fits: ${state}`);
+                  await captureEvidence(tab, file.replace(/\.png$/u, `-${state}.png`), true);
+                },
+              });
+            }
           }
           if (!baseline && !profileMode && role === "ADMIN" && pattern === "/app/admin/legal" && result.status === "ok") {
             stage = "legal management from the authenticated shell";

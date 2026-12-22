@@ -1,6 +1,6 @@
 # Mobile layout audit
 
-`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It covers 112 of the 114 app pages; the other two are Workspace LIFF entries that cannot render without LINE (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)).
+`npm run test:mobile:layout` (`scripts/mobile-layout-audit.mjs`) renders every app page the fixture can open, signed in and public, in real Chromium at two phone viewports and one desktop viewport. It covers 113 of the 115 app pages; the other two are Workspace LIFF entries that cannot render without LINE (see [Coverage guard and exclusions](#coverage-guard-and-exclusions)).
 
 1. Saves a full-page screenshot of every route × viewport to `.artifacts/mobile-layout/<viewport>/<role>/<route>.png` (ignored by git) for human before/after review in redesign PRs. Screenshots are **not** compared pixel by pixel.
 2. On the phone viewports, checks for horizontal page overflow (`document.documentElement.scrollWidth > window.innerWidth + 1`). When a page overflows, it reports the deepest visible elements that extend past the viewport and are not inside a clipping scroller (tag, id, the start of the class attribute, up to 40 characters of text). Text comes from the synthetic fixture only.
@@ -82,6 +82,12 @@ Full-page screenshots draw fixed elements (the bottom tabs) once, at the positio
 The OWNER case at 390px also runs in the default audit. It exercises keyboard mode switching, Enter submission, an exact HN, independent filter submission, Escape to clear the applied term, history restoration, and focus after clearing. It saves the HN, expanded filters, collapsed applied filters, and filter-only empty state as additional PNGs. The search profile also checks that authorized network Hospital switching clears an exact HN and preserves the read-only explanation.
 
 To capture the prior layout, run `npm run test:mobile:layout -- --search --baseline 74ec4499ae62b384de23c700d5f59afb6aadd14f --output .artifacts/search-directory/before`. Each run resets the approved fixture database. Use separate output directories before comparing screenshots.
+
+## Account devices profile
+
+`npm run test:mobile:layout -- --devices --output .artifacts/account-devices/after` exercises `/app/settings/devices` as PATIENT at 320, 360, 375, 390, 430, 768, 1024 and 1440 CSS pixels (`scripts/account-devices-audit-profile.mjs`); `--widths 390,1440` limits it. It adds synthetic `AccountSession` rows, then uses the real page and Server Actions: one sign-out (cancelled, dropped connection, confirmed), paging, and signing out all others with a failing and then a successful provider answer. It checks the rows in PostgreSQL, focus, target sizes and overflow, and saves one PNG per state. The default audit runs the same exercise at 390 and 1280 px. The provider's logout answer is synthetic.
+
+At 390, 1280 and 1440 px it then opens two tabs in one new browser context, with new synthetic sessions of the PATIENT and CAREGIVER accounts. The second tab signs out and in while the first holds an open confirmation. The first tab's focus and visibility events are blocked, so the shell's refresh cannot help and the server has to refuse. The exercise compares sessions, generations, boundaries and audit events in PostgreSQL before and after, and revokes only the sessions it created.
 
 ## Known overflow allowlist
 
