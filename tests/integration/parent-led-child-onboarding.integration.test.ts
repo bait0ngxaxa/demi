@@ -45,6 +45,7 @@ import { completeWorkforceActivation, previewWorkforceActivation } from "@/modul
 import { expectEveryNativeServiceRequestable } from "./support/native-patient-services";
 import { provisionPatientFixture } from "./support/patient-provisioning";
 import { accountCreationLegalFields } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 // ADR-0018 / Phase O1: ADMIN bulk Parent registration and Parent-led Child onboarding.
 const db = getPrisma();
@@ -96,7 +97,7 @@ async function user(roles: Role[], options: { status?: UserStatus; nationalId?: 
     },
   });
   userIds.push(created.id);
-  return { userId: created.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: created.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function hospital(
@@ -119,7 +120,7 @@ async function member(
   const actor = await user([Role.HOSPITAL]);
   const hospitalStatus = (await db.hospital.findUniqueOrThrow({ where: { id: hospitalId }, select: { status: true } })).status;
   await db.hospitalMembership.create({ data: { hospitalId, userId: actor.userId, status, membershipType } });
-  return { ...actor, hospitalMemberships: [{ hospitalId, hospitalStatus, status, membershipType, profession: null }] };
+  return await signedInActor({ ...actor, hospitalMemberships: [{ hospitalId, hospitalStatus, status, membershipType, profession: null }] });
 }
 
 function childInput(parentHospitalId: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -184,6 +185,7 @@ afterEach(async () => {
     await tx.hospitalOnboardingApplication.deleteMany({ where: { hospitalId: { in: allHospitalIds } } });
     await tx.hospital.deleteMany({ where: { id: { in: allHospitalIds } } });
     await tx.userRole.deleteMany({ where: { userId: { in: allUserIds } } });
+    await tx.accountSession.deleteMany({ where: { userId: { in: allUserIds } } });
     await tx.user.deleteMany({ where: { id: { in: allUserIds } } });
     await tx.person.deleteMany({ where: { id: { in: allPersonIds } } });
   });
@@ -331,7 +333,7 @@ describe("O1-B: public onboarding is for Parents only", () => {
       const applicant = await user([], { status: UserStatus.PROVISIONED });
       await db.user.update({ where: { id: applicant.userId }, data: { authSubject: randomUUID() } });
       const application = await db.hospitalOnboardingApplication.create({ data: { hospitalId: target.id, applicantUserId: applicant.userId, status: "PENDING" } });
-      await expect(approveHospitalOnboarding({ applicationId: application.id, reviewerUserId: admin.userId })).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(approveHospitalOnboarding(admin, { applicationId: application.id })).rejects.toMatchObject({ code: "CONFLICT" });
       expect((await db.hospital.findUniqueOrThrow({ where: { id: target.id } })).status).toBe(HospitalStatus.PENDING_VERIFICATION);
     }
   });
@@ -484,8 +486,9 @@ describe("O1-C: Parent creates a Child and invites its first OWNER", () => {
     expect(await listChildOwnerInvitationsForActor(invitee, { database: db })).toEqual([]);
     expect(await listManagedChildFacilities(parentOwner, { parentHospitalId: parent.id }, { database: db }))
       .toEqual(expect.arrayContaining([expect.objectContaining({ child: expect.objectContaining({ id: created.child.id }), invitation: expect.objectContaining({ delivery: "ADMIN_RESET_REQUIRED" }) })]));
+    // The takeover lock suspended this account, so its session authorizes nothing any more (ADR-0041).
     await expect(acceptChildOwnerInvitation(invitee, { membershipId: membership.id }, { database: db }))
-      .rejects.toMatchObject({ code: "NOT_FOUND" });
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
 
     let acceptedPassword = "caregiver-claimed-password-2026";
     let providerSubject = originalAuthSubject;
@@ -554,7 +557,9 @@ describe("O1-C: Parent creates a Child and invites its first OWNER", () => {
 
     const invitations = await listChildOwnerInvitationsForActor(invitee, { database: db });
     expect(invitations).toEqual([expect.objectContaining({ membershipId: membership.id })]);
-    await acceptChildOwnerInvitation(invitee, { membershipId: membership.id }, { database: db });
+    // The completed reset revoked every earlier session; the invitee accepts from a new sign-in.
+    await expect(acceptChildOwnerInvitation(invitee, { membershipId: membership.id }, { database: db })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    await acceptChildOwnerInvitation(await signedInActor({ ...invitee }), { membershipId: membership.id }, { database: db });
     expect(await db.hospitalMembership.findUniqueOrThrow({ where: { id: membership.id } })).toMatchObject({ status: MembershipStatus.ACTIVE });
     expect(await db.hospital.findUniqueOrThrow({ where: { id: created.child.id } })).toMatchObject({ status: HospitalStatus.ACTIVE });
   });
@@ -632,7 +637,9 @@ describe("O1-C: Parent creates a Child and invites its first OWNER", () => {
     expect(await db.hospitalMembership.findUniqueOrThrow({ where: { id: membership.id } })).toMatchObject({ status: MembershipStatus.INVITED });
     expect(await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: patient.relationshipId } })).toMatchObject({ endedAt: null });
     expect(await listChildOwnerInvitationsForActor(invitee, { database: db })).toEqual([expect.objectContaining({ membershipId: membership.id })]);
-    await acceptChildOwnerInvitation(invitee, { membershipId: membership.id }, { database: db });
+    // The completed reset revoked every earlier session; the invitee accepts from a new sign-in.
+    await expect(acceptChildOwnerInvitation(invitee, { membershipId: membership.id }, { database: db })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    await acceptChildOwnerInvitation(await signedInActor({ ...invitee }), { membershipId: membership.id }, { database: db });
     expect(await db.hospitalMembership.findUniqueOrThrow({ where: { id: membership.id } })).toMatchObject({ status: MembershipStatus.ACTIVE });
     expect(await db.hospital.findUniqueOrThrow({ where: { id: created.child.id } })).toMatchObject({ status: HospitalStatus.ACTIVE });
   });
@@ -1046,7 +1053,7 @@ describe("O1-E: denials", () => {
     await db.osmHospitalRelationship.create({ data: { userId: applicant.userId, hospitalId: other.id, status: MembershipStatus.SUSPENDED } });
     const application = await db.hospitalOnboardingApplication.create({ data: { hospitalId: pending.id, applicantUserId: applicant.userId, status: "PENDING" } });
     const audits = await db.auditEvent.count();
-    await expect(approveHospitalOnboarding({ applicationId: application.id, reviewerUserId: admin.userId })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(approveHospitalOnboarding(admin, { applicationId: application.id })).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await db.hospitalOnboardingApplication.findUniqueOrThrow({ where: { id: application.id } })).toEqual(application);
     expect(await db.hospital.findUniqueOrThrow({ where: { id: pending.id } })).toMatchObject({ status: HospitalStatus.PENDING_VERIFICATION });
     expect(await db.user.findUniqueOrThrow({ where: { id: applicant.userId } })).toMatchObject({ status: UserStatus.PROVISIONED });

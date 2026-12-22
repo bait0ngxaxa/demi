@@ -36,6 +36,7 @@ import { generateWorkforceActivationCredential, hashWorkforceActivationToken } f
 import { completeWorkforceActivation, listWorkforce } from "@/modules/workforce/services/workforce-service";
 import { POST as postLookup } from "../../app/api/v1/self-registration/lookup/route";
 import { accountCreationLegalFields, clearLegalRecords } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 
@@ -72,6 +73,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -119,13 +121,13 @@ async function createOwner(hospitalId: string): Promise<{ actor: ActorContext; u
   return {
     userId: user.id,
     nationalId,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: [Role.HOSPITAL],
       hospitalMemberships: [{ hospitalId, membershipType: MembershipType.OWNER, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 

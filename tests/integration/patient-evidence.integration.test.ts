@@ -19,6 +19,7 @@ import {
 import type { PatientEvidenceStorage } from "@/modules/patient-evidence/storage/patient-evidence-storage";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 let sequence = 0;
@@ -51,6 +52,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -94,7 +96,7 @@ async function createHospitalActor(input: {
 
   return {
     userId: user.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: [Role.HOSPITAL],
@@ -108,7 +110,7 @@ async function createHospitalActor(input: {
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 

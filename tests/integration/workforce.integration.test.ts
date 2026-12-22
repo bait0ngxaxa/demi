@@ -30,6 +30,7 @@ import { hashWorkforceActivationToken } from "@/modules/workforce/services/activ
 import { createCaregiverInvitation } from "@/modules/family/services/caregiver-relationship-service";
 import { createCaregiverAccountFromInvitation } from "@/modules/family/services/caregiver-account-claim-service";
 import { accountCreationLegalFields, clearLegalRecords } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 
@@ -94,6 +95,7 @@ async function clearDatabase(): Promise<void> {
   await prisma.hospitalServiceAreaEligibility.deleteMany();
   await prisma.hospitalMembership.deleteMany();
   await prisma.userRole.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -132,7 +134,7 @@ async function createOwner(hospitalCode = "INTEGRATION-WF"): Promise<{
 
   return {
     hospitalId: hospital.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: [Role.HOSPITAL],
@@ -146,7 +148,7 @@ async function createOwner(hospitalCode = "INTEGRATION-WF"): Promise<{
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 
@@ -424,13 +426,13 @@ describe("Phase 4B workforce PostgreSQL workflow", () => {
       select: { id: true },
     });
     await prisma.patientProfile.create({ data: { personId: inviterPerson.id } });
-    const caregiverPatientActor: ActorContext = {
+    const caregiverPatientActor: ActorContext = await signedInActor({
       userId: inviter.id,
       personId: inviterPerson.id,
       roles: [Role.PATIENT],
       hospitalMemberships: [],
       osmHospitalRelationships: [],
-    };
+    });
     const invitation = await createCaregiverInvitation(caregiverPatientActor, { nationalId: nationalIds.active }, {
       database: prisma,
       rateLimiter: { consume: async () => true },

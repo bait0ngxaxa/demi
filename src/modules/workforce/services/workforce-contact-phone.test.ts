@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { fingerprintWorkforceBulkSubmission } from "./workforce-bulk-submission";
 import { updateWorkforceContactPhone } from "./workforce-service";
+import { boundActor, withAuthorizedSession } from "../../../../tests/support/authorized-session-mock";
 
 const hospitalId = "11111111-1111-4111-8111-111111111111";
 const relationshipId = "22222222-2222-4222-8222-222222222222";
 const actorId = "33333333-3333-4333-8333-333333333333";
 const updatedAt = new Date("2026-10-24T10:00:00.000Z");
-const owner: ActorContext = { userId: actorId, personId: actorId, roles: [Role.HOSPITAL], hospitalMemberships: [{ hospitalId, membershipType: MembershipType.OWNER, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }], osmHospitalRelationships: [] };
+const owner: ActorContext = boundActor({ userId: actorId, personId: actorId, roles: [Role.HOSPITAL], hospitalMemberships: [{ hospitalId, membershipType: MembershipType.OWNER, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }], osmHospitalRelationships: [] });
 const input = { kind: "staff" as const, targetHospitalId: hospitalId, relationshipId, expectedUpdatedAt: updatedAt.toISOString(), contactPhone: "081-234-5678" };
 
 function databaseFixture() {
@@ -20,7 +21,7 @@ function databaseFixture() {
     osmHospitalRelationship: { updateMany: update, findUniqueOrThrow: vi.fn().mockResolvedValue({ id: relationshipId, hospitalId, updatedAt }) },
     auditEvent: { create: audit },
   };
-  const database = { $transaction: vi.fn(async (operation: (transaction: typeof tx) => Promise<unknown>) => operation(tx)) } as unknown as PrismaClient;
+  const database = { $transaction: vi.fn(async (operation: (transaction: typeof tx) => Promise<unknown>) => operation(withAuthorizedSession(tx))) } as unknown as PrismaClient;
   return { database, tx, update, audit };
 }
 

@@ -17,7 +17,7 @@ import {
 } from "@/modules/account-security/adapters/supabase-account-security-provider";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
-import { assertActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { lockFirstCredentialOperation } from "@/modules/identity/services/first-credential-serialization";
 import { unlinkLineBindingForSuspectedTakeover } from "@/modules/line/services/line-account-service";
 import { personHospitalIds } from "@/modules/patient-hospital-profile/services/patient-name-correction-service";
@@ -123,7 +123,7 @@ export async function lockSuspectedTakeover(
   let locked: { lockId: string; userId: string; authSubject: string | null; providerState: UserTakeoverProviderState; alreadyLocked: boolean };
   try {
     locked = await runSerializableTransaction(database, async (transaction) => {
-      await assertActorSessionInTransaction(transaction, actor);
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       await assertOwnerInDatabase(transaction, actor.userId, targetHospitalId);
       const target = await locateTarget(transaction, kind, targetHospitalId, relationshipId);
       if (!target) throw new NotFoundError();

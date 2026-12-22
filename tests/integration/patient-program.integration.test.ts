@@ -63,6 +63,7 @@ import {
 import { bookletPlan, dreamCard, oneMonthGoalPayload, oneMonthPlan, routineTable, withDefaults } from "./support/booklet-forms";
 import { withProgramGoalPlan } from "./support/program-followups";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
+import { signedInActor } from "../support/signed-in-actor";
 
 /*
  * Phase R1 (SR-D5/SR-D8): these Program tests are not about round sequencing, so writes are placed in
@@ -152,6 +153,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -203,7 +205,7 @@ async function createHospitalActor(input: {
 
   return {
     userId: user.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: [Role.HOSPITAL],
@@ -217,7 +219,7 @@ async function createHospitalActor(input: {
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 

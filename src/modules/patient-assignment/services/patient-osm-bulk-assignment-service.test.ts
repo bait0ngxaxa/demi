@@ -19,6 +19,7 @@ import {
   type PatientOsmAssignmentDatabase,
 } from "./patient-osm-assignment-service";
 import { BulkAssignmentSelectionUnavailableError } from "./patient-osm-bulk-assignment-errors";
+import { boundActor, withAuthorizedSession } from "../../../../tests/support/authorized-session-mock";
 
 type AuditRecord = {
   actorUserId: string | null;
@@ -53,7 +54,7 @@ function fingerprintOf(ids: readonly string[]): string {
 }
 
 function actorWith(membershipType: MembershipType, overrides: Partial<ActorContext> = {}): ActorContext {
-  return {
+  return boundActor({
     userId: ownerUserId,
     personId: "77777777-7777-4777-8777-777777777777",
     roles: [Role.HOSPITAL],
@@ -68,7 +69,7 @@ function actorWith(membershipType: MembershipType, overrides: Partial<ActorConte
     ],
     osmHospitalRelationships: [],
     ...overrides,
-  };
+  });
 }
 
 type FakeRelationship = {
@@ -179,7 +180,7 @@ function createFakeDatabase(input: {
       };
 
       try {
-        return await operation(transaction as unknown as Prisma.TransactionClient);
+        return await operation(withAuthorizedSession(transaction) as unknown as Prisma.TransactionClient);
       } catch (error: unknown) {
         state.relationships = snapshot.relationships;
         state.audits = snapshot.audits;
@@ -305,7 +306,7 @@ describe("assignOsmToPatients", () => {
 
     await expect(
       assignOsmToPatients(
-        { ...suspended, hospitalMemberships: suspended.hospitalMemberships.map((membership) => ({ ...membership, status: MembershipStatus.SUSPENDED })) },
+        boundActor({ ...suspended, hospitalMemberships: suspended.hospitalMemberships.map((membership) => ({ ...membership, status: MembershipStatus.SUSPENDED })) }),
         request(ids),
         { database, now: () => now },
       ),

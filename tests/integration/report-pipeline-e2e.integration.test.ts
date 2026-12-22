@@ -14,6 +14,7 @@ import { toServiceDateOnly } from "@/shared/time/service-date";
 import { createTemplateUpload, type ImportTestHospital, type TemplateRow } from "./support/patient-import-template-upload";
 import { bookletPlan, oneMonthPlan } from "./support/booklet-forms";
 import { clearProgramRoundCompletions } from "./support/program-rounds";
+import { signedInActor } from "../support/signed-in-actor";
 
 /**
  * P1 Part D: proves the Hospital workbook export end to end. Every care record is written through the Server
@@ -30,7 +31,7 @@ vi.mock("@/modules/auth/services/application-access-service", () => ({
     if (!session.userId) throw new Error("No signed-in test actor");
     const access = await resolveActorAccessByUserId(session.userId);
     if (access.status !== "AUTHORIZED") throw new Error(`Test actor is not authorized: ${access.status}`);
-    return access.actor;
+    return signedInActor(access.actor);
   },
 }));
 
@@ -190,6 +191,7 @@ async function cleanup(): Promise<void> {
   await prisma.osmHospitalRelationship.deleteMany({ where: { hospitalId: { in: hospitalIds } } });
   await prisma.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitalIds } } });
   await prisma.userRole.deleteMany({ where: { userId: { in: allUserIds } } });
+  await prisma.accountSession.deleteMany({ where: { userId: { in: allUserIds } } });
   await prisma.user.deleteMany({ where: { id: { in: allUserIds } } });
   await prisma.person.deleteMany({ where: { id: { in: [...personIds, ...relationships.map((relationship) => relationship.patientProfile.personId)] } } });
   await prisma.hospital.deleteMany({ where: { id: { in: hospitalIds } } });

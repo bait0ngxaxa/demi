@@ -5,6 +5,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { ApplicationError, ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 import { FAMILY_APPOINTMENT_LATEST_READ_CONTRACT, FAMILY_APPOINTMENT_READ_CONTRACTS, isFamilyAppointmentReadContract, olderFamilyAppointmentReadContracts } from "../domain/appointment-grant-contract";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
@@ -52,6 +53,7 @@ export async function proposeAppointmentGrant(
   const now = appointmentGrantNow(dependencies);
   try {
     return await runSerializableTransaction(dependencies.database ?? getPrisma(), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const patient = await patientSelf(transaction, actor);
       const parent = await transaction.caregiverRelationship.findFirst({
         where: { id: parsed.data.caregiverRelationshipId, patientProfileId: patient.id, status: "ACTIVE",
@@ -94,6 +96,7 @@ export async function acceptAppointmentGrant(
   const now = appointmentGrantNow(dependencies);
   try {
     await runSerializableTransaction(dependencies.database ?? getPrisma(), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const where = { id: parsed.data, ...appointmentGrantCaregiverWhere(actor, "PENDING") };
       const grant = await transaction.caregiverAppointmentGrant.findFirst({
         where, select: { contractVersion: true, caregiverRelationshipId: true, patientHospitalRelationshipId: true },
@@ -136,6 +139,7 @@ export async function revokeAppointmentGrant(
   const now = appointmentGrantNow(dependencies);
   try {
     await runSerializableTransaction(dependencies.database ?? getPrisma(), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const where = { id: parsed.data, ...appointmentGrantOwnerWhere(actor), contractVersion: { in: [...FAMILY_APPOINTMENT_READ_CONTRACTS] }, status: { in: ["PENDING", "ACTIVE"] as ("PENDING" | "ACTIVE")[] } };
       const grant = await transaction.caregiverAppointmentGrant.findFirst({ where, select: { status: true, contractVersion: true } });
       if (!grant) throw new NotFoundError();

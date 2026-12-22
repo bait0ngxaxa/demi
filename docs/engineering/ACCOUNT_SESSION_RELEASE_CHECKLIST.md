@@ -50,5 +50,4 @@ No simulated result above may be reported as live evidence.
 
 ## Also outstanding
 
-- Product Owner confirmation of the ADR-0040 sensitive-mutation scope (Tier 2 and 3 have no in-transaction recheck).
-- Tier 2 in-transaction recheck follow-up (ADR-0040 "Unresolved").
+- Product Owner confirmation that Tier 3 mutations keep request-entry authorization only (ADR-0040). Tier 2 mutations recheck the session in their transaction (ADR-0041).

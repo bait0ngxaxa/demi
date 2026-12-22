@@ -29,6 +29,8 @@ import { hashIdentityReference } from "@/modules/identity/services/identity-serv
 import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
 import { assertPasswordNotPersonal } from "@/modules/auth/domain/password-personal-info";
+import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
   assertAccountCreationLegalIsCurrent,
@@ -611,13 +613,13 @@ export async function getHospitalOnboardingApplication(
 }
 
 export async function approveHospitalOnboarding(
-  input: { applicationId: string; reviewerUserId: string },
+  actor: ActorContext,
+  input: { applicationId: string },
   dependencies: HospitalOnboardingDependencies = {},
 ): Promise<{ applicationId: string }> {
   const parsedApplicationId = hospitalOnboardingApplicationIdSchema.safeParse(input.applicationId);
-  const parsedReviewerId = hospitalOnboardingApplicationIdSchema.safeParse(input.reviewerUserId);
 
-  if (!parsedApplicationId.success || !parsedReviewerId.success) {
+  if (!parsedApplicationId.success) {
     throw new ValidationError("Hospital onboarding review data is invalid");
   }
 
@@ -626,7 +628,8 @@ export async function approveHospitalOnboarding(
 
   try {
     const result = await runSerializableTransaction(database, async (transaction) => {
-      await assertPlatformAdmin(transaction, parsedReviewerId.data);
+      await assertRequiredActorSessionInTransaction(transaction, actor);
+      await assertPlatformAdmin(transaction, actor.userId);
 
       const application = await transaction.hospitalOnboardingApplication.findUnique({
         where: { id: parsedApplicationId.data },
@@ -656,7 +659,7 @@ export async function approveHospitalOnboarding(
         data: {
           status: HospitalOnboardingApplicationStatus.APPROVED,
           reviewedAt: now(),
-          reviewedByUserId: parsedReviewerId.data,
+          reviewedByUserId: actor.userId,
         },
       });
 
@@ -758,7 +761,7 @@ export async function approveHospitalOnboarding(
 
       await recordAuditEvent(
         {
-          actorUserId: parsedReviewerId.data,
+          actorUserId: actor.userId,
           action: "hospital_onboarding.approved",
           resourceType: "HospitalOnboardingApplication",
           resourceId: application.id,
@@ -780,14 +783,14 @@ export async function approveHospitalOnboarding(
 }
 
 export async function rejectHospitalOnboarding(
-  input: { applicationId: string; reviewerUserId: string; rejectionReason?: string },
+  actor: ActorContext,
+  input: { applicationId: string; rejectionReason?: string },
   dependencies: HospitalOnboardingDependencies = {},
 ): Promise<{ applicationId: string }> {
   const parsedApplicationId = hospitalOnboardingApplicationIdSchema.safeParse(input.applicationId);
-  const parsedReviewerId = hospitalOnboardingApplicationIdSchema.safeParse(input.reviewerUserId);
   const parsedReason = hospitalOnboardingRejectionSchema.safeParse(input.rejectionReason);
 
-  if (!parsedApplicationId.success || !parsedReviewerId.success || !parsedReason.success) {
+  if (!parsedApplicationId.success || !parsedReason.success) {
     throw new ValidationError("Hospital onboarding review data is invalid");
   }
 
@@ -796,7 +799,8 @@ export async function rejectHospitalOnboarding(
 
   try {
     return await database.$transaction(async (transaction) => {
-      await assertPlatformAdmin(transaction, parsedReviewerId.data);
+      await assertRequiredActorSessionInTransaction(transaction, actor);
+      await assertPlatformAdmin(transaction, actor.userId);
 
       const application = await transaction.hospitalOnboardingApplication.findUnique({
         where: { id: parsedApplicationId.data },
@@ -819,7 +823,7 @@ export async function rejectHospitalOnboarding(
         data: {
           status: HospitalOnboardingApplicationStatus.REJECTED,
           reviewedAt: now(),
-          reviewedByUserId: parsedReviewerId.data,
+          reviewedByUserId: actor.userId,
           rejectionReason: parsedReason.data ?? null,
         },
       });
@@ -830,7 +834,7 @@ export async function rejectHospitalOnboarding(
 
       await recordAuditEvent(
         {
-          actorUserId: parsedReviewerId.data,
+          actorUserId: actor.userId,
           action: "hospital_onboarding.rejected",
           resourceType: "HospitalOnboardingApplication",
           resourceId: application.id,

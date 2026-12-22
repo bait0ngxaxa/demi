@@ -6,6 +6,7 @@ import {
   ForbiddenError,
   InfrastructureError,
   NotFoundError,
+  UnauthenticatedError,
   ValidationError,
 } from "@/shared/errors/application-error";
 
@@ -235,9 +236,8 @@ describe("hospital onboarding review Server Actions", () => {
 
     expect(result).toEqual({ status: "SUCCESS", decision: "APPROVED" });
     expect(mocks.actor).toHaveBeenCalledTimes(1);
-    expect(mocks.approve).toHaveBeenCalledExactlyOnceWith({
+    expect(mocks.approve).toHaveBeenCalledExactlyOnceWith(ADMIN_ACTOR, {
       applicationId: APPLICATION_ID,
-      reviewerUserId: ADMIN_ACTOR.userId,
     });
     expect(mocks.approve.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.revalidatePath.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
@@ -280,9 +280,8 @@ describe("hospital onboarding review Server Actions", () => {
     );
 
     expect(result).toEqual({ status: "SUCCESS", decision: "REJECTED" });
-    expect(mocks.reject).toHaveBeenCalledExactlyOnceWith({
+    expect(mocks.reject).toHaveBeenCalledExactlyOnceWith(ADMIN_ACTOR, {
       applicationId: APPLICATION_ID,
-      reviewerUserId: ADMIN_ACTOR.userId,
       rejectionReason,
     });
     expect(mocks.reject.mock.invocationCallOrder[0]).toBeLessThan(
@@ -305,9 +304,8 @@ describe("hospital onboarding review Server Actions", () => {
       ),
     ).rejects.toThrow("redirect:/app/admin/hospital-onboarding/" + APPLICATION_ID);
 
-    expect(mocks.reject).toHaveBeenCalledExactlyOnceWith({
+    expect(mocks.reject).toHaveBeenCalledExactlyOnceWith(ADMIN_ACTOR, {
       applicationId: APPLICATION_ID,
-      reviewerUserId: ADMIN_ACTOR.userId,
       rejectionReason: "เหตุผลที่ส่งแบบฟอร์ม",
     });
     expect(mocks.revalidatePath).toHaveBeenCalledTimes(3);
@@ -316,6 +314,7 @@ describe("hospital onboarding review Server Actions", () => {
   it.each([
     ["CONFLICT", "คำขอนี้ถูกดำเนินการไปแล้วหรือไม่อยู่ในสถานะที่ดำเนินการได้", "CONFLICT"],
     ["FORBIDDEN", "บัญชีนี้ไม่มีสิทธิ์ดำเนินการตรวจสอบคำขอ", "FORBIDDEN"],
+    ["UNAUTHENTICATED", "บัญชีนี้ไม่มีสิทธิ์ดำเนินการตรวจสอบคำขอ", "FORBIDDEN"],
     ["NOT_FOUND", "ไม่พบคำขอที่ต้องการตรวจสอบ", "NOT_FOUND"],
     ["VALIDATION", "กรุณาตรวจสอบเหตุผลที่ปฏิเสธให้ถูกต้อง", "INVALID_INPUT"],
     [
@@ -329,6 +328,7 @@ describe("hospital onboarding review Server Actions", () => {
       const failures = {
         CONFLICT: new ConflictError("raw internal detail"),
         FORBIDDEN: new ForbiddenError("raw internal detail"),
+        UNAUTHENTICATED: new UnauthenticatedError("raw internal detail"),
         NOT_FOUND: new NotFoundError("raw internal detail"),
         VALIDATION: new ValidationError("raw internal detail"),
         INFRASTRUCTURE: new InfrastructureError("raw internal detail"),

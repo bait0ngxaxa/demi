@@ -8,6 +8,7 @@ import { acceptAppointmentGrant, proposeAppointmentGrant, revokeAppointmentGrant
 import { getAppointmentGrantManagement } from "@/modules/family/services/appointment-grant-management-query-service";
 import { getDelegatedAppointment, listDelegatedAppointments } from "@/modules/family/services/delegated-appointment-query-service";
 import { revokeCaregiverRelationship, withdrawOwnCaregiverRelationship } from "@/modules/family/services/caregiver-relationship-service";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const now = new Date("2026-10-02T00:00:00.000Z");
@@ -16,7 +17,7 @@ const deps = { database: db, now: () => now };
 async function actor(roles: Role[] = []): Promise<ActorContext> {
   const person = await db.person.create({ data: { identityKeyHash: randomUUID(), givenName: "ทดสอบ", familyName: "เดมี" } });
   const user = await db.user.create({ data: { personId: person.id, status: "ACTIVE", authSubject: randomUUID(), roles: { create: roles.map((role) => ({ role })) } } });
-  return { userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function withIndependentRole(account: ActorContext, kind: "OSM" | "MEMBER" | "OWNER" | "ADMIN" | "PATIENT", hospitalId: string): Promise<ActorContext> {
@@ -24,14 +25,14 @@ async function withIndependentRole(account: ActorContext, kind: "OSM" | "MEMBER"
   await db.userRole.create({ data: { userId: account.userId, role } });
   if (kind === "MEMBER" || kind === "OWNER") {
     await db.hospitalMembership.create({ data: { userId: account.userId, hospitalId, membershipType: kind, status: "ACTIVE" } });
-    return { ...account, roles: [...account.roles, role], hospitalMemberships: [{ hospitalId, membershipType: kind, profession: null, status: "ACTIVE", hospitalStatus: "ACTIVE" }] };
+    return await signedInActor({ ...account, roles: [...account.roles, role], hospitalMemberships: [{ hospitalId, membershipType: kind, profession: null, status: "ACTIVE", hospitalStatus: "ACTIVE" }] });
   }
   if (kind === "OSM") {
     await db.osmHospitalRelationship.create({ data: { userId: account.userId, hospitalId, status: "ACTIVE" } });
-    return { ...account, roles: [...account.roles, role], osmHospitalRelationships: [{ hospitalId, status: "ACTIVE", hospitalStatus: "ACTIVE" }] };
+    return await signedInActor({ ...account, roles: [...account.roles, role], osmHospitalRelationships: [{ hospitalId, status: "ACTIVE", hospitalStatus: "ACTIVE" }] });
   }
   if (kind === "PATIENT") await db.patientProfile.create({ data: { personId: account.personId } });
-  return { ...account, roles: [...account.roles, role] };
+  return await signedInActor({ ...account, roles: [...account.roles, role] });
 }
 
 async function fixture(): Promise<{ patient: ActorContext; caregiver: ActorContext; profileId: string; parentId: string; phrId: string; hospitalId: string }> {
@@ -96,6 +97,7 @@ async function clear(): Promise<void> {
   ]);
   await db.hospitalServiceAreaEligibility.deleteMany();
   await db.workforceActivation.deleteMany();
+  await db.accountSession.deleteMany();
   await db.user.deleteMany();
   await db.hospital.deleteMany();
   await db.person.deleteMany();
@@ -200,7 +202,7 @@ describe("Phase 17F.2 appointment grants PostgreSQL", () => {
     if (kind === "caregiverPerson") {
       const other = await actor();
       await expect(db.user.update({ where: { id: f.caregiver.userId }, data: { personId: other.personId } })).rejects.toThrow();
-      await expect(proposeAppointmentGrant({ ...f.patient, personId: other.personId }, proposal(f), deps)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(proposeAppointmentGrant(await signedInActor({ ...f.patient, personId: other.personId }), proposal(f), deps)).rejects.toMatchObject({ code: "FORBIDDEN" });
       return;
     }
     await expect(proposeAppointmentGrant(f.patient, proposal(f), deps)).rejects.toMatchObject({ code: kind.startsWith("patient") ? "FORBIDDEN" : "NOT_FOUND" });
@@ -225,7 +227,7 @@ describe("Phase 17F.2 appointment grants PostgreSQL", () => {
     const f = await fixture(); const other = await fixture();
     const { grantId } = await proposeAppointmentGrant(f.patient, proposal(f), deps);
     await expect(acceptAppointmentGrant(other.caregiver, grantId, deps)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(acceptAppointmentGrant({ ...f.caregiver, personId: other.caregiver.personId }, grantId, deps)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(acceptAppointmentGrant(await signedInActor({ ...f.caregiver, personId: other.caregiver.personId }), grantId, deps)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await acceptAppointmentGrant(f.caregiver, grantId, deps);
     await expect(revokeAppointmentGrant(other.patient, grantId, deps)).rejects.toMatchObject({ code: "NOT_FOUND" });
     for (const id of [await appointment(other), randomUUID()]) {
@@ -314,7 +316,8 @@ describe("Phase 17F.2 appointment grants PostgreSQL", () => {
       } else await db.hospital.update({ where: { id: f.hospitalId }, data: { status: enabled ? "ACTIVE" : kind } });
     }
     await eligibility(false);
-    await expect(acceptAppointmentGrant(f.caregiver, grantId, deps)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    // The acting account itself is refused before the grant is looked up (ADR-0041).
+    await expect(acceptAppointmentGrant(f.caregiver, grantId, deps)).rejects.toMatchObject({ code: kind === "caregiver" ? "FORBIDDEN" : "NOT_FOUND" });
     await eligibility(true); await acceptAppointmentGrant(f.caregiver, grantId, deps);
     const id = await appointment(f);
     await eligibility(false);

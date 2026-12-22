@@ -193,7 +193,7 @@ Risk model:
 - **Tier 2** grants or removes authority over other accounts or organisations.
 - **Tier 3** changes domain data.
 
-Every listed entry point resolves the actor freshly through `getProtectedApplicationActor` (registry check before the transaction). "Recheck" means `assertActorSessionInTransaction` / `assertAccountSessionAllowedInTransaction` inside the mutation's transaction, taken first (actor `User` then its `AccountSession`, both `FOR SHARE`, before any domain lock).
+Every listed entry point resolves the actor freshly through `getProtectedApplicationActor` (registry check before the transaction). "Recheck" means `assertRequiredActorSessionInTransaction` ([ADR-0041](./0041-transactional-session-authorization.md)) / `assertAccountSessionAllowedInTransaction` inside the mutation's transaction, taken first (actor `User` then its `AccountSession`, both `FOR SHARE`, before any domain lock).
 
 | Tier | Operation (entry point) | Transaction and locks | In-transaction recheck | Tests |
 | --- | --- | --- | --- | --- |
@@ -205,19 +205,19 @@ Every listed entry point resolves the actor freshly through `getProtectedApplica
 | 1 | Mediated reset issuance (`issueMediatedPasswordResetAction`) | serializable; target credential lock | yes, first statement | helper integration; existing reset suite |
 | 1 | Suspected-takeover lock (`lockSuspectedTakeoverAction`) | serializable; target credential lock | yes, first statement | helper integration; existing suite |
 | 1 | Mediated reset completion | capability, not a session | n/a (credential reset revokes all sessions) | reset suite |
-| 2 | User record deletion, workforce person-name correction | service transactions | **no**: fresh authorization at entry only | — |
-| 2 | Membership and OSM suspension, membership changes, hospital suspension and restore, governance | service transactions | **no**: fresh authorization at entry only | — |
-| 2 | Family and caregiver grants (propose, accept, revoke) | service transactions | **no**: fresh authorization at entry only | — |
+| 2 | User record deletion, person-name correction | service transactions | yes, first statement (ADR-0041) | sensitive-session integration |
+| 2 | Membership and OSM suspension, membership changes, hospital suspension and restore, governance | service transactions | yes, first statement (ADR-0041) | sensitive-session integration |
+| 2 | Family and caregiver grants (propose, accept, revoke) | service transactions | yes, first statement (ADR-0041) | sensitive-session integration |
 | 3 | Patient health data, evidence upload, appointments, follow-ups, reports | service transactions | **no**: fresh authorization at entry only | — |
 
 What each class means:
 
 - **Requests authorized after a revocation commits** are denied on every path above.
-- **Requests already authorized before the commit:** Tier 2 and 3 mutations may still commit. The window is one request, bounded by the database transaction and its timeouts.
+- **Requests already authorized before the commit:** Tier 3 mutations may still commit. The window is one request, bounded by the database transaction and its timeouts.
 - **Rechecked transactions** are serialized against the revocation: either they commit first, or they roll back with `UNAUTHENTICATED`.
 - **External side effects** cannot be rolled back: provider credential updates, LINE pushes, provider logouts, and evidence files already uploaded or downloaded through a signed URL.
 
-**Unresolved (engineering follow-up, not an approved reduction):** extend the first-statement recheck to the Tier 2 operations above. Each needs its own lock-order review, because several lock target `User` rows that may equal the actor's. Risk if left: an administrator whose session is revoked during a request can complete that one Tier 2 change.
+**Tier 2 follow-up (resolved by [ADR-0041](./0041-transactional-session-authorization.md)):** the first-statement recheck now covers the Tier 2 operations above. Tier 3 is unchanged.
 
 ### Direct resource access
 
@@ -281,7 +281,7 @@ Prisma statements per decision, excluding `BEGIN`/`COMMIT`. Counts only; no late
 | List sessions | n/a | 2 bounded reads (+1 anchor on later pages) |
 | Revoke one | n/a | lock + recheck + update + audit |
 | Revoke all others | n/a | exact-session checks + lock + recheck + update + generation update + boundary insert + audit (if any), provider logout, boundary update or failure audit |
-| Sensitive recheck (Tier 1 above) | n/a | 2 locking reads |
+| Sensitive recheck (Tier 1 above; Tier 2 since ADR-0041) | n/a | 2 locking reads (ADR-0041 adds 1 eligibility read) |
 
 Lock contention: owner locks are per User and held only for these short transactions, never across HTTP. An enrollment or sign-out waits behind a revocation of the same account, and the reverse. Serializable callers (reset issuance, takeover lock) may retry on a serialization failure under their existing retry policy.
 
@@ -294,7 +294,7 @@ The production release gate (review F-08) is tracked in [`docs/engineering/ACCOU
 - the direct-access review (grants, RLS, Storage, Realtime);
 - isolated-provider verification of logout scopes, `session_not_found`, refresh continuity and propagation;
 - the manual two-browser checklist;
-- Product Owner confirmation of the Tier 2 and 3 recheck scope above.
+- Product Owner confirmation that Tier 3 keeps request-entry authorization only.
 
 ## Consequences
 

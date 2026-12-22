@@ -21,6 +21,8 @@ import { createPublicSelfRegistrationRateLimiter } from "@/modules/self-registra
 import { PasswordAuthProvisioningReconciliationError } from "@/modules/auth/services/password-auth-provisioning-service";
 import { accountCreationLegalFields, clearLegalRecords, publishNewerLegalVersion } from "./support/legal";
 import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
+import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 
@@ -54,6 +56,7 @@ async function clearDatabase(): Promise<void> {
     prisma.$executeRaw`SELECT set_config('demi.service_area_purge', 'demo-reset', true)`,
     prisma.hospitalServiceArea.deleteMany(),
   ]);
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -74,7 +77,7 @@ async function registerPendingHospitals(): Promise<void> {
   }
 }
 
-async function createAdmin(label: string): Promise<{ id: string }> {
+async function createAdmin(label: string): Promise<ActorContext> {
   const person = await prisma.person.create({
     data: { identityKeyHash: `integration-admin-${label}` },
     select: { id: true },
@@ -84,7 +87,7 @@ async function createAdmin(label: string): Promise<{ id: string }> {
     select: { id: true },
   });
   await prisma.userRole.create({ data: { userId: user.id, role: Role.ADMIN } });
-  return user;
+  return signedInActor({ userId: user.id, personId: person.id, roles: [Role.ADMIN], hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 function createProviderProvisioner(authSubject: string) {
@@ -162,7 +165,7 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
     const admin = await createAdmin("approve");
 
     await expect(
-      approveHospitalOnboarding({ applicationId: result.applicationId, reviewerUserId: admin.id }),
+      approveHospitalOnboarding(admin, { applicationId: result.applicationId }),
     ).resolves.toEqual({ applicationId: result.applicationId });
 
     const user = await prisma.user.findUnique({
@@ -189,7 +192,7 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
     ]);
     expect(hospital?.status).toBe(HospitalStatus.ACTIVE);
     expect(application?.status).toBe(HospitalOnboardingApplicationStatus.APPROVED);
-    expect(application?.reviewedByUserId).toBe(admin.id);
+    expect(application?.reviewedByUserId).toBe(admin.userId);
     expect(application?.reviewedAt).toBeInstanceOf(Date);
     expect(
       await prisma.auditEvent.count({ where: { action: "hospital_onboarding.approved" } }),
@@ -204,18 +207,17 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
     const admin = await createAdmin("reject");
 
     await expect(
-      rejectHospitalOnboarding({
+      rejectHospitalOnboarding(admin, {
         applicationId: result.applicationId,
-        reviewerUserId: admin.id,
         rejectionReason: "ข้อมูลยังไม่เพียงพอ",
       }),
     ).resolves.toEqual({ applicationId: result.applicationId });
 
     await expect(
-      rejectHospitalOnboarding({ applicationId: result.applicationId, reviewerUserId: admin.id }),
+      rejectHospitalOnboarding(admin, { applicationId: result.applicationId }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(
-      approveHospitalOnboarding({ applicationId: result.applicationId, reviewerUserId: admin.id }),
+      approveHospitalOnboarding(admin, { applicationId: result.applicationId }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
     const user = await prisma.user.findUnique({
@@ -262,7 +264,7 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
 
     const result = await submit("KANG", nationalIds.sixth, "dddddddd-dddd-4ddd-8ddd-dddddddddddd");
     const admin = await createAdmin("active");
-    await approveHospitalOnboarding({ applicationId: result.applicationId, reviewerUserId: admin.id });
+    await approveHospitalOnboarding(admin, { applicationId: result.applicationId });
 
     await expect(
       submit("KANG", "1000000000068", "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"),
@@ -367,7 +369,7 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
     await prisma.user.update({ where: { id: result.applicantUserId }, data: { status } });
 
     await expect(
-      approveHospitalOnboarding({ applicationId: result.applicationId, reviewerUserId: admin.id }),
+      approveHospitalOnboarding(admin, { applicationId: result.applicationId }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
     const application = await prisma.hospitalOnboardingApplication.findUnique({
@@ -396,14 +398,17 @@ describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
   it("denies review to a hospital owner who is not a Platform ADMIN", async () => {
     const result = await submit("KANG", "1000000000106", "12121212-1212-4121-8121-121212121212");
     const person = await prisma.person.create({ data: { identityKeyHash: "integration-owner" } });
-    const owner = await prisma.user.create({
+    const ownerUser = await prisma.user.create({
       data: { personId: person.id, status: UserStatus.ACTIVE },
       select: { id: true },
     });
-    await prisma.userRole.create({ data: { userId: owner.id, role: Role.HOSPITAL } });
+    await prisma.userRole.create({ data: { userId: ownerUser.id, role: Role.HOSPITAL } });
+    const owner = await signedInActor({
+      userId: ownerUser.id, personId: person.id, roles: [Role.HOSPITAL], hospitalMemberships: [], osmHospitalRelationships: [],
+    });
 
     await expect(
-      approveHospitalOnboarding({ applicationId: result.applicationId, reviewerUserId: owner.id }),
+      approveHospitalOnboarding(owner, { applicationId: result.applicationId }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

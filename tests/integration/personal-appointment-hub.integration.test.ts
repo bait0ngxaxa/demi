@@ -9,6 +9,7 @@ import {
   getOwnPatientAppointmentDetail,
   listOwnPatientAppointmentHub,
 } from "@/modules/patient-self/services/patient-self-care-query-service";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const now = new Date("2026-10-23T00:00:00.000Z");
@@ -18,7 +19,7 @@ const grantDeps = { database: db, now: () => now };
 async function account(roles: Role[]): Promise<ActorContext> {
   const person = await db.person.create({ data: { identityKeyHash: randomUUID(), givenName: "ทดสอบ", familyName: "ศูนย์นัด" } });
   const user = await db.user.create({ data: { personId: person.id, status: "ACTIVE", authSubject: randomUUID(), roles: { create: roles.map((role) => ({ role })) } } });
-  return { userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function hospital(name: string): Promise<string> {
@@ -64,6 +65,7 @@ async function clear(): Promise<void> {
     db.hospitalServiceArea.deleteMany(),
   ]);
   await db.hospitalServiceAreaEligibility.deleteMany();
+  await db.accountSession.deleteMany();
   await db.user.deleteMany();
   await db.hospital.deleteMany();
   await db.person.deleteMany();

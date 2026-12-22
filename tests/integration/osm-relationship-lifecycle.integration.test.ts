@@ -20,6 +20,7 @@ import {
   restoreOsmRelationship,
   suspendOsmRelationship,
 } from "@/modules/workforce/services/workforce-service";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 let fixtureSequence = 0;
@@ -70,6 +71,7 @@ async function clearDatabase(): Promise<void> {
   await prisma.hospitalServiceAreaEligibility.deleteMany();
   await prisma.hospitalMembership.deleteMany();
   await prisma.userRole.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -121,7 +123,7 @@ async function createOwner(hospitalCode: string): Promise<{
 
   return {
     hospitalId: hospital.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: [Role.HOSPITAL],
@@ -135,7 +137,7 @@ async function createOwner(hospitalCode: string): Promise<{
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 

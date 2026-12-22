@@ -24,6 +24,7 @@ import {
   promoteHospitalOwner,
 } from "@/modules/workforce/services/workforce-service";
 import { ConflictError, ForbiddenError } from "@/shared/errors/application-error";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 let sequence = 0;
@@ -59,6 +60,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -146,7 +148,7 @@ async function createStaff(input: {
     ...user,
     membershipId: membership.id,
     updatedAt: membership.updatedAt,
-    actor: {
+    actor: await signedInActor({
       userId: user.userId,
       personId: user.personId,
       roles: input.roles ?? [Role.HOSPITAL],
@@ -160,7 +162,7 @@ async function createStaff(input: {
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 

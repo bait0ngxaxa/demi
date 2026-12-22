@@ -18,6 +18,7 @@ import {
   type PatientOsmAssignmentDatabase,
 } from "./patient-osm-assignment-service";
 import { assignOsmToPatientInTransaction } from "./patient-osm-assignment-transaction";
+import { boundActor, withAuthorizedSession } from "../../../../tests/support/authorized-session-mock";
 
 const mockedAudit = vi.hoisted(() => vi.fn());
 
@@ -34,7 +35,7 @@ const assignmentId = "66666666-6666-4666-8666-666666666666";
 const now = new Date("2026-08-16T05:00:00.000Z");
 
 function ownerActor(overrides: Partial<ActorContext> = {}): ActorContext {
-  return {
+  return boundActor({
     userId: ownerUserId,
     personId: "77777777-7777-4777-8777-777777777777",
     roles: [Role.HOSPITAL],
@@ -49,7 +50,7 @@ function ownerActor(overrides: Partial<ActorContext> = {}): ActorContext {
     ],
     osmHospitalRelationships: [],
     ...overrides,
-  };
+  });
 }
 
 function createDatabase(input: {
@@ -109,7 +110,7 @@ function createDatabase(input: {
   };
   const database = {
     $transaction: vi.fn(async (operation: (transaction: Prisma.TransactionClient) => Promise<unknown>) =>
-      operation(transaction as unknown as Prisma.TransactionClient),
+      operation(withAuthorizedSession(transaction) as unknown as Prisma.TransactionClient),
     ),
   } as unknown as PatientOsmAssignmentDatabase;
 

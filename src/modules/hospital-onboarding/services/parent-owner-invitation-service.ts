@@ -21,6 +21,7 @@ import {
 } from "@/modules/account-security/services/caregiver-invitation-takeover-lock";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { assertPlatformAdminInDatabase } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
@@ -227,6 +228,7 @@ async function inviteInTransaction(
   transaction: Prisma.TransactionClient,
   input: { actor: ActorContext; data: ParentOwnerInviteeInput; now: Date; replaceOpen: boolean; generateCredential?: ActivationCredentialGenerator },
 ): Promise<{ issue: HospitalOwnerInvitationIssue; takeoverTask: CaregiverInvitationTakeoverTask | null }> {
+  await assertRequiredActorSessionInTransaction(transaction, input.actor);
   await assertPlatformAdminInDatabase(transaction, input.actor.userId);
   const replayed = await findReplayedInvitation(transaction, input.data);
   if (replayed) return { issue: replayed, takeoverTask: null };
@@ -324,6 +326,7 @@ export async function issueParentOwnerLink(
   const now = getNow(dependencies);
 
   return operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, admin);
     await assertPlatformAdminInDatabase(tx, admin.userId);
     const parent = await findManageableParent(tx, data.hospitalId);
     const invitation = await findOpenOwnerInvitation(tx, parent.id);
@@ -372,6 +375,7 @@ export async function revokeParentOwnerLink(
   const now = getNow(dependencies);
 
   await operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, admin);
     await assertPlatformAdminInDatabase(tx, admin.userId);
     const parent = await findManageableParent(tx, data.hospitalId);
     const invitation = await findOpenOwnerInvitation(tx, parent.id);
@@ -412,6 +416,7 @@ export async function cancelParentOwnerInvitation(
   const now = getNow(dependencies);
 
   await operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, admin);
     await assertPlatformAdminInDatabase(tx, admin.userId);
     const membership = await tx.hospitalMembership.findFirst({
       where: { id: data.membershipId, hospitalId: data.hospitalId, ...openOwnerInvitationWhere },

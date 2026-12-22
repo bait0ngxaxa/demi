@@ -12,6 +12,7 @@ import {
   runSerializableTransaction,
 } from "@/lib/db/serializable-transaction";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { ApplicationError, ConflictError, ForbiddenError, ValidationError } from "@/shared/errors/application-error";
 
 import {
@@ -104,8 +105,10 @@ export async function assignOsmToPatient(
   try {
     return await runSerializableTransaction(
       getDatabase(dependencies),
-      (transaction) =>
-        assignOsmToPatientInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
+        return assignOsmToPatientInTransaction(transaction, actor, parsed.data, getNow(dependencies));
+      },
       dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
     );
   } catch (error: unknown) {
@@ -131,8 +134,10 @@ export async function assignOsmToPatients(
   try {
     return await runSerializableTransaction(
       getDatabase(dependencies),
-      (transaction) =>
-        assignOsmToPatientsInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
+        return assignOsmToPatientsInTransaction(transaction, actor, parsed.data, getNow(dependencies));
+      },
       dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
       { timeout: BULK_ASSIGNMENT_TRANSACTION_TIMEOUT_MS },
     );
@@ -159,13 +164,10 @@ export async function unassignOsmFromPatient(
   try {
     return await runSerializableTransaction(
       getDatabase(dependencies),
-      (transaction) =>
-        unassignOsmFromPatientInTransaction(
-          transaction,
-          actor,
-          parsed.data,
-          getNow(dependencies),
-        ),
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
+        return unassignOsmFromPatientInTransaction(transaction, actor, parsed.data, getNow(dependencies));
+      },
       dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
     );
   } catch (error: unknown) {

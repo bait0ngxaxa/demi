@@ -21,6 +21,7 @@ import { getAppointmentDetail } from "@/modules/appointments/services/appointmen
 import { listWorkAppointments } from "@/modules/appointments/services/work-appointment-query-service";
 import { provisionOsm, releaseWorkforceRelationship, restoreOsmRelationship, restoreHospitalMembership } from "@/modules/workforce/services/workforce-service";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const now = new Date("2026-10-14T05:00:00Z");
@@ -36,8 +37,8 @@ async function actor(role: Role, hospitalId: string, membershipType: MembershipT
   users.push(user.id);
   if (role === Role.HOSPITAL) await db.hospitalMembership.create({ data: { userId: user.id, hospitalId, membershipType, status: MembershipStatus.ACTIVE } });
   if (role === Role.OSM) await db.osmHospitalRelationship.create({ data: { userId: user.id, hospitalId, status: MembershipStatus.ACTIVE } });
-  return { userId: user.id, personId: person.id, roles: [role], hospitalMemberships: role === Role.HOSPITAL ? [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] : [],
-    osmHospitalRelationships: role === Role.OSM ? [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] : [] };
+  return await signedInActor({ userId: user.id, personId: person.id, roles: [role], hospitalMemberships: role === Role.HOSPITAL ? [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] : [],
+    osmHospitalRelationships: role === Role.OSM ? [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] : [] });
 }
 
 async function fixture(): Promise<{ owner: ActorContext; staff: ActorContext; osm: ActorContext; patient: ActorContext; relationshipId: string; hospitalId: string }> {
@@ -79,6 +80,7 @@ async function cleanup(): Promise<void> {
   await db.workforceActivation.deleteMany({ where: { userId: { in: users } } });
   await db.osmHospitalRelationship.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitals } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.person.deleteMany({ where: { id: { in: people } } });
   await db.hospital.deleteMany({ where: { id: { in: hospitals } } });

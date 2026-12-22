@@ -1,9 +1,10 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
-import { UnauthenticatedError } from "@/shared/errors/application-error";
+import { Prisma } from "@prisma/client";
+import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 import type { ActorContext } from "../types/actor-context";
 import type { AccountSessionHash } from "./account-session-identity";
 import { assertAccountSessionAllowedInTransaction } from "./account-session-registry";
+import { isAccountAccessAllowedInTransaction } from "./credential-recovery-state";
 
 /**
  * Associates an actor object with the session digest that authorized it in this process, without adding the digest
@@ -27,15 +28,46 @@ export function requireVerifiedAccountSession(actor: ActorContext): AccountSessi
   return sessionHash;
 }
 
+/** PostgreSQL serialization failure and deadlock: the transaction rolled back and may be run again from the start. */
+const RETRYABLE_SQLSTATES = new Set(["40001", "40P01"]);
+
 /**
- * Sensitive-mutation recheck (ADR-0040): call first inside the mutation's transaction, before any other row lock, so
- * the lock order stays actor User, then its AccountSession, then domain rows. An actor authorized by a browser session
- * must still hold that unrevoked session; a revocation that commits first makes the mutation roll back, and one that
- * starts later waits for it. Actors that no session authorized (scheduler, CLI, internal jobs) carry no binding and
- * are not session-scoped; every session-authorized actor comes from getProtectedApplicationActor, which binds it.
+ * Prisma reports these from ORM statements as P2034, but from the raw row locks below as P2010. Every transaction
+ * runner retries or maps P2034, so the raw form is reported as the same thing. All other errors pass unchanged.
  */
-export async function assertActorSessionInTransaction(tx: Prisma.TransactionClient, actor: ActorContext): Promise<void> {
-  const sessionHash = verifiedAccountSessionOf(actor);
-  if (!sessionHash) return;
-  await assertAccountSessionAllowedInTransaction(tx, actor.userId, sessionHash, "SHARE");
+function asTransactionConflict(error: unknown): unknown {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2010" &&
+    typeof error.meta?.code === "string" && RETRYABLE_SQLSTATES.has(error.meta.code)
+  ) {
+    return new Prisma.PrismaClientKnownRequestError("Session authorization conflicted with another transaction", {
+      code: "P2034", clientVersion: error.clientVersion,
+    });
+  }
+  return error;
+}
+
+/**
+ * Session authorization of a sensitive mutation (ADR-0041). Call it as the first statement of the mutation's
+ * transaction, with the actor object returned by getProtectedApplicationActor. It locks the actor's User row, then the
+ * actor's own AccountSession, both FOR SHARE until commit:
+ *
+ * - a revocation that commits first makes this throw UnauthenticatedError; one that starts later waits for the commit;
+ * - a missing binding (copied, reconstructed or by-id actor) is rejected before any query, never waved through;
+ * - an account that is no longer ACTIVE, or is quarantined pending credential recovery, gets ForbiddenError.
+ *
+ * It does not authorize the operation: the caller still rechecks role, membership and hospital scope in the same
+ * transaction. Work that no browser session authorizes needs its own entry point and must not call this.
+ */
+export async function assertRequiredActorSessionInTransaction(
+  tx: Prisma.TransactionClient,
+  actor: ActorContext,
+): Promise<void> {
+  const sessionHash = requireVerifiedAccountSession(actor);
+  try {
+    await assertAccountSessionAllowedInTransaction(tx, actor.userId, sessionHash, "SHARE");
+    if (!await isAccountAccessAllowedInTransaction(tx, actor.userId, new Date())) throw new ForbiddenError();
+  } catch (error: unknown) {
+    throw asTransactionConflict(error);
+  }
 }

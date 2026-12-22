@@ -24,6 +24,7 @@ import {
 import type { ProviderSessionRevocationOutcome } from "@/modules/account-security/adapters/supabase-account-security-provider";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { unreconciledAccountRecoveryWhere, unreconciledWorkforceResetWhere } from "@/modules/auth/services/credential-recovery-state";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { generateUniqueHospitalCode } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
@@ -275,6 +276,7 @@ export async function createChildFacility(
 
   try {
     const outcome = await operation(database, async (tx) => {
+      await assertRequiredActorSessionInTransaction(tx, actor);
       await authorize(tx, actor, data.parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.childCreate);
       const replayed = await findReplayedChild(tx, data, actor.userId);
       if (replayed) return { result: replayed, takeoverTask: null };
@@ -351,6 +353,7 @@ export async function issueChildOwnerLink(
   const now = getNow(dependencies);
 
   return operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorize(tx, actor, data.parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.childManage);
     const area = await findManagedChild(tx, data.parentHospitalId, data.childHospitalId);
     await assertOwnerInvitationManageable(tx, area);
@@ -395,6 +398,7 @@ export async function revokeChildOwnerLink(
   const now = getNow(dependencies);
 
   await operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorize(tx, actor, data.parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.childManage);
     const area = await findManagedChild(tx, data.parentHospitalId, data.childHospitalId);
     await assertOwnerInvitationManageable(tx, area);
@@ -438,6 +442,7 @@ export async function changeChildOwnerInvitee(
 
   const database = getDatabase(dependencies);
   const outcome = await operation(database, async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorize(tx, actor, data.parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.childManage);
     const area = await findManagedChild(tx, data.parentHospitalId, data.childHospitalId);
     await assertOwnerInvitationManageable(tx, area);
@@ -468,6 +473,7 @@ export async function inviteReplacementChildOwner(
 
   const database = getDatabase(dependencies);
   const outcome = await operation(database, async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorize(tx, actor, data.parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.childManage);
     const area = await findManagedChild(tx, data.parentHospitalId, data.childHospitalId);
     if (area.child.status !== HospitalStatus.ACTIVE || (await hasActiveOwner(tx, area.child.id))) {
@@ -496,6 +502,7 @@ export async function cancelPendingChildFacility(
   const data = parse(childFacilityCancelSchema, input);
 
   await operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorize(tx, actor, data.parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.childManage);
     const area = await findManagedChild(tx, data.parentHospitalId, data.childHospitalId);
     if (area.child.status !== HospitalStatus.PENDING_VERIFICATION || area.child.registeredForParentHospitalId !== data.parentHospitalId) {
@@ -577,6 +584,7 @@ export async function renameChildFacility(
   const expectedUpdatedAt = new Date(data.expectedUpdatedAt);
 
   return operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorize(tx, actor, data.parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.childManage);
     const area = await findManagedChild(tx, data.parentHospitalId, data.childHospitalId);
     if (area.child.updatedAt.getTime() !== expectedUpdatedAt.getTime()) throw new ConflictError("The facility changed before this operation");
@@ -703,6 +711,7 @@ export async function acceptChildOwnerInvitation(
   const data = parse(childOwnerInvitationResponseSchema, input);
 
   await operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     const membership = await findOwnInvitation(tx, actor, data.membershipId);
     const [identityState, adminRole, inFlightRecovery, ambiguousReset] = await Promise.all([
       tx.user.findUnique({
@@ -776,6 +785,7 @@ export async function declineChildOwnerInvitation(
   const now = getNow(dependencies);
 
   await operation(getDatabase(dependencies), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     const membership = await findOwnInvitation(tx, actor, data.membershipId);
     const declined = await tx.hospitalMembership.updateMany({
       where: { id: membership.id, userId: actor.userId, status: MembershipStatus.INVITED },

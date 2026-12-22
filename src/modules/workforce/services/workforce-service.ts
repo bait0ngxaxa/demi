@@ -38,6 +38,7 @@ import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-polic
 import { assertUserPasswordNotPersonal } from "@/modules/auth/services/password-personal-context-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { unreconciledWorkforceResetWhere } from "@/modules/auth/services/credential-recovery-state";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { transferFutureAppointmentAssignee } from "@/modules/appointments/services/appointment-assignee-transfer";
 import { assertWorkforceRelationshipsCompatible, hasConflictingWorkforceRelationships, WORKFORCE_COMPATIBILITY_UNAVAILABLE_MESSAGE, WorkforceRelationshipConflictError } from "@/modules/identity/services/workforce-relationship-compatibility";
@@ -69,6 +70,7 @@ import {
   ForbiddenError,
   InfrastructureError,
   NotFoundError,
+  UnauthenticatedError,
   ValidationError,
 } from "@/shared/errors/application-error";
 
@@ -1333,8 +1335,9 @@ async function provisionWorkforce(
   try {
     const identity = await runSerializable(
       database,
-      (transaction) =>
-        createOrReuseWorkforceIdentity(transaction, {
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor!);
+        return createOrReuseWorkforceIdentity(transaction, {
           actorUserId: actor!.userId,
           kind,
           hospitalId: targetHospitalId,
@@ -1347,7 +1350,8 @@ async function provisionWorkforce(
           now: getNow(dependencies),
           dependencies,
           issueInitialActivation: options.issueInitialActivation !== false,
-        }),
+        });
+      },
       dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
     );
 
@@ -2276,6 +2280,7 @@ async function executeHospitalOwnerMutation(
     return await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
         await assertOwnerInDatabase(transaction, actor.userId, parsed.data.targetHospitalId);
         return operation(transaction, parsed.data, actor.userId);
       },
@@ -2558,6 +2563,7 @@ export async function updateWorkforceContactPhone(
   if (!actor) throw new ForbiddenError();
   try {
     return await runSerializable(getDatabase(dependencies), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       await assertOwnerInDatabase(transaction, actor.userId, request.targetHospitalId);
       const where = { id: request.relationshipId, hospitalId: request.targetHospitalId,
         status: { not: MembershipStatus.ENDED }, updatedAt: new Date(request.expectedUpdatedAt) };
@@ -2597,6 +2603,7 @@ export async function updateHospitalMembershipProfession(
     return await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor!);
         await assertOwnerInDatabase(transaction, actor!.userId, parsed.data.targetHospitalId);
         return updateHospitalMembershipProfessionInTransaction(
           transaction,
@@ -2629,6 +2636,7 @@ async function transitionHospitalMembership(
     return await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor!);
         await assertOwnerInDatabase(transaction, actor!.userId, parsed.data.targetHospitalId);
         return transitionHospitalMembershipInTransaction(
           transaction,
@@ -2867,6 +2875,7 @@ async function transitionOsmRelationship(
     return await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
         await assertOwnerInDatabase(transaction, actor.userId, parsed.data.targetHospitalId);
         return transitionOsmRelationshipInTransaction(
           transaction,
@@ -3065,13 +3074,15 @@ export async function regenerateWorkforceActivation(
   try {
     return await runSerializable(
       getDatabase(dependencies),
-      (transaction) =>
-        regenerateActivationInTransaction(transaction, {
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor!);
+        return regenerateActivationInTransaction(transaction, {
           actorUserId: actor!.userId,
           request: parsed.data,
           now: getNow(dependencies),
           dependencies,
-        }),
+        });
+      },
       dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
     );
   } catch (error: unknown) {
@@ -3096,6 +3107,7 @@ export async function revokeWorkforceActivation(
     await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor!);
         await assertOwnerInDatabase(
           transaction,
           actor!.userId,
@@ -4067,6 +4079,7 @@ export async function revokeIssuedWorkforceActivation(
     await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
         const activation = await transaction.workforceActivation.findUnique({
           where: { id: activationId.data },
           select: { id: true, userId: true, purpose: true, hospitalId: true, relationshipId: true, createdByUserId: true, claimedAt: true, usedAt: true, revokedAt: true },
@@ -4230,6 +4243,7 @@ export async function provisionWorkforceBulk(
   const retryLimit = dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES;
   try {
     await runSerializable(database, async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       await assertWorkforceProvisionerInDatabase(transaction, actor.userId, targetHospitalId, kind);
       const existing = await transaction.workforceBulkSubmission.findUnique({
         where: { actorUserId_submissionId: batchKey },
@@ -4265,6 +4279,7 @@ export async function provisionWorkforceBulk(
         outcome: WorkforceBulkRowResult;
         takeoverTask: CaregiverInvitationTakeoverTask | null;
       }> => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
         // Replays must also reauthorize. Serializable ordering covers authority changes during each row.
         await assertWorkforceProvisionerInDatabase(transaction, actor.userId, targetHospitalId, kind);
         const batch = await transaction.workforceBulkSubmission.findUnique({ where: { actorUserId_submissionId: batchKey } });
@@ -4307,10 +4322,12 @@ export async function provisionWorkforceBulk(
       }
       results.push(committed.outcome);
     } catch (error: unknown) {
-      if (error instanceof ForbiddenError) throw error;
+      // Lost authority or a revoked session ends the batch; it is never recorded as a row outcome.
+      if (error instanceof ForbiddenError || error instanceof UnauthenticatedError) throw error;
       // Domain writes rolled back. Persist an explicit failure separately; never overwrite a concurrently committed success.
       try {
         const result = await runSerializable(database, async (transaction): Promise<WorkforceBulkRowResult> => {
+          await assertRequiredActorSessionInTransaction(transaction, actor);
           await assertWorkforceProvisionerInDatabase(transaction, actor.userId, targetHospitalId, kind);
           const existing = await transaction.workforceBulkRowReceipt.findUnique({ where: { actorUserId_submissionId_rowNumber: key } });
           if (existing) {
@@ -4404,6 +4421,7 @@ export async function issueWorkforceActivationSlips(
       const slip = await runSerializable(
         database,
         async (transaction) => {
+          await assertRequiredActorSessionInTransaction(transaction, actor!);
           const issued = await regenerateActivationInTransaction(transaction, {
             actorUserId: actor!.userId,
             request: { userId, targetHospitalId, kind, mode: "REMOTE" },
@@ -4439,7 +4457,7 @@ export async function issueWorkforceActivationSlips(
 
       slips.push(slip);
     } catch (error: unknown) {
-      if (error instanceof ForbiddenError) {
+      if (error instanceof ForbiddenError || error instanceof UnauthenticatedError) {
         throw error;
       }
 
@@ -4563,6 +4581,7 @@ export async function releaseWorkforceRelationship(
   assertActorPolicy(actor, WORKFORCE_CAPABILITIES.release, data.targetHospitalId);
   try {
     return await runSerializable(getDatabase(dependencies), async (tx) => {
+      await assertRequiredActorSessionInTransaction(tx, actor);
       await assertOwnerInDatabase(tx, actor.userId, data.targetHospitalId);
       const current = data.kind === "osm"
         ? await tx.osmHospitalRelationship.findFirst({ where: { id: data.relationshipId, hospitalId: data.targetHospitalId }, select: { id: true, userId: true, status: true, updatedAt: true } })

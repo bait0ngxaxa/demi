@@ -5,6 +5,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction, isRetryableSerializableTransactionError } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { ApplicationError, ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 import { hasServiceAreaEligibility, isEligibleServiceAreaPair, type ServiceAreaFacility } from "../domain/service-area-eligibility";
 import { assertHospitalServiceAreaPolicy, HOSPITAL_SERVICE_AREA_CAPABILITIES, type HospitalServiceAreaCapability } from "../policies/hospital-service-area-policy";
@@ -138,6 +139,7 @@ export async function attachHospitalServiceArea(
   if (!parsed.success) throw new ValidationError();
   const { parentHospitalId, childHospitalId } = parsed.data;
   return operation(dependencies.database ?? getPrisma(), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     const parent = await authorize(tx, actor, parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.manage);
     const child = await tx.hospital.findUnique({ where: { id: childHospitalId }, select: facilitySelect });
     if (!child || !isEligibleServiceAreaPair(parent, child)) throw new ValidationError("Child facility is ineligible, inactive or lacks consistent source classification");
@@ -161,6 +163,7 @@ export async function endHospitalServiceArea(
   if (!parsed.success) throw new ValidationError();
   const { parentHospitalId, areaId, endReason } = parsed.data;
   return operation(dependencies.database ?? getPrisma(), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorize(tx, actor, parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.manage);
     const area = await tx.hospitalServiceArea.findFirst({ where: { id: areaId, parentHospitalId }, select: areaSelect });
     if (!area) throw new NotFoundError();

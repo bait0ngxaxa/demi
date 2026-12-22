@@ -22,7 +22,7 @@ import {
   revokeMyAccountSession,
 } from "@/modules/auth/services/account-session-management-service";
 import type { ProviderInvalidationOutcome } from "@/modules/auth/services/exact-session-service";
-import { assertActorSessionInTransaction, bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
+import { assertRequiredActorSessionInTransaction, bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 
 const db = getPrisma();
@@ -767,14 +767,16 @@ describe("password change end to end (review F-02, F-03)", () => {
 });
 
 describe("sensitive-mutation recheck helper (review F-07)", () => {
-  it("passes a still-valid session, rejects a revoked one and leaves non-session actors to their own checks", async () => {
+  it("passes a still-valid session, rejects a revoked one and an actor without its own session evidence", async () => {
     const userId = await account();
     const current = await device(userId);
-    await db.$transaction(tx => assertActorSessionInTransaction(tx, current.actor));
+    await db.$transaction(tx => assertRequiredActorSessionInTransaction(tx, current.actor));
     await db.accountSession.update({ where: { id: current.id }, data: { revokedAt: new Date(), revokeReason: "USER_REVOKED" } });
-    await expect(db.$transaction(tx => assertActorSessionInTransaction(tx, current.actor)))
+    await expect(db.$transaction(tx => assertRequiredActorSessionInTransaction(tx, current.actor)))
       .rejects.toMatchObject({ code: "UNAUTHENTICATED" });
-    const scheduler: ActorContext = { ...current.actor };
-    await db.$transaction(tx => assertActorSessionInTransaction(tx, scheduler));
+    const live = await device(userId);
+    const copied: ActorContext = { ...live.actor };
+    await expect(db.$transaction(tx => assertRequiredActorSessionInTransaction(tx, copied)))
+      .rejects.toMatchObject({ code: "UNAUTHENTICATED" });
   });
 });

@@ -155,6 +155,7 @@ export async function cleanupNationalIdFixtures(): Promise<void> {
   const allUsers = [...new Set([...users, ...peopleUsers])];
   await db.workforceActivation.deleteMany({ where: { userId: { in: allUsers } } });
   await db.userRole.deleteMany({ where: { userId: { in: allUsers } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: allUsers } } });
   await db.user.deleteMany({ where: { id: { in: allUsers } } });
   await db.person.deleteMany({ where: { id: { in: people } } });
   await db.hospital.deleteMany({ where: { id: { in: hospitals } } });

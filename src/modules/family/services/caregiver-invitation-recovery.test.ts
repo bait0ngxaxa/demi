@@ -16,14 +16,15 @@ vi.mock("@/lib/db/serializable-transaction", () => ({
 }));
 
 import { createCaregiverInvitation } from "./caregiver-relationship-service";
+import { boundActor, withAuthorizedSession } from "../../../../tests/support/authorized-session-mock";
 
-const actor = {
+const actor = boundActor({
   userId: "11111111-1111-4111-8111-111111111111",
   personId: "22222222-2222-4222-8222-222222222222",
   roles: [Role.PATIENT],
   hospitalMemberships: [],
   osmHospitalRelationships: [],
-};
+});
 const plaintextToken = "a".repeat(43);
 const tokenHash = "f".repeat(64);
 const issuedAt = new Date("2026-10-16T00:00:00.000Z");
@@ -62,7 +63,7 @@ function databaseFixture(pendingInvitation: { id: string } | null) {
     },
     $queryRaw: vi.fn().mockResolvedValueOnce([]),
   };
-  const database = { transaction } as unknown as PrismaClient & { transaction: Prisma.TransactionClient };
+  const database = { transaction: withAuthorizedSession(transaction) } as unknown as PrismaClient & { transaction: Prisma.TransactionClient };
   return { transaction, database };
 }
 
