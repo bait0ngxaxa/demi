@@ -56,6 +56,9 @@ const newHash = (): AccountSessionHash => randomBytes(32).toString("hex") as Acc
 const UNAUTHENTICATED = { code: "UNAUTHENTICATED" };
 const phone = "0812345678";
 let sequence = 77_000;
+/** Fixture rows of this file; users that a service provisions are found through these hospitals. */
+const userIds: string[] = [];
+const hospitalIds: string[] = [];
 
 type Database = PrismaClient;
 type Session = { id: string; hash: AccountSessionHash };
@@ -84,14 +87,17 @@ async function signIn(actor: ActorContext): Promise<SignedIn> {
 async function account(roles: Role[], status: UserStatus = UserStatus.ACTIVE): Promise<ActorContext> {
   const person = await db.person.create({ data: { identityKeyHash: randomBytes(32).toString("hex"), givenName: "ทดสอบ", familyName: "สิทธิ์" } });
   const user = await db.user.create({ data: { personId: person.id, status, authSubject: randomUUID(), roles: { create: roles.map(role => ({ role })) } } });
+  userIds.push(user.id);
   return { userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
 }
 
 async function hospital(status: HospitalStatus = HospitalStatus.ACTIVE): Promise<{ id: string; updatedAt: Date }> {
-  return db.hospital.create({
+  const created = await db.hospital.create({
     data: { hospitalCode: `SS${randomUUID().replaceAll("-", "").slice(0, 20).toUpperCase()}`, name: `โรงพยาบาล ${randomUUID().slice(0, 8)}`, status },
     select: { id: true, updatedAt: true },
   });
+  hospitalIds.push(created.id);
+  return created;
 }
 
 async function staff(hospitalId: string, membershipType: MembershipType): Promise<{ actor: ActorContext; membershipId: string; updatedAt: Date }> {
@@ -286,7 +292,40 @@ const families: Record<string, () => Promise<FamilyCase>> = {
   },
 };
 
-afterAll(async () => { await second.$disconnect(); });
+afterAll(async () => {
+  await second.$disconnect();
+  const ofHospitals = { hospitalId: { in: hospitalIds } };
+  const provisioned = [
+    ...await db.hospitalMembership.findMany({ where: ofHospitals, select: { userId: true } }),
+    ...await db.osmHospitalRelationship.findMany({ where: ofHospitals, select: { userId: true } }),
+  ];
+  const owners = [...new Set([...userIds, ...provisioned.map(({ userId }) => userId)])];
+  const people = (await db.user.findMany({ where: { id: { in: owners } }, select: { personId: true } })).map(({ personId }) => personId);
+  const ofUsers = { userId: { in: owners } };
+  const ofPatients = { patientProfile: { personId: { in: people } } };
+  await db.auditEvent.deleteMany({ where: { actorUserId: { in: owners } } });
+  await db.linePasswordRecoveryCapability.deleteMany({ where: { targetUserId: { in: owners } } });
+  await db.lineAccountBinding.deleteMany({ where: ofUsers });
+  await db.accountRecovery.deleteMany({ where: { targetUserId: { in: owners } } });
+  await db.caregiverResourceGrant.deleteMany({ where: { patientPersonId: { in: people } } });
+  await db.caregiverRelationship.deleteMany({ where: ofPatients });
+  await db.caregiverInvitation.deleteMany({ where: ofPatients });
+  await db.patientHospitalRelationship.deleteMany({ where: ofPatients });
+  await db.patientProfile.deleteMany({ where: { personId: { in: people } } });
+  await db.workforceActivation.deleteMany({ where: ofUsers });
+  await db.workforceBulkRowReceipt.deleteMany({ where: { actorUserId: { in: owners } } });
+  await db.workforceBulkSubmission.deleteMany({ where: { actorUserId: { in: owners } } });
+  await db.hospitalOnboardingApplication.deleteMany({ where: ofHospitals });
+  await db.osmHospitalRelationship.deleteMany({ where: ofHospitals });
+  await db.hospitalMembership.deleteMany({ where: ofHospitals });
+  await db.accountSession.deleteMany({ where: ofUsers });
+  await db.accountSessionBoundary.deleteMany({ where: ofUsers });
+  await db.userRole.deleteMany({ where: ofUsers });
+  await db.user.deleteMany({ where: { id: { in: owners } } });
+  await db.hospital.deleteMany({ where: { id: { in: hospitalIds } } });
+  await db.person.deleteMany({ where: { id: { in: people } } });
+  expect(await db.user.count({ where: { id: { in: owners } } })).toBe(0);
+});
 
 describe("required session evidence", () => {
   const check = (actor: ActorContext) => db.$transaction(tx => assertRequiredActorSessionInTransaction(tx, actor));
