@@ -23,6 +23,10 @@ export type AccountDeviceListState = {
   /** The current session the list belongs to; kept while the list itself is unavailable. Null when not known. */
   sessionId: string | null;
   identity: number;
+  /** Cutoff of the stale group, from the first page of this list; later pages do not move it. */
+  staleBefore: string;
+  /** Server state: an account-wide sign-out is not confirmed by the provider yet. */
+  providerConfirmationPending: boolean;
   /** The latest attempt to reload the list failed; what is shown is older. */
   stale: boolean;
 };
@@ -34,7 +38,7 @@ export type AccountDeviceListEvent =
   | { type: "MORE_LOADED"; page: AccountSessionPage; generation: number; identity: number }
   | { type: "ENDED"; ids: readonly string[]; identity: number }
   /** `ids` and `generation` are those on screen when the person confirmed. */
-  | { type: "OTHERS_ENDED"; ids: readonly string[]; generation: number; identity: number }
+  | { type: "OTHERS_ENDED"; ids: readonly string[]; generation: number; identity: number; providerConfirmationPending: boolean }
   | { type: "ACCESS_LOST"; view: "SIGNED_OUT" | "FORBIDDEN"; identity: number }
   /** The server refused an operation because this list belongs to an earlier session. */
   | { type: "SESSION_CHANGED"; identity: number };
@@ -65,6 +69,8 @@ function withFirstPage(state: AccountDeviceListState, page: AccountSessionPage):
     current,
     others: otherSessions(page.sessions, endedIds),
     nextCursor: page.nextCursor,
+    staleBefore: page.staleBefore,
+    providerConfirmationPending: page.providerConfirmationPending,
     generation: state.generation + 1,
     stale: false,
   };
@@ -75,10 +81,23 @@ function withoutEnded(state: AccountDeviceListState, ids: readonly string[]): Ac
   return { ...state, endedIds, others: state.others.filter(({ id }) => !endedIds.has(id)) };
 }
 
+/**
+ * The other sessions in two groups, both in list order. ISO instants from the server compare as text. The server lists
+ * recent sessions before stale ones, so once a stale one is loaded every recent one is too.
+ */
+export function groupOtherDevices(
+  { others, staleBefore }: Pick<AccountDeviceListState, "others" | "staleBefore">,
+): { recent: AccountSessionSummary[]; stale: AccountSessionSummary[] } {
+  return {
+    recent: others.filter(({ lastObservedAt }) => lastObservedAt >= staleBefore),
+    stale: others.filter(({ lastObservedAt }) => lastObservedAt < staleBefore),
+  };
+}
+
 export function initialAccountDeviceListState(page: AccountSessionPage | null): AccountDeviceListState {
   const empty: AccountDeviceListState = {
     view: "UNAVAILABLE", serverPage: page, current: null, others: [], nextCursor: null, endedIds: new Set(), generation: 0,
-    sessionId: null, identity: 0, stale: false,
+    sessionId: null, identity: 0, staleBefore: "", providerConfirmationPending: false, stale: false,
   };
   return page ? withFirstPage(empty, page) : empty;
 }
@@ -109,20 +128,25 @@ export function reduceAccountDeviceList(
         ...state,
         others: otherSessions([...state.others, ...event.page.sessions], state.endedIds),
         nextCursor: event.page.nextCursor,
+        providerConfirmationPending: event.page.providerConfirmationPending,
       };
     case "ENDED":
       return withoutEnded(state, event.ids);
     case "OTHERS_ENDED": {
       const next = withoutEnded(state, event.ids);
-      // Pages not loaded yet were revoked too, unless a newer first page has already replaced the list.
-      return event.generation === state.generation ? { ...next, nextCursor: null } : next;
+      // Pages not loaded yet were revoked too, unless a newer first page has already replaced the list. That page also
+      // knows about later sign-outs, so this result may add the warning but never clear the one it brought.
+      return event.generation === state.generation
+        ? { ...next, nextCursor: null, providerConfirmationPending: event.providerConfirmationPending }
+        : { ...next, providerConfirmationPending: state.providerConfirmationPending || event.providerConfirmationPending };
     }
     case "ACCESS_LOST":
       return { ...state, view: event.view, current: null, others: [], nextCursor: null };
     case "SESSION_CHANGED":
       return {
         ...state, view: "UNAVAILABLE", current: null, others: [], nextCursor: null, endedIds: new Set(),
-        generation: state.generation + 1, sessionId: null, identity: state.identity + 1, stale: false,
+        generation: state.generation + 1, sessionId: null, identity: state.identity + 1,
+        staleBefore: "", providerConfirmationPending: false, stale: false,
       };
   }
 }

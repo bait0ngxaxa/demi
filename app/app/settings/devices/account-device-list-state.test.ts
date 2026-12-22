@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { AccountSessionPage, AccountSessionSummary } from "@/modules/auth/services/account-session-management-service";
 
-import { initialAccountDeviceListState, reduceAccountDeviceList, type AccountDeviceListEvent, type AccountDeviceListState } from "./account-device-list-state";
+import { groupOtherDevices, initialAccountDeviceListState, reduceAccountDeviceList, type AccountDeviceListEvent, type AccountDeviceListState } from "./account-device-list-state";
+
+const server = { staleBefore: "2026-09-23T03:24:00.000Z", providerConfirmationPending: false };
 
 function session(id: string, isCurrent = false): AccountSessionSummary {
   return {
@@ -12,7 +14,7 @@ function session(id: string, isCurrent = false): AccountSessionSummary {
 }
 
 function firstPage(ids: readonly string[], nextCursor: string | null = null): AccountSessionPage {
-  return { sessions: [session("current", true), ...ids.map((id) => session(id))], nextCursor };
+  return { sessions: [session("current", true), ...ids.map((id) => session(id))], nextCursor, ...server };
 }
 
 const idsOf = (state: AccountDeviceListState): string[] => state.others.map(({ id }) => id);
@@ -28,7 +30,7 @@ describe("account device list state", () => {
   });
 
   it("never picks a current session when the server marks none", () => {
-    const state = initialAccountDeviceListState({ sessions: [session("a")], nextCursor: null });
+    const state = initialAccountDeviceListState({ sessions: [session("a")], nextCursor: null, ...server });
 
     expect(state).toMatchObject({ view: "UNAVAILABLE", current: null, others: [] });
   });
@@ -36,7 +38,7 @@ describe("account device list state", () => {
   it("appends the next page without duplicates and stops at the last page", () => {
     const start = initialAccountDeviceListState(firstPage(["a", "b"], "b"));
     const next = reduceAccountDeviceList(start, {
-      type: "MORE_LOADED", generation: start.generation, identity: 0, page: { sessions: [session("b"), session("c")], nextCursor: null },
+      type: "MORE_LOADED", generation: start.generation, identity: 0, page: { sessions: [session("b"), session("c")], nextCursor: null, ...server },
     });
 
     expect(idsOf(next)).toEqual(["a", "b", "c"]);
@@ -58,7 +60,7 @@ describe("account device list state", () => {
     const start = initialAccountDeviceListState(firstPage(["a", "b"], "b"));
     const refreshed = reduceAccountDeviceList(start, { type: "SERVER_PAGE", page: firstPage(["a"]) });
     const late = reduceAccountDeviceList(refreshed, {
-      type: "MORE_LOADED", generation: start.generation, identity: 0, page: { sessions: [session("c")], nextCursor: "c" },
+      type: "MORE_LOADED", generation: start.generation, identity: 0, page: { sessions: [session("c")], nextCursor: "c", ...server },
     });
 
     expect(late).toBe(refreshed);
@@ -73,13 +75,13 @@ describe("account device list state", () => {
     expect(idsOf(reduceAccountDeviceList(ended, { type: "REFRESHED", page: stale, identity: 0 }))).toEqual(["b"]);
     expect(idsOf(reduceAccountDeviceList(ended, { type: "SERVER_PAGE", page: stale }))).toEqual(["b"]);
     expect(idsOf(reduceAccountDeviceList(ended, {
-      type: "MORE_LOADED", generation: ended.generation, identity: 0, page: { sessions: [session("a"), session("c")], nextCursor: null },
+      type: "MORE_LOADED", generation: ended.generation, identity: 0, page: { sessions: [session("a"), session("c")], nextCursor: null, ...server },
     }))).toEqual(["b", "c"]);
   });
 
   it("ends the sessions on screen, whichever of the result and the new page arrives first", () => {
     const start = initialAccountDeviceListState(firstPage(["a", "b"], "b"));
-    const event = { type: "OTHERS_ENDED", ids: ["a", "b"], generation: start.generation, identity: 0 } as const;
+    const event = { type: "OTHERS_ENDED", ids: ["a", "b"], generation: start.generation, identity: 0, providerConfirmationPending: false } as const;
     // "new" signed in after the operation, so the fresh page lists it.
     const page = { type: "SERVER_PAGE", page: firstPage(["new"], "new") } as const;
 
@@ -118,7 +120,7 @@ describe("account device list state", () => {
 
 describe("another current session", () => {
   const otherPage = (ids: readonly string[], nextCursor: string | null = null): AccountSessionPage => ({
-    sessions: [session("other-current", true), ...ids.map((id) => session(id))], nextCursor,
+    sessions: [session("other-current", true), ...ids.map((id) => session(id))], nextCursor, ...server,
   });
 
   it.each(["SERVER_PAGE", "REFRESHED"] as const)("starts over when %s belongs to another current session", (type) => {
@@ -149,10 +151,10 @@ describe("another current session", () => {
     const next = reduceAccountDeviceList(start, { type: "SERVER_PAGE", page: otherPage(["x"], "x") });
     const late: AccountDeviceListEvent[] = [
       { type: "ENDED", ids: ["x"], identity: 0 },
-      { type: "OTHERS_ENDED", ids: ["x"], generation: start.generation, identity: 0 },
+      { type: "OTHERS_ENDED", ids: ["x"], generation: start.generation, identity: 0, providerConfirmationPending: true },
       { type: "REFRESHED", page: firstPage(["a"]), identity: 0 },
       { type: "REFRESH_FAILED", identity: 0 },
-      { type: "MORE_LOADED", page: { sessions: [session("c")], nextCursor: null }, generation: start.generation, identity: 0 },
+      { type: "MORE_LOADED", page: { sessions: [session("c")], nextCursor: null, ...server }, generation: start.generation, identity: 0 },
       { type: "ACCESS_LOST", view: "SIGNED_OUT", identity: 0 },
       { type: "SESSION_CHANGED", identity: 0 },
     ];
@@ -170,5 +172,78 @@ describe("another current session", () => {
     const loaded = reduceAccountDeviceList(changed, { type: "SERVER_PAGE", page: otherPage(["x"]) });
     expect(loaded).toMatchObject({ view: "READY", identity: 1, sessionId: "other-current" });
     expect(idsOf(loaded)).toEqual(["x"]);
+  });
+});
+
+describe("stale group", () => {
+  const observed = (id: string, lastObservedAt: string): AccountSessionSummary => ({ ...session(id), lastObservedAt });
+  const pageOf = (others: readonly AccountSessionSummary[], nextCursor: string | null = null): AccountSessionPage =>
+    ({ sessions: [session("current", true), ...others], nextCursor, ...server });
+  const groupIds = (state: AccountDeviceListState) => {
+    const { recent, stale } = groupOtherDevices(state);
+    return [recent.map(({ id }) => id), stale.map(({ id }) => id)];
+  };
+
+  it("splits at the server's cutoff, which itself is still recent", () => {
+    const state = initialAccountDeviceListState(pageOf([observed("at", server.staleBefore), observed("before", "2026-09-23T03:23:59.999Z")]));
+    expect(groupIds(state)).toEqual([["at"], ["before"]]);
+  });
+
+  it("never moves the current session into the group, however old its observation", () => {
+    const state = initialAccountDeviceListState({
+      ...pageOf([]), sessions: [{ ...observed("current", "2020-01-01T00:00:00.000Z"), isCurrent: true }],
+    });
+    expect(state.current?.id).toBe("current");
+    expect(groupIds(state)).toEqual([[], []]);
+  });
+
+  it("keeps the first page's cutoff while the list is extended, and takes the new one when it restarts", () => {
+    const start = initialAccountDeviceListState(pageOf([observed("a", server.staleBefore)], "a"));
+    const later = "2026-09-24T00:00:00.000Z";
+    const extended = reduceAccountDeviceList(start, {
+      type: "MORE_LOADED", generation: start.generation, identity: 0,
+      page: { ...server, sessions: [observed("b", "2026-09-01T00:00:00.000Z")], nextCursor: null, staleBefore: later },
+    });
+    expect(groupIds(extended)).toEqual([["a"], ["b"]]);
+    const restarted = reduceAccountDeviceList(extended, {
+      type: "REFRESHED", identity: 0, page: { ...pageOf([observed("b", "2026-12-22T00:00:00.000Z"), observed("a", server.staleBefore)]), staleBefore: later },
+    });
+    // "b" was observed again, so it is a recent device now.
+    expect(groupIds(restarted)).toEqual([["b"], ["a"]]);
+  });
+});
+
+describe("provider confirmation", () => {
+  const pending = (value: boolean): AccountSessionPage => ({ ...firstPage(["a"]), providerConfirmationPending: value });
+  const ended = (state: AccountDeviceListState, generation: number, providerConfirmationPending: boolean) => reduceAccountDeviceList(state, {
+    type: "OTHERS_ENDED", ids: ["a"], generation, identity: 0, providerConfirmationPending,
+  });
+
+  it("follows every page of the server", () => {
+    const start = initialAccountDeviceListState(pending(true));
+    expect(start.providerConfirmationPending).toBe(true);
+    expect(reduceAccountDeviceList(start, { type: "REFRESHED", page: pending(false), identity: 0 }).providerConfirmationPending).toBe(false);
+    expect(reduceAccountDeviceList(start, { type: "SERVER_PAGE", page: pending(false) }).providerConfirmationPending).toBe(false);
+  });
+
+  it("keeps the warning when the state cannot be read", () => {
+    const start = initialAccountDeviceListState(pending(true));
+    for (const event of [{ type: "SERVER_PAGE", page: null }, { type: "REFRESH_FAILED", identity: 0 }] as const) {
+      expect(reduceAccountDeviceList(start, event)).toMatchObject({ providerConfirmationPending: true, stale: true });
+    }
+  });
+
+  it("does not let an older confirmation clear the warning of a newer page", () => {
+    const start = initialAccountDeviceListState(pending(true));
+    expect(ended(start, start.generation, false).providerConfirmationPending).toBe(false);
+    const newer = reduceAccountDeviceList(start, { type: "SERVER_PAGE", page: pending(true) });
+    expect(ended(newer, start.generation, false).providerConfirmationPending).toBe(true);
+    const settled = reduceAccountDeviceList(start, { type: "SERVER_PAGE", page: pending(false) });
+    expect(ended(settled, start.generation, true).providerConfirmationPending).toBe(true);
+  });
+
+  it("belongs to one signed-in session", () => {
+    const start = initialAccountDeviceListState(pending(true));
+    expect(reduceAccountDeviceList(start, { type: "SESSION_CHANGED", identity: 0 }).providerConfirmationPending).toBe(false);
   });
 });

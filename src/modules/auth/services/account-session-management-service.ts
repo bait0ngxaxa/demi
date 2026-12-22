@@ -5,12 +5,14 @@ import { getPrisma } from "@/lib/db/prisma";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { ConflictError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { staleSessionCutoff } from "../domain/account-session-retention";
 import type { ActorContext } from "../types/actor-context";
 import {
   AccountSessionRevokeReason,
   allocateRevocationBoundaryInTransaction,
   assertAccountSessionAllowedInTransaction,
   confirmRevocationBoundaries,
+  hasPendingRevocationBoundary,
   lockAccountSessionOwner,
 } from "./account-session-registry";
 import { getLiveExactSessionWithProviderLogout, type ProviderInvalidationOutcome } from "./exact-session-service";
@@ -34,7 +36,20 @@ export type AccountSessionSummary = {
   isCurrent: boolean;
 };
 
-export type AccountSessionPage = { sessions: AccountSessionSummary[]; nextCursor: string | null };
+export type AccountSessionPage = {
+  sessions: AccountSessionSummary[];
+  nextCursor: string | null;
+  /**
+   * Sessions last observed before this instant belong to the "not used for a long time" group (ADR-0042). A list keeps
+   * the value of its first page while it is extended, so a session cannot change group between pages. Display only.
+   */
+  staleBefore: string;
+  /**
+   * An account-wide sign-out still lacks its provider confirmation: not sent yet, in progress, refused, unanswered or
+   * not recorded. DEMI already denies the signed-out sessions. Read from the pending boundaries on every request.
+   */
+  providerConfirmationPending: boolean;
+};
 
 export type RevokeAccountSessionResult = { status: "REVOKED" | "NOT_ACTIVE" | "CURRENT_SESSION" };
 
@@ -43,6 +58,8 @@ export type RevokeOtherAccountSessionsResult = {
   revokedCount: number;
   /** Only CONFIRMED means the provider ended the other sessions. Otherwise local denial and a pending boundary stay. */
   providerInvalidation: ProviderInvalidationOutcome;
+  /** False only when the provider confirmed and DEMI recorded it. */
+  providerConfirmationPending: boolean;
 };
 
 /**
@@ -100,18 +117,20 @@ const listInputSchema = z.object({
  * then the others by latest observation (id breaks ties). Revoked history stays in the database and is not listed.
  * A cursor page continues the list of one current session, named by expectedCurrentSessionId. When the cursor is
  * unknown or foreign, or this request is another session, the answer is this session's own first page, so a caller
- * never continues a list that belongs to an earlier sign-in. Two bounded queries for a first page and three for a
- * cursor page, no per-row lookups.
+ * never continues a list that belongs to an earlier sign-in. Three bounded queries for a first page and four for a
+ * cursor page, no per-row lookups. One order covers recent and stale sessions, so paging does not depend on the
+ * stale cutoff: every recent session comes before the first stale one.
  */
 export async function listMyAccountSessions(
   actor: ActorContext,
   input: unknown = {},
-  dependencies: Pick<AccountSessionManagementDependencies, "database"> = {},
+  dependencies: Pick<AccountSessionManagementDependencies, "database" | "now"> = {},
 ): Promise<AccountSessionPage> {
   const sessionHash = requireVerifiedAccountSession(actor);
   const { cursor, expectedCurrentSessionId } = listInputSchema.parse(input ?? {});
   const db = dependencies.database ?? getPrisma();
   const owned = { userId: actor.userId, hashVersion: 1, revokedAt: null };
+  const staleBefore = staleSessionCutoff(dependencies.now?.() ?? new Date()).toISOString();
   try {
     const readCurrent = () => db.accountSession.findFirst({ where: { ...owned, sessionHash }, select: summarySelect });
     const readOthers = (after: { id: string; lastSeenAt: Date } | null) => db.accountSession.findMany({
@@ -130,6 +149,9 @@ export async function listMyAccountSessions(
     let anchor: { id: string; lastSeenAt: Date } | null = null;
     let current: SummaryRow | null;
     let others: SummaryRow[];
+    let providerConfirmationPending: boolean;
+    // A failed lookup fails the page: an unknown state must never look like a confirmed one.
+    const readPending = () => hasPendingRevocationBoundary(db, actor.userId);
     if (cursor) {
       const [verified, found] = await Promise.all([
         readCurrent(),
@@ -140,9 +162,9 @@ export async function listMyAccountSessions(
       ]);
       current = verified;
       anchor = verified && verified.id === expectedCurrentSessionId ? found : null;
-      others = await readOthers(anchor);
+      [others, providerConfirmationPending] = await Promise.all([readOthers(anchor), readPending()]);
     } else {
-      [current, others] = await Promise.all([readCurrent(), readOthers(null)]);
+      [current, others, providerConfirmationPending] = await Promise.all([readCurrent(), readOthers(null), readPending()]);
     }
     // The current session was authorized moments ago; if it is gone now it was revoked concurrently.
     if (!current) throw new UnauthenticatedError();
@@ -150,6 +172,8 @@ export async function listMyAccountSessions(
     return {
       sessions: [...(anchor ? [] : [toSummary(current, true)]), ...page.map(row => toSummary(row, false))],
       nextCursor: others.length > ACCOUNT_SESSION_PAGE_SIZE ? page[page.length - 1].id : null,
+      staleBefore,
+      providerConfirmationPending,
     };
   } catch (error: unknown) {
     if (error instanceof UnauthenticatedError) throw error;
@@ -253,11 +277,14 @@ export async function revokeAllOtherMyAccountSessions(
   }
 
   const providerInvalidation = await live.signOutProviderSessions("others");
-  await settleProviderInvalidation(db, actor.userId, local.generation, providerInvalidation, "OTHERS", local.revokedCount, clock);
-  return { revokedCount: local.revokedCount, providerInvalidation };
+  const recorded = await settleProviderInvalidation(db, actor.userId, local.generation, providerInvalidation, "OTHERS", local.revokedCount, clock);
+  return { revokedCount: local.revokedCount, providerInvalidation, providerConfirmationPending: !recorded };
 }
 
-/** Confirms boundaries up to `generation` on CONFIRMED; otherwise records a sanitized failure. Never throws. */
+/**
+ * Confirms boundaries up to `generation` on CONFIRMED; otherwise records a sanitized failure. Never throws. Returns true
+ * only when the confirmation was stored; anything else leaves the boundaries pending.
+ */
 export async function settleProviderInvalidation(
   db: Pick<PrismaClient, "accountSessionBoundary">,
   userId: string,
@@ -266,15 +293,16 @@ export async function settleProviderInvalidation(
   scope: "OTHERS" | "GLOBAL",
   revokedCount: number,
   clock: () => Date = () => new Date(),
-): Promise<void> {
+): Promise<boolean> {
   if (outcome === "CONFIRMED") {
     try {
       await confirmRevocationBoundaries(db, userId, generation, clock());
+      return true;
     } catch {
       // Fail safe: the boundary stays pending, so unseen sessions keep being denied until a later confirmation.
       reportUnexpectedError("auth.account-session.boundary", new Error("Provider confirmation could not be recorded"));
     }
-    return;
+    return false;
   }
   try {
     await recordAuditEvent({
@@ -284,4 +312,5 @@ export async function settleProviderInvalidation(
   } catch {
     reportUnexpectedError("auth.account-session.provider-audit", new Error("Provider failure audit could not be stored"));
   }
+  return false;
 }

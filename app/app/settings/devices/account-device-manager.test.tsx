@@ -21,7 +21,8 @@ vi.mock("@/modules/auth/transport/account-session-actions", () => ({
 import { AccountDeviceManager } from "./account-device-manager";
 
 const SIGN_OUT_ALL = "ออกจากระบบอุปกรณ์อื่นทั้งหมด";
-const PARTIAL = "ออกจากระบบยังไม่ครบทุกขั้นตอน";
+const PARTIAL = "ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน";
+const STALE = "อุปกรณ์ที่ไม่ได้ใช้งานมานาน";
 const CHANGED = "บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง";
 const EMPTY_REASON = "แม้อุปกรณ์นั้นจะไม่ปรากฏในรายการ";
 const CONFIRMED = "ออกจากระบบอุปกรณ์อื่นทั้งหมดแล้ว";
@@ -36,7 +37,12 @@ function session(id: string, overrides: Partial<AccountSessionSummary> = {}): Ac
 }
 
 const current = session("id-current", { isCurrent: true, deviceType: "DESKTOP", browserName: "Chrome", osName: "Windows" });
-const page = (others: readonly AccountSessionSummary[], nextCursor: string | null = null): AccountSessionPage => ({ sessions: [current, ...others], nextCursor });
+const server = { staleBefore: "2026-09-23T03:24:00.000Z", providerConfirmationPending: false };
+const page = (others: readonly AccountSessionSummary[], nextCursor: string | null = null, providerConfirmationPending = false): AccountSessionPage =>
+  ({ sessions: [current, ...others], nextCursor, ...server, providerConfirmationPending });
+/** The action's answer to a sign-out of all others whose confirmation, if any, was recorded. */
+const othersEnded = (revokedCount: number, providerInvalidation: string) =>
+  success({ revokedCount, providerInvalidation, providerConfirmationPending: providerInvalidation !== "CONFIRMED" });
 const success = <T,>(data: T): { status: "SUCCESS"; data: T } => ({ status: "SUCCESS", data });
 const failure = (code: string): { status: "ERROR"; code: string } => ({ status: "ERROR", code });
 
@@ -300,7 +306,7 @@ describe("signing out every other device", () => {
   });
 
   it.each([2, 0])("uses one request and reports success when %i sessions were newly revoked", async (revokedCount) => {
-    mocks.revokeAll.mockResolvedValue(success({ revokedCount, providerInvalidation: "CONFIRMED" }));
+    mocks.revokeAll.mockResolvedValue(othersEnded(revokedCount, "CONFIRMED"));
     await render(page([session("id-a"), session("id-b")], "id-b"));
     await openSignOutAll();
     await confirmDialog(SIGN_OUT_ALL);
@@ -314,7 +320,7 @@ describe("signing out every other device", () => {
   });
 
   it.each(["FAILED", "UNCONFIRMED"])("keeps the warning and an explicit retry after %s", async (providerInvalidation) => {
-    mocks.revokeAll.mockResolvedValueOnce(success({ revokedCount: 1, providerInvalidation }));
+    mocks.revokeAll.mockResolvedValueOnce(othersEnded(1, providerInvalidation));
     await render(page([session("id-a")]));
     await openSignOutAll();
     await confirmDialog(SIGN_OUT_ALL);
@@ -323,14 +329,14 @@ describe("signing out every other device", () => {
     expect(text()).not.toContain(EMPTY_REASON);
     expect(rows()).toHaveLength(0);
 
-    // Neither the revalidated page nor a refresh clears it, and neither repeats the operation.
-    await render(page([]));
-    mocks.list.mockResolvedValue(success(page([])));
+    // Neither the revalidated page nor a refresh clears it while it is unresolved, and neither repeats the operation.
+    await render(page([], null, true));
+    mocks.list.mockResolvedValue(success(page([], null, true)));
     await click(button("รีเฟรชรายการ"));
     expect(text()).toContain(PARTIAL);
     expect(mocks.revokeAll).toHaveBeenCalledTimes(1);
 
-    mocks.revokeAll.mockResolvedValueOnce(success({ revokedCount: 0, providerInvalidation: "CONFIRMED" }));
+    mocks.revokeAll.mockResolvedValueOnce(othersEnded(0, "CONFIRMED"));
     await click(button("ลองอีกครั้ง"));
     expect(mocks.revokeAll).toHaveBeenCalledTimes(1);
     expect(dialog()?.textContent).toContain("รวมถึงอุปกรณ์ที่เพิ่งเข้าสู่ระบบใหม่");
@@ -365,7 +371,7 @@ describe("pages and refresh", () => {
     expect(mocks.list.mock.calls).toEqual([[{ cursor: "id-b", expectedCurrentSessionId: "id-current" }]]);
     expect(rows()).toHaveLength(2);
 
-    await act(async () => pending.resolve(success({ sessions: [session("id-b"), session("id-c")], nextCursor: null })));
+    await act(async () => pending.resolve(success({ ...server, sessions: [session("id-b"), session("id-c")], nextCursor: null })));
     expect(rows()).toHaveLength(3);
     expect(document.activeElement).toBe(rows()[2]);
     expect(text()).not.toContain("แสดงเพิ่มเติม");
@@ -401,7 +407,7 @@ describe("pages and refresh", () => {
     expect(button(SIGN_OUT_ALL).disabled).toBe(true);
 
     await render(page([session("id-c")]));
-    await act(async () => pending.resolve(success({ sessions: [session("id-b")], nextCursor: "id-b" })));
+    await act(async () => pending.resolve(success({ ...server, sessions: [session("id-b")], nextCursor: "id-b" })));
     expect(rows()).toHaveLength(1);
     expect(text()).not.toContain("แสดงเพิ่มเติม");
   });
@@ -419,7 +425,7 @@ describe("pages and refresh", () => {
 
 describe("when the current session is another one", () => {
   const newCurrent = session("id-new-current", { isCurrent: true, deviceType: "TABLET", osName: "Android", browserName: "Firefox" });
-  const newPage = (others: readonly AccountSessionSummary[] = []): AccountSessionPage => ({ sessions: [newCurrent, ...others], nextCursor: null });
+  const newPage = (others: readonly AccountSessionSummary[] = []): AccountSessionPage => ({ ...server, sessions: [newCurrent, ...others], nextCursor: null });
 
   it("closes an open confirmation, which can then not be submitted", async () => {
     await render(page([session("id-a")]));
@@ -435,7 +441,7 @@ describe("when the current session is another one", () => {
     expect(text()).not.toContain("Windows · Chrome");
     expect(document.activeElement?.id).toBe("other-devices-heading");
 
-    mocks.revokeAll.mockResolvedValue(success({ revokedCount: 1, providerInvalidation: "CONFIRMED" }));
+    mocks.revokeAll.mockResolvedValue(othersEnded(1, "CONFIRMED"));
     await openSignOutAll();
     expect(text()).not.toContain(CHANGED);
     await confirmDialog(SIGN_OUT_ALL);
@@ -481,7 +487,7 @@ describe("when the current session is another one", () => {
   });
 
   it("drops the earlier provider warning", async () => {
-    mocks.revokeAll.mockResolvedValue(success({ revokedCount: 1, providerInvalidation: "FAILED" }));
+    mocks.revokeAll.mockResolvedValue(othersEnded(1, "FAILED"));
     await render(page([session("id-a")]));
     await openSignOutAll();
     await confirmDialog(SIGN_OUT_ALL);
@@ -518,12 +524,136 @@ describe("when the current session is another one", () => {
   });
 
   it("targets the chosen session after more pages were loaded", async () => {
-    mocks.list.mockResolvedValue(success({ sessions: [session("id-c")], nextCursor: null }));
+    mocks.list.mockResolvedValue(success({ ...server, sessions: [session("id-c")], nextCursor: null }));
     mocks.revoke.mockResolvedValue(success({ status: "REVOKED" }));
     await render(page([session("id-a"), session("id-b")], "id-b"));
     await click(button("แสดงเพิ่มเติม"));
     await openRow(2);
     await confirmDialog("ออกจากระบบ");
     expect(mocks.revoke.mock.calls).toEqual([[{ accountSessionId: "id-c", expectedCurrentSessionId: "id-current" }]]);
+  });
+});
+
+describe("devices not used for a long time", () => {
+  const old = (id: string, overrides: Partial<AccountSessionSummary> = {}): AccountSessionSummary =>
+    session(id, { firstObservedAt: "2026-05-01T02:30:00.000Z", lastObservedAt: "2026-06-01T02:30:00.000Z", ...overrides });
+  const toggle = (): HTMLButtonElement | null => container.querySelector("button[aria-expanded]");
+  const region = (): HTMLElement | null => container.querySelector("#stale-devices");
+  const staleRows = (): HTMLLIElement[] => [...(region()?.querySelectorAll("li") ?? [])];
+
+  it("lists them apart, closed at first, and opens and closes on request", async () => {
+    await render(page([session("id-a"), old("id-old")]));
+    expect(rows()).toHaveLength(2);
+    expect(staleRows()).toHaveLength(1);
+    expect(toggle()?.closest("h2")).not.toBeNull();
+    expect(toggle()?.textContent).toContain(`${STALE} (1 รายการ)`);
+    expect(toggle()?.getAttribute("aria-controls")).toBe("stale-devices");
+    expect([toggle()?.getAttribute("aria-expanded"), region()?.hidden]).toEqual(["false", true]);
+
+    await click(toggle() ?? container);
+    expect([toggle()?.getAttribute("aria-expanded"), region()?.hidden]).toEqual(["true", false]);
+    expect(region()?.textContent).toContain("DEMI ไม่พบการใช้งานจากอุปกรณ์เหล่านี้นานกว่า 90 วัน");
+    expect(region()?.textContent).not.toMatch(/หมดอายุ|ออฟไลน์|ออกจากระบบแล้ว|ถูกตัดการเชื่อมต่อ/u);
+    await click(toggle() ?? container);
+    expect(region()?.hidden).toBe(true);
+  });
+
+  it("shows no group without such devices, also when this device was not observed for long", async () => {
+    await render({ ...page([]), sessions: [{ ...current, lastObservedAt: "2026-01-01T00:00:00.000Z" }] });
+    expect(toggle()).toBeNull();
+    expect(container.querySelector("section")?.textContent).toContain("Windows · Chrome");
+  });
+
+  it("does not claim an empty list when only such devices exist", async () => {
+    await render(page([old("id-old")]));
+    expect(text()).not.toContain("ไม่มีอุปกรณ์อื่นในรายการ");
+    expect(text()).not.toContain(EMPTY_REASON);
+    expect(text()).toContain("ไม่มีอุปกรณ์อื่นที่ DEMI พบการใช้งานใน 90 วันที่ผ่านมา");
+  });
+
+  it("reveals them from a later page and moves focus to the group", async () => {
+    mocks.list.mockResolvedValue(success({ ...server, sessions: [old("id-old")], nextCursor: "id-old" }));
+    await render(page([session("id-a")], "id-a"));
+    expect(toggle()).toBeNull();
+    await click(button("แสดงเพิ่มเติม"));
+    expect(document.activeElement).toBe(toggle());
+    expect(toggle()?.textContent).toContain("มากกว่า 1 รายการ");
+
+    // From now on every further device belongs to the group, so its button is inside.
+    await click(toggle() ?? container);
+    mocks.list.mockResolvedValue(success({ ...server, sessions: [old("id-older")], nextCursor: null }));
+    await click(button("แสดงเพิ่มเติม", region() ?? container));
+    expect(document.activeElement).toBe(staleRows()[1]);
+    expect(text()).not.toContain("แสดงเพิ่มเติม");
+  });
+
+  it("signs out one of them by the same confirmation", async () => {
+    mocks.revoke.mockResolvedValue(success({ status: "REVOKED" }));
+    await render(page([session("id-a"), old("id-old", { osName: "Android", deviceType: "TABLET" })]));
+    await click(toggle() ?? container);
+    await openRow(1);
+    expect(dialog()?.textContent).toContain("Android · Safari");
+    expect(dialog()?.textContent).toContain("แท็บเล็ต");
+    await confirmDialog("ออกจากระบบ");
+    expect(mocks.revoke.mock.calls).toEqual([[{ accountSessionId: "id-old", expectedCurrentSessionId: "id-current" }]]);
+    expect(toggle()).toBeNull();
+    expect(document.activeElement?.id).toBe("other-devices-heading");
+  });
+
+  it("includes them in a sign-out of all others while the group is closed", async () => {
+    mocks.revokeAll.mockResolvedValue(othersEnded(2, "CONFIRMED"));
+    await render(page([session("id-a"), old("id-old")], "id-old"));
+    await openSignOutAll();
+    await confirmDialog(SIGN_OUT_ALL);
+    expect(rows()).toHaveLength(0);
+    expect(toggle()).toBeNull();
+    expect(text()).toContain(CONFIRMED);
+  });
+
+  it("numbers look-alikes across both groups", async () => {
+    // Two observations in the same displayed minute, on either side of the cutoff.
+    await render({
+      ...page([session("id-a", { lastObservedAt: "2026-09-23T03:24:30.000Z" }), session("id-b", { lastObservedAt: "2026-09-23T03:24:00.000Z" })]),
+      staleBefore: "2026-09-23T03:24:15.000Z",
+    });
+    expect([rows().length, staleRows().length]).toEqual([2, 1]);
+    expect(new Set(rows().map((row) => row.querySelector("button")?.getAttribute("aria-label"))).size).toBe(2);
+  });
+});
+
+describe("unresolved provider confirmation", () => {
+  it("shows one warning on a fresh visit, starts nothing by itself and asks before a retry", async () => {
+    await render(page([session("id-a")], null, true));
+    expect([...container.querySelectorAll('[role="alert"]')].filter((alert) => alert.textContent?.includes(PARTIAL))).toHaveLength(1);
+    expect(text()).not.toContain(CONFIRMED);
+    expect(mocks.revokeAll).not.toHaveBeenCalled();
+
+    mocks.revokeAll.mockResolvedValueOnce(othersEnded(1, "UNCONFIRMED"));
+    await click(button("ลองอีกครั้ง"));
+    expect(mocks.revokeAll).not.toHaveBeenCalled();
+    await confirmDialog(SIGN_OUT_ALL);
+    expect(mocks.revokeAll.mock.calls).toEqual([[{ expectedCurrentSessionId: "id-current" }]]);
+    expect(text().split(PARTIAL)).toHaveLength(2);
+  });
+
+  it("claims no success when the provider confirmed but DEMI could not record it", async () => {
+    mocks.revokeAll.mockResolvedValue(success({ revokedCount: 1, providerInvalidation: "CONFIRMED", providerConfirmationPending: true }));
+    await render(page([session("id-a")]));
+    await openSignOutAll();
+    await confirmDialog(SIGN_OUT_ALL);
+    expect(text()).toContain(PARTIAL);
+    expect(text()).not.toContain(CONFIRMED);
+  });
+
+  it("keeps the warning when the page can no longer read the state", async () => {
+    await render(page([], null, true));
+    await render(null);
+    expect(text()).toContain(PARTIAL);
+  });
+
+  it("clears it when the server reports that nothing is unresolved", async () => {
+    await render(page([], null, true));
+    await render(page([]));
+    expect(text()).not.toContain(PARTIAL);
   });
 });
