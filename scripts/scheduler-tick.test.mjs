@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { runSchedulerTick, SCHEDULER_TICK_URL } from "./scheduler-tick.mjs";
+import { createReleaseLayout, inLayout, runNode, schedulerUnitArguments } from "../tests/support/release-layout.mjs";
+import { runSchedulerTick, SCHEDULER_TICK_URL } from "./scheduler-tick-command.mjs";
 
 const secret = "s".repeat(40);
 const stepNames = ["medicationDrain", "appointmentDrain", "appointmentPurge", "medicationPurge"];
@@ -27,11 +27,9 @@ function harness(response) {
 }
 
 function runCli({ status = 200, body }) {
-  const scriptPath = fileURLToPath(new URL("./scheduler-tick.mjs", import.meta.url));
-  const scriptUrl = pathToFileURL(scriptPath).href;
+  const scriptUrl = new URL("./scheduler-tick.mjs", import.meta.url).href;
   const source = [
     "globalThis.fetch = async () => new Response(process.env.DEMI_SCHEDULER_FIXTURE, { status: Number(process.env.DEMI_SCHEDULER_STATUS) });",
-    "process.argv[1] = process.env.DEMI_SCHEDULER_SCRIPT;",
     "await import(process.env.DEMI_SCHEDULER_SCRIPT_URL);",
   ].join("\n");
   return spawnSync(process.execPath, ["--input-type=module", "-e", source], {
@@ -41,7 +39,6 @@ function runCli({ status = 200, body }) {
       DEMI_SCHEDULER_SECRET: secret,
       DEMI_SCHEDULER_FIXTURE: typeof body === "string" ? body : JSON.stringify(body),
       DEMI_SCHEDULER_STATUS: String(status),
-      DEMI_SCHEDULER_SCRIPT: scriptPath,
       DEMI_SCHEDULER_SCRIPT_URL: scriptUrl,
     },
   });
@@ -147,5 +144,31 @@ describe("scheduler tick script", () => {
     await expect(runSchedulerTick({ secret: value, fetchImpl, log })).resolves.toBe(1);
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith("scheduler_tick", { outcome: "NOT_CONFIGURED" });
+  });
+});
+
+// Real processes behind a real `current` symlink, as the installed unit starts them on the VPS.
+describe("scheduler tick executable in the release layout", () => {
+  const layout = createReleaseLayout();
+  const run = (body) => {
+    // Replaces fetch before the script loads, so that no local server is ever called.
+    const preload = `globalThis.fetch = async () => new Response(${JSON.stringify(JSON.stringify(body))}, { status: 200 });`;
+    return runNode(["--import", `data:text/javascript,${encodeURIComponent(preload)}`, ...inLayout(schedulerUnitArguments(), layout)]);
+  };
+  beforeAll(() => layout.switchTo(layout.addRelease("release-001")));
+  afterAll(() => layout.remove());
+
+  it("ticks through the release symlink and reports the result", async () => {
+    layout.writeEnvironment({ DEMI_SCHEDULER_SECRET: secret });
+    const done = await run(completedSummary());
+    expect(done).toEqual({ code: 0, stdout: expect.stringContaining('scheduler_tick {"outcome":"OK"'), stderr: "" });
+    expect(done.stdout).not.toContain(secret);
+    const skipped = await run({ status: "SKIPPED", reason: "LOCK_BUSY" });
+    expect(skipped).toEqual({ code: 0, stdout: 'scheduler_tick {"outcome":"SKIPPED","reason":"LOCK_BUSY"}\n', stderr: "" });
+  });
+
+  it("fails the unit when the secret is missing", async () => {
+    layout.writeEnvironment({});
+    expect(await run(completedSummary())).toEqual({ code: 1, stdout: 'scheduler_tick {"outcome":"NOT_CONFIGURED"}\n', stderr: "" });
   });
 });

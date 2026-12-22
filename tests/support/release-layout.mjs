@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // is a real directory symlink to one of them. Commands run in a real child process of the current Node.js.
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const SCRIPTS = ["account-session-cleanup.mjs", "account-session-cleanup-command.mjs"];
+const SCRIPTS = ["account-session-cleanup.mjs", "account-session-cleanup-command.mjs", "scheduler-tick.mjs", "scheduler-tick-command.mjs"];
 const ENV_FILE = "/etc/demi/demi.env";
 
 /** Environment that a process needs to start at all; everything else has to come from --env-file, as on the VPS. */
@@ -72,11 +72,11 @@ export function inLayout(args, layout) {
   return args.map((argument) => argument.replace(ENV_FILE, layout.envFile).replace("/srv/demi/current", layout.current));
 }
 
-/** Arguments after /usr/bin/node in the ExecStart line of the example unit. */
-export function cleanupUnitArguments() {
-  const unit = readFileSync(join(repositoryRoot, "deploy/systemd/demi-account-session-cleanup.service.example"), "utf8");
+/** Arguments after /usr/bin/node in the ExecStart line of a unit in deploy/systemd. */
+function unitArguments(name) {
+  const unit = readFileSync(join(repositoryRoot, "deploy/systemd", name), "utf8");
   const command = unit.match(/^ExecStart=\/usr\/bin\/node (.+)$/mu)?.[1];
-  if (!command) throw new Error("The example unit has no node command");
+  if (!command) throw new Error(`${name} has no node command`);
   return command.trim().split(/\s+/u);
 }
 
@@ -99,6 +99,9 @@ export function runNode(args, { cwd, env = {} } = {}) {
     child.once("close", (code) => settle({ code, stdout, stderr }));
   });
 }
+
+export const cleanupUnitArguments = () => unitArguments("demi-account-session-cleanup.service.example");
+export const schedulerUnitArguments = () => unitArguments("demi-scheduler.service");
 
 /** The report of a finished run. Exit code 0 alone is no evidence that anything ran. */
 export function reportOf({ stdout, stderr }) {

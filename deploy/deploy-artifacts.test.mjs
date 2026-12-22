@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { SCHEDULER_TICK_TIMEOUT_MS, SCHEDULER_TICK_URL } from "../scripts/scheduler-tick.mjs";
+import { SCHEDULER_TICK_TIMEOUT_MS, SCHEDULER_TICK_URL } from "../scripts/scheduler-tick-command.mjs";
 import { createReleaseLayout, inLayout, runNode } from "../tests/support/release-layout.mjs";
 
 const deployDirectory = fileURLToPath(new URL(".", import.meta.url));
