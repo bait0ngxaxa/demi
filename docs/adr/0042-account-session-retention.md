@@ -95,7 +95,22 @@ Runbook: [ACCOUNT_SESSION_MAINTENANCE.md](../operations/ACCOUNT_SESSION_MAINTENA
 
 ## Database
 
-Migration `20261224100000_account_session_retention` adds one partial index, `AccountSession_revoked_metadata_idx (revokedAt, id)`, holding only revoked rows that still have device metadata. Minimized rows leave it, so a run does not scan the retained evidence. A test reads the plan of the real query on 20,000 rows. No boundary index was added: after cleanup that table holds only pending rows and 90 days of confirmed ones, and the per-account lookup uses the existing `(userId, providerConfirmedAt)` index.
+Migration `20261224100000_account_session_retention` adds one partial index, `AccountSession_revoked_metadata_idx (revokedAt, id)`, holding only revoked rows that still have device metadata. Minimized rows leave it, so a run does not scan the retained evidence. A test reads the plan of the real query on 20,000 rows. The per-account boundary lookup uses the existing `(userId, providerConfirmedAt)` index.
+
+No index was added for the global boundary cleanup. `LIMIT` does not bound what that query reads: every batch scans the whole table and sorts what is eligible. It was measured on 2026-12-22 with `EXPLAIN (ANALYZE, BUFFERS)` on the disposable PostgreSQL 17, after `VACUUM (ANALYZE)`, with 2,000 owners, 5% pending rows, rows in random order and groups of equal confirmation times (best of four runs, warm cache):
+
+| Rows | Eligible | Batch | Current schema | With the candidate index |
+| ---: | --- | --- | --- | --- |
+| 20,000 | none | first | Seq Scan, 20,000 rows, 206 buffers, 2.6 ms | Index Only Scan, 0 rows, 2 buffers, < 0.1 ms |
+| 20,000 | 80% | first / next | Seq Scan, 20,000 rows, top-N sort, 206 buffers, 5.1 / 5.1 ms | 501 rows, 5 buffers, 0.1 / 0.2 ms |
+| 100,000 | none | first | Seq Scan, 100,000 rows, 1,030 buffers, 12.5 ms | 0 rows, 3 buffers, < 0.1 ms |
+| 100,000 | 1% | first / next | Seq Scan, 100,000 rows, sort, 1,030 buffers, 13.1 / 13.8 ms | 501 rows, 6 buffers, 0.1 / 0.1 ms |
+| 100,000 | 80% | first / next | parallel Seq Scan, 100,000 rows, top-N sort, 1,075 buffers, 19.0 / 19.5 ms | 501 rows, 6 buffers, 0.1 / 0.1 ms |
+| 100,000 | — | pending count | Seq Scan, 100,000 rows, 1,030 buffers, 4.7–5.2 ms | not applicable |
+
+The candidate was a partial index on `("providerConfirmedAt", "id") WHERE "providerConfirmedAt" IS NOT NULL`. It is much faster in relative terms and removes the repeated scan, but it saves milliseconds in a daily job: a full default run of 20 batches over 100,000 rows spends about 0.4 s in these reads. The index would take almost half the table's size and add a write to every confirmation. The table grows by one row per account-wide sign-out or password change and is trimmed to 90 days, so 100,000 rows is already far above the expected size.
+
+The cost grows with rows × batches. Reconsider the index when the reported `durationMs` reaches several seconds, or when the table holds about a million rows; adding it later is a purely additive migration.
 
 | Path | Added statements |
 | --- | --- |
