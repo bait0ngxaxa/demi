@@ -5,6 +5,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { NotFoundError, ValidationError } from "@/shared/errors/application-error";
 
 import { CAREGIVER_RESOURCE_CONTRACTS } from "../domain/caregiver-sharing-contract";
@@ -28,6 +29,7 @@ export async function proposeResourceGrant(
   const now = appointmentGrantNow(dependencies);
   try {
     return await runSerializableTransaction(dependencies.database ?? getPrisma(), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const parent = await transaction.caregiverRelationship.findFirst({
         where: { id: parsed.data.caregiverRelationshipId, status: "ACTIVE", caregiverUser: { is: { status: "ACTIVE" } },
           sourceInvitation: { is: { status: "ACCEPTED", acceptanceContractVersion: "family-delegation-v1" } },
@@ -63,6 +65,7 @@ export async function acceptResourceGrant(
   const now = appointmentGrantNow(dependencies);
   try {
     await runSerializableTransaction(dependencies.database ?? getPrisma(), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const where = { id: parsed.data, ...resourceGrantCaregiverWhere(actor, "PENDING") };
       const grant = await transaction.caregiverResourceGrant.findFirst({ where, select: { resource: true, contractVersion: true } });
       if (!grant) throw new NotFoundError();
@@ -86,6 +89,7 @@ export async function revokeResourceGrant(
   const now = appointmentGrantNow(dependencies);
   try {
     await runSerializableTransaction(dependencies.database ?? getPrisma(), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const where = { id: parsed.data, ...resourceGrantOwnerWhere(actor), status: { in: ["PENDING", "ACTIVE"] as ("PENDING" | "ACTIVE")[] } };
       const grant = await transaction.caregiverResourceGrant.findFirst({ where, select: { status: true, resource: true, contractVersion: true } });
       if (!grant) throw new NotFoundError();

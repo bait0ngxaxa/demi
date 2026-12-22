@@ -13,6 +13,7 @@ import {
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { hashIdentityReference, identityKeyHashesMatch } from "@/modules/identity/services/identity-service";
@@ -320,6 +321,7 @@ export async function createCaregiverInvitation(
 
   try {
     const result = await runSerializableTransaction(database, async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const patient = await assertPatientSelf(transaction, actor);
       const recipientPerson = await transaction.person.findUnique({
         where: { identityKeyHash: recipientIdentityHash },
@@ -636,6 +638,7 @@ async function transitionPendingInvitation(
   assertFamilyAuthenticatedActor(actor);
 
   const outcome = await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
+    await assertRequiredActorSessionInTransaction(transaction, actor);
     const user = await assertActiveUser(transaction, actor);
     let where: Prisma.CaregiverInvitationWhereInput;
     if (transition === "REJECTED") {
@@ -821,6 +824,7 @@ export async function reissueCaregiverInvitationLink(
 
   try {
     const outcome = await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const patient = await assertPatientSelf(transaction, actor);
       const invitation = await transaction.caregiverInvitation.findFirst({
         where: {
@@ -908,6 +912,7 @@ export async function acceptCaregiverInvitation(
 
   try {
     const outcome = await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const user = await assertActiveUser(transaction, actor);
       // The persisted roles decide too: a session that predates an ADMIN grant cannot accept.
       assertCaregiverAcceptorIsNotPlatformAdmin(user.roles.map(({ role }) => role));
@@ -1072,6 +1077,7 @@ export async function revokeCaregiverRelationship(
 
   try {
     await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const patient = await assertPatientSelf(transaction, actor);
       const relationship = await transaction.caregiverRelationship.findFirst({
         where: {
@@ -1137,6 +1143,7 @@ export async function withdrawOwnCaregiverRelationship(
 
   try {
     await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const user = await assertActiveUser(transaction, actor);
       const relationship = await transaction.caregiverRelationship.findFirst({
         where: { id: parsedRelationshipId.data.relationshipId, caregiverUserId: user.id },
@@ -1198,6 +1205,7 @@ export async function updateCaregiverRelationshipLabel(
 
   try {
     return await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const patient = await assertPatientSelf(transaction, actor);
       const relationship = await transaction.caregiverRelationship.findFirst({
         where: { id: parsed.data.relationshipId, patientProfileId: patient.patientProfileId },

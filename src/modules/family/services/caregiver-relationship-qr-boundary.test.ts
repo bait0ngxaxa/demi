@@ -5,8 +5,9 @@ const mocks = vi.hoisted(() => ({ audit: vi.fn() }));
 vi.mock("@/modules/audit/services/audit-service", () => ({ recordAuditEvent: mocks.audit }));
 
 import { acceptCaregiverInvitation, CAREGIVER_INVITATION_TTL_MS } from "./caregiver-relationship-service";
+import { boundActor, withAuthorizedSession } from "../../../../tests/support/authorized-session-mock";
 
-const actor = { userId: "caregiver", personId: "caregiver-person", roles: [], hospitalMemberships: [], osmHospitalRelationships: [] };
+const actor = boundActor({ userId: "caregiver", personId: "caregiver-person", roles: [], hospitalMemberships: [], osmHospitalRelationships: [] });
 const token = "a".repeat(43);
 
 function databaseFixture(status: CaregiverInvitationStatus = CaregiverInvitationStatus.PENDING) {
@@ -19,7 +20,7 @@ function databaseFixture(status: CaregiverInvitationStatus = CaregiverInvitation
     appointment: { findMany: vi.fn() },
     $queryRaw: vi.fn().mockResolvedValue([{ id: "invitation", acceptedAt: new Date("2026-10-02T00:00:00Z") }]),
   };
-  const database = { $transaction: vi.fn(async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(transaction)) } as unknown as PrismaClient;
+  const database = { $transaction: vi.fn(async (operation: (tx: typeof transaction) => Promise<unknown>) => operation(withAuthorizedSession(transaction))) } as unknown as PrismaClient;
   return { transaction, database };
 }
 
