@@ -42,6 +42,7 @@ import { toServiceDateOnly } from "@/shared/time/service-date";
 import { roundGuideline } from "@/modules/patient-program-rounds/domain/round-steps";
 import { provisionPatientFixture } from "../integration/support/patient-provisioning";
 import { allowEveryOnboardingSubmission, ONBOARDING_TEST_CLIENT } from "../support/onboarding-submission";
+import { signedInActor } from "../support/signed-in-actor";
 
 export type MobileLayoutRole = "PATIENT" | "OSM" | "OWNER" | "ADMIN" | "MEMBER" | "CAREGIVER" | "NETWORK_OWNER"
   | "PATIENT_ADMIN" | "PATIENT_MEMBER" | "PATIENT_OSM" | "RESTRICTED_MEMBER" | "PATIENT_LONG_NAME";
@@ -151,13 +152,13 @@ async function createStaffAccount(input: {
     return {
       account,
       relationshipId: relationship.id,
-      actor: {
+      actor: await signedInActor({
         userId: user.id,
         personId: person.id,
         roles: [Role.OSM],
         hospitalMemberships: [],
         osmHospitalRelationships: [{ hospitalId: input.hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
-      },
+      }),
     };
   }
   const membershipType = input.role === "OWNER" ? MembershipType.OWNER : MembershipType.MEMBER;
@@ -168,7 +169,7 @@ async function createStaffAccount(input: {
   return {
     account,
     relationshipId: membership.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: [Role.HOSPITAL],
@@ -180,7 +181,7 @@ async function createStaffAccount(input: {
         hospitalStatus: HospitalStatus.ACTIVE,
       }],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 
@@ -347,13 +348,13 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     where: { id: provisioned.userId },
     data: { status: UserStatus.ACTIVE, authSubject: patient.authSubject, providerLoginAlias: patient.providerLoginAlias },
   });
-  const patientActor: ActorContext = {
+  const patientActor: ActorContext = await signedInActor({
     userId: provisioned.userId,
     personId: provisioned.personId,
     roles: [Role.PATIENT],
     hospitalMemberships: [],
     osmHospitalRelationships: [],
-  };
+  });
   const relationshipId = provisioned.relationshipId;
 
   await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: relationshipId, osmUserId: osm.actor.userId });
@@ -426,9 +427,9 @@ export async function seedMobileLayoutFixture({ homeOnly = false, longNamePatien
     deleteProviderIdentity: async () => undefined,
   });
   const caregiverPersonId = (await prisma.user.findUniqueOrThrow({ where: { id: claimed.userId }, select: { personId: true } })).personId;
-  const caregiverActor: ActorContext = {
+  const caregiverActor: ActorContext = await signedInActor({
     userId: claimed.userId, personId: caregiverPersonId, roles: [Role.CAREGIVER], hospitalMemberships: [], osmHospitalRelationships: [],
-  };
+  });
   const { grantId } = await proposeAppointmentGrant(patientActor, {
     caregiverRelationshipId: claimed.relationshipId, patientHospitalRelationshipId: relationshipId,
   });

@@ -50,6 +50,7 @@ import { InfrastructureError } from "@/shared/errors/application-error";
 import { PasswordAuthProvisioningProviderRejectedError } from "@/modules/auth/services/password-auth-provisioning-service";
 import { generateWorkforceActivationCredential } from "@/modules/workforce/services/activation-token-service";
 import { accountCreationLegalFields, clearLegalRecords, currentConsentVersionId, publishNewerLegalVersion } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 const { mockedReplacePassword } = vi.hoisted(() => ({ mockedReplacePassword: vi.fn() }));
 
@@ -107,6 +108,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.patientProfile.deleteMany();
@@ -156,7 +158,7 @@ async function createMember(
 
   return {
     userId: user.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: [Role.HOSPITAL],
@@ -170,7 +172,7 @@ async function createMember(
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 
@@ -747,7 +749,7 @@ describe("workforce onboarding v2 PostgreSQL workflow", () => {
       const activation = await prisma.workforceActivation.findFirstOrThrow({ where: { userId: pending.userId, revokedAt: null } });
       await prisma.workforceActivation.update({ where: { id: activation.id }, data: { createdByUserId: member.userId } });
       await expect(revokeIssuedWorkforceActivation(member.actor, { activationId: activation.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
-      await expect(revokeIssuedWorkforceActivation({ ...member.actor, hospitalMemberships: owner.actor.hospitalMemberships }, { activationId: activation.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(revokeIssuedWorkforceActivation(await signedInActor({ ...member.actor, hospitalMemberships: owner.actor.hospitalMemberships }), { activationId: activation.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(previewWorkforceActivation(pending.token)).resolves.toBeDefined();
       await completeWorkforceActivation(pending.token, { ...LEGAL, nationalId: pending.nationalId, password: PASSWORD, passwordConfirmation: PASSWORD }, { provisionIdentity: provisioner(randomUUID()) });
       expect(await prisma.osmHospitalRelationship.findUniqueOrThrow({ where: { id: pending.relationshipId } })).toMatchObject({ status: MembershipStatus.ACTIVE });

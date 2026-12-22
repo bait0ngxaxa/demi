@@ -37,6 +37,7 @@ import { getHospitalReportingDatasetForExport } from "@/modules/reporting/servic
 import { exportHospitalReportingWorkbook } from "@/modules/reporting/services/hospital-report-workbook-service";
 import { promoteHospitalOwner, setHospitalMembershipReportExportGrant } from "@/modules/workforce/services/workforce-service";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const now = new Date("2026-10-14T05:00:00Z");
@@ -51,19 +52,19 @@ async function account(roles: Role[]): Promise<ActorContext> {
   people.push(person.id);
   const user = await db.user.create({ data: { personId: person.id, status: UserStatus.ACTIVE, authSubject: randomUUID(), roles: { create: roles.map((role) => ({ role })) } } });
   users.push(user.id);
-  return { userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function staff(hospitalId: string, membershipType: MembershipType): Promise<ActorContext> {
   const actor = await account([Role.HOSPITAL]);
   await db.hospitalMembership.create({ data: { userId: actor.userId, hospitalId, membershipType, status: MembershipStatus.ACTIVE } });
-  return { ...actor, hospitalMemberships: [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] };
+  return await signedInActor({ ...actor, hospitalMemberships: [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] });
 }
 
 async function osm(hospitalId: string): Promise<ActorContext> {
   const actor = await account([Role.OSM]);
   await db.osmHospitalRelationship.create({ data: { userId: actor.userId, hospitalId, status: MembershipStatus.ACTIVE } });
-  return { ...actor, osmHospitalRelationships: [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] };
+  return await signedInActor({ ...actor, osmHospitalRelationships: [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }] });
 }
 
 async function hospital(): Promise<string> {
@@ -78,7 +79,7 @@ async function patientIn(owner: ActorContext, hospitalId: string, identity = ran
   if (!people.includes(provisioned.personId)) people.push(provisioned.personId);
   await db.user.update({ where: { id: provisioned.userId }, data: { status: UserStatus.ACTIVE, authSubject: randomUUID() } });
   return {
-    patient: { userId: provisioned.userId, personId: provisioned.personId, roles: [Role.PATIENT], hospitalMemberships: [], osmHospitalRelationships: [] },
+    patient: await signedInActor({ userId: provisioned.userId, personId: provisioned.personId, roles: [Role.PATIENT], hospitalMemberships: [], osmHospitalRelationships: [] }),
     relationshipId: provisioned.relationshipId,
   };
 }
@@ -146,6 +147,7 @@ async function cleanup(): Promise<void> {
   await db.osmHospitalRelationship.deleteMany({ where: { OR: [{ hospitalId: { in: hospitals } }, { userId: { in: users } }] } });
   await db.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.userRole.deleteMany({ where: { userId: { in: users } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.person.deleteMany({ where: { id: { in: people } } });
   await db.hospital.deleteMany({ where: { id: { in: hospitals } } });

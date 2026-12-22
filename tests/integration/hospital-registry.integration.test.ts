@@ -19,6 +19,7 @@ import {
 } from "@/modules/hospital-service-areas/services/hospital-network-governance-service";
 import { attachHospitalServiceArea } from "@/modules/hospital-service-areas/services/hospital-service-area-service";
 import { accountCreationLegalFields } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 // Phase N1 (ADR-0017 amendment): RETIRED Hospitals, idempotent registration and DB-enforced network roles.
 const db = getPrisma();
@@ -47,7 +48,7 @@ async function user(roles: Role[], status: "ACTIVE" | "PROVISIONED" = "ACTIVE"):
     data: { personId: person.id, status, authSubject: randomUUID(), roles: { create: roles.map((role) => ({ role })) } },
   });
   userIds.push(created.id);
-  return { userId: created.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: created.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function hospital(
@@ -67,7 +68,7 @@ async function hospital(
 async function owner(hospitalId: string): Promise<ActorContext> {
   const actor = await user([Role.HOSPITAL]);
   await db.hospitalMembership.create({ data: { hospitalId, userId: actor.userId, status: "ACTIVE", membershipType: "OWNER" } });
-  return { ...actor, hospitalMemberships: [{ hospitalId, hospitalStatus: "ACTIVE", status: "ACTIVE", membershipType: "OWNER", profession: null }] };
+  return await signedInActor({ ...actor, hospitalMemberships: [{ hospitalId, hospitalStatus: "ACTIVE", status: "ACTIVE", membershipType: "OWNER", profession: null }] });
 }
 
 async function pendingApplication(hospitalId: string): Promise<string> {
@@ -101,6 +102,7 @@ afterEach(async () => {
   await db.hospitalMembership.deleteMany({ where: { userId: { in: userIds } } });
   await db.hospital.deleteMany({ where: { id: { in: allHospitalIds } } });
   await db.userRole.deleteMany({ where: { userId: { in: userIds } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: userIds } } });
   await db.user.deleteMany({ where: { id: { in: userIds } } });
   await db.person.deleteMany({ where: { id: { in: personIds } } });
   hospitalIds.length = 0; personIds.length = 0; userIds.length = 0;
@@ -250,7 +252,7 @@ describe("A RETIRED Hospital is withdrawn everywhere (N1-D3)", () => {
     }, ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission })).rejects.toMatchObject({ code: "CONFLICT" });
     // A leftover application (e.g. from before retirement) still cannot activate the Hospital.
     const applicationId = await pendingApplication(retiredChild.id);
-    await expect(approveHospitalOnboarding({ applicationId, reviewerUserId: admin.userId })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(approveHospitalOnboarding(admin, { applicationId })).rejects.toMatchObject({ code: "CONFLICT" });
     expect((await db.hospital.findUniqueOrThrow({ where: { id: retiredChild.id } })).status).toBe(HospitalStatus.RETIRED);
 
     const parent = await hospital(HospitalStatus.ACTIVE, "PARENT");

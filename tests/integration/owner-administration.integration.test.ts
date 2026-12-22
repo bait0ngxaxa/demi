@@ -13,6 +13,7 @@ import { HOSPITAL_REPORT_CAPABILITIES } from "@/modules/reporting/policies/hospi
 import { resolveHospitalReportingAccessContext } from "@/modules/reporting/services/hospital-report-access-service";
 import { listWorkforce, listWorkforceHospitals, previewWorkforceActivation, provisionOsm, regenerateWorkforceActivation } from "@/modules/workforce/services/workforce-service";
 import { readTemplateCandidates, type ImportTestHospital } from "./support/patient-import-template-upload";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const users: string[] = [];
@@ -79,6 +80,7 @@ async function cleanupFixtures(): Promise<void> {
   await db.osmHospitalRelationship.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.userRole.deleteMany({ where: { userId: { in: users } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.person.deleteMany({ where: { id: { in: people } } });
   await db.hospital.deleteMany({ where: { id: { in: hospitals } } });
@@ -92,7 +94,7 @@ afterAll(async () => {
 describe("persisted Owner administration", () => {
   it("imports a strict v2 workbook containing exactly one patient for a multi-role OWNER", async () => {
     await db.userRole.createMany({ data: [Role.OSM, Role.PATIENT].map((role) => ({ userId: owner.userId, role })) });
-    owner = { ...owner, roles: [Role.HOSPITAL, Role.OSM, Role.PATIENT] };
+    owner = await signedInActor({ ...owner, roles: [Role.HOSPITAL, Role.OSM, Role.PATIENT] });
     const candidates = await readTemplateCandidates(hospital, [{ nationalId: "1000000000106", givenName: "ผู้ป่วย", familyName: "ทดสอบเจ้าของ" }]);
     await expect(previewPatientRosterImport(owner, hospital.id, candidates)).resolves.toMatchObject({ rows: [{ classification: "READY" }] });
     await expect(importPatientRoster(owner, hospital.id, candidates)).resolves.toMatchObject({ imported: 1, failed: 0 });
@@ -123,7 +125,7 @@ describe("persisted Owner administration", () => {
 
   it("rejects stale OWNER snapshots, and historical export grants add nothing", async () => {
     await db.hospitalMembership.updateMany({ where: { userId: member.userId }, data: { reportExportGrantedAt: new Date(), reportExportGrantedByUserId: owner.userId } });
-    const staleOwner = { ...member, hospitalMemberships: owner.hospitalMemberships };
+    const staleOwner = await signedInActor({ ...member, hospitalMemberships: owner.hospitalMemberships });
     await expect(resolvePatientImportTemplateTarget(staleOwner, hospital.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(provisionOsm(staleOwner, { contactPhone: "0812345678", nationalId: "1000000000009", givenName: "ห้าม", familyName: "สร้าง", targetHospitalId: hospital.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(regenerateWorkforceActivation(staleOwner, { userId: osm.userId, targetHospitalId: hospital.id, kind: "OSM", mode: "REMOTE" })).rejects.toMatchObject({ code: "FORBIDDEN" });

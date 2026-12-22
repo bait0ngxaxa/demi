@@ -44,6 +44,7 @@ import { ForbiddenError } from "@/shared/errors/application-error";
 
 import { provisionPatientFixture } from "./support/patient-provisioning";
 import { clearProgramRoundCompletions, openProgramRound } from "./support/program-rounds";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const hospitals: string[] = [];
@@ -77,13 +78,13 @@ async function staff(hospitalId: string, membershipType: MembershipType): Promis
   });
   users.push(user.id);
   await db.hospitalMembership.create({ data: { userId: user.id, hospitalId, membershipType, status: MembershipStatus.ACTIVE } });
-  return {
+  return await signedInActor({
     userId: user.id,
     personId,
     roles: [Role.HOSPITAL],
     hospitalMemberships: [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
     osmHospitalRelationships: [],
-  };
+  });
 }
 
 async function osm(hospitalId: string): Promise<ActorContext> {
@@ -252,6 +253,7 @@ async function cleanup(): Promise<void> {
   await db.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.osmHospitalRelationship.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.userRole.deleteMany({ where: { userId: { in: users } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.person.deleteMany({ where: { id: { in: people } } });
   await db.hospitalContact.deleteMany({ where: { hospitalId: { in: hospitals } } });

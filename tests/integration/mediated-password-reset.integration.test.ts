@@ -75,6 +75,7 @@ import {
 import { consumePasswordResetNotice } from "@/modules/account-security/services/password-reset-notice-service";
 import { provisionHospitalMember } from "@/modules/workforce/services/workforce-service";
 import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 
@@ -128,6 +129,7 @@ async function clearDatabase(): Promise<void> {
   await db.hospitalServiceAreaEligibility.deleteMany();
   await db.accountSessionBoundary.deleteMany();
   await db.accountSession.deleteMany();
+  await db.accountSession.deleteMany();
   await db.user.deleteMany();
   await db.hospital.deleteMany();
   await db.person.deleteMany();
@@ -168,18 +170,18 @@ async function createOwner(hospitalId: string): Promise<ActorContext> {
   await db.hospitalMembership.create({
     data: { userId: identity.userId, hospitalId, membershipType: MembershipType.OWNER, status: MembershipStatus.ACTIVE },
   });
-  return {
+  return await signedInActor({
     userId: identity.userId,
     personId: identity.personId,
     roles: [Role.HOSPITAL],
     hospitalMemberships: [{ hospitalId, membershipType: MembershipType.OWNER, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
     osmHospitalRelationships: [],
-  };
+  });
 }
 
 async function createAdmin(): Promise<ActorContext> {
   const identity = await createIdentity({ role: Role.ADMIN, name: "ผู้ดูแลระบบ" });
-  return { userId: identity.userId, personId: identity.personId, roles: [Role.ADMIN], hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: identity.userId, personId: identity.personId, roles: [Role.ADMIN], hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function createTarget(kind: "staff" | "osm" | "patient", hospitalId: string): Promise<{

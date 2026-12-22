@@ -12,6 +12,7 @@ import {
   attachHospitalServiceArea, endHospitalServiceArea, listEligibleServiceAreaCandidates,
   listManagedHospitalServiceAreas, resolveActiveHospitalServiceArea,
 } from "@/modules/hospital-service-areas/services/hospital-service-area-service";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const hospitalIds: string[] = [];
@@ -45,9 +46,9 @@ async function actor(hospitalId: string | null, roles: Role[] = ["HOSPITAL"], me
   const user = await db.user.create({ data: { personId: person.id, status: "ACTIVE", roles: { create: roles.map((role) => ({ role })) } } });
   userIds.push(user.id);
   if (hospitalId) await db.hospitalMembership.create({ data: { hospitalId, userId: user.id, status: "ACTIVE", membershipType } });
-  return { userId: user.id, personId: person.id, roles, osmHospitalRelationships: [], hospitalMemberships: hospitalId ? [
+  return await signedInActor({ userId: user.id, personId: person.id, roles, osmHospitalRelationships: [], hospitalMemberships: hospitalId ? [
     { hospitalId, hospitalStatus: "ACTIVE", status: "ACTIVE", membershipType, profession: null },
-  ] : [] };
+  ] : [] });
 }
 
 beforeEach(async () => {
@@ -69,6 +70,7 @@ afterEach(async () => {
   await db.hospitalServiceAreaEligibility.deleteMany({ where: { hospitalId: { in: hospitalIds } } });
   await db.hospitalMembership.deleteMany({ where: { userId: { in: userIds } } });
   await db.userRole.deleteMany({ where: { userId: { in: userIds } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: userIds } } });
   await db.user.deleteMany({ where: { id: { in: userIds } } });
   await db.person.deleteMany({ where: { id: { in: personIds } } });
   await db.hospital.deleteMany({ where: { id: { in: hospitalIds } } });
@@ -144,7 +146,7 @@ describe("Hospital operational service areas / PostgreSQL", () => {
 
   it("denies stale ownership on subsequent reads and end, while multi-role OWNER must qualify independently", async () => {
     await db.userRole.create({ data: { userId: owner.userId, role: "ADMIN" } });
-    const multiRoleOwner = { ...owner, roles: ["HOSPITAL", "ADMIN"] as const };
+    const multiRoleOwner = await signedInActor({ ...owner, roles: ["HOSPITAL", "ADMIN"] as const });
     const area = await attachHospitalServiceArea(multiRoleOwner, input());
     await db.hospitalMembership.updateMany({ where: { userId: owner.userId }, data: { membershipType: "MEMBER" } });
     await expect(listManagedHospitalServiceAreas(multiRoleOwner, { parentHospitalId: parentId })).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -219,7 +221,7 @@ describe("Hospital operational service areas / PostgreSQL", () => {
     await db.userRole.delete({ where: { userId_role: { userId: owner.userId, role: "HOSPITAL" } } });
     await expect(attach()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await db.userRole.create({ data: { userId: owner.userId, role: "HOSPITAL" } });
-    await expect(attachHospitalServiceArea({ ...owner, personId: randomUUID() }, input())).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(attachHospitalServiceArea(await signedInActor({ ...owner, personId: randomUUID() }), input())).rejects.toMatchObject({ code: "FORBIDDEN" });
     await db.hospital.update({ where: { id: parentId }, data: { status: "SUSPENDED" } });
     await expect(attach()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await db.hospital.update({ where: { id: parentId }, data: { status: "ACTIVE" } });
@@ -230,7 +232,7 @@ describe("Hospital operational service areas / PostgreSQL", () => {
   it("does not trust forged membership context or leak other Parent relationship state", async () => {
     const otherParent = await hospital("PARENT");
     const otherOwner = await actor(otherParent);
-    const forged = { ...otherOwner, hospitalMemberships: owner.hospitalMemberships };
+    const forged = await signedInActor({ ...otherOwner, hospitalMemberships: owner.hospitalMemberships });
     await expect(attachHospitalServiceArea(forged, input())).rejects.toMatchObject({ code: "FORBIDDEN" });
     const area = await attach();
     await expect(endHospitalServiceArea(otherOwner, { parentHospitalId: otherParent, areaId: area.id, confirm: true, endReason: "end" })).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -366,7 +368,7 @@ describe("Platform ADMIN network governance / PostgreSQL", () => {
 
   it("denies non-ADMIN actors, forged ADMIN context and stale persisted ADMIN", async () => {
     const area = await attach();
-    const denied: ActorContext[] = [owner, await actor(null, ["OSM"]), await actor(null, ["PATIENT"]), { ...owner, roles: ["HOSPITAL", "ADMIN"] }];
+    const denied: ActorContext[] = [owner, await actor(null, ["OSM"]), await actor(null, ["PATIENT"]), await signedInActor({ ...owner, roles: ["HOSPITAL", "ADMIN"] })];
     for (const candidate of denied) {
       await expect(setHospitalNetworkRole(candidate, { hospitalId: childId, kind: "CHILD" })).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(transferHospitalServiceArea(candidate, { areaId: area.id, toParentHospitalId: parentId, confirm: true, reason: "x" })).rejects.toMatchObject({ code: "FORBIDDEN" });

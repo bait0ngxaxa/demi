@@ -25,6 +25,7 @@ import { provisionPatientFixture as provisionPatient } from "./support/patient-p
 import { clearProgramRoundCompletions } from "./support/program-rounds";
 import { promoteHospitalOwner } from "@/modules/workforce/services/workforce-service";
 import { ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
+import { signedInActor } from "../support/signed-in-actor";
 
 // Appointment reads use the real clock, so a fixed date would leave the UPCOMING tab once it passes.
 const upcomingAppointmentAt = `${new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)}T10:00:00+07:00`;
@@ -57,14 +58,14 @@ async function staff(hospitalId: string, membershipType: MembershipType): Promis
   const membership = await db.hospitalMembership.create({
     data: { userId: user.id, hospitalId, membershipType, status: MembershipStatus.ACTIVE },
   });
-  return {
+  return await signedInActor({
     membershipId: membership.id,
     userId: user.id,
     personId: person.id,
     roles: [Role.HOSPITAL],
     hospitalMemberships: [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
     osmHospitalRelationships: [],
-  };
+  });
 }
 
 type Network = {
@@ -154,6 +155,7 @@ async function cleanup(): Promise<void> {
   await db.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.osmHospitalRelationship.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.userRole.deleteMany({ where: { userId: { in: users } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.person.deleteMany({ where: { id: { in: people } } });
   await db.hospitalContact.deleteMany({ where: { hospitalId: { in: hospitals } } });
@@ -389,7 +391,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
     people.push(adminPerson.id);
     const adminUser = await db.user.create({ data: { personId: adminPerson.id, status: UserStatus.ACTIVE, roles: { create: { role: Role.ADMIN } } } });
     users.push(adminUser.id);
-    const admin: ActorContext = { userId: adminUser.id, personId: adminPerson.id, roles: [Role.ADMIN], hospitalMemberships: [], osmHospitalRelationships: [] };
+    const admin: ActorContext = await signedInActor({ userId: adminUser.id, personId: adminPerson.id, roles: [Role.ADMIN], hospitalMemberships: [], osmHospitalRelationships: [] });
     await transferHospitalServiceArea(admin, { areaId: area.id, toParentHospitalId: newParentId, confirm: true, reason: "โอนให้แม่ข่ายใหม่" });
     await expect(findPatientDirectory(n.parentOwner, directoryInput(n.childId))).rejects.toBeInstanceOf(ForbiddenError);
     await expect(findPatientDirectory(newParentOwner, directoryInput(n.childId))).resolves.toMatchObject({ hospital: { access: "NETWORK" } });

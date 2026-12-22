@@ -41,6 +41,7 @@ import {
 } from "@/modules/self-registration/services/public-self-registration-rate-limit";
 import { hashCaregiverInvitationToken } from "@/modules/family/services/caregiver-invitation-token-service";
 import { accountCreationLegalFields, clearLegalRecords, publishNewerLegalVersion } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 
@@ -75,6 +76,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -118,13 +120,13 @@ async function createActor(input: {
   return {
     userId: user.id,
     personId: person.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles: input.roles,
       hospitalMemberships: [],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 
@@ -208,26 +210,26 @@ describe("Phase 17F.1 Family caregiver relationship PostgreSQL workflow", () => 
     await prisma.hospitalMembership.create({ data: {
       userId: patient.userId, hospitalId: hospital.id, membershipType: "MEMBER", status: "ACTIVE",
     } });
-    patient.actor = { ...patient.actor, hospitalMemberships: [{
+    patient.actor = await signedInActor({ ...patient.actor, hospitalMemberships: [{
       hospitalId: hospital.id, membershipType: "MEMBER", profession: null,
       status: "ACTIVE", hospitalStatus: "ACTIVE",
-    }] };
+    }] });
     if (membershipType) {
       await prisma.hospitalMembership.create({ data: {
         userId: wrongAccount.userId, hospitalId: hospital.id, membershipType, status: "ACTIVE",
       } });
-      wrongAccount.actor = { ...wrongAccount.actor, hospitalMemberships: [{
+      wrongAccount.actor = await signedInActor({ ...wrongAccount.actor, hospitalMemberships: [{
         hospitalId: hospital.id, membershipType, profession: null,
         status: "ACTIVE", hospitalStatus: "ACTIVE",
-      }] };
+      }] });
     }
     if (role === Role.OSM) {
       await prisma.osmHospitalRelationship.create({ data: {
         userId: wrongAccount.userId, hospitalId: hospital.id, status: "ACTIVE",
       } });
-      wrongAccount.actor = { ...wrongAccount.actor, osmHospitalRelationships: [{
+      wrongAccount.actor = await signedInActor({ ...wrongAccount.actor, osmHospitalRelationships: [{
         hospitalId: hospital.id, status: "ACTIVE", hospitalStatus: "ACTIVE",
-      }] };
+      }] });
       await prisma.patientOsmAssignment.create({ data: {
         patientHospitalRelationshipId: patientHospitalRelationship.id,
         osmUserId: wrongAccount.userId, assignedByUserId: patient.userId,
@@ -535,7 +537,7 @@ describe("Phase 17F.1 Family caregiver relationship PostgreSQL workflow", () => 
     const invitation = await createCaregiverInvitation(patient.actor, { nationalId: validNationalId });
     const auditCountBefore = await prisma.auditEvent.count({ where: { actorUserId: admin.userId } });
 
-    await expect(acceptCaregiverInvitation({ ...admin.actor, roles: sessionRoles }, invitation.plaintextToken))
+    await expect(acceptCaregiverInvitation(await signedInActor({ ...admin.actor, roles: sessionRoles }), invitation.plaintextToken))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
 
     expect(await prisma.caregiverInvitation.findUniqueOrThrow({

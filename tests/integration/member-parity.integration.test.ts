@@ -48,6 +48,7 @@ import {
 import { ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
 
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
+import { signedInActor } from "../support/signed-in-actor";
 
 /**
  * ADR-0026 (MEMBER operational parity): an ACTIVE MEMBER holds every OWNER capability except Hospital management
@@ -88,27 +89,27 @@ async function staff(hospitalId: string, membershipType: MembershipType, status:
   const { userId, personId } = await user([Role.HOSPITAL], "บุคลากร");
   const membership = await db.hospitalMembership.create({ data: { userId, hospitalId, membershipType, status } });
   // The session snapshot always claims ACTIVE: every check below must come from persisted state.
-  return {
+  return await signedInActor({
     membershipId: membership.id,
     userId,
     personId,
     roles: [Role.HOSPITAL],
     hospitalMemberships: [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
     osmHospitalRelationships: [],
-  };
+  });
 }
 
 async function osm(hospitalId: string): Promise<ActorContext & { relationshipId: string }> {
   const { userId, personId } = await user([Role.OSM], "อสม");
   const relationship = await db.osmHospitalRelationship.create({ data: { userId, hospitalId, status: MembershipStatus.ACTIVE } });
-  return {
+  return await signedInActor({
     relationshipId: relationship.id,
     userId,
     personId,
     roles: [Role.OSM],
     hospitalMemberships: [],
     osmHospitalRelationships: [{ hospitalId, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
-  };
+  });
 }
 
 async function patient(owner: ActorContext, hospitalId: string, familyName: string): Promise<{ relationshipId: string; userId: string; personId: string }> {
@@ -141,13 +142,13 @@ async function fixture() {
   const patientB = await patient(owner, parentId, "แม่ข่ายสอง");
   await patient(childOwner, childId, "ลูกข่าย");
   const patientUser = await db.user.findUniqueOrThrow({ where: { id: patientA.userId }, select: { personId: true } });
-  const patientActor: ActorContext = {
+  const patientActor: ActorContext = await signedInActor({
     userId: patientA.userId,
     personId: patientUser.personId,
     roles: [Role.PATIENT],
     hospitalMemberships: [],
     osmHospitalRelationships: [],
-  };
+  });
   const area = await attachHospitalServiceArea(owner, { parentHospitalId: parentId, childHospitalId: childId });
   return {
     parentId, childId, otherId, owner, member, suspendedMember, otherMember, childOwner, childMember,
@@ -193,6 +194,7 @@ async function cleanup(): Promise<void> {
   await db.hospitalMembership.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.osmHospitalRelationship.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.userRole.deleteMany({ where: { userId: { in: users } } });
+  await db.accountSession.deleteMany({ where: { userId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.person.deleteMany({ where: { id: { in: people } } });
   await db.hospital.deleteMany({ where: { id: { in: hospitals } } });

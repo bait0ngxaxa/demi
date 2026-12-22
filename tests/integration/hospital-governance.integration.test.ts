@@ -28,6 +28,7 @@ import { expectEveryNativeServiceRequestable } from "./support/native-patient-se
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import { listWorkforce } from "@/modules/workforce/services/workforce-service";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 let sequence = 0;
@@ -71,6 +72,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.person.deleteMany();
 }
@@ -121,13 +123,13 @@ async function createAdmin(): Promise<{ actor: ActorContext; userId: string }> {
 
   return {
     userId: user.userId,
-    actor: {
+    actor: await signedInActor({
       userId: user.userId,
       personId: user.personId,
       roles: [Role.ADMIN],
       hospitalMemberships: [],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 
@@ -155,7 +157,7 @@ async function createOwner(hospitalId: string): Promise<{
   return {
     userId: user.userId,
     membershipId: membership.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.userId,
       personId: user.personId,
       roles: [Role.HOSPITAL],
@@ -169,7 +171,7 @@ async function createOwner(hospitalId: string): Promise<{
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 

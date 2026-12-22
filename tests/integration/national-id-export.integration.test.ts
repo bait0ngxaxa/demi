@@ -9,6 +9,7 @@ import {
 } from "@/modules/reporting/services/hospital-report-workbook-service";
 import { exportNetworkReportWorkbook } from "@/modules/reporting/services/network-report-export-service";
 
+import { signedInActor } from "../support/signed-in-actor";
 import {
   admin,
   cleanupNationalIdFixtures,
@@ -124,7 +125,7 @@ describe("ADR-0037 national ID in the report ID column / PostgreSQL", () => {
     const parentOwner = await owner(parent.id);
     const childOwner = await owner(child.id);
     const outsideOwner = await owner(outside.id);
-    await attachHospitalServiceArea(parentOwner, { parentHospitalId: parent.id, childHospitalId: child.id });
+    await attachHospitalServiceArea(await signedInActor(parentOwner), { parentHospitalId: parent.id, childHospitalId: child.id });
     const parentId = thaiNationalId();
     const childId = thaiNationalId();
     const outsideId = thaiNationalId();

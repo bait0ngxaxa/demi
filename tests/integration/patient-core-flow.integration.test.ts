@@ -62,6 +62,7 @@ import {
   searchServiceRequestOsmCandidates,
   withdrawOwnPatientServiceRequest,
 } from "@/modules/patient-service-requests/services/patient-service-request-service";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 let sequence = 0;
@@ -93,6 +94,7 @@ async function clearDatabase(): Promise<void> {
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
   await prisma.workforceActivation.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -149,7 +151,7 @@ async function createHospitalActor(input: {
 
   return {
     userId: user.id,
-    actor: {
+    actor: await signedInActor({
       userId: user.id,
       personId: person.id,
       roles,
@@ -163,7 +165,7 @@ async function createHospitalActor(input: {
         },
       ],
       osmHospitalRelationships: [],
-    },
+    }),
   };
 }
 

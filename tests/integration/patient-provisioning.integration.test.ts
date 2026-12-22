@@ -30,6 +30,7 @@ import {
   type TemplateRow,
 } from "./support/patient-import-template-upload";
 import { accountCreationLegalFields, clearLegalRecords } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 const prisma = getPrisma();
 
@@ -82,6 +83,7 @@ async function clearDatabase(): Promise<void> {
     prisma.hospitalServiceArea.deleteMany(),
   ]);
   await prisma.hospitalServiceAreaEligibility.deleteMany();
+  await prisma.accountSession.deleteMany();
   await prisma.user.deleteMany();
   await prisma.hospital.deleteMany();
   await prisma.person.deleteMany();
@@ -401,13 +403,13 @@ describe("Phase 5B.1 patient provisioning PostgreSQL workflow", () => {
       select: { id: true },
     });
     await prisma.patientProfile.create({ data: { personId: inviterPerson.id } });
-    const patientActor: ActorContext = {
+    const patientActor: ActorContext = await signedInActor({
       userId: inviter.id,
       personId: inviterPerson.id,
       roles: [Role.PATIENT],
       hospitalMemberships: [],
       osmHospitalRelationships: [],
-    };
+    });
     const invite = await createCaregiverInvitation(patientActor, {
       nationalId: nationalIds.reused,
       resources: ["PROFILE_SUMMARY"],

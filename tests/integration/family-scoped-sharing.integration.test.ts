@@ -31,6 +31,7 @@ import { getDelegatedAppointment, listDelegatedAppointments } from "@/modules/fa
 import { getFamilyHealthSummary } from "@/modules/family/services/family-health-summary-query-service";
 import { clearProgramRoundCompletions, openProgramRound } from "./support/program-rounds";
 import { accountCreationLegalFields, clearLegalRecords } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 const cookies = new Map<string, string>();
 vi.mock("next/headers", () => ({
@@ -61,7 +62,7 @@ async function account(roles: Role[], nationalId?: string, name = "ทดสอ�
     givenName: name, familyName: `ครอบครัว${sequence}`,
   } });
   const user = await db.user.create({ data: { personId: person.id, status: "ACTIVE", authSubject: randomUUID(), roles: { create: roles.map((role) => ({ role })) } } });
-  return { userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: user.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function patientFixture() {
@@ -185,6 +186,8 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
       }
       return Object.defineProperty(Response.json(user), "url", { value: url });
     });
+    // Fixture sessions signed the setup calls above; from here only real logins register sessions.
+    await db.accountSession.deleteMany();
     const registrations = () => db.auditEvent.findMany({
       where: { action: "SESSION_REGISTERED" }, select: { actorUserId: true, resourceId: true }, take: 3,
     });

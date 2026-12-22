@@ -49,6 +49,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@
 
 import { provisionPatientFixture } from "./support/patient-provisioning";
 import { createTemplateUpload } from "./support/patient-import-template-upload";
+import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
 const now = new Date("2026-10-22T03:00:00.000Z");
@@ -85,6 +86,7 @@ async function clearDatabase(): Promise<void> {
     db.hospitalServiceArea.deleteMany(),
   ]);
   await db.hospitalServiceAreaEligibility.deleteMany();
+  await db.accountSession.deleteMany();
   await db.user.deleteMany();
   await db.hospital.deleteMany();
   await db.person.deleteMany();
@@ -103,11 +105,11 @@ async function hospitalActor(hospitalId: string, membershipType: MembershipType 
   const person = await db.person.create({ data: { identityKeyHash: `um1-actor-${sequence}`, givenName: "ผู้ดูแล", familyName: `${sequence}` } });
   const user = await db.user.create({ data: { personId: person.id, status: UserStatus.ACTIVE, authSubject: randomUUID(), roles: { create: [{ role: Role.HOSPITAL }] } } });
   await db.hospitalMembership.create({ data: { userId: user.id, hospitalId, membershipType, status: MembershipStatus.ACTIVE } });
-  return {
+  return await signedInActor({
     userId: user.id, personId: person.id, roles: [Role.HOSPITAL],
     hospitalMemberships: [{ hospitalId, membershipType, profession: null, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
     osmHospitalRelationships: [],
-  };
+  });
 }
 
 async function staff(owner: ActorContext, hospitalId: string, nationalId = nationalIdFor(++sequence)) {

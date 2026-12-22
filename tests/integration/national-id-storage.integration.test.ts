@@ -17,6 +17,7 @@ import {
   trackPerson,
   trackUser,
 } from "./support/national-id";
+import { signedInActor } from "../support/signed-in-actor";
 import { readTemplateCandidates } from "./support/patient-import-template-upload";
 
 /** ADR-0037 NID-D2..NID-D6, NID-D8: the national ID is stored encrypted when a Person is added from it. */
@@ -74,7 +75,7 @@ describe("ADR-0037 encrypted national ID storage / PostgreSQL", () => {
     expect(await storedRow(personId)).toMatchObject({ keyVersion: 1 });
 
     const staffNationalId = thaiNationalId();
-    const staff = await provisionHospitalMember(firstOwner, {
+    const staff = await provisionHospitalMember(await signedInActor(firstOwner), {
       contactPhone: "0812345678",
       nationalId: staffNationalId,
       givenName: "สมหญิง",

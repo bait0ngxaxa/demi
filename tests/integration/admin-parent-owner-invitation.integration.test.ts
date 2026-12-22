@@ -32,6 +32,7 @@ import { endHospitalServiceArea } from "@/modules/hospital-service-areas/service
 import type { HospitalOwnerInvitationIssue } from "@/modules/workforce/services/hospital-owner-invitation";
 import { completeWorkforceActivation, previewWorkforceActivation, revokeIssuedWorkforceActivation } from "@/modules/workforce/services/workforce-service";
 import { accountCreationLegalFields } from "./support/legal";
+import { signedInActor } from "../support/signed-in-actor";
 
 // ADR-0024 / PO-1: platform ADMIN invites the first (or replacement) OWNER of a Parent Hospital.
 const db = getPrisma();
@@ -83,7 +84,7 @@ async function user(roles: Role[], options: { status?: UserStatus; nationalId?: 
     },
   });
   userIds.push(created.id);
-  return { userId: created.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] };
+  return await signedInActor({ userId: created.id, personId: person.id, roles, hospitalMemberships: [], osmHospitalRelationships: [] });
 }
 
 async function hospital(
@@ -104,7 +105,7 @@ async function owner(hospitalId: string, status: MembershipStatus = MembershipSt
   const actor = await user([Role.HOSPITAL]);
   const hospitalStatus = (await db.hospital.findUniqueOrThrow({ where: { id: hospitalId }, select: { status: true } })).status;
   await db.hospitalMembership.create({ data: { hospitalId, userId: actor.userId, status, membershipType: "OWNER" } });
-  return { ...actor, hospitalMemberships: [{ hospitalId, hospitalStatus, status, membershipType: "OWNER", profession: null }] };
+  return await signedInActor({ ...actor, hospitalMemberships: [{ hospitalId, hospitalStatus, status, membershipType: "OWNER", profession: null }] });
 }
 
 function inviteInput(hospitalId: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -175,6 +176,7 @@ afterEach(async () => {
     await tx.hospitalOnboardingApplication.deleteMany({ where: { hospitalId: { in: allHospitalIds } } });
     await tx.hospital.deleteMany({ where: { id: { in: allHospitalIds } } });
     await tx.userRole.deleteMany({ where: { userId: { in: allUserIds } } });
+    await tx.accountSession.deleteMany({ where: { userId: { in: allUserIds } } });
     await tx.user.deleteMany({ where: { id: { in: allUserIds } } });
     await tx.person.deleteMany({ where: { id: { in: allPersonIds } } });
   });
@@ -269,7 +271,8 @@ describe("PO-1: ADMIN invites the first OWNER of a Parent Hospital", () => {
     expect(await listHospitalOwnerInvitationsForActor(invitee)).toEqual([]);
     expect((await getParentOwnerInvitationState(admin, { hospitalId: parent.id })).invitation).toMatchObject({ delivery: "ADMIN_RESET_REQUIRED" });
     await expect(issueParentOwnerLink(admin, { hospitalId: parent.id, mode: "REMOTE" })).rejects.toMatchObject({ code: "CONFLICT" });
-    await expect(acceptChildOwnerInvitation(invitee, { membershipId: membership.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    // The takeover lock suspended this account, so its session authorizes nothing any more (ADR-0041).
+    await expect(acceptChildOwnerInvitation(invitee, { membershipId: membership.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
     // A held Parent invitation blocks ADMIN retire, as a held Child invitation blocks Parent cancellation.
     await expect(retireHospitals(admin, { hospitalIds: [parent.id], reason: "ทดสอบ" }))
       .rejects.toSatisfy((error: unknown) => error instanceof HospitalRetirementIneligibleError &&
@@ -296,7 +299,9 @@ describe("PO-1: ADMIN invites the first OWNER of a Parent Hospital", () => {
     });
     expect(await db.hospitalMembership.findUniqueOrThrow({ where: { id: membership.id } })).toMatchObject({ status: MembershipStatus.INVITED });
     expect(await listHospitalOwnerInvitationsForActor(invitee)).toEqual([expect.objectContaining({ kind: "PARENT", membershipId: membership.id })]);
-    await acceptChildOwnerInvitation(invitee, { membershipId: membership.id });
+    // The completed reset revoked every earlier session; the invitee accepts from a new sign-in.
+    await expect(acceptChildOwnerInvitation(invitee, { membershipId: membership.id })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    await acceptChildOwnerInvitation(await signedInActor({ ...invitee }), { membershipId: membership.id });
     expect(await db.hospital.findUniqueOrThrow({ where: { id: parent.id } })).toMatchObject({ status: HospitalStatus.ACTIVE });
   });
 
@@ -356,7 +361,7 @@ describe("PO-1: ADMIN invites the first OWNER of a Parent Hospital", () => {
     expect(await getParentOwnerInvitationState(admin, { hospitalId: parent.id }))
       .toMatchObject({ availability: "PENDING_APPLICATION", pendingApplication: { id: application.id } });
     expect(await listParentOnboardingPaths(admin, [parent.id])).toEqual(new Map([[parent.id, "PENDING_APPLICATION"]]));
-    await rejectHospitalOnboarding({ applicationId: application.id, reviewerUserId: admin.userId });
+    await rejectHospitalOnboarding(admin, { applicationId: application.id });
     // Q2: the decided application still blocks the public path; the ADMIN invitation is the way forward.
     await expect(submitHospitalOnboarding(publicSubmission(parent.hospitalCode), ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission })).rejects.toMatchObject({ code: "CONFLICT" });
     expect((await inviteParentOwner(admin, inviteInput(parent.id))).status).toBe("ACTIVATION_LINK");
@@ -370,7 +375,7 @@ describe("PO-1: ADMIN invites the first OWNER of a Parent Hospital", () => {
     await db.hospitalMembership.create({
       data: { hospitalId: parent.id, userId: invitee.userId, membershipType: "OWNER", status: "PROVISIONED", invitedByUserId: admin.userId },
     });
-    await expect(approveHospitalOnboarding({ applicationId: application.id, reviewerUserId: admin.userId })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(approveHospitalOnboarding(admin, { applicationId: application.id })).rejects.toMatchObject({ code: "CONFLICT" });
     expect((await db.hospital.findUniqueOrThrow({ where: { id: parent.id } })).status).toBe(HospitalStatus.PENDING_VERIFICATION);
     expect((await db.hospitalOnboardingApplication.findUniqueOrThrow({ where: { id: application.id } })).status).toBe("PENDING");
   });
@@ -497,7 +502,7 @@ describe("PO-3: ADMIN cancels a Parent OWNER invitation", () => {
     await expect(findOnboardingHospitalByCode(parent.hospitalCode)).resolves.toMatchObject({ id: parent.id });
     const submitted = await submitHospitalOnboarding(publicSubmission(parent.hospitalCode), ONBOARDING_TEST_CLIENT, { rateLimiter: allowEveryOnboardingSubmission, provisionIdentity: provisioner() });
     expect(submitted.applicationId).toEqual(expect.any(String));
-    await rejectHospitalOnboarding({ applicationId: submitted.applicationId, reviewerUserId: admin.userId });
+    await rejectHospitalOnboarding(admin, { applicationId: submitted.applicationId });
     expect((await inviteParentOwner(admin, inviteInput(parent.id))).status).toBe("ACTIVATION_LINK");
   });
 
