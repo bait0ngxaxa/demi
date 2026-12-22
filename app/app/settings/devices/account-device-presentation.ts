@@ -45,21 +45,23 @@ export function formatObservedAt(iso: string): string | null {
   return Number.isNaN(instant.getTime()) ? null : appointmentCardDateTime(instant);
 }
 
-/** Accessible name of a row's button: the visible label first, then what tells this device from the others. */
+/** Accessible name of a row's button: the visible label first, then everything the row shows about the device. */
 export function signOutDeviceLabel(session: AccountSessionSummary, ordinal?: number): string {
   const first = formatObservedAt(session.firstObservedAt) ?? "ไม่ทราบเวลา";
   const last = formatObservedAt(session.lastObservedAt) ?? "ไม่ทราบเวลา";
-  return `ออกจากระบบ ${accountDeviceName(session, ordinal)} พบครั้งแรก ${first} พบการใช้งานล่าสุด ${last}`;
+  const name = [accountDeviceName(session, ordinal), accountDeviceDetail(session)].filter(Boolean).join(" ");
+  return `ออกจากระบบ ${name} พบครั้งแรก ${first} พบการใช้งานล่าสุด ${last}`;
 }
 
 /**
- * 1, 2, … in list order for entries whose every displayed field is equal, keyed by session id. An ordinal is a label
- * for this list only: it may change with the list and never identifies the session an operation acts on.
+ * 1, 2, … in list order for entries whose buttons would have the same accessible name, keyed by session id. Pass the
+ * whole list, recent and stale together, so that no two buttons on the page share a name. An ordinal is a label for
+ * this list only: it may change with the list and never identifies the session an operation acts on.
  */
 export function sameLookingOrdinals(sessions: readonly AccountSessionSummary[]): ReadonlyMap<string, number> {
   const groups = new Map<string, string[]>();
   for (const session of sessions) {
-    const look = JSON.stringify([signOutDeviceLabel(session), accountDeviceDetail(session)]);
+    const look = signOutDeviceLabel(session);
     groups.set(look, [...(groups.get(look) ?? []), session.id]);
   }
   return new Map([...groups.values()].filter((ids) => ids.length > 1).flatMap((ids) => ids.map((id, index) => [id, index + 1] as const)));

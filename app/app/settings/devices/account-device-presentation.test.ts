@@ -40,6 +40,28 @@ it("numbers only entries that look exactly alike, and names both times in the bu
 
   expect([...ordinals]).toEqual([["a", 1], ["c", 2]]);
   expect(signOutDeviceLabel(list[0], ordinals.get("a")))
-    .toBe("ออกจากระบบ Windows · Chrome (รายการที่ 1) พบครั้งแรก 15 ธ.ค. 2569 เวลา 08:30 น. พบการใช้งานล่าสุด 22 ธ.ค. 2569 เวลา 10:24 น.");
+    .toBe("ออกจากระบบ Windows · Chrome (รายการที่ 1) คอมพิวเตอร์ พบครั้งแรก 15 ธ.ค. 2569 เวลา 08:30 น. พบการใช้งานล่าสุด 22 ธ.ค. 2569 เวลา 10:24 น.");
   expect(signOutDeviceLabel(list[1], ordinals.get("b"))).not.toContain("รายการที่");
+});
+
+it("gives every button its own name, whatever fields two devices share", () => {
+  const same = { firstObservedAt: "2026-12-15T01:30:10.000Z", lastObservedAt: "2026-12-22T03:24:00.000Z", isCurrent: false };
+  const kinds: Partial<Device>[] = [
+    { osName: "Android", deviceType: "MOBILE" }, { osName: "Android", deviceType: "TABLET" }, { osName: "Android", deviceType: "UNKNOWN" },
+    { osName: "Android", deviceType: "MOBILE", clientType: "LINE_IN_APP" },
+    // The browser of a LINE client is not shown, so this one reads like the entry above.
+    { osName: "Android", deviceType: "MOBILE", clientType: "LINE_IN_APP", browserName: "Unknown" },
+    { osName: "Android", deviceType: "MOBILE" },
+  ];
+  const list = kinds.map((kind, index) => ({ id: String(index), ...same, ...device(kind) }));
+  const labels = (sessions: typeof list): string[] => {
+    const ordinals = sameLookingOrdinals(sessions);
+    return sessions.map((session) => signOutDeviceLabel(session, ordinals.get(session.id)));
+  };
+
+  expect(new Set(labels(list)).size).toBe(list.length);
+  expect(labels(list)[0]).toContain("Android · Chrome (รายการที่ 1) โทรศัพท์มือถือ");
+  expect(labels(list)[1]).toContain("Android · Chrome แท็บเล็ต");
+  // Removing the twin removes the number.
+  expect(labels(list.slice(0, 3)).join()).not.toContain("รายการที่");
 });
