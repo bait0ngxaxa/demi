@@ -109,7 +109,14 @@ describe("exact Supabase session binding", () => {
     expect(current.sessionHash).toBe(hashLineSessionId(sessionId));
     expect(current.sessionHash).not.toContain(sessionId);
     expect(vi.mocked(getPrisma).mock.results[0]?.value.user.findUnique).toHaveBeenCalledWith({
-      where: { authSubject },
+      where: {
+        authSubject,
+        // Review F-09: an unsettled password change quarantines the LINE account APIs as well.
+        AND: { OR: [
+          { passwordChangeOperationId: null },
+          { passwordChangeReconciliationRequiredAt: null, passwordChangeStartedAt: { gt: expect.any(Date) } },
+        ] },
+      },
       select: { id: true },
     });
   });

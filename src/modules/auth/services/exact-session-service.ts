@@ -9,7 +9,7 @@ import { hashAccountSessionId, type AccountSessionHash } from "./account-session
 import { authorizeAccountSession } from "./account-session-registry";
 import { getPrisma } from "@/lib/db/prisma";
 import { ForbiddenError, InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
-import { unreconciledAccountRecoveryWhere, unreconciledWorkforceResetWhere } from "./credential-recovery-state";
+import { settledPasswordChangeWhere, unreconciledAccountRecoveryWhere, unreconciledWorkforceResetWhere } from "./credential-recovery-state";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 function denyProviderError(error: unknown): never {
@@ -104,6 +104,7 @@ async function verifyLiveExactSession(
     const owner = await getPrisma().user.findUnique({ where: { authSubject: claims.sub,
       workforceActivations: { none: unreconciledWorkforceResetWhere },
       accountRecoveries: { none: unreconciledAccountRecoveryWhere },
+      AND: settledPasswordChangeWhere(new Date()),
     }, select: { id: true, status: true } });
     if (owner?.status !== "ACTIVE") throw new ForbiddenError();
     const sessionHash = hashAccountSessionId(claims.session_id);

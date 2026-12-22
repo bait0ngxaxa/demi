@@ -8,6 +8,7 @@ import type { AccountSessionHash } from "./account-session-identity";
 import { getPrisma } from "@/lib/db/prisma";
 import { InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
 import {
+  settledPasswordChangeWhere,
   unreconciledAccountRecoveryWhere,
   unreconciledLinePasswordRecoveryWhere,
   unreconciledWorkforceResetWhere,
@@ -158,6 +159,8 @@ async function readActorUser(
         workforceActivations: { none: unreconciledWorkforceResetWhere },
         accountRecoveries: { none: unreconciledAccountRecoveryWhere },
         linePasswordRecoveryCapabilities: { none: unreconciledLinePasswordRecoveryWhere },
+        // An unsettled password change may already have replaced the credential while old sessions survive.
+        AND: settledPasswordChangeWhere(new Date()),
       },
       select: actorContextUserSelect,
     });

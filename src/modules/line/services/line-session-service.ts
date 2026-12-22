@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { getServerSupabaseClient } from "@/lib/auth/supabase-server";
 import { hashAccountSessionId, type AccountSessionHash } from "@/modules/auth/services/account-session-identity";
 import { authorizeAccountSession } from "@/modules/auth/services/account-session-registry";
+import { settledPasswordChangeWhere } from "@/modules/auth/services/credential-recovery-state";
 import { parseSessionClaims } from "@/modules/auth/services/session-claims";
 import { getLineLoginEnv } from "@/lib/env/server";
 import { getPrisma } from "@/lib/db/prisma";
@@ -57,7 +58,8 @@ export async function getCurrentLineSession(): Promise<CurrentLineSession> {
     throw new UnauthenticatedError();
   }
   const demiUser = await getPrisma().user.findUnique({
-    where: { authSubject: authUser.data.user.id },
+    // An unsettled password change quarantines the account here too (ADR-0040, review F-09).
+    where: { authSubject: authUser.data.user.id, AND: settledPasswordChangeWhere(new Date()) },
     select: { id: true },
   });
   if (!demiUser) throw new ForbiddenError();
