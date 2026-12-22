@@ -27,6 +27,8 @@ import { assertRequiredActorSessionInTransaction, bindVerifiedAccountSession } f
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 
 const db = getPrisma();
+/** Two lists compared as a whole need the same stale cutoff. */
+const fixedClock = { now: () => new Date("2026-12-22T03:24:00.000Z") };
 const owners: string[] = [];
 const people: string[] = [];
 const hash = (): AccountSessionHash => randomBytes(32).toString("hex") as AccountSessionHash;
@@ -119,7 +121,7 @@ describe("session listing", () => {
     const revoked = await device(userId, new Date(4000));
     await db.accountSession.update({ where: { id: revoked.id }, data: { revokedAt: new Date(), revokeReason: "USER_REVOKED" } });
 
-    const page = await listMyAccountSessions(current.actor);
+    const page = await listMyAccountSessions(current.actor, {}, fixedClock);
     const tieOrder = [older.id, twin.id].sort().reverse();
     expect(page.sessions.map(row => row.id)).toEqual([current.id, newest.id, ...tieOrder]);
     expect(page.sessions.map(row => row.isCurrent)).toEqual([true, false, false, false]);
@@ -133,7 +135,7 @@ describe("session listing", () => {
       expect(serialized).not.toContain(secret);
     }
     // A foreign or unknown cursor gives the first page again, never another account's rows.
-    expect(await listMyAccountSessions(current.actor, { cursor: foreign.id, expectedCurrentSessionId: current.id })).toEqual(page);
+    expect(await listMyAccountSessions(current.actor, { cursor: foreign.id, expectedCurrentSessionId: current.id }, fixedClock)).toEqual(page);
     await expect(listMyAccountSessions({ ...current.actor })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
   });
 
@@ -240,7 +242,7 @@ describe("revoking all other sessions", () => {
     const provider = live(current, "CONFIRMED");
 
     expect(await revokeAllOtherMyAccountSessions(current.actor, { expectedCurrentSessionId: current.id }, { liveSession: provider.liveSession }))
-      .toEqual({ revokedCount: 2, providerInvalidation: "CONFIRMED" });
+      .toEqual({ revokedCount: 2, providerInvalidation: "CONFIRMED", providerConfirmationPending: false });
     expect(provider.signOutProviderSessions).toHaveBeenCalledOnce();
     expect(provider.signOutProviderSessions).toHaveBeenCalledWith("others");
     expect(await authorizeAccountSession({ userId }, current.sessionHash, "REQUEST", ua)).toBe("ALLOWED");
@@ -255,7 +257,7 @@ describe("revoking all other sessions", () => {
       .toEqual([{ providerConfirmedAt: expect.any(Date) }]);
 
     expect(await revokeAllOtherMyAccountSessions(current.actor, { expectedCurrentSessionId: current.id }, { liveSession: live(current, "CONFIRMED").liveSession }))
-      .toEqual({ revokedCount: 0, providerInvalidation: "CONFIRMED" });
+      .toEqual({ revokedCount: 0, providerInvalidation: "CONFIRMED", providerConfirmationPending: false });
     expect(await events(userId, "OTHER_SESSIONS_REVOKED")).toEqual([{
       resourceId: current.id,
       metadata: { reason: "OTHER_SESSIONS_REVOKED", revokedCount: 2, currentSessionPreserved: true, generation: 1 },
@@ -271,7 +273,7 @@ describe("revoking all other sessions", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       expect(await revokeAllOtherMyAccountSessions(current.actor, { expectedCurrentSessionId: current.id }, { liveSession: failed.liveSession }))
-        .toEqual({ revokedCount: 0, providerInvalidation: "FAILED" });
+        .toEqual({ revokedCount: 0, providerInvalidation: "FAILED", providerConfirmationPending: true });
     } finally {
       vi.mocked(console.error).mockRestore();
     }
@@ -404,7 +406,7 @@ describe("confirmation bound to the current session", () => {
     expect(await revokeMyAccountSession(refreshed.actor, { accountSessionId: one.id, expectedCurrentSessionId: expectedCurrentSessionId.toUpperCase() }))
       .toEqual({ status: "REVOKED" });
     expect(await revokeAllOtherMyAccountSessions(refreshed.actor, { expectedCurrentSessionId }, { liveSession: live(refreshed, "CONFIRMED").liveSession }))
-      .toEqual({ revokedCount: 1, providerInvalidation: "CONFIRMED" });
+      .toEqual({ revokedCount: 1, providerInvalidation: "CONFIRMED", providerConfirmationPending: false });
     expect(await db.accountSession.findUniqueOrThrow({ where: { id: another.id } })).toMatchObject({ revokeReason: "OTHER_SESSIONS_REVOKED" });
     expect((await listMyAccountSessions(refreshed.actor)).sessions.map(({ id }) => id)).toEqual([expectedCurrentSessionId]);
   });
@@ -447,12 +449,12 @@ describe("confirmation bound to the current session", () => {
     const userId = await account();
     const [a1, a2] = [await device(userId, new Date(1000)), await device(userId, new Date(2000))];
     const other = await device(userId, new Date(3000));
-    const firstPage = await listMyAccountSessions(a2.actor);
+    const firstPage = await listMyAccountSessions(a2.actor, {}, fixedClock);
     expect(firstPage.sessions.map(({ id, isCurrent }) => [id, isCurrent])).toEqual([[a2.id, true], [other.id, false], [a1.id, false]]);
 
     // The cursor is valid for this account, but the list being continued was a1's (or names no session).
     for (const expectedCurrentSessionId of [a1.id, undefined]) {
-      expect(await listMyAccountSessions(a2.actor, { cursor: other.id, expectedCurrentSessionId })).toEqual(firstPage);
+      expect(await listMyAccountSessions(a2.actor, { cursor: other.id, expectedCurrentSessionId }, fixedClock)).toEqual(firstPage);
     }
     expect((await listMyAccountSessions(a2.actor, { cursor: other.id, expectedCurrentSessionId: a2.id })).sessions)
       .toEqual([expect.objectContaining({ id: a1.id, isCurrent: false })]);
