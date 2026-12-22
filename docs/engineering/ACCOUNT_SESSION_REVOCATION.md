@@ -77,4 +77,58 @@ UI copy rules for PR3:
 - `providerInvalidation: "FAILED"` or `"UNCONFIRMED"` means DEMI already blocks the other devices, but the provider step is not confirmed. Offer a retry; each retry is a new operation that again ends every other session at the provider.
 - A device that signs out through `logoutAction` disappears from the list. A device that simply stops being used stays listed until its session ends (PR4 retention).
 - `UNAUTHENTICATED` means this device itself was signed out; send the User to login.
-- Server Components may call `listMyAccountSessions(await getRequestApplicationActor())`. The page that PR3 creates must revalidate itself after a mutation.
+- Server Components may call `listMyAccountSessions(await getRequestApplicationActor())`. Both revocation actions revalidate `/app/settings/devices` when they return `SUCCESS`, so the response carries the new first page.
+
+## Device management page (PR3)
+
+Route: `/app/settings/devices` (`app/app/settings/devices/`). Entry: ตั้งค่าบัญชีส่วนตัว → ความปลอดภัยของบัญชี → อุปกรณ์ที่เข้าสู่ระบบ. The link is shown to every signed-in account and does not depend on `canChangePassword`. The page is about the account, not the workspace: it takes no Hospital, Patient or relationship parameter and lists only the verified actor's own sessions.
+
+| Shown | Source | Notes |
+| --- | --- | --- |
+| Device name and icon | `osName`, `browserName`, `deviceType`, `clientType` | "Windows · Chrome"; a LINE in-app browser reads "Android · LINE". Unknown values get one short Thai fallback. |
+| พบการใช้งานล่าสุด, พบครั้งแรก | `lastObservedAt`, `firstObservedAt` | DEMI observations in Asia/Bangkok, Buddhist Era. Never a sign-in time or online status. |
+| อุปกรณ์นี้ | `isCurrent` only | No sign-out button; the ordinary logout ends this session. |
+
+Session ids are used as action arguments and React keys only. They are not rendered.
+
+### Outcomes
+
+| Operation | Backend result | Visible feedback | List | Next action |
+| --- | --- | --- | --- | --- |
+| Sign out one | `REVOKED` | ออกจากระบบ DEMI บนอุปกรณ์ที่เลือกแล้ว | session removed; revalidated first page | none |
+| Sign out one | `NOT_ACTIVE` | already signed out or no longer listed (information, not an alarm) | session removed; revalidated first page | none |
+| Sign out one | `CURRENT_SESSION` | use the ordinary logout menu | revalidated first page | ordinary logout |
+| Sign out all others | `CONFIRMED` (any `revokedCount`) | all other devices are signed out, this one still works | others removed; revalidated first page | none |
+| Sign out all others | `FAILED`, `UNCONFIRMED` | warning that stays until a later operation is `CONFIRMED` | others removed; revalidated first page | ลองอีกครั้ง, which opens a new confirmation |
+| Either | `UNAVAILABLE` | temporary failure | unchanged | repeat by hand |
+| Either | `INVALID_INPUT` | check the latest list | reloaded | choose again |
+| Either | connection lost, no answer | the result is not known | reloaded; if that fails, marked as possibly out of date | check the list, then repeat by hand |
+| Any | `UNAUTHENTICATED` | this device is signed out | cleared from the screen | `/login` |
+| Any | `FORBIDDEN` | cannot manage devices now | cleared from the screen | `/app` |
+
+- Nothing is removed before the server answers, and no sign-out is repeated automatically. The UI does not show `revokedCount` because it counts registered sessions, not physical devices.
+- Every retry is a new operation. Its dialog says that devices that have just signed in are also signed out.
+- The warning lives in the open page only. After leaving the page, "ออกจากระบบอุปกรณ์อื่นทั้งหมด" is still available, also when no other device is listed, because the provider may hold sessions that DEMI has not seen.
+
+### List and paging
+
+- The server renders the first page; the client does not fetch it again. "แสดงเพิ่มเติม" loads the next cursor page and "รีเฟรชรายการ" reloads the first one. There is no polling.
+- One operation runs at a time. A cursor page requested before the list restarted is dropped.
+- Revocation is terminal, so ids confirmed as ended are filtered from every later response while the page is open.
+- When a cursor is no longer usable the server answers with a first page (the only page that contains the current session). The client then restarts the list from it.
+- A failed read keeps what is on screen.
+
+| Request budget | Server requests | Session list queries |
+| --- | --- | --- |
+| Open the page | 1 document or RSC request | 2 (current, others) |
+| Sign out one or all others | 1 Server Action; the revalidated page is in the same response, rendered with the shell like any navigation | 2, after the operation's own |
+| Load more, refresh | 1 Server Action | at most 2 |
+| Settings page | unchanged; it reads no session data | 0 |
+
+### Verification
+
+`npm run test:mobile:layout -- --devices` runs the page, the Server Actions and PostgreSQL in Chromium at 320 to 1440 px and saves every state to `.artifacts/account-devices/`. The default audit runs the same exercise at 390 and 1280 px, so CI covers it. The provider's logout answer is simulated there: this is not evidence for the live checks above.
+
+### Left for PR4
+
+A device that is no longer used stays listed until it is signed out: nothing removes old rows yet. Retention must keep revoked rows for as long as a refreshed token of that session could still be presented.
