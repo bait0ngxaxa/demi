@@ -4,6 +4,7 @@ import { HospitalStatus, MembershipStatus, MembershipType, Role, UserStatus, Pri
 
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { ApplicationError, ConflictError, ForbiddenError, ValidationError } from "@/shared/errors/application-error";
 
@@ -94,6 +95,7 @@ export async function setHospitalSelfRegistrationEnabled(
     return await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, actor);
         const hospital = await transaction.hospital.findUnique({
           where: { id: parsed.data.hospitalId },
           select: { id: true, status: true, selfRegistrationEnabled: true },

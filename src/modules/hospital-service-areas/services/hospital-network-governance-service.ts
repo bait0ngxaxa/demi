@@ -4,6 +4,7 @@ import { HospitalStatus, type HospitalServiceAreaFacilityKind, type Prisma } fro
 import { getPrisma } from "@/lib/db/prisma";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { assertHospitalGovernanceCapability, HOSPITAL_GOVERNANCE_CAPABILITIES } from "@/modules/hospital-governance/policies/hospital-governance-policy";
 import { assertPlatformAdminInDatabase } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
@@ -79,6 +80,7 @@ export async function setHospitalNetworkRole(
   if (!parsed.success) throw new ValidationError();
   const { hospitalId, kind } = parsed.data;
   return operation(dependencies.database ?? getPrisma(), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorizeAdmin(tx, actor, HOSPITAL_GOVERNANCE_CAPABILITIES.networkRoleManage);
     const hospital = await tx.hospital.findUnique({ where: { id: hospitalId }, select: { status: true, serviceAreaEligibility: { select: { kind: true } } } });
     if (!hospital) throw new NotFoundError();
@@ -107,6 +109,7 @@ export async function clearHospitalNetworkRole(
   if (!parsed.success) throw new ValidationError();
   const { hospitalId } = parsed.data;
   await operation(dependencies.database ?? getPrisma(), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorizeAdmin(tx, actor, HOSPITAL_GOVERNANCE_CAPABILITIES.networkRoleManage);
     const role = await tx.hospitalServiceAreaEligibility.findUnique({ where: { hospitalId }, select: { kind: true, hospital: { select: { status: true } } } });
     if (!role) throw new NotFoundError();
@@ -362,6 +365,7 @@ export async function adminEndHospitalServiceArea(
   if (!parsed.success) throw new ValidationError();
   const { areaId, endReason } = parsed.data;
   return operation(dependencies.database ?? getPrisma(), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorizeAdmin(tx, actor, HOSPITAL_GOVERNANCE_CAPABILITIES.networkAreaGovern);
     return endActiveArea(tx, areaId, actor.userId, endReason, await databaseNow(tx));
   });
@@ -376,6 +380,7 @@ export async function transferHospitalServiceArea(
   if (!parsed.success) throw new ValidationError();
   const { areaId, toParentHospitalId, reason } = parsed.data;
   return operation(dependencies.database ?? getPrisma(), async (tx) => {
+    await assertRequiredActorSessionInTransaction(tx, actor);
     await authorizeAdmin(tx, actor, HOSPITAL_GOVERNANCE_CAPABILITIES.networkAreaGovern);
     const area = await tx.hospitalServiceArea.findUnique({ where: { id: areaId }, select: areaSelect });
     if (!area) throw new NotFoundError();

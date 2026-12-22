@@ -126,7 +126,7 @@ function mapReviewError(error: unknown): HospitalOnboardingReviewActionState {
     };
   }
 
-  if (error instanceof ApplicationError && error.code === "FORBIDDEN") {
+  if (error instanceof ApplicationError && (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED")) {
     return {
       status: "ERROR",
       code: "FORBIDDEN",
@@ -231,7 +231,7 @@ export async function approveHospitalOnboardingAction(
   try {
     actor = await resolveReviewActor();
     assertHospitalOnboardingCapability(actor, HOSPITAL_ONBOARDING_CAPABILITIES.approve);
-    await approveHospitalOnboarding({ applicationId, reviewerUserId: actor.userId });
+    await approveHospitalOnboarding(actor, { applicationId });
   } catch (error: unknown) {
     unstable_rethrow(error);
     return mapReviewError(error);
@@ -258,9 +258,8 @@ export async function rejectHospitalOnboardingAction(
   try {
     actor = await resolveReviewActor();
     assertHospitalOnboardingCapability(actor, HOSPITAL_ONBOARDING_CAPABILITIES.reject);
-    await rejectHospitalOnboarding({
+    await rejectHospitalOnboarding(actor, {
       applicationId,
-      reviewerUserId: actor.userId,
       rejectionReason: formData.get("rejectionReason")?.toString(),
     });
   } catch (error: unknown) {

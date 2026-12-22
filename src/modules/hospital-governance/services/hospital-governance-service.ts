@@ -18,6 +18,7 @@ import {
 
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent, recordAuditEvents } from "@/modules/audit/services/audit-service";
 import {
   ApplicationError,
@@ -339,8 +340,10 @@ async function transitionHospital(
   try {
     return await runSerializable(
       getDatabase(dependencies),
-      (transaction) =>
-        transitionHospitalInTransaction(transaction, parsed.data, currentActor.userId, transition),
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, currentActor);
+        return transitionHospitalInTransaction(transaction, parsed.data, currentActor.userId, transition);
+      },
       dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
     );
   } catch (error: unknown) {
@@ -468,6 +471,7 @@ export async function createHospital(
     return await runSerializable(
       database,
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, currentActor);
         await assertPlatformAdminInDatabase(transaction, currentActor.userId);
 
         const replayed = await findReplayedRegistration(transaction, parsed.data, currentActor.userId);
@@ -759,8 +763,9 @@ export async function retireHospital(
   try {
     const [retired] = await runSerializable(
       getDatabase(dependencies),
-      (transaction) =>
-        retireHospitalsInTransaction(
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, currentActor);
+        return retireHospitalsInTransaction(
           transaction,
           {
             hospitalIds: [parsed.data.hospitalId],
@@ -768,7 +773,8 @@ export async function retireHospital(
             expectedUpdatedAt: parsed.data.expectedUpdatedAt,
           },
           currentActor.userId,
-        ),
+        );
+      },
       dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
     );
 
@@ -799,12 +805,14 @@ export async function retireHospitals(
   try {
     return await runSerializable(
       getDatabase(dependencies),
-      (transaction) =>
-        retireHospitalsInTransaction(
+      async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, currentActor);
+        return retireHospitalsInTransaction(
           transaction,
           { hospitalIds: parsed.data.hospitalIds, reason: parsed.data.reason },
           currentActor.userId,
-        ),
+        );
+      },
       dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
     );
   } catch (error: unknown) {
@@ -830,6 +838,7 @@ export async function restoreRetiredHospital(
     return await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, currentActor);
         await assertPlatformAdminInDatabase(transaction, currentActor.userId);
 
         const current = await transaction.hospital.findUnique({
@@ -923,6 +932,7 @@ export async function renameHospital(
     return await runSerializable(
       getDatabase(dependencies),
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, currentActor);
         await assertPlatformAdminInDatabase(transaction, currentActor.userId);
 
         const current = await transaction.hospital.findUnique({
@@ -1187,6 +1197,7 @@ export async function applyHospitalBulkRegistration(
     return await runSerializable(
       database,
       async (transaction) => {
+        await assertRequiredActorSessionInTransaction(transaction, currentActor);
         await assertPlatformAdminInDatabase(transaction, currentActor.userId);
 
         const replayed = await findReplayedBulkRegistration(transaction, rows, parsed.data.submissionNonce, currentActor.userId);

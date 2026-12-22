@@ -11,6 +11,7 @@ import {
   suspendHospital,
   type HospitalGovernanceProjection,
 } from "./hospital-governance-service";
+import { boundActor, withAuthorizedSession } from "../../../../tests/support/authorized-session-mock";
 
 type FakeState = {
   hospitals: HospitalGovernanceProjection[];
@@ -25,13 +26,13 @@ type FakeDatabase = {
 };
 
 function createActor(userId = "22222222-2222-4222-8222-222222222222"): ActorContext {
-  return {
+  return boundActor({
     userId,
     personId: "33333333-3333-4333-8333-333333333333",
     roles: [Role.ADMIN],
     hospitalMemberships: [],
     osmHospitalRelationships: [],
-  };
+  });
 }
 
 function createHospital(status: HospitalStatus): HospitalGovernanceProjection {
@@ -90,7 +91,7 @@ function createDatabase(state: FakeState): FakeDatabase {
   const database = {
     hospital: transaction.hospital,
     $transaction: vi.fn(async (operation: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
-      operation(transaction as unknown as Prisma.TransactionClient),
+      operation(withAuthorizedSession(transaction) as unknown as Prisma.TransactionClient),
     ),
   } as unknown as PrismaClient;
 
