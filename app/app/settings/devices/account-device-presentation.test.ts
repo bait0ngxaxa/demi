@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { accountDeviceDetail, accountDeviceName, formatObservedAt } from "./account-device-presentation";
+import { accountDeviceDetail, accountDeviceName, formatObservedAt, sameLookingOrdinals, signOutDeviceLabel } from "./account-device-presentation";
 
 type Device = Parameters<typeof accountDeviceName>[0];
 const device = (overrides: Partial<Device>): Device => ({ deviceType: "DESKTOP", osName: "Windows", browserName: "Chrome", clientType: "WEB", ...overrides });
@@ -24,4 +24,22 @@ it("shows Thai Buddhist Era dates in Bangkok time and survives a malformed value
   expect(formatObservedAt("2026-12-22T03:24:00.000Z")).toBe("22 ธ.ค. 2569 เวลา 10:24 น.");
   expect(formatObservedAt("2026-12-31T17:05:00.000Z")).toBe("1 ม.ค. 2570 เวลา 00:05 น.");
   expect(formatObservedAt("not a date")).toBeNull();
+});
+
+it("numbers only entries that look exactly alike, and names both times in the button", () => {
+  const entry = (id: string, firstObservedAt: string, overrides: Partial<Device> = {}) => ({
+    id, isCurrent: false, firstObservedAt, lastObservedAt: "2026-12-22T03:24:00.000Z", ...device(overrides),
+  });
+  const list = [
+    entry("a", "2026-12-15T01:30:10.000Z"),
+    entry("b", "2026-12-15T01:31:00.000Z"),
+    entry("c", "2026-12-15T01:30:50.000Z"), // another second of the minute shown for "a"
+    entry("d", "2026-12-15T01:30:10.000Z", { deviceType: "TABLET" }),
+  ];
+  const ordinals = sameLookingOrdinals(list);
+
+  expect([...ordinals]).toEqual([["a", 1], ["c", 2]]);
+  expect(signOutDeviceLabel(list[0], ordinals.get("a")))
+    .toBe("ออกจากระบบ Windows · Chrome (รายการที่ 1) พบครั้งแรก 15 ธ.ค. 2569 เวลา 08:30 น. พบการใช้งานล่าสุด 22 ธ.ค. 2569 เวลา 10:24 น.");
+  expect(signOutDeviceLabel(list[1], ordinals.get("b"))).not.toContain("รายการที่");
 });

@@ -46,13 +46,14 @@ function ObservedAt({ iso, label }: { iso: string; label: string }): React.JSX.E
 export function AccountDeviceIdentity({
   children,
   emphasis = false,
+  ordinal,
   session,
-  showFirstObserved = true,
 }: {
   children?: ReactNode;
   emphasis?: boolean;
+  /** From `sameLookingOrdinals`: tells apart entries that would otherwise read the same. */
+  ordinal?: number;
   session: AccountSessionSummary;
-  showFirstObserved?: boolean;
 }): React.JSX.Element {
   const detail = accountDeviceDetail(session);
   return (
@@ -66,11 +67,11 @@ export function AccountDeviceIdentity({
         </svg>
       </span>
       <div className="min-w-0 flex-1 text-sm leading-6">
-        <p className="break-words text-base font-semibold leading-6 text-text">{accountDeviceName(session)}</p>
+        <p className="break-words text-base font-semibold leading-6 text-text">{accountDeviceName(session, ordinal)}</p>
         {detail ? <p className="break-words text-text-muted">{detail}</p> : null}
         <dl className="mt-1">
           <ObservedAt iso={session.lastObservedAt} label="พบการใช้งานล่าสุด" />
-          {showFirstObserved ? <ObservedAt iso={session.firstObservedAt} label="พบครั้งแรก" /> : null}
+          <ObservedAt iso={session.firstObservedAt} label="พบครั้งแรก" />
         </dl>
         {children}
       </div>

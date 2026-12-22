@@ -6,6 +6,10 @@ import type { AccountSessionPage, AccountSessionSummary } from "@/modules/auth/s
  *
  * A revoked session never becomes active again, so its id goes to `endedIds` and no later response can bring it back.
  * `generation` changes whenever the list restarts from its first page; a cursor page requested before that is dropped.
+ *
+ * Everything here belongs to one current session. When the verified current session is another one (another account, or
+ * a new sign-in of the same one), `identity` changes, nothing is carried over, and answers to requests made under the
+ * earlier identity are ignored.
  */
 export type AccountDeviceListState = {
   view: "READY" | "UNAVAILABLE" | "SIGNED_OUT" | "FORBIDDEN";
@@ -16,19 +20,24 @@ export type AccountDeviceListState = {
   nextCursor: string | null;
   endedIds: ReadonlySet<string>;
   generation: number;
+  /** The current session the list belongs to; kept while the list itself is unavailable. Null when not known. */
+  sessionId: string | null;
+  identity: number;
   /** The latest attempt to reload the list failed; what is shown is older. */
   stale: boolean;
 };
 
 export type AccountDeviceListEvent =
   | { type: "SERVER_PAGE"; page: AccountSessionPage | null }
-  | { type: "REFRESHED"; page: AccountSessionPage }
-  | { type: "REFRESH_FAILED" }
-  | { type: "MORE_LOADED"; page: AccountSessionPage; generation: number }
-  | { type: "ENDED"; ids: readonly string[] }
+  | { type: "REFRESHED"; page: AccountSessionPage; identity: number }
+  | { type: "REFRESH_FAILED"; identity: number }
+  | { type: "MORE_LOADED"; page: AccountSessionPage; generation: number; identity: number }
+  | { type: "ENDED"; ids: readonly string[]; identity: number }
   /** `ids` and `generation` are those on screen when the person confirmed. */
-  | { type: "OTHERS_ENDED"; ids: readonly string[]; generation: number }
-  | { type: "ACCESS_LOST"; view: "SIGNED_OUT" | "FORBIDDEN" };
+  | { type: "OTHERS_ENDED"; ids: readonly string[]; generation: number; identity: number }
+  | { type: "ACCESS_LOST"; view: "SIGNED_OUT" | "FORBIDDEN"; identity: number }
+  /** The server refused an operation because this list belongs to an earlier session. */
+  | { type: "SESSION_CHANGED"; identity: number };
 
 function otherSessions(
   sessions: readonly AccountSessionSummary[],
@@ -45,11 +54,16 @@ function withFirstPage(state: AccountDeviceListState, page: AccountSessionPage):
   const current = page.sessions.find(({ isCurrent }) => isCurrent);
   // Without a verified current session nothing here is safe to act on; never guess one from metadata.
   if (!current) return { ...state, view: "UNAVAILABLE", current: null, others: [], nextCursor: null, generation: state.generation + 1 };
+  const changed = state.sessionId !== null && state.sessionId !== current.id;
+  const endedIds = changed ? new Set<string>() : state.endedIds;
   return {
     ...state,
     view: "READY",
+    sessionId: current.id,
+    identity: changed ? state.identity + 1 : state.identity,
+    endedIds,
     current,
-    others: otherSessions(page.sessions, state.endedIds),
+    others: otherSessions(page.sessions, endedIds),
     nextCursor: page.nextCursor,
     generation: state.generation + 1,
     stale: false,
@@ -63,7 +77,8 @@ function withoutEnded(state: AccountDeviceListState, ids: readonly string[]): Ac
 
 export function initialAccountDeviceListState(page: AccountSessionPage | null): AccountDeviceListState {
   const empty: AccountDeviceListState = {
-    view: "UNAVAILABLE", serverPage: page, current: null, others: [], nextCursor: null, endedIds: new Set(), generation: 0, stale: false,
+    view: "UNAVAILABLE", serverPage: page, current: null, others: [], nextCursor: null, endedIds: new Set(), generation: 0,
+    sessionId: null, identity: 0, stale: false,
   };
   return page ? withFirstPage(empty, page) : empty;
 }
@@ -78,6 +93,7 @@ export function reduceAccountDeviceList(
     if (event.page) return withFirstPage(seen, event.page);
     return { ...seen, stale: state.view === "READY" };
   }
+  if ("identity" in event && event.identity !== state.identity) return state;
   if (state.view === "SIGNED_OUT" || state.view === "FORBIDDEN") return state;
 
   switch (event.type) {
@@ -103,5 +119,10 @@ export function reduceAccountDeviceList(
     }
     case "ACCESS_LOST":
       return { ...state, view: event.view, current: null, others: [], nextCursor: null };
+    case "SESSION_CHANGED":
+      return {
+        ...state, view: "UNAVAILABLE", current: null, others: [], nextCursor: null, endedIds: new Set(),
+        generation: state.generation + 1, sessionId: null, identity: state.identity + 1, stale: false,
+      };
   }
 }

@@ -17,12 +17,18 @@ function known(value: string): string | null {
 }
 
 /** "Windows · Chrome", "iOS · LINE"; one short Thai fallback instead of a row of unknown values. */
-export function accountDeviceName(device: DeviceIdentity): string {
+function plainDeviceName(device: DeviceIdentity): string {
   const os = known(device.osName);
   if (device.clientType === "LINE_IN_APP") return os ? `${os} · LINE` : "LINE";
   const browser = known(device.browserName);
   if (!os && !browser) return DEVICE_TYPE_LABELS[device.deviceType];
   return `${os ?? "ไม่ทราบระบบปฏิบัติการ"} · ${browser ?? "ไม่ทราบเบราว์เซอร์"}`;
+}
+
+/** The name, with "(รายการที่ N)" only for an entry that looks exactly like another one in the list. */
+export function accountDeviceName(device: DeviceIdentity, ordinal?: number): string {
+  const name = plainDeviceName(device);
+  return ordinal === undefined ? name : `${name} (รายการที่ ${ordinal})`;
 }
 
 /** Second line under the name; null when it would only repeat it. */
@@ -37,4 +43,24 @@ export function accountDeviceDetail(device: DeviceIdentity): string | null {
 export function formatObservedAt(iso: string): string | null {
   const instant = new Date(iso);
   return Number.isNaN(instant.getTime()) ? null : appointmentCardDateTime(instant);
+}
+
+/** Accessible name of a row's button: the visible label first, then what tells this device from the others. */
+export function signOutDeviceLabel(session: AccountSessionSummary, ordinal?: number): string {
+  const first = formatObservedAt(session.firstObservedAt) ?? "ไม่ทราบเวลา";
+  const last = formatObservedAt(session.lastObservedAt) ?? "ไม่ทราบเวลา";
+  return `ออกจากระบบ ${accountDeviceName(session, ordinal)} พบครั้งแรก ${first} พบการใช้งานล่าสุด ${last}`;
+}
+
+/**
+ * 1, 2, … in list order for entries whose every displayed field is equal, keyed by session id. An ordinal is a label
+ * for this list only: it may change with the list and never identifies the session an operation acts on.
+ */
+export function sameLookingOrdinals(sessions: readonly AccountSessionSummary[]): ReadonlyMap<string, number> {
+  const groups = new Map<string, string[]>();
+  for (const session of sessions) {
+    const look = JSON.stringify([signOutDeviceLabel(session), accountDeviceDetail(session)]);
+    groups.set(look, [...(groups.get(look) ?? []), session.id]);
+  }
+  return new Map([...groups.values()].filter((ids) => ids.length > 1).flatMap((ids) => ids.map((id, index) => [id, index + 1] as const)));
 }
