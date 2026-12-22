@@ -31,6 +31,16 @@ async function addSessions(database, userId, devices, now = Date.now()) {
   });
 }
 
+/** Unrevoked sessions that DEMI has not observed for more than the 90 days of the retention policy (ADR-0042). */
+async function addStaleSessions(database, userId, devices, now = Date.now()) {
+  await database.accountSession.createMany({
+    data: devices.map((device, index) => ({
+      ...device, userId, hashVersion: 1, sessionHash: randomBytes(32).toString("hex"),
+      firstSeenAt: new Date(now - 400 * DAY_MS), lastSeenAt: new Date(now - (91 + Math.floor(index / 2)) * DAY_MS),
+    })),
+  });
+}
+
 /**
  * Leaves only the audited session, whichever run or fixture step made the others: it is the last one DEMI first saw,
  * and `addSessions` backdates its rows.
@@ -71,15 +81,20 @@ const isFocused = (locator) => locator.evaluate((element) => element === documen
 
 /**
  * @param {{ database: import("@prisma/client").PrismaClient, userId: string, setProviderLogoutStatus: (status: number) => void,
+ *   holdNextProviderLogout: () => { arrived: Promise<void>, release: (status: number) => void },
  *   stepTimeout: number, capture: (state: string, fullPage?: boolean) => Promise<void> }} harness
  */
-export async function exerciseAccountDevices(page, { database, userId, setProviderLogoutStatus, stepTimeout, capture }) {
+export async function exerciseAccountDevices(page, { database, userId, setProviderLogoutStatus, holdNextProviderLogout, stepTimeout, capture }) {
   const main = page.locator("#application-main-content");
   const rows = main.getByRole("list", { name: "อุปกรณ์อื่น", exact: true }).getByRole("listitem");
   const signOutOthers = main.getByRole("button", { name: "ออกจากระบบอุปกรณ์อื่นทั้งหมด", exact: true });
   const dialog = page.locator("dialog[open]");
   const heading = main.getByRole("heading", { name: "อุปกรณ์อื่น", exact: true });
   const reload = () => page.reload({ waitUntil: "networkidle" });
+  const staleToggle = main.getByRole("button", { name: /^อุปกรณ์ที่ไม่ได้ใช้งานมานาน/u });
+  const staleRows = main.getByRole("list", { name: /^อุปกรณ์ที่ไม่ได้ใช้งานมานาน/u }).getByRole("listitem");
+  const emptyList = main.getByText("ไม่มีอุปกรณ์อื่นในรายการ", { exact: true });
+  const generation = async () => (await database.user.findUniqueOrThrow({ where: { id: userId }, select: { accountSessionGeneration: true } })).accountSessionGeneration;
   const active = () => database.accountSession.count({ where: { userId, revokedAt: null } });
 
   // Every wait below is for a route the server has already compiled.
@@ -144,8 +159,62 @@ export async function exerciseAccountDevices(page, { database, userId, setProvid
     await assertFocusedAndUncovered(heading, "the section heading");
     await capture("single-done");
 
+    // Only devices that were not used for a long time: no empty state, and the group opens by keyboard.
+    await endOtherSessions(database, userId);
+    const phone = { ...DEVICES.iphone, osName: "Android", browserName: "Chrome" };
+    // The first two differ only by device type; their times are equal.
+    await addStaleSessions(database, userId, [phone, { ...phone, deviceType: "TABLET" }, DEVICES.unknown]);
+    await reload();
+    await staleToggle.waitFor();
+    assert.equal(await emptyList.count(), 0, "Old devices alone are not an empty list");
+    assert.equal(await staleToggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await staleRows.count(), 0, "The closed group exposes no control");
+    await capture("stale-only");
+    await staleToggle.focus();
+    await page.keyboard.press("Enter");
+    await staleRows.first().waitFor();
+    assert.equal(await staleToggle.getAttribute("aria-expanded"), "true");
+    const staleNames = await staleRows.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+    assert.equal(new Set(staleNames).size, 3, "Devices that differ only by type have their own names");
+    assert(staleNames.some((name) => name.includes("Android · Chrome แท็บเล็ต")) && staleNames.some((name) => name.includes("Android · Chrome โทรศัพท์มือถือ")));
+
+    // Recent and old devices together.
+    await addSessions(database, userId, [DEVICES.windows, DEVICES.line]);
+    await reload();
+    assert.equal(await rows.count(), 2);
+    await capture("recent-and-stale");
+    await staleToggle.click();
+    await staleRows.nth(2).waitFor();
+    await capture("stale-expanded");
+    const tablet = staleRows.getByRole("button", { name: /แท็บเล็ต/u });
+    await tablet.scrollIntoViewIfNeeded();
+    await tablet.click();
+    await dialog.getByText("แท็บเล็ต", { exact: true }).waitFor();
+    await settled(dialog);
+    await assertReachable(page, dialog.getByRole("button", { name: "ออกจากระบบ", exact: true }), "Confirm for an old device");
+    await capture("stale-dialog", false);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await assertFocusedAndUncovered(tablet, "the old device's button");
+    await tablet.click();
+    await confirm.click();
+    await main.getByText("ออกจากระบบ DEMI บนอุปกรณ์ที่เลือกแล้ว", { exact: true }).waitFor();
+    assert.equal(await staleRows.count(), 2);
+    assert.equal(await active(), 5, "Exactly the chosen old session is revoked");
+
+    // Old devices that only the second page reaches.
+    await endOtherSessions(database, userId);
+    await addSessions(database, userId, Array.from({ length: PAGE_SIZE }, () => DEVICES.windows));
+    await addStaleSessions(database, userId, [phone]);
+    await reload();
+    assert.equal(await staleToggle.count(), 0);
+    await main.getByRole("button", { name: "แสดงเพิ่มเติม", exact: true }).click();
+    await staleToggle.waitFor();
+    await assertFocusedAndUncovered(staleToggle, "the group that appeared");
+    await endOtherSessions(database, userId);
+
     // More than one page.
-    await addSessions(database, userId, Array.from({ length: 21 }, (_, index) => (index % 2 ? DEVICES.windows : DEVICES.iphone)));
+    await addSessions(database, userId, Array.from({ length: 27 }, (_, index) => (index % 2 ? DEVICES.windows : DEVICES.iphone)));
     await reload();
     assert.equal(await rows.count(), PAGE_SIZE);
     await main.getByRole("button", { name: "แสดงเพิ่มเติม", exact: true }).click();
@@ -153,6 +222,9 @@ export async function exerciseAccountDevices(page, { database, userId, setProvid
     assert.equal(await rows.count(), 27, "Every session appears once");
     await assertFocusedAndUncovered(rows.nth(PAGE_SIZE), "the first added device");
     await capture("paged");
+    // These stay in the closed group while everything is signed out.
+    await addStaleSessions(database, userId, [phone, DEVICES.windows]);
+    await reload();
 
     // The provider refuses: DEMI denies the devices, the warning stays and only the person can retry.
     setProviderLogoutStatus(500);
@@ -162,7 +234,7 @@ export async function exerciseAccountDevices(page, { database, userId, setProvid
     await assertReachable(page, confirmAll, "Confirm all");
     await capture("all-dialog", false);
     await confirmAll.click();
-    const warning = main.getByText("ออกจากระบบยังไม่ครบทุกขั้นตอน", { exact: true });
+    const warning = main.getByText("ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน", { exact: true });
     await warning.waitFor();
     await main.getByText("ไม่มีอุปกรณ์อื่นในรายการ", { exact: true }).waitFor();
     await assertFocusedAndUncovered(heading, "the section heading");
@@ -172,6 +244,24 @@ export async function exerciseAccountDevices(page, { database, userId, setProvid
     await main.getByRole("button", { name: "รีเฟรชรายการ", exact: true }).click();
     await main.getByRole("button", { name: "รีเฟรชรายการ", exact: true, disabled: false }).waitFor();
     assert(await warning.isVisible(), "Refreshing the list keeps the warning");
+
+    // The warning is server state: a reload, another page and another tab show it, and none of them signs anything out.
+    const requested = await generation();
+    await reload();
+    await warning.waitFor();
+    assert.equal(await warning.count(), 1, "One warning after a reload");
+    await capture("partial-after-reload");
+    await page.goto(new URL("/app/settings", page.url()).toString(), { waitUntil: "networkidle" });
+    await page.goBack({ waitUntil: "networkidle" });
+    await warning.waitFor();
+    const tab = await page.context().newPage();
+    try {
+      await tab.goto(page.url(), { waitUntil: "networkidle" });
+      await tab.getByText("ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน", { exact: true }).waitFor();
+    } finally {
+      await tab.close();
+    }
+    assert.equal(await generation(), requested, "Opening the page never repeats the sign-out");
 
     setProviderLogoutStatus(204);
     await main.getByRole("button", { name: "ลองอีกครั้ง", exact: true }).click();
@@ -183,6 +273,42 @@ export async function exerciseAccountDevices(page, { database, userId, setProvid
     assert.equal(await warning.count(), 0, "A confirmed retry clears the warning");
     assert.equal(await active(), 1);
     await capture("all-done");
+    await reload();
+    await emptyList.waitFor();
+    assert.equal(await warning.count(), 0, "The resolved warning does not come back");
+
+    // Two tabs of the same session: this one's provider answer is still open while the other one's sign-out fails.
+    const done = "ออกจากระบบอุปกรณ์อื่นทั้งหมดแล้ว";
+    const second = await page.context().newPage();
+    const held = holdNextProviderLogout();
+    try {
+      await second.goto(page.url(), { waitUntil: "networkidle" });
+      await signOutOthers.click();
+      await confirmAll.click();
+      await held.arrived;
+      setProviderLogoutStatus(500);
+      await second.getByRole("button", { name: "ออกจากระบบอุปกรณ์อื่นทั้งหมด", exact: true }).click();
+      await second.locator("dialog[open]").getByRole("button", { name: "ออกจากระบบอุปกรณ์อื่นทั้งหมด", exact: true }).click();
+      await second.getByText("ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน", { exact: true }).waitFor();
+      held.release(204);
+      await dialog.waitFor({ state: "detached" });
+      await warning.waitFor();
+      assert.equal(await warning.count(), 1, "The newer unresolved sign-out keeps one warning");
+      assert.equal(await main.getByText(done, { exact: false }).count(), 0, "An older confirmation claims no success beside it");
+      const boundaries = await database.accountSessionBoundary.findMany({
+        where: { userId }, orderBy: { generation: "desc" }, take: 2, select: { providerConfirmedAt: true },
+      });
+      assert.deepEqual(boundaries.map(({ providerConfirmedAt }) => providerConfirmedAt !== null), [false, true]);
+      await capture("concurrent-pending");
+    } finally {
+      held.release(204);
+      setProviderLogoutStatus(204);
+      await second.close();
+    }
+    await main.getByRole("button", { name: "ลองอีกครั้ง", exact: true }).click();
+    await confirmAll.click();
+    await main.getByText(done, { exact: false }).waitFor();
+    assert.equal(await warning.count(), 0);
   } finally {
     page.setDefaultTimeout(stepTimeout);
     await endOtherSessions(database, userId);

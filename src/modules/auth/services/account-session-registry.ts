@@ -130,8 +130,15 @@ export async function confirmRevocationBoundaries(
   });
 }
 
-async function hasPendingBoundary(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
-  return (await tx.accountSessionBoundary.findFirst({
+/**
+ * Whether any account-wide sign-out of this owner still lacks its provider confirmation. This one fact both denies
+ * unseen sessions at enrollment and keeps the warning on the owner's device page (ADR-0042).
+ */
+export async function hasPendingRevocationBoundary(
+  database: Pick<PrismaClient, "accountSessionBoundary">,
+  userId: string,
+): Promise<boolean> {
+  return (await database.accountSessionBoundary.findFirst({
     where: { userId, providerConfirmedAt: null },
     select: { id: true },
   })) !== null;
@@ -161,7 +168,7 @@ async function enroll(
     const generation = await lockAccountSessionOwner(tx, userId, "NO KEY UPDATE");
     const denial = source === "LOGIN" && login
       ? (generation > login.generation ? "STALE_LOGIN" : null)
-      : (await hasPendingBoundary(tx, userId) ? "ENROLLMENT_BOUNDARY" : null);
+      : (await hasPendingRevocationBoundary(tx, userId) ? "ENROLLMENT_BOUNDARY" : null);
     const [inserted] = await tx.accountSession.createManyAndReturn({
       data: [{
         userId, sessionHash, ...device, firstSeenAt: now, lastSeenAt: now,

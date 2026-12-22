@@ -3018,6 +3018,7 @@ model AccountSession {
   updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
   user         User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  // ADR-0042: revoked rows that still carry device metadata are also in a partial SQL index (revokedAt, id).
   @@index([userId, revokedAt, lastSeenAt(sort: Desc)])
 }
 

@@ -232,6 +232,10 @@ sudo systemctl start demi-scheduler-readiness.service && journalctl -u demi-sche
 
 เมื่อได้รับแจ้งเตือน ให้ดู `journalctl -u demi-scheduler.service` และหา event `demi.unexpected_error` ใน log ของ app (`/var/log/demi/app-error.log`): ทุก step ที่ `FAILED` (`notification-scheduler.medicationDrain`, `.appointmentDrain`, `.appointmentPurge`, `.medicationPurge`) และความล้มเหลวก่อนเริ่ม step (`notification-scheduler.tick`) จะบันทึก scope, error class, Prisma code, SQLSTATE, ชื่อ constraint และ stack frames เท่านั้น ไม่มีข้อความ error, ค่า query หรือ identifier ของผู้ใช้/binding/นัดหมาย/ยา ความล้มเหลวที่เป็น `ApplicationError` (เช่น `InfrastructureError` เมื่อไม่มีแถว `NotificationSchedulerState`) ไม่ถูกบันทึกโดย reporter นี้ตามการออกแบบ `outboxes.*.lineIneligibleSuppressedLast24Hours` เป็นข้อมูลประกอบเท่านั้นและไม่ทำให้ unhealthy (ดู [LINE_PRODUCTION_SETUP](./LINE_PRODUCTION_SETUP.md) §7.1)
 
+### 1.13 ดูแลข้อมูล session ของบัญชี (ตัวอย่าง)
+
+งานรายวันที่ลด metadata ของ session ที่ถูกยกเลิกเกิน 90 วันและลบ boundary ที่ผู้ให้บริการยืนยันแล้วเกิน 90 วัน ใช้ systemd timer ตัวเดียวต่อ deployment และย้อนกลับไม่ได้ถ้าไม่มี backup repository มีเพียงไฟล์ตัวอย่าง ดูคำสั่ง ผลลัพธ์ และวิธีติดตั้งใน [ACCOUNT_SESSION_MAINTENANCE.md](./ACCOUNT_SESSION_MAINTENANCE.md)
+
 ## 2. Deploy (ทุก release)
 
 ลำดับ: build ใน release ใหม่ → migrate deploy → หยุด timer → สลับ symlink → `pm2 startOrReload` (drain 30 วินาที) → ตรวจ → เปิด timer ทุกคำสั่งรันจาก shell ของผู้ดูแล (`sudo`) โดยงานของแอปรันในฐานะ `demi` ผ่าน `sudo -u demi -H` (`-H` ให้ PM2 และ npm ใช้ home `/srv/demi`)

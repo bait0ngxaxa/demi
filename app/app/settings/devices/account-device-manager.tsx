@@ -6,8 +6,11 @@ import { useEffect, useReducer, useRef, useState, useTransition, type Dispatch }
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { classNames } from "@/components/ui/class-names";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ChevronGlyph } from "@/components/ui/glyphs";
+import { STALE_SESSION_AFTER_DAYS } from "@/modules/auth/domain/account-session-retention";
 import type { AccountSessionPage, AccountSessionSummary } from "@/modules/auth/services/account-session-management-service";
 import type { AccountSessionActionResult } from "@/modules/auth/transport/account-session-action-state";
 import {
@@ -18,6 +21,7 @@ import {
 
 import { AccountDeviceIdentity } from "./account-device-identity";
 import {
+  groupOtherDevices,
   initialAccountDeviceListState,
   reduceAccountDeviceList,
   type AccountDeviceListEvent,
@@ -31,6 +35,8 @@ type Confirmation = { expectedCurrentSessionId: string } & (
   | { kind: "ONE"; session: AccountSessionSummary }
   | { kind: "OTHERS"; retry: boolean }
 );
+/** What the last sign-out of all others may claim. It is shown only as far as the current server state allows. */
+type OthersOutcome = "CONFIRMED" | "LOCAL_ONLY";
 type Feedback = { variant: "success" | "info" | "warning" | "danger"; message: string };
 type FailureCode = Extract<AccountSessionActionResult<never>, { status: "ERROR" }>["code"] | "CONNECTION";
 type Settled<T> = { status: "SUCCESS"; data: T } | { status: "ERROR"; code: FailureCode };
@@ -40,6 +46,11 @@ const FAILURE_FEEDBACK: Readonly<Record<"INVALID_INPUT" | "UNAVAILABLE" | "CONNE
   UNAVAILABLE: { variant: "danger", message: "ยังดำเนินการไม่ได้ในขณะนี้ กรุณาลองอีกครั้ง" },
   // The request may or may not have reached DEMI, so this claims neither.
   CONNECTION: { variant: "warning", message: "การเชื่อมต่อขัดข้อง จึงยังยืนยันผลไม่ได้ กรุณาตรวจสอบรายการล่าสุดก่อนลองอีกครั้ง" },
+};
+
+const OTHERS_FEEDBACK: Readonly<Record<OthersOutcome, Feedback>> = {
+  CONFIRMED: { variant: "success", message: "ออกจากระบบอุปกรณ์อื่นทั้งหมดแล้ว คุณยังใช้งานบนอุปกรณ์นี้ได้ตามปกติ" },
+  LOCAL_ONLY: { variant: "info", message: "DEMI ได้ป้องกันการเข้าใช้งานจากอุปกรณ์อื่นแล้ว คุณยังใช้งานบนอุปกรณ์นี้ได้ตามปกติ" },
 };
 
 const SESSION_CHANGED_FEEDBACK: Feedback = {
@@ -87,23 +98,35 @@ function AccountDevicePanel({ dispatch, list }: {
   const [operation, setOperation] = useState<Operation | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(sessionChanged ? SESSION_CHANGED_FEEDBACK : null);
-  /** Stays until the provider confirms a sign-out of all other devices, while the current session is the same. */
-  const [providerUnconfirmed, setProviderUnconfirmed] = useState(false);
+  const [othersOutcome, setOthersOutcome] = useState<OthersOutcome | null>(null);
+  const [staleExpanded, setStaleExpanded] = useState(false);
   const [, startTransition] = useTransition();
   const operationLock = useRef(false);
   const othersHeadingRef = useRef<HTMLHeadingElement>(null);
   const othersListRef = useRef<HTMLUListElement>(null);
-  const focusRowRef = useRef<number | null>(null);
+  const staleListRef = useRef<HTMLUListElement>(null);
+  const staleToggleRef = useRef<HTMLButtonElement>(null);
+  /** Rows of each group on screen when more were requested; focus moves to the first row after them. */
+  const loadedBeforeRef = useRef<{ recent: number; stale: number } | null>(null);
   const outcomeReached = useRef(false);
   const unavailableRef = useRef<HTMLDivElement>(null);
 
   const busy = operation !== null;
+  const { recent, stale } = groupOtherDevices(list);
+  const providerSettled = list.providerConfirmation === "SETTLED";
+  // The banner below speaks for a state that is not settled, so no success can stand beside it.
+  const shownFeedback = feedback ?? (othersOutcome && providerSettled ? OTHERS_FEEDBACK[othersOutcome] : null);
+  /** The newest list, for requests that start after an earlier answer: their own answer is compared with it. */
+  const generationRef = useRef(list.generation);
+  useEffect(() => { generationRef.current = list.generation; }, [list.generation]);
 
   useEffect(() => {
-    if (focusRowRef.current === null) return;
-    const row = othersListRef.current?.children[focusRowRef.current];
-    focusRowRef.current = null;
-    if (row instanceof HTMLElement) row.focus();
+    const before = loadedBeforeRef.current;
+    if (before === null) return;
+    loadedBeforeRef.current = null;
+    const row = othersListRef.current?.children[before.recent] ?? staleListRef.current?.children[before.stale];
+    // Inside the closed group a row cannot take focus; its toggle says that there is something new.
+    if (row instanceof HTMLElement) (row.closest("[hidden]") ? staleToggleRef.current : row)?.focus();
   }, [others]);
 
   // The change replaced whatever had focus, often an open dialog. Focus held elsewhere, such as the menu, is left alone.
@@ -116,7 +139,7 @@ function AccountDevicePanel({ dispatch, list }: {
   function run(next: Operation, task: () => Promise<void>): void {
     if (operationLock.current) return;
     operationLock.current = true;
-    focusRowRef.current = null;
+    loadedBeforeRef.current = null;
     setOperation(next);
     startTransition(async () => {
       try {
@@ -138,9 +161,10 @@ function AccountDevicePanel({ dispatch, list }: {
   }
 
   async function reloadList(): Promise<void> {
+    const generation = generationRef.current;
     const result = await settle(listMyAccountSessionsAction({ expectedCurrentSessionId: list.sessionId ?? undefined }));
-    if (result.status === "SUCCESS") dispatch({ type: "REFRESHED", page: result.data, identity });
-    else if (!leaveOnLostSession(result.code)) dispatch({ type: "REFRESH_FAILED", identity });
+    if (result.status === "SUCCESS") dispatch({ type: "REFRESHED", page: result.data, generation, identity });
+    else if (!leaveOnLostSession(result.code)) dispatch({ type: "REFRESH_FAILED", generation, identity });
   }
 
   async function reportMutationFailure(code: FailureCode): Promise<void> {
@@ -149,19 +173,24 @@ function AccountDevicePanel({ dispatch, list }: {
     if (code !== "UNAVAILABLE") await reloadList();
   }
 
-  function refresh(): void {
+  function clearFeedback(): void {
     setFeedback(null);
+    setOthersOutcome(null);
+  }
+
+  function refresh(): void {
+    clearFeedback();
     run("REFRESH", reloadList);
   }
 
   function loadMore(): void {
     const { generation, nextCursor } = list;
     if (!nextCursor || !current) return;
-    setFeedback(null);
+    clearFeedback();
     run("LOAD_MORE", async () => {
       const result = await settle(listMyAccountSessionsAction({ cursor: nextCursor, expectedCurrentSessionId: current.id }));
       if (result.status === "SUCCESS") {
-        focusRowRef.current = others.length;
+        loadedBeforeRef.current = { recent: recent.length, stale: stale.length };
         dispatch({ type: "MORE_LOADED", page: result.data, generation, identity });
       } else if (!leaveOnLostSession(result.code)) {
         setFeedback({ variant: "danger", message: "ยังแสดงรายการเพิ่มเติมไม่ได้ กรุณาลองอีกครั้ง" });
@@ -192,19 +221,16 @@ function AccountDevicePanel({ dispatch, list }: {
       const result = await settle(revokeAllOtherMyAccountSessionsAction({ expectedCurrentSessionId }));
       closeAfterOutcome();
       if (result.status === "ERROR") return reportMutationFailure(result.code);
-      dispatch({ type: "OTHERS_ENDED", ids, generation, identity });
-      const confirmed = result.data.providerInvalidation === "CONFIRMED";
-      setProviderUnconfirmed(!confirmed);
-      setFeedback(confirmed
-        ? { variant: "success", message: "ออกจากระบบอุปกรณ์อื่นทั้งหมดแล้ว คุณยังใช้งานบนอุปกรณ์นี้ได้ตามปกติ" }
-        : null);
+      const { accountProviderConfirmation } = result.data;
+      dispatch({ type: "OTHERS_ENDED", ids, generation, identity, providerConfirmation: accountProviderConfirmation });
+      setOthersOutcome(accountProviderConfirmation === "SETTLED" ? "CONFIRMED" : "LOCAL_ONLY");
     });
   }
 
   function confirm(next: Confirmation): void {
     if (operationLock.current) return;
     outcomeReached.current = false;
-    setFeedback(null);
+    clearFeedback();
     setConfirmation(next);
   }
 
@@ -258,8 +284,33 @@ function AccountDevicePanel({ dispatch, list }: {
   const ordinals = sameLookingOrdinals(others);
   const expectedCurrentSessionId = current.id;
   const nothingListed = others.length === 0 && list.nextCursor === null;
-  // After an unconfirmed sign-out the warning already explains the empty list.
-  const explainEmptyList = nothingListed && !providerUnconfirmed;
+  // While the provider state is not settled the warning already explains the empty list.
+  const explainEmptyList = nothingListed && providerSettled;
+
+  const deviceRow = (session: AccountSessionSummary): React.JSX.Element => (
+    <li
+      className="flex scroll-mb-28 scroll-mt-24 flex-col gap-3 p-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:flex-row sm:items-center sm:gap-5 sm:p-5"
+      key={session.id}
+      tabIndex={-1}
+    >
+      <AccountDeviceIdentity ordinal={ordinals.get(session.id)} session={session} />
+      <Button
+        aria-label={signOutDeviceLabel(session, ordinals.get(session.id))}
+        className="shrink-0 max-sm:ml-[52px] max-sm:self-start"
+        disabled={busy}
+        onClick={() => confirm({ kind: "ONE", session, expectedCurrentSessionId })}
+        size="compact"
+        variant="secondary"
+      >
+        ออกจากระบบ
+      </Button>
+    </li>
+  );
+  const loadMoreButton = (className: string): React.JSX.Element => (
+    <Button className={classNames("w-full sm:w-auto", className)} disabled={busy} loading={operation === "LOAD_MORE"} onClick={loadMore} size="compact" variant="secondary">
+      {operation === "LOAD_MORE" ? "กำลังโหลด..." : "แสดงเพิ่มเติม"}
+    </Button>
+  );
 
   return (
     <>
@@ -288,57 +339,77 @@ function AccountDevicePanel({ dispatch, list }: {
         </div>
 
         <div aria-live="polite">
-          {feedback ? <Alert className="mt-3" role="group" variant={feedback.variant}>{feedback.message}</Alert> : null}
+          {shownFeedback ? <Alert className="mt-3" role="group" variant={shownFeedback.variant}>{shownFeedback.message}</Alert> : null}
           {list.stale ? <Alert className="mt-3" role="group" variant="warning">โหลดรายการล่าสุดไม่ได้ รายการด้านล่างอาจไม่เป็นปัจจุบัน กรุณากดรีเฟรชรายการ</Alert> : null}
         </div>
-        {providerUnconfirmed ? (
+        {list.providerConfirmation === "UNKNOWN" ? (
           <Alert className="mt-3" role="alert" variant="warning">
-            <p className="font-semibold">ออกจากระบบยังไม่ครบทุกขั้นตอน</p>
-            <p className="mt-1">DEMI ได้ระงับการเข้าใช้งานจากอุปกรณ์อื่นแล้ว แต่ยังยืนยันการออกจากระบบทั้งหมดไม่ได้ กรุณาลองอีกครั้ง</p>
+            DEMI ได้ป้องกันการเข้าใช้งานจากอุปกรณ์อื่นแล้ว แต่ยังตรวจสอบสถานะการออกจากระบบได้ไม่ครบถ้วน กรุณารีเฟรชรายการอีกครั้ง
+          </Alert>
+        ) : null}
+        {list.providerConfirmation === "PENDING" ? (
+          <Alert className="mt-3" role="alert" variant="warning">
+            <p className="font-semibold">ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน</p>
+            <p className="mt-1">DEMI ได้ป้องกันการเข้าใช้งานจากอุปกรณ์ที่สั่งออกจากระบบแล้ว แต่ยังไม่ได้รับการยืนยันจากผู้ให้บริการครบถ้วน หากเพิ่งทำรายการ กรุณารอสักครู่แล้วรีเฟรชรายการก่อนลองอีกครั้ง</p>
             <Button className="mt-3" disabled={busy} onClick={() => confirm({ kind: "OTHERS", retry: true, expectedCurrentSessionId })} size="compact" variant="secondary">
               ลองอีกครั้ง
             </Button>
           </Alert>
         ) : null}
 
-        {others.length > 0 ? (
+        {recent.length > 0 ? (
           <ul aria-labelledby="other-devices-heading" className="mt-3 divide-y divide-border rounded-panel border border-border bg-surface" ref={othersListRef}>
-            {others.map((session) => (
-              <li
-                className="flex scroll-mb-28 scroll-mt-24 flex-col gap-3 p-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring sm:flex-row sm:items-center sm:gap-5 sm:p-5"
-                key={session.id}
-                tabIndex={-1}
-              >
-                <AccountDeviceIdentity ordinal={ordinals.get(session.id)} session={session} />
-                <Button
-                  aria-label={signOutDeviceLabel(session, ordinals.get(session.id))}
-                  className="shrink-0 max-sm:ml-[52px] max-sm:self-start"
-                  disabled={busy}
-                  onClick={() => confirm({ kind: "ONE", session, expectedCurrentSessionId })}
-                  size="compact"
-                  variant="secondary"
-                >
-                  ออกจากระบบ
-                </Button>
-              </li>
-            ))}
+            {recent.map(deviceRow)}
           </ul>
+        ) : stale.length > 0 ? (
+          <p className="mt-3 text-sm leading-6 text-text-muted">{`ไม่มีอุปกรณ์อื่นที่ DEMI พบการใช้งานใน ${STALE_SESSION_AFTER_DAYS} วันที่ผ่านมา`}</p>
         ) : nothingListed ? (
           <EmptyState className="mt-3" title="ไม่มีอุปกรณ์อื่นในรายการ">
             {explainEmptyList ? "ขณะนี้ DEMI ยังไม่พบการเข้าใช้งานจากอุปกรณ์อื่น" : null}
           </EmptyState>
         ) : null}
 
-        {list.nextCursor !== null ? (
-          <Button className="mt-3 w-full sm:w-auto" disabled={busy} loading={operation === "LOAD_MORE"} onClick={loadMore} size="compact" variant="secondary">
-            {operation === "LOAD_MORE" ? "กำลังโหลด..." : "แสดงเพิ่มเติม"}
-          </Button>
-        ) : null}
+        {list.nextCursor !== null && stale.length === 0 ? loadMoreButton("mt-3") : null}
 
         <p className="type-readable mt-3 text-sm leading-6 text-text-muted">
           รายการนี้แสดงการเข้าใช้งานที่ DEMI ตรวจพบ อุปกรณ์เดียวกันอาจปรากฏมากกว่าหนึ่งรายการ หากใช้ต่างเบราว์เซอร์หรือเข้าสู่ระบบหลายครั้ง เวลาการใช้งานล่าสุดอาจอัปเดตช้ากว่าการใช้งานจริงเล็กน้อย
         </p>
       </section>
+
+      {stale.length > 0 ? (
+        <section aria-labelledby="stale-devices-heading" className="rounded-panel border border-border bg-surface">
+          <h2 className="text-base font-semibold text-text" id="stale-devices-heading">
+            <button
+              aria-controls="stale-devices"
+              aria-expanded={staleExpanded}
+              className="flex min-h-14 w-full scroll-mb-28 scroll-mt-24 items-center justify-between gap-3 rounded-panel px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring sm:px-5"
+              onClick={() => setStaleExpanded((expanded) => !expanded)}
+              ref={staleToggleRef}
+              type="button"
+            >
+              <span className="min-w-0">
+                อุปกรณ์ที่ไม่ได้ใช้งานมานาน{" "}
+                <span className="whitespace-nowrap font-normal text-text-muted">
+                  {list.nextCursor === null ? `(${stale.length} รายการ)` : `(มากกว่า ${stale.length} รายการ)`}
+                </span>
+              </span>
+              <ChevronGlyph
+                className={classNames("size-5 shrink-0 text-text-muted transition-transform motion-reduce:transition-none", staleExpanded ? "rotate-180" : undefined)}
+                direction="down"
+              />
+            </button>
+          </h2>
+          <div className="border-t border-border" hidden={!staleExpanded} id="stale-devices">
+            <p className="type-readable px-4 pt-4 text-sm leading-6 text-text-muted sm:px-5">
+              {`DEMI ไม่พบการใช้งานจากอุปกรณ์เหล่านี้นานกว่า ${STALE_SESSION_AFTER_DAYS} วัน คุณยังสามารถออกจากระบบอุปกรณ์ที่ไม่ต้องการใช้งานได้`}
+            </p>
+            <ul aria-labelledby="stale-devices-heading" className="divide-y divide-border" ref={staleListRef}>
+              {stale.map(deviceRow)}
+            </ul>
+            {list.nextCursor !== null ? <div className="border-t border-border p-4 sm:px-5">{loadMoreButton("")}</div> : null}
+          </div>
+        </section>
+      ) : null}
 
       <section aria-labelledby="sign-out-others-heading" className="border-t border-border pt-6">
         <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="sign-out-others-heading">
@@ -349,7 +420,7 @@ function AccountDevicePanel({ dispatch, list }: {
             ? "คุณสามารถสั่งออกจากระบบอุปกรณ์อื่นได้ แม้อุปกรณ์นั้นจะไม่ปรากฏในรายการ โดยอุปกรณ์นี้จะยังใช้งานได้ตามปกติ"
             : "คุณจะยังคงใช้งานบนอุปกรณ์นี้ได้ตามปกติ ส่วนอุปกรณ์อื่นจะต้องเข้าสู่ระบบใหม่เพื่อใช้งาน DEMI"}
         </p>
-        <Button className="mt-4 w-full sm:w-auto" disabled={busy} onClick={() => confirm({ kind: "OTHERS", retry: providerUnconfirmed, expectedCurrentSessionId })} variant="danger">
+        <Button className="mt-4 w-full sm:w-auto" disabled={busy} onClick={() => confirm({ kind: "OTHERS", retry: !providerSettled, expectedCurrentSessionId })} variant="danger">
           ออกจากระบบอุปกรณ์อื่นทั้งหมด
         </Button>
       </section>

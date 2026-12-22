@@ -54,12 +54,13 @@ The page (`/app/settings/devices`) makes these operations available to Users. It
 
 | # | Check | Expected |
 | --- | --- | --- |
-| 18 | Repeat rows 2, 4 and 5 through the page on a phone, once in the LINE in-app browser. | Row 5 shows "ออกจากระบบยังไม่ครบทุกขั้นตอน" and a manual retry; the retry with the network restored shows the confirmed message. |
+| 18 | Repeat rows 2, 4 and 5 through the page on a phone, once in the LINE in-app browser. | Row 5 shows "ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน" and a manual retry, also after a reload, after closing the browser and on a second signed-in tab; the retry with the network restored shows the confirmed message. |
 | 19 | Revoke D1 from D2 while D1 has the page open, then use any button on D1. | D1 clears the list and goes to `/login`, without a redirect loop. |
 | 20 | On D1 open the sign-out-all confirmation as A. In a second tab sign out and sign in as B, then confirm in the first tab. Repeat with a new sign-in of the same account. | "บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง"; no other session of A or B ends, at DEMI or at the provider. |
 | 21 | Leave a confirmation open until the access token has been refreshed (see the JWT expiry), then confirm. | The operation succeeds: a refresh keeps the session. |
 
 ## Also outstanding
 
-- Session retention (PR4): unused devices stay listed until they are signed out.
+- Session retention ([ADR-0042](../adr/0042-account-session-retention.md)) is implemented. Still to verify on the deployed host: one `--dry-run` and one `--apply` of `account:sessions:cleanup` against an isolated copy, and the timer if it is installed.
+- Automated evidence added with ADR-0042 changes no status above. The provider is simulated in it. A test does kill a real process, but that is the maintenance command; row 17 (process stopped during a password change) stays open.
 - Product Owner confirmation that Tier 3 mutations keep request-entry authorization only (ADR-0040). Tier 2 mutations recheck the session in their transaction (ADR-0041).

@@ -48,7 +48,7 @@ Server Actions live in `src/modules/auth/transport/account-session-actions.ts`. 
 ```ts
 listMyAccountSessionsAction(input?: { cursor?: string; expectedCurrentSessionId?: string }): Promise<AccountSessionActionResult<AccountSessionPage>>
 revokeMyAccountSessionAction(input: { accountSessionId: string; expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ status: "REVOKED" | "NOT_ACTIVE" | "CURRENT_SESSION" }>>
-revokeAllOtherMyAccountSessionsAction(input: { expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" | "UNCONFIRMED" }>>
+revokeAllOtherMyAccountSessionsAction(input: { expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" | "UNCONFIRMED"; accountProviderConfirmation: "SETTLED" | "PENDING" | "UNKNOWN" }>>
 
 type AccountSessionActionResult<T> =
   | { status: "SUCCESS"; data: T }
@@ -65,7 +65,9 @@ Example page:
     { "id": "9c41…", "deviceType": "MOBILE", "browserName": "Unknown", "osName": "iOS", "clientType": "LINE_IN_APP",
       "firstObservedAt": "2026-12-20T11:00:00.000Z", "lastObservedAt": "2026-12-20T11:05:00.000Z", "isCurrent": false }
   ],
-  "nextCursor": null
+  "nextCursor": null,
+  "staleBefore": "2026-09-23T08:00:00.000Z",
+  "providerConfirmationPending": false
 }
 ```
 
@@ -86,7 +88,7 @@ UI copy rules for PR3:
 - `NOT_ACTIVE` means the session is already gone; refresh the list.
 - `UNAVAILABLE` is temporary; never show it as signed out.
 - `providerInvalidation: "FAILED"` or `"UNCONFIRMED"` means DEMI already blocks the other devices, but the provider step is not confirmed. Offer a retry; each retry is a new operation that again ends every other session at the provider.
-- A device that signs out through `logoutAction` disappears from the list. A device that simply stops being used stays listed until its session ends (PR4 retention).
+- A device that signs out through `logoutAction` disappears from the list. A device that simply stops being used stays listed, after 90 days in the group for unused devices (ADR-0042).
 - `SESSION_CHANGED` means that the person is signed in, but not as the session they confirmed with. Reload, explain, and ask again; never repeat the operation for them and never sign them out.
 - `UNAUTHENTICATED` means this device itself was signed out; send the User to login.
 - Server Components may call `listMyAccountSessions(await getRequestApplicationActor())`. Both revocation actions revalidate `/app/settings/devices` when they return `SUCCESS` or `SESSION_CHANGED`, so the response carries the new first page.
@@ -101,7 +103,7 @@ Route: `/app/settings/devices` (`app/app/settings/devices/`). Entry: ตั้�
 | พบการใช้งานล่าสุด, พบครั้งแรก | `lastObservedAt`, `firstObservedAt` | DEMI observations in Asia/Bangkok, Buddhist Era. Never a sign-in time or online status. |
 | อุปกรณ์นี้ | `isCurrent` only | No sign-out button; the ordinary logout ends this session. |
 
-Session ids are used as action arguments and React keys only. They are not rendered. The dialog and the name of each row's button give both observation times. Entries that still look exactly alike get "(รายการที่ N)": a label for the current list only, never the target of an operation.
+Session ids are used as action arguments and React keys only. They are not rendered. The dialog and the name of each row's button give the device type and both observation times. Entries that still look exactly alike get "(รายการที่ N)": a label for the current list only, never the target of an operation.
 
 ### Outcomes
 
@@ -110,8 +112,9 @@ Session ids are used as action arguments and React keys only. They are not rende
 | Sign out one | `REVOKED` | ออกจากระบบ DEMI บนอุปกรณ์ที่เลือกแล้ว | session removed; revalidated first page | none |
 | Sign out one | `NOT_ACTIVE` | already signed out or no longer listed (information, not an alarm) | session removed; revalidated first page | none |
 | Sign out one | `CURRENT_SESSION` | use the ordinary logout menu | revalidated first page | ordinary logout |
-| Sign out all others | `CONFIRMED` (any `revokedCount`) | all other devices are signed out, this one still works | others removed; revalidated first page | none |
-| Sign out all others | `FAILED`, `UNCONFIRMED` | "ออกจากระบบยังไม่ครบทุกขั้นตอน", which stays until a later operation is `CONFIRMED` | others removed; revalidated first page | ลองอีกครั้ง, which opens a new confirmation |
+| Sign out all others | account `SETTLED` (any `revokedCount`) | all other devices are signed out, this one still works | others removed; revalidated first page | none |
+| Sign out all others | account `UNKNOWN` | DEMI denies the others, the sign-out state could not be checked; never success | others removed; revalidated first page | รีเฟรชรายการ |
+| Sign out all others | account `PENDING`, whatever this operation's own outcome | "ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน", which stays until no boundary is pending | others removed; revalidated first page | ลองอีกครั้ง, which opens a new confirmation |
 | Either | `SESSION_CHANGED` | บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง … | cleared; the revalidated page of the signed-in session replaces it | review the list, then confirm again |
 | Either | `UNAVAILABLE` | temporary failure | unchanged | repeat by hand |
 | Either | `INVALID_INPUT` | check the latest list | reloaded | choose again |
@@ -121,7 +124,7 @@ Session ids are used as action arguments and React keys only. They are not rende
 
 - Nothing is removed before the server answers, and no sign-out is repeated automatically. The UI does not show `revokedCount` because it counts registered sessions, not physical devices.
 - Every retry is a new operation. Its dialog says that devices that have just signed in are also signed out.
-- The warning lives in the open page only. After leaving the page, "ออกจากระบบอุปกรณ์อื่นทั้งหมด" is still available, also when no other device is listed, because the provider may hold sessions that DEMI has not seen.
+- The warning is server state (ADR-0042). "ออกจากระบบอุปกรณ์อื่นทั้งหมด" is always available, also when no other device is listed, because the provider may hold sessions that DEMI has not seen.
 
 ### When the signed-in session changes
 
@@ -130,7 +133,7 @@ Another tab can sign out and in again while this page is open. The page notices 
 - The list, ended ids, cursor, open dialog, messages and provider warning are dropped together. The panel is keyed by the list's identity.
 - Late answers to the earlier session's requests are ignored, including their `UNAUTHENTICATED`.
 - If the new list cannot be loaded, nothing of the earlier one is shown and the person can load it again.
-- An ordinary refresh of the same session keeps the provider warning and the ended ids.
+- An ordinary refresh of the same session keeps the ended ids and shows the provider warning that the server reports.
 
 The shell already refreshes a stale page on focus (`PendingActionRefresh`, at most every 30 s), which usually replaces the list before the person acts. Correctness does not depend on it, and there is no other cross-tab signal, polling or browser storage.
 
@@ -144,19 +147,17 @@ The shell already refreshes a stale page on focus (`PendingActionRefresh`, at mo
 
 | Request budget | Server requests | Session list queries |
 | --- | --- | --- |
-| Open the page | 1 document or RSC request | 2 (current, others) |
-| Sign out one or all others | 1 Server Action; the revalidated page is in the same response, rendered with the shell like any navigation | 2, after the operation's own |
-| Load more | 1 Server Action | 3 (cursor row, current, others); the current session is read to check whose list it is |
-| Refresh | 1 Server Action | 2 |
-| Refused as `SESSION_CHANGED` | 1 Server Action with the revalidated page; for all others, the same exact-session check as before and no provider logout | 2 |
+| Open the page | 1 document or RSC request | 3 (current, others, pending boundary) |
+| Sign out one or all others | 1 Server Action; the revalidated page is in the same response, rendered with the shell like any navigation | 3, after the operation's own |
+| Load more | 1 Server Action | 4 (cursor row, current, others, pending boundary); the current session is read to check whose list it is |
+| Refresh | 1 Server Action | 3 |
+| Refused as `SESSION_CHANGED` | 1 Server Action with the revalidated page; for all others, the same exact-session check as before and no provider logout | 3 |
 | Settings page | unchanged; it reads no session data | 0 |
 
 ### Verification
 
 `npm run test:mobile:layout -- --devices` runs the page, the Server Actions and PostgreSQL in Chromium at 320 to 1440 px and saves every state to `.artifacts/account-devices/`. The default audit runs the same exercise at 390 and 1280 px, so CI covers it. At 390, 1280 and 1440 px it also uses two tabs that share cookies: the second signs out and in as another account, then as the same account with a new session, and the first tab's open confirmation must be refused. Sign-in, logout and sessions at the provider are simulated there: this is not evidence for the live checks above.
 
-### Left for PR4
+### Retention and the lasting warning
 
-The provider warning is not kept across a full reload or a later visit (F-05). "ออกจากระบบอุปกรณ์อื่นทั้งหมด" stays available, and the pending boundary keeps denying unseen sessions meanwhile.
-
-A device that is no longer used stays listed until it is signed out: nothing removes old rows yet. Retention must keep revoked rows for as long as a refreshed token of that session could still be presented.
+[ADR-0042](../adr/0042-account-session-retention.md) decides both. Devices not observed for more than 90 days are listed in a closed group of their own, อุปกรณ์ที่ไม่ได้ใช้งานมานาน, and work like any other entry. The provider warning is read from the pending boundaries on every request, so it survives a reload, another tab and a later visit until a confirmation is recorded. Old revoked rows are minimized, never deleted: [maintenance runbook](../operations/ACCOUNT_SESSION_MAINTENANCE.md).

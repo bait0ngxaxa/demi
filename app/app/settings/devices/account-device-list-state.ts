@@ -1,11 +1,12 @@
-import type { AccountSessionPage, AccountSessionSummary } from "@/modules/auth/services/account-session-management-service";
+import type { AccountProviderConfirmation, AccountSessionPage, AccountSessionSummary } from "@/modules/auth/services/account-session-management-service";
 
 /**
  * The list the person sees, reconciled from three sources: the page rendered by the server (again after every
  * mutation, through revalidation), an explicit refresh, and further cursor pages.
  *
  * A revoked session never becomes active again, so its id goes to `endedIds` and no later response can bring it back.
- * `generation` changes whenever the list restarts from its first page; a cursor page requested before that is dropped.
+ * `generation` changes whenever the list restarts from its first page. An answer to a request made before that is older
+ * than the page on screen: it is dropped, and the result of a sign-out only removes what it ended.
  *
  * Everything here belongs to one current session. When the verified current session is another one (another account, or
  * a new sign-in of the same one), `identity` changes, nothing is carried over, and answers to requests made under the
@@ -23,21 +24,28 @@ export type AccountDeviceListState = {
   /** The current session the list belongs to; kept while the list itself is unavailable. Null when not known. */
   sessionId: string | null;
   identity: number;
+  /** Cutoff of the stale group, from the first page of this list; later pages do not move it. */
+  staleBefore: string;
+  /** Server state of the whole account. UNKNOWN only until the next page that the server could read. */
+  providerConfirmation: AccountProviderConfirmation;
   /** The latest attempt to reload the list failed; what is shown is older. */
   stale: boolean;
 };
 
 export type AccountDeviceListEvent =
   | { type: "SERVER_PAGE"; page: AccountSessionPage | null }
-  | { type: "REFRESHED"; page: AccountSessionPage; identity: number }
-  | { type: "REFRESH_FAILED"; identity: number }
+  | { type: "REFRESHED"; page: AccountSessionPage; generation: number; identity: number }
+  | { type: "REFRESH_FAILED"; generation: number; identity: number }
   | { type: "MORE_LOADED"; page: AccountSessionPage; generation: number; identity: number }
   | { type: "ENDED"; ids: readonly string[]; identity: number }
   /** `ids` and `generation` are those on screen when the person confirmed. */
-  | { type: "OTHERS_ENDED"; ids: readonly string[]; generation: number; identity: number }
+  | { type: "OTHERS_ENDED"; ids: readonly string[]; generation: number; identity: number; providerConfirmation: AccountProviderConfirmation }
   | { type: "ACCESS_LOST"; view: "SIGNED_OUT" | "FORBIDDEN"; identity: number }
   /** The server refused an operation because this list belongs to an earlier session. */
   | { type: "SESSION_CHANGED"; identity: number };
+
+const providerConfirmationOf = (page: AccountSessionPage): AccountProviderConfirmation =>
+  page.providerConfirmationPending ? "PENDING" : "SETTLED";
 
 function otherSessions(
   sessions: readonly AccountSessionSummary[],
@@ -65,6 +73,8 @@ function withFirstPage(state: AccountDeviceListState, page: AccountSessionPage):
     current,
     others: otherSessions(page.sessions, endedIds),
     nextCursor: page.nextCursor,
+    staleBefore: page.staleBefore,
+    providerConfirmation: providerConfirmationOf(page),
     generation: state.generation + 1,
     stale: false,
   };
@@ -75,10 +85,23 @@ function withoutEnded(state: AccountDeviceListState, ids: readonly string[]): Ac
   return { ...state, endedIds, others: state.others.filter(({ id }) => !endedIds.has(id)) };
 }
 
+/**
+ * The other sessions in two groups, both in list order. ISO instants from the server compare as text. The server lists
+ * recent sessions before stale ones, so once a stale one is loaded every recent one is too.
+ */
+export function groupOtherDevices(
+  { others, staleBefore }: Pick<AccountDeviceListState, "others" | "staleBefore">,
+): { recent: AccountSessionSummary[]; stale: AccountSessionSummary[] } {
+  return {
+    recent: others.filter(({ lastObservedAt }) => lastObservedAt >= staleBefore),
+    stale: others.filter(({ lastObservedAt }) => lastObservedAt < staleBefore),
+  };
+}
+
 export function initialAccountDeviceListState(page: AccountSessionPage | null): AccountDeviceListState {
   const empty: AccountDeviceListState = {
     view: "UNAVAILABLE", serverPage: page, current: null, others: [], nextCursor: null, endedIds: new Set(), generation: 0,
-    sessionId: null, identity: 0, stale: false,
+    sessionId: null, identity: 0, staleBefore: "", providerConfirmation: "UNKNOWN", stale: false,
   };
   return page ? withFirstPage(empty, page) : empty;
 }
@@ -98,8 +121,10 @@ export function reduceAccountDeviceList(
 
   switch (event.type) {
     case "REFRESHED":
+      if (event.generation !== state.generation) return state;
       return withFirstPage(state, event.page);
     case "REFRESH_FAILED":
+      if (event.generation !== state.generation) return state;
       return { ...state, stale: state.view === "READY" };
     case "MORE_LOADED":
       if (event.generation !== state.generation) return state;
@@ -109,20 +134,25 @@ export function reduceAccountDeviceList(
         ...state,
         others: otherSessions([...state.others, ...event.page.sessions], state.endedIds),
         nextCursor: event.page.nextCursor,
+        providerConfirmation: providerConfirmationOf(event.page),
       };
     case "ENDED":
       return withoutEnded(state, event.ids);
     case "OTHERS_ENDED": {
       const next = withoutEnded(state, event.ids);
-      // Pages not loaded yet were revoked too, unless a newer first page has already replaced the list.
-      return event.generation === state.generation ? { ...next, nextCursor: null } : next;
+      // Pages not loaded yet were revoked too, unless a newer first page has already replaced the list. That page also
+      // read the account's provider state later than this result did, so the result neither clears nor recreates it.
+      return event.generation === state.generation
+        ? { ...next, nextCursor: null, providerConfirmation: event.providerConfirmation }
+        : next;
     }
     case "ACCESS_LOST":
       return { ...state, view: event.view, current: null, others: [], nextCursor: null };
     case "SESSION_CHANGED":
       return {
         ...state, view: "UNAVAILABLE", current: null, others: [], nextCursor: null, endedIds: new Set(),
-        generation: state.generation + 1, sessionId: null, identity: state.identity + 1, stale: false,
+        generation: state.generation + 1, sessionId: null, identity: state.identity + 1,
+        staleBefore: "", providerConfirmation: "UNKNOWN", stale: false,
       };
   }
 }

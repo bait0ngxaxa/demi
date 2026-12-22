@@ -299,4 +299,4 @@ The production release gate (review F-08) is tracked in [`docs/engineering/ACCOU
 
 ## Consequences
 
-Revocation is enforced for every DEMI-mediated path and survives restarts and multiple instances (it lives in PostgreSQL). Each authorized request depends on the registry being available. Complete remote logout outside DEMI depends on the direct-access review. PR3 builds UI on the Server Actions in `src/modules/auth/transport/account-session-actions.ts`. PR4 owns retention of stale and terminal rows and boundaries.
+Revocation is enforced for every DEMI-mediated path and survives restarts and multiple instances (it lives in PostgreSQL). Each authorized request depends on the registry being available. Complete remote logout outside DEMI depends on the direct-access review. PR3 builds UI on the Server Actions in `src/modules/auth/transport/account-session-actions.ts`. Retention of stale and terminal rows and boundaries, and the lasting provider warning, are decided in [ADR-0042](./0042-account-session-retention.md).
