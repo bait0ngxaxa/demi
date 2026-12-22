@@ -1,0 +1,22 @@
+# EXAMPLE ONLY (docs/operations/ACCOUNT_SESSION_MAINTENANCE.md). Not installed by any deploy step.
+# Install as /etc/systemd/system/demi-account-session-cleanup.service, started by demi-account-session-cleanup.timer.
+# Minimizes metadata of long-revoked sessions and deletes long-confirmed boundaries. Both are irreversible.
+
+[Unit]
+Description=DEMI account session retention maintenance
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=demi
+Group=demi
+WorkingDirectory=/srv/demi/current
+ExecStart=/usr/bin/node --env-file=/etc/demi/demi.env /srv/demi/current/scripts/account-session-cleanup.mjs --apply
+# 2: nothing failed, but the batch limit left work for the next run.
+SuccessExitStatus=2
+TimeoutStartSec=600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

@@ -60,6 +60,19 @@ describe("systemd scheduler units", () => {
   });
 });
 
+describe("account session cleanup example units", () => {
+  const service = read("systemd/demi-account-session-cleanup.service.example");
+  const timer = read("systemd/demi-account-session-cleanup.timer.example");
+
+  it("runs the bounded command once a day outside the application and accepts unfinished work", () => {
+    expect(service).toMatch(/^Type=oneshot$/mu);
+    expect(service).toMatch(/^ExecStart=\/usr\/bin\/node --env-file=\/etc\/demi\/demi\.env \/srv\/demi\/current\/scripts\/account-session-cleanup\.mjs --apply$/mu);
+    expect(service).toMatch(/^SuccessExitStatus=2$/mu);
+    expect(timer).toMatch(/^OnCalendar=\*-\*-\* 03:15:00 Asia\/Bangkok$/mu);
+    expect(timer).toMatch(/^Unit=demi-account-session-cleanup\.service$/mu);
+  });
+});
+
 describe("scheduler and restore release gates", () => {
   const scheduler = read("../src/modules/notification-scheduler/services/notification-scheduler-tick-service.ts");
   const readiness = read("../src/modules/notification-scheduler/services/notification-scheduler-readiness-service.ts");

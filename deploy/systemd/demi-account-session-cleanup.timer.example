@@ -1,0 +1,14 @@
+# EXAMPLE ONLY (docs/operations/ACCOUNT_SESSION_MAINTENANCE.md). Install as
+# /etc/systemd/system/demi-account-session-cleanup.timer on one host only.
+
+[Unit]
+Description=DEMI account session retention maintenance once a day
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 Asia/Bangkok
+Persistent=true
+RandomizedDelaySec=10min
+Unit=demi-account-session-cleanup.service
+
+[Install]
+WantedBy=timers.target
