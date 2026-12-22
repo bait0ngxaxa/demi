@@ -41,6 +41,32 @@ export function settledPasswordChangeWhere(now: Date): Prisma.UserWhereInput {
   };
 }
 
+/**
+ * The conditions actor resolution applies to an account (ACTIVE, and none of the quarantines above), re-read inside a
+ * mutation's transaction. One statement with lookups keyed by this user: Prisma's relation filters would scan each
+ * capability table, which under Serializable also makes unrelated accounts conflict. Keep it equal to `readActorUser`;
+ * the sensitive-session integration suite compares both for every condition.
+ */
+export async function isAccountAccessAllowedInTransaction(
+  transaction: Prisma.TransactionClient,
+  userId: string,
+  now: Date,
+): Promise<boolean> {
+  const settlementCutoff = new Date(now.getTime() - PASSWORD_CHANGE_SETTLEMENT_WINDOW_MS);
+  const rows = await transaction.$queryRaw<{ id: string }[]>`
+    SELECT u."id" FROM "User" u
+    WHERE u."id" = ${userId}::uuid AND u."status" = 'ACTIVE'::"UserStatus"
+      AND (u."passwordChangeOperationId" IS NULL
+        OR (u."passwordChangeReconciliationRequiredAt" IS NULL AND u."passwordChangeStartedAt" > ${settlementCutoff}))
+      AND NOT EXISTS (SELECT 1 FROM "WorkforceActivation" w WHERE w."userId" = u."id"
+        AND w."purpose" = 'RESET'::"WorkforceActivationPurpose" AND w."claimedAt" IS NOT NULL AND w."usedAt" IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM "AccountRecovery" r WHERE r."targetUserId" = u."id"
+        AND r."claimedAt" IS NOT NULL AND r."completedAt" IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM "LinePasswordRecoveryCapability" l WHERE l."targetUserId" = u."id"
+        AND l."claimedAt" IS NOT NULL AND l."completedAt" IS NULL)`;
+  return rows.length === 1;
+}
+
 /** A provider password change is outside the database transaction; keep recovery fenced until it settles. */
 export async function assertPasswordChangeRecoveryAvailable(
   transaction: Prisma.TransactionClient,
