@@ -15,6 +15,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { lockFirstCredentialOperation } from "@/modules/identity/services/first-credential-serialization";
 import { assertOwnerInDatabase } from "@/modules/workforce/services/workforce-service";
 import { ApplicationError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
@@ -565,6 +566,7 @@ export async function deleteUnusedUserRecord(
 
   try {
     return await runSerializableTransaction(database, async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       await assertOwnerInDatabase(transaction, actor.userId, targetHospitalId);
       const located = await assessUserRecordDeletion(transaction, kind, targetHospitalId, relationshipId);
       if (!located) throw new NotFoundError();

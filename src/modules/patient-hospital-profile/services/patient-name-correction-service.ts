@@ -13,6 +13,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import {
   accessBasisForMembershipType,
   hospitalAdministratorMembershipWhere,
@@ -125,6 +126,7 @@ export async function correctPatientName(
 
   try {
     return await runSerializableTransaction(database, async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const persistedActor = await loadActor(transaction, actor, "OPERATOR");
       if (!persistedActor) throw new ForbiddenError();
 
@@ -197,6 +199,7 @@ export async function correctWorkforcePersonName(
 
   try {
     return await runSerializableTransaction(database, async (transaction) => {
+      await assertRequiredActorSessionInTransaction(transaction, actor);
       const persistedActor = await loadActor(transaction, actor, "ADMINISTRATOR");
       if (!persistedActor) throw new ForbiddenError();
 
