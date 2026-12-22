@@ -107,6 +107,7 @@ const EXPECTED_KINDS: Readonly<Record<string, MobileScreenKind>> = {
   "/app/personal/wellness": "stack",
   "/app/services": "root",
   "/app/settings": "stack",
+  "/app/settings/devices": "stack",
   "/app/settings/legal": "stack",
   "/app/support": "stack",
   "/app/support/reports": "stack",
