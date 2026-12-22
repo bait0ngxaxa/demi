@@ -35,6 +35,8 @@ type Confirmation = { expectedCurrentSessionId: string } & (
   | { kind: "ONE"; session: AccountSessionSummary }
   | { kind: "OTHERS"; retry: boolean }
 );
+/** What the last sign-out of all others may claim. It is shown only as far as the current server state allows. */
+type OthersOutcome = "CONFIRMED" | "LOCAL_ONLY";
 type Feedback = { variant: "success" | "info" | "warning" | "danger"; message: string };
 type FailureCode = Extract<AccountSessionActionResult<never>, { status: "ERROR" }>["code"] | "CONNECTION";
 type Settled<T> = { status: "SUCCESS"; data: T } | { status: "ERROR"; code: FailureCode };
@@ -44,6 +46,11 @@ const FAILURE_FEEDBACK: Readonly<Record<"INVALID_INPUT" | "UNAVAILABLE" | "CONNE
   UNAVAILABLE: { variant: "danger", message: "ยังดำเนินการไม่ได้ในขณะนี้ กรุณาลองอีกครั้ง" },
   // The request may or may not have reached DEMI, so this claims neither.
   CONNECTION: { variant: "warning", message: "การเชื่อมต่อขัดข้อง จึงยังยืนยันผลไม่ได้ กรุณาตรวจสอบรายการล่าสุดก่อนลองอีกครั้ง" },
+};
+
+const OTHERS_FEEDBACK: Readonly<Record<OthersOutcome, Feedback>> = {
+  CONFIRMED: { variant: "success", message: "ออกจากระบบอุปกรณ์อื่นทั้งหมดแล้ว คุณยังใช้งานบนอุปกรณ์นี้ได้ตามปกติ" },
+  LOCAL_ONLY: { variant: "info", message: "DEMI ได้ป้องกันการเข้าใช้งานจากอุปกรณ์อื่นแล้ว คุณยังใช้งานบนอุปกรณ์นี้ได้ตามปกติ" },
 };
 
 const SESSION_CHANGED_FEEDBACK: Feedback = {
@@ -91,6 +98,7 @@ function AccountDevicePanel({ dispatch, list }: {
   const [operation, setOperation] = useState<Operation | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(sessionChanged ? SESSION_CHANGED_FEEDBACK : null);
+  const [othersOutcome, setOthersOutcome] = useState<OthersOutcome | null>(null);
   const [staleExpanded, setStaleExpanded] = useState(false);
   const [, startTransition] = useTransition();
   const operationLock = useRef(false);
@@ -105,7 +113,12 @@ function AccountDevicePanel({ dispatch, list }: {
 
   const busy = operation !== null;
   const { recent, stale } = groupOtherDevices(list);
-  const providerUnconfirmed = list.providerConfirmationPending;
+  const providerSettled = list.providerConfirmation === "SETTLED";
+  // The banner below speaks for a state that is not settled, so no success can stand beside it.
+  const shownFeedback = feedback ?? (othersOutcome && providerSettled ? OTHERS_FEEDBACK[othersOutcome] : null);
+  /** The newest list, for requests that start after an earlier answer: their own answer is compared with it. */
+  const generationRef = useRef(list.generation);
+  useEffect(() => { generationRef.current = list.generation; }, [list.generation]);
 
   useEffect(() => {
     const before = loadedBeforeRef.current;
@@ -148,9 +161,10 @@ function AccountDevicePanel({ dispatch, list }: {
   }
 
   async function reloadList(): Promise<void> {
+    const generation = generationRef.current;
     const result = await settle(listMyAccountSessionsAction({ expectedCurrentSessionId: list.sessionId ?? undefined }));
-    if (result.status === "SUCCESS") dispatch({ type: "REFRESHED", page: result.data, identity });
-    else if (!leaveOnLostSession(result.code)) dispatch({ type: "REFRESH_FAILED", identity });
+    if (result.status === "SUCCESS") dispatch({ type: "REFRESHED", page: result.data, generation, identity });
+    else if (!leaveOnLostSession(result.code)) dispatch({ type: "REFRESH_FAILED", generation, identity });
   }
 
   async function reportMutationFailure(code: FailureCode): Promise<void> {
@@ -159,15 +173,20 @@ function AccountDevicePanel({ dispatch, list }: {
     if (code !== "UNAVAILABLE") await reloadList();
   }
 
-  function refresh(): void {
+  function clearFeedback(): void {
     setFeedback(null);
+    setOthersOutcome(null);
+  }
+
+  function refresh(): void {
+    clearFeedback();
     run("REFRESH", reloadList);
   }
 
   function loadMore(): void {
     const { generation, nextCursor } = list;
     if (!nextCursor || !current) return;
-    setFeedback(null);
+    clearFeedback();
     run("LOAD_MORE", async () => {
       const result = await settle(listMyAccountSessionsAction({ cursor: nextCursor, expectedCurrentSessionId: current.id }));
       if (result.status === "SUCCESS") {
@@ -202,18 +221,16 @@ function AccountDevicePanel({ dispatch, list }: {
       const result = await settle(revokeAllOtherMyAccountSessionsAction({ expectedCurrentSessionId }));
       closeAfterOutcome();
       if (result.status === "ERROR") return reportMutationFailure(result.code);
-      const { providerConfirmationPending } = result.data;
-      dispatch({ type: "OTHERS_ENDED", ids, generation, identity, providerConfirmationPending });
-      setFeedback(providerConfirmationPending
-        ? null
-        : { variant: "success", message: "ออกจากระบบอุปกรณ์อื่นทั้งหมดแล้ว คุณยังใช้งานบนอุปกรณ์นี้ได้ตามปกติ" });
+      const { accountProviderConfirmation } = result.data;
+      dispatch({ type: "OTHERS_ENDED", ids, generation, identity, providerConfirmation: accountProviderConfirmation });
+      setOthersOutcome(accountProviderConfirmation === "SETTLED" ? "CONFIRMED" : "LOCAL_ONLY");
     });
   }
 
   function confirm(next: Confirmation): void {
     if (operationLock.current) return;
     outcomeReached.current = false;
-    setFeedback(null);
+    clearFeedback();
     setConfirmation(next);
   }
 
@@ -267,8 +284,8 @@ function AccountDevicePanel({ dispatch, list }: {
   const ordinals = sameLookingOrdinals(others);
   const expectedCurrentSessionId = current.id;
   const nothingListed = others.length === 0 && list.nextCursor === null;
-  // After an unconfirmed sign-out the warning already explains the empty list.
-  const explainEmptyList = nothingListed && !providerUnconfirmed;
+  // While the provider state is not settled the warning already explains the empty list.
+  const explainEmptyList = nothingListed && providerSettled;
 
   const deviceRow = (session: AccountSessionSummary): React.JSX.Element => (
     <li
@@ -322,10 +339,15 @@ function AccountDevicePanel({ dispatch, list }: {
         </div>
 
         <div aria-live="polite">
-          {feedback ? <Alert className="mt-3" role="group" variant={feedback.variant}>{feedback.message}</Alert> : null}
+          {shownFeedback ? <Alert className="mt-3" role="group" variant={shownFeedback.variant}>{shownFeedback.message}</Alert> : null}
           {list.stale ? <Alert className="mt-3" role="group" variant="warning">โหลดรายการล่าสุดไม่ได้ รายการด้านล่างอาจไม่เป็นปัจจุบัน กรุณากดรีเฟรชรายการ</Alert> : null}
         </div>
-        {providerUnconfirmed ? (
+        {list.providerConfirmation === "UNKNOWN" ? (
+          <Alert className="mt-3" role="alert" variant="warning">
+            DEMI ได้ป้องกันการเข้าใช้งานจากอุปกรณ์อื่นแล้ว แต่ยังตรวจสอบสถานะการออกจากระบบได้ไม่ครบถ้วน กรุณารีเฟรชรายการอีกครั้ง
+          </Alert>
+        ) : null}
+        {list.providerConfirmation === "PENDING" ? (
           <Alert className="mt-3" role="alert" variant="warning">
             <p className="font-semibold">ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน</p>
             <p className="mt-1">DEMI ได้ป้องกันการเข้าใช้งานจากอุปกรณ์ที่สั่งออกจากระบบแล้ว แต่ยังไม่ได้รับการยืนยันจากผู้ให้บริการครบถ้วน หากเพิ่งทำรายการ กรุณารอสักครู่แล้วรีเฟรชรายการก่อนลองอีกครั้ง</p>
@@ -398,7 +420,7 @@ function AccountDevicePanel({ dispatch, list }: {
             ? "คุณสามารถสั่งออกจากระบบอุปกรณ์อื่นได้ แม้อุปกรณ์นั้นจะไม่ปรากฏในรายการ โดยอุปกรณ์นี้จะยังใช้งานได้ตามปกติ"
             : "คุณจะยังคงใช้งานบนอุปกรณ์นี้ได้ตามปกติ ส่วนอุปกรณ์อื่นจะต้องเข้าสู่ระบบใหม่เพื่อใช้งาน DEMI"}
         </p>
-        <Button className="mt-4 w-full sm:w-auto" disabled={busy} onClick={() => confirm({ kind: "OTHERS", retry: providerUnconfirmed, expectedCurrentSessionId })} variant="danger">
+        <Button className="mt-4 w-full sm:w-auto" disabled={busy} onClick={() => confirm({ kind: "OTHERS", retry: !providerSettled, expectedCurrentSessionId })} variant="danger">
           ออกจากระบบอุปกรณ์อื่นทั้งหมด
         </Button>
       </section>

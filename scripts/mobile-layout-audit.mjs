@@ -454,6 +454,14 @@ const sessionsByAlias = new Map();
 const usersByToken = new Map();
 /** What the synthetic provider answers to a logout request; the device exercise also makes it fail. */
 let providerLogoutStatus = 204;
+/** When set, takes over the next logout request alone: it reports the arrival and waits for its own status. */
+let heldProviderLogout = null;
+function holdNextProviderLogout() {
+  const arrived = Promise.withResolvers();
+  const answer = Promise.withResolvers();
+  heldProviderLogout = { arrived: arrived.resolve, answer: answer.promise };
+  return { arrived: arrived.promise, release: answer.resolve };
+}
 const provider = createServer(async (request, response) => {
   const url = new URL(request.url, "http://local.invalid");
   let status = 404;
@@ -473,7 +481,10 @@ const provider = createServer(async (request, response) => {
     status = user ? 200 : 401;
     body = user ?? { code: "session_not_found", message: "Synthetic session expired" };
   } else if (url.pathname === "/auth/v1/logout" && request.method === "POST") {
-    status = providerLogoutStatus;
+    const held = heldProviderLogout;
+    heldProviderLogout = null;
+    held?.arrived();
+    status = held ? await held.answer : providerLogoutStatus;
     body = status === 204 ? null : { code: "unexpected_failure", message: "Synthetic logout failure" };
   }
   response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-supabase-api-version": "2024-01-01" });
@@ -1031,6 +1042,7 @@ try {
             await exerciseAccountDevices(page, {
               database, userId, stepTimeout,
               setProviderLogoutStatus: (status) => { providerLogoutStatus = status; },
+              holdNextProviderLogout,
               capture: async (state, fullPage = true) => {
                 assert.equal(await page.evaluate(measureOverflow), null, `Device management state fits: ${state}`);
                 await captureEvidence(page, file.replace(/\.png$/u, `-${state}.png`), fullPage);

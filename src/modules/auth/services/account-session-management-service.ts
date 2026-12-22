@@ -53,13 +53,19 @@ export type AccountSessionPage = {
 
 export type RevokeAccountSessionResult = { status: "REVOKED" | "NOT_ACTIVE" | "CURRENT_SESSION" };
 
+/**
+ * Whether the account, not one operation, still has a sign-out without a recorded provider confirmation. UNKNOWN means
+ * that this could not be read: it says nothing about the provider, and it must not be shown as success or as failure.
+ */
+export type AccountProviderConfirmation = "SETTLED" | "PENDING" | "UNKNOWN";
+
 export type RevokeOtherAccountSessionsResult = {
   /** Registered sessions that this call moved to revoked; 0 when nothing was newly eligible. */
   revokedCount: number;
-  /** Only CONFIRMED means the provider ended the other sessions. Otherwise local denial and a pending boundary stay. */
+  /** The provider's answer to this operation only. Anything but CONFIRMED leaves its boundary pending. */
   providerInvalidation: ProviderInvalidationOutcome;
-  /** False only when the provider confirmed and DEMI recorded it. */
-  providerConfirmationPending: boolean;
+  /** Read after this operation settled, so it covers a failed write of its confirmation and every other operation. */
+  accountProviderConfirmation: AccountProviderConfirmation;
 };
 
 /**
@@ -234,6 +240,8 @@ export async function revokeMyAccountSession(
  * 3. After commit, outside any lock: one provider `others` logout with the verified JWT.
  * 4. Only CONFIRMED closes boundaries, and only up to this operation's generation. FAILED or UNCONFIRMED keeps them
  *    pending and is audited; local denial is unaffected and a repeat call is a new operation with a new generation.
+ * 5. Read the account's pending state. Concurrent operations settle in any order, so the outcome of this one does not
+ *    tell it: a newer one may still be pending, or may already have confirmed this generation.
  *
  * Provider limitation: `others` ends every session except the caller's at the moment it runs, including a password
  * login that completed after step 2. Nothing is retried automatically, so that can only happen within this request.
@@ -277,14 +285,27 @@ export async function revokeAllOtherMyAccountSessions(
   }
 
   const providerInvalidation = await live.signOutProviderSessions("others");
-  const recorded = await settleProviderInvalidation(db, actor.userId, local.generation, providerInvalidation, "OTHERS", local.revokedCount, clock);
-  return { revokedCount: local.revokedCount, providerInvalidation, providerConfirmationPending: !recorded };
+  await settleProviderInvalidation(db, actor.userId, local.generation, providerInvalidation, "OTHERS", local.revokedCount, clock);
+  return {
+    revokedCount: local.revokedCount, providerInvalidation,
+    accountProviderConfirmation: await readAccountProviderConfirmation(db, actor.userId),
+  };
 }
 
-/**
- * Confirms boundaries up to `generation` on CONFIRMED; otherwise records a sanitized failure. Never throws. Returns true
- * only when the confirmation was stored; anything else leaves the boundaries pending.
- */
+/** Never throws: the revocation is committed, so a failed read must not look like a failed operation. */
+async function readAccountProviderConfirmation(
+  db: Pick<PrismaClient, "accountSessionBoundary">,
+  userId: string,
+): Promise<AccountProviderConfirmation> {
+  try {
+    return await hasPendingRevocationBoundary(db, userId) ? "PENDING" : "SETTLED";
+  } catch (error: unknown) {
+    reportUnexpectedError("auth.account-session.provider-state", error);
+    return "UNKNOWN";
+  }
+}
+
+/** Confirms boundaries up to `generation` on CONFIRMED; otherwise records a sanitized failure. Never throws. */
 export async function settleProviderInvalidation(
   db: Pick<PrismaClient, "accountSessionBoundary">,
   userId: string,
@@ -293,16 +314,15 @@ export async function settleProviderInvalidation(
   scope: "OTHERS" | "GLOBAL",
   revokedCount: number,
   clock: () => Date = () => new Date(),
-): Promise<boolean> {
+): Promise<void> {
   if (outcome === "CONFIRMED") {
     try {
       await confirmRevocationBoundaries(db, userId, generation, clock());
-      return true;
     } catch {
       // Fail safe: the boundary stays pending, so unseen sessions keep being denied until a later confirmation.
       reportUnexpectedError("auth.account-session.boundary", new Error("Provider confirmation could not be recorded"));
     }
-    return false;
+    return;
   }
   try {
     await recordAuditEvent({
@@ -312,5 +332,4 @@ export async function settleProviderInvalidation(
   } catch {
     reportUnexpectedError("auth.account-session.provider-audit", new Error("Provider failure audit could not be stored"));
   }
-  return false;
 }

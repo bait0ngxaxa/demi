@@ -26,10 +26,10 @@ beforeEach(() => {
 it("resolves the actor freshly for every action and passes only the server-side actor", async () => {
   mocks.list.mockResolvedValue({ sessions: [], nextCursor: null });
   mocks.revoke.mockResolvedValue({ status: "REVOKED" });
-  mocks.revokeAll.mockResolvedValue({ revokedCount: 1, providerInvalidation: "CONFIRMED", providerConfirmationPending: false });
+  mocks.revokeAll.mockResolvedValue({ revokedCount: 1, providerInvalidation: "CONFIRMED", accountProviderConfirmation: "SETTLED" });
   expect(await listMyAccountSessionsAction({ cursor: "c", expectedCurrentSessionId: "mine" })).toEqual({ status: "SUCCESS", data: { sessions: [], nextCursor: null } });
   expect(await revokeMyAccountSessionAction(one)).toEqual({ status: "SUCCESS", data: { status: "REVOKED" } });
-  expect(await revokeAllOtherMyAccountSessionsAction(others)).toEqual({ status: "SUCCESS", data: { revokedCount: 1, providerInvalidation: "CONFIRMED", providerConfirmationPending: false } });
+  expect(await revokeAllOtherMyAccountSessionsAction(others)).toEqual({ status: "SUCCESS", data: { revokedCount: 1, providerInvalidation: "CONFIRMED", accountProviderConfirmation: "SETTLED" } });
   expect(mocks.actor).toHaveBeenCalledTimes(3);
   expect(mocks.list).toHaveBeenCalledWith(actor, { cursor: "c", expectedCurrentSessionId: "mine" });
   expect(mocks.revoke).toHaveBeenCalledWith(actor, one);
@@ -47,7 +47,7 @@ it("revalidates the device page after a settled revocation only", async () => {
 
   mocks.revoke.mockResolvedValue({ status: "NOT_ACTIVE" });
   await revokeMyAccountSessionAction(one);
-  mocks.revokeAll.mockResolvedValue({ revokedCount: 0, providerInvalidation: "FAILED", providerConfirmationPending: true });
+  mocks.revokeAll.mockResolvedValue({ revokedCount: 0, providerInvalidation: "FAILED", accountProviderConfirmation: "PENDING" });
   await revokeAllOtherMyAccountSessionsAction(others);
   expect(mocks.revalidate.mock.calls).toEqual([["/app/settings/devices"], ["/app/settings/devices"]]);
 });

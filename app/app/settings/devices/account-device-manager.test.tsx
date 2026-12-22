@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountSessionPage, AccountSessionSummary } from "@/modules/auth/services/account-session-management-service";
+import type { AccountProviderConfirmation, AccountSessionPage, AccountSessionSummary } from "@/modules/auth/services/account-session-management-service";
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), revoke: vi.fn(), revokeAll: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -22,6 +22,8 @@ import { AccountDeviceManager } from "./account-device-manager";
 
 const SIGN_OUT_ALL = "ออกจากระบบอุปกรณ์อื่นทั้งหมด";
 const PARTIAL = "ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน";
+const UNKNOWN = "แต่ยังตรวจสอบสถานะการออกจากระบบได้ไม่ครบถ้วน";
+const LOCAL_ONLY = "DEMI ได้ป้องกันการเข้าใช้งานจากอุปกรณ์อื่นแล้ว คุณยังใช้งาน";
 const STALE = "อุปกรณ์ที่ไม่ได้ใช้งานมานาน";
 const CHANGED = "บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง";
 const EMPTY_REASON = "แม้อุปกรณ์นั้นจะไม่ปรากฏในรายการ";
@@ -40,9 +42,11 @@ const current = session("id-current", { isCurrent: true, deviceType: "DESKTOP", 
 const server = { staleBefore: "2026-09-23T03:24:00.000Z", providerConfirmationPending: false };
 const page = (others: readonly AccountSessionSummary[], nextCursor: string | null = null, providerConfirmationPending = false): AccountSessionPage =>
   ({ sessions: [current, ...others], nextCursor, ...server, providerConfirmationPending });
-/** The action's answer to a sign-out of all others whose confirmation, if any, was recorded. */
-const othersEnded = (revokedCount: number, providerInvalidation: string) =>
-  success({ revokedCount, providerInvalidation, providerConfirmationPending: providerInvalidation !== "CONFIRMED" });
+/** The action's answer to a sign-out of all others; by default no other operation changes the account's state. */
+const othersEnded = (
+  revokedCount: number, providerInvalidation: string,
+  accountProviderConfirmation: AccountProviderConfirmation = providerInvalidation === "CONFIRMED" ? "SETTLED" : "PENDING",
+) => success({ revokedCount, providerInvalidation, accountProviderConfirmation });
 const success = <T,>(data: T): { status: "SUCCESS"; data: T } => ({ status: "SUCCESS", data });
 const failure = (code: string): { status: "ERROR"; code: string } => ({ status: "ERROR", code });
 
@@ -637,7 +641,7 @@ describe("unresolved provider confirmation", () => {
   });
 
   it("claims no success when the provider confirmed but DEMI could not record it", async () => {
-    mocks.revokeAll.mockResolvedValue(success({ revokedCount: 1, providerInvalidation: "CONFIRMED", providerConfirmationPending: true }));
+    mocks.revokeAll.mockResolvedValue(othersEnded(1, "CONFIRMED", "PENDING"));
     await render(page([session("id-a")]));
     await openSignOutAll();
     await confirmDialog(SIGN_OUT_ALL);
@@ -655,5 +659,97 @@ describe("unresolved provider confirmation", () => {
     await render(page([], null, true));
     await render(page([]));
     expect(text()).not.toContain(PARTIAL);
+  });
+});
+
+describe("concurrent sign-outs of all other devices", () => {
+  async function signOutAllWith(answer: ReturnType<typeof othersEnded>, newerPage?: AccountSessionPage): Promise<void> {
+    const pending = deferred<unknown>();
+    mocks.revokeAll.mockReturnValueOnce(pending.promise);
+    await openSignOutAll();
+    await confirmDialog(SIGN_OUT_ALL);
+    if (newerPage) await render(newerPage);
+    await act(async () => pending.resolve(answer));
+  }
+
+  it.each([undefined, page([], null, true)])("shows the warning and no success when this one is confirmed but another is not (newer page: %o)", async (newerPage) => {
+    await render(page([session("id-a")]));
+    await signOutAllWith(othersEnded(1, "CONFIRMED", "PENDING"), newerPage);
+    expect(text()).toContain(PARTIAL);
+    expect(text()).not.toMatch(new RegExp(`${CONFIRMED}|${LOCAL_ONLY}`, "u"));
+  });
+
+  it("lets a newer pending page win over an older settled answer", async () => {
+    await render(page([session("id-a")]));
+    await signOutAllWith(othersEnded(1, "CONFIRMED", "SETTLED"), page([], null, true));
+    expect(text()).toContain(PARTIAL);
+    expect(text()).not.toContain(CONFIRMED);
+  });
+
+  it("does not bring a resolved warning back, and claims only the local result", async () => {
+    await render(page([session("id-a")], null, true));
+    await signOutAllWith(othersEnded(1, "FAILED", "PENDING"), page([]));
+    expect(text()).not.toContain(PARTIAL);
+    expect(text()).not.toContain(CONFIRMED);
+    expect(text()).toContain(LOCAL_ONLY);
+  });
+
+  it("reports success when this one failed but a newer one was confirmed for the account", async () => {
+    await render(page([session("id-a")]));
+    await signOutAllWith(othersEnded(1, "FAILED", "SETTLED"));
+    expect(text()).toContain(CONFIRMED);
+    expect(text()).not.toContain(PARTIAL);
+  });
+
+  it("claims neither success nor failure for an unreadable state, until a page can tell", async () => {
+    await render(page([session("id-a")]));
+    await signOutAllWith(othersEnded(1, "CONFIRMED", "UNKNOWN"));
+    expect(text()).toContain(UNKNOWN);
+    expect(text()).not.toMatch(new RegExp(`${CONFIRMED}|${PARTIAL}`, "u"));
+    expect(rows()).toHaveLength(0);
+
+    mocks.list.mockResolvedValue(success(page([])));
+    await click(button("รีเฟรชรายการ"));
+    expect(text()).not.toContain(UNKNOWN);
+    expect(mocks.revokeAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("withdraws the success message when a later page reports something pending", async () => {
+    await render(page([session("id-a")]));
+    await signOutAllWith(othersEnded(1, "CONFIRMED"));
+    expect(text()).toContain(CONFIRMED);
+    await render(page([], null, true));
+    expect(text()).toContain(PARTIAL);
+    expect(text()).not.toContain(CONFIRMED);
+  });
+
+  it("keeps a single sign-out's success apart from the account's warning", async () => {
+    mocks.revoke.mockResolvedValue(success({ status: "REVOKED" }));
+    await render(page([session("id-a"), session("id-b")], null, true));
+    await openRow(0);
+    await confirmDialog("ออกจากระบบ");
+    expect(text()).toContain("ออกจากระบบ DEMI บนอุปกรณ์ที่เลือกแล้ว");
+    expect(text()).toContain(PARTIAL);
+  });
+
+  it("keeps the warning through a refresh and a further page", async () => {
+    await render(page([session("id-a")], "id-a", true));
+    mocks.list.mockResolvedValueOnce(success({ ...page([], null, true), sessions: [session("id-b")] }));
+    await click(button("แสดงเพิ่มเติม"));
+    expect(rows()).toHaveLength(2);
+    expect(text()).toContain(PARTIAL);
+    mocks.list.mockResolvedValueOnce(success(page([session("id-a")], null, true)));
+    await click(button("รีเฟรชรายการ"));
+    expect(text()).toContain(PARTIAL);
+  });
+
+  it("drops warning and retry when the session changed", async () => {
+    mocks.revokeAll.mockResolvedValue(failure("SESSION_CHANGED"));
+    await render(page([session("id-a")], null, true));
+    await click(button("ลองอีกครั้ง"));
+    await confirmDialog(SIGN_OUT_ALL);
+    expect(text()).toContain(CHANGED);
+    expect(text()).not.toMatch(new RegExp(`${PARTIAL}|${UNKNOWN}`, "u"));
+    expect(mocks.revokeAll).toHaveBeenCalledTimes(1);
   });
 });

@@ -70,8 +70,10 @@ The source of truth is one fact that already existed: **the account has a pendin
 
 - Any number of pending generations gives one warning. A confirmation for generation G closes only generations up to G, so a newer pending one keeps it.
 - Pending covers in progress, refused, unanswered, interrupted and confirmed-but-not-stored. DEMI does not store which one, so the text says that the confirmation has not arrived. It claims neither failure nor success.
-- The action returns `providerConfirmationPending: false` only when the provider confirmed **and** DEMI stored it.
-- If the lookup fails, the page fails as unavailable, or keeps the previous list and warning. It never shows a confirmed state.
+- A sign-out of all others answers two separate things: `providerInvalidation`, the provider's answer to that operation, and `accountProviderConfirmation`, the state of the whole account, read from the boundaries after the operation settled. Overlapping operations settle in any order, so neither follows from the other: an older confirmation can leave a newer boundary pending, and a newer one can already have confirmed the generation of an operation that failed.
+- `accountProviderConfirmation` is `SETTLED`, `PENDING` or `UNKNOWN`. `UNKNOWN` means that the read failed after the revocation committed. The page then says that DEMI denies the devices and that the state could not be checked; it claims neither success nor provider failure.
+- On the page, an answer applies only while no newer first page has arrived. After that, the page's own read wins in both directions. The success message is shown only while the account's state is `SETTLED`.
+- If the lookup of the page itself fails, the page is unavailable, or keeps the previous list and warning. It never shows a confirmed state.
 - A password change and a manual reconciliation leave the same kind of boundary, so they show the same warning. The boundary of a manual reconciliation always needs this retry, or a later confirmed operation.
 - Opening the page changes nothing. A retry is an explicit, newly confirmed "sign out all others" with the existing `expectedCurrentSessionId` check.
 
@@ -99,7 +101,8 @@ Migration `20261224100000_account_session_retention` adds one partial index, `Ac
 | --- | --- |
 | Ordinary request, login, exact session, LINE | 0 |
 | Device list, any page | +1 indexed `LIMIT 1` read (3 on a first page, 4 on a cursor page) |
-| Revoke one, revoke all, password change | 0, apart from the revalidated page |
+| Revoke all others | +1 indexed `LIMIT 1` read after the provider answered, outside any transaction or lock |
+| Revoke one, password change | 0, apart from the revalidated page |
 
 ## Rollout and rollback
 

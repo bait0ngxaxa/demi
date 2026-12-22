@@ -81,9 +81,10 @@ const isFocused = (locator) => locator.evaluate((element) => element === documen
 
 /**
  * @param {{ database: import("@prisma/client").PrismaClient, userId: string, setProviderLogoutStatus: (status: number) => void,
+ *   holdNextProviderLogout: () => { arrived: Promise<void>, release: (status: number) => void },
  *   stepTimeout: number, capture: (state: string, fullPage?: boolean) => Promise<void> }} harness
  */
-export async function exerciseAccountDevices(page, { database, userId, setProviderLogoutStatus, stepTimeout, capture }) {
+export async function exerciseAccountDevices(page, { database, userId, setProviderLogoutStatus, holdNextProviderLogout, stepTimeout, capture }) {
   const main = page.locator("#application-main-content");
   const rows = main.getByRole("list", { name: "อุปกรณ์อื่น", exact: true }).getByRole("listitem");
   const signOutOthers = main.getByRole("button", { name: "ออกจากระบบอุปกรณ์อื่นทั้งหมด", exact: true });
@@ -275,6 +276,39 @@ export async function exerciseAccountDevices(page, { database, userId, setProvid
     await reload();
     await emptyList.waitFor();
     assert.equal(await warning.count(), 0, "The resolved warning does not come back");
+
+    // Two tabs of the same session: this one's provider answer is still open while the other one's sign-out fails.
+    const done = "ออกจากระบบอุปกรณ์อื่นทั้งหมดแล้ว";
+    const second = await page.context().newPage();
+    const held = holdNextProviderLogout();
+    try {
+      await second.goto(page.url(), { waitUntil: "networkidle" });
+      await signOutOthers.click();
+      await confirmAll.click();
+      await held.arrived;
+      setProviderLogoutStatus(500);
+      await second.getByRole("button", { name: "ออกจากระบบอุปกรณ์อื่นทั้งหมด", exact: true }).click();
+      await second.locator("dialog[open]").getByRole("button", { name: "ออกจากระบบอุปกรณ์อื่นทั้งหมด", exact: true }).click();
+      await second.getByText("ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน", { exact: true }).waitFor();
+      held.release(204);
+      await dialog.waitFor({ state: "detached" });
+      await warning.waitFor();
+      assert.equal(await warning.count(), 1, "The newer unresolved sign-out keeps one warning");
+      assert.equal(await main.getByText(done, { exact: false }).count(), 0, "An older confirmation claims no success beside it");
+      const boundaries = await database.accountSessionBoundary.findMany({
+        where: { userId }, orderBy: { generation: "desc" }, take: 2, select: { providerConfirmedAt: true },
+      });
+      assert.deepEqual(boundaries.map(({ providerConfirmedAt }) => providerConfirmedAt !== null), [false, true]);
+      await capture("concurrent-pending");
+    } finally {
+      held.release(204);
+      setProviderLogoutStatus(204);
+      await second.close();
+    }
+    await main.getByRole("button", { name: "ลองอีกครั้ง", exact: true }).click();
+    await confirmAll.click();
+    await main.getByText(done, { exact: false }).waitFor();
+    assert.equal(await warning.count(), 0);
   } finally {
     page.setDefaultTimeout(stepTimeout);
     await endOtherSessions(database, userId);

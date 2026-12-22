@@ -48,7 +48,7 @@ Server Actions live in `src/modules/auth/transport/account-session-actions.ts`. 
 ```ts
 listMyAccountSessionsAction(input?: { cursor?: string; expectedCurrentSessionId?: string }): Promise<AccountSessionActionResult<AccountSessionPage>>
 revokeMyAccountSessionAction(input: { accountSessionId: string; expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ status: "REVOKED" | "NOT_ACTIVE" | "CURRENT_SESSION" }>>
-revokeAllOtherMyAccountSessionsAction(input: { expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" | "UNCONFIRMED"; providerConfirmationPending: boolean }>>
+revokeAllOtherMyAccountSessionsAction(input: { expectedCurrentSessionId: string }): Promise<AccountSessionActionResult<{ revokedCount: number; providerInvalidation: "CONFIRMED" | "FAILED" | "UNCONFIRMED"; accountProviderConfirmation: "SETTLED" | "PENDING" | "UNKNOWN" }>>
 
 type AccountSessionActionResult<T> =
   | { status: "SUCCESS"; data: T }
@@ -112,8 +112,9 @@ Session ids are used as action arguments and React keys only. They are not rende
 | Sign out one | `REVOKED` | ออกจากระบบ DEMI บนอุปกรณ์ที่เลือกแล้ว | session removed; revalidated first page | none |
 | Sign out one | `NOT_ACTIVE` | already signed out or no longer listed (information, not an alarm) | session removed; revalidated first page | none |
 | Sign out one | `CURRENT_SESSION` | use the ordinary logout menu | revalidated first page | ordinary logout |
-| Sign out all others | `CONFIRMED` and recorded (any `revokedCount`) | all other devices are signed out, this one still works | others removed; revalidated first page | none |
-| Sign out all others | `FAILED`, `UNCONFIRMED`, or `CONFIRMED` but not recorded | "ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน", which stays until no boundary is pending | others removed; revalidated first page | ลองอีกครั้ง, which opens a new confirmation |
+| Sign out all others | account `SETTLED` (any `revokedCount`) | all other devices are signed out, this one still works | others removed; revalidated first page | none |
+| Sign out all others | account `UNKNOWN` | DEMI denies the others, the sign-out state could not be checked; never success | others removed; revalidated first page | รีเฟรชรายการ |
+| Sign out all others | account `PENDING`, whatever this operation's own outcome | "ยังยืนยันการออกจากระบบได้ไม่ครบทุกขั้นตอน", which stays until no boundary is pending | others removed; revalidated first page | ลองอีกครั้ง, which opens a new confirmation |
 | Either | `SESSION_CHANGED` | บัญชีหรือการเข้าสู่ระบบของคุณมีการเปลี่ยนแปลง … | cleared; the revalidated page of the signed-in session replaces it | review the list, then confirm again |
 | Either | `UNAVAILABLE` | temporary failure | unchanged | repeat by hand |
 | Either | `INVALID_INPUT` | check the latest list | reloaded | choose again |

@@ -11,7 +11,7 @@ import {
   ACCOUNT_SESSION_PAGE_SIZE, listMyAccountSessions, revokeAllOtherMyAccountSessions, revokeMyAccountSession,
 } from "@/modules/auth/services/account-session-management-service";
 import {
-  authorizeAccountSession, captureLoginGeneration, confirmRevocationBoundaries, reconcileAccountSessionsAfterPasswordChangeInTransaction,
+  authorizeAccountSession, captureLoginGeneration, reconcileAccountSessionsAfterPasswordChangeInTransaction,
 } from "@/modules/auth/services/account-session-registry";
 import type { ProviderInvalidationOutcome } from "@/modules/auth/services/exact-session-service";
 import { bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
@@ -446,7 +446,7 @@ describe("stale devices", () => {
 
     expect(await revokeMyAccountSession(device.actor, { accountSessionId: single.id, expectedCurrentSessionId: device.id })).toEqual({ status: "REVOKED" });
     expect(await decide(userId, single.sessionHash)).toBe("REVOKED");
-    expect(await revokeOthers(device, "CONFIRMED")).toMatchObject({ revokedCount: 2, providerConfirmationPending: false });
+    expect(await revokeOthers(device, "CONFIRMED")).toMatchObject({ revokedCount: 2, accountProviderConfirmation: "SETTLED" });
     expect(await decide(userId, rest.sessionHash)).toBe("REVOKED");
   });
 });
@@ -457,7 +457,7 @@ describe("unresolved provider confirmation", () => {
     const secondDevice = await current(device.actor.userId);
     const other = await current(await account());
     expect(await pendingOf(device.actor)).toBe(false);
-    expect(await revokeOthers(device, outcome)).toMatchObject({ providerInvalidation: outcome, providerConfirmationPending: true });
+    expect(await revokeOthers(device, outcome)).toMatchObject({ providerInvalidation: outcome, accountProviderConfirmation: "PENDING" });
     await expect(pendingOf(secondDevice.actor)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
     await db.accountSessionBoundary.updateMany({ data: { createdAt: ago(1000) } });
     await maintain();
@@ -467,30 +467,65 @@ describe("unresolved provider confirmation", () => {
 
     await revokeOthers(device, "UNCONFIRMED");
     expect(await pendingOf(device.actor)).toBe(true);
-    expect(await revokeOthers(device, "CONFIRMED")).toMatchObject({ providerConfirmationPending: false });
+    expect(await revokeOthers(device, "CONFIRMED")).toMatchObject({ accountProviderConfirmation: "SETTLED" });
     expect(await pendingOf(device.actor)).toBe(false);
     expect(await db.accountSessionBoundary.count({ where: { providerConfirmedAt: null } })).toBe(0);
   });
 
-  it("is pending while the provider has not answered, and an older confirmation does not clear a newer one", async () => {
+  const PENDING = null;
+  /** Generation 1 waits for the provider while generation 2 of the same account commits and settles. */
+  async function overlap(older: ProviderInvalidationOutcome, newer: ProviderInvalidationOutcome) {
     const device = await current(await account());
-    await revokeOthers(device, async () => {
+    const bystander = await current(await account());
+    let second: Awaited<ReturnType<typeof revokeOthers>> | undefined;
+    const first = await revokeOthers(device, async () => {
       expect(await pendingOf(device.actor)).toBe(true);
-      // Another sign-out of the same account commits generation 2 and fails while generation 1 is still in flight.
-      expect(await revokeOthers(device, "FAILED")).toMatchObject({ providerConfirmationPending: true });
-      return "CONFIRMED";
+      second = await revokeOthers(device, newer);
+      return older;
     });
-    expect(await db.accountSessionBoundary.findMany({ where: { providerConfirmedAt: null }, select: { generation: true }, take: 5 })).toEqual([{ generation: 2 }]);
+    const boundaries = await db.accountSessionBoundary.findMany({ where: { userId: device.actor.userId }, orderBy: { generation: "asc" }, select: { generation: true, providerConfirmedAt: true }, take: 5 });
+    expect(await pendingOf(bystander.actor)).toBe(false);
+    expect(await revokeOthers(bystander, "CONFIRMED")).toMatchObject({ accountProviderConfirmation: "SETTLED" });
+    return { device, first, second, boundaries, pending: await pendingOf(device.actor) };
+  }
+  const settledAt = expect.any(Date);
+
+  it.each([
+    ["CONFIRMED", "FAILED", settledAt, PENDING, "PENDING", "PENDING"],
+    ["CONFIRMED", "UNCONFIRMED", settledAt, PENDING, "PENDING", "PENDING"],
+    ["FAILED", "CONFIRMED", settledAt, settledAt, "SETTLED", "SETTLED"],
+    ["UNCONFIRMED", "CONFIRMED", settledAt, settledAt, "SETTLED", "SETTLED"],
+    ["CONFIRMED", "CONFIRMED", settledAt, settledAt, "SETTLED", "SETTLED"],
+    ["FAILED", "FAILED", PENDING, PENDING, "PENDING", "PENDING"],
+  ] as const)("older %s after newer %s: the answers, the list and the boundaries agree", async (older, newer, one, two, firstState, secondState) => {
+    const { device, first, second, boundaries, pending } = await overlap(older, newer);
+    expect(first).toEqual({ revokedCount: 0, providerInvalidation: older, accountProviderConfirmation: firstState });
+    expect(second).toEqual({ revokedCount: 0, providerInvalidation: newer, accountProviderConfirmation: secondState });
+    expect(boundaries).toEqual([{ generation: 1, providerConfirmedAt: one }, { generation: 2, providerConfirmedAt: two }]);
+    expect(pending).toBe(firstState === "PENDING");
+    // Enrollment follows the same boundaries.
+    expect(await decide(device.actor.userId, hash())).toBe(pending ? "REVOKED" : "ALLOWED");
+  });
+
+  it("answers UNKNOWN when the state cannot be read after the commit, and keeps the revocation", async () => {
+    const device = await current(await account());
+    const other = await row(device.actor.userId);
+    const unreadable = new Proxy(db, { get: (target, key) => key === "accountSessionBoundary"
+      ? { findFirst: () => Promise.reject(new Error("unavailable")), updateMany: () => Promise.reject(new Error("unavailable")) }
+      : Reflect.get(target, key) }) as PrismaClient;
+    expect(await revokeOthers(device, "CONFIRMED", unreadable)).toEqual({ revokedCount: 1, providerInvalidation: "CONFIRMED", accountProviderConfirmation: "UNKNOWN" });
+    expect(await decide(device.actor.userId, other.sessionHash)).toBe("REVOKED");
+    // The confirmation was not stored either, so the boundary still denies unseen sessions and the page says so.
+    expect(await decide(device.actor.userId, hash())).toBe("REVOKED");
     expect(await pendingOf(device.actor)).toBe(true);
-    await confirmRevocationBoundaries(db, device.actor.userId, 2, now);
-    expect(await pendingOf(device.actor)).toBe(false);
+    expect(await revokeOthers(device, "CONFIRMED")).toMatchObject({ accountProviderConfirmation: "SETTLED" });
   });
 
   it("stays when the provider confirmed but the confirmation could not be stored", async () => {
     const device = await current(await account());
     const database = new Proxy(db, { get: (target, key) => key === "accountSessionBoundary"
-      ? { updateMany: () => Promise.reject(new Error("unavailable")) } : Reflect.get(target, key) }) as PrismaClient;
-    expect(await revokeOthers(device, "CONFIRMED", database)).toMatchObject({ providerInvalidation: "CONFIRMED", providerConfirmationPending: true });
+      ? { updateMany: () => Promise.reject(new Error("unavailable")), findFirst: db.accountSessionBoundary.findFirst } : Reflect.get(target, key) }) as PrismaClient;
+    expect(await revokeOthers(device, "CONFIRMED", database)).toMatchObject({ providerInvalidation: "CONFIRMED", accountProviderConfirmation: "PENDING" });
     expect(await pendingOf(device.actor)).toBe(true);
   });
 

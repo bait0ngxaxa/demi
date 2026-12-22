@@ -242,7 +242,7 @@ describe("revoking all other sessions", () => {
     const provider = live(current, "CONFIRMED");
 
     expect(await revokeAllOtherMyAccountSessions(current.actor, { expectedCurrentSessionId: current.id }, { liveSession: provider.liveSession }))
-      .toEqual({ revokedCount: 2, providerInvalidation: "CONFIRMED", providerConfirmationPending: false });
+      .toEqual({ revokedCount: 2, providerInvalidation: "CONFIRMED", accountProviderConfirmation: "SETTLED" });
     expect(provider.signOutProviderSessions).toHaveBeenCalledOnce();
     expect(provider.signOutProviderSessions).toHaveBeenCalledWith("others");
     expect(await authorizeAccountSession({ userId }, current.sessionHash, "REQUEST", ua)).toBe("ALLOWED");
@@ -257,7 +257,7 @@ describe("revoking all other sessions", () => {
       .toEqual([{ providerConfirmedAt: expect.any(Date) }]);
 
     expect(await revokeAllOtherMyAccountSessions(current.actor, { expectedCurrentSessionId: current.id }, { liveSession: live(current, "CONFIRMED").liveSession }))
-      .toEqual({ revokedCount: 0, providerInvalidation: "CONFIRMED", providerConfirmationPending: false });
+      .toEqual({ revokedCount: 0, providerInvalidation: "CONFIRMED", accountProviderConfirmation: "SETTLED" });
     expect(await events(userId, "OTHER_SESSIONS_REVOKED")).toEqual([{
       resourceId: current.id,
       metadata: { reason: "OTHER_SESSIONS_REVOKED", revokedCount: 2, currentSessionPreserved: true, generation: 1 },
@@ -273,7 +273,7 @@ describe("revoking all other sessions", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       expect(await revokeAllOtherMyAccountSessions(current.actor, { expectedCurrentSessionId: current.id }, { liveSession: failed.liveSession }))
-        .toEqual({ revokedCount: 0, providerInvalidation: "FAILED", providerConfirmationPending: true });
+        .toEqual({ revokedCount: 0, providerInvalidation: "FAILED", accountProviderConfirmation: "PENDING" });
     } finally {
       vi.mocked(console.error).mockRestore();
     }
@@ -406,7 +406,7 @@ describe("confirmation bound to the current session", () => {
     expect(await revokeMyAccountSession(refreshed.actor, { accountSessionId: one.id, expectedCurrentSessionId: expectedCurrentSessionId.toUpperCase() }))
       .toEqual({ status: "REVOKED" });
     expect(await revokeAllOtherMyAccountSessions(refreshed.actor, { expectedCurrentSessionId }, { liveSession: live(refreshed, "CONFIRMED").liveSession }))
-      .toEqual({ revokedCount: 1, providerInvalidation: "CONFIRMED", providerConfirmationPending: false });
+      .toEqual({ revokedCount: 1, providerInvalidation: "CONFIRMED", accountProviderConfirmation: "SETTLED" });
     expect(await db.accountSession.findUniqueOrThrow({ where: { id: another.id } })).toMatchObject({ revokeReason: "OTHER_SESSIONS_REVOKED" });
     expect((await listMyAccountSessions(refreshed.actor)).sessions.map(({ id }) => id)).toEqual([expectedCurrentSessionId]);
   });
