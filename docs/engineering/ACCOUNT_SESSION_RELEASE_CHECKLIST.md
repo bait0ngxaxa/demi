@@ -46,6 +46,7 @@ No simulated result above may be reported as live evidence.
 | 14 | Confirm that no browser-side Supabase client and no external JWT consumer exist in the deployment. | None (repository: none found). |
 | 15 | Issue an evidence signed URL, then revoke the session. | The URL keeps working for at most 300 s; documented, not revocable. |
 | 16 | Observe through the deployed fetch implementation. | The `GET /auth/v1/user` response URL equals `NEXT_PUBLIC_SUPABASE_URL/auth/v1/user` without redirect. |
+| 17 | Real process interruption (F-09): change the password on D1 and stop the app process (for example `pm2 stop`) right after the provider update is sent, before the response. Restart it. | Within 2 minutes D1 and D2 are denied (account quarantined). `--list` shows the operation. After 15 minutes the reconcile command returns `RELEASED` with every session revoked; A signs in again with the new password (or the old one if the update never applied). No automated test kills a process; this row is the only such evidence. |
 
 ## Also outstanding
 

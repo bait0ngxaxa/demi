@@ -1,6 +1,6 @@
 # ADR-0040 — Account session revocation and application authorization enforcement
 
-Proposed 2026-12-22 for PR2 of Account Session & Device Management; revised 2026-12-23 after review findings F-01 to F-08. Builds on [ADR-0039](./0039-account-session-registry.md), which stays in force except where this ADR turns observation into a fail-closed authorization decision.
+Proposed 2026-12-22 for PR2 of Account Session & Device Management; revised 2026-12-23 after review findings F-01 to F-08, and again after F-09 (crash-consistent password change finalization). Builds on [ADR-0039](./0039-account-session-registry.md), which stays in force except where this ADR turns observation into a fail-closed authorization decision.
 
 ## Context
 
@@ -103,7 +103,7 @@ Coverage is complete for DEMI-mediated access only when the provider step succee
 
 ### Concurrency and transactions
 
-Lock order is always the `User` row, then that User's `AccountSession` rows:
+Lock order is always the `User` row, then that User's `AccountSession` rows. A path that also serializes credential operations takes the per-User credential advisory lock (`lockCredentialOperation`) first, so the full order is: password-change lease (its own connection, non-blocking probe) → credential advisory lock → `User` row → `AccountSession` rows → `AccountSessionBoundary` insert:
 
 - Enrollment, single revoke, revoke-all, password-change reconciliation, sign-out reconciliation and credential reset take `FOR NO KEY UPDATE` on `User`; generation reads and increments happen under that lock.
 - Sensitive rechecks (`assertAccountSessionAllowedInTransaction`) take `FOR SHARE` on `User`, then `FOR SHARE` on the session row.
@@ -113,7 +113,7 @@ Consequences:
 - Concurrent first observations still insert once (`ON CONFLICT DO NOTHING`, unique digest).
 - Revoke versus revoke: one terminal transition and one audit event.
 - Revoke-all versus enrollment: an enrollment that commits first is revoked; one that commits later sees the boundary (ordinary request) or a higher generation (stale login) and is recorded revoked.
-- Revoke-all versus password-change reconciliation: whichever gets the owner lock second sees the first one's result; a changer whose session was revoked first keeps nothing.
+- Revoke-all versus password-change finalization: whichever gets the owner lock second sees the first one's result; a changer whose session was revoked first keeps nothing. Finalization and manual reconciliation are Serializable (credential lock, then owner lock, the same order as mediated reset); single revoke, revoke-all, enrollment and sign-out take only the owner lock. No path takes the owner lock before the credential lock, so the two cannot deadlock. A Serializable finalization that loses to a concurrent owner-row update fails with 40001 and is retried (at most 4 retries); the retried callback is purely local.
 - Two devices revoking each other: the second to get the lock fails its own recheck, so exactly one keeps access.
 - A sensitive mutation that already holds the share lock commits before a revocation. A mutation that starts after the revocation is denied.
 - Locks are per owner, never global. No process-local mutex is used for correctness. The `WeakMap` is an association only; revocation state is always read from PostgreSQL.
@@ -126,24 +126,30 @@ See "Sensitive mutation coverage" for which mutations recheck inside their trans
 - **Self-service password change** (review F-02, F-03). Password policy, throttling, the isolated verifier session, the fence and the 60 s provider deadline are unchanged.
   1. Before any provider effect, `getLiveExactSessionWithProviderLogout()` re-verifies the exact session. It must be the session this request's actor was authorized with (same User, same digest), otherwise `UNAUTHENTICATED` and nothing changes. A session already revoked stops here.
   2. The provider password update runs. The adapter no longer sends its own `signOut({ scope: "others" })`, which hid 401/403/404, and reports no session outcome; a missing outcome is never read as success.
-  3. Mandatory reconciliation, not authorization. Under the owner lock it rechecks the session from step 1 (unrevoked, owned, hash version 1). It keeps that session only if it is still valid, revokes every other unrevoked session (`PASSWORD_CHANGED`) and allocates generation G with a pending boundary. A terminal row is never reopened.
-  4. One provider request with the step-1 JWT: `others` when the session was kept; `global` when it was not, because the credential changed and no session may be preserved. This matches the existing policy that a password change ends every other session.
-  5. `CONFIRMED` closes boundaries `<= G`; anything else leaves them pending and is audited.
-  6. Reported `otherSessionsRevoked` is true only for `RECONCILED` plus `CONFIRMED`. The change itself is always reported successful once the provider confirmed it, and the LINE security notice is sent as before.
+  3. Local security finalization (review F-09), one Serializable transaction, still inside the lease: credential advisory lock; revalidate the operation ID, that it is not marked reconciliation-required and that no reset is unresolved; revoke earlier unclaimed recovery capabilities; then `reconcileAccountSessionsAfterPasswordChangeInTransaction` takes the owner lock, rechecks the session from step 1 (unrevoked, owned, hash version 1) and keeps it only if still valid, revokes every other unrevoked session (`PASSWORD_CHANGED`), allocates generation G with a pending boundary and audits `OTHER_SESSIONS_REVOKED` if rows changed; the required `ACCOUNT_PASSWORD_CHANGED` audit (operation ID, G, kept, count) is written; and only then is the operation cleared. Any failure rolls all of it back. A terminal row is never reopened. There is no longer a separate session-reconciliation transaction after the operation is cleared, and no `UNAVAILABLE` outcome.
+  4. After commit, outside the lease and any lock, one provider request with the step-1 JWT: `others` when the session was kept; `global` when it was not, because the credential changed and no session may be preserved.
+  5. `CONFIRMED` closes boundaries `<= G`; anything else leaves them pending and is audited. A confirmation that cannot be stored leaves the boundary pending (sanitized diagnostic only).
+  6. Reported `otherSessionsRevoked` is true only for a committed finalization plus `CONFIRMED`. The LINE security notice is sent after that, best effort, and never changes the outcome.
+- **Unsettled password change (review F-09).** A provider credential update cannot be rolled back by a PostgreSQL rollback, so if finalization does not commit the operation stays outstanding and the account is quarantined: `readActorUser`, the exact-session owner lookup and the LINE account session owner lookup apply `settledPasswordChangeWhere`, which denies access while an operation is marked reconciliation-required (ambiguous provider outcome, or finalization failed after a confirmed update) or is older than the 2-minute settlement window (the process stopped, even if it could not write the mark). A healthy change inside the window is not quarantined. The window equals the lease timeout (60 s provider deadline plus margin) and is measured from when the lease-held operation started; it compares application clocks across instances, so it assumes NTP-synchronized hosts (skew of a few seconds only shifts when a stopped operation starts quarantining). When the provider may have changed the credential and finalization did not commit, the request also spends its one verified provider logout on `global`; nothing is confirmed or reported from it. The quarantine is lifted only by a committed finalization or by manual reconciliation, which in one transaction revokes unclaimed recovery capabilities and **every** registered session (none is kept; no session identity is taken from operator input), allocates a generation with a pending boundary, audits and releases the operation. It makes no provider request because DEMI stores no token for one, so the boundary stays pending until a later provider confirmation; a genuine new password login is still admitted (its capture is newer). Repeating it for the same operation returns `ALREADY_RELEASED` with no new generation or audit; a stale operation ID never releases a newer operation. See `docs/operations/ADMIN_RECOVERY.md`.
 - **Mediated or LINE credential reset:** the transaction that switches `authSubject` also revokes every registered session (`CREDENTIAL_RESET`). Old JWTs already fail the canonical mapping, and the old provider identity is deleted through the existing cleanup.
 - **Workforce activation and provisioning:** these set the first `authSubject`, so there are no prior sessions.
 - **Patient account recovery:** remains disabled (`assertIndependentCredentialRecoverySupported`).
 - **Deactivation and suspension:** denied by account status before the session check.
 - **Partial failures** (password change; the provider credential update cannot be rolled back once confirmed):
 
-  | Situation | Registry | Provider request | Reported |
-  | --- | --- | --- | --- |
-  | Session revoked before step 1 | unchanged | none (no credential change) | `UNAUTHENTICATED` |
-  | All succeed | others revoked, boundary G confirmed | `others` CONFIRMED | changed, others signed out |
-  | Provider logout FAILED/UNCONFIRMED | others revoked, boundary G pending (unseen sessions denied) | `others` once | changed, others not confirmed |
-  | Session revoked during step 2 | all revoked, terminal row kept, boundary G | `global` once | changed; this device must sign in again |
-  | Registry unavailable at step 3 | unchanged | `others` once, nothing to confirm | changed, others not confirmed |
-  | Password update ambiguous | existing fence and reconciliation | none | existing uncertain outcome |
+  | Failure location | Provider credential | Operation | Session registry | Boundary | Reported | Recovery |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Session revoked before step 1 | unchanged | none | unchanged | none | `UNAUTHENTICATED` | none needed |
+  | Definite rejection (current password, policy, not started, rate limit) | unchanged | cleared | unchanged | none, no generation | specific error | none needed |
+  | Rejection, but the fence cannot be cleared | unchanged | outstanding, unmarked | unchanged | none | outcome uncertain | quarantined after the window; manual reconciliation |
+  | Provider outcome ambiguous | unknown | outstanding, marked | unchanged | none | outcome uncertain | quarantined; `global` logout attempted; manual reconciliation |
+  | Confirmed, finalization rolled back | changed | outstanding, marked (or unmarked if the database is down) | unchanged | none | outcome uncertain (never "old password still valid") | quarantined; `global` logout attempted; manual reconciliation |
+  | Process stops after the provider update, before finalization commits | changed or unknown | outstanding, unmarked | unchanged | none | request lost | quarantined once older than 2 min; manual reconciliation |
+  | Process stops after finalization commits, before provider logout | changed | cleared | others revoked, current kept if eligible | G pending | request lost | none needed: unseen sessions denied by G; a later confirmed logout closes it |
+  | Provider logout FAILED/UNCONFIRMED | changed | cleared | others revoked | G pending | changed, others not confirmed | as above |
+  | Logout CONFIRMED, confirmation not stored | changed | cleared | others revoked | G pending | changed, others signed out | as above |
+  | Session revoked during step 2 | changed | cleared | all revoked, terminal row kept | G | changed; this device must sign in again (`global`) | none needed |
+  | All succeed | changed | cleared | others revoked | G confirmed | changed, others signed out | none |
 
 ### Local logout (review F-06)
 
@@ -247,7 +253,7 @@ No new secret, service or dependency. `IDENTITY_HASH_SECRET` must stay stable.
 
 **Behaviour change at deploy:** every authorized request now requires the registry. A database outage, which PR1 already made fatal for actor reads, now also blocks on the registry lookup. Predeployment sessions enroll on first request unless a boundary is pending, and no boundary exists at deploy.
 
-**Rollback:** redeploy the previous application and keep the schema; both migrations are additive.
+**Rollback:** redeploy the previous application and keep the schema; both migrations are additive. F-09 adds no migration. Rolling back to pre-F-09 code reopens the crash window and removes the unsettled-password-change quarantine; reconcile any outstanding password-change operation (`--list`) with the F-09 command before rolling back.
 
 - PR1 code ignores `AccountSessionBoundary` and the generation, and treats revoked rows as observation-only. Revocations stop being enforced until PR2 is redeployed.
 - Never drop the tables or columns, rewrite `revokedAt`, or lower a generation.
@@ -269,7 +275,9 @@ Prisma statements per decision, excluding `BEGIN`/`COMMIT`. Counts only; no late
 | Exact session | 0 | +1 registry read |
 | LINE session | getClaims() + getUser() HTTP | getSession (no HTTP unless refresh) + getClaims(jwt) + getUser(jwt): same HTTP; +1 registry read |
 | Local sign-out | 1 provider logout | +1 provider GET /user, +1 owner read, owner lock + conditional update + audit (only if a row changes) |
-| Password change | 5 provider requests | +exact-session getClaims/getUser (1–2 HTTP); the adapter's SDK logout is replaced by the verified logout (same count); +registry read, reconciliation transaction (lock, recheck, update, generation update, boundary insert, audit if any), +confirmation update or failure audit |
+| Password change | 5 provider requests | +exact-session getClaims/getUser (1–2 HTTP); the adapter's SDK logout is replaced by the verified logout (same count); the session reconciliation (owner lock, recheck, update, generation update, boundary insert, audit if any) and the now-required password audit run inside the existing finalization transaction instead of a second transaction (F-09: one transaction and one connection checkout fewer); +confirmation update or failure audit. Connections: the lease connection plus one at a time, as before |
+| Actor resolution and exact-session owner lookup | 1 read | same read; the unsettled-password-change predicate is three column conditions on the already-read `User` row (no join, no extra statement) |
+| Manual password-change reconciliation | lock + reads + capability updates + release + audit | + owner lock, session update, generation update, boundary insert, session audit (same transaction) |
 | List sessions | n/a | 2 bounded reads (+1 anchor on later pages) |
 | Revoke one | n/a | lock + recheck + update + audit |
 | Revoke all others | n/a | exact-session checks + lock + recheck + update + generation update + boundary insert + audit (if any), provider logout, boundary update or failure audit |
