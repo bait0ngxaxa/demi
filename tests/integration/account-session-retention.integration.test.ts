@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPrisma } from "@/lib/db/prisma";
 import { STALE_SESSION_AFTER_DAYS } from "@/modules/auth/domain/account-session-retention";
 import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
@@ -16,6 +16,9 @@ import {
 import type { ProviderInvalidationOutcome } from "@/modules/auth/services/exact-session-service";
 import { bindVerifiedAccountSession } from "@/modules/auth/services/verified-account-session";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import {
+  UNREACHABLE_DATABASE, cleanupUnitArguments, createReleaseLayout, inLayout, reportOf, runNode,
+} from "../support/release-layout.mjs";
 
 const db = getPrisma();
 const owners: string[] = [];
@@ -334,6 +337,58 @@ describe("the maintenance command", () => {
     expect(await read(old.id)).toMatchObject(MINIMIZED);
     expect(await authorizeAccountSession({ userId }, old.sessionHash, "REQUEST", ua)).toBe("REVOKED");
   }, 90_000);
+});
+
+describe("the maintenance command as deployed", () => {
+  const layout = createReleaseLayout();
+  const secrets = { IDENTITY_HASH_SECRET: `identity-${randomUUID()}`, DEMI_APP_SIGNING_SECRET: `signing-${randomUUID()}` };
+  const minimized = () => db.accountSession.count({ where: MINIMIZED });
+  // The example unit's own arguments, through the `current` symlink; every variable comes from the environment file.
+  const apply = inLayout(cleanupUnitArguments(), layout);
+  const run = (...args: string[]) => runNode([...apply.slice(0, -1), ...args], { cwd: layout.current });
+
+  beforeAll(() => {
+    layout.switchTo(layout.addRelease("release-001", { sources: true }));
+    layout.writeEnvironment({
+      ...Object.fromEntries(["DATABASE_URL", "DIRECT_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "DEMI_NATIONAL_ID_KEYS", "DEMI_NATIONAL_ID_KEY_CURRENT"]
+        .map(name => [name, process.env[name] ?? ""])), ...secrets,
+    });
+  });
+  afterAll(() => layout.remove());
+
+  it("reports, applies, continues and settles through the release symlink without printing a secret", async () => {
+    expect(apply.at(-1)).toBe("--apply");
+    const userId = await account();
+    const long = new Date(Date.now() - 200 * DAY);
+    const rows = [await revokedRow(userId, long), await revokedRow(userId, long), await revokedRow(userId, long)];
+
+    const dry = await run("--dry-run");
+    expect([dry.code, reportOf(dry)]).toEqual([0, expect.objectContaining({ mode: "DRY_RUN", errors: 0, revokedSessionMetadata: expect.objectContaining({ eligible: 3, changed: 0 }) })]);
+    expect(await minimized()).toBe(0);
+
+    const bounded = await run("--apply", "--batch-size", "1", "--max-batches", "1");
+    expect([bounded.code, reportOf(bounded).moreWork, await minimized()]).toEqual([2, true, 1]);
+
+    const applied = await runNode(apply, { cwd: layout.current });
+    expect([applied.code, reportOf(applied)]).toEqual([0, expect.objectContaining({ mode: "APPLY", errors: 0, revokedSessionMetadata: expect.objectContaining({ changed: 2 }) })]);
+    expect(await minimized()).toBe(3);
+
+    const again = await runNode(apply, { cwd: layout.current });
+    expect([again.code, reportOf(again)]).toEqual([0, expect.objectContaining({ mode: "APPLY", revokedSessionMetadata: expect.objectContaining({ eligible: 0, changed: 0 }) })]);
+
+    const output = [dry, bounded, applied, again].map(({ stdout, stderr }) => stdout + stderr).join("");
+    for (const secret of [...Object.values(secrets), process.env.DATABASE_URL ?? "", userId, ...rows.flatMap(({ id, sessionHash }) => [id, sessionHash])]) {
+      expect(output).not.toContain(secret);
+    }
+  }, 60_000);
+
+  it("fails with a report when the database cannot be reached", async () => {
+    // The process environment wins over the file.
+    const failed = await runNode(apply, { cwd: layout.current, env: UNREACHABLE_DATABASE });
+    expect(failed.code).toBe(1);
+    expect(reportOf(failed)).toMatchObject({ errors: 3, revokedSessionMetadata: { status: "FAILED" }, confirmedBoundaries: { status: "FAILED" } });
+    expect(failed.stdout + failed.stderr).not.toContain("unreachable-password");
+  }, 60_000);
 });
 
 it("reads its queue through the partial index", async () => {
