@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { getProtectedApplicationActor } from "../services/application-access-service";
 import {
   listMyAccountSessions,
@@ -12,6 +14,8 @@ import {
 import type { AccountSessionActionResult } from "./account-session-action-state";
 import { ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 
+const DEVICES_PATH = "/app/settings/devices";
+
 function failure(error: unknown): AccountSessionActionResult<never> {
   if (error instanceof UnauthenticatedError) return { status: "ERROR", code: "UNAUTHENTICATED" };
   if (error instanceof ForbiddenError) return { status: "ERROR", code: "FORBIDDEN" };
@@ -19,7 +23,10 @@ function failure(error: unknown): AccountSessionActionResult<never> {
   return { status: "ERROR", code: "UNAVAILABLE" };
 }
 
-/** Every action resolves the actor freshly; the account and current session come only from verified evidence. */
+/**
+ * Every action resolves the actor freshly; the account and current session come only from verified evidence.
+ * A settled revocation revalidates the device page, so its response carries the authoritative first page.
+ */
 export async function listMyAccountSessionsAction(
   cursor?: string,
 ): Promise<AccountSessionActionResult<AccountSessionPage>> {
@@ -36,7 +43,9 @@ export async function revokeMyAccountSessionAction(
 ): Promise<AccountSessionActionResult<RevokeAccountSessionResult>> {
   try {
     const actor = await getProtectedApplicationActor();
-    return { status: "SUCCESS", data: await revokeMyAccountSession(actor, { accountSessionId }) };
+    const data = await revokeMyAccountSession(actor, { accountSessionId });
+    revalidatePath(DEVICES_PATH);
+    return { status: "SUCCESS", data };
   } catch (error: unknown) {
     return failure(error);
   }
@@ -47,7 +56,9 @@ export async function revokeAllOtherMyAccountSessionsAction(): Promise<
 > {
   try {
     const actor = await getProtectedApplicationActor();
-    return { status: "SUCCESS", data: await revokeAllOtherMyAccountSessions(actor) };
+    const data = await revokeAllOtherMyAccountSessions(actor);
+    revalidatePath(DEVICES_PATH);
+    return { status: "SUCCESS", data };
   } catch (error: unknown) {
     return failure(error);
   }

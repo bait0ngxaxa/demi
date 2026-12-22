@@ -1,7 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { InfrastructureError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), list: vi.fn(), revoke: vi.fn(), revokeAll: vi.fn() }));
+const mocks = vi.hoisted(() => ({ actor: vi.fn(), list: vi.fn(), revoke: vi.fn(), revokeAll: vi.fn(), revalidate: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("../services/application-access-service", () => ({ getProtectedApplicationActor: mocks.actor }));
 vi.mock("../services/account-session-management-service", () => ({
   listMyAccountSessions: mocks.list, revokeMyAccountSession: mocks.revoke, revokeAllOtherMyAccountSessions: mocks.revokeAll,
@@ -30,6 +31,22 @@ it("resolves the actor freshly for every action and passes only the server-side 
   expect(mocks.list).toHaveBeenCalledWith(actor, { cursor: "c" });
   expect(mocks.revoke).toHaveBeenCalledWith(actor, { accountSessionId: "id" });
   expect(mocks.revokeAll).toHaveBeenCalledWith(actor);
+});
+
+it("revalidates the device page after a settled revocation only", async () => {
+  mocks.list.mockResolvedValue({ sessions: [], nextCursor: null });
+  await listMyAccountSessionsAction();
+  mocks.revoke.mockRejectedValueOnce(new InfrastructureError("database detail"));
+  await revokeMyAccountSessionAction("id");
+  mocks.revokeAll.mockRejectedValueOnce(new UnauthenticatedError());
+  await revokeAllOtherMyAccountSessionsAction();
+  expect(mocks.revalidate).not.toHaveBeenCalled();
+
+  mocks.revoke.mockResolvedValue({ status: "NOT_ACTIVE" });
+  await revokeMyAccountSessionAction("id");
+  mocks.revokeAll.mockResolvedValue({ revokedCount: 0, providerInvalidation: "FAILED" });
+  await revokeAllOtherMyAccountSessionsAction();
+  expect(mocks.revalidate.mock.calls).toEqual([["/app/settings/devices"], ["/app/settings/devices"]]);
 });
 
 it("keeps a revoked or missing session distinct from a temporary failure and leaks no details", async () => {
