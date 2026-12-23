@@ -1,4 +1,4 @@
-import { PrismaClient, Role, UserStatus } from "@prisma/client";
+import { type Prisma, PrismaClient, Role, UserStatus } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPrisma } from "@/lib/db/prisma";
@@ -339,8 +339,10 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
   const LOCAL_CLEANUP = 4;
   const lostConnection = () => new Error("Server has closed the connection");
 
-  type Transact = (...args: unknown[]) => Promise<unknown>;
-  type Intercept = (call: number, run: () => Promise<unknown>) => Promise<unknown>;
+  type Operation = (transaction: Prisma.TransactionClient) => Promise<unknown>;
+  type Transact = (operation: Operation, options?: object) => Promise<unknown>;
+  /** `onBegin` runs first inside the service's own transaction, so it sees the backend that runs its statements. */
+  type Intercept = (call: number, run: (onBegin?: Operation) => Promise<unknown>) => Promise<unknown>;
 
   /** Every statement and transaction still runs on PostgreSQL; only the outcome the service observes is altered. */
   function interceptedDatabase(intercept: Intercept, readUser?: () => Promise<unknown>): PrismaClient {
@@ -348,9 +350,12 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
     return new Proxy(prisma, {
       get(target, property) {
         if (property === "$transaction") {
-          return (...args: unknown[]) => {
+          return (operation: Operation, options?: object) => {
             calls += 1;
-            return intercept(calls, () => (target.$transaction as unknown as Transact)(...args));
+            return intercept(calls, (onBegin) => (target.$transaction as Transact)(async (transaction) => {
+              await onBegin?.(transaction);
+              return operation(transaction);
+            }, options));
           };
         }
         if (property === "user" && readUser) {
@@ -365,6 +370,23 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
 
   function failBefore(call: number): Intercept {
     return (current, run) => current === call ? Promise.reject(lostConnection()) : run();
+  }
+
+  const backendPid = async (transaction: Prisma.TransactionClient): Promise<number> =>
+    (await transaction.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS "pid"`)[0].pid;
+
+  /** The backends that block exactly `waiterPid`; lock waits of any other session are not in the answer. */
+  const blockersOf = async (waiterPid: number): Promise<number[]> =>
+    (await prisma.$queryRaw<{ blockers: number[] }[]>`SELECT pg_blocking_pids(${waiterPid}::int) AS "blockers"`)[0].blockers;
+
+  const untilBlockedBy = (waiterPid: number, holderPid: number): Promise<void> => vi.waitFor(async () => {
+    expect(await blockersOf(waiterPid)).toEqual([holderPid]);
+  }, { timeout: 3_000, interval: 20 });
+
+  function deferred<T = void>(): { promise: Promise<T>; resolve: (value: T) => void } {
+    let resolve: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((settle) => { resolve = settle; });
+    return { promise, resolve };
   }
 
   const readTarget = () => prisma.user.findFirstOrThrow({
@@ -427,29 +449,29 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
   it("waits for a transaction still holding the User and preserves the identity it activates", async () => {
     const otherConnection = new PrismaClient();
     const deleteProviderIdentity = vi.fn(async () => undefined);
-    let release: () => void = () => undefined;
-    const released = new Promise<void>((resolve) => { release = resolve; });
+    const released = deferred();
     let holder: Promise<unknown> = Promise.resolve();
+    let detachment: Promise<unknown> = Promise.resolve();
+    // The service turns any error of this transaction into a reconciliation error, so the wait is asserted outside it.
+    let observed: "nothing" | "detachment blocked by the holder" = "nothing";
     const database = interceptedDatabase(async (call, run) => {
       if (call === FINALIZATION) throw lostConnection();
       if (call !== DETACHMENT) return run();
       const { id } = await readTarget();
-      let signalLocked: () => void = () => undefined;
-      const locked = new Promise<void>((resolve) => { signalLocked = resolve; });
+      const holding = deferred<number>();
       holder = otherConnection.$transaction(async (transaction) => {
         await transaction.user.update({ where: { id }, data: { status: UserStatus.ACTIVE } });
-        signalLocked();
-        await released;
-      });
-      await locked;
-      const detachment = run();
-      // The compensation must be queued behind the row lock before the other transaction may commit.
-      await vi.waitFor(async () => {
-        const waiting = await prisma.$queryRaw<{ count: number }[]>`
-          SELECT count(*)::int AS "count" FROM pg_locks WHERE NOT granted`;
-        expect(waiting[0]?.count).toBeGreaterThan(0);
-      });
-      release();
+        holding.resolve(await backendPid(transaction));
+        await released.promise;
+      }, { timeout: 10_000 });
+      const holderPid = await Promise.race([holding.promise, holder.then(() => Promise.reject(new Error("The holder ended early")))]);
+
+      const detaching = deferred<number>();
+      detachment = run(async (transaction) => detaching.resolve(await backendPid(transaction)));
+      const detachmentPid = await Promise.race([detaching.promise, detachment.then(() => Promise.reject(new Error("The detachment did not wait")))]);
+      await untilBlockedBy(detachmentPid, holderPid);
+      observed = "detachment blocked by the holder";
+      released.resolve();
       return detachment;
     });
 
@@ -457,11 +479,46 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
       await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
         ...createDependencies(subject, deleteProviderIdentity), database,
       })).rejects.toMatchObject({ requiresReconciliation: true });
+      expect(observed).toBe("detachment blocked by the holder");
       await holder;
       expect(deleteProviderIdentity).not.toHaveBeenCalled();
       expect(await readTarget()).toMatchObject({ status: UserStatus.ACTIVE, authSubject: subject, roles: [] });
     } finally {
-      release();
+      released.resolve();
+      await Promise.allSettled([holder, detachment]);
+      await otherConnection.$disconnect();
+    }
+  });
+
+  it("does not take an unrelated lock wait for the observed one", async () => {
+    const otherConnection = new PrismaClient();
+    const released = deferred();
+    const holding = deferred<number>();
+    const waiting = deferred<number>();
+    const lock = (transaction: Prisma.TransactionClient) => transaction.$executeRaw`SELECT pg_advisory_xact_lock(20261223)`;
+    const holder = otherConnection.$transaction(async (transaction) => {
+      await lock(transaction);
+      holding.resolve(await backendPid(transaction));
+      await released.promise;
+    }, { timeout: 10_000 });
+    let waiter: Promise<unknown> = Promise.resolve();
+
+    try {
+      const holderPid = await Promise.race([holding.promise, holder.then(() => Promise.reject(new Error("The holder ended early")))]);
+      waiter = otherConnection.$transaction(async (transaction) => {
+        waiting.resolve(await backendPid(transaction));
+        await lock(transaction);
+      }, { timeout: 10_000 });
+      const waiterPid = await Promise.race([waiting.promise, waiter.then(() => Promise.reject(new Error("The waiter did not wait")))]);
+      await untilBlockedBy(waiterPid, holderPid);
+
+      // While that wait is real, a session outside it is not reported as blocked.
+      await prisma.$transaction(async (transaction) => {
+        expect(await blockersOf(await backendPid(transaction))).toEqual([]);
+      });
+    } finally {
+      released.resolve();
+      await Promise.allSettled([holder, waiter]);
       await otherConnection.$disconnect();
     }
   });
