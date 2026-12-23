@@ -226,6 +226,12 @@ trusted. The service first checks current local authentication state:
 only when the same attempt releases or completes its claim. A process crash
 during the provider request is therefore reconciliation-required, not retryable.
 
+Patient self-registration (ADR-0020) resolves its own claim by the same rules, but
+only after the capability, National ID, account and relationship checks pass. Only
+that exact activation is set aside in the unresolved-operation check; every other
+activation, workforce operation or recovery still refuses the attempt. An expired
+lease never extends the ten-minute capability.
+
 The same logic handles a process crash after the claim transaction commits. A
 process crash after local provider mapping but before `User.ACTIVE` is therefore
 not silently converted into a new activation or an automatic status repair.

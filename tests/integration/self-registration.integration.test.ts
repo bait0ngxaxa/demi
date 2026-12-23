@@ -9,7 +9,7 @@ import {
   WorkforceActivationOperationState,
   WorkforceActivationPurpose,
 } from "@prisma/client";
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,11 @@ import { hashIdentityReference } from "@/modules/identity/services/identity-serv
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import type { SelfRegistrationOutcome } from "@/modules/self-registration/domain/self-registration-schemas";
 import { evaluateSelfRegistrationByUserId } from "@/modules/self-registration/services/self-registration-eligibility";
+import { hashPatientActivationToken } from "@/modules/patient-activation/services/activation-token-service";
+import {
+  completePatientSelfRegistration,
+  PatientActivationReconciliationError,
+} from "@/modules/patient-activation/services/patient-activation-service";
 import { setHospitalSelfRegistrationEnabled } from "@/modules/hospital-settings/services/hospital-self-registration-settings-service";
 import { findPatientDirectory } from "@/modules/patient-directory/services/patient-directory-query-service";
 import {
@@ -731,5 +736,293 @@ describe("LG-1 legal acceptance at self-registration (ADR-0028)", () => {
     expect(await prisma.legalAcceptance.findMany({ where: { userId: target.userId }, select: { source: true, channel: true } }))
       .toEqual([{ source: "SELF_REGISTRATION", channel: "LIFF" }]);
     expect(await prisma.consentEvent.count()).toBe(0);
+  });
+});
+
+describe("Patient self-registration retry of its own outstanding claim", () => {
+  const RECONCILIATION_ACTION = "patient_activation.reconciliation_required";
+  const RELEASE_ACTION = "patient_activation.stale_claim_released";
+  const minutes = (from: Date, count: number) => new Date(from.getTime() + count * 60_000);
+
+  type Provider = ReturnType<typeof provisioner>;
+  type Overrides = { token?: string; nationalId?: string; database?: PrismaClient };
+
+  beforeAll(async () => {
+    await prisma.$connect();
+  });
+
+  afterEach(async () => {
+    await clearDatabase();
+  });
+
+  /**
+   * A capability issued by the real lookup and claimed at `claimedAt`. `duringLease` and `afterLease` are both inside
+   * the ten-minute life of the capability itself.
+   */
+  async function claimedRegistration(state: Prisma.PatientActivationUncheckedUpdateInput = {}) {
+    const hospital = await createHospital();
+    const target = await createTarget(hospital.id, { kinds: ["PATIENT"] });
+    const lookup = await lookupFound(target.nationalId, "198.51.100.60");
+    const claimedAt = lookup.now;
+    const claimExpiresAt = minutes(claimedAt, 5);
+    const { id: activationId } = await prisma.patientActivation.update({
+      where: { tokenHash: hashPatientActivationToken(lookup.capability) },
+      data: { claimedAt, claimExpiresAt, ...state },
+      select: { id: true },
+    });
+    return {
+      ...target, hospitalId: hospital.id, activationId, claimedAt, claimExpiresAt,
+      duringLease: minutes(claimedAt, 1), afterLease: minutes(claimedAt, 6), afterToken: minutes(claimedAt, 11),
+      complete: (now: Date, provider: Provider, overrides: Overrides = {}) => completePatientSelfRegistration(
+        overrides.token ?? lookup.capability,
+        { ...LEGAL, nationalId: overrides.nationalId ?? target.nationalId, password: PASSWORD, passwordConfirmation: PASSWORD },
+        { now: () => now, provisionIdentity: provider, ...(overrides.database ? { database: overrides.database } : {}) },
+      ),
+    };
+  }
+
+  const readState = async (userId: string) => ({
+    user: await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { status: true, authSubject: true } }),
+    activations: await prisma.patientActivation.findMany({ where: { userId }, orderBy: { id: "asc" } }),
+    workforceActivations: await prisma.workforceActivation.findMany({ where: { userId } }),
+    transitions: await prisma.auditEvent.findMany({
+      where: { action: { in: [RECONCILIATION_ACTION, RELEASE_ACTION, "self_registration.completed"] } },
+      select: { action: true, resourceId: true, metadata: true },
+    }),
+  });
+
+  /** The attempt is refused with the safe conflict, reaches no provider and changes nothing. */
+  async function expectRefusedUnchanged(
+    registration: Awaited<ReturnType<typeof claimedRegistration>>, now: Date, overrides: Overrides = {},
+  ): Promise<void> {
+    const before = await readState(registration.userId);
+    const provider = provisioner();
+    await expect(registration.complete(now, provider, overrides)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(provider).not.toHaveBeenCalled();
+    expect(await readState(registration.userId)).toEqual(before);
+  }
+
+  async function expectReconciliation(
+    registration: Awaited<ReturnType<typeof claimedRegistration>>, reason: string, authSubject: string | null,
+  ): Promise<void> {
+    const provider = provisioner();
+    await expect(registration.complete(registration.afterLease, provider)).rejects.toBeInstanceOf(PatientActivationReconciliationError);
+    // A later retry stays blocked and records nothing more.
+    await expect(registration.complete(minutes(registration.afterLease, 1), provider)).rejects.toBeInstanceOf(PatientActivationReconciliationError);
+
+    expect(provider).not.toHaveBeenCalled();
+    const state = await readState(registration.userId);
+    expect(state.user).toEqual({ status: UserStatus.PROVISIONED, authSubject });
+    expect(state.activations).toMatchObject([{
+      claimedAt: registration.claimedAt, claimExpiresAt: null, reconciliationRequiredAt: registration.afterLease, usedAt: null, revokedAt: null,
+    }]);
+    expect(state.transitions).toEqual([{
+      action: RECONCILIATION_ACTION, resourceId: registration.activationId, metadata: { hospitalId: registration.hospitalId, reason },
+    }]);
+  }
+
+  it("completes a fresh capability with one provider request", async () => {
+    const registration = await claimedRegistration({ claimedAt: null, claimExpiresAt: null });
+    const provider = provisioner();
+    await expect(registration.complete(registration.duringLease, provider)).resolves.toMatchObject({ userId: registration.userId });
+
+    expect(provider).toHaveBeenCalledOnce();
+    const state = await readState(registration.userId);
+    expect(state.user).toEqual({ status: UserStatus.ACTIVE, authSubject: expect.any(String) });
+    expect(state.activations).toMatchObject([{ claimedAt: null, providerStartedAt: null, usedAt: registration.duringLease }]);
+    expect(state.transitions.map(({ action }) => action)).toEqual(["self_registration.completed"]);
+    expect(await prisma.legalAcceptance.count({ where: { userId: registration.userId, source: "SELF_REGISTRATION" } })).toBe(1);
+  });
+
+  it.each([
+    ["before the provider request", false, false],
+    ["during the provider request", true, false],
+    ["after the provider mapping was written", true, true],
+  ])("leaves an unexpired claim to its own attempt %s", async (_label, started, mapped) => {
+    const registration = await claimedRegistration();
+    if (started) {
+      await prisma.patientActivation.update({ where: { id: registration.activationId }, data: { providerStartedAt: registration.claimedAt } });
+    }
+    if (mapped) await prisma.user.update({ where: { id: registration.userId }, data: { authSubject: randomUUID() } });
+    await expectRefusedUnchanged(registration, registration.duringLease);
+  });
+
+  it("recovers an expired claim that never reached the provider and completes", async () => {
+    const registration = await claimedRegistration();
+    const provider = provisioner();
+    await expect(registration.complete(registration.afterLease, provider)).resolves.toMatchObject({ userId: registration.userId });
+
+    expect(provider).toHaveBeenCalledOnce();
+    const state = await readState(registration.userId);
+    expect(state.user).toEqual({ status: UserStatus.ACTIVE, authSubject: expect.any(String) });
+    expect(state.activations).toMatchObject([{
+      claimedAt: null, providerStartedAt: null, reconciliationRequiredAt: null, usedAt: registration.afterLease,
+    }]);
+    expect(state.transitions.filter(({ action }) => action === RELEASE_ACTION)).toEqual([{
+      action: RELEASE_ACTION, resourceId: registration.activationId, metadata: { hospitalId: registration.hospitalId, reason: "expired_claim_lease" },
+    }]);
+    expect(state.transitions.filter(({ action }) => action === "self_registration.completed")).toHaveLength(1);
+  });
+
+  it("requires reconciliation for an expired claim whose provider request may have been sent", async () => {
+    const registration = await claimedRegistration({ providerStartedAt: new Date() });
+    await expectReconciliation(registration, "provider_ambiguous", null);
+  });
+
+  it("requires reconciliation, and keeps the identity, when the provider mapping already exists", async () => {
+    const registration = await claimedRegistration({ providerStartedAt: new Date() });
+    const authSubject = randomUUID();
+    await prisma.user.update({ where: { id: registration.userId }, data: { authSubject } });
+    await expectReconciliation(registration, "claim_has_local_auth_mapping", authSubject);
+  });
+
+  it("refuses a provider mapping that no claim of this activation explains", async () => {
+    const registration = await claimedRegistration({ claimedAt: null, claimExpiresAt: null });
+    await prisma.user.update({ where: { id: registration.userId }, data: { authSubject: randomUUID() } });
+    await expectRefusedUnchanged(registration, registration.afterLease);
+  });
+
+  it("stays blocked by an existing reconciliation marker without another audit event", async () => {
+    const registration = await claimedRegistration({ claimExpiresAt: null, reconciliationRequiredAt: new Date() });
+    const before = await readState(registration.userId);
+    const provider = provisioner();
+    await expect(registration.complete(registration.afterLease, provider)).rejects.toBeInstanceOf(PatientActivationReconciliationError);
+    expect(provider).not.toHaveBeenCalled();
+    expect(await readState(registration.userId)).toEqual(before);
+  });
+
+  it.each(["claimed Patient activation", "Patient activation needing reconciliation", "workforce credential operation", "account recovery"])(
+    "does not set aside another unresolved operation: %s",
+    async (other) => {
+      const registration = await claimedRegistration();
+      const { userId, hospitalId, claimedAt } = registration;
+      const common = { expiresAt: registration.afterToken, tokenHash: hashPatientActivationToken(randomUUID()) };
+      if (other === "workforce credential operation") {
+        await prisma.workforceActivation.create({ data: {
+          ...common, userId, createdByUserId: userId, mode: WorkforceActivationMode.REMOTE,
+          claimedAt, operationState: WorkforceActivationOperationState.PROVIDER_STARTED,
+        } });
+      } else if (other === "account recovery") {
+        const relationshipId = registration.patientRelationshipIds[0];
+        if (!relationshipId) throw new Error("Missing Patient relationship");
+        await prisma.accountRecovery.create({ data: {
+          ...common, targetUserId: userId, issuedByUserId: userId, hospitalId, patientHospitalRelationshipId: relationshipId, claimedAt,
+          verificationMethod: "IN_PERSON_ID_CARD",
+          operationState: WorkforceActivationOperationState.PROVIDER_STARTED,
+        } });
+      } else {
+        await prisma.patientActivation.create({ data: {
+          ...common, userId, createdByUserId: userId, hospitalId,
+          ...(other === "claimed Patient activation" ? { claimedAt } : { reconciliationRequiredAt: claimedAt }),
+        } });
+      }
+      await expectRefusedUnchanged(registration, registration.afterLease);
+    },
+  );
+
+  // Without the refusal, these claims would be released, marked by the fence, or marked by the mapping.
+  const resolvableClaims = [["clean", false, false], ["provider-started", true, false], ["mapped", true, true]] as const;
+
+  async function resolvableClaim(started: boolean, mapped: boolean) {
+    const registration = await claimedRegistration(started ? { providerStartedAt: new Date() } : {});
+    if (mapped) await prisma.user.update({ where: { id: registration.userId }, data: { authSubject: randomUUID() } });
+    return registration;
+  }
+
+  it.each(resolvableClaims)("does not resolve a %s expired claim for a wrong national ID", async (_label, started, mapped) => {
+    const registration = await resolvableClaim(started, mapped);
+    await expectRefusedUnchanged(registration, registration.afterLease, { nationalId: nationalIdFor(987_654_321) });
+  });
+
+  it.each(resolvableClaims)("does not revive an expired, unknown, used or revoked capability with a %s expired claim", async (_label, started, mapped) => {
+    const registration = await resolvableClaim(started, mapped);
+    await expectRefusedUnchanged(registration, registration.afterToken);
+    await expectRefusedUnchanged(registration, registration.afterLease, { token: "unknown-self-registration-capability" });
+    for (const field of ["usedAt", "revokedAt"] as const) {
+      await prisma.patientActivation.update({ where: { id: registration.activationId }, data: { [field]: registration.duringLease } });
+      await expectRefusedUnchanged(registration, registration.afterLease);
+      await prisma.patientActivation.update({ where: { id: registration.activationId }, data: { [field]: null } });
+    }
+  });
+
+  type Registration = Awaited<ReturnType<typeof claimedRegistration>>;
+  const authorityChanges: [string, (registration: Registration) => Promise<unknown>][] = [
+    ["the Hospital is suspended", ({ hospitalId }) =>
+      prisma.hospital.update({ where: { id: hospitalId }, data: { status: HospitalStatus.SUSPENDED } })],
+    ["the Hospital turned self-registration off", ({ hospitalId }) =>
+      prisma.hospital.update({ where: { id: hospitalId }, data: { selfRegistrationEnabled: false } })],
+    ["the care relationship ended", ({ userId, patientRelationshipIds }) =>
+      prisma.patientHospitalRelationship.updateMany({
+        where: { id: { in: patientRelationshipIds } }, data: { endedAt: new Date(), endedByUserId: userId, endReason: "integration fixture" },
+      })],
+    ["the User is suspended", ({ userId }) =>
+      prisma.user.update({ where: { id: userId }, data: { status: UserStatus.SUSPENDED } })],
+    ["the PATIENT role was removed", ({ userId }) =>
+      prisma.userRole.deleteMany({ where: { userId, role: Role.PATIENT } })],
+    ["the self-registration scope changed", async ({ userId, hospitalId }) => {
+      await prisma.userRole.create({ data: { userId, role: Role.OSM } });
+      await prisma.osmHospitalRelationship.create({ data: { userId, hospitalId, status: MembershipStatus.PROVISIONED } });
+    }],
+  ];
+
+  it.each(authorityChanges)("does not resolve an expired claim after %s", async (_label, change) => {
+    for (const [, started, mapped] of resolvableClaims) {
+      const registration = await resolvableClaim(started, mapped);
+      await change(registration);
+      await expectRefusedUnchanged(registration, registration.afterLease);
+    }
+  });
+
+  it("keeps the provider fence when the reconciliation audit cannot be written", async () => {
+    const registration = await claimedRegistration({ providerStartedAt: new Date() });
+    const before = await readState(registration.userId);
+    const provider = provisioner();
+    const failingAudit = new Proxy(prisma, {
+      get(client, property) {
+        if (property !== "$transaction") return Reflect.get(client, property);
+        return (operation: (transaction: Prisma.TransactionClient) => Promise<unknown>, options?: object) =>
+          client.$transaction((transaction) => operation(new Proxy(transaction, {
+            get: (target, model) => model === "auditEvent"
+              ? { create: async () => { throw new Error("audit storage unavailable"); } }
+              : Reflect.get(target, model),
+          })), options);
+      },
+    });
+
+    await expect(registration.complete(registration.afterLease, provider, { database: failingAudit }))
+      .rejects.toMatchObject({ code: "INFRASTRUCTURE" });
+    expect(await readState(registration.userId)).toEqual(before);
+
+    // The next attempt retries the whole transition; the provider is still never contacted.
+    await expectReconciliation(registration, "provider_ambiguous", null);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("lets only one of two concurrent retries recover the same expired claim", async () => {
+    const registration = await claimedRegistration();
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    const provision = provisioner();
+    const provider: Provider = vi.fn(async (input) => {
+      await released;
+      return provision(input);
+    });
+    const attempts = [registration.complete(registration.afterLease, provider), registration.complete(registration.afterLease, provider)];
+    const settled = Promise.allSettled(attempts);
+
+    try {
+      // The winner is held inside the provider request, so the first attempt to settle is the loser.
+      const loser = await Promise.race(attempts.map((attempt) => attempt.then(() => null, (error: unknown) => error)));
+      expect(loser).toMatchObject({ code: "CONFLICT" });
+    } finally {
+      release();
+      await settled;
+    }
+
+    expect((await settled).map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(provider).toHaveBeenCalledOnce();
+    const state = await readState(registration.userId);
+    expect(state.user.status).toBe(UserStatus.ACTIVE);
+    expect(state.transitions.map(({ action }) => action).sort()).toEqual([RELEASE_ACTION, "self_registration.completed"].sort());
   });
 });

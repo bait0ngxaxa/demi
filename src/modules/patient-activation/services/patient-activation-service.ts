@@ -1012,9 +1012,16 @@ async function claimPatientActivation(
         let selfRegistrationIdentityHash: string | null = null;
         if (expectedPurpose === PatientActivationPurpose.SELF_REGISTRATION) {
           if (!nationalId) throw new ConflictError(GENERIC_ACTIVATION_ERROR);
+          // Only this activation's own claim is set aside here, because it is resolved below once the identity is proven.
+          // A provider mapping is accepted only to reconcile a claim that is no longer in progress, never to reuse it.
+          const resolvesOwnClaim =
+            (activation.claimedAt !== null || activation.reconciliationRequiredAt !== null) &&
+            !hasActiveClaim(activation, now);
           const eligibility = await assertCurrentSelfRegistrationEligibility(transaction, {
             userId: activation.userId,
             relationships: activation.selfRegistrationRelationships,
+            ignoreActivation: { kind: "PATIENT", id: activation.id },
+            expectedAuthSubject: resolvesOwnClaim ? target.authSubject ?? undefined : undefined,
           });
           const suppliedIdentityHash = hashIdentityReference({
             namespace: THAI_NATIONAL_IDENTITY_NAMESPACE,
