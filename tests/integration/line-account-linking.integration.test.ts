@@ -941,6 +941,107 @@ describe("Phase 17J.1 LINE PostgreSQL invariants", () => {
     expect(isLinePushReachabilityEligible(conflict.reachability)).toBe(false);
   });
 
+  /** Three bindings of one LINE identity: `lineUserId` stays on unlinked rows until their provider cleanup is confirmed. */
+  async function createSharedBindings(): Promise<{ lineUserId: string; ids: string[] }> {
+    const lineUserId = subject();
+    const prefix = randomUUID().slice(0, 24);
+    // Inserted in descending id order, so an unordered read returns them the wrong way round.
+    const ids = ["000000000003", "000000000002", "000000000001"].map((suffix) => `${prefix}${suffix}`);
+    for (const [index, id] of ids.entries()) {
+      const binding = await createBinding(await createUser(), index === 0 ? { lineUserId } : {
+        lineUserId, unlinkedAt: new Date("2026-10-05T00:00:00.000Z"), cleanupState: LineProviderCleanupState.PENDING,
+      });
+      await database.lineAccountBinding.update({ where: { id: binding.id }, data: { id } });
+    }
+    return { lineUserId, ids: ids.toReversed() };
+  }
+
+  /** Runs `onLock` before each binding lock of an otherwise real transaction. */
+  function observeLocks(transaction: Prisma.TransactionClient, onLock: (bindingId: string) => Promise<void>): Prisma.TransactionClient {
+    return new Proxy(transaction, {
+      get(target, property) {
+        if (property !== "$queryRaw") return Reflect.get(target, property);
+        return async (query: TemplateStringsArray, ...values: unknown[]) => {
+          await onLock(String(values[0]));
+          return target.$queryRaw(query, ...values);
+        };
+      },
+    });
+  }
+
+  it("locks every binding of a LINE identity in ascending id order, including unlinked cleanup rows", async () => {
+    const { lineUserId, ids } = await createSharedBindings();
+    const locked: string[] = [];
+    const observedAt = new Date("2026-10-06T00:00:00.000Z");
+    const changed = await runSerializableTransaction(database, (transaction) => applyLineReachabilityObservation(
+      observeLocks(transaction, async (id) => { locked.push(id); }), lineUserId, LineReachability.FRIEND, observedAt,
+    ));
+    expect(locked).toEqual(ids);
+    expect(changed).toEqual(ids);
+    expect(await database.lineAccountBinding.count({
+      where: { id: { in: ids }, reachability: LineReachability.FRIEND, reachabilityObservedAt: observedAt },
+    })).toBe(3);
+  });
+
+  it("serializes overlapping observations without a deadlock and keeps the newer one", async () => {
+    const { lineUserId, ids } = await createSharedBindings();
+    const older = new Date("2026-10-06T00:00:00.000Z");
+    const newer = new Date("2026-10-06T00:00:01.000Z");
+    let signalHeld: () => void = () => undefined;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { signalHeld = resolve; });
+    const released = new Promise<void>((resolve) => { release = resolve; });
+
+    const first = runSerializableTransaction(database, (transaction) => applyLineReachabilityObservation(
+      observeLocks(transaction, async (id) => {
+        // The first binding is already locked when the second is requested.
+        if (id !== ids[1]) return;
+        signalHeld();
+        await released;
+      }), lineUserId, LineReachability.NOT_FRIEND, newer,
+    ));
+    await held;
+    const second = runSerializableTransaction(database, (transaction) => applyLineReachabilityObservation(
+      transaction, lineUserId, LineReachability.FRIEND, older,
+    ));
+    try {
+      await vi.waitFor(async () => {
+        const waiting = await database.$queryRaw<{ count: number }[]>`SELECT count(*)::int AS "count" FROM pg_locks WHERE NOT granted`;
+        expect(waiting[0]?.count).toBeGreaterThan(0);
+      });
+    } finally {
+      release();
+    }
+
+    await expect(Promise.all([first, second])).resolves.toEqual([ids, []]);
+    expect(await database.lineAccountBinding.count({
+      where: { id: { in: ids }, reachability: LineReachability.NOT_FRIEND, reachabilityObservedAt: newer },
+    })).toBe(3);
+  });
+
+  it.each([
+    ["Serializable retries on a fresh snapshot", Prisma.TransactionIsolationLevel.Serializable, 2, LineReachability.FRIEND],
+    ["the conditional update alone rejects it", Prisma.TransactionIsolationLevel.ReadCommitted, 1, LineReachability.UNKNOWN],
+  ])("never writes a decision made for a previous lifecycle version: %s", async (_label, isolationLevel, attempts, expected) => {
+    const binding = await createBinding(await createUser());
+    let locks = 0;
+    const operation = (transaction: Prisma.TransactionClient) => applyLineReachabilityObservation(
+      observeLocks(transaction, async () => {
+        locks += 1;
+        // Commits on another connection between this transaction's read and its lock.
+        if (locks === 1) await database.lineAccountBinding.update({ where: { id: binding.id }, data: { lifecycleVersion: { increment: 1 } } });
+      }), binding.lineUserId ?? "", LineReachability.FRIEND, new Date("2026-10-06T00:00:00.000Z"),
+    );
+    const changed = await (isolationLevel === Prisma.TransactionIsolationLevel.Serializable
+      ? runSerializableTransaction(database, operation)
+      : database.$transaction(operation, { isolationLevel }));
+
+    expect(locks).toBe(attempts);
+    expect(changed).toEqual(attempts === 2 ? [binding.id] : []);
+    expect(await database.lineAccountBinding.findUniqueOrThrow({ where: { id: binding.id }, select: { lifecycleVersion: true, reachability: true } }))
+      .toEqual({ lifecycleVersion: binding.lifecycleVersion + 1, reachability: expected });
+  });
+
   it("retains cleanup locators after provider timeout or ambiguous successful DELETE read-back", async () => {
     const userId = await createUser();
     const timeoutBinding = await createBinding(userId, { unlinkedAt: new Date(), cleanupState: LineProviderCleanupState.PENDING });

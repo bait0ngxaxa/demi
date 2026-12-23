@@ -7,27 +7,33 @@ import { getPrisma } from "@/lib/db/prisma";
 import { nextReachabilityObservation } from "../domain/line-projection";
 
 export type ReachabilityEventState = Exclude<LineReachability, "UNKNOWN">;
-type Database = PrismaClient | Prisma.TransactionClient;
 
+/**
+ * Must run inside an active transaction: the row locks below last only until it ends. The type cannot enforce this,
+ * because a root PrismaClient is structurally assignable to TransactionClient. Locks are taken in ascending binding id,
+ * the order every LINE account workflow uses. Under Serializable, locking a binding that changed after this snapshot
+ * aborts the attempt for a retry; the conditional update rejects a stale decision at any isolation level.
+ */
 export async function applyLineReachabilityObservation(
-  database: Database,
+  transaction: Prisma.TransactionClient,
   lineUserId: string,
   state: ReachabilityEventState,
   observedAt: Date,
 ): Promise<readonly string[]> {
-  const bindings = await database.lineAccountBinding.findMany({
+  const bindings = await transaction.lineAccountBinding.findMany({
     where: { lineUserId },
+    orderBy: { id: "asc" },
     select: { id: true, lifecycleVersion: true, reachability: true, reachabilityObservedAt: true, unlinkedAt: true },
   });
   const changed: string[] = [];
   for (const binding of bindings) {
-    await database.$queryRaw`SELECT "id" FROM "LineAccountBinding" WHERE "id" = ${binding.id}::uuid FOR UPDATE`;
+    await transaction.$queryRaw`SELECT "id" FROM "LineAccountBinding" WHERE "id" = ${binding.id}::uuid FOR UPDATE`;
     const decision = nextReachabilityObservation(
       { state: binding.reachability, observedAt: binding.reachabilityObservedAt },
       { state, observedAt },
     );
     if (decision === "IGNORE") continue;
-    const updated = await database.lineAccountBinding.updateMany({
+    const updated = await transaction.lineAccountBinding.updateMany({
       where: {
         id: binding.id,
         lifecycleVersion: binding.lifecycleVersion,
