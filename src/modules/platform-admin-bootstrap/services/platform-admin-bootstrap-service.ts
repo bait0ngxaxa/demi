@@ -30,7 +30,7 @@ import {
   platformAdminBootstrapInputSchema,
   type PlatformAdminBootstrapInput,
 } from "../schemas/platform-admin-bootstrap-schemas";
-import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 export type PlatformAdminBootstrapDatabase = PrismaClient;
 
@@ -172,6 +172,41 @@ async function createBootstrapIdentity(
   }
 }
 
+/**
+ * The exact identity this bootstrap created, before any authority or dependent record was attached to it. Destructive
+ * compensation is allowed only while this holds.
+ */
+function compensatableUserWhere(
+  identity: BootstrapIdentity,
+  expectedAuthSubject: string | null,
+): Prisma.UserWhereInput {
+  return {
+    id: identity.userId,
+    personId: identity.personId,
+    person: { is: { identityKeyHash: identity.identityKeyHash, patientProfile: { is: null } } },
+    authSubject: expectedAuthSubject,
+    status: UserStatus.PROVISIONED,
+    roles: { none: {} },
+    memberships: { none: {} },
+    osmHospitalRelationships: { none: {} },
+    workforceActivations: { none: {} },
+    patientActivations: { none: {} },
+    accountSessions: { none: {} },
+    legalAcceptances: { none: {} },
+    auditEvents: { none: {} },
+    hospitalOnboardingApplications: { none: {} },
+    hospitalOnboardingReviews: { none: {} },
+  };
+}
+
+/**
+ * Waits for any transaction still holding this User, including a finalization whose client already gave up, so the
+ * conditional write that follows sees its final state. The lock also blocks new rows that reference the User.
+ */
+async function lockBootstrapUser(transaction: Prisma.TransactionClient, userId: string): Promise<void> {
+  await transaction.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
+}
+
 async function deleteBootstrapIdentity(
   database: PlatformAdminBootstrapDatabase,
   identity: BootstrapIdentity,
@@ -179,18 +214,9 @@ async function deleteBootstrapIdentity(
 ): Promise<void> {
   try {
     await database.$transaction(async (transaction) => {
+      await lockBootstrapUser(transaction, identity.userId);
       const deletedUser = await transaction.user.deleteMany({
-        where: {
-          id: identity.userId,
-          personId: identity.personId,
-          authSubject: expectedAuthSubject,
-          status: UserStatus.PROVISIONED,
-          roles: { none: {} },
-          memberships: { none: {} },
-          auditEvents: { none: {} },
-          hospitalOnboardingApplications: { none: {} },
-          hospitalOnboardingReviews: { none: {} },
-        },
+        where: compensatableUserWhere(identity, expectedAuthSubject),
       });
 
       if (deletedUser.count !== 1) {
@@ -225,12 +251,42 @@ async function deleteProviderIdentityByDefault(authSubject: string): Promise<voi
   }
 }
 
+/**
+ * Durably takes the provider mapping off the still-compensatable User. Finalization requires that mapping, so once this
+ * commits the bootstrap can no longer succeed and its provider identity has no local owner. The User row and its
+ * `providerLoginAlias` stay behind, so an interrupted compensation remains recoverable.
+ */
+async function detachBootstrapAuthSubject(
+  database: PlatformAdminBootstrapDatabase,
+  identity: BootstrapIdentity,
+  authSubject: string,
+): Promise<boolean> {
+  try {
+    return await database.$transaction(async (transaction) => {
+      await lockBootstrapUser(transaction, identity.userId);
+      const detached = await transaction.user.updateMany({
+        where: compensatableUserWhere(identity, authSubject),
+        data: { authSubject: null },
+      });
+      return detached.count === 1;
+    });
+  } catch (error: unknown) {
+    reportUnexpectedError("platform-admin-bootstrap.detachBootstrapAuthSubject", error);
+    throw new PlatformAdminBootstrapReconciliationError();
+  }
+}
+
+/** Returns false, with nothing deleted, when the local identity is not (or no longer) safe to compensate. */
 async function compensateProviderAndIdentity(
   database: PlatformAdminBootstrapDatabase,
   identity: BootstrapIdentity,
   authSubject: string,
   dependencies: PlatformAdminBootstrapDependencies,
-): Promise<void> {
+): Promise<boolean> {
+  if (!(await detachBootstrapAuthSubject(database, identity, authSubject))) {
+    return false;
+  }
+
   const deleteProviderIdentity =
     dependencies.deleteProviderIdentity ?? deleteProviderIdentityByDefault;
 
@@ -240,7 +296,93 @@ async function compensateProviderAndIdentity(
     throw new PlatformAdminBootstrapReconciliationError();
   }
 
-  await deleteBootstrapIdentity(database, identity, authSubject);
+  await deleteBootstrapIdentity(database, identity, null);
+  return true;
+}
+
+/**
+ * Whether this exact bootstrap committed. Finalization writes the ACTIVE status, the ADMIN role, the legal acceptance
+ * and the audit event in one transaction, so all of them must be present; another administrator proves nothing.
+ */
+async function isPlatformAdminFinalized(
+  database: PlatformAdminBootstrapDatabase,
+  identity: BootstrapIdentity,
+  authSubject: string,
+  acceptLegal: LegalAcceptanceInput,
+): Promise<boolean> {
+  try {
+    const user = await database.user.findUnique({
+      where: { id: identity.userId },
+      select: {
+        personId: true,
+        authSubject: true,
+        status: true,
+        person: { select: { identityKeyHash: true } },
+        roles: { select: { role: true }, take: 2 },
+        memberships: { select: { id: true }, take: 1 },
+        legalAcceptances: {
+          where: { ...acceptLegal, source: "ADMIN_BOOTSTRAP" },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+
+    if (
+      !user ||
+      user.personId !== identity.personId ||
+      user.person.identityKeyHash !== identity.identityKeyHash ||
+      user.authSubject !== authSubject ||
+      user.status !== UserStatus.ACTIVE ||
+      user.roles.length !== 1 ||
+      user.roles[0]?.role !== Role.ADMIN ||
+      user.memberships.length !== 0 ||
+      user.legalAcceptances.length !== 1
+    ) {
+      return false;
+    }
+
+    const audit = await database.auditEvent.findFirst({
+      where: {
+        resourceType: "User",
+        resourceId: identity.userId,
+        action: "platform_admin.bootstrapped",
+      },
+      select: { id: true },
+    });
+
+    return audit !== null;
+  } catch (error: unknown) {
+    reportUnexpectedError("platform-admin-bootstrap.isPlatformAdminFinalized", error);
+    throw new PlatformAdminBootstrapReconciliationError();
+  }
+}
+
+/**
+ * A failed finalization call does not prove a rollback: the commit may have succeeded with its acknowledgement lost.
+ * Resolves when this bootstrap did commit, rethrows the original error after a confirmed cleanup, and otherwise fails
+ * closed with everything left in place for reconciliation.
+ */
+async function resolveFailedFinalization(
+  database: PlatformAdminBootstrapDatabase,
+  identity: BootstrapIdentity,
+  authSubject: string,
+  acceptLegal: LegalAcceptanceInput,
+  dependencies: PlatformAdminBootstrapDependencies,
+  finalizationError: unknown,
+): Promise<void> {
+  if (await isPlatformAdminFinalized(database, identity, authSubject, acceptLegal)) {
+    return;
+  }
+
+  if (await compensateProviderAndIdentity(database, identity, authSubject, dependencies)) {
+    throw finalizationError;
+  }
+
+  // The commit may have landed between the check above and the row lock taken by the compensation.
+  if (!(await isPlatformAdminFinalized(database, identity, authSubject, acceptLegal))) {
+    throw new PlatformAdminBootstrapReconciliationError();
+  }
 }
 
 async function verifyProvisionedMapping(
@@ -452,15 +594,23 @@ export async function bootstrapPlatformAdmin(
   try {
     await verifyProvisionedMapping(database, identity, authSubject);
   } catch (error: unknown) {
-    await compensateProviderAndIdentity(database, identity, authSubject, dependencies);
+    if (!(await compensateProviderAndIdentity(database, identity, authSubject, dependencies))) {
+      throw new PlatformAdminBootstrapReconciliationError();
+    }
     throw error;
   }
 
   try {
     await finalizePlatformAdmin(database, identity, authSubject, parsed.data.acceptLegal);
   } catch (error: unknown) {
-    await compensateProviderAndIdentity(database, identity, authSubject, dependencies);
-    throw error;
+    await resolveFailedFinalization(
+      database,
+      identity,
+      authSubject,
+      parsed.data.acceptLegal,
+      dependencies,
+      error,
+    );
   }
 
   return { userId: identity.userId };

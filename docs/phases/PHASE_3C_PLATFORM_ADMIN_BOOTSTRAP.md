@@ -82,7 +82,9 @@ Supabase Auth และ PostgreSQL ไม่มี transaction ร่วมก�
 
 - provider provisioning ล้มเหลวก่อนยืนยัน provider identity: ลบ Person/User ใหม่ใน expected `PROVISIONED`/unmapped state เมื่อพิสูจน์ได้ และไม่สร้าง role หรือ success audit
 - provider primitive รายงาน reconciliation-required: คง state ที่ไม่เป็น authority ไว้เพื่อ reconciliation และไม่รายงาน success
-- provider identity ถูกสร้างและ mapping ยืนยันแล้ว แต่ final PostgreSQL transaction ล้มเหลว: พยายามลบ provider identity ที่ operation นี้สร้าง แล้วลบเฉพาะ Person/User ที่ตรงกับ captured IDs, identity hash, auth subject, status และไม่มี role/membership/audit/application
+- provider identity ถูกสร้างและ mapping ยืนยันแล้ว แต่ final PostgreSQL transaction รายงาน error: อ่านผลจริงก่อน เพราะ commit อาจสำเร็จแม้ไม่ได้รับคำตอบ ถ้า Person/User/auth subject/`ACTIVE`/`ADMIN`/legal acceptance/audit ของ operation นี้ครบ ให้ถือว่าสำเร็จ (การมี ADMIN คนอื่นไม่ใช่หลักฐาน)
+- ถ้ายังไม่สำเร็จ: lock User แล้วถอด `authSubject` แบบมีเงื่อนไข เฉพาะ Person/User ที่ตรงกับ captured IDs, identity hash, auth subject, `PROVISIONED` และไม่มี role/membership/record อื่น เมื่อ commit แล้วจึงลบ provider identity และลบ Person/User; `providerLoginAlias` คงอยู่จนกว่าจะลบสำเร็จเพื่อใช้กู้คืน
+- อ่านผลไม่ได้ หรือ state ไม่ตรงเงื่อนไข: ไม่ลบทั้ง provider identity และ local identity
 - หาก provider/local cleanup พิสูจน์ไม่ได้ ให้ `PlatformAdminBootstrapReconciliationError` ที่มี reconciliation flag และไม่รายงาน success
 - unexpected User state ก่อน finalization ถูกปฏิเสธแบบ fail closed; service ไม่ repair status/role ให้เอง
 

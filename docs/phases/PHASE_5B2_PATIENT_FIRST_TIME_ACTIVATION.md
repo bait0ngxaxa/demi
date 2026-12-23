@@ -210,13 +210,33 @@ revokedAt IS NULL
 A stale claim has an expired (or legacy missing) lease. It is not automatically
 trusted. The service first checks current local authentication state:
 
-- `User.PROVISIONED` + `authSubject IS NULL` + no reconciliation marker: clear
+- `User.PROVISIONED` + `authSubject IS NULL` + `providerStartedAt IS NULL` + no
+  reconciliation marker: clear
   `claimedAt` and `claimExpiresAt`, record
   `patient_activation.stale_claim_released`, and allow a guarded retry/reissue;
 - `User.PROVISIONED` + a valid `authSubject`: set
   `reconciliationRequiredAt`, clear the lease, record
   `patient_activation.reconciliation_required`, and block normal claim/reissue;
+- `providerStartedAt IS NOT NULL` + `authSubject IS NULL`: a provider request may
+  have been sent, so mark reconciliation-required in the same way and block
+  normal claim/reissue;
 - any existing reconciliation marker: remain blocked.
+
+`providerStartedAt` is committed before the first provider request and cleared
+only when the same attempt releases or completes its claim. A process crash
+during the provider request is therefore reconciliation-required, not retryable.
+
+Patient self-registration (ADR-0020) resolves its own claim by the same rules, but
+only after the capability, National ID, account and relationship checks pass. Only
+that exact activation is set aside in the unresolved-operation check; every other
+activation, workforce operation or recovery still refuses the attempt. An expired
+lease never extends the ten-minute capability.
+
+The Hospital lookup uses the same claim predicates and stays read-only. An active
+claim shows `IN_PROGRESS`; an expired claim that may have reached the provider
+shows `RECONCILIATION_REQUIRED` and offers no issue action, even before the marker
+is stored. The next completion or issue request that reaches the service stores the
+marker and its audit event.
 
 The same logic handles a process crash after the claim transaction commits. A
 process crash after local provider mapping but before `User.ACTIVE` is therefore
@@ -275,8 +295,10 @@ The implementation records the following minimal events where applicable:
 - `patient_activation.reconciliation_required`
 
 Audit and authoritative local state changes are kept transactionally consistent
-inside local PostgreSQL transactions where possible. Reconciliation marking is
-deliberately fail-closed if the marker/audit write cannot be made authoritative.
+inside local PostgreSQL transactions where possible. The reconciliation marker and
+its audit event commit together or not at all. If they cannot be written, the
+claim and `providerStartedAt` keep the activation closed after the lease expires,
+and the next claim or reissue retries the same atomic transition.
 
 ## 10. Tests and validation
 

@@ -63,7 +63,7 @@ import {
   recordAccountCreationLegal,
   type AccountCreationLegalInput,
 } from "@/modules/legal/services/account-creation-legal-service";
-import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 export type PatientActivationDatabase = PrismaClient;
 export type PatientActivationAuthorizationDatabase =
@@ -198,7 +198,7 @@ export function isProviderSubject(value: string): boolean {
   );
 }
 
-function hasActiveClaim(
+export function hasActiveClaim(
   activation: Pick<CurrentPatientActivation, "claimedAt" | "claimExpiresAt" | "reconciliationRequiredAt" | "usedAt" | "revokedAt">,
   now: Date,
 ): boolean {
@@ -223,6 +223,14 @@ function hasStaleClaim(
       !activation.usedAt &&
       !activation.revokedAt,
   );
+}
+
+/** An expired claim that may have reached the provider: it is reconciled, never released, whatever the token expiry. */
+export function hasUnresolvedProviderClaim(
+  activation: Parameters<typeof hasStaleClaim>[0] & Pick<CurrentPatientActivation, "providerStartedAt">,
+  now: Date,
+): boolean {
+  return hasStaleClaim(activation, now) && activation.providerStartedAt !== null;
 }
 
 function toPatientActivationTarget(
@@ -388,6 +396,7 @@ type CurrentPatientActivation = {
   expiresAt: Date;
   claimedAt: Date | null;
   claimExpiresAt: Date | null;
+  providerStartedAt: Date | null;
   reconciliationRequiredAt: Date | null;
   usedAt: Date | null;
   revokedAt: Date | null;
@@ -412,6 +421,7 @@ async function findCurrentPatientActivation(
       expiresAt: true,
       claimedAt: true,
       claimExpiresAt: true,
+      providerStartedAt: true,
       reconciliationRequiredAt: true,
       usedAt: true,
       revokedAt: true,
@@ -477,8 +487,12 @@ async function resolveClaimStateInTransaction(
     return "AVAILABLE";
   }
 
+  // An expired lease proves nothing about a provider request that may have been sent: only a claim that never reached
+  // the provider returns to normal reuse.
   const locallyClean =
-    target.status === UserStatus.PROVISIONED && target.authSubject === null;
+    target.status === UserStatus.PROVISIONED &&
+    target.authSubject === null &&
+    !hasUnresolvedProviderClaim(activation, now);
 
   if (locallyClean) {
     const released = await transaction.patientActivation.updateMany({
@@ -486,6 +500,7 @@ async function resolveClaimStateInTransaction(
         id: activation.id,
         userId: activation.userId,
         claimedAt: activation.claimedAt,
+        providerStartedAt: null,
         usedAt: null,
         revokedAt: null,
         reconciliationRequiredAt: null,
@@ -544,7 +559,7 @@ async function resolveClaimStateInTransaction(
       resourceId: activation.id,
       metadata: {
         hospitalId: activation.hospitalId,
-        reason: "stale_claim_has_local_auth_mapping",
+        reason: activation.providerStartedAt ? "provider_ambiguous" : "stale_claim_has_local_auth_mapping",
       },
     },
     transaction,
@@ -971,6 +986,7 @@ async function claimPatientActivation(
             expiresAt: true,
             claimedAt: true,
             claimExpiresAt: true,
+            providerStartedAt: true,
             reconciliationRequiredAt: true,
             usedAt: true,
             revokedAt: true,
@@ -1004,9 +1020,16 @@ async function claimPatientActivation(
         let selfRegistrationIdentityHash: string | null = null;
         if (expectedPurpose === PatientActivationPurpose.SELF_REGISTRATION) {
           if (!nationalId) throw new ConflictError(GENERIC_ACTIVATION_ERROR);
+          // Only this activation's own claim is set aside here, because it is resolved below once the identity is proven.
+          // A provider mapping is accepted only to reconcile a claim that is no longer in progress, never to reuse it.
+          const resolvesOwnClaim =
+            (activation.claimedAt !== null || activation.reconciliationRequiredAt !== null) &&
+            !hasActiveClaim(activation, now);
           const eligibility = await assertCurrentSelfRegistrationEligibility(transaction, {
             userId: activation.userId,
             relationships: activation.selfRegistrationRelationships,
+            ignoreActivation: { kind: "PATIENT", id: activation.id },
+            expectedAuthSubject: resolvesOwnClaim ? target.authSubject ?? undefined : undefined,
           });
           const suppliedIdentityHash = hashIdentityReference({
             namespace: THAI_NATIONAL_IDENTITY_NAMESPACE,
@@ -1039,6 +1062,7 @@ async function claimPatientActivation(
           expiresAt: activation.expiresAt,
           claimedAt: activation.claimedAt,
           claimExpiresAt: activation.claimExpiresAt,
+          providerStartedAt: activation.providerStartedAt,
           reconciliationRequiredAt: activation.reconciliationRequiredAt,
           usedAt: activation.usedAt,
           revokedAt: activation.revokedAt,
@@ -1112,6 +1136,38 @@ async function claimPatientActivation(
   }
 }
 
+/**
+ * Durably records that a provider request may be sent, before it is. From here the claim is released only by its own
+ * attempt after a definitive outcome; its lease expiring no longer makes the activation reusable.
+ */
+async function markPatientProviderOperationStarted(
+  claim: PatientActivationClaim,
+  dependencies: PatientActivationServiceDependencies,
+): Promise<void> {
+  const now = getNow(dependencies);
+  const started = claim.claimExpiresAt > now
+    ? await getDatabase(dependencies).patientActivation.updateMany({
+        where: {
+          id: claim.activationId,
+          userId: claim.userId,
+          hospitalId: claim.hospitalId,
+          claimedAt: claim.claimedAt,
+          claimExpiresAt: claim.claimExpiresAt,
+          providerStartedAt: null,
+          reconciliationRequiredAt: null,
+          usedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { providerStartedAt: now },
+      })
+    : { count: 0 };
+
+  if (started.count !== 1) {
+    throw new ConflictError(GENERIC_ACTIVATION_ERROR);
+  }
+}
+
 async function releasePatientActivationClaim(
   claim: PatientActivationClaim,
   dependencies: PatientActivationServiceDependencies,
@@ -1133,6 +1189,7 @@ async function releasePatientActivationClaim(
       data: {
         claimedAt: null,
         claimExpiresAt: null,
+        providerStartedAt: null,
       },
     });
 
@@ -1164,55 +1221,69 @@ async function releasePatientActivationClaim(
   }
 }
 
+/**
+ * Commits the reconciliation marker together with its mandatory audit event, or neither. When this fails, the claim and
+ * its `providerStartedAt` fence are still committed, so the activation stays closed and the next claim or reissue after
+ * the lease retries the same atomic transition.
+ */
 async function markPatientActivationReconciliationRequired(
   claim: PatientActivationClaim,
   dependencies: PatientActivationServiceDependencies,
   reason: "provider_ambiguous" | "claim_release_conflict" | "claim_release_failure" | "local_finalize_ambiguous",
 ): Promise<void> {
-  const database = getDatabase(dependencies);
   const now = getNow(dependencies);
 
   try {
-    const marked = await database.patientActivation.updateMany({
-      where: {
-        id: claim.activationId,
-        userId: claim.userId,
-        hospitalId: claim.hospitalId,
-        usedAt: null,
-        revokedAt: null,
-        reconciliationRequiredAt: null,
+    await runSerializable(
+      getDatabase(dependencies),
+      async (transaction) => {
+        const marked = await transaction.patientActivation.updateMany({
+          where: {
+            id: claim.activationId,
+            userId: claim.userId,
+            hospitalId: claim.hospitalId,
+            // This attempt's claim, or one already released under it; never a newer attempt's claim.
+            OR: [{ claimedAt: claim.claimedAt }, { claimedAt: null }],
+            usedAt: null,
+            revokedAt: null,
+            reconciliationRequiredAt: null,
+          },
+          data: {
+            reconciliationRequiredAt: now,
+            claimExpiresAt: null,
+          },
+        });
+
+        if (marked.count === 1) {
+          await recordAuditEvent(
+            {
+              actorUserId: null,
+              action: "patient_activation.reconciliation_required",
+              resourceType: "PatientActivation",
+              resourceId: claim.activationId,
+              metadata: {
+                hospitalId: claim.hospitalId,
+                reason,
+              },
+            },
+            transaction,
+          );
+          return;
+        }
+
+        const existing = await transaction.patientActivation.findUnique({
+          where: { id: claim.activationId },
+          select: { reconciliationRequiredAt: true },
+        });
+
+        if (!existing?.reconciliationRequiredAt) {
+          throw new ConflictError("Patient activation reconciliation marker could not be written");
+        }
       },
-      data: {
-        reconciliationRequiredAt: now,
-        claimExpiresAt: null,
-      },
-    });
-
-    if (marked.count === 1) {
-      await recordAuditEvent({
-        actorUserId: null,
-        action: "patient_activation.reconciliation_required",
-        resourceType: "PatientActivation",
-        resourceId: claim.activationId,
-        metadata: {
-          hospitalId: claim.hospitalId,
-          reason,
-        },
-      }, database);
-      return;
-    }
-
-    const existing = await database.patientActivation.findUnique({
-      where: { id: claim.activationId },
-      select: { reconciliationRequiredAt: true },
-    });
-
-    if (existing?.reconciliationRequiredAt) {
-      return;
-    }
-
-    throw new Error("Patient activation reconciliation marker could not be written");
-  } catch {
+      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+    );
+  } catch (error: unknown) {
+    reportUnexpectedError("patient-activation.markPatientActivationReconciliationRequired", error);
     throw new PatientActivationReconciliationError();
   }
 }
@@ -1333,6 +1404,7 @@ async function finalizePatientActivationLocally(
           usedAt: now,
           claimedAt: null,
           claimExpiresAt: null,
+          providerStartedAt: null,
         },
       });
 
@@ -1502,6 +1574,7 @@ async function completePatientActivationForPurpose(
     await assertUserPasswordNotPersonal(getDatabase(dependencies), claim.userId, parsedInput.data.password, {
       nationalIds: parsedInput.data.nationalId ? [parsedInput.data.nationalId] : [],
     });
+    await markPatientProviderOperationStarted(claim, dependencies);
     provisionedIdentity = await provisionIdentity({
       userId: claim.userId,
       password: parsedInput.data.password,
@@ -1580,4 +1653,5 @@ export const patientActivationInternals = {
   assertPatientActivationEligibility,
   assertUsablePatientActivationState,
   isProviderSubject,
+  markPatientActivationReconciliationRequired,
 };

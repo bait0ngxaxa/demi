@@ -24,6 +24,8 @@ import { ConflictError, ForbiddenError, ValidationError } from "@/shared/errors/
 import {
   assertPatientActivationActorInDatabase,
   assertPatientActivationActorIdentityInDatabase,
+  hasActiveClaim,
+  hasUnresolvedProviderClaim,
   isProviderSubject,
 } from "./patient-activation-service";
 import {
@@ -75,6 +77,7 @@ type CandidateActivation = {
   expiresAt: Date;
   claimedAt: Date | null;
   claimExpiresAt: Date | null;
+  providerStartedAt: Date | null;
   reconciliationRequiredAt: Date | null;
   usedAt: Date | null;
   revokedAt: Date | null;
@@ -153,11 +156,12 @@ function projectActivationStatus(
     };
   }
 
+  // Read-only: reports what the next claim or reissue would record, without writing the marker here.
   const unresolved = activations.find(
     (activation) =>
-      activation.reconciliationRequiredAt !== null &&
       activation.usedAt === null &&
-      activation.revokedAt === null,
+      activation.revokedAt === null &&
+      (activation.reconciliationRequiredAt !== null || hasUnresolvedProviderClaim(activation, now)),
   );
 
   if (unresolved) {
@@ -172,14 +176,11 @@ function projectActivationStatus(
     (activation) =>
       activation.usedAt === null &&
       activation.revokedAt === null &&
-      activation.expiresAt > now,
+      (activation.expiresAt > now || hasActiveClaim(activation, now)),
   );
 
   if (current) {
-    const inProgress =
-      current.claimedAt !== null &&
-      current.claimExpiresAt !== null &&
-      current.claimExpiresAt > now;
+    const inProgress = hasActiveClaim(current, now);
 
     return {
       activationStatus: inProgress ? "IN_PROGRESS" : "ISSUED",
@@ -387,6 +388,7 @@ export async function findPatientActivationCandidates(
         expiresAt: true,
         claimedAt: true,
         claimExpiresAt: true,
+        providerStartedAt: true,
         reconciliationRequiredAt: true,
         usedAt: true,
         revokedAt: true,
@@ -513,6 +515,7 @@ export async function getPatientActivationCandidateForRelationship(
         expiresAt: true,
         claimedAt: true,
         claimExpiresAt: true,
+        providerStartedAt: true,
         reconciliationRequiredAt: true,
         usedAt: true,
         revokedAt: true,

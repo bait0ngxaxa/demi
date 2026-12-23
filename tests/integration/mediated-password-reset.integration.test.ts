@@ -14,8 +14,8 @@ import {
   WorkforceActivationMode,
   WorkforceActivationOperationState,
   WorkforceActivationPurpose,
+  Prisma,
   type Hospital,
-  type Prisma,
 } from "@prisma/client";
 import { AuthApiError } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
@@ -2517,6 +2517,96 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
     function reconcile(userId: string, operationId: string, at: Date = later) {
       return reconcileUnresolvedPasswordChange({ userId, operationId, operatorNote }, { database: db, now: () => at });
     }
+
+    describe("LINE recovery availability under database errors (F-07)", () => {
+      const serializationFailures = [
+        ["P2034", () => new Prisma.PrismaClientKnownRequestError("write conflict", { code: "P2034", clientVersion: "test" })],
+        ["P2010 with SQLSTATE 40001", () => new Prisma.PrismaClientKnownRequestError("raw query failed", {
+          code: "P2010", clientVersion: "test", meta: { code: "40001" },
+        })],
+      ] as const;
+
+      /** Real transactions; only the credential-fence read can be made to fail. `onCheck` receives the attempt number. */
+      function availabilityWithCheck(
+        target: { lineUserId: string }, capabilityId: string, onCheck: (attempt: number) => Promise<void>,
+      ) {
+        let attempts = 0;
+        const check = vi.fn(async () => {
+          attempts += 1;
+          await onCheck(attempts);
+        });
+        const database = new Proxy(db, {
+          get(root, property) {
+            if (property !== "$transaction") return Reflect.get(root, property);
+            return (operation: (transaction: Prisma.TransactionClient) => Promise<unknown>, options?: object) =>
+              root.$transaction((transaction) => operation(new Proxy(transaction, {
+                get(client, model) {
+                  if (model !== "user") return Reflect.get(client, model);
+                  return new Proxy(client.user, {
+                    get(delegate, method) {
+                      if (method !== "findUnique") return Reflect.get(delegate, method);
+                      return async (args: Prisma.UserFindUniqueArgs) => {
+                        if (args.select?.passwordChangeOperationId) await check();
+                        return delegate.findUnique(args);
+                      };
+                    },
+                  });
+                },
+              })), options);
+          },
+        });
+        const result = getLinePasswordRecoveryAvailabilityByCapabilityId(
+          capabilityId, createLineSubjectFingerprint(target.lineUserId).fingerprint, { database, now: () => now },
+        );
+        return { result, check };
+      }
+
+      it.each(serializationFailures)("retries %s and evaluates the credential again", async (_label, failure) => {
+        const line = await createLineRecoveryTarget(Role.PATIENT);
+        const capabilityId = await issueLineCapability(line);
+
+        const recovered = availabilityWithCheck(line, capabilityId, async (attempt) => {
+          if (attempt === 1) throw failure();
+        });
+        await expect(recovered.result).resolves.toBe("READY");
+        expect(recovered.check).toHaveBeenCalledTimes(2);
+
+        // The credential is fenced between the attempts: the retry reports the new state, not the first one.
+        const fenced = availabilityWithCheck(line, capabilityId, async (attempt) => {
+          if (attempt > 1) return;
+          await db.user.update({ where: { id: line.userId }, data: { passwordChangeOperationId: randomUUID(), passwordChangeStartedAt: now } });
+          throw failure();
+        });
+        await expect(fenced.result).resolves.toBe("EXPIRED");
+        expect(fenced.check).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([
+        ["exhausted retries", serializationFailures[0][1], 3],
+        ["a lost connection", () => new Prisma.PrismaClientInitializationError("cannot reach database at private-host", "test"), 1],
+        ["an unexpected error", () => new TypeError("private detail"), 1],
+      ] as const)("reports %s as a safe infrastructure error, never as EXPIRED", async (_label, failure, attempts) => {
+        const line = await createLineRecoveryTarget(Role.PATIENT);
+        const capabilityId = await issueLineCapability(line);
+        const failed = availabilityWithCheck(line, capabilityId, async () => { throw failure(); });
+
+        const error: unknown = await failed.result.then(() => null, (reason: unknown) => reason);
+        expect(error).toMatchObject({ code: "INFRASTRUCTURE", message: "Mediated password reset could not be completed" });
+        expect(failed.check).toHaveBeenCalledTimes(attempts);
+        expect(await db.linePasswordRecoveryCapability.findUniqueOrThrow({ where: { id: capabilityId } }))
+          .toMatchObject({ revokedAt: null, claimedAt: null });
+      });
+
+      it("keeps answering a wrong LINE identity before the credential state is read", async () => {
+        const line = await createLineRecoveryTarget(Role.PATIENT);
+        const capabilityId = await issueLineCapability(line);
+        await db.user.update({ where: { id: line.userId }, data: { passwordChangeOperationId: randomUUID(), passwordChangeStartedAt: now } });
+        const other = availabilityWithCheck({ lineUserId: `U${"f".repeat(32)}` }, capabilityId, async () => undefined);
+        await expect(other.result).resolves.toBe("OTHER_LINE");
+        expect(other.check).not.toHaveBeenCalled();
+        await expect(availabilityWithCheck(line, randomUUID(), async () => undefined).result).resolves.toBe("EXPIRED");
+      });
+    });
 
     it("revokes earlier unclaimed Workforce, Patient and LINE capabilities before releasing each unresolved fence", async () => {
       const hospital = await createHospital();

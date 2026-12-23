@@ -169,6 +169,22 @@ describe("LINE webhook ingestion", () => {
     expect(harness.database.$transaction).not.toHaveBeenCalled();
   });
 
+  it("applies a follow through the active Serializable transaction, in ascending binding order, once per event", async () => {
+    const harness = createDatabase();
+    const request = () => signedRequest(envelope([follow(eventId("70"))]));
+
+    // The root double has no binding model or raw query, so any write outside the transaction would throw.
+    await expect(processLineWebhookRequest(request(), harness.database)).resolves.toMatchObject({ accepted: 1, bindingIds: [harness.binding.id] });
+    expect(harness.database.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "Serializable" });
+    expect(harness.transaction.lineAccountBinding.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { lineUserId }, orderBy: { id: "asc" } }),
+    );
+    expect(harness.transaction.$queryRaw).toHaveBeenCalledOnce();
+
+    await expect(processLineWebhookRequest(request(), harness.database)).resolves.toMatchObject({ accepted: 0, duplicates: 1, bindingIds: [] });
+    expect(harness.transaction.lineAccountBinding.updateMany).toHaveBeenCalledOnce();
+  });
+
   it("rejects a signature over different bytes and rejects the wrong destination", async () => {
     const harness = createDatabase();
     const body = envelope([]);
