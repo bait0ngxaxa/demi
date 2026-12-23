@@ -198,7 +198,7 @@ export function isProviderSubject(value: string): boolean {
   );
 }
 
-function hasActiveClaim(
+export function hasActiveClaim(
   activation: Pick<CurrentPatientActivation, "claimedAt" | "claimExpiresAt" | "reconciliationRequiredAt" | "usedAt" | "revokedAt">,
   now: Date,
 ): boolean {
@@ -223,6 +223,14 @@ function hasStaleClaim(
       !activation.usedAt &&
       !activation.revokedAt,
   );
+}
+
+/** An expired claim that may have reached the provider: it is reconciled, never released, whatever the token expiry. */
+export function hasUnresolvedProviderClaim(
+  activation: Parameters<typeof hasStaleClaim>[0] & Pick<CurrentPatientActivation, "providerStartedAt">,
+  now: Date,
+): boolean {
+  return hasStaleClaim(activation, now) && activation.providerStartedAt !== null;
 }
 
 function toPatientActivationTarget(
@@ -484,7 +492,7 @@ async function resolveClaimStateInTransaction(
   const locallyClean =
     target.status === UserStatus.PROVISIONED &&
     target.authSubject === null &&
-    activation.providerStartedAt === null;
+    !hasUnresolvedProviderClaim(activation, now);
 
   if (locallyClean) {
     const released = await transaction.patientActivation.updateMany({

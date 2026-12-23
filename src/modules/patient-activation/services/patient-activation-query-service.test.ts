@@ -19,6 +19,7 @@ const activation = {
   expiresAt: new Date("2026-08-16T12:00:00.000Z"),
   claimedAt: null,
   claimExpiresAt: null,
+  providerStartedAt: null,
   reconciliationRequiredAt: null,
   usedAt: null,
   revokedAt: null,
@@ -59,6 +60,41 @@ describe("patient activation query projection", () => {
         },
       ],
       "IN_PROGRESS",
+    ],
+    [
+      "active claim during the provider request",
+      [
+        {
+          ...activation,
+          claimedAt: new Date("2026-08-15T11:59:00.000Z"),
+          claimExpiresAt: new Date("2026-08-15T12:05:00.000Z"),
+          providerStartedAt: new Date("2026-08-15T11:59:01.000Z"),
+        },
+      ],
+      "IN_PROGRESS",
+    ],
+    [
+      "expired claim that never reached the provider",
+      [
+        {
+          ...activation,
+          claimedAt: new Date("2026-08-15T11:50:00.000Z"),
+          claimExpiresAt: new Date("2026-08-15T11:55:00.000Z"),
+        },
+      ],
+      "ISSUED",
+    ],
+    [
+      "expired claim that may have reached the provider",
+      [
+        {
+          ...activation,
+          claimedAt: new Date("2026-08-15T11:50:00.000Z"),
+          claimExpiresAt: new Date("2026-08-15T11:55:00.000Z"),
+          providerStartedAt: new Date("2026-08-15T11:50:01.000Z"),
+        },
+      ],
+      "RECONCILIATION_REQUIRED",
     ],
     [
       "expired activation",

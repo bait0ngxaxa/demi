@@ -2,6 +2,7 @@ import {
   HospitalStatus,
   MembershipStatus,
   MembershipType,
+  type Prisma,
   PrismaClient,
   Role,
   UserStatus,
@@ -25,7 +26,11 @@ import {
 import {
   hashPatientActivationToken,
 } from "@/modules/patient-activation/services/activation-token-service";
-import { findPatientActivationCandidates } from "@/modules/patient-activation/services/patient-activation-query-service";
+import {
+  findPatientActivationCandidates,
+  getPatientActivationCandidateForRelationship,
+  type PatientActivationStatus,
+} from "@/modules/patient-activation/services/patient-activation-query-service";
 import { accountCreationLegalFields, clearLegalRecords, currentConsentVersionId, publishNewerLegalVersion } from "./support/legal";
 
 const prisma = getPrisma();
@@ -1448,6 +1453,119 @@ describe("patient activation reconciliation atomicity and claim ownership", () =
     expect(deleteProviderIdentity).toHaveBeenCalledExactlyOnceWith(providerSubject);
     expect((await readActivation(target.activationId)).reconciliationRequiredAt).toEqual(claimedAt);
     expect((await readReconciliationAudits()).map(({ metadata }) => metadata)).toEqual([{ hospitalId: target.hospitalId, reason }]);
+  });
+});
+
+describe("patient activation status agrees with the issue service", () => {
+  const issuedAt = new Date("2026-08-15T09:00:00.000Z");
+  const now = new Date("2026-08-15T10:10:00.000Z");
+  const later = new Date("2026-08-16T09:00:00.000Z");
+  const tokenExpired = { expiresAt: new Date("2026-08-15T10:06:00.000Z") };
+  const activeClaim = { claimedAt: new Date("2026-08-15T10:08:00.000Z"), claimExpiresAt: new Date("2026-08-15T10:13:00.000Z") };
+  const expiredClaim = { claimedAt: new Date("2026-08-15T10:00:00.000Z"), claimExpiresAt: new Date("2026-08-15T10:05:00.000Z") };
+  const providerStartedAt = new Date("2026-08-15T10:00:01.000Z");
+  const authSubject = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
+  type Case = {
+    label: string;
+    activation?: Prisma.PatientActivationUncheckedUpdateInput;
+    user?: Prisma.UserUncheckedUpdateInput;
+    status: PatientActivationStatus;
+    mayBeIssued?: boolean;
+    /** Defaults to the activation's own expiry. */
+    expiresAt?: null;
+    /** What a reissue of the same row does: an outcome, or CONFLICT when the service refuses. */
+    issue: "ISSUED" | "ALREADY_ACTIVE" | "RECONCILIATION_REQUIRED" | "CONFLICT";
+  };
+
+  const cases: Case[] = [
+    { label: "fresh link", status: "ISSUED", mayBeIssued: true, issue: "ISSUED" },
+    { label: "active claim before the provider request", activation: activeClaim, status: "IN_PROGRESS", issue: "CONFLICT" },
+    { label: "active claim during the provider request", activation: { ...activeClaim, providerStartedAt }, status: "IN_PROGRESS", issue: "CONFLICT" },
+    { label: "active claim on a link that has expired", activation: { ...activeClaim, ...tokenExpired }, status: "IN_PROGRESS", issue: "CONFLICT" },
+    { label: "expired claim that never reached the provider", activation: expiredClaim, status: "ISSUED", mayBeIssued: true, issue: "ISSUED" },
+    { label: "expired claim that may have reached the provider", activation: { ...expiredClaim, providerStartedAt }, status: "RECONCILIATION_REQUIRED", issue: "RECONCILIATION_REQUIRED" },
+    { label: "expired link that may have reached the provider", activation: { ...expiredClaim, ...tokenExpired, providerStartedAt }, status: "RECONCILIATION_REQUIRED", issue: "RECONCILIATION_REQUIRED" },
+    { label: "existing reconciliation marker", activation: { claimedAt: expiredClaim.claimedAt, reconciliationRequiredAt: now }, status: "RECONCILIATION_REQUIRED", issue: "RECONCILIATION_REQUIRED" },
+    { label: "provider mapping with an expired claim", activation: { ...expiredClaim, providerStartedAt }, user: { authSubject }, status: "RECONCILIATION_REQUIRED", expiresAt: null, issue: "RECONCILIATION_REQUIRED" },
+    { label: "expired link", activation: tokenExpired, status: "EXPIRED", mayBeIssued: true, issue: "ISSUED" },
+    { label: "expired link with an expired clean claim", activation: { ...expiredClaim, ...tokenExpired }, status: "EXPIRED", mayBeIssued: true, issue: "ISSUED" },
+    { label: "used link", activation: { usedAt: now }, status: "NOT_ISSUED", mayBeIssued: true, issue: "ISSUED" },
+    { label: "revoked link", activation: { revokedAt: now }, status: "NOT_ISSUED", mayBeIssued: true, issue: "ISSUED" },
+    { label: "active account", activation: { usedAt: now }, user: { authSubject, status: UserStatus.ACTIVE }, status: "ACTIVE", expiresAt: null, issue: "ALREADY_ACTIVE" },
+    { label: "suspended account", user: { status: UserStatus.SUSPENDED }, status: "RECONCILIATION_REQUIRED", expiresAt: null, issue: "CONFLICT" },
+  ];
+
+  beforeAll(async () => {
+    await prisma.$connect();
+  });
+
+  afterEach(async () => {
+    await clearDatabase();
+  });
+
+  async function fixture(input: Pick<Case, "activation" | "user">) {
+    sequence += 1;
+    const hospital = await createHospital(`INTEGRATION-PA-STATUS-${sequence}`);
+    const { actor } = await createHospitalActor({ hospitalId: hospital.id, hospitalStatus: hospital.status });
+    const patient = await createPatient({ hospitalId: hospital.id, familyName: "สถานะลิงก์" });
+    await issuePatientActivation(actor, { userId: patient.userId, targetHospitalId: hospital.id, reissue: false }, { now: () => issuedAt });
+    await prisma.patientActivation.updateMany({ where: { userId: patient.userId }, data: { expiresAt: later, ...input.activation } });
+    if (input.user) await prisma.user.update({ where: { id: patient.userId }, data: input.user });
+    const lookups = (reader: ActorContext) => [
+      async () => (await findPatientActivationCandidates(
+        reader, { targetHospitalId: hospital.id, lookupType: "NAME", value: "สถานะลิงก์" }, { now: () => now },
+      ))[0],
+      async () => getPatientActivationCandidateForRelationship(
+        reader, { targetHospitalId: hospital.id, patientHospitalRelationshipId: patient.relationshipId }, { now: () => now },
+      ),
+    ];
+    return { hospital, actor, patient, lookups };
+  }
+
+  const persisted = async (userId: string) => ({
+    user: await prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+    activations: await prisma.patientActivation.findMany({ where: { userId } }),
+    audits: await prisma.auditEvent.count(),
+  });
+
+  it.each(cases)("$label: $status", async ({ activation, user, status, mayBeIssued = false, expiresAt, issue }) => {
+    const { hospital, actor, patient, lookups } = await fixture({ activation, user });
+    const before = await persisted(patient.userId);
+
+    for (const lookup of lookups(actor)) {
+      // The exact object: provider state, claims and the auth subject never leave the query service.
+      expect(await lookup()).toEqual({
+        userId: patient.userId,
+        patientProfileId: patient.patientProfileId,
+        hospitalId: hospital.id,
+        displayName: "สมชาย สถานะลิงก์",
+        hospitalNumber: null,
+        accountStatus: before.user.status,
+        activationStatus: status,
+        activationExpiresAt: expiresAt === null ? null : before.activations[0]?.expiresAt,
+        activationMayBeIssued: mayBeIssued,
+      });
+    }
+    // Reading writes no marker and no audit event.
+    expect(await persisted(patient.userId)).toEqual(before);
+
+    const reissue = issuePatientActivation(
+      actor, { userId: patient.userId, targetHospitalId: hospital.id, reissue: true }, { now: () => now },
+    );
+    if (issue === "CONFLICT") {
+      await expect(reissue).rejects.toMatchObject({ code: "CONFLICT" });
+    } else {
+      await expect(reissue).resolves.toMatchObject({ outcome: issue });
+    }
+    expect(mayBeIssued).toBe(issue === "ISSUED");
+  });
+
+  it("keeps the Hospital scope for an unresolved provider outcome", async () => {
+    const { lookups } = await fixture({ activation: { ...expiredClaim, providerStartedAt } });
+    const other = await createHospital("INTEGRATION-PA-STATUS-OTHER");
+    const { actor: outsider } = await createHospitalActor({ hospitalId: other.id, hospitalStatus: other.status });
+    for (const lookup of lookups(outsider)) await expect(lookup()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
 

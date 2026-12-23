@@ -232,6 +232,12 @@ that exact activation is set aside in the unresolved-operation check; every othe
 activation, workforce operation or recovery still refuses the attempt. An expired
 lease never extends the ten-minute capability.
 
+The Hospital lookup uses the same claim predicates and stays read-only. An active
+claim shows `IN_PROGRESS`; an expired claim that may have reached the provider
+shows `RECONCILIATION_REQUIRED` and offers no issue action, even before the marker
+is stored. The next completion or issue request that reaches the service stores the
+marker and its audit event.
+
 The same logic handles a process crash after the claim transaction commits. A
 process crash after local provider mapping but before `User.ACTIVE` is therefore
 not silently converted into a new activation or an automatic status repair.
