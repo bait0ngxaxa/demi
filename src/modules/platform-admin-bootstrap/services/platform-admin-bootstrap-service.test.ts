@@ -36,11 +36,13 @@ type DatabaseOptions = {
   userStatus?: UserStatus;
   finalTransactionError?: Error;
   compensationDeleteCount?: number;
+  detachCount?: number;
 };
 
 function createDatabase(options: DatabaseOptions = {}): {
   database: PlatformAdminBootstrapDatabase;
   transaction: {
+    $queryRaw: ReturnType<typeof vi.fn>;
     person: {
       create: ReturnType<typeof vi.fn>;
       deleteMany: ReturnType<typeof vi.fn>;
@@ -68,12 +70,15 @@ function createDatabase(options: DatabaseOptions = {}): {
     personId,
     authSubject: providerSubject,
     status: userStatus,
+    person: { identityKeyHash: "unit-identity-hash" },
     roles: [],
     memberships: [],
+    legalAcceptances: [],
   };
 
   const transaction = {
     ...legalTablesMock(),
+    $queryRaw: vi.fn().mockResolvedValue([]),
     person: {
       create: vi.fn().mockResolvedValue({ id: personId }),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -84,7 +89,9 @@ function createDatabase(options: DatabaseOptions = {}): {
     user: {
       create: vi.fn().mockResolvedValue({ id: userId }),
       findUnique: vi.fn().mockResolvedValue(user),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn(async ({ data }: { data: { authSubject?: null } }) => ({
+        count: data.authSubject === null ? options.detachCount ?? 1 : 1,
+      })),
       deleteMany: vi
         .fn()
         .mockResolvedValue({ count: options.compensationDeleteCount ?? 1 }),
@@ -306,7 +313,16 @@ describe("platform admin bootstrap application service", () => {
     ).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
 
     expect(deleteProviderIdentity).toHaveBeenCalledWith(providerSubject);
-    expect(database.$transaction).toHaveBeenCalledTimes(3);
+    // Identity creation, finalization, mapping detachment, local cleanup.
+    expect(database.$transaction).toHaveBeenCalledTimes(4);
+    const detachment = transaction.user.updateMany.mock.invocationCallOrder[0] ?? Infinity;
+    expect(detachment).toBeLessThan(deleteProviderIdentity.mock.invocationCallOrder[0] ?? 0);
+    expect(transaction.user.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: userId, personId, authSubject: providerSubject, status: UserStatus.PROVISIONED, roles: { none: {} }, memberships: { none: {} },
+      }),
+      data: { authSubject: null },
+    });
     expect(transaction.userRole.create).not.toHaveBeenCalled();
     expect(transaction.auditEvent.create).not.toHaveBeenCalled();
   });
@@ -352,7 +368,7 @@ describe("platform admin bootstrap application service", () => {
   it("fails closed when the target User is no longer PROVISIONED", async () => {
     const { database, transaction } = createDatabase({
       userStatus: UserStatus.ACTIVE,
-      compensationDeleteCount: 0,
+      detachCount: 0,
     });
     const provisionIdentity = createProvisioner();
     const deleteProviderIdentity = vi.fn().mockResolvedValue(undefined);
@@ -368,6 +384,7 @@ describe("platform admin bootstrap application service", () => {
       requiresReconciliation: true,
     });
 
+    expect(deleteProviderIdentity).not.toHaveBeenCalled();
     expect(transaction.userRole.create).not.toHaveBeenCalled();
     expect(transaction.auditEvent.create).not.toHaveBeenCalled();
   });

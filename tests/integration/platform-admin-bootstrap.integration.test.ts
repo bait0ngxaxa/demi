@@ -1,4 +1,4 @@
-import { Role, UserStatus } from "@prisma/client";
+import { PrismaClient, Role, UserStatus } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPrisma } from "@/lib/db/prisma";
@@ -285,7 +285,8 @@ describe("Phase 3C platform admin bootstrap PostgreSQL workflow", () => {
     expect(user?.status).toBe(UserStatus.ACTIVE);
     expect(user?.authSubject).toBe(providerSubject);
     expect(user?.roles).toHaveLength(0);
-    expect(deleteProviderIdentity).toHaveBeenCalledWith(providerSubject);
+    // The User is ACTIVE, so its credential is never destroyed: an operator reconciles it.
+    expect(deleteProviderIdentity).not.toHaveBeenCalled();
     expect(await prisma.userRole.count({ where: { role: Role.ADMIN } })).toBe(0);
     expect(await prisma.auditEvent.count()).toBe(0);
   });
@@ -328,6 +329,285 @@ describe("Phase 3C platform admin bootstrap PostgreSQL workflow", () => {
     expect(deletedProviderSubjects.length).toBeLessThanOrEqual(1);
     expect(deletedProviderSubjects.every((subject) => providerSubjects.has(subject))).toBe(true);
   });
+});
+
+describe("platform admin bootstrap ambiguous finalization and compensation", () => {
+  const subject = "66666666-6666-4666-8666-666666666666";
+  /** Interactive transactions in order: 1 identity, 2 finalization, 3 mapping detachment, 4 local cleanup. */
+  const FINALIZATION = 2;
+  const DETACHMENT = 3;
+  const LOCAL_CLEANUP = 4;
+  const lostConnection = () => new Error("Server has closed the connection");
+
+  type Transact = (...args: unknown[]) => Promise<unknown>;
+  type Intercept = (call: number, run: () => Promise<unknown>) => Promise<unknown>;
+
+  /** Every statement and transaction still runs on PostgreSQL; only the outcome the service observes is altered. */
+  function interceptedDatabase(intercept: Intercept, readUser?: () => Promise<unknown>): PrismaClient {
+    let calls = 0;
+    return new Proxy(prisma, {
+      get(target, property) {
+        if (property === "$transaction") {
+          return (...args: unknown[]) => {
+            calls += 1;
+            return intercept(calls, () => (target.$transaction as unknown as Transact)(...args));
+          };
+        }
+        if (property === "user" && readUser) {
+          return new Proxy(target.user, {
+            get: (delegate, method) => method === "findUnique" ? readUser : Reflect.get(delegate, method),
+          });
+        }
+        return Reflect.get(target, property);
+      },
+    });
+  }
+
+  function failBefore(call: number): Intercept {
+    return (current, run) => current === call ? Promise.reject(lostConnection()) : run();
+  }
+
+  const readTarget = () => prisma.user.findFirstOrThrow({
+    select: { id: true, status: true, authSubject: true, roles: { select: { role: true } } },
+  });
+
+  beforeEach(async () => {
+    await clearDatabase();
+  });
+
+  afterAll(async () => {
+    await clearDatabase();
+  });
+
+  it("recovers a finalization that committed although its acknowledgement was lost", async () => {
+    const deleteProviderIdentity = vi.fn(async () => undefined);
+    const database = interceptedDatabase(async (call, run) => {
+      const result = await run();
+      if (call === FINALIZATION) throw lostConnection();
+      return result;
+    });
+
+    const result = await bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+      ...createDependencies(subject, deleteProviderIdentity), database,
+    });
+
+    expect(deleteProviderIdentity).not.toHaveBeenCalled();
+    expect(await readTarget()).toEqual({
+      id: result.userId, status: UserStatus.ACTIVE, authSubject: subject, roles: [{ role: Role.ADMIN }],
+    });
+    expect(await prisma.legalAcceptance.count({ where: { userId: result.userId } })).toBe(1);
+    expect(await prisma.auditEvent.count({ where: { action: "platform_admin.bootstrapped" } })).toBe(1);
+  });
+
+  it("recovers a finalization that commits only after the outcome was first read", async () => {
+    const otherConnection = new PrismaClient();
+    const deleteProviderIdentity = vi.fn(async () => undefined);
+    let commitLate: (() => Promise<unknown>) | null = null;
+    const database = interceptedDatabase(async (call, run) => {
+      if (call === FINALIZATION) {
+        commitLate = run;
+        throw lostConnection();
+      }
+      if (call === DETACHMENT) await commitLate?.();
+      return run();
+    });
+
+    try {
+      const result = await bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+        ...createDependencies(subject, deleteProviderIdentity), database,
+      });
+      expect(deleteProviderIdentity).not.toHaveBeenCalled();
+      expect(await otherConnection.user.findUniqueOrThrow({ where: { id: result.userId }, select: { status: true, authSubject: true } }))
+        .toEqual({ status: UserStatus.ACTIVE, authSubject: subject });
+    } finally {
+      await otherConnection.$disconnect();
+    }
+  });
+
+  it("waits for a transaction still holding the User and preserves the identity it activates", async () => {
+    const otherConnection = new PrismaClient();
+    const deleteProviderIdentity = vi.fn(async () => undefined);
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let holder: Promise<unknown> = Promise.resolve();
+    const database = interceptedDatabase(async (call, run) => {
+      if (call === FINALIZATION) throw lostConnection();
+      if (call !== DETACHMENT) return run();
+      const { id } = await readTarget();
+      let signalLocked: () => void = () => undefined;
+      const locked = new Promise<void>((resolve) => { signalLocked = resolve; });
+      holder = otherConnection.$transaction(async (transaction) => {
+        await transaction.user.update({ where: { id }, data: { status: UserStatus.ACTIVE } });
+        signalLocked();
+        await released;
+      });
+      await locked;
+      const detachment = run();
+      // The compensation must be queued behind the row lock before the other transaction may commit.
+      await vi.waitFor(async () => {
+        const waiting = await prisma.$queryRaw<{ count: number }[]>`
+          SELECT count(*)::int AS "count" FROM pg_locks WHERE NOT granted`;
+        expect(waiting[0]?.count).toBeGreaterThan(0);
+      });
+      release();
+      return detachment;
+    });
+
+    try {
+      await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+        ...createDependencies(subject, deleteProviderIdentity), database,
+      })).rejects.toMatchObject({ requiresReconciliation: true });
+      await holder;
+      expect(deleteProviderIdentity).not.toHaveBeenCalled();
+      expect(await readTarget()).toMatchObject({ status: UserStatus.ACTIVE, authSubject: subject, roles: [] });
+    } finally {
+      release();
+      await otherConnection.$disconnect();
+    }
+  });
+
+  it("compensates a finalization that failed before commit, detaching the mapping before the provider call", async () => {
+    let mappingAtDeletion: string | null | undefined;
+    const deleteProviderIdentity = vi.fn(async () => {
+      mappingAtDeletion = (await readTarget()).authSubject;
+    });
+
+    await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+      ...createDependencies(subject, deleteProviderIdentity), database: interceptedDatabase(failBefore(FINALIZATION)),
+    })).rejects.toSatisfy((error: unknown) =>
+      error instanceof InfrastructureError && !("requiresReconciliation" in error));
+
+    expect(deleteProviderIdentity).toHaveBeenCalledExactlyOnceWith(subject);
+    expect(mappingAtDeletion).toBeNull();
+    expect(await prisma.user.count()).toBe(0);
+    expect(await prisma.person.count()).toBe(0);
+    expect(await prisma.userRole.count()).toBe(0);
+    expect(await prisma.auditEvent.count()).toBe(0);
+  });
+
+  it("deletes nothing when the finalization outcome cannot be read", async () => {
+    const deleteProviderIdentity = vi.fn(async () => undefined);
+    let failReads = false;
+    const readUser = vi.fn(async () => {
+      if (failReads) throw lostConnection();
+      return prisma.user.findFirstOrThrow();
+    });
+    const database = interceptedDatabase(async (call, run) => {
+      if (call !== FINALIZATION) return run();
+      failReads = true;
+      throw lostConnection();
+    }, readUser);
+
+    await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+      ...createDependencies(subject, deleteProviderIdentity), database,
+    })).rejects.toMatchObject({ requiresReconciliation: true });
+
+    expect(deleteProviderIdentity).not.toHaveBeenCalled();
+    expect(await readTarget()).toMatchObject({ status: UserStatus.PROVISIONED, authSubject: subject });
+  });
+
+  it.each([
+    ["the mapping changed", { authSubject: "77777777-7777-4777-8777-777777777777" }],
+    ["the User became ACTIVE", { status: UserStatus.ACTIVE }],
+    ["the User gained authority", { roles: { create: { role: Role.HOSPITAL } } }],
+  ])("deletes nothing when %s before the conditional detachment", async (_label, change) => {
+    const deleteProviderIdentity = vi.fn(async () => undefined);
+    const database = interceptedDatabase(async (call, run) => {
+      if (call === FINALIZATION) throw lostConnection();
+      if (call === DETACHMENT) await prisma.user.update({ where: { id: (await readTarget()).id }, data: change });
+      return run();
+    });
+
+    await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+      ...createDependencies(subject, deleteProviderIdentity), database,
+    })).rejects.toMatchObject({ requiresReconciliation: true });
+
+    expect(deleteProviderIdentity).not.toHaveBeenCalled();
+    expect((await readTarget()).authSubject).toBe("authSubject" in change ? change.authSubject : subject);
+  });
+
+  it("does not take another administrator for its own success", async () => {
+    const deleteProviderIdentity = vi.fn(async () => undefined);
+    let otherAdminId = "";
+    const database = interceptedDatabase(async (call, run) => {
+      if (call === FINALIZATION) {
+        const other = await prisma.user.create({
+          data: {
+            status: UserStatus.ACTIVE,
+            person: { create: { identityKeyHash: "integration-other-admin" } },
+            roles: { create: { role: Role.ADMIN } },
+          },
+        });
+        otherAdminId = other.id;
+      }
+      return run();
+    });
+
+    await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+      ...createDependencies(subject, deleteProviderIdentity), database,
+    })).rejects.toMatchObject({ code: "CONFLICT" });
+
+    expect(deleteProviderIdentity).toHaveBeenCalledExactlyOnceWith(subject);
+    expect(await prisma.user.findMany({ select: { id: true } })).toEqual([{ id: otherAdminId }]);
+  });
+
+  it("keeps a recoverable local identity when provider deletion fails after the detachment", async () => {
+    const provisionIdentity = async ({ userId }: { userId: string }) => {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { authSubject: subject, providerLoginAlias: `${userId}@auth.demi.internal` },
+      });
+      return { userId, authSubject: subject };
+    };
+
+    await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+      provisionIdentity,
+      deleteProviderIdentity: async () => { throw new Error("provider unavailable"); },
+      database: interceptedDatabase(failBefore(FINALIZATION)),
+    })).rejects.toMatchObject({ requiresReconciliation: true });
+
+    const user = await prisma.user.findFirstOrThrow({ select: { id: true, status: true, authSubject: true, providerLoginAlias: true } });
+    expect(user).toEqual({
+      id: user.id, status: UserStatus.PROVISIONED, authSubject: null, providerLoginAlias: `${user.id}@auth.demi.internal`,
+    });
+    expect(await prisma.userRole.count()).toBe(0);
+  });
+
+  it.each([["detachment", DETACHMENT, 0], ["local cleanup", LOCAL_CLEANUP, 1]])(
+    "requires reconciliation when the %s transaction fails",
+    async (_label, call, providerDeletions) => {
+      const deleteProviderIdentity = vi.fn(async () => undefined);
+      const database = interceptedDatabase((current, run) =>
+        current === FINALIZATION || current === call ? Promise.reject(lostConnection()) : run());
+
+      await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+        ...createDependencies(subject, deleteProviderIdentity), database,
+      })).rejects.toMatchObject({ requiresReconciliation: true });
+
+      expect(deleteProviderIdentity).toHaveBeenCalledTimes(providerDeletions);
+      expect(await readTarget()).toMatchObject({ status: UserStatus.PROVISIONED, roles: [] });
+    },
+  );
+
+  it.each([["still ours", null, 1], ["changed", "77777777-7777-4777-8777-777777777777", 0]])(
+    "after an unreadable provider mapping, compensates only when the identity is proven %s",
+    async (_label, changedSubject, providerDeletions) => {
+      const deleteProviderIdentity = vi.fn(async () => undefined);
+      const database = interceptedDatabase((_call, run) => run(), async () => {
+        if (changedSubject) {
+          await prisma.user.update({ where: { id: (await readTarget()).id }, data: { authSubject: changedSubject } });
+        }
+        throw lostConnection();
+      });
+
+      await expect(bootstrapPlatformAdmin(inputFor(nationalIds.happy), {
+        ...createDependencies(subject, deleteProviderIdentity), database,
+      })).rejects.toMatchObject({ code: "INFRASTRUCTURE" });
+
+      expect(deleteProviderIdentity).toHaveBeenCalledTimes(providerDeletions);
+      expect(await prisma.user.count()).toBe(changedSubject ? 1 : 0);
+    },
+  );
 });
 
 describe("LG-1 operator legal acceptance at platform admin bootstrap (ADR-0028)", () => {
