@@ -2409,6 +2409,8 @@ model PatientActivation {
   expiresAt       DateTime
   claimedAt       DateTime?
   claimExpiresAt  DateTime?
+  /// Committed before the first provider request of a claim: from then on an expired lease is not reusable.
+  providerStartedAt DateTime?
   reconciliationRequiredAt DateTime?
   usedAt          DateTime?
   revokedAt       DateTime?
