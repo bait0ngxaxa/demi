@@ -962,7 +962,9 @@ async function getLinePasswordRecoveryAvailabilityForLocator(
       await lockFirstCredentialOperation(transaction, record.userId);
       try {
         await assertPasswordChangeRecoveryAvailable(transaction, record.userId);
-      } catch {
+      } catch (error: unknown) {
+        // Only the fenced credential reads as an unusable link; a database error must reach the retrying runner intact.
+        if (!(error instanceof ConflictError)) throw error;
         return "EXPIRED";
       }
       const refreshed = await findReset(transaction, locator);
