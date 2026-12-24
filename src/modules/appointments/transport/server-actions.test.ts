@@ -2,7 +2,7 @@ import { AppointmentStatus, HospitalStatus, MembershipStatus, MembershipType, Ro
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
-import { ConflictError, ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
+import { ConflictError, ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 
 const mockedActor = vi.hoisted(() => vi.fn());
 const mockedCreate = vi.hoisted(() => vi.fn());
@@ -38,6 +38,7 @@ vi.mock("../services/appointment-service", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: mockedRevalidatePath }));
 
+import { APPOINTMENT_TIME_NOT_FUTURE_ERROR } from "../domain/appointment-definitions";
 import {
   initialAppointmentActionState,
   initialAppointmentInteractionActionState,
@@ -449,6 +450,25 @@ describe("Appointment Server Actions", () => {
       code: "FORBIDDEN",
       message: "บัญชีนี้ไม่มีสิทธิ์จัดการนัดหมายสำหรับผู้ป่วยรายนี้",
     });
+  });
+
+  it("H-05: tells staff that the time must be in the future, and keeps the general text for other input errors", async () => {
+    const actions = [
+      () => createAppointmentAction(initialAppointmentActionState, createFormData()),
+      () => rescheduleAppointmentAction(initialAppointmentActionState, rescheduleFormData()),
+    ];
+    for (const run of actions) {
+      mockedCreate.mockRejectedValue(new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR));
+      mockedReschedule.mockRejectedValue(new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR));
+      await expect(run()).resolves.toEqual({ status: "ERROR", code: "INVALID_INPUT", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" });
+
+      mockedCreate.mockRejectedValue(new ValidationError("other"));
+      mockedReschedule.mockRejectedValue(new ValidationError("other"));
+      await expect(run()).resolves.toMatchObject({
+        code: "INVALID_INPUT",
+        message: "กรุณาตรวจสอบวันเวลา ประเภท และรายละเอียดนัดหมายก่อนส่งอีกครั้ง",
+      });
+    }
   });
 
   it("parses reschedule fields without accepting a creation nonce", async () => {

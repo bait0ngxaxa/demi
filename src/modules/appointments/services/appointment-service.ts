@@ -44,6 +44,7 @@ import {
   APPOINTMENT_REQUEST_CANCEL_CAPABILITY,
 } from "../policies/appointment-policy";
 import {
+  APPOINTMENT_TIME_NOT_FUTURE_ERROR,
   LEGACY_EDUCATION_APPOINTMENT_TYPE,
   type AppointmentLocationValue,
   type AppointmentTypeValue,
@@ -239,6 +240,16 @@ function toDate(value: string, label: string): Date {
   }
 
   return parsed;
+}
+
+/**
+ * An Appointment is never booked in, or moved to, the past. Lives here and not in the request schemas: they have
+ * no clock and run before a replayed submission is known.
+ */
+function assertAppointmentTimeIsFuture(scheduledAt: Date, now: Date): void {
+  if (scheduledAt.getTime() <= now.getTime()) {
+    throw new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR);
+  }
 }
 
 function nullableText(value: string | null | undefined): string | null {
@@ -456,6 +467,7 @@ async function createInTransaction(
     return toMutationResult(existing, access.target.hospitalId);
   }
 
+  assertAppointmentTimeIsFuture(fields.scheduledAt, now);
   await assertResponsibleUserIsEligible(transaction, access.target.hospitalId, fields.responsibleUserId);
   await assertAssignedOsmIsEligible(transaction, {
     hospitalId: access.target.hospitalId,
@@ -739,6 +751,11 @@ async function rescheduleInTransaction(
 
   if (current.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
     throw new ConflictError("This Appointment changed before it was rescheduled");
+  }
+
+  // An overdue Appointment keeps its time while its note, place or assignee is edited.
+  if (fields.scheduledAt.getTime() !== current.scheduledAt.getTime()) {
+    assertAppointmentTimeIsFuture(fields.scheduledAt, now);
   }
 
   await assertResponsibleUserIsEligible(

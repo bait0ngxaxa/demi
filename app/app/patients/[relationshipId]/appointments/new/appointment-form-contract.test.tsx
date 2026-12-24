@@ -16,7 +16,9 @@ import {
   captureSubmittedFormData,
   expectFormContract,
   installFormContractEnvironment,
+  interactWithForm,
   setFieldValue,
+  settleForm,
   submitForm,
 } from "../../../../../../tests/support/form-contract";
 
@@ -149,6 +151,66 @@ describe("Appointment form ↔ appointment server actions", () => {
 
     expect(expectFormContract(payload, { fields: RESCHEDULE_FORM_FIELDS, parse: buildRescheduleInput, schema: appointmentRescheduleRequestSchema }))
       .toMatchObject({ rescheduleRequestId: ids.rescheduleRequest });
+  });
+});
+
+describe("H-05: the entered values stay after the time is refused", () => {
+  const refused = { status: "ERROR", code: "INVALID_INPUT", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" };
+
+  function fieldValues(container: HTMLElement): Record<string, string> {
+    return Object.fromEntries([...container.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[id^="appointment-"]')]
+      .filter((field) => "value" in field && field.id !== "")
+      .map((field) => [field.id, field.value]));
+  }
+
+  it("create keeps every field and shows the message", async () => {
+    actions.create.mockResolvedValue(refused);
+    await interactWithForm({
+      render: () => <AppointmentForm {...common} mode="create" submissionNonce={ids.nonce} />,
+      interact: async (container) => {
+        setFieldValue(container.querySelector("#appointment-type"), "ASSESSMENT");
+        setFieldValue(container.querySelector("#appointment-location-type"), "OTHER");
+        fillDetails(container);
+        const entered = fieldValues(container);
+        await settleForm();
+
+        expect(container.querySelector('[role="alert"]')?.textContent).toContain(refused.message);
+        expect(fieldValues(container)).toEqual(entered);
+        expect(entered).toMatchObject({
+          "appointment-scheduled-at": "2026-11-25T09:30", "appointment-type": "ASSESSMENT", "appointment-location-type": "OTHER",
+        });
+      },
+    });
+  });
+
+  it("a reschedule request whose preferred time has passed is submitted, refused with the message, and keeps that time", async () => {
+    actions.reschedule.mockResolvedValue(refused);
+    const passed = "2026-01-05T02:30:00.000Z";
+    const payload = await captureSubmittedFormData({
+      render: () => (
+        <AppointmentForm
+          {...common}
+          appointment={{ ...existing, scheduledAt: passed }}
+          mode="reschedule"
+          reschedulePreferredDates={[passed]}
+          rescheduleReason="ติดธุระ"
+          rescheduleRequestId={ids.rescheduleRequest}
+        />
+      ),
+      action: actions.reschedule,
+      interact: async (container) => {
+        const time = container.querySelector<HTMLInputElement>("#appointment-scheduled-at");
+        expect(time?.value).toBe("2026-01-05T09:30");
+        // No native limit: it would also block editing the note of an overdue appointment.
+        expect(time?.hasAttribute("min")).toBe(false);
+        const form = container.querySelector("form");
+        submitForm(form, form?.querySelector<HTMLButtonElement>('button[type="submit"]'));
+        await settleForm();
+        expect(container.querySelector('[role="alert"]')?.textContent).toContain(refused.message);
+        expect(time?.value).toBe("2026-01-05T09:30");
+      },
+    });
+    expect(payload.get("scheduledAt")).toBe("2026-01-05T09:30:00+07:00");
   });
 });
 

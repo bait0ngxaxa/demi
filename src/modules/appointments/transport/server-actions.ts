@@ -13,6 +13,10 @@ import {
 import { ApplicationError } from "@/shared/errors/application-error";
 
 import {
+  APPOINTMENT_TIME_NOT_FUTURE_ERROR,
+  APPOINTMENT_TIME_NOT_FUTURE_MESSAGE,
+} from "../domain/appointment-definitions";
+import {
   appointmentCreateRequestSchema,
   appointmentAcknowledgementRequestSchema,
   appointmentAssignmentAcceptanceRequestSchema,
@@ -58,6 +62,10 @@ function mapAppointmentError(error: unknown, operation: "create" | "reschedule" 
   message: string;
 } {
   if (error instanceof ApplicationError) {
+    if (error.code === "VALIDATION" && error.message === APPOINTMENT_TIME_NOT_FUTURE_ERROR) {
+      return { code: "INVALID_INPUT", message: APPOINTMENT_TIME_NOT_FUTURE_MESSAGE };
+    }
+
     if (error.code === "VALIDATION") {
       return {
         code: "INVALID_INPUT",

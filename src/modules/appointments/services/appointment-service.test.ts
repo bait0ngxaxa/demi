@@ -18,6 +18,7 @@ vi.mock("@/modules/audit/services/audit-service", () => ({
   recordAuditEvent: mockedAudit,
 }));
 
+import { APPOINTMENT_TIME_NOT_FUTURE_ERROR } from "../domain/appointment-definitions";
 import {
   cancelAppointment,
   completeAppointment,
@@ -435,7 +436,7 @@ describe("Appointment service", () => {
     await createAppointment(
       hospitalActor,
       validInput({ responsibleUserId: null, note: " note " }),
-      { database },
+      { database, now: () => now },
     );
     await expect(
       createAppointment(
@@ -469,9 +470,72 @@ describe("Appointment service", () => {
   it("revalidates responsible staff against active direct membership in the same Hospital", async () => {
     const { database } = createDatabase({ responsibleEligible: false });
 
-    await expect(createAppointment(hospitalActor, validInput(), { database })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(createAppointment(hospitalActor, validInput(), { database, now: () => now })).rejects.toMatchObject({
+      code: "VALIDATION",
+      message: "The selected responsible person is not eligible for this Hospital",
+    });
+  });
+
+  it.each([
+    ["1 ms before now", -1, false],
+    ["at now", 0, false],
+    ["1 ms after now", 1, true],
+  ] as const)("H-05: creates an Appointment %s only when it is in the future", async (_label, offsetMs, allowed) => {
+    const { database, transaction } = createDatabase();
+    const operation = createAppointment(hospitalActor, validInput(), {
+      database,
+      now: () => new Date(scheduledAt.getTime() - offsetMs),
+    });
+
+    if (allowed) {
+      await expect(operation).resolves.toMatchObject({ appointmentId });
+    } else {
+      await expect(operation).rejects.toMatchObject({ code: "VALIDATION", message: APPOINTMENT_TIME_NOT_FUTURE_ERROR });
+    }
+    expect(transaction.patientAppointment.create).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(mockedAudit).toHaveBeenCalledTimes(allowed ? 1 : 0);
+  });
+
+  it("H-05: replays a create after its time has passed", async () => {
+    const { database, transaction } = createDatabase({ existing: appointmentRecord() });
+
+    await expect(createAppointment(hospitalActor, validInput(), {
+      database,
+      now: () => new Date(scheduledAt.getTime() + 60_000),
+    })).resolves.toMatchObject({ appointmentId });
+    expect(transaction.patientAppointment.create).not.toHaveBeenCalled();
+  });
+
+  it("H-05: refuses to move an Appointment to the past, but lets an overdue one be edited in place or moved ahead", async () => {
+    const overdueNow = new Date(scheduledAt.getTime() + 60_000);
+    const overdue = appointmentRecord();
+    const dependencies = (database: AppointmentDatabase) => ({ database, now: () => overdueNow });
+
+    const toPast = createDatabase({ findFirstResults: [overdue, overdue] });
+    await expect(rescheduleAppointment(
+      hospitalActor,
+      rescheduleInput({ scheduledAt: overdueNow.toISOString() }),
+      dependencies(toPast.database),
+    )).rejects.toMatchObject({ code: "VALIDATION", message: APPOINTMENT_TIME_NOT_FUTURE_ERROR });
+    expect(toPast.transaction.patientAppointment.updateMany).not.toHaveBeenCalled();
+
+    // A stale version is still reported as a conflict, before the time is judged.
+    const stale = createDatabase({ findFirstResults: [appointmentRecord({ updatedAt: new Date(now.getTime() + 1) })] });
+    await expect(rescheduleAppointment(
+      hospitalActor,
+      rescheduleInput({ scheduledAt: overdueNow.toISOString() }),
+      dependencies(stale.database),
+    )).rejects.toBeInstanceOf(ConflictError);
+
+    for (const nextScheduledAt of [scheduledAt, new Date(overdueNow.getTime() + 1)]) {
+      const edited = createDatabase({ findFirstResults: [overdue, overdue] });
+      await expect(rescheduleAppointment(
+        hospitalActor,
+        rescheduleInput({ scheduledAt: nextScheduledAt.toISOString(), note: "แก้ไขหมายเหตุ" }),
+        dependencies(edited.database),
+      )).resolves.toMatchObject({ appointmentId });
+      expect(edited.transaction.patientAppointment.updateMany).toHaveBeenCalledOnce();
+    }
   });
 
   it("rejects client authority fields before touching the database", async () => {
@@ -592,7 +656,7 @@ describe("Appointment service", () => {
     mockedAudit.mockRejectedValue(new InfrastructureError("audit unavailable"));
     const { database } = createDatabase();
 
-    await expect(createAppointment(hospitalActor, validInput(), { database })).rejects.toBeInstanceOf(
+    await expect(createAppointment(hospitalActor, validInput(), { database, now: () => now })).rejects.toBeInstanceOf(
       InfrastructureError,
     );
   });

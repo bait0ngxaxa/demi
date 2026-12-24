@@ -1195,9 +1195,11 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
       const scheduledAt = scenario.status === AppointmentStatus.NO_SHOW
         ? bangkokIso(new Date(Date.now() - 60 * 1000))
         : undefined;
+      // Booked an hour ago, when the time was still ahead (H-05).
       const terminalAppointment = await createAppointment(
         owner.actor,
         appointmentInput(patient.relationshipId, scheduledAt ? { scheduledAt } : {}),
+        scheduledAt ? { now: () => new Date(Date.now() - 60 * 60 * 1000) } : {},
       );
       const pendingRequest = await requestOwnPatientAppointmentCancellation(patientActor, {
         patientHospitalRelationshipId: patient.relationshipId,
@@ -1256,6 +1258,8 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
       appointmentInput(patient.relationshipId, {
         scheduledAt: bangkokIso(new Date(Date.now() - 60 * 1000)),
       }),
+      // Booked an hour ago, when the time was still ahead (H-05).
+      { now: () => new Date(Date.now() - 60 * 60 * 1000) },
     );
     const noShow = await markAppointmentNoShow(
       owner.actor,
@@ -3286,6 +3290,84 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
       .rejects.toBeInstanceOf(ForbiddenError);
     await expect(rescheduleAppointment(currentOsm.actor, rescheduleInput(patient.relationshipId, own.appointmentId, own.updatedAt, { locationType: "HOME_VISIT", assignedOsmUserId: currentOsm.userId })))
       .resolves.toMatchObject({ status: AppointmentStatus.SCHEDULED });
+  });
+});
+
+describe("An Appointment is never booked in, or moved to, the past (H-05)", () => {
+  const HOUR = 60 * 60 * 1000;
+  const refused = { code: "VALIDATION", message: "The appointment time must be in the future" };
+
+  beforeAll(async () => {
+    await prisma.$connect();
+    await clearDatabase();
+  });
+  afterEach(clearDatabase);
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function setup() {
+    const hospital = await createHospital("H05");
+    const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
+    const osm = await createOsmActor(hospital.id);
+    const patient = await provisionPatient(owner.actor, {
+      identity: { namespace: "appointment-past-integration", value: randomUUID() },
+      targetHospitalId: hospital.id,
+      givenName: "ผู้ป่วย",
+      familyName: "นัดย้อนหลัง",
+    });
+    await activateProvisionedPatient(patient.userId);
+    await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: patient.relationshipId, osmUserId: osm.userId });
+    return { owner, osm, relationshipId: patient.relationshipId };
+  }
+
+  it("refuses a time before or at now for staff and อสม., writes nothing, and accepts the next millisecond", async () => {
+    const { owner, osm, relationshipId } = await setup();
+    const now = new Date();
+    const at = (offsetMs: number) => ({ scheduledAt: bangkokIso(new Date(now.getTime() + offsetMs)) });
+    const audits = await prisma.auditEvent.count();
+    const notifications = await prisma.appointmentLineNotification.count();
+
+    for (const offsetMs of [-1, 0]) {
+      await expect(createAppointment(owner.actor, appointmentInput(relationshipId, at(offsetMs)), { now: () => now })).rejects.toMatchObject(refused);
+      await expect(createAppointment(osm.actor, appointmentInput(relationshipId, { ...at(offsetMs), locationType: "HOME_VISIT" }), { now: () => now }))
+        .rejects.toMatchObject(refused);
+    }
+    expect(await prisma.patientAppointment.count()).toBe(0);
+    expect(await prisma.auditEvent.count()).toBe(audits);
+    expect(await prisma.appointmentLineNotification.count()).toBe(notifications);
+
+    await expect(createAppointment(owner.actor, appointmentInput(relationshipId, at(1)), { now: () => now })).resolves.toMatchObject({ status: AppointmentStatus.SCHEDULED });
+  });
+
+  it("replays an identical booking after its time has passed", async () => {
+    const { owner, relationshipId } = await setup();
+    const input = appointmentInput(relationshipId);
+    const created = await createAppointment(owner.actor, input);
+    const later = { now: () => new Date(Date.now() + 48 * HOUR) };
+    await expect(createAppointment(owner.actor, input, later)).resolves.toMatchObject({ appointmentId: created.appointmentId });
+    await expect(createAppointment(owner.actor, { ...input, submissionNonce: randomUUID() }, later)).rejects.toMatchObject(refused);
+    expect(await prisma.patientAppointment.count()).toBe(1);
+  });
+
+  it("does not move an Appointment to the past, but edits an overdue one in place and moves it ahead", async () => {
+    const { owner, relationshipId } = await setup();
+    const input = appointmentInput(relationshipId);
+    const created = await createAppointment(owner.actor, input);
+    const past = { scheduledAt: bangkokIso(new Date(Date.now() - 1)) };
+    await expect(rescheduleAppointment(owner.actor, rescheduleInput(relationshipId, created.appointmentId, created.updatedAt, past))).rejects.toMatchObject(refused);
+
+    const overdueNow = new Date(Date.now() + 48 * HOUR);
+    const deps = { now: () => overdueNow };
+    const edited = await rescheduleAppointment(owner.actor, rescheduleInput(relationshipId, created.appointmentId, created.updatedAt, {
+      scheduledAt: input.scheduledAt, note: "แก้ไขหมายเหตุของนัดที่เลยเวลา", responsibleUserId: owner.userId,
+    }), deps);
+    expect(await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId }, select: { note: true, responsibleUserId: true, scheduledAt: true } }))
+      .toEqual({ note: "แก้ไขหมายเหตุของนัดที่เลยเวลา", responsibleUserId: owner.userId, scheduledAt: new Date(String(input.scheduledAt)) });
+
+    const ahead = new Date(overdueNow.getTime() + HOUR);
+    await rescheduleAppointment(owner.actor, rescheduleInput(relationshipId, created.appointmentId, edited.updatedAt, { scheduledAt: bangkokIso(ahead) }), deps);
+    expect((await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId } })).scheduledAt).toEqual(ahead);
   });
 });
 
