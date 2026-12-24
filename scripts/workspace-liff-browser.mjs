@@ -106,6 +106,8 @@ const provider = createServer(async (request, response) => {
 
 try {
   await assertDisposableIntegrationDatabase(database);
+  // ADR-0046: this run has its own random identity secret, so the keys that an earlier run recorded must go.
+  await database.identityHashKeyState.deleteMany();
   const providerPort = await listen(provider);
   const authUrl = `http://127.0.0.1:${providerPort}`;
   const claims = { iss: `${authUrl}/auth/v1`, aud: "authenticated", sub: subject, role: "authenticated", session_id: randomUUID(), iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };
@@ -450,7 +452,10 @@ try {
     await database.user.delete({ where: { id: user.id } });
   }
   if (hospital) await database.hospital.delete({ where: { id: hospital.id } });
-  if (person) await database.person.delete({ where: { id: person.id } });
+  if (person) {
+    await database.person.delete({ where: { id: person.id } });
+    await database.identityHashKeyState.deleteMany();
+  }
   await database.$disconnect();
   if (temporary && inside(resolve(tmpdir()), resolve(temporary))) rmSync(temporary, { recursive: true, force: true });
 }
