@@ -68,6 +68,7 @@ import {
 import { resolveAppointmentAccessContext } from "./appointment-access-service";
 import {
   createAppointmentLineNotificationIntent,
+  createOsmAppointmentUnassignedLineNotificationIntent,
   createOsmRescheduleRequestLineNotificationIntent,
 } from "./appointment-line-notification-outbox-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
@@ -837,6 +838,22 @@ async function rescheduleInTransaction(
         ? { userId: current.assignedOsmUserId, hospitalId: access.target.hospitalId }
         : null,
     });
+  }
+
+  // ADR-0023 (H-06): a former visiting อสม. would go for nothing. The patient's own อสม. keeps seeing the appointment.
+  if (
+    current.assignedOsmUserId !== null &&
+    current.assignedOsmUserId !== fields.assignedOsmUserId &&
+    current.assignedOsmUserId !== access.target.patientCurrentOsmUserId &&
+    current.scheduledAt.getTime() > now.getTime()
+  ) {
+    await createOsmAppointmentUnassignedLineNotificationIntent(transaction, {
+      appointmentId: result.id,
+      patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
+      formerOsmUserId: current.assignedOsmUserId,
+      previousScheduledAt: current.scheduledAt,
+      sourceUpdatedAt: result.updatedAt,
+    }, now);
   }
 
   if (current.assignedOsmUserId !== fields.assignedOsmUserId && fields.assignedOsmUserId) {
