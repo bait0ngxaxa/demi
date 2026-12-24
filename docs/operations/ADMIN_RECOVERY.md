@@ -83,7 +83,7 @@ DEMI has no operator-driven way to set a known credential for a non-ADMIN accoun
 
 ## Quarantined activation or reset
 
-First activation (staff, อสม., Hospital OWNER invitation) and mediated reset both store their progress in `WorkforceActivation.operationState`, because the provider call cannot join the database transaction. `AccountRecovery` and `LinePasswordRecoveryCapability` use the same states for patient resets and LINE recovery.
+Staff first activation (staff, อสม., Hospital OWNER invitation) and mediated reset both store their progress in `WorkforceActivation.operationState`, because the provider call cannot join the database transaction. `AccountRecovery` and `LinePasswordRecoveryCapability` use the same states for patient resets and LINE recovery. Patient first activation has no `operationState`; see [Patient first activation](#patient-first-activation).
 
 | State | Meaning | What the system does |
 | --- | --- | --- |
@@ -106,13 +106,34 @@ A claimed reset that is not completed denies the account all access to DEMI. An 
 
 A last-ADMIN incident uses `--reconcile` as described above. A new password always needs a new recovery with identity verification.
 
-### A first activation
+### Patient first activation
 
-There is no screen or command that reconciles a first activation. The account stays `PROVISIONED` and cannot get a new link. A designated server operator investigates it:
+`PatientActivation` records its progress in timestamps, for a link issued by staff and for self-registration:
 
-1. **Record.** Open an incident with the activation ID, the User ID and the current state. Never copy a token, password or National ID into it.
+| Field | Meaning |
+| --- | --- |
+| `claimedAt`, `claimExpiresAt` | One completion holds the link. The claim is a lease of five minutes. |
+| `providerStartedAt` | Stored before the first provider request. From then on, an expired lease does not make the link usable again. |
+| `reconciliationRequiredAt` | The outcome is unknown. The link cannot be used and no new link can be issued. |
+
+An expired claim is resolved when somebody next uses the link or asks for a new one:
+
+- **Released** only if `providerStartedAt` is null and the User is still `PROVISIONED` with no `authSubject`. The audit is `patient_activation.stale_claim_released`.
+- **Quarantined** in every other case. The system sets `reconciliationRequiredAt` and writes the audit `patient_activation.reconciliation_required` with a reason.
+
+A claim whose User already has an `authSubject` is quarantined without waiting for the lease. So is an attempt with an unclear provider result, or one whose clean-up failed. If the marker cannot be stored, the claim and `providerStartedAt` still block the link, and the next use or request after the lease tries again.
+
+A `PROVISIONED` User with an `authSubject` but no claim also gets no new link. That case has no marker and no audit event.
+
+Staff who ask for a new link see “บัญชีนี้ต้องได้รับการตรวจสอบก่อนออกลิงก์ใหม่” and are told to contact the DEMI administrator. This section is what that administrator follows: have a designated server operator run the investigation below.
+
+### Investigate a first activation
+
+This applies to staff and patients. There is no screen or command that reconciles a first activation. The account stays `PROVISIONED` and cannot get a new link. A designated server operator investigates it:
+
+1. **Record.** Open an incident with the activation ID, the User ID and the current state. For a patient, record the four timestamps above instead of `operationState`. Never copy a token, password or National ID into it.
 2. **Read the facts.** Compare the provider's admin and audit records with `AuditEvent` and `User.authSubject`. If the mapping was already detached, the server-generated login alias of the User locates the provider identity. The alias is not proof of ownership and is no permission to delete.
-3. **Verify all of these** before anyone treats the provider identity as an orphan of this operation: the operation created it, the User is still `PROVISIONED`, the subject is the expected one, the issuer, relationship and Hospital are still valid, and the link was never used to completion.
+3. **Verify all of these** before anyone treats the provider identity as an orphan of this operation: the operation created it, the User is still `PROVISIONED`, the subject is the expected one, the issuer, relationship and Hospital are still valid, and the link was never used to completion. For a patient, the relationship is the active patient–Hospital relationship, and the User must have no staff or อสม. access.
 4. **Escalate any doubt** to Engineering and leave the row as it is. Issue a new link only after the provider identity is confirmed absent and an approved, audited maintenance change has closed the old operation.
 
 ### Pending staff in two Hospitals
@@ -148,7 +169,7 @@ The first password belongs to the whole account, so only one flow may set it ([A
 
 ### Never do this by hand
 
-- Do not clear `claimedAt`, `operationState`, `reconciliationRequiredAt`, `usedAt` or `revokedAt` with SQL, and do not delete the row. A database rollback does not show that the provider did nothing.
+- Do not clear `claimedAt`, `claimExpiresAt`, `providerStartedAt`, `operationState`, `reconciliationRequiredAt`, `usedAt` or `revokedAt` with SQL, and do not delete the row. A database rollback does not show that the provider did nothing.
 - Do not delete the provider identity of an ACTIVE account.
 - Do not activate, end or delete a relationship to get past the block.
 

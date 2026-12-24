@@ -513,7 +513,7 @@ Product Owner ตัดสินให้ไฟล์รายงานแสด
 
 ## Booklet guideline (2026-12-11)
 
-Product Owner ตัดสิน 2026-12-11: สมุดของลูกค้าสองเล่ม “แนวทางการทำงาน อสม.” และ “สมุดสุขภาพ DiActive Journey” (ทั้งคู่ 9 ต.ค. Final) เป็นแนวทางการจัดบริการครั้งที่ 1–6; business flow ทำตามสมุด และรับ default ที่แนะนำข้อ 1–7. บทวิเคราะห์: `claude/DEMI_GUIDELINE_BOOKLETS_GAP_2026-12-11.md`. การส่งมอบ: `BOOKLET_GUIDELINE_PR2A_HANDOFF.md`, `BOOKLET_GUIDELINE_PR2B_HANDOFF.md`. ข้อความในสมุดเก็บแบบ verbatim ที่ `src/modules/patient-program/presentation/booklet-texts.ts`
+Product Owner ตัดสิน 2026-12-11: สมุดของลูกค้าสองเล่ม “แนวทางการทำงาน อสม.” และ “สมุดสุขภาพ DiActive Journey” (ทั้งคู่ 9 ต.ค. Final) เป็นแนวทางการจัดบริการครั้งที่ 1–6; business flow ทำตามสมุด และรับ default ที่แนะนำข้อ 1–7. การส่งมอบ: `BOOKLET_GUIDELINE_PR2A_HANDOFF.md`, `BOOKLET_GUIDELINE_PR2B_HANDOFF.md`. ข้อความในสมุดเก็บแบบ verbatim ที่ `src/modules/patient-program/presentation/booklet-texts.ts`
 
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
