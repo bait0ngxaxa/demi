@@ -6,7 +6,7 @@
 
 เลือก synchronous Option A พร้อม deadline รวมทุก LINE call 12 วินาที (รวม verification/read-back) ผ่าน abortable fetch เดิม Route `maxDuration=20`, client 25 วินาที รอ reconciler จัดการ timeout และคืน lease ไม่มี Promise.race หรือ background continuation ของ status request CHECKED ต้องอ่าน persisted outcome หลัง attempt; BUSY/MISSING เป็น PENDING; deadline/provider/auth/storage failure เป็น error ไม่มี guaranteed provider rollback เมื่อ HTTP write timeout รายละเอียดการกลับมาตรวจแบบ manual และข้อจำกัด host kill/lease อยู่ใน [onboarding runbook](./ACTIVATION_LINE_ONBOARDING.md) ติดตาม aggregate 429/503/latency/timeout/BUSY โดยไม่ log credentials หรือ identity การตั้งค่า effective function duration และ real-device UAT ยังไม่ได้ตรวจบน deployment จริง ไม่มีการเปลี่ยน OA/provider configuration
 
-สถานะ: runbook ยังไม่ได้ทำกับ LINE Console จริง ใช้คู่กับ [17J.1 runbook](../phases/PHASE_17J1_LINE_EXTERNAL_SETUP_RUNBOOK.md), [B2.4 §13](../phases/PHASE_LINE_QA_B2_4_CONFIGURATION_SIMPLIFICATION.md#owner-setup-th) และ [C3 §5](../phases/PHASE_LINE_QA_C3_CONVERSATIONAL_REPLIES.md) เอกสารนี้เป็นบันทึกการตั้งค่า provider โดยผู้ดูแล ไม่ใช่ release approval หรือ application feature gate. Business behavior ถูกกำหนดจาก auth, grants, preference, lifecycle และข้อมูลปัจจุบันตาม [ADR-0010](../adr/0010-production-ready-mvp-and-deployment-neutral-runtime.md).
+สถานะ: runbook ยังไม่ได้ทำกับ LINE Console จริง เอกสารนี้เป็นบันทึกการตั้งค่า provider โดยผู้ดูแล ไม่ใช่ release approval หรือ application feature gate. Business behavior ถูกกำหนดจาก auth, grants, preference, lifecycle และข้อมูลปัจจุบันตาม [ADR-0010](../adr/0010-production-ready-mvp-and-deployment-neutral-runtime.md).
 
 ## 0. กฎที่ย้อนกลับไม่ได้
 
@@ -40,7 +40,7 @@ read -rs LINE_TOKEN && curl -fsS -H "Authorization: Bearer $LINE_TOKEN" https://
    - กด **Verify** ต้องได้ Success (ถ้า Cloudflare บล็อก ให้ตรวจ WAF skip rule ใน `DEPLOY_VPS.md` §1.5 ข้อ 8)
    - **Use webhook**: On
    - Webhook redelivery: Off (ค่า default; reply token ของ event ที่ส่งซ้ำมักหมดอายุแล้ว และ DEMI กันซ้ำด้วย `webhookEventId` อยู่แล้ว)
-5. Response settings ของ OA (C3 §5):
+5. Response settings ของ OA (LINE Official Account Manager → Settings → Response settings):
 
 | ตั้งค่า | ค่า |
 | --- | --- |
@@ -59,9 +59,9 @@ read -rs LINE_TOKEN && curl -fsS -H "Authorization: Bearer $LINE_TOKEN" https://
    - Size: **Full**
    - Endpoint URL: `<PROD_ORIGIN>/line/account`
    - Scopes: **openid** และ **profile**
-   - Add friend option: **Normal**
+   - Add friend option: **Normal** หน้าขอสิทธิ์จะมีตัวเลือกเพิ่มเพื่อนในหน้าเดียว ส่วน Aggressive เพิ่มอีกหนึ่งหน้า ตัวเลือกนี้อาจไม่แสดงอีกหลังผู้ใช้ให้สิทธิ์แล้ว ผู้ที่ยังไม่เป็นเพื่อนหรือ block OA ใช้ปุ่ม “เพิ่ม DEMI เป็นเพื่อน” ในหน้าบัญชี LINE ซึ่งทำงานเฉพาะเมื่อ Size เป็น Full
    - LIFF ID → `NEXT_PUBLIC_DEMI_LINE_LIFF_ID` (ฝังตอน build ถ้าเปลี่ยนต้อง build ใหม่)
-4. Rich Menu URI ของหน้าเชื่อมบัญชีคือ `https://liff.line.me/<LIFF_ID>` ไม่ต้องต่อ path (17J.1)
+4. Rich Menu URI ของหน้าเชื่อมบัญชีคือ `https://liff.line.me/<LIFF_ID>` ไม่ต้องต่อ path เพราะ LINE นำ path หลัง LIFF ID ไปต่อท้าย Endpoint URL ถ้าใส่ `/line/account` ซ้ำ ปลายทางจะผิด
 5. เปลี่ยนสถานะ channel จาก **Developing เป็น Published** เมื่อพร้อมให้ผู้ใช้จริงใช้ (ตอน Developing จะมีแต่ admin/tester ที่เปิด LIFF ได้)
 
 ### 3.1 Workspace LIFF (ADR-0031)
@@ -106,11 +106,38 @@ LINE MINI App ถูกยกเลิกตาม [ADR-0035](../adr/0035-retire
 
 ## 5. ใส่ค่าใน server
 
+| ตัวแปร | ค่าจาก |
+| --- | --- |
+| `DEMI_LINE_PUBLIC_ORIGIN` | `<PROD_ORIGIN>` เป็น HTTPS และไม่มี `/` ปิดท้าย |
+| `DEMI_LINE_MESSAGING_CHANNEL_SECRET`, `DEMI_LINE_MESSAGING_CHANNEL_ACCESS_TOKEN`, `DEMI_LINE_MESSAGING_BOT_USER_ID` | §2 |
+| `DEMI_LINE_LOGIN_CHANNEL_ID`, `DEMI_LINE_LOGIN_CHANNEL_SECRET`, `NEXT_PUBLIC_DEMI_LINE_LIFF_ID` | §3 |
+| `NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID` | §3.1 |
+
+- ห้ามใส่ secret หรือ token ในตัวแปร `NEXT_PUBLIC_*`, source control, URL ของ LIFF, analytics หรือ log
+- `DEMI_LINE_MESSAGING_BOT_USER_ID` ต้องตรงกับ `destination` ที่ LINE ส่งมาใน webhook
+- ลบ `DEMI_LINE_DISCONNECTION_ENABLED`, `DEMI_LINE_DISCONNECTION_MANIFEST` และ `DEMI_LINE_PROVIDER_TOKEN_VERIFY_QUERY_ENABLED` ถ้ายังมีจากการตั้งค่าเก่า ระบบไม่อ่านค่าเหล่านี้แล้ว
+- เครื่องพัฒนาใช้ `http://localhost` กับ LINE Login ได้ production ต้องเป็น HTTPS
+
 ใส่ค่าจาก §2–§3 ลง `/etc/demi/demi.env` แล้วทำ `DEPLOY_VPS.md` §4 (`LIFF ID` เป็น `NEXT_PUBLIC_*` จึงต้องทำ §2 build ใหม่ด้วย) จากนั้นตรวจ:
 
 ```sh
 sudo -u demi -H sh -c 'cd /srv/demi/current && npm run env:check -- --strict /etc/demi/demi.env'
 ```
+
+### 5.1 เตรียมบัญชีทดสอบ
+
+เตรียมบัญชี DEMI ที่ไม่ใช่ข้อมูลจริงคู่กับบัญชี LINE จริง: ยังไม่เชื่อม, เชื่อมแล้วแต่ไม่มีเมนูให้ใช้, ผู้ป่วย, อสม., เจ้าหน้าที่ และผู้ป่วยที่เป็น อสม. หรือเจ้าหน้าที่ด้วย ทดสอบการเชื่อม, เชื่อมซ้ำด้วยผู้ใช้เดิม, ยกเลิก, ทำต่อหลัง LINE ขัดข้อง, เพิ่มและ block OA, สลับบทบาท และการแสดงผลบนมือถือ บันทึกผลการตั้งค่า provider และผลบนอุปกรณ์แยกจากผลทดสอบอัตโนมัติ ห้ามใส่เลขบัตรประชาชน HN หรือข้อมูลสุขภาพในขั้นตอนเชื่อม LINE
+
+### 5.2 เปลี่ยนบัญชี DEMI ที่เชื่อมกับ LINE
+
+LINE หนึ่งบัญชีเชื่อมกับบัญชี DEMI ได้ทีละบัญชี การออกจากระบบ DEMI ไม่ยกเลิกการเชื่อม LINE
+
+1. เปิดหน้า “บัญชี LINE” จาก Rich Menu กด “ยกเลิกการเชื่อมต่อ LINE” แล้วยืนยัน ระบบจะออกจากบัญชีเดิมและพาไปหน้าเข้าสู่ระบบ
+2. เข้าสู่ระบบด้วยบัญชีใหม่ แล้วกลับมาหน้า “บัญชี LINE”
+3. กด “เชื่อมบัญชี LINE นี้” และยืนยันด้วยรหัสผ่าน DEMI เมนู LINE จะเปลี่ยนเป็นของบัญชีใหม่
+
+- ถ้ายังไม่ได้เชื่อม LINE แต่เข้าสู่ระบบผิดบัญชี ให้กด “ใช้บัญชี DEMI อื่น” ซึ่งออกจากระบบอย่างเดียว
+- ถ้าระบบแจ้งว่ายังเชื่อมไม่ได้หลังเพิ่งยกเลิก ให้รอ 1–2 นาทีแล้วลองใหม่ ระบบอาจกำลังล้างเมนูของบัญชีเดิม
 
 ## 6. Rich Menu
 
@@ -132,7 +159,7 @@ sudo -u demi -H sh -c 'cd /srv/demi/current && node --env-file=/etc/demi/demi.en
 
 - รันข้อ 6.1 ซ้ำ ต้องได้ `สร้าง 0, ใช้ซ้ำ 18, อัปโหลดภาพ 0, สร้าง alias 0, ปรับ alias 0, เปลี่ยนเมนูเริ่มต้น ไม่`
 - ใน LINE app (บัญชีที่ยังไม่เชื่อม) ต้องเห็นเมนู UNLINKED
-- หลังมีผู้ใช้เชื่อมบัญชีแล้วและต้องการซ่อมเมนูรายคน: ดูก่อนด้วย `--repair --limit=50` แล้วค่อยใส่ `--apply` เพิ่ม และทำต่อด้วย `--after=<UUID>` ตามที่คำสั่งพิมพ์ออกมา (17J.1)
+- หลังมีผู้ใช้เชื่อมบัญชีแล้วและต้องการซ่อมเมนูรายคน: ดูก่อนด้วย `--repair --limit=50` แล้วค่อยใส่ `--apply` เพิ่ม และทำต่อด้วย `--after=<UUID>` ตามที่คำสั่งพิมพ์ออกมา
 
 ### 6.4 Rollback Rich Menu
 

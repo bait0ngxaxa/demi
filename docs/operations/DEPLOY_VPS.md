@@ -10,7 +10,7 @@
                           ▼
                         nginx :443 (Cloudflare Origin CA cert) ──▶ next start 127.0.0.1:3000 (PM2, fork, 1 instance)
                                                                        ▲
-                        systemd timer ทุก 5 นาที ── scripts/scheduler-tick.mjs ┘ (เรียก 127.0.0.1 ตรง ไม่ผ่าน nginx)
+                        systemd timer ทุก 1 นาที ── scripts/scheduler-tick.mjs ┘ (เรียก 127.0.0.1 ตรง ไม่ผ่าน nginx)
                         Supabase Pro (project production ใหม่; region รอคำตอบด้านกฎหมาย)
 ```
 
@@ -187,7 +187,7 @@ sudo systemctl enable --now demi-scheduler.timer
 systemctl list-timers demi-scheduler.timer
 ```
 
-timer ยิงทุก 1 นาที (`OnCalendar=*-*-* *:*:00`, `AccuracySec=1s`) (`Persistent=true` จะรันรอบที่พลาดหนึ่งครั้งหลังเครื่องกลับมา) ตัว tick เองจะข้ามถ้า tick อื่นถือ lock อยู่ หรือ tick ล่าสุดจบไม่ถึง 60 วินาที (E1 §2) `/api/internal/*` ถูก nginx ตอบ 404 เสมอ timer จึงเรียก `127.0.0.1:3000` ตรง
+timer ยิงทุก 1 นาที (`OnCalendar=*-*-* *:*:00`, `AccuracySec=1s`) (`Persistent=true` จะรันรอบที่พลาดหนึ่งครั้งหลังเครื่องกลับมา) ตัว tick เองจะข้ามถ้า tick อื่นถือ lock อยู่ หรือ tick ล่าสุดจบไม่ถึง 60 วินาที `/api/internal/*` ถูก nginx ตอบ 404 เสมอ timer จึงเรียก `127.0.0.1:3000` ตรง
 
 บน self-hosted Node process ค่า route `maxDuration=300` เป็น metadata ของ deployment platform ไม่ใช่ตัวตัด request ของ systemd/PM2 เอง; tick จึงมี Prisma transaction timeout 290 วินาที, CLI timeout 320 วินาที และ systemd `TimeoutStartSec=330` เป็นขอบเขตแยกกัน ห้ามเพิ่มเวลาใดเวลาหนึ่งโดยไม่ทบทวนลำดับ deadline ทั้งชุด
 
@@ -210,7 +210,30 @@ journalctl -u demi-scheduler.service -n 20 --no-pager
 
 readiness อาจยัง healthy ในช่วง defer สั้น ๆ หาก last fully completed tick อายุไม่เกิน 600 วินาที โดยต้องไม่มี due ยาอายุ ≥300 วินาที, due appointment อายุ ≥600 วินาที, `deliveryWindowExpiredLast10Minutes` หรือ `terminalDeliveryFailuresLast10Minutes` มากกว่า 0 สถานะ `FAILED` ทำให้ unhealthy ทันที lastTickCompletedAt ไม่เลื่อนเมื่อ defer/fail; จึงไม่ซ่อน persistent saturation การเกิด 503 จาก buffer ของ burst เริ่มลดลงเป็นสัญญาณ capacity ให้ตรวจ ไม่ใช่หลักฐานว่าข้อความหาย
 
-ติดตาม snapshots ทุกนาที: `pending`, `oldestPendingAgeSeconds`, `oldestDueAgeSeconds`, `remainingDue`, claimed/accepted/retry/expired และ duration ต่อ queue เปรียบเทียบ trend อย่างน้อย 3 ticks; due backlog ที่ไม่ลดหรือ queue ไม่มี claims ทั้งที่มี eligible work ให้ตรวจทันที งานหมดหน้าต่างแยกนับ `deliveryWindowExpired` จาก suppression สาเหตุอื่น ถ้า queue มี progress แต่ backlog โตต่อเนื่อง ให้ operator หยุด external scheduler trigger หรือปรับ capacity ของ worker ตาม topology แล้วตรวจงานที่ค้างก่อนเริ่มใหม่; ไม่ replay ข้อความที่หมดเวลา ดู model และผล synthetic ใน [E1 §15](../phases/PHASE_LINE_QA_E1_NOTIFICATION_OPERATIONS.md#15-current-throughput-and-fairness-remediation-2026-10-20)
+ติดตาม snapshots ทุกนาที: `pending`, `oldestPendingAgeSeconds`, `oldestDueAgeSeconds`, `remainingDue`, claimed/accepted/retry/expired และ duration ต่อ queue เปรียบเทียบ trend อย่างน้อย 3 ticks; due backlog ที่ไม่ลดหรือ queue ไม่มี claims ทั้งที่มี eligible work ให้ตรวจทันที งานหมดหน้าต่างแยกนับ `deliveryWindowExpired` จาก suppression สาเหตุอื่น ถ้า queue มี progress แต่ backlog โตต่อเนื่อง ให้ operator หยุด external scheduler trigger หรือปรับ capacity ของ worker ตาม topology แล้วตรวจงานที่ค้างก่อนเริ่มใหม่; ไม่ replay ข้อความที่หมดเวลา ขอบเขตที่รองรับอยู่ใน [แบบจำลอง capacity](#แบบจำลอง-capacity-ของ-scheduler) ด้านล่าง
+
+#### แบบจำลอง capacity ของ scheduler
+
+ตัวเลขชุดนี้มาจากการจำลอง ไม่ใช่ผลวัดจาก LINE หรือ production และไม่ได้พิสูจน์ว่าข้อความถึงเครื่องผู้รับ
+
+ให้ L เป็นเวลารวมต่อรายการเป็นวินาที (LINE + ฐานข้อมูล + บันทึกผล) หนึ่ง tick ทำได้ประมาณ `min(800, floor(180 / L))` รายการ แบ่งกันระหว่างสอง queue ขณะที่ทั้งสองยังมีงาน
+
+| งานที่ถึงเวลาพร้อมกันในแต่ละ queue | L ≈ 0.15 วินาที: เวลาทำงาน | L = 0.4 วินาที: เวลาทำงาน | L = 1.2 วินาที: จำนวน tick / รอครั้งแรกนานสุด |
+| --- | --- | --- | --- |
+| 10 + 10 | 3 วินาที | 8 วินาที | 1 / 82.8 วินาที |
+| 50 + 50 | 15 วินาที | 40 วินาที | 1 / 178.8 วินาที |
+| 100 + 100 | 30 วินาที | 80 วินาที | 2 / 358.8 วินาที |
+| 200 + 200 | 60 วินาที | 160 วินาที | 3 / 658.8 วินาที |
+
+- **ขอบเขตที่รองรับ:** เตือนยา 200 รายการและนัดหมาย 200 รายการที่ถึงเวลาพร้อมกัน, L ไม่เกิน 1.2 วินาที, ไม่มีงานใหม่เข้าต่อเนื่อง, LINE ไม่ล้มเหลวต่อเนื่อง, scheduler ไม่หยุดนาน และ timer ทำงานทุกนาที เตือนยาครั้งแรกรายการสุดท้ายเริ่มที่ 658.8 วินาที ซึ่งยังไม่เกิน 15 นาที
+- **กรณีเลวร้าย:** ถ้า LINE ใช้ 8 วินาทีต่อรายการ เตือนยาส่งครั้งแรกทันเพียง 49 จาก 200 รายการ ที่เหลือหมดเวลา นัดหมายทั้ง 200 รายการยังส่งได้ในที่สุด tick นานสุด 187.45 วินาที
+- **เมื่อค่าจริงเกินขอบเขต:** ลดจำนวนผู้รับที่ถึงเวลาพร้อมกันให้อยู่ในค่าที่วัดได้ ตรวจที่ตั้งและ query ของฐานข้อมูล LINE และ quota แล้วทดสอบ T-16 ซ้ำ ห้ามเพิ่มจำนวน request พร้อมกันโดยไม่ทบทวน connection pool และ lease ห้ามขยายเวลา 15 นาที และห้ามส่งเตือนยาที่หมดเวลาแล้วซ้ำ
+
+คำนวณซ้ำได้ด้วยคำสั่งนี้บนเครื่องพัฒนา:
+
+```sh
+npm run test -- src/modules/notification-scheduler/services/notification-scheduler-capacity.test.ts
+```
 
 release นี้เปลี่ยน timer artifact: ขณะ timer หยุดและ service เดิมจบแล้ว ต้องติดตั้งไฟล์ `.service`/`.timer` จาก release ใหม่ตาม §1.11 แล้ว `daemon-reload` ก่อนเปิด timer; rollback ต้องใช้ unit ของ release ที่ย้อนกลับด้วย การสลับ symlink อย่างเดียวไม่อัปเดต `/etc/systemd/system`
 
@@ -360,7 +383,7 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
 | `DEMI_LINE_MESSAGING_CHANNEL_SECRET` | Reissue ใน LINE Developers → §4 **ทันที** | webhook ที่เข้ามาก่อน reload จะไม่ผ่านการตรวจลายเซ็น (401) |
 | `DEMI_LINE_LOGIN_CHANNEL_SECRET` | Reissue → §4 | remote deauthorization ช่วงนั้นเป็น "unconfirmed" |
 | `DEMI_LINE_MINI_APP_*` | ยกเลิกแล้วตาม [ADR-0035](../adr/0035-retire-line-mini-app.md): ลบออกจาก `/etc/demi/demi.env` แล้วรัน `env:check` | — |
-| HMAC worker secrets | ดู E1 §3 (VPS ไม่ใช้ เพราะ timer เรียก tick) | — |
+| HMAC worker secrets | VPS ไม่ใช้ เพราะ timer เรียก tick ซึ่งทำงานของทั้งสอง queue เอง ถ้าตั้งค่าไว้ ให้เปลี่ยนพร้อมกันกับผู้เรียก drain route แล้วทำ §4 | — |
 | Cloudflare Origin certificate | ออกใบใหม่ใน Cloudflare → แทนไฟล์ §1.6 → `sudo nginx -t && sudo systemctl reload nginx` ก่อนใบเดิมหมดอายุ | ไม่มี |
 
 ห้ามใช้ค่าเดียวกันกับสองวัตถุประสงค์ และห้ามนำค่าจาก demo (Vercel / `Demi-dev`) มาใช้

@@ -40,7 +40,7 @@
 
 ## A. Product / technical — เจ้าของ: ทีม product
 
-### A.1 Operational gates (T-01..T-27)
+### A.1 Operational gates (T-01..T-28)
 
 
 | ID | รายการ | Owner | หลักฐานที่ต้องมี | สถานะ |
@@ -54,13 +54,13 @@
 | T-07 | Supabase Security Advisor และ Performance Advisor: **0 ERROR, 0 WARN** (INFO บันทึกเหตุผล) | ผู้ดูแลระบบ | export หรือ screenshot พร้อมวันที่ | เปิด |
 | T-08 | Restore drill เข้า scratch project สำเร็จตาม `SUPABASE_PRODUCTION.md` §7.2: เลือก restore tool ตาม format, ไม่มี restore/SQL errors ที่ยังไม่อธิบายและตรวจยืนยัน, migration history และ schema diff ตรง, critical table counts ตรงกับ backup-time reference; validation ล้มเหลวข้อใดให้ drill ไม่ผ่าน | ผู้ดูแลระบบ | ตารางหลักฐาน §7.2 รวม backup-time reference, restore exit status, count comparison, migration/schema checks และ RTO/RPO ที่วัดได้ | เปิด |
 | T-09 | นโยบาย backup อนุมัติแล้ว: PITR ซื้อหรือไม่, วิธีสำรอง Storage objects (ไม่รวมใน DB backup) | owner | บันทึกการตัดสินใจ | เปิด |
-| T-10 | Device UAT ตาม [D §11](../phases/PHASE_LINE_QA_D_PATIENT_WORKFLOW_INTEGRATION_AUDIT.md) ข้อ 1–5 บน iPhone และ Android ด้วย OA production | owner / ผู้ทดสอบ | ผลรายข้อ + รุ่นเครื่อง/เวอร์ชัน LINE | เปิด |
-| T-11 | Device UAT ตาม [C3 §7](../phases/PHASE_LINE_QA_C3_CONVERSATIONAL_REPLIES.md): Quick Reply บน iOS/Android, การ echo ของปุ่ม postback, auto-response ปิดแล้วไม่ตอบซ้ำ | owner / ผู้ทดสอบ | ผลรายข้อ | เปิด |
+| T-10 | Device UAT งานผู้ป่วยตาม [ขั้นตอน T-10](#t-10-ขั้นตอนทดสอบบนอุปกรณ์จริง) ข้อ 1–5 บน iPhone และ Android ด้วย OA production | owner / ผู้ทดสอบ | ผลรายข้อ + รุ่นเครื่อง/เวอร์ชัน LINE | เปิด |
+| T-11 | Device UAT การตอบในแชตตาม [ขั้นตอน T-11](#t-11-ขั้นตอนทดสอบการตอบในแชต): Quick Reply บน iOS/Android, ข้อความของผู้ใช้ขึ้นครั้งเดียวเมื่อแตะปุ่ม, auto-response ปิดแล้วไม่ตอบซ้ำ | owner / ผู้ทดสอบ | ผลรายข้อ | เปิด |
 | T-12 | Leaked-password protection เปิดแล้ว และทดสอบตั้งรหัสที่รั่วไหลตอน activation/เปลี่ยนรหัส: ถูกปฏิเสธ และข้อความที่ผู้ใช้เห็นยอมรับได้ (ปัจจุบันเป็นข้อความปฏิเสธทั่วไป) | owner | ผลทดสอบ + ตัดสินใจเรื่องข้อความ | เปิด |
 | T-13 | ประเมิน quota push ตาม `LINE_PRODUCTION_SETUP.md` §8 แล้วไม่เกินแพ็กเกจ OA | owner | ตัวเลขประเมินตามสูตร §8 + แพ็กเกจ + snapshot `readiness.lineQuota` บน production (`type`, `limit`, `usage`, `usageRatio`, `observedAt`; `warning: false` และ `exhaustedSince: null`) ตาม §8.1 | เปิด |
 | T-14 | LINE provider production ใหม่, OA/Messaging, LINE Login (Published), LIFF ตาม `LINE_PRODUCTION_SETUP.md` §1–§3; webhook Verify ผ่าน | owner | screenshot การตั้งค่า (ไม่ใส่ secret) | เปิด |
 | T-15 | Rich Menu reconcile ตาม `LINE_PRODUCTION_SETUP.md` §6 รันซ้ำแล้วได้ใช้ซ้ำ 18 และไม่มีการเปลี่ยนแปลง | ผู้ดูแลระบบ | output ของคำสั่ง | เปิด |
-| T-16 | **Scheduler บน production ทำงานต่อเนื่อง 24 ชั่วโมง**: timer active; readiness เก็บตัวอย่างต่อเนื่องทุกนาทีตลอด 24 ชั่วโมง โดยภาวะปกติได้ HTTP 200 + `healthy: true`, `lastTickAgeSeconds` 0–600, `lastTickStatus=COMPLETED` หรือ brief `DEFERRED` ที่มี progress และคลี่คลาย (slow burst อาจได้ 503 จาก conservative age threshold ต้องอธิบายด้วย positive settlement progress, ไม่มี deadline miss และกลับมา 200 หลังเคลียร์; 503 ต่อเนื่อง/ไม่ทราบสาเหตุไม่ผ่าน); journal ไม่มี `FAILED`, `NOT_STARTED`, `INVALID_RESPONSE`, `HTTP_ERROR` หรือ `UNREACHABLE` ที่ยังไม่แก้ (skip `LOCK_BUSY`/`TOO_SOON` อธิบายได้); timer เป็นรุ่นทุกนาที; burst สังเคราะห์ 200 ยา + 200 appointment บน target topology ผ่าน deadline 15 นาทีและมี progress ทั้งสอง queue; วัด provider+DB latency/connection contention และ duration มี headroom ก่อน 290s; queue depth/oldestDueAgeSeconds และ provider outcome counts แสดงว่าไม่มี backlog โตหรือ deferral ต่อเนื่อง, ไม่มี DELIVERY_WINDOW_EXPIRED, readiness ไม่ถูกทำให้ผ่านด้วย timestamp อย่างเดียว และ `permanentFailure`/`unknownOutcome` ทุกยอดได้รับการ triage ตามนโยบายแล้ว | ผู้ดูแลระบบ | readiness snapshots พร้อมเวลา, timer state, สรุป outcome counts/journal, queue depth/due-age/progress trend, burst timing/accounting เทียบ E1 §15 และ provider delivery outcomes โดยไม่มี identifiers | เปิด |
+| T-16 | **Scheduler บน production ทำงานต่อเนื่อง 24 ชั่วโมง**: timer active; readiness เก็บตัวอย่างต่อเนื่องทุกนาทีตลอด 24 ชั่วโมง โดยภาวะปกติได้ HTTP 200 + `healthy: true`, `lastTickAgeSeconds` 0–600, `lastTickStatus=COMPLETED` หรือ brief `DEFERRED` ที่มี progress และคลี่คลาย (slow burst อาจได้ 503 จาก conservative age threshold ต้องอธิบายด้วย positive settlement progress, ไม่มี deadline miss และกลับมา 200 หลังเคลียร์; 503 ต่อเนื่อง/ไม่ทราบสาเหตุไม่ผ่าน); journal ไม่มี `FAILED`, `NOT_STARTED`, `INVALID_RESPONSE`, `HTTP_ERROR` หรือ `UNREACHABLE` ที่ยังไม่แก้ (skip `LOCK_BUSY`/`TOO_SOON` อธิบายได้); timer เป็นรุ่นทุกนาที; burst สังเคราะห์ 200 ยา + 200 appointment บน target topology ผ่าน deadline 15 นาทีและมี progress ทั้งสอง queue; วัด provider+DB latency/connection contention และ duration มี headroom ก่อน 290s; queue depth/oldestDueAgeSeconds และ provider outcome counts แสดงว่าไม่มี backlog โตหรือ deferral ต่อเนื่อง, ไม่มี DELIVERY_WINDOW_EXPIRED, readiness ไม่ถูกทำให้ผ่านด้วย timestamp อย่างเดียว และ `permanentFailure`/`unknownOutcome` ทุกยอดได้รับการ triage ตามนโยบายแล้ว | ผู้ดูแลระบบ | readiness snapshots พร้อมเวลา, timer state, สรุป outcome counts/journal, queue depth/due-age/progress trend, burst timing/accounting เทียบ[แบบจำลอง capacity](DEPLOY_VPS.md#แบบจำลอง-capacity-ของ-scheduler) และ provider delivery outcomes โดยไม่มี identifiers | เปิด |
 | T-17 | Log: pm2-logrotate ตั้งค่าแล้ว; สุ่มตรวจ `/var/log/demi/*.log`, journal และ nginx access log แบบ `demi_redacted` ไม่มี token, secret, LINE user ID, ข้อความผู้ใช้ หรือ query string (ทดสอบ URL สังเคราะห์ที่มี `liff.state`) | ผู้ดูแลระบบ | ผลการตรวจ | เปิด |
 | T-18 | Rotation และการเก็บ secret ตาม `DEPLOY_VPS.md` §5 ทำความเข้าใจแล้ว; `IDENTITY_HASH_SECRET`, `DEMI_APP_SIGNING_SECRET` และทุก version ของ `DEMI_NATIONAL_ID_KEYS` (ADR-0037) เก็บสำรองใน password manager ของทีม; secret ทุกตัวมีค่าไม่ซ้ำกันและไม่มีตัวใดเท่ากับ Supabase key (`env:check` ไม่มี INVALID); Cloudflare Origin certificate มีวันหมดอายุที่บันทึกไว้ | owner | รายการ (ไม่ใส่ค่า) | เปิด |
 | T-19 | ข้อมูลตั้งต้นของ production: (1) Platform ADMIN คนแรกผ่าน `node --env-file=/etc/demi/demi.env scripts/admin-bootstrap.mjs`; (2) ข้อมูล Hospital ของ production มาจากการที่ Platform ADMIN ลงทะเบียนทีละแห่งที่ `/app/admin/hospitals` เท่านั้น (ADR-0017: ไม่มี Hospital Master, seed หรือ `npm run db:seed` แล้ว); (3) บนฐานข้อมูล demo เดิมที่ยังมี Hospital จาก Master เดิมสถานะรอขึ้นทะเบียน ADMIN ตรวจรายชื่อที่ `/app/admin/hospitals?status=pending` แล้วใช้ “ถอนออกจากรายชื่อ” แบบหลายแห่ง (ครั้งละไม่เกิน 100 แห่ง พร้อมเหตุผล) กับแห่งที่ลูกค้าจะไม่ใช้ ห้ามทำผ่าน migration หรือ SQL ตรง; (4) ลำดับงานหลัง ADR-0018: ADMIN ดาวน์โหลดไฟล์ตัวอย่างแล้วนำเข้าโรงพยาบาลแม่ข่ายจากไฟล์ CSV (คอลัมน์ `name` เดียว, UTF-8; ระบบสร้างรหัสให้) ที่ `/app/admin/hospitals` ตรวจผลพรีวิวและยืนยันรายการชื่อใกล้เคียงก่อนเพิ่ม → ผู้ดูแลคนแรกของแม่ข่ายมาจากทางใดทางหนึ่ง: ผู้รับผิดชอบสมัครผ่านหน้าขึ้นทะเบียนและ ADMIN อนุมัติ หรือ ADMIN เชิญผู้ดูแลคนแรกที่ `/app/admin/hospitals/[hospitalId]` (ADR-0024; เชิญไม่ได้ขณะมีคำขอรออนุมัติ) → OWNER แม่ข่ายสร้างลูกข่ายและเชิญผู้ดูแลคนแรกที่ `/app/hospitals/network` → ADMIN ถอนแถว PENDING จาก Master เดิมที่ไม่ใช้ตาม (3) | owner | รายชื่อ Hospital ที่ลงทะเบียน/นำเข้า, จำนวนที่ถอนพร้อมเหตุผล และ audit `hospital.retired`, `hospital.bulk_registered`, `hospital.parent_owner_invited`, `hospital.parent_onboarded`, `hospital.child_created` | เปิด |
@@ -72,6 +72,26 @@
 | T-25 | Supabase production ใช้ asymmetric JWT signing keys เพื่อให้ `getClaims` ใน proxy ตรวจด้วย JWKS ที่แคชได้ และใช้ publishable/secret API keys รุ่นใหม่ | ผู้ดูแลระบบ | บันทึกอัลกอริทึมและชนิดกุญแจโดยไม่บันทึกค่ากุญแจ พร้อมผล login และ refresh | เปิด |
 | T-26 | ตัดสินนโยบาย session สำหรับอุปกรณ์ที่ใช้ร่วมกันในโรงพยาบาล | เจ้าของระบบและผู้ดูแลระบบ | บันทึกค่า time-box และ/หรือ inactivity timeout ที่อนุมัติและตั้งใน Supabase Auth พร้อมผลทดสอบหมดอายุ | เปิด |
 | T-27 | ปิด Data API หรือเอา `public` ออกจาก exposed schemas และตรวจ Security Advisor | ผู้ดูแลระบบ | บันทึกการตั้งค่าและผลตรวจที่ไม่พบ `rls_disabled_in_public` | เปิด |
+| T-28 | ตรวจการเพิกถอน session กับ Supabase จริงครบทุกข้อใน [ACCOUNT_SESSION_RELEASE_CHECKLIST](../engineering/ACCOUNT_SESSION_RELEASE_CHECKLIST.md) | ผู้ดูแลระบบ | ผลรายข้อพร้อมวันที่ project ที่แยกจาก production, commit และผู้ตรวจ โดยไม่บันทึก token หรือ secret | เปิด |
+
+#### T-10 ขั้นตอนทดสอบบนอุปกรณ์จริง
+
+ใช้บัญชีผู้ป่วยทดสอบที่เชื่อมกับ OA แล้ว ทำทุกข้อบน iPhone และ Android
+
+1. เปิดแชต DEMI แล้วแตะ “นัดหมายทั้งหมด” ในเมนูผู้ป่วย
+2. เมื่อยังไม่มี session ต้องเห็นหน้าเข้าสู่ระบบ เข้าสู่ระบบแล้วต้องไปถึง `/app/personal/appointments`
+3. เปิดนัดหนึ่งรายการ แตะ “ขอเลื่อนนัด” แล้วแตะช่องวันที่และเหตุผล แป้นพิมพ์ต้องไม่บังช่องที่กำลังกรอก และต้องเลื่อนไปกดปุ่มส่งได้
+4. แตะ “บันทึกสุขภาพ” ในเมนู แล้วเปิดลิงก์ “ตัวฉันในตอนนี้” (หน้า “ค่าที่วัดเอง”) แตะช่องตัวเลข กรอก และบันทึก
+5. เข้าสู่ระบบด้วยบัญชีที่มีแต่บทบาทเจ้าหน้าที่หรือ อสม. แล้วเปิด `https://liff.line.me/<WORKSPACE_LIFF_ID>/app/personal/appointments` ต้องเห็น “บัญชีนี้ยังเปิดข้อมูลผู้ป่วยไม่ได้”
+
+#### T-11 ขั้นตอนทดสอบการตอบในแชต
+
+ตั้งค่า Response settings ตาม [LINE_PRODUCTION_SETUP §2](LINE_PRODUCTION_SETUP.md#2-messaging-api-channel-oa) ข้อ 5 ก่อน แล้วทำบน iPhone และ Android
+
+1. พิมพ์ “เมนู” ต้องได้คำตอบเดียวพร้อมปุ่ม Quick Reply ที่ตรงกับบทบาทของบัญชี แตะแต่ละปุ่มแล้วเปิดหน้าที่ถูกต้อง
+2. บัญชีผู้ป่วยแตะ “ตรวจสอบนัดหมาย” ใน Rich Menu และใน Quick Reply ต้องเห็นข้อความของตัวเองขึ้นครั้งเดียว และได้คำตอบนัดหมายหนึ่งครั้ง
+3. พิมพ์ข้อความทั่วไปสองครั้งภายใน 10 นาที ต้องได้คำตอบช่วยเหลือเฉพาะครั้งแรก
+4. ทุกข้อต้องไม่มีข้อความตอบอัตโนมัติของ LINE เพิ่มมาอีกหนึ่งข้อความ
 
 ### A.2 Product feature gaps (product backlog)
 
@@ -109,7 +129,7 @@
 | สถานะ | ความหมาย / หลักฐาน |
 | --- | --- |
 | CODE VERIFIED | commit SHA, focused regression tests, lint/typecheck และ integration checks ที่รันจริง; ถ้าไม่รันให้ระบุเหตุผลและห้ามอ้างว่าผ่าน |
-| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-27 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
+| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-28 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
 | BUSINESS APPROVED | คำตัดสินของหน่วยงานพันธมิตรตาม G-01–G-06 และเนื้อหาจากลูกค้าตาม C-01–C-04; ยังเป็น `เปิด` จนมีหลักฐาน |
 
 - `deploy/pm2/ecosystem.config.cjs`, `deploy/nginx/demi.conf.example`, `deploy/systemd/demi-scheduler.{service,timer}`, `scripts/scheduler-tick.mjs`, `.env.production.example`, `npm run env:check`, `/api/health` + `/api/health/live`
