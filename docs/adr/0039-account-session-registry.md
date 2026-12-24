@@ -24,6 +24,8 @@ PR2 must independently fail closed on missing evidence, inconsistent ownership, 
 
 Do not rotate persistent keys in place. Before rotation deploy multi-key reads everywhere, lock across versions, deny on any revoked match or missing required key, migrate on verified presentation and retain old keys and witnesses until provider reuse and outstanding JWTs are impossible. Digests cannot be rehashed offline. Otherwise require confirmed provider invalidation and JWT expiry first. Define privacy retention for stale observations and audit separately in PR4. No scheduled deletion.
 
+> Amended 2026-12-24 by [ADR-0046](./0046-identity-hash-key-rotation.md), which replaces the paragraph above for the key. Digests cannot be recomputed offline, but they can be wrapped with a new outer key. The rotation wraps every `sessionHash`, revoked rows included, in one transaction, so a revoked session stays refused without provider invalidation. `IDENTITY_HASH_SECRET` itself still never changes and must be the same in every instance.
+
 ## Rollout and query budget
 
 Keep IDENTITY_HASH_SECRET stable across instances. Use existing npm ci, prisma:generate, build and prisma:migrate:deploy pipeline. Apply migration 20261221100000 before serving new code. Check that the trusted Prisma role owns the table under the existing RLS convention and that browser roles have no effective grants or policies. Observation needs SELECT, INSERT and conditional UPDATE plus audit insertion. No DELETE is used. No configuration, backfill, new service or seed. Roll back application code only and retain the additive schema. Existing audit and session references block hard deletion.

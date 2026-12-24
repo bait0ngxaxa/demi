@@ -57,15 +57,16 @@ Architecture Decision Record (ADR) ใช้บันทึก decision ที�
 | [0034](./0034-patient-evidence-soft-removal.md) | Accepted | Evidence photos are removed softly, with a reason | — |
 | [0035](./0035-retire-line-mini-app.md) | Accepted | The LINE MINI App is retired | Amends 0009 and 0031 |
 | [0036](./0036-mobile-screen-model.md) | Accepted | Mobile screens are root, stack or flow screens, each with its own navigation | — |
-| [0037](./0037-encrypted-national-id-for-report-export.md) | Accepted | The national ID is stored encrypted and decrypted only for the report export | Amends 0025 |
+| [0037](./0037-encrypted-national-id-for-report-export.md) | Accepted, amended | The national ID is stored encrypted and decrypted only for the report export | Amends 0025; key rules amended by 0046 |
 | [0038](./0038-grouped-medication-reminders.md) | Accepted | Medication reminders due in the same minute are one push for the recipient | Amends 0033 |
-| [0039](./0039-account-session-registry.md) | Accepted | DEMI registers each verified session as a hash with basic device details | Enforced by 0040 |
-| [0040](./0040-account-session-revocation.md) | Accepted | A revoked session is refused on every protected request; live provider check still open | Builds on 0039; extended by 0041 |
+| [0039](./0039-account-session-registry.md) | Accepted, amended | DEMI registers each verified session as a hash with basic device details | Enforced by 0040; key rotation amended by 0046 |
+| [0040](./0040-account-session-revocation.md) | Accepted, amended | A revoked session is refused on every protected request; live provider check still open | Builds on 0039; extended by 0041; key rotation amended by 0046 |
 | [0041](./0041-transactional-session-authorization.md) | Accepted | Sensitive mutations check the exact session inside their own transaction | Builds on 0040 |
 | [0042](./0042-account-session-retention.md) | Accepted | Old sessions are listed, not revoked; revoked rows stay, without device details after 90 days | Builds on 0039 to 0041 |
 | [0043](./0043-transaction-retry-policy.md) | Accepted | One Serializable runner and one classifier decide which errors are retried | Builds on 0006 and 0041 |
 | [0044](./0044-first-activation-reconciliation.md) | Accepted | A platform ADMIN releases a stuck first activation after its provider identity is confirmed absent | Builds on 0008, 0041 and 0043 |
 | [0045](./0045-care-end-closes-program.md) | Accepted | The end of care closes an open Program as a derived state that never counts as completed | Builds on 0032 |
+| [0046](./0046-identity-hash-key-rotation.md) | Accepted | The identity hash key is replaced by wrapping the stored hashes; the database refuses writes under other keys | Amends 0037, 0039 and 0040 |
 
 “Amended” means that the ADR carries dated amendments; read them to the end. “Partly superseded” names the ADR that wins for the affected part.
 

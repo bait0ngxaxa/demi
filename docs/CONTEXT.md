@@ -346,7 +346,8 @@ Never reuse one value for two purposes. `npm run env:check` finds missing, equal
 
 | Variable | May be used for |
 | --- | --- |
-| `IDENTITY_HASH_SECRET` | Permanent hashes only: identity keys, LINE subject fingerprint, session digests. **Do not rotate:** there is no keyring, and every stored identity would stop matching. |
+| `IDENTITY_HASH_SECRET` | Permanent hashes only: identity keys, LINE subject fingerprint, session digests. **Never change it.** It is replaced by adding an outer key ([ADR-0046](./adr/0046-identity-hash-key-rotation.md)). |
+| `DEMI_IDENTITY_HASH_WRAP_KEYS` | Optional outer keys of the same hashes. Add one only with `npm run identity:hash:rotate`; never remove one. The database records which keys it was written with, and a process with other keys writes no such hash and is not ready. |
 | `DEMI_APP_SIGNING_SECRET` | Short-lived signing only: page cursors, throttle and rate-limit buckets, import-preview binding, bulk-submission fingerprints, LINE intent and session hashes. May be rotated. |
 | `DEMI_NATIONAL_ID_KEYS`, `DEMI_NATIONAL_ID_KEY_CURRENT` | National-ID vault keyring (AES-256-GCM) |
 | `DEMI_HOSPITAL_REPORTING_CURSOR_SECRET` | Report cursors |
