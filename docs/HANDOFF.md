@@ -17,7 +17,7 @@ The only handoff file in this repository. Overwrite it in place: correct, add or
 | ID | What | Evidence | Owner |
 | --- | --- | --- | --- |
 | H-01 | Desktop Back and the iOS swipe-back gesture lose a one-time credential link while its dialog is open. The link must be issued again. | [DESIGN.md](../DESIGN.md) “Credential hand-off”; `src/components/credential-handoff/` | Engineering |
-| H-02 | A keyring and a rehearsed rotation for `IDENTITY_HASH_SECRET` are agreed but not built. Only the split from the signing secret is done. Until then the secret must never change. | `src/lib/env/server.ts`; [DEPLOY_VPS](./operations/DEPLOY_VPS.md) §5 | Engineering |
+| H-02 | A keyring and a rehearsed rotation for `IDENTITY_HASH_SECRET` are agreed but not built. Only the split from the signing secret is done. Until then the secret must never change. The rotation must also cover `AccountSession.sessionHash`, which uses the same secret; otherwise a revoked session no longer matches its stored row. | `src/lib/env/server.ts`; `src/modules/auth/services/account-session-identity.ts`; [ADR-0039](./adr/0039-account-session-registry.md); [DEPLOY_VPS](./operations/DEPLOY_VPS.md) §5 | Engineering |
 | H-03 | When the LINE account is already linked to another DEMI user, the 409 answer has only `error` text and no `code`, and the failure view offers no “ใช้บัญชี DEMI อื่น”. | `src/modules/line/transport/account-http.ts`; `app/line/account/line-account-client.tsx` | Engineering |
 | H-04 | The อสม. of a one-off visit is not told when it is rescheduled or cancelled. Recipients come from the patient's current assignment. | `src/modules/appointments/services/appointment-line-notification-recipient-service.ts` | Product Owner, then Engineering |
 | H-05 | Staff can create an appointment, or move one, to a time in the past. | `src/modules/appointments/schemas/appointment-schemas.ts`; `src/modules/appointments/services/appointment-service.ts` | Product Owner, then Engineering |
@@ -25,8 +25,8 @@ The only handoff file in this repository. Overwrite it in place: correct, add or
 | H-07 | The comment on `PatientProgramRoundVitals` says that the service writes rounds 1–2 only. The service accepts rounds 1–12. Correct the comment with the next schema change. | `prisma/schema.prisma`; `src/modules/patient-program-rounds/schemas/round-schemas.ts` | Engineering |
 | H-08 | Session revocation has never been checked against a live Supabase project. | [ACCOUNT_SESSION_RELEASE_CHECKLIST](./engineering/ACCOUNT_SESSION_RELEASE_CHECKLIST.md); T-28 | Operator |
 | H-09 | No message reminds anyone before an appointment. This is a product decision, not a defect. | `AppointmentLineNotificationEventKind` in `prisma/schema.prisma` | Product Owner |
-| H-10 | The ADMIN recovery runbook still tells the issuer to record the verification method. The system stopped recording it. | [ADMIN_RECOVERY](./operations/ADMIN_RECOVERY.md); [ADR-0012](./adr/0012-global-credential-recovery-proof.md) amendment 2026-11-16 | Engineering |
 | H-11 | An อสม. gets no LINE message when a patient is assigned to them. The event kind and its text exist, but nothing creates the event. | `createPatientOsmAssignmentLineNotificationIntent` in `src/modules/appointments/services/appointment-line-notification-outbox-service.ts` | Product Owner, then Engineering |
+| H-12 | CI builds and tests on Node.js 24.22.1, but the VPS runbook installs Node.js 22, so the production runtime is not the tested one. Align them before go-live. | `.github/workflows/full-integration.yml`; [DEPLOY_VPS](./operations/DEPLOY_VPS.md) §1.1 | Operator and Engineering |
 
 ## Waiting on others
 

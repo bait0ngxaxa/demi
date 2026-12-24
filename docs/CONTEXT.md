@@ -235,7 +235,14 @@ Only the OWNER ends care. Ending cancels future appointments, closes open reques
 - Linking needs a DEMI login, a fresh LINE proof and the DEMI password. Unlinking also withdraws the LINE authorization of the Account channel and then signs out. After that, another User may link the same LINE. CAREGIVER-only accounts cannot link.
 - Rich Menus are chosen from current persisted roles. A change of menu content needs a reconcile run ([LINE_PRODUCTION_SETUP](./operations/LINE_PRODUCTION_SETUP.md)).
 - A chat message gets one reply through the Reply API: exact keywords give the next appointment, anything else gives help, at most once in 10 minutes for unmatched text. Message text is never stored.
-- Pushes go only to an ACTIVE recipient with a live binding and the preference on; a caregiver also needs an active appointment grant. The patient's side hears about an appointment that is created, rescheduled or cancelled; the อสม. about an assigned appointment and a service request; the staff creator about a reschedule request. Nothing reminds a person before an appointment.
+- Appointment and medication pushes go only to an ACTIVE recipient with a live binding, the preference on, and a verified FRIEND observation that is at most 30 days old. Without a fresh observation the row is suppressed as `LINE_INELIGIBLE` ([LINE_PRODUCTION_SETUP §7.1](./operations/LINE_PRODUCTION_SETUP.md#71-ความสดของสถานะเพื่อน-line-j4a-od05-2026-11-16)). A caregiver also needs an active appointment grant.
+- Who hears about what:
+  - The patient and granted caregivers: an appointment that is created, rescheduled or cancelled.
+  - The patient's currently assigned อสม.: a reschedule, a cancellation, and a created appointment that names no อสม.
+  - The appointment's own อสม.: that the appointment is assigned to them. A one-off visiting อสม. does not hear about a later reschedule or cancellation ([HANDOFF](./HANDOFF.md) H-04).
+  - The อสม. whom the patient chose, or otherwise the assigned one: a service request.
+  - The staff creator: a reschedule request from the อสม.
+  - Nothing reminds a person before an appointment.
 - Medication reminders are one push for each recipient and minute, first attempted within 15 minutes of the due time ([ADR-0038](./adr/0038-grouped-medication-reminders.md)). `DEMI_LINE_FLEX_MESSAGES_ENABLED` switches card or text layout only ([ADR-0033](./adr/0033-line-flex-notification-cards.md)).
 
 **Compatibility with menus and messages already sent.** Keep these working:
