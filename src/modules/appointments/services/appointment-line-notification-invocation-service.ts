@@ -1,10 +1,11 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Prisma, type PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { ConflictError, ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
 
 const secretSchema = z.string().min(32).max(1024);
@@ -62,7 +63,8 @@ export async function verifyAndConsumeAppointmentLineNotificationInvocation(
   }
 
   const database = input.database ?? getPrisma();
-  await database.$transaction(async (transaction) => {
+  // Only consuming the invocation may run again; the signed timestamp never changes and the drain starts after the commit.
+  await runSerializableTransaction(database, async (transaction) => {
     const rows = await transaction.$queryRaw<Array<{ lastInvocationAt: Date }>>`
       SELECT "lastInvocationAt"
       FROM "AppointmentLineNotificationWorkerState"
@@ -81,7 +83,7 @@ export async function verifyAndConsumeAppointmentLineNotificationInvocation(
       where: { id: 1 },
       data: { lastInvocationAt: issuedAt },
     });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  });
 }
 
 export const appointmentLineNotificationInvocationInternals = {

@@ -1,8 +1,9 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Prisma, type PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { ConflictError, ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
 import { z } from "zod";
 
@@ -48,14 +49,15 @@ export async function verifyAndConsumeMedicationLineReminderInvocation(headers: 
   const provided = Buffer.from(signature.data, "hex");
   if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) throw new ForbiddenError();
   const database = input.database ?? getPrisma();
-  await database.$transaction(async (transaction) => {
+  // Only consuming the invocation may run again; the signed timestamp never changes and the drain starts after the commit.
+  await runSerializableTransaction(database, async (transaction) => {
     const rows = await transaction.$queryRaw<Array<{ lastInvocationAt: Date }>>`SELECT "lastInvocationAt" FROM "MedicationLineReminderWorkerState" WHERE "id" = 1 FOR UPDATE`;
     const state = rows[0];
     if (!state) throw new InfrastructureError("Medication reminder worker state is unavailable");
     const issuedAt = new Date(requestTime);
     if (issuedAt.getTime() <= state.lastInvocationAt.getTime()) throw new ConflictError("Medication reminder worker invocation was already used");
     await transaction.medicationLineReminderWorkerState.update({ where: { id: 1 }, data: { lastInvocationAt: issuedAt } });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  });
 }
 
 export const medicationLineReminderInvocationInternals = { digest, path: PATH, maxClockSkewMs: MAX_CLOCK_SKEW_MS };
