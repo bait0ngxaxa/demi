@@ -4,7 +4,12 @@ import { connection } from "next/server";
 
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import { buildLoginReturnHref } from "@/modules/auth/transport/login-return";
-import { LINE_WEB_NAVIGATION_PATHS } from "@/modules/line/domain/line-navigation-intents";
+import {
+  LEGACY_OSM_FOLLOWUP_PATH,
+  LEGACY_OSM_SCREENING_PATH,
+  LINE_WEB_NAVIGATION_PATHS,
+  type LineQuickActionReturnPath,
+} from "@/modules/line/domain/line-navigation-intents";
 import {
   findAssignedPatientDirectory,
   type PatientAssignedDirectoryPage,
@@ -38,27 +43,29 @@ function servicesRedirect(params: Record<string, string | string[] | undefined>)
 }
 
 /**
- * CT-3: the former "รอติดตาม" queue is the จัดบริการ workspace. LINE messages and rich menus already sent still
- * open the old URL, so it redirects with the same Hospital locator (the workspace re-checks it against its scopes).
+ * LINE messages and rich menus already sent still open two former URLs of this page. Signed in, both open the
+ * จัดบริการ workspace with the same Hospital locator (the workspace re-checks it against its scopes): the
+ * "รอติดตาม" queue moved there (CT-3), and Program round 1 records the "รอคัดกรอง" screening
+ * (OSM-SCREENING-IN-ROUND1, owner, 2026-11-20).
  */
-function legacyFollowupTaskRedirect(params: Record<string, string | string[] | undefined>): string | null {
-  return firstSearchParam(params.task) === "followup" ? servicesRedirect(params) : null;
+function legacyTaskPath(params: Record<string, string | string[] | undefined>): LineQuickActionReturnPath | null {
+  switch (firstSearchParam(params.task)) {
+    case "followup":
+      return LEGACY_OSM_FOLLOWUP_PATH;
+    case "screening":
+      return LEGACY_OSM_SCREENING_PATH;
+    default:
+      return null;
+  }
 }
 
-/**
- * OSM-SCREENING-IN-ROUND1 (owner, 2026-11-20): PAM/PROMs screening is recorded from Program round 1 in จัดบริการ.
- * The former "รอคัดกรอง" picker URL is still on sent LINE menus, so it redirects the same way.
- */
-function legacyScreeningTaskRedirect(params: Record<string, string | string[] | undefined>): string | null {
-  return firstSearchParam(params.task) === "screening" ? servicesRedirect(params) : null;
-}
-
-async function resolveActor() {
+/** The layout resolves the session at the same time; `returnTo` must match its login return, in any order. */
+async function resolveActor(returnTo: LineQuickActionReturnPath) {
   try {
     return await getRequestApplicationActor();
   } catch (error: unknown) {
     if (error instanceof UnauthenticatedError) {
-      redirect(buildLoginReturnHref(LINE_WEB_NAVIGATION_PATHS.OPEN_OSM_ASSIGNED_PATIENTS));
+      redirect(buildLoginReturnHref(returnTo));
     }
 
     if (error instanceof ForbiddenError) {
@@ -80,13 +87,13 @@ export default async function AssignedPatientDirectoryPage({
 }: AssignedPatientDirectoryPageProps): Promise<React.JSX.Element> {
   await connection();
   const params = await searchParams;
-  const legacyRedirect = legacyFollowupTaskRedirect(params) ?? legacyScreeningTaskRedirect(params);
+  const legacyPath = legacyTaskPath(params);
+  const actor = await resolveActor(legacyPath ?? LINE_WEB_NAVIGATION_PATHS.OPEN_OSM_ASSIGNED_PATIENTS);
 
-  if (legacyRedirect) {
-    redirect(legacyRedirect);
+  if (legacyPath) {
+    redirect(servicesRedirect(params));
   }
 
-  const actor = await resolveActor();
   const requestedLookupType = firstSearchParam(params.lookupType);
   const lookupType: PatientDirectoryLookupType =
     requestedLookupType === "HOSPITAL_NUMBER" ? "HOSPITAL_NUMBER" : "NAME";

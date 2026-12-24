@@ -294,3 +294,14 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build
+
+      # Synthetic values only: no secret, no reachable provider or database (discard port 9 on loopback).
+      - name: Smoke-test login return of LINE links
+        env:
+          DEMI_LINE_PUBLIC_ORIGIN: https://demi.example.org
+          DEMI_LINE_LOGIN_CHANNEL_ID: '1234567890'
+          IDENTITY_HASH_SECRET: ci-smoke-synthetic-identity-hash-value
+          DEMI_APP_SIGNING_SECRET: ci-smoke-synthetic-app-signing-value
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-smoke-synthetic-publishable-key
+        run: npm run test:workspace-liff:next-smoke

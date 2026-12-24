@@ -93,6 +93,7 @@ const cases = [
   { label: "secondary redirect, Patient wellness", path: "/app/personal/wellness", returnTo: "/app/personal/wellness" },
   // OSM-SCREENING-IN-ROUND1: the former รอคัดกรอง entry keeps its exact login return; signed in, it opens /app/services.
   { label: "secondary redirect, former OSM screening entry", path: "/app/patients/assigned?task=screening&liff.hback=2", returnTo: "/app/patients/assigned?task=screening" },
+  { label: "secondary redirect, former OSM follow-up entry", path: "/app/patients/assigned?task=followup&liff.hback=2", returnTo: "/app/patients/assigned?task=followup" },
   { label: "secondary redirect, Hospital workspace", path: "/app?liff.hback=2", returnTo: null },
   { label: "unauthorized resource", path: "/app/patients/11111111-1111-4111-8111-111111111111?liff.hback=2", returnTo: null },
 ];
