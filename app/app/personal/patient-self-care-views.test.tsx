@@ -369,6 +369,48 @@ describe("Patient Personal care read views", () => {
     expect(markup).not.toContain("ความก้าวหน้า");
   });
 
+  it("shows a Program that care closed with its own label and the Bangkok date care ended (ADR-0045)", () => {
+    // 01:30 on 25 December in Bangkok, still 24 December in UTC.
+    const relationship = { ...ownRelationship, careEndedAt: new Date("2026-12-24T18:30:00.000Z") };
+    const closed = { status: "CARE_ENDED" as const, startedAt, completedAt: null };
+    const programId = "77777777-7777-4777-8777-777777777777";
+    const journeyMarkup = renderToStaticMarkup(
+      <PatientSelfCareJourneyView
+        journey={{
+          ...journey,
+          relationship,
+          programs: [{ programId, ...closed }],
+          goalPlans: [{ ...journey.goalPlans[0]!, program: closed }],
+          followups: [{ ...journey.followups[0]!, program: closed }],
+        }}
+      />,
+    );
+    const detailMarkup = renderToStaticMarkup(
+      <PatientSelfProgramDetailView
+        detail={{
+          relationship,
+          programId,
+          ...closed,
+          serviceOne: [],
+          goalPlans: [],
+          followups: [],
+          historyPages: { goalPlans: { page: 1, hasMore: false }, followups: { page: 1, hasMore: false } },
+          finalAssessment: null,
+        }}
+        relationshipId={relationship.relationshipId}
+      />,
+    );
+
+    expect(journeyMarkup.match(/สิ้นสุดการดูแลก่อนจบโปรแกรม/gu)).toHaveLength(3);
+    expect(journeyMarkup).toContain("เริ่ม 3 มกราคม 2569 · สิ้นสุด 25 ธันวาคม 2569");
+    expect(detailMarkup).toMatch(/สิ้นสุดเมื่อ<\/dt><dd[^>]*>25 ธันวาคม 2569<\/dd>/u);
+    for (const markup of [journeyMarkup, detailMarkup]) {
+      expect(markup).toContain("สิ้นสุดการดูแลแล้วเมื่อ 25 ธันวาคม 2569");
+      expect(markup).not.toContain("24 ธันวาคม 2569");
+      expect(markup).not.toContain("กำลังดำเนินการ");
+    }
+  });
+
   it("keeps Goal Plan and Follow-up history within the selected Hospital and read-only", () => {
     const longHospitalName = "โรงพยาบาลชุมชนสำหรับการทดสอบชื่อยาว".repeat(4);
     const longGoalLabel = "เป้าหมายสุขภาพที่บันทึกไว้".repeat(8);

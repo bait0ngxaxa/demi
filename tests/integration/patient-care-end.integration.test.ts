@@ -45,7 +45,7 @@ import { openPatientProgram } from "@/modules/patient-program/services/patient-p
 import { PatientProvisioningConflictError } from "@/modules/patient-provisioning/services/patient-provisioning-transaction";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import { clearProgramRoundCompletions } from "./support/program-rounds";
-import { getOwnPatientAppointmentDetail, getOwnPatientAppointmentHistory, getOwnPatientCareJourney } from "@/modules/patient-self/services/patient-self-care-query-service";
+import { getOwnPatientAppointmentDetail, getOwnPatientAppointmentHistory, getOwnPatientCareJourney, getOwnPatientProgramDetail } from "@/modules/patient-self/services/patient-self-care-query-service";
 import { resolveOwnPatientContext } from "@/modules/patient-self/services/patient-self-query-service";
 import { createPatientServiceRequest, listOwnPatientServiceRequests } from "@/modules/patient-service-requests/services/patient-service-request-service";
 import { getHospitalReportingPage } from "@/modules/reporting/services/hospital-report-query-service";
@@ -396,6 +396,27 @@ describe("Phase F: ending a Patient's care relationship with one Hospital (Postg
 
     await expect(resolveAppointmentAccessContext(f.patient, f.otherRelationshipId, APPOINTMENT_ACKNOWLEDGE_CAPABILITY, db)).resolves.toMatchObject({ scopes: { patientSelf: true } });
     await expect(getOwnPatientAppointmentHistory(f.patient, f.otherRelationshipId, { database: db })).resolves.toMatchObject({ relationship: { careEndedAt: null } });
+  });
+
+  it("shows the Patient an open Program as closed by the end of care, and a completed one as completed (ADR-0045)", async () => {
+    const f = await fixture();
+    const completed = await openPatientProgram(f.owner, { patientHospitalRelationshipId: f.relationshipId }, dependencies);
+    await db.patientProgram.update({ where: { id: completed.patientProgramId }, data: { status: "COMPLETED", completedAt: now } });
+    const open = await openPatientProgram(f.owner, { patientHospitalRelationshipId: f.relationshipId }, dependencies);
+    const statuses = async () => {
+      const journey = await getOwnPatientCareJourney(f.patient, f.relationshipId, { database: db });
+      return new Map(journey.programs.map(({ programId, status }) => [programId, status]));
+    };
+    expect(await statuses()).toEqual(new Map([[completed.patientProgramId, "COMPLETED"], [open.patientProgramId, "ACTIVE"]]));
+
+    await endPatientHospitalRelationship(f.owner, endInput(f.relationshipId), dependencies);
+
+    expect(await statuses()).toEqual(new Map([[completed.patientProgramId, "COMPLETED"], [open.patientProgramId, "CARE_ENDED"]]));
+    const detail = await getOwnPatientProgramDetail(f.patient, f.relationshipId, open.patientProgramId, { database: db });
+    expect(detail).toMatchObject({ status: "CARE_ENDED", completedAt: null, relationship: { careEndedAt: now } });
+    // The Hospital's free text never reaches the Patient, and the stored row is untouched.
+    expect(JSON.stringify(detail)).not.toContain("ย้ายไปรับการดูแลที่อื่น");
+    expect(await db.patientProgram.findUniqueOrThrow({ where: { id: open.patientProgramId } })).toMatchObject({ status: "ACTIVE", completedAt: null });
   });
 
   it("caregivers lose appointment access derived from the ended Hospital; the Patient sees the grant as ended", async () => {

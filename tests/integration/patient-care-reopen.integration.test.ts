@@ -13,10 +13,15 @@ import {
   previewPatientHospitalRelationshipReopen,
   reopenPatientHospitalRelationship,
 } from "@/modules/patient-hospital-relationship/services/patient-hospital-relationship-reopen-service";
+import { recordPatientProgramRoundVitals } from "@/modules/patient-program-rounds/services/round-service";
+import { getProgramRoundsOverview } from "@/modules/patient-program-rounds/services/round-query-service";
+import { getPatientProgramPageContext } from "@/modules/patient-program/services/patient-program-query-service";
+import { openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 import { PatientProvisioningConflictError } from "@/modules/patient-provisioning/services/patient-provisioning-transaction";
 import { ApplicationError, ConflictError, ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
 
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
+import { clearProgramRoundCompletions } from "./support/program-rounds";
 import { signedInActor } from "../support/signed-in-actor";
 
 const db = getPrisma();
@@ -69,7 +74,7 @@ async function provision(owner: ActorContext, hospitalId: string, id: string) {
 }
 
 /** Hospital A ended the Patient's care; Hospital B still cares for the same Patient. */
-async function fixture() {
+async function fixture(beforeEnd?: (care: { owner: ActorContext; relationshipId: string }) => Promise<void>) {
   const hospitalId = await hospital();
   const otherHospitalId = await hospital();
   const owner = await staff(hospitalId, MembershipType.OWNER);
@@ -81,6 +86,7 @@ async function fixture() {
   const provisioned = await provision(owner, hospitalId, id);
   const other = await provision(otherOwner, otherHospitalId, id);
   await assignOsmToPatient(owner, { patientHospitalRelationshipId: provisioned.relationshipId, osmUserId: assignedOsm.userId });
+  await beforeEnd?.({ owner, relationshipId: provisioned.relationshipId });
   await endPatientHospitalRelationship(owner, { relationshipId: provisioned.relationshipId, endReason: END_REASON, confirmRetention: true }, { database: db, now: () => endedAt });
   return { hospitalId, otherHospitalId, owner, member, otherOwner, osm: assignedOsm, admin, nationalId: id,
     relationshipId: provisioned.relationshipId, otherRelationshipId: other.relationshipId };
@@ -102,6 +108,11 @@ async function cleanup(): Promise<void> {
   ]);
   await db.auditEvent.deleteMany({ where: { actorUserId: { in: users } } });
   await db.appointmentLineNotification.deleteMany({ where: { patientHospitalRelationshipId: { in: relationshipIds } } });
+  const programs = { patientHospitalRelationshipId: { in: relationshipIds } };
+  await db.patientProgramRoundActivity.deleteMany({ where: programs });
+  await db.patientProgramRoundVitals.deleteMany({ where: programs });
+  await clearProgramRoundCompletions((await db.patientProgram.findMany({ where: programs, select: { id: true } })).map(({ id }) => id));
+  await db.patientProgram.deleteMany({ where: programs });
   await db.patientOsmAssignment.deleteMany({ where: { patientHospitalRelationshipId: { in: relationshipIds } } });
   await db.patientActivation.deleteMany({ where: { hospitalId: { in: hospitals } } });
   await db.patientHospitalHealthHistory.deleteMany({ where: { relationship: { id: { in: relationshipIds } } } });
@@ -163,6 +174,33 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
     expect(readded.relationshipId).toBe(f.relationshipId);
     // The other Hospital's relationship is untouched.
     expect(await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.otherRelationshipId } })).toMatchObject({ endedAt: null });
+  });
+
+  it("continues the open Program where it stopped, with its rounds unchanged, and leaves a completed one completed (ADR-0045)", async () => {
+    const opened: string[] = [];
+    const f = await fixture(async ({ owner, relationshipId }) => {
+      for (const status of ["COMPLETED", "ACTIVE"] as const) {
+        const { patientProgramId } = await openPatientProgram(owner, { patientHospitalRelationshipId: relationshipId }, { database: db, now: () => endedAt });
+        if (status === "COMPLETED") await db.patientProgram.update({ where: { id: patientProgramId }, data: { status, completedAt: endedAt } });
+        opened.push(patientProgramId);
+      }
+    });
+    const [completedId, openId] = opened as [string, string];
+    const rounds = () => db.patientProgramRound.findMany({ where: { patientProgramId: openId }, orderBy: { roundNumber: "asc" } });
+    const vitals = { patientProgramId: openId, roundNumber: 1, submissionNonce: randomUUID(), serviceDate: "2026-10-16", weight: 70 };
+    const before = await rounds();
+    expect(before.map(({ roundNumber }) => roundNumber)).toEqual([1]);
+    await expect(recordPatientProgramRoundVitals(f.owner, vitals)).rejects.toBeInstanceOf(NotFoundError);
+
+    await reopenPatientHospitalRelationship(f.admin, reopenInput(f), dependencies);
+
+    const context = await getPatientProgramPageContext(f.owner, f.relationshipId, { database: db });
+    expect(context.active).toMatchObject({ programId: openId, status: "ACTIVE", completedAt: null });
+    expect(context.history.find(({ programId }) => programId === completedId)).toMatchObject({ status: "COMPLETED", completedAt: endedAt });
+    expect(await rounds()).toEqual(before);
+    await recordPatientProgramRoundVitals(f.owner, vitals);
+    expect(await getProgramRoundsOverview(f.owner, f.relationshipId, openId, { database: db })).toMatchObject({ programStatus: "ACTIVE" });
+    expect(await db.patientProgramRoundVitals.count({ where: { patientProgramId: openId, roundNumber: 1 } })).toBe(1);
   });
 
   it("tells the admin the Patient can still self-register, however long ago the relationship was created (SR-D8)", async () => {

@@ -15,6 +15,7 @@ import type {
 import {
   displayPatientBloodPressure,
   displayPatientMeasurement,
+  formatPatientCareEndedDate,
   formatPatientDateOnly,
   formatPatientDateTime,
   patientProgramStatusLabels,
@@ -38,13 +39,18 @@ function programContextText(program: PatientSelfGoalPlanHistoryItem["program"]):
 }
 
 function ProgramHistoryItem({
+  careEndedAt,
   item,
   relationshipId,
 }: {
+  careEndedAt: Date | null;
   item: PatientSelfProgramHistoryItem;
   relationshipId: string;
 }): React.JSX.Element {
   const href = `/app/personal/care/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(item.programId)}`;
+  const endDate = item.completedAt
+    ? formatPatientDateOnly(item.completedAt)
+    : item.status === "CARE_ENDED" && careEndedAt ? formatPatientCareEndedDate(careEndedAt) : null;
 
   return (
     <SavedRecordCard as="li" tone={item.status === "ACTIVE" ? "current" : "history"}>
@@ -56,7 +62,7 @@ function ProgramHistoryItem({
           </Link>
           <p className="mt-1 break-words text-sm leading-6 text-text-muted">
             เริ่ม {formatPatientDateOnly(item.startedAt)}
-            {item.completedAt ? ` · สิ้นสุด ${formatPatientDateOnly(item.completedAt)}` : null}
+            {endDate ? ` · สิ้นสุด ${endDate}` : null}
           </p>
         </div>
         <StatusBadge variant={item.status === "ACTIVE" ? "info" : "neutral"}>
@@ -252,7 +258,7 @@ export function PatientSelfCareJourneyView({
           {journey.programs.length > 0 ? (
             <HistoryList>
               {journey.programs.map((item) => (
-                <ProgramHistoryItem item={item} key={item.programId} relationshipId={relationshipId} />
+                <ProgramHistoryItem careEndedAt={journey.relationship.careEndedAt} item={item} key={item.programId} relationshipId={relationshipId} />
               ))}
             </HistoryList>
           ) : (
