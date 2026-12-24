@@ -2,6 +2,8 @@ import "server-only";
 
 import { Prisma, type PrismaClient } from "@prisma/client";
 
+import { isTransientTransactionError, isUniqueConstraintViolation } from "./transaction-error";
+
 export type SerializableTransactionDatabase = Pick<PrismaClient, "$transaction">;
 
 export type SerializableTransactionOptions = {
@@ -12,13 +14,7 @@ export type SerializableTransactionOptions = {
 export const DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES = 2;
 
 export function isRetryableSerializableTransactionError(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    (error.code === "P2002" || error.code === "P2034" ||
-      // PostgreSQL serialization failures from $queryRaw locks are surfaced as
-      // P2010 + SQLSTATE 40001 by Prisma 6, rather than ORM-write P2034.
-      (error.code === "P2010" && error.meta?.code === "40001"))
-  );
+  return isTransientTransactionError(error) || isUniqueConstraintViolation(error);
 }
 
 export async function runSerializableTransaction<T>(

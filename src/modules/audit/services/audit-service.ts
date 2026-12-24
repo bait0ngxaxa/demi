@@ -3,20 +3,13 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { isTransientTransactionError, isUniqueConstraintViolation } from "@/lib/db/transaction-error";
 import { ValidationError } from "@/shared/errors/application-error";
 
 import { auditEventInputSchema, type AuditEventInput } from "../schemas/audit-schemas";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 export type AuditDatabase = Pick<PrismaClient, "auditEvent"> | Prisma.TransactionClient;
-
-function isKnownRequestError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034");
-}
 
 function toAuditCreateData(input: AuditEventInput): Prisma.AuditEventUncheckedCreateInput {
   const parsed = auditEventInputSchema.safeParse(input);
@@ -41,7 +34,7 @@ function toAuditCreateData(input: AuditEventInput): Prisma.AuditEventUncheckedCr
 function toAuditPersistenceError(error: unknown): unknown {
   // Let the enclosing serializable service transaction retry known write
   // conflicts instead of converting them into a terminal infrastructure error.
-  return isRetryableTransactionError(error)
+  return isTransientTransactionError(error) || isUniqueConstraintViolation(error)
     ? error
     : toInfrastructureError("audit.audit-service", error, "Audit event could not be persisted");
 }
@@ -87,8 +80,3 @@ export async function recordAuditEvents(
     throw toAuditPersistenceError(error);
   }
 }
-
-export const auditServiceInternals = {
-  isKnownRequestError,
-  isRetryableTransactionError,
-};

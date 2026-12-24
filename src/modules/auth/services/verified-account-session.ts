@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 import type { ActorContext } from "../types/actor-context";
 import type { AccountSessionHash } from "./account-session-identity";
@@ -28,18 +29,12 @@ export function requireVerifiedAccountSession(actor: ActorContext): AccountSessi
   return sessionHash;
 }
 
-/** PostgreSQL serialization failure and deadlock: the transaction rolled back and may be run again from the start. */
-const RETRYABLE_SQLSTATES = new Set(["40001", "40P01"]);
-
 /**
- * Prisma reports these from ORM statements as P2034, but from the raw row locks below as P2010. Every transaction
+ * Prisma reports serialization failures from ORM statements as P2034, but from the raw row locks below as P2010. Every transaction
  * runner retries or maps P2034, so the raw form is reported as the same thing. All other errors pass unchanged.
  */
 function asTransactionConflict(error: unknown): unknown {
-  if (
-    error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2010" &&
-    typeof error.meta?.code === "string" && RETRYABLE_SQLSTATES.has(error.meta.code)
-  ) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2010" && isTransientTransactionError(error)) {
     return new Prisma.PrismaClientKnownRequestError("Session authorization conflicted with another transaction", {
       code: "P2034", clientVersion: error.clientVersion,
     });

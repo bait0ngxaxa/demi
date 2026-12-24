@@ -2,9 +2,10 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { Prisma, type PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { isTransientTransactionError, isUniqueConstraintViolation } from "@/lib/db/transaction-error";
 import { getServerEnv } from "@/lib/env/server";
 import { ConflictError, ValidationError } from "@/shared/errors/application-error";
 
@@ -46,10 +47,6 @@ function parseIdentityReference(input: IdentityReference): IdentityReference {
   return result.data;
 }
 
-function isSerializationConflict(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
-}
-
 export function hashIdentityReference(input: IdentityReference): string {
   const normalized = parseIdentityReference(input);
   return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
@@ -71,7 +68,7 @@ export function createIdentityStore(database: IdentityDatabase): IdentityStore {
           where: { identityKeyHash },
         });
       } catch (error: unknown) {
-        if (isSerializationConflict(error)) {
+        if (isTransientTransactionError(error)) {
           throw error;
         }
 
@@ -85,11 +82,11 @@ export function createIdentityStore(database: IdentityDatabase): IdentityStore {
           data: input,
         });
       } catch (error: unknown) {
-        if (isSerializationConflict(error)) {
+        if (isTransientTransactionError(error)) {
           throw error;
         }
 
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        if (isUniqueConstraintViolation(error)) {
           throw new ConflictError("A person with this identity already exists");
         }
 
