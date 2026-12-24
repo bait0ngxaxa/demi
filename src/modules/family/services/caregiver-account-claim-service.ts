@@ -13,6 +13,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { assertPasswordNotPersonal } from "@/modules/auth/domain/password-personal-info";
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
@@ -54,6 +55,9 @@ import {
   activateCaregiverRelationship,
 } from "./caregiver-scope-activation";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** The Person appeared after the check: the next attempt finds it and rejects the claim with its audit event. */
+export const CAREGIVER_CLAIM_UNIQUE_RACES: readonly UniqueConstraint[] = [{ model: "Person", fields: ["identityKeyHash"] }];
 
 export class CaregiverAccountClaimRejectedError extends Error {
   constructor() {
@@ -431,7 +435,7 @@ export async function createCaregiverAccountFromInvitation(
         relationshipId: relationship.relationshipId,
         acceptedAt,
       };
-    });
+    }, undefined, { retryUniqueViolations: CAREGIVER_CLAIM_UNIQUE_RACES });
 
     if (outcome.kind === "EXPIRED") {
       await deleteProviderIdentity(providerIdentity.authSubject);

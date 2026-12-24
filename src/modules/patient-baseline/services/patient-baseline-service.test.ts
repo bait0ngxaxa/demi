@@ -346,15 +346,16 @@ describe("Patient Baseline service", () => {
     expect(transaction.patientProgram.updateMany).not.toHaveBeenCalled();
   });
 
-  it("maps a concurrent database uniqueness conflict to a clean application conflict", async () => {
+  it("answers a concurrent duplicate Baseline with a clean conflict and never retries it", async () => {
     const duplicateError = new Prisma.PrismaClientKnownRequestError("duplicate", {
       code: "P2002",
       clientVersion: "6.19.3",
+      meta: { modelName: "PatientBaseline", target: ["patientHospitalRelationshipId"] },
     });
     const { database, transaction } = createDatabase({ createError: duplicateError });
 
     await expect(
-      createPatientBaseline(hospitalActor, validInput(), { database, transactionRetries: 0 }),
+      createPatientBaseline(hospitalActor, validInput(), { database }),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(transaction.patientBaseline.create).toHaveBeenCalledOnce();
     expect(mockedAudit).not.toHaveBeenCalled();

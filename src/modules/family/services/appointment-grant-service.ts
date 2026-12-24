@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma, Role, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -13,6 +14,11 @@ import { appointmentGrantCaregiverWhere, appointmentGrantOwnerWhere } from "../p
 import { assertCaregiverAcceptorIsNotPlatformAdmin, assertFamilyAuthenticatedActor, assertFamilyPatientSelf } from "../policies/caregiver-relationship-policy";
 import { appointmentGrantIdSchema, proposeAppointmentGrantSchema } from "../schemas/appointment-grant-schemas";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** An older version accepted at the same moment is superseded by the next attempt. A duplicate proposal is a conflict. */
+export const APPOINTMENT_GRANT_ACCEPT_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "CaregiverAppointmentGrant", fields: ["caregiverRelationshipId", "patientHospitalRelationshipId"] },
+];
 
 export type AppointmentGrantDependencies = {
   database?: PrismaClient;
@@ -27,7 +33,7 @@ export function appointmentGrantNow(dependencies: AppointmentGrantDependencies):
 
 export function rethrowAppointmentGrantError(error: unknown): never {
   if (error instanceof ApplicationError) throw error;
-  if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) {
+  if (isTransactionConflictError(error)) {
     throw new ConflictError("The appointment sharing state changed concurrently");
   }
   throw toInfrastructureError("family.appointment-grant-service", error, "Appointment sharing could not be processed");
@@ -126,7 +132,7 @@ export async function acceptAppointmentGrant(
       if (changed.count !== 1) throw new NotFoundError();
       await recordAuditEvent({ actorUserId: actor.userId, action: "caregiver_appointment_grant.accepted",
         resourceType: "caregiver_appointment_grant", resourceId: parsed.data, metadata: { contractVersion: grant.contractVersion } }, transaction);
-    });
+    }, undefined, { retryUniqueViolations: APPOINTMENT_GRANT_ACCEPT_UNIQUE_RACES });
   } catch (error: unknown) { rethrowAppointmentGrantError(error); }
 }
 

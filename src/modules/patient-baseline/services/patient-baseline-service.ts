@@ -5,9 +5,9 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
 import {
   DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
-  isRetryableSerializableTransactionError,
   runSerializableTransaction,
 } from "@/lib/db/serializable-transaction";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import {
   ApplicationError,
@@ -71,7 +71,7 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
     return new ConflictError("ข้อมูลตั้งต้นของความสัมพันธ์ผู้ป่วยนี้มีอยู่แล้ว");
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError("การบันทึกข้อมูลตั้งต้นขัดแย้งกับคำขออื่น กรุณาลองอีกครั้ง");
   }
 
@@ -148,10 +148,8 @@ export async function updatePatientBaseline(
 export const patientBaselineServiceInternals = {
   createInTransaction: createPatientBaselineInTransaction,
   isKnownRequestError,
-  isRetryableTransactionError: isRetryableSerializableTransactionError,
   normalizeDatabaseError,
   normalizeInput: patientBaselineTransactionInternals.normalizeInput,
   nullableText: patientBaselineTransactionInternals.nullableText,
-  runSerializable: runSerializableTransaction,
   toCreateResult: patientBaselineTransactionInternals.toCreateResult,
 };

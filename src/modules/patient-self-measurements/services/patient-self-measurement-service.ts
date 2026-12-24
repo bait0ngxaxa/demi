@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { APPOINTMENT_READ_CAPABILITY } from "@/modules/appointments/policies/appointment-policy";
 import { resolveAppointmentAccessContext } from "@/modules/appointments/services/appointment-access-service";
@@ -35,6 +36,11 @@ import {
 } from "../schemas/patient-self-measurement-schemas";
 import { decodePatientSelfMeasurementCursor, encodePatientSelfMeasurementCursor } from "./patient-self-measurement-cursor";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** The same submission sent twice: the next attempt replays the committed entry. */
+export const SELF_MEASUREMENT_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientSelfMeasurement", fields: ["patientProfileId", "submissionNonce"] },
+];
 
 type Dependencies = { database?: PrismaClient; now?: () => Date };
 
@@ -75,7 +81,7 @@ function serverNow(deps: Dependencies): Date {
 
 function normalizeError(error: unknown, message: string): Error {
   if (error instanceof ApplicationError) return error;
-  if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError();
   }
   return toInfrastructureError("patient-self-measurements.patient-self-measurement-service", error, message);
@@ -124,7 +130,7 @@ export async function createOwnPatientSelfMeasurement(
         resourceId: row.id,
       }, transaction);
       return { outcome: "CREATED" as const, item: toDto(row) };
-    });
+    }, undefined, { retryUniqueViolations: SELF_MEASUREMENT_UNIQUE_RACES });
   } catch (error: unknown) {
     throw normalizeError(error, "Self measurement could not be saved");
   }

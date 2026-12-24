@@ -315,11 +315,13 @@ async function persistProviderEvent(
 ): Promise<EventEffect> {
   const occurredAt = eventTime(event.timestamp);
   if (!occurredAt) return { outcome: "IGNORED", bindingIds: [] };
-  let effect: EventEffect = { outcome: "IGNORED", bindingIds: [] };
+  const ignored: EventEffect = { outcome: "IGNORED", bindingIds: [] };
   try {
-    await runSerializableTransaction(database, async (transaction) => {
+    // A duplicate receipt is a definitive answer: it is not retried. The effect is returned, never assigned from inside,
+    // so an aborted attempt cannot leave its result behind.
+    return await runSerializableTransaction(database, async (transaction): Promise<EventEffect> => {
       const eventType = supportedEventType(event);
-      if (!eventType) return;
+      if (!eventType) return ignored;
       await transaction.lineWebhookEventReceipt.create({
         data: {
           webhookEventId: event.webhookEventId,
@@ -329,12 +331,12 @@ async function persistProviderEvent(
         },
       });
       const supported = await applySupportedEvent(transaction, event);
-      if (!supported) return;
+      if (!supported) return ignored;
       await transaction.lineWebhookEventReceipt.update({
         where: { webhookEventId: event.webhookEventId },
         data: { outcome: supported.outcome },
       });
-      effect = {
+      return {
         outcome: "ACCEPTED",
         bindingIds: supported.outcome === LineWebhookEventOutcome.APPLIED ? supported.bindingIds : [],
       };
@@ -346,7 +348,6 @@ async function persistProviderEvent(
     }
     throw error;
   }
-  return effect;
 }
 
 export async function readBoundedLineWebhookBody(request: Request): Promise<Uint8Array> {

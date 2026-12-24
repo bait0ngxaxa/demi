@@ -143,7 +143,7 @@ describe("Patient SELF interaction precondition seam", () => {
 
   it.each([
     ["P2034", {}],
-    ["P2002", {}],
+    ["P2002", { modelName: "PatientAppointmentAcknowledgement", target: ["appointmentId", "sourceAppointmentUpdatedAt"] }],
     ["P2010", { code: "40001" }],
   ])("reruns the full precondition on every %s retry attempt", async (code, meta) => {
     const { database, calls } = createDatabase();
@@ -167,6 +167,19 @@ describe("Patient SELF interaction precondition seam", () => {
     await expect(requestOwnPatientAppointmentCancellation(patient, cancellation, { database, beforeInteractionInTransaction: precondition }))
       .rejects.toBeInstanceOf(ConflictError);
     expect(calls).toEqual(["attempt:1", "attempt:2", "attempt:3"]);
+  });
+
+  it.each([
+    ["the notification outbox key", { modelName: "AppointmentLineNotification", target: ["eventKey", "recipientUserId"] }],
+    ["an unidentified constraint", {}],
+  ])("answers a unique violation of %s with a conflict and no second attempt", async (_name, meta) => {
+    const { database, attempts } = createDatabase();
+    const precondition: AppointmentInteractionPrecondition = async () => {
+      throw new Prisma.PrismaClientKnownRequestError("unique", { code: "P2002", clientVersion: "6.19.3", meta });
+    };
+    await expect(acknowledgeOwnPatientAppointment(patient, acknowledgement, { database, beforeInteractionInTransaction: precondition }))
+      .rejects.toBeInstanceOf(ConflictError);
+    expect(attempts()).toBe(1);
   });
 
   it("does not retry an unrelated raw-query failure", async () => {

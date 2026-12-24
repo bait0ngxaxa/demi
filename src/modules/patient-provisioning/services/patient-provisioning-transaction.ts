@@ -13,6 +13,7 @@ import {
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import {
   lockCaregiverInvitationIdentityInTransaction,
+  TAKEOVER_LOCK_UNIQUE_RACES,
   type CaregiverInvitationTakeoverTask,
 } from "@/modules/account-security/services/caregiver-invitation-takeover-lock";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
@@ -20,7 +21,7 @@ import {
   createIdentityStore,
   resolvePerson,
 } from "@/modules/identity/services/identity-service";
-import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
+import { PERSON_NATIONAL_ID_UNIQUE_RACES, recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { userHasWorkforceAuthority } from "@/modules/identity/services/workforce-authority";
 import {
@@ -35,6 +36,20 @@ import {
   patientProvisioningPolicyInternals,
 } from "../policies/patient-provisioning-policy";
 import type { ProvisionPatientInput } from "../schemas/patient-provisioning-schemas";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
+
+/**
+ * Every step is find-or-create, so the next attempt reuses what another request committed for the same person. A
+ * duplicate national identity is not here: the identity service answers it with a terminal conflict.
+ */
+export const PATIENT_PROVISIONING_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  ...PERSON_NATIONAL_ID_UNIQUE_RACES,
+  ...TAKEOVER_LOCK_UNIQUE_RACES,
+  { model: "User", fields: ["personId"] },
+  { model: "UserRole", fields: ["userId", "role"] },
+  { model: "PatientProfile", fields: ["personId"] },
+  { model: "PatientHospitalRelationship", fields: ["patientProfileId", "hospitalId"] },
+];
 export type PatientTransactionDatabase = Prisma.TransactionClient | PrismaClient;
 export type PatientProvisioningAuthorizationMode = "SINGLE" | "BULK";
 export type PatientProvisioningOutcome = "CREATED" | "ALREADY_PROVISIONED";

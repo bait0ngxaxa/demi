@@ -1,7 +1,8 @@
 import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
-import { runSerializableTransaction, isRetryableSerializableTransactionError } from "@/lib/db/serializable-transaction";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ApplicationError, ConflictError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
@@ -84,7 +85,7 @@ async function mutate(
     });
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    if (isRetryableSerializableTransactionError(error)) throw new ConflictError();
+    if (isTransactionConflictError(error)) throw new ConflictError();
     throw toInfrastructureError("medications.mutate", error, "Personal medication could not be saved");
   }
 }
@@ -143,7 +144,7 @@ export async function replacePersonalMedicationSchedules(
     });
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    if (isRetryableSerializableTransactionError(error)) throw new ConflictError();
+    if (isTransactionConflictError(error)) throw new ConflictError();
     throw toInfrastructureError("medications.replacePersonalMedicationSchedules", error, "Personal medication could not be saved");
   }
 }

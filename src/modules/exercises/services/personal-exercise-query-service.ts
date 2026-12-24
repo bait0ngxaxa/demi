@@ -1,7 +1,8 @@
 import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
-import { runSerializableTransaction, isRetryableSerializableTransactionError } from "@/lib/db/serializable-transaction";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ApplicationError, ConflictError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 import { fromExerciseDateCarrier, toExerciseDateCarrier, EXERCISE_PAGE_SIZE, type PersonalExerciseDto, type PersonalExercisePage } from "../domain/personal-exercise";
@@ -18,7 +19,7 @@ export function toPersonalExerciseDto(row: Prisma.PersonalExerciseEntryGetPayloa
 }
 export function normalizeExerciseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) return error;
-  if (isRetryableSerializableTransactionError(error)) return new ConflictError();
+  if (isTransactionConflictError(error)) return new ConflictError();
   return toInfrastructureError("exercises.personal-exercise-query-service", error);
 }
 export async function listOwnPersonalExercises(actor: ActorContext | null | undefined, input: unknown, database: PrismaClient = getPrisma()): Promise<PersonalExercisePage> {

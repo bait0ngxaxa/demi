@@ -17,7 +17,8 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
-import { isRetryableSerializableTransactionError } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { hospitalOperatorMembershipWhere } from "@/modules/identity/services/hospital-authority";
@@ -69,6 +70,24 @@ import {
   createOsmRescheduleRequestLineNotificationIntent,
 } from "./appointment-line-notification-outbox-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/**
+ * Lost races that the next attempt resolves from the committed row: it replays the same submission, returns the existing
+ * acknowledgement or pending request, or refuses a state that is already taken. Notification outbox keys are not here:
+ * a duplicate source write must fail.
+ */
+export const APPOINTMENT_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientAppointment", fields: ["submissionNonce"] },
+  { model: "PatientAppointment", fields: ["sourceServiceRequestId"] },
+  { model: "PatientAppointmentAcknowledgement", fields: ["appointmentId", "sourceAppointmentUpdatedAt"] },
+  { model: "PatientAppointmentAssigneeAcceptance", fields: ["submissionNonce"] },
+  { model: "PatientAppointmentAssigneeAcceptance", fields: ["appointmentId", "sourceAppointmentUpdatedAt"] },
+  { model: "PatientAppointmentCancellationRequest", fields: ["submissionNonce"] },
+  { model: "PatientAppointmentCancellationRequest", fields: ["appointmentId"] },
+  { model: "PatientAppointmentCoordinationEvent", fields: ["submissionNonce"] },
+  { model: "PatientAppointmentRescheduleRequest", fields: ["submissionNonce"] },
+  { model: "PatientAppointmentRescheduleRequest", fields: ["appointmentId"] },
+];
 
 export type AppointmentDatabase = PrismaClient;
 
@@ -134,7 +153,6 @@ type NormalizedAppointmentFields = {
   note: string | null;
 };
 
-const DEFAULT_TRANSACTION_RETRIES = 2;
 
 const appointmentRetrySelect = {
   id: true,
@@ -193,44 +211,24 @@ function getNow(dependencies: AppointmentServiceDependencies): Date {
   return copy;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  // P2034/P2002 plus P2010+40001, which a trusted precondition's raw row lock raises
-  // when a concurrent commit invalidates this attempt's snapshot.
-  return isRetryableSerializableTransactionError(error);
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isRetryableTransactionError(error)) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("The Appointment operation conflicted with another request");
   }
 
   return toInfrastructureError("appointments.appointment-service", error, "Appointment could not be saved");
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: AppointmentDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
+  retryLimit?: number,
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, { retryUniqueViolations: APPOINTMENT_UNIQUE_RACES });
 }
 
 function toDate(value: string, label: string): Date {
@@ -644,7 +642,7 @@ export async function createAppointment(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => createInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -884,7 +882,7 @@ export async function rescheduleAppointment(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => rescheduleInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1034,7 +1032,7 @@ async function transitionAppointment(
           transition,
           getNow(dependencies),
         ),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1217,7 +1215,7 @@ async function acknowledgeAppointment(
           acknowledgedAt: acknowledgement.acknowledgedAt,
         };
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1360,7 +1358,7 @@ export async function acceptAppointmentAssignment(
         patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
         acceptedAt: acceptance.acceptedAt,
       };
-    }, dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES);
+    }, dependencies.transactionRetries);
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
   }
@@ -1518,7 +1516,7 @@ async function requestAppointmentCancellation(
           submittedAt: request.submittedAt,
         };
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1628,7 +1626,7 @@ export async function recordAppointmentCoordination(
           recordedAt: event.recordedAt,
         };
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1817,7 +1815,7 @@ export async function reviewAppointmentCancellationRequest(
           wasSuperseded: false,
         };
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1830,7 +1828,6 @@ export const appointmentServiceInternals = {
   createAppointmentRequestHash,
   createLegacyAppointmentRequestHash,
   hasSameCreateRequestIdentity,
-  isRetryableTransactionError,
   nextUpdatedAt,
   normalizeAppointmentFields,
   normalizeDatabaseError,
@@ -1925,7 +1922,7 @@ export async function submitAppointmentRescheduleRequest(
         }, now);
       }
       return { requestId: request.id, appointmentId: appointment.id, patientHospitalRelationshipId: data.patientHospitalRelationshipId };
-    }, dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES);
+    }, dependencies.transactionRetries);
   } catch (error: unknown) { throw normalizeDatabaseError(error); }
 }
 
@@ -1949,6 +1946,6 @@ export async function rejectAppointmentRescheduleRequest(
       await recordAuditEvent({ actorUserId: actor.userId, action: "appointment.reschedule_request.rejected", resourceType: "PatientAppointmentRescheduleRequest", resourceId: request.id,
         metadata: { appointmentId: data.appointmentId } }, tx);
       return { requestId: request.id, appointmentId: data.appointmentId, patientHospitalRelationshipId: data.patientHospitalRelationshipId };
-    }, dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES);
+    }, dependencies.transactionRetries);
   } catch (error: unknown) { throw normalizeDatabaseError(error); }
 }

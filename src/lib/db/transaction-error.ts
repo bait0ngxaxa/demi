@@ -36,3 +36,34 @@ export function isTransientTransactionError(error: unknown): boolean {
 export function isUniqueConstraintViolation(error: unknown): error is Prisma.PrismaClientKnownRequestError {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
+
+/**
+ * For error mapping only: the database refused the write because of a concurrent or already committed one, so the safe
+ * answer is a CONFLICT. It does not mean that running the operation again is useful or allowed.
+ */
+export function isTransactionConflictError(error: unknown): boolean {
+  return isTransientTransactionError(error) || isUniqueConstraintViolation(error);
+}
+
+/**
+ * One unique constraint, named as Prisma reports it on P2002: `model` is the model of the failed client call (for a
+ * nested create, the outer one) and `fields` the indexed columns; an expression index reports its SQL text instead.
+ */
+export type UniqueConstraint = {
+  [Model in Prisma.ModelName]: {
+    readonly model: Model;
+    readonly fields: readonly Extract<keyof Prisma.TypeMap["model"][Model]["payload"]["scalars"], string>[];
+  };
+}[Prisma.ModelName] | { readonly model: Prisma.ModelName; readonly expression: string };
+
+/** Fails closed: a violation without usable `meta.modelName` and `meta.target` matches nothing. */
+export function violatesUniqueConstraint(error: unknown, constraints: readonly UniqueConstraint[]): boolean {
+  if (!isUniqueConstraintViolation(error)) return false;
+  const { modelName, target } = error.meta ?? {};
+  if (typeof modelName !== "string" || !Array.isArray(target) || target.length === 0) return false;
+  const violated = new Set<unknown>(target);
+  return constraints.some((constraint) => {
+    const fields: readonly string[] = "expression" in constraint ? [constraint.expression] : constraint.fields;
+    return constraint.model === modelName && fields.length === violated.size && fields.every((field) => violated.has(field));
+  });
+}

@@ -12,6 +12,12 @@ import {
   type LineProviderEvidence,
 } from "../domain/line-authorization-lifecycle";
 import { timingSafeHashMatch } from "./line-session-service";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
+
+/** Lifecycle rows are find-or-create per binding generation and channel tuple. */
+export const LINE_LIFECYCLE_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "LineAuthorizationLifecycle", fields: ["bindingId", "bindingVersion", "tupleKey"] },
+];
 
 export type LineLifecycleTarget = { ownerUserId: string; bindingId: string; bindingVersion: number };
 export type LineAttemptTarget = LineLifecycleTarget & { tupleKey: string; attemptId: string };

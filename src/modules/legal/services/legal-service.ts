@@ -13,6 +13,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -54,6 +55,17 @@ import {
 } from "./legal-version-reader";
 import { isLegalDocumentEnabled } from "./marketing-consent";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** The same acceptance sent twice: the next attempt returns the committed one. */
+export const LEGAL_ACCEPTANCE_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "LegalAcceptance", fields: ["userId", "termsVersionId", "privacyVersionId"] },
+];
+/** The same consent submission sent twice: the next attempt replays it. */
+export const CONSENT_UNIQUE_RACES: readonly UniqueConstraint[] = [{ model: "ConsentEvent", fields: ["submissionNonce"] }];
+/** `publishedAt` is derived from the latest publication, so the next attempt computes a later one. */
+export const LEGAL_PUBLICATION_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "LegalDocumentVersion", fields: ["kind", "publishedAt"] },
+];
 
 export const LEGAL_VERSION_PUBLISHED_ACTION = "legal.version_published";
 export const LEGAL_DRAFT_CREATED_ACTION = "legal.draft_created";
@@ -398,7 +410,7 @@ export async function acceptCurrentLegalTerms(
         },
       }, transaction);
       return { acceptanceId: created.id, alreadyAccepted: false };
-    });
+    }, undefined, { retryUniqueViolations: LEGAL_ACCEPTANCE_UNIQUE_RACES });
   } catch (error: unknown) {
     rethrowSafe(error, "Legal acceptance could not be recorded");
   }
@@ -454,7 +466,7 @@ export async function recordConsentDecision(
         metadata: { kind, documentVersionId, versionLabel: current.versionLabel, source: LegalAcceptanceSource.SETTINGS, channel },
       }, transaction);
       return { eventId: created.id, decision: created.decision, decidedAt: created.decidedAt, replayed: false };
-    });
+    }, undefined, { retryUniqueViolations: CONSENT_UNIQUE_RACES });
   } catch (error: unknown) {
     rethrowSafe(error, "Consent decision could not be recorded");
   }
@@ -639,7 +651,7 @@ export async function publishLegalVersion(
         metadata: { kind: draft.kind, versionLabel: draft.versionLabel },
       }, transaction);
       return { versionId: draft.id, publishedAt };
-    });
+    }, undefined, { retryUniqueViolations: LEGAL_PUBLICATION_UNIQUE_RACES });
   } catch (error: unknown) {
     rethrowSafe(error, "Legal version could not be published");
   }

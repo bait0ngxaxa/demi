@@ -11,6 +11,7 @@ import {
 
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
@@ -295,7 +296,7 @@ async function applyPersonNameCorrection(
 
 function normalizeNameCorrectionError(error: unknown): never {
   if (error instanceof ApplicationError) throw error;
-  if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
+  if (isTransactionConflictError(error)) {
     throw new ConflictError("Person name changed");
   }
   throw toInfrastructureError("patient-hospital-profile.patient-name-correction-service", error, "Person name could not be corrected");

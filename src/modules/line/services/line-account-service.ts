@@ -13,6 +13,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
@@ -26,9 +27,16 @@ import { assertAccountSessionAllowedInTransaction } from "@/modules/auth/service
 import { getCurrentLineSession, lineSessionHashMatches, type CurrentLineSession } from "./line-session-service";
 import { recordLineFriendshipObservation, type ReachabilityEventState } from "./line-reachability-service";
 import { resolveEligibleLineRoles } from "./line-eligibility-service";
-import { evaluateLineRelinkEligibility, initializeLineTermination, observeLineAuthorization } from "./line-authorization-lifecycle-service";
+import { evaluateLineRelinkEligibility, initializeLineTermination, LINE_LIFECYCLE_UNIQUE_RACES, observeLineAuthorization } from "./line-authorization-lifecycle-service";
 import { lineChannelTupleKey, type LineChannelInventory } from "../domain/line-authorization-lifecycle";
 import { createLineWorkflowRateLimiter, type LineWorkflowRateLimiter } from "./line-workflow-rate-limit";
+
+/** A binding committed meanwhile: the next attempt answers ALREADY_LINKED, or consumes the intent as a CONFLICT. */
+export const LINE_LINK_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "LineAccountBinding", fields: ["userId"] },
+  { model: "LineAccountBinding", fields: ["lineSubjectFingerprint"] },
+  ...LINE_LIFECYCLE_UNIQUE_RACES,
+];
 
 const INTENT_TTL_MS = 5 * 60 * 1000;
 const sha256 = (value: string): string => createHash("sha256").update(value).digest("hex");
@@ -348,7 +356,7 @@ export async function linkLineAccount(
         bindingId: binding.id,
         lifecycleVersion: binding.lifecycleVersion,
       };
-    });
+    }, undefined, { retryUniqueViolations: LINE_LINK_UNIQUE_RACES });
     if (result.status === "CONFLICT") throw new LineFailure("LINE_BINDING_CONFLICT");
     if (friendshipObservation) {
       try {
@@ -492,7 +500,7 @@ export async function unlinkLineAccount(
         ...(dependencies.disconnectionReadinessUnavailable ? { metadata: { disconnectionReadiness: "UNAVAILABLE" } } : {}),
       }, transaction);
       return { status: "UNLINKED" as const, bindingId: updated.id, lifecycleVersion: updated.lifecycleVersion };
-    });
+    }, undefined, { retryUniqueViolations: LINE_LIFECYCLE_UNIQUE_RACES });
   } catch (error: unknown) {
     if (isUniqueError(error)) throw new LineFailure("UNLINK_UNAUTHORIZED");
     throw error;

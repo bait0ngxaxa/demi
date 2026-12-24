@@ -15,6 +15,7 @@ import {
 
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ApplicationError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
@@ -258,7 +259,7 @@ export async function endPatientHospitalRelationship(
     });
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
+    if (isTransactionConflictError(error)) {
       throw new ConflictError("Patient care relationship changed");
     }
     throw toInfrastructureError("patient-hospital-relationship.endPatientHospitalRelationship", error, "Patient care relationship could not be ended");

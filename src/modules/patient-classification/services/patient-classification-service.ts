@@ -1,12 +1,13 @@
 import "server-only";
 
-import { Prisma, type PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
 import {
   DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
   runSerializableTransaction,
 } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ApplicationError, ConflictError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
 
@@ -17,6 +18,7 @@ import {
 } from "../schemas/patient-classification-schemas";
 import { resolvePatientClassificationAccessContext } from "./patient-classification-access-service";
 import {
+  PATIENT_CLASSIFICATION_UNIQUE_RACES,
   setPatientClassificationInTransaction,
   type PatientClassificationMutationResult,
 } from "./patient-classification-transaction";
@@ -43,16 +45,12 @@ function getMutationTime(dependencies: PatientClassificationServiceDependencies)
   return copy;
 }
 
-function isKnownRequestError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("Patient classification conflicted with another request");
   }
 
@@ -104,6 +102,7 @@ export async function setPatientClassification(
         );
       },
       dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
+      { retryUniqueViolations: PATIENT_CLASSIFICATION_UNIQUE_RACES },
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);

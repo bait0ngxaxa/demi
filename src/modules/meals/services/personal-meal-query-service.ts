@@ -1,7 +1,8 @@
 import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
-import { runSerializableTransaction, isRetryableSerializableTransactionError } from "@/lib/db/serializable-transaction";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ApplicationError, ConflictError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 import { fromMealDateCarrier, toMealDateCarrier, MEAL_PAGE_SIZE, type PersonalMealDto, type PersonalMealPage } from "../domain/personal-meal";
@@ -18,7 +19,7 @@ export function toPersonalMealDto(row: Prisma.PersonalMealEntryGetPayload<{ sele
 }
 export function normalizeMealError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) return error;
-  if (isRetryableSerializableTransactionError(error)) return new ConflictError();
+  if (isTransactionConflictError(error)) return new ConflictError();
   return toInfrastructureError("meals.personal-meal-query-service", error);
 }
 export async function listOwnPersonalMeals(actor: ActorContext | null | undefined, input: unknown, database: PrismaClient = getPrisma()): Promise<PersonalMealPage> {

@@ -13,6 +13,7 @@ import {
 
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
@@ -596,7 +597,7 @@ export async function deleteUnusedUserRecord(
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
       throw new UserRecordNotDeletableError(["UNKNOWN_RELATION"]);
     }
-    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
+    if (isTransactionConflictError(error)) {
       throw new ConflictError("The record changed");
     }
     throw toInfrastructureError("user-management.deleteUnusedUserRecord", error, "The record could not be deleted");

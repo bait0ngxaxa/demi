@@ -2,7 +2,8 @@ import "server-only";
 
 import { HospitalStatus, MembershipStatus, MembershipType, Prisma, Role, UserStatus, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
-import { runSerializableTransaction, isRetryableSerializableTransactionError } from "@/lib/db/serializable-transaction";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
@@ -65,7 +66,7 @@ export async function operation<T>(database: PrismaClient, work: (tx: Prisma.Tra
     return await runSerializableTransaction(database, work, 0);
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    if (isRetryableSerializableTransactionError(error)) throw new ConflictError("Service area changed concurrently; reload before retrying");
+    if (isTransactionConflictError(error)) throw new ConflictError("Service area changed concurrently; reload before retrying");
     if (isNetworkRoleCheckViolation(error)) throw new ConflictError("Network roles changed concurrently; reload before retrying");
     throw toInfrastructureError("hospital-service-areas.operation", error, "Hospital service area operation could not be completed");
   }

@@ -13,7 +13,7 @@ import { isLineObligationSatisfied, isLineRecoveryEligible, lineChannelDisplayNa
 import { LineFailure } from "../domain/line-errors";
 import { lineRecoveryRequestSchema } from "../schemas/line-schemas";
 import { isLineDisconnectionReadinessUnavailableAudit, unlinkLineAccount, type LineAccountDependencies } from "./line-account-service";
-import { authorizeLineRecoveryDecision, isLineTerminationDispatchAllowed, prepareLineRecoverySet, recordLineTerminationOutcome, releaseLineRecovery, reserveLineTerminationAttempt } from "./line-authorization-lifecycle-service";
+import { authorizeLineRecoveryDecision, isLineTerminationDispatchAllowed, LINE_LIFECYCLE_UNIQUE_RACES, prepareLineRecoverySet, recordLineTerminationOutcome, releaseLineRecovery, reserveLineTerminationAttempt } from "./line-authorization-lifecycle-service";
 import { createLineSubjectFingerprint } from "./line-identity-fingerprint";
 import { getCurrentLineSession, hashLineSessionId, lineRecoveryHandoffScope, timingSafeHashMatch } from "./line-session-service";
 
@@ -151,7 +151,7 @@ export async function prepareLineAccountRecovery(deps: DisconnectionDependencies
     const rows = await transaction.lineAuthorizationLifecycle.findMany({ where: { id: { in: set.rowIds } } });
     return { intentId: intent.id, challenge, expiresAt: intent.expiresAt.toISOString(),
       reviews: rows.map((row) => ({ id: row.id, appName: lineChannelDisplayName(row.tupleDefinition) })) };
-  });
+  }, undefined, { retryUniqueViolations: LINE_LIFECYCLE_UNIQUE_RACES });
 }
 
 export async function recoverLineAccount(input: z.infer<typeof lineRecoveryRequestSchema>, deps: DisconnectionDependencies): Promise<{ status: "RECOVERY_RELEASED_UNVERIFIED" }> {
