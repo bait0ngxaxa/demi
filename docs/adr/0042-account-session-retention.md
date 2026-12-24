@@ -1,6 +1,6 @@
 # ADR-0042 — Account session retention, maintenance and persistent provider warning
 
-Proposed 2026-12-22 for PR4 of Account Session & Device Management. Builds on [ADR-0039](./0039-account-session-registry.md), [ADR-0040](./0040-account-session-revocation.md) and [ADR-0041](./0041-transactional-session-authorization.md). It changes no authorization decision.
+Accepted 2026-12-22, merged in PR #135. PR4 of Account Session & Device Management. Builds on [ADR-0039](./0039-account-session-registry.md), [ADR-0040](./0040-account-session-revocation.md) and [ADR-0041](./0041-transactional-session-authorization.md). It changes no authorization decision.
 
 ## Context
 

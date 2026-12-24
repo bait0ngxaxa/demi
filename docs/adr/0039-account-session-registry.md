@@ -1,6 +1,6 @@
 # ADR-0039 — Observe verified account sessions
 
-Proposed 2026-12-21 for PR1. Supabase authenticates. DEMI owns observations and future application revocation.
+Accepted 2026-12-21, merged in PR #131. Supabase authenticates. DEMI owns observations and future application revocation.
 
 ## Discovery from source
 
