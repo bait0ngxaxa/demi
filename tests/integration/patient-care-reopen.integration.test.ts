@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
+import { createAppointment } from "@/modules/appointments/services/appointment-service";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
 import { findPatientDirectory } from "@/modules/patient-directory/services/patient-directory-query-service";
 import { endPatientHospitalRelationship } from "@/modules/patient-hospital-relationship/services/patient-hospital-relationship-end-service";
@@ -109,6 +110,7 @@ async function cleanup(): Promise<void> {
   await db.auditEvent.deleteMany({ where: { actorUserId: { in: users } } });
   await db.appointmentLineNotification.deleteMany({ where: { patientHospitalRelationshipId: { in: relationshipIds } } });
   const programs = { patientHospitalRelationshipId: { in: relationshipIds } };
+  await db.patientAppointment.deleteMany({ where: programs });
   await db.patientProgramRoundActivity.deleteMany({ where: programs });
   await db.patientProgramRoundVitals.deleteMany({ where: programs });
   await clearProgramRoundCompletions((await db.patientProgram.findMany({ where: programs, select: { id: true } })).map(({ id }) => id));
@@ -201,6 +203,24 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
     await recordPatientProgramRoundVitals(f.owner, vitals);
     expect(await getProgramRoundsOverview(f.owner, f.relationshipId, openId, { database: db })).toMatchObject({ programStatus: "ACTIVE" });
     expect(await db.patientProgramRoundVitals.count({ where: { patientProgramId: openId, roundNumber: 1 } })).toBe(1);
+  });
+
+  it("leaves the appointments that the end of care cancelled as they are", async () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const f = await fixture(async ({ owner, relationshipId }) => {
+      for (const scheduledAt of [new Date(endedAt.getTime() - dayMs), new Date(endedAt.getTime() + 10 * dayMs)]) {
+        await createAppointment(owner, {
+          patientHospitalRelationshipId: relationshipId, submissionNonce: randomUUID(), scheduledAt: scheduledAt.toISOString(),
+          type: "FOLLOW_UP", responsibleUserId: null, locationType: "CLINIC", durationMinutes: 30,
+        }, { database: db, now: () => new Date(endedAt.getTime() - 2 * dayMs) });
+      }
+    });
+    const appointments = () => db.patientAppointment.findMany({ where: { patientHospitalRelationshipId: f.relationshipId }, orderBy: { scheduledAt: "asc" } });
+    const before = await appointments();
+    expect(before.map(({ status }) => status)).toEqual(["CANCELLED", "CANCELLED"]);
+
+    await reopenPatientHospitalRelationship(f.admin, reopenInput(f), dependencies);
+    expect(await appointments()).toEqual(before);
   });
 
   it("tells the admin the Patient can still self-register, however long ago the relationship was created (SR-D8)", async () => {

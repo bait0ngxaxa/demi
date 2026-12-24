@@ -343,9 +343,23 @@ async function currentEligibility(
       hospitalName: relationship.hospital.name,
       patientDisplayName: appointmentPatientDisplayName(relationship.patientProfile.person),
     };
-    // Phase F: nothing is sent for a relationship whose care has ended.
-    if (relationship.hospital.status !== HospitalStatus.ACTIVE || isPatientHospitalRelationshipEnded(relationship)) {
+    if (relationship.hospital.status !== HospitalStatus.ACTIVE) {
       return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
+    }
+    // Phase F: nothing is sent for a relationship whose care has ended, except that the visit's own อสม. hears that it
+    // is cancelled (ADR-0023). They no longer read the Patient, so the card has no name.
+    if (isPatientHospitalRelationshipEnded(relationship)) {
+      if (
+        notification.eventKind !== AppointmentLineNotificationEventKind.CANCELLED ||
+        notification.recipientKind !== AppointmentLineNotificationRecipientKind.OSM ||
+        appointment.assignedOsmUserId !== recipientUserId ||
+        !(await isActiveHospitalOsm(transaction, recipientUserId, relationship.hospital.id))
+      ) {
+        return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
+      }
+      return resolveLineEligibility(transaction, notification, recipientUserId, now, {
+        eventKind: "CANCELLED", matchedRecipient: "VISIT_OSM", ...facts,
+      });
     }
 
     if (notification.eventKind === AppointmentLineNotificationEventKind.OSM_APPOINTMENT_ASSIGNED) {

@@ -285,7 +285,7 @@ describe("Phase F: ending a Patient's care relationship with one Hospital (Postg
     ]);
   });
 
-  it("ends the OSM assignment, cancels only future appointments, closes open requests and revokes this Hospital's pending activation", async () => {
+  it("ends the OSM assignment, cancels every open appointment, overdue ones included, closes open requests and revokes this Hospital's pending activation", async () => {
     const f = await fixture();
     const past = await createAppointment(f.owner, appointmentInput(f.relationshipId, "2026-10-10T10:00:00+07:00"),
       { database: db, now: () => new Date("2026-10-09T03:00:00Z") });
@@ -313,10 +313,10 @@ describe("Phase F: ending a Patient's care relationship with one Hospital (Postg
     } });
 
     const result = await endPatientHospitalRelationship(f.owner, endInput(f.relationshipId), dependencies);
-    expect(result).toMatchObject({ osmAssignmentsEnded: 1, appointmentsCancelled: 1, appointmentRequestsClosed: 2, serviceRequestsClosed: 1, activationsRevoked: 1 });
+    expect(result).toMatchObject({ osmAssignmentsEnded: 1, appointmentsCancelled: 2, appointmentRequestsClosed: 2, serviceRequestsClosed: 1, activationsRevoked: 1 });
 
     expect(await db.patientOsmAssignment.findFirstOrThrow({ where: { patientHospitalRelationshipId: f.relationshipId } })).toMatchObject({ endedAt: now, endedByUserId: f.owner.userId });
-    expect((await db.patientAppointment.findUniqueOrThrow({ where: { id: past.appointmentId } })).status).toBe("SCHEDULED");
+    expect((await db.patientAppointment.findUniqueOrThrow({ where: { id: past.appointmentId } })).status).toBe("CANCELLED");
     expect((await db.patientAppointment.findUniqueOrThrow({ where: { id: future.appointmentId } })).status).toBe("CANCELLED");
     expect((await db.patientAppointment.findUniqueOrThrow({ where: { id: otherFuture.appointmentId } })).status).toBe("SCHEDULED");
     expect(await db.patientAppointmentRescheduleRequest.count({ where: { appointmentId: future.appointmentId, status: "SUPERSEDED", resolvedByUserId: f.owner.userId } })).toBe(1);
@@ -327,8 +327,13 @@ describe("Phase F: ending a Patient's care relationship with one Hospital (Postg
     expect(await db.patientAccessRequest.findUniqueOrThrow({ where: { id: historicalAccessRequest.id }, select: { status: true } }))
       .toEqual({ status: "ACTIVATION_ISSUED" });
     expect(await db.auditEvent.count({ where: { action: "appointment.cancelled", resourceId: future.appointmentId } })).toBe(1);
-    // No LINE intent is created by the end transaction itself.
-    expect(await db.appointmentLineNotification.count({ where: { appointmentId: future.appointmentId, eventKind: "CANCELLED" } })).toBe(0);
+    const cancelledAudit = async (appointmentId: string) =>
+      (await db.auditEvent.findFirstOrThrow({ where: { action: "appointment.cancelled", resourceId: appointmentId } })).metadata;
+    expect(await cancelledAudit(past.appointmentId)).toMatchObject({ cause: "PATIENT_HOSPITAL_RELATIONSHIP_ENDED", overdue: true });
+    expect(await cancelledAudit(future.appointmentId)).toMatchObject({ cause: "PATIENT_HOSPITAL_RELATIONSHIP_ENDED" });
+    expect(await cancelledAudit(future.appointmentId)).not.toHaveProperty("overdue");
+    // Neither appointment has an อสม., so nobody is told in LINE.
+    expect(await db.appointmentLineNotification.count({ where: { appointmentId: { in: [past.appointmentId, future.appointmentId] }, eventKind: "CANCELLED" } })).toBe(0);
   });
 
   it("staff and OSM of that Hospital can no longer read or write the Patient in any module; Hospital B is unaffected", async () => {
