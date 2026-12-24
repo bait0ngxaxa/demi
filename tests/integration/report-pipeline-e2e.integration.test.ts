@@ -178,6 +178,7 @@ async function cleanup(): Promise<void> {
   await prisma.patientProgram.deleteMany({ where: programWhere });
   await prisma.patientBaseline.deleteMany({ where: programWhere });
   await prisma.patientHospitalHealthHistory.deleteMany({ where: programWhere });
+  await prisma.appointmentLineNotification.deleteMany({ where: programWhere });
   await prisma.patientOsmAssignment.deleteMany({ where: programWhere });
   await prisma.patientActivation.deleteMany({ where: { hospitalId: { in: hospitalIds } } });
   await prisma.patientHospitalRelationship.deleteMany({ where: { id: { in: relationshipIds } } });

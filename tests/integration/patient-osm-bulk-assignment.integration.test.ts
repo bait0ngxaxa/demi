@@ -1,14 +1,21 @@
+import { createHash, randomUUID } from "node:crypto";
+
 import {
   HospitalStatus,
+  LineReachability,
   MembershipStatus,
   MembershipType,
   Role,
   UserStatus,
 } from "@prisma/client";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { drainAppointmentLineNotificationOutbox } from "@/modules/appointments/services/appointment-line-notification-delivery-service";
+import { setOwnAppointmentLineNotificationPreference } from "@/modules/appointments/services/appointment-line-notification-preference-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import type { LineFlexMessage, LinePushResult } from "@/modules/line/adapters/line-messaging-client";
+import { endPatientHospitalRelationship } from "@/modules/patient-hospital-relationship/services/patient-hospital-relationship-end-service";
 import {
   getPatientOsmBulkAssignmentView,
   listPatientOsmAssignmentScopes,
@@ -17,6 +24,7 @@ import {
 import {
   assignOsmToPatient,
   assignOsmToPatients,
+  unassignOsmFromPatient,
 } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import { ForbiddenError } from "@/shared/errors/application-error";
@@ -28,6 +36,9 @@ let sequence = 0;
 
 async function clearDatabase(): Promise<void> {
   await prisma.auditEvent.deleteMany();
+  await prisma.appointmentLineNotification.deleteMany();
+  await prisma.lineAppointmentNotificationPreference.deleteMany();
+  await prisma.lineAccountBinding.deleteMany();
   await prisma.patientOsmAssignment.deleteMany();
   await prisma.patientActivation.deleteMany();
   await prisma.patientHospitalHealthHistory.deleteMany();
@@ -668,5 +679,202 @@ describe("Bulk Patient ↔ OSM assignment PostgreSQL workflow", () => {
       { hospitalId: hospital.id, hospitalName: "โรงพยาบาล BULK-ASSIGN-VIEW-A" },
     ]);
     expect(await listPatientOsmAssignmentScopes(member.actor)).toEqual(await listPatientOsmAssignmentScopes(owner.actor));
+  });
+});
+
+describe("One LINE message for newly assigned patients (H-11)", () => {
+  type Card = { to: string; retryKey: string; json: string };
+
+  beforeAll(async () => {
+    await prisma.$connect();
+    await clearDatabase();
+  });
+  beforeEach(() => {
+    vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
+    vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
+    vi.stubEnv("IDENTITY_HASH_SECRET", "line-test-identity-hash-secret-at-least-32");
+    vi.stubEnv("DEMI_APP_SIGNING_SECRET", "line-test-app-signing-secret-distinct-at-least-32");
+    vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_LIFF_ID", "1234567890-AbCdEfGh");
+    vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID", "1234567890-WorkSpace");
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await clearDatabase();
+  });
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function setup(code: string) {
+    const hospital = await createHospital(`BULK-LINE-${code}`);
+    const owner = await createHospitalActor(hospital.id, MembershipType.OWNER);
+    const osmUserId = await createOsm(hospital.id);
+    return { hospitalId: hospital.id, owner: owner.actor, osmUserId };
+  }
+  type Setup = Awaited<ReturnType<typeof setup>>;
+
+  /** Set-based rows: 500 patients through the provisioning service would dominate the run. */
+  async function insertPatients(hospitalId: string, count: number): Promise<string[]> {
+    const rows = Array.from({ length: count }, (_, index) => ({
+      personId: randomUUID(), userId: randomUUID(), profileId: randomUUID(), relationshipId: randomUUID(), familyName: `ลำดับ${index}`,
+    }));
+    await prisma.person.createMany({ data: rows.map((row) => ({ id: row.personId, identityKeyHash: row.personId, givenName: "ผู้ป่วยกลุ่ม", familyName: row.familyName })) });
+    await prisma.user.createMany({ data: rows.map((row) => ({ id: row.userId, personId: row.personId, status: UserStatus.ACTIVE })) });
+    await prisma.userRole.createMany({ data: rows.map((row) => ({ userId: row.userId, role: Role.PATIENT })) });
+    await prisma.patientProfile.createMany({ data: rows.map((row) => ({ id: row.profileId, personId: row.personId })) });
+    await prisma.patientHospitalRelationship.createMany({ data: rows.map((row) => ({ id: row.relationshipId, patientProfileId: row.profileId, hospitalId })) });
+    return rows.map((row) => row.relationshipId);
+  }
+
+  async function bindLine(userId: string, optIn = true): Promise<string> {
+    const lineUserId = `U${randomUUID().replace(/-/gu, "")}`;
+    await prisma.lineAccountBinding.create({ data: {
+      userId, lineUserId, lineSubjectFingerprint: createHash("sha256").update(lineUserId).digest("hex"),
+      lineSubjectFingerprintKeyId: "bulk-assignment-v1", reachability: LineReachability.FRIEND, reachabilityObservedAt: new Date(),
+    } });
+    if (optIn) {
+      const { personId } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { personId: true } });
+      await setOwnAppointmentLineNotificationPreference(
+        { userId, personId, roles: [Role.OSM], hospitalMemberships: [], osmHospitalRelationships: [] }, true, { database: prisma },
+      );
+    }
+    return lineUserId;
+  }
+
+  function bulk(f: Setup, patientHospitalRelationshipIds: string[], submissionNonce = newNonce()) {
+    return assignOsmToPatients(f.owner, { hospitalId: f.hospitalId, osmUserId: f.osmUserId, patientHospitalRelationshipIds, submissionNonce });
+  }
+
+  function assignedRows() {
+    return prisma.appointmentLineNotification.findMany({
+      where: { eventKind: "OSM_PATIENT_ASSIGNED" },
+      orderBy: { sourceUpdatedAt: "asc" },
+      select: { eventKey: true, patientOsmAssignmentId: true, patientHospitalRelationshipId: true, recipientUserId: true, state: true, safeOutcome: true, dueAt: true },
+    });
+  }
+
+  async function drain(input: { now?: Date; result?: LinePushResult } = {}): Promise<Card[]> {
+    const cards: Card[] = [];
+    await drainAppointmentLineNotificationOutbox({
+      database: prisma, now: () => input.now ?? new Date(), random: () => 0.5, flexMessages: true, logSummary: () => undefined,
+      pushFlex: async (to: string, message: LineFlexMessage, retryKey: string) => {
+        cards.push({ to, retryKey, json: JSON.stringify(message) });
+        return input.result ?? { kind: "ACCEPTED" };
+      },
+    });
+    return cards;
+  }
+
+  it("one patient: one row for an assignment and a reassignment, none for a repeat or a removal, and the card names the patient", async () => {
+    const f = await setup("SINGLE");
+    const [relationshipId] = await insertPatients(f.hospitalId, 1);
+    if (!relationshipId) throw new Error("patient missing");
+    const nextOsm = await createOsm(f.hospitalId);
+    const [line, nextLine] = [await bindLine(f.osmUserId), await bindLine(nextOsm)];
+    const assign = (osmUserId: string) => assignOsmToPatient(f.owner, { patientHospitalRelationshipId: relationshipId, osmUserId });
+
+    await assign(f.osmUserId);
+    await expect(assign(f.osmUserId)).resolves.toMatchObject({ operation: "NOOP" });
+    expect(await assignedRows()).toMatchObject([{ recipientUserId: f.osmUserId, state: "PENDING" }]);
+    const [card, ...rest] = await drain();
+    expect(rest).toEqual([]);
+    expect(card?.to).toBe(line);
+    expect(card?.json).toContain("ผู้ป่วยกลุ่ม ลำดับ0");
+    expect(card?.json).not.toContain("จำนวนผู้ป่วย");
+    expect(card?.json).toContain("https://liff.line.me/1234567890-WorkSpace/app/patients/assigned");
+
+    await expect(assign(nextOsm)).resolves.toMatchObject({ operation: "REASSIGNED" });
+    expect((await drain()).map(({ to }) => to)).toEqual([nextLine]);
+    await unassignOsmFromPatient(f.owner, { patientHospitalRelationshipId: relationshipId });
+    expect(await assignedRows()).toHaveLength(2);
+    expect(await drain()).toEqual([]);
+  });
+
+  it.each([1, 3, 500])("a bulk assignment of %i patient(s) queues exactly one row, also after a replay", async (size) => {
+    const f = await setup(`SIZE-${size}`);
+    const ids = await insertPatients(f.hospitalId, size);
+    const line = await bindLine(f.osmUserId);
+    const nonce = newNonce();
+    await bulk(f, ids, nonce);
+    await expect(bulk(f, ids, nonce)).resolves.toMatchObject({ operation: "REPLAYED" });
+
+    const [lowest] = [...ids].sort();
+    const anchor = await prisma.patientOsmAssignment.findFirstOrThrow({ where: { patientHospitalRelationshipId: lowest }, select: { id: true } });
+    expect(await assignedRows()).toMatchObject([{
+      eventKey: `OSM_PATIENT_ASSIGNED:${anchor.id}`, patientOsmAssignmentId: anchor.id, patientHospitalRelationshipId: lowest, recipientUserId: f.osmUserId, state: "PENDING",
+    }]);
+
+    const cards = await drain();
+    expect(cards.map(({ to }) => to)).toEqual([line]);
+    if (size === 1) {
+      expect(cards[0]?.json).toContain("ผู้ป่วยกลุ่ม ลำดับ0");
+    } else {
+      expect(cards[0]?.json).toContain(`"${size} คน"`);
+      expect(cards[0]?.json).not.toContain("ผู้ป่วยกลุ่ม");
+    }
+  }, 60_000);
+
+  it("is sent while any patient of the batch stays, with the original number, and dropped when none does", async () => {
+    const f = await setup("ENDED");
+    const line = await bindLine(f.osmUserId);
+    const [anchor, second, third] = [...await insertPatients(f.hospitalId, 3)].sort();
+    if (!anchor || !second || !third) throw new Error("patients missing");
+    await bulk(f, [anchor, second, third]);
+    await unassignOsmFromPatient(f.owner, { patientHospitalRelationshipId: anchor });
+    const sent = await drain();
+    expect(sent.map(({ to }) => to)).toEqual([line]);
+    expect(sent[0]?.json).toContain('"3 คน"');
+
+    const [fourth, fifth] = await insertPatients(f.hospitalId, 2);
+    if (!fourth || !fifth) throw new Error("patients missing");
+    await bulk(f, [fourth, fifth]);
+    await unassignOsmFromPatient(f.owner, { patientHospitalRelationshipId: fourth });
+    await endPatientHospitalRelationship(f.owner, { relationshipId: fifth, endReason: "ย้ายไปรับการดูแลที่อื่น", confirmRetention: true });
+    expect(await drain()).toEqual([]);
+    expect((await assignedRows())[1]).toMatchObject({ state: "SUPPRESSED", safeOutcome: "AUTHORITY_CHANGED" });
+  });
+
+  it("is dropped when the อสม. leaves the Hospital before the drain", async () => {
+    const f = await setup("LEFT");
+    await bindLine(f.osmUserId);
+    await bulk(f, await insertPatients(f.hospitalId, 2));
+    await prisma.osmHospitalRelationship.updateMany({ where: { userId: f.osmUserId }, data: { status: MembershipStatus.SUSPENDED } });
+    expect(await drain()).toEqual([]);
+    expect(await assignedRows()).toMatchObject([{ state: "SUPPRESSED", safeOutcome: "AUTHORITY_CHANGED" }]);
+  });
+
+  it("sends the same payload with the same retry key after one patient of the batch ended between attempts", async () => {
+    const f = await setup("RETRY");
+    await bindLine(f.osmUserId);
+    const ids = await insertPatients(f.hospitalId, 3);
+    await bulk(f, ids);
+    const first = await drain({ result: { kind: "AMBIGUOUS_TRANSPORT_FAILURE" } });
+    const [retry] = await assignedRows();
+    expect(retry?.state).toBe("RETRY_SCHEDULED");
+    await unassignOsmFromPatient(f.owner, { patientHospitalRelationshipId: ids[0] });
+    const second = await drain({ now: retry?.dueAt });
+    expect(first).toHaveLength(1);
+    expect(second).toEqual(first);
+  });
+
+  it("sends two messages with their own numbers for two batches to the same อสม.", async () => {
+    const f = await setup("TWO");
+    await bindLine(f.osmUserId);
+    await bulk(f, await insertPatients(f.hospitalId, 2));
+    await bulk(f, await insertPatients(f.hospitalId, 4));
+    const cards = await drain();
+    expect(cards.map(({ json }) => /"(\d+) คน"/u.exec(json)?.[1]).sort()).toEqual(["2", "4"]);
+  });
+
+  it("assigns an อสม. without LINE, or without opt-in, and records a suppressed row", async () => {
+    const f = await setup("SILENT");
+    await expect(bulk(f, await insertPatients(f.hospitalId, 2))).resolves.toMatchObject({ operation: "ASSIGNED", assignedCount: 2 });
+    await bindLine(f.osmUserId, false);
+    await expect(bulk(f, await insertPatients(f.hospitalId, 2))).resolves.toMatchObject({ operation: "ASSIGNED", assignedCount: 2 });
+    expect(await assignedRows()).toMatchObject([
+      { state: "SUPPRESSED", safeOutcome: "LINE_BINDING_INELIGIBLE_AT_SOURCE" },
+      { state: "SUPPRESSED", safeOutcome: "OPT_IN_REQUIRED_AT_SOURCE" },
+    ]);
+    expect(await drain()).toEqual([]);
   });
 });

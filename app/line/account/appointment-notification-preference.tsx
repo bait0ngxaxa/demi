@@ -42,6 +42,7 @@ export function AppointmentNotificationPreference({
         </p>
       </div>
       <p className="type-readable mt-4 text-sm text-muted">แจ้งเมื่อมีการสร้าง เปลี่ยนแปลง หรือยกเลิกนัดหมาย ข้อความไม่มีรายละเอียดสุขภาพ</p>
+      <p className="type-readable mt-2 text-sm text-muted">อสม. จะได้รับแจ้งเมื่อมีผู้ป่วยที่ได้รับมอบหมายใหม่ด้วย</p>
       {!canEnable && !enabled ? (
         <p className="mt-4 rounded-control bg-surface-muted px-4 py-3 text-sm text-ink">
           เชื่อมบัญชี LINE ก่อน จึงจะเปิดการแจ้งเตือนได้

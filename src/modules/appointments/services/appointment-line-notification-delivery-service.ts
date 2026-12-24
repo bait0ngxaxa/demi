@@ -21,7 +21,10 @@ import { getPrisma } from "@/lib/db/prisma";
 import { isLineFlexMessagesEnabled } from "@/lib/env/server";
 import { LineMessagingClient, type LineFlexMessage, type LinePushResult } from "@/modules/line/adapters/line-messaging-client";
 import { buildLineNotificationCard } from "@/modules/line/services/line-notification-card";
-import { isPatientHospitalRelationshipEnded } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
+import {
+  activePatientHospitalRelationshipWhere,
+  isPatientHospitalRelationshipEnded,
+} from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
 
 import {
   APPOINTMENT_LINE_NOTIFICATION_BATCH_SIZE,
@@ -32,6 +35,7 @@ import {
   appointmentLineNotificationRetryDelayMs,
   appointmentPatientDisplayName,
   expectedAppointmentStatusForNotification,
+  type AppointmentEventRecipientKind,
   type AppointmentLineNotificationContent,
   isFreshLineFriendObservation,
   isInsideLineRetryKeyWindow,
@@ -263,56 +267,7 @@ async function currentEligibility(
 
   return database.$transaction(async (transaction) => {
     if (notification.eventKind === AppointmentLineNotificationEventKind.OSM_PATIENT_ASSIGNED) {
-      if (!notification.patientOsmAssignmentId) {
-        return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
-      }
-      const assignment = await transaction.patientOsmAssignment.findUnique({
-        where: { id: notification.patientOsmAssignmentId },
-        select: {
-          id: true,
-          osmUserId: true,
-          patientHospitalRelationshipId: true,
-          createdAt: true,
-          endedAt: true,
-          patientHospitalRelationship: {
-            select: {
-              endedAt: true,
-              osmAssignments: {
-                where: { endedAt: null },
-                orderBy: { createdAt: "desc" },
-                take: 1,
-                select: { id: true, osmUserId: true },
-              },
-              hospital: { select: { status: true, name: true } },
-              patientProfile: { select: { person: { select: { givenName: true, familyName: true } } } },
-            },
-          },
-        },
-      });
-      if (
-        !assignment ||
-        assignment.patientHospitalRelationshipId !== notification.patientHospitalRelationshipId ||
-        assignment.createdAt.getTime() !== notification.sourceUpdatedAt.getTime()
-      ) {
-        return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
-      }
-      if (
-        assignment.endedAt ||
-        assignment.patientHospitalRelationship.endedAt ||
-        assignment.patientHospitalRelationship.hospital.status !== HospitalStatus.ACTIVE ||
-        assignment.patientHospitalRelationship.osmAssignments[0]?.id !== assignment.id ||
-        assignment.osmUserId !== recipientUserId ||
-        notification.recipientKind !== AppointmentLineNotificationRecipientKind.OSM ||
-        await currentAssignedOsmRecipient(transaction, notification.patientHospitalRelationshipId) !== recipientUserId
-      ) {
-        return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
-      }
-      return resolveLineEligibility(transaction, notification, recipientUserId, now, {
-        eventKind: "OSM_PATIENT_ASSIGNED",
-        hospitalName: assignment.patientHospitalRelationship.hospital.name,
-        // The recipient is the Patient's current assigned อสม., who reads this Patient's record.
-        patientDisplayName: appointmentPatientDisplayName(assignment.patientHospitalRelationship.patientProfile.person),
-      });
+      return patientOsmAssignmentEligibility(transaction, notification, recipientUserId, now);
     }
 
     if (notification.eventKind === AppointmentLineNotificationEventKind.OSM_SERVICE_REQUESTED) {
@@ -379,7 +334,8 @@ async function currentEligibility(
 
     const relationship = appointment.patientHospitalRelationship;
     const patientUser = relationship.patientProfile.person.user;
-    // ADR-0033 D1: every recipient below already reads this appointment, including the Patient's name.
+    // ADR-0033 D1: every recipient below already reads this appointment, including the Patient's name. The one
+    // exception, a one-off visiting อสม. after a cancellation, gets a card without the name (VISIT_OSM copy).
     const facts = {
       appointmentType: appointment.type,
       scheduledAt: appointment.scheduledAt,
@@ -445,9 +401,9 @@ async function currentEligibility(
     }
 
     // E6: a row is deduplicated by User, so OSM and caregiver eligibility must be re-resolved with OR semantics.
-    // F3: the check that passed (not the row's recipientKind) picks the card's destination and fields; the
-    // assigned อสม. check runs first, so it wins when both pass.
-    let matchedRecipient: "PATIENT" | "OSM" | "CAREGIVER" | null = null;
+    // F3: the check that passed (not the row's recipientKind) picks the card's destination and fields, in this
+    // order: the patient's current อสม., the appointment's own อสม. (VISIT_OSM), then a caregiver grant.
+    let matchedRecipient: AppointmentEventRecipientKind | null = null;
     if (notification.recipientKind === AppointmentLineNotificationRecipientKind.PATIENT) {
       if (
         patientUser && patientUser.id === recipientUserId &&
@@ -462,6 +418,11 @@ async function currentEligibility(
     ) {
       if (await currentAssignedOsmRecipient(transaction, relationship.id) === recipientUserId) {
         matchedRecipient = "OSM";
+      } else if (
+        appointment.assignedOsmUserId === recipientUserId &&
+        await isActiveHospitalOsm(transaction, recipientUserId, relationship.hospital.id)
+      ) {
+        matchedRecipient = "VISIT_OSM";
       } else if (await hasActiveCaregiverAppointmentGrant(transaction, {
         caregiverUserId: recipientUserId,
         patientHospitalRelationshipId: relationship.id,
@@ -487,6 +448,69 @@ async function currentEligibility(
       ...facts,
     });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+}
+
+/**
+ * ADR-0033: the row names one assignment (the anchor) of a batch written by one action: the same อสม., assigner,
+ * `createdAt` and Hospital. Sent while any assignment of the batch is still active, so removing the anchor's patient
+ * does not silence the others. The count includes ended assignments, so every retry sends the same payload.
+ */
+async function patientOsmAssignmentEligibility(
+  transaction: Prisma.TransactionClient,
+  notification: Claim,
+  recipientUserId: string,
+  now: Date,
+): Promise<CurrentEligibility> {
+  if (!notification.patientOsmAssignmentId) {
+    return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
+  }
+  const anchor = await transaction.patientOsmAssignment.findUnique({
+    where: { id: notification.patientOsmAssignmentId },
+    select: {
+      osmUserId: true,
+      assignedByUserId: true,
+      patientHospitalRelationshipId: true,
+      createdAt: true,
+      patientHospitalRelationship: {
+        select: {
+          hospitalId: true,
+          hospital: { select: { name: true } },
+          patientProfile: { select: { person: { select: { givenName: true, familyName: true } } } },
+        },
+      },
+    },
+  });
+  if (
+    !anchor ||
+    anchor.patientHospitalRelationshipId !== notification.patientHospitalRelationshipId ||
+    anchor.createdAt.getTime() !== notification.sourceUpdatedAt.getTime()
+  ) {
+    return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
+  }
+  const { hospitalId, hospital, patientProfile } = anchor.patientHospitalRelationship;
+  const batch = { osmUserId: anchor.osmUserId, assignedByUserId: anchor.assignedByUserId, createdAt: anchor.createdAt };
+  if (
+    notification.recipientKind !== AppointmentLineNotificationRecipientKind.OSM ||
+    anchor.osmUserId !== recipientUserId ||
+    // Also requires the Hospital to be ACTIVE.
+    !(await isActiveHospitalOsm(transaction, recipientUserId, hospitalId)) ||
+    !(await transaction.patientOsmAssignment.findFirst({
+      where: { ...batch, endedAt: null, patientHospitalRelationship: { hospitalId, ...activePatientHospitalRelationshipWhere } },
+      select: { id: true },
+    }))
+  ) {
+    return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
+  }
+  const patientCount = await transaction.patientOsmAssignment.count({
+    where: { ...batch, patientHospitalRelationship: { hospitalId } },
+  });
+  return resolveLineEligibility(transaction, notification, recipientUserId, now, {
+    eventKind: "OSM_PATIENT_ASSIGNED",
+    hospitalName: hospital.name,
+    patientCount,
+    // A batch of one: its only assignment is active, so the recipient reads this Patient's record.
+    patientDisplayName: patientCount === 1 ? appointmentPatientDisplayName(patientProfile.person) : null,
+  });
 }
 
 /** ADR-0023 (SR-B): sent only while the request is PENDING and its recipient is still the one it names. */

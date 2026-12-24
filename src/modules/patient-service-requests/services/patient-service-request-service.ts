@@ -634,10 +634,6 @@ export async function confirmPatientServiceRequest(
         const request = await findReviewableRequest(transaction, actor, parsed.data.requestId);
         const now = getNow(dependencies);
 
-        if (new Date(parsed.data.scheduledAt).getTime() <= now.getTime()) {
-          throw new ValidationError("The appointment time must be in the future");
-        }
-
         const appointment = await createServiceRequestAppointmentInTransaction(
           transaction,
           actor,

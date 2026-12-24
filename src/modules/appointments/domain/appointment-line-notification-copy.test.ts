@@ -27,10 +27,11 @@ const FACTS = {
 
 const EVERY_CONTENT: readonly AppointmentLineNotificationContent[] = [
   ...(["CREATED", "RESCHEDULED", "CANCELLED"] as const).flatMap((eventKind) =>
-    (["PATIENT", "OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...FACTS }))),
+    (["PATIENT", "OSM", "VISIT_OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...FACTS }))),
   { eventKind: "OSM_APPOINTMENT_ASSIGNED", ...FACTS },
   { eventKind: "OSM_RESCHEDULE_REQUESTED", ...FACTS },
-  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientDisplayName: PATIENT_NAME },
+  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientCount: 1, patientDisplayName: PATIENT_NAME },
+  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientCount: 12, patientDisplayName: PATIENT_NAME },
   {
     eventKind: "OSM_SERVICE_REQUESTED",
     serviceCode: "SCREENING",
@@ -54,6 +55,7 @@ const EVERY_CONTENT: readonly AppointmentLineNotificationContent[] = [
 function label(content: AppointmentLineNotificationContent): string {
   if ("matchedRecipient" in content) return `${content.eventKind}/${content.matchedRecipient}`;
   if (content.eventKind === "OSM_SERVICE_REQUESTED") return `${content.eventKind}/${content.recipientIsAssignedOsm ? "assigned" : "preferred"}`;
+  if (content.eventKind === "OSM_PATIENT_ASSIGNED" && content.patientCount > 1) return `${content.eventKind}/batch`;
   return content.eventKind;
 }
 
@@ -118,6 +120,18 @@ describe("ADR-0033 appointment notification copy", () => {
     expect(card).toMatchObject({ destination: "OPEN_PATIENT_APPOINTMENTS", actionLabel: "ดูนัดหมาย" });
   });
 
+  it("H-04: gives a visiting อสม. the OSM button, with the Patient's name only while the visit is SCHEDULED", () => {
+    const copyFor = (eventKind: "RESCHEDULED" | "CANCELLED", matchedRecipient: "OSM" | "VISIT_OSM") =>
+      appointmentLineNotificationCopy({ eventKind, matchedRecipient, ...FACTS });
+    expect(copyFor("RESCHEDULED", "VISIT_OSM")).toEqual(copyFor("RESCHEDULED", "OSM"));
+
+    const cancelled = copyFor("CANCELLED", "VISIT_OSM");
+    expect(cancelled.text).toBe(copyFor("CANCELLED", "OSM").text);
+    expect(cancelled.card).toMatchObject({ destination: "OPEN_WORK_APPOINTMENTS", actionLabel: "ดูนัดหมาย", altText: "ยกเลิกนัดหมาย: ติดตาม 12 พ.ย. 2569" });
+    expect(cancelled.card.fields.map(({ label: fieldLabel }) => fieldLabel)).toEqual(["ประเภท", "วันเวลา", "สถานที่", "หน่วยบริการ"]);
+    expect(JSON.stringify(cancelled)).not.toContain(PATIENT_NAME);
+  });
+
   it("sends caregivers to the family page with only fields every grant contract shows", () => {
     const { card } = appointmentLineNotificationCopy({ eventKind: "RESCHEDULED", matchedRecipient: "CAREGIVER", ...FACTS });
     expect(card.destination).toBe("OPEN_FAMILY");
@@ -136,6 +150,14 @@ describe("ADR-0033 appointment notification copy", () => {
   it("shows a patient assignment without appointment detail and links the assigned list", () => {
     const { card } = appointmentLineNotificationCopy(EVERY_CONTENT.find(({ eventKind }) => eventKind === "OSM_PATIENT_ASSIGNED") ?? EVERY_CONTENT[0]);
     expect(card).toMatchObject({ title: "ได้รับมอบหมายผู้ป่วย", tone: "info", destination: "OPEN_OSM_ASSIGNED_PATIENTS", altText: "ได้รับมอบหมายผู้ป่วย" });
+  });
+
+  it("H-11: names the only patient of one assignment, and gives a batch as a number without names", () => {
+    const [single, batch] = EVERY_CONTENT.filter(({ eventKind }) => eventKind === "OSM_PATIENT_ASSIGNED").map((content) => appointmentLineNotificationCopy(content));
+    expect(single?.card.fields).toEqual([{ label: "ผู้ป่วย", value: PATIENT_NAME }, { label: "หน่วยบริการ", value: FACTS.hospitalName }]);
+    expect(batch?.card).toEqual({ ...single?.card, fields: [{ label: "จำนวนผู้ป่วย", value: "12 คน" }, { label: "หน่วยบริการ", value: FACTS.hospitalName }] });
+    expect(batch?.text).toBe(single?.text);
+    expect(JSON.stringify(batch)).not.toContain(PATIENT_NAME);
   });
 
   it("keeps a service request's calendar date without a time-zone shift, with its slot", () => {
@@ -207,6 +229,7 @@ describe("ADR-0033 notification card destinations", () => {
   it.each([
     ["PATIENT", "https://liff.line.me/1234567890-WorkSpace/app/personal/appointments"],
     ["OSM", "https://liff.line.me/1234567890-WorkSpace/app/appointments"],
+    ["VISIT_OSM", "https://liff.line.me/1234567890-WorkSpace/app/appointments"],
     ["CAREGIVER", "https://liff.line.me/1234567890-WorkSpace/app/family"],
   ] as const)("opens the %s button through the Workspace LIFF", (matchedRecipient, uri) => {
     vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID", "1234567890-WorkSpace");

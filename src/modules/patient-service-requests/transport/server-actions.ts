@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+  APPOINTMENT_TIME_NOT_FUTURE_ERROR,
+  APPOINTMENT_TIME_NOT_FUTURE_MESSAGE,
+} from "@/modules/appointments/domain/appointment-definitions";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
 import type { AssigneeSearchResult } from "@/shared/search/assignee-search";
@@ -49,8 +53,8 @@ function mapMutationError(error: unknown): PatientServiceMutationActionState {
       return { status: "ERROR", message: "วันที่สะดวกต้องอยู่ระหว่างพรุ่งนี้ถึง 60 วันข้างหน้า" };
     }
 
-    if (error.code === "VALIDATION" && error.message.startsWith("The appointment time")) {
-      return { status: "ERROR", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" };
+    if (error.code === "VALIDATION" && error.message === APPOINTMENT_TIME_NOT_FUTURE_ERROR) {
+      return { status: "ERROR", message: APPOINTMENT_TIME_NOT_FUTURE_MESSAGE };
     }
 
     if (error.code === "VALIDATION") {

@@ -45,6 +45,11 @@ export const APPOINTMENT_LOCATION_LABELS: Record<AppointmentLocationValue, strin
 export const APPOINTMENT_DEFAULT_DURATION_MINUTES = 30;
 export const APPOINTMENT_HISTORY_LIMIT = 50;
 
+/** The ValidationError message of a time that is not later than now; transports compare with it, never with a copy. */
+export const APPOINTMENT_TIME_NOT_FUTURE_ERROR = "The appointment time must be in the future";
+/** What the user sees for `APPOINTMENT_TIME_NOT_FUTURE_ERROR`. */
+export const APPOINTMENT_TIME_NOT_FUTURE_MESSAGE = "วันเวลานัดต้องเป็นเวลาในอนาคต";
+
 export type AppointmentResponsiblePresentation = {
   heading: string;
   displayName: string;

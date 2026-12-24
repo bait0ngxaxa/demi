@@ -14,7 +14,7 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import {
@@ -274,7 +274,7 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
         title={title}
       />
 
-      <form action={formAction} className="space-y-6 pt-8">
+      <form action={formAction} className="space-y-6 pt-8" onSubmit={submitPreservingInput(formAction)}>
         {props.rescheduleRequestId ? <><input name="rescheduleRequestId" type="hidden" value={props.rescheduleRequestId} /><Alert variant="info">กำลังพิจารณาคำขอเลื่อนนัด คำขอจะปิดเมื่อบันทึกวันเวลาใหม่สำเร็จ
           <p className="mt-2 break-words">เหตุผล: {props.rescheduleReason}</p>
           <ul className="mt-2 list-inside list-disc">{props.reschedulePreferredDates?.map((date) => <li key={date}>{new Date(date).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</li>)}</ul>

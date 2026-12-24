@@ -31,6 +31,12 @@ type AuditRecord = {
 
 const mockedAudit = vi.hoisted(() => vi.fn());
 
+const mockedAssignedIntent = vi.hoisted(() => vi.fn());
+
+vi.mock("@/modules/appointments/services/appointment-line-notification-outbox-service", () => ({
+  createAppointmentLineNotificationIntent: vi.fn(),
+  createPatientOsmAssignmentLineNotificationIntent: mockedAssignedIntent,
+}));
 vi.mock("@/modules/audit/services/audit-service", () => ({
   recordAuditEvent: vi.fn(),
   recordAuditEvents: mockedAudit,
@@ -506,6 +512,24 @@ describe("assignOsmToPatients", () => {
     expect(transaction.patientHospitalRelationship.findFirst).not.toHaveBeenCalled();
     expect(transaction.patientOsmAssignment.createManyAndReturn).toHaveBeenCalledTimes(1);
     expect(mockedAudit).toHaveBeenCalledTimes(1);
+  });
+
+  it("H-11: queues one notification for the batch, anchored on the lowest relationship id, and none for a replay", async () => {
+    const ids = relationshipIds(500);
+    const { database, transaction } = createFakeDatabase({ relationships: freeRelationships(ids) });
+    const createManyAndReturn = transaction.patientOsmAssignment.createManyAndReturn.getMockImplementation();
+    // PostgreSQL does not promise the order of the returned rows.
+    transaction.patientOsmAssignment.createManyAndReturn.mockImplementation(async (args) => (await createManyAndReturn?.(args) ?? []).reverse());
+    const actor = actorWith(MembershipType.OWNER);
+
+    await assignOsmToPatients(actor, request([...ids].reverse()), { database, now: () => now });
+    await assignOsmToPatients(actor, request(ids), { database, now: () => now });
+
+    expect(mockedAssignedIntent.mock.calls).toEqual([[
+      expect.anything(),
+      { assignmentId: "assignment-1", patientHospitalRelationshipId: ids[0], osmUserId, sourceUpdatedAt: now },
+      now,
+    ]]);
   });
 
   it("replays a double submit of the same nonce and selection instead of assigning twice", async () => {

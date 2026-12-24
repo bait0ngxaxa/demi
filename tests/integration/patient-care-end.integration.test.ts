@@ -287,7 +287,8 @@ describe("Phase F: ending a Patient's care relationship with one Hospital (Postg
 
   it("ends the OSM assignment, cancels only future appointments, closes open requests and revokes this Hospital's pending activation", async () => {
     const f = await fixture();
-    const past = await createAppointment(f.owner, appointmentInput(f.relationshipId, "2026-10-10T10:00:00+07:00"), dependencies);
+    const past = await createAppointment(f.owner, appointmentInput(f.relationshipId, "2026-10-10T10:00:00+07:00"),
+      { database: db, now: () => new Date("2026-10-09T03:00:00Z") });
     const future = await createAppointment(f.owner, appointmentInput(f.relationshipId, "2026-10-30T10:00:00+07:00"), dependencies);
     const otherFuture = await createAppointment(f.otherOwner, appointmentInput(f.otherRelationshipId, "2026-10-30T10:00:00+07:00"), dependencies);
     const futureRow = await db.patientAppointment.findUniqueOrThrow({ where: { id: future.appointmentId } });

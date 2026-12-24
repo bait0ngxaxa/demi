@@ -49,10 +49,12 @@ export const OSM_RESCHEDULE_REQUESTED_LINE_NOTIFICATION_TEXT = "มีคำข�
 /*
  * ADR-0033: a card shows only what the recipient's DEMI access already shows them, loaded from the current
  * source inside the eligibility transaction (AppointmentCardFacts); never a national ID, phone, note, location
- * detail or free-text reason. The copy drops the Patient's name for the Patient recipient.
+ * detail or free-text reason. The copy drops the Patient's name for the Patient recipient and for a visiting อสม. whose
+ * visit was cancelled.
  */
 
-export type AppointmentEventRecipientKind = "PATIENT" | "OSM" | "CAREGIVER";
+/** `OSM` is the Patient's current assigned อสม.; `VISIT_OSM` is the appointment's own อสม. who is not. */
+export type AppointmentEventRecipientKind = "PATIENT" | "OSM" | "VISIT_OSM" | "CAREGIVER";
 
 export type AppointmentLineNotificationContent =
   | ({
@@ -60,7 +62,7 @@ export type AppointmentLineNotificationContent =
       /**
        * The authority that authorized this send, which picks the destination and the fields. Rows are
        * deduplicated by User (E6), so it can differ from the row's recipientKind: a row recorded for an อสม.
-       * may pass only through a caregiver grant, and the reverse. Assigned อสม. wins when both pass.
+       * may pass only through a caregiver grant, and the reverse. Order: assigned อสม., visiting อสม., caregiver.
        */
       readonly matchedRecipient: AppointmentEventRecipientKind;
     } & AppointmentCardFacts)
@@ -69,6 +71,8 @@ export type AppointmentLineNotificationContent =
   | {
       readonly eventKind: "OSM_PATIENT_ASSIGNED";
       readonly hospitalName: string;
+      /** Patients assigned by the one action behind this message; above one, the card gives the number and no name. */
+      readonly patientCount: number;
       readonly patientDisplayName: string | null;
     }
   | {
@@ -123,6 +127,7 @@ const APPOINTMENT_EVENT_DESTINATIONS = {
   PATIENT: { destination: "OPEN_PATIENT_APPOINTMENTS", actionLabel: "ดูนัดหมาย" },
   CAREGIVER: { destination: "OPEN_FAMILY", actionLabel: "ดูนัดหมายครอบครัว" },
   OSM: { destination: "OPEN_WORK_APPOINTMENTS", actionLabel: "ดูนัดหมาย" },
+  VISIT_OSM: { destination: "OPEN_WORK_APPOINTMENTS", actionLabel: "ดูนัดหมาย" },
 } as const satisfies Record<AppointmentEventRecipientKind, { destination: LineWebNavigationIntent; actionLabel: string }>;
 
 /** ADR-0033: one copy function per notification family; `text` is the exact pre-ADR text. */
@@ -130,9 +135,13 @@ export function appointmentEventLineNotificationCopy(
   content: Extract<AppointmentLineNotificationContent, { eventKind: "CREATED" | "RESCHEDULED" | "CANCELLED" }>,
 ): AppointmentLineNotificationCopy {
   const title = APPOINTMENT_EVENT_TITLES[content.eventKind];
+  // The one-off scope of a visiting อสม. ends when the appointment leaves SCHEDULED, so a cancelled visit no longer
+  // shows them the Patient (ADR-0033 D1).
+  const hidesPatientName = content.matchedRecipient === "PATIENT" ||
+    (content.matchedRecipient === "VISIT_OSM" && content.eventKind === "CANCELLED");
   const facts: AppointmentCardFacts = {
     ...content,
-    patientDisplayName: content.matchedRecipient === "PATIENT" ? null : content.patientDisplayName,
+    patientDisplayName: hidesPatientName ? null : content.patientDisplayName,
   };
   return {
     text: appointmentLineNotificationText(content.appointmentType),
@@ -191,7 +200,9 @@ export function osmPatientAssignedLineNotificationCopy(
       tone: "info",
       title,
       fields: [
-        ...(content.patientDisplayName ? [{ label: "ผู้ป่วย", value: boundedCardValue(content.patientDisplayName) }] : []),
+        ...(content.patientCount > 1
+          ? [{ label: "จำนวนผู้ป่วย", value: `${content.patientCount} คน` }]
+          : content.patientDisplayName ? [{ label: "ผู้ป่วย", value: boundedCardValue(content.patientDisplayName) }] : []),
         { label: "หน่วยบริการ", value: boundedCardValue(content.hospitalName) },
       ],
       destination: "OPEN_OSM_ASSIGNED_PATIENTS",

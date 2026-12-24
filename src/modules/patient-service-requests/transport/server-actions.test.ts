@@ -12,6 +12,7 @@ vi.mock("../services/patient-service-request-service", () => ({
   rejectPatientServiceRequest: mocks.reject,
   createPatientServiceRequest: mocks.create,
 }));
+import { APPOINTMENT_TIME_NOT_FUTURE_ERROR } from "@/modules/appointments/domain/appointment-definitions";
 import {
   confirmPatientServiceRequestAction,
   createPatientServiceRequestAction,
@@ -67,6 +68,12 @@ describe("Hospital confirm action (ADR-0023 SR-D1)", () => {
       expect(mocks.confirm).not.toHaveBeenCalled();
     },
   );
+
+  it("H-05: tells the reviewer that the appointment time must be in the future", async () => {
+    mocks.confirm.mockRejectedValue(new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR));
+    expect(await confirmPatientServiceRequestAction({ status: "IDLE" }, confirmForm()))
+      .toEqual({ status: "ERROR", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" });
+  });
 
   it("refreshes persisted status on a concurrent/repeated mutation conflict", async () => {
     mocks.confirm.mockRejectedValue(new ConflictError("internal conflict details"));

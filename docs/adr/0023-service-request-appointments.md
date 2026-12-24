@@ -62,7 +62,7 @@ The appointment's อสม. is checked when it is booked or changed: the patien
 
 - A new request queues `OSM_SERVICE_REQUESTED` for the preferred อสม., else the patient's assigned อสม. (none without either): "มีคำขอรับบริการ<service> วันที่ <date> <slot> กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ", with the same LINE binding and preference checks as other intents and no patient detail. It is sent only while the request is PENDING and its recipient still the one it names. The row names its request (`patientServiceRequestId`); the event value and the column come in two migrations because PostgreSQL cannot use a new enum value in the transaction that adds it.
 - A confirmed visit queues the staff-booking notifications; `OSM_APPOINTMENT_ASSIGNED` goes to the visiting อสม., who is checked at send time as an ACTIVE อสม. of the Hospital.
-- Requests no longer assign an อสม., so nothing writes `OSM_PATIENT_ASSIGNED` any more; queued rows are still delivered or dropped as before.
+- Requests no longer assign an อสม., so nothing writes `OSM_PATIENT_ASSIGNED` any more; queued rows are still delivered or dropped as before. *Superseded 2026-12-24: assigning a patient to an อสม. writes `OSM_PATIENT_ASSIGNED` again, one row for one action; a request or its confirmation still never assigns.*
 
 ### Data model (SR-A)
 
@@ -86,4 +86,4 @@ The appointment's อสม. is checked when it is booked or changed: the patien
 ## Open questions
 
 - SR-B2: whether a visiting อสม. may read or record the care items of the requested service.
-- Whether a visiting อสม. hears about a reschedule or cancellation of the visit (the patient's assigned อสม. and caregivers do).
+- *Closed 2026-12-24 (Product Owner):* a visiting อสม. hears about a reschedule and a cancellation of the visit, as the patient's assigned อสม. and caregivers do. When the same edit gives the visit to someone else, a new one-off อสม. gets `OSM_APPOINTMENT_ASSIGNED` only and the former one nothing.

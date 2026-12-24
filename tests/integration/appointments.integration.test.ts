@@ -20,7 +20,6 @@ import { APPOINTMENT_TYPE_VALUES } from "@/modules/appointments/domain/appointme
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import type { LineFlexMessage } from "@/modules/line/adapters/line-messaging-client";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
-import { createPatientOsmAssignmentLineNotificationIntent } from "@/modules/appointments/services/appointment-line-notification-outbox-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import {
   getAppointmentDetail,
@@ -1195,9 +1194,11 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
       const scheduledAt = scenario.status === AppointmentStatus.NO_SHOW
         ? bangkokIso(new Date(Date.now() - 60 * 1000))
         : undefined;
+      // Booked an hour ago, when the time was still ahead (H-05).
       const terminalAppointment = await createAppointment(
         owner.actor,
         appointmentInput(patient.relationshipId, scheduledAt ? { scheduledAt } : {}),
+        scheduledAt ? { now: () => new Date(Date.now() - 60 * 60 * 1000) } : {},
       );
       const pendingRequest = await requestOwnPatientAppointmentCancellation(patientActor, {
         patientHospitalRelationshipId: patient.relationshipId,
@@ -1256,6 +1257,8 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
       appointmentInput(patient.relationshipId, {
         scheduledAt: bangkokIso(new Date(Date.now() - 60 * 1000)),
       }),
+      // Booked an hour ago, when the time was still ahead (H-05).
+      { now: () => new Date(Date.now() - 60 * 60 * 1000) },
     );
     const noShow = await markAppointmentNoShow(
       owner.actor,
@@ -1531,11 +1534,13 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
         drainAppointmentLineNotificationOutbox(drainDependencies),
         drainAppointmentLineNotificationOutbox(drainDependencies),
       ]);
-      expect(first.providerAccepted + second.providerAccepted).toBe(2);
-      expect(calls).toHaveLength(2);
-      expect(calls.filter(({ lineUserId }) => lineUserId === osmLineUserId)).toHaveLength(1);
+      // The อสม. hears about the patient (H-11) and about the visit; the staff creator about the request.
+      expect(first.providerAccepted + second.providerAccepted).toBe(3);
+      expect(calls).toHaveLength(3);
+      expect(calls.filter(({ lineUserId }) => lineUserId === osmLineUserId)).toHaveLength(2);
       expect(calls.filter(({ lineUserId }) => lineUserId === staffLineUserId)).toHaveLength(1);
       expect(calls.map(({ text }) => text)).toEqual(expect.arrayContaining([
+        "มีผู้ป่วยที่ได้รับมอบหมายให้คุณดูแล กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
         "มีนัดเยี่ยมบ้านที่ได้รับมอบหมายให้คุณ กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
         "มีคำขอเลื่อนนัดรอทบทวน กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
       ]));
@@ -1555,18 +1560,6 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
         patientHospitalRelationshipId: nextPatient.relationshipId,
         osmUserId: osm.userId,
       }, { database: prisma });
-      // ADR-0023: requests no longer assign, so no service writes OSM_PATIENT_ASSIGNED any more; an existing
-      // row must still be dropped once its assignment ends.
-      const legacyAssignment = await prisma.patientOsmAssignment.findFirstOrThrow({
-        where: { patientHospitalRelationshipId: nextPatient.relationshipId, endedAt: null },
-        select: { id: true, createdAt: true },
-      });
-      await prisma.$transaction((transaction) => createPatientOsmAssignmentLineNotificationIntent(transaction, {
-        assignmentId: legacyAssignment.id,
-        patientHospitalRelationshipId: nextPatient.relationshipId,
-        osmUserId: osm.userId,
-        sourceUpdatedAt: legacyAssignment.createdAt,
-      }, new Date()));
       const nextOsmLineUserId = await bindAndEnable(nextOsm.actor);
       const handedOverAppointment = await createAppointment(owner.actor, appointmentInput(nextPatient.relationshipId, {
         assignedOsmUserId: osm.userId,
@@ -1595,12 +1588,17 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
           state: AppointmentLineNotificationState.PROVIDER_ACCEPTED,
         },
       })).toBe(1);
-      expect(calls.slice(callsBeforeHandoff).filter(({ lineUserId }) => lineUserId === nextOsmLineUserId)).toHaveLength(1);
+      // The new อสม. hears about the patient and about the visit that moved with them.
+      expect(calls.slice(callsBeforeHandoff).filter(({ lineUserId }) => lineUserId === nextOsmLineUserId).map(({ text }) => text).sort()).toEqual([
+        "มีนัดเยี่ยมบ้านที่ได้รับมอบหมายให้คุณ กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
+        "มีผู้ป่วยที่ได้รับมอบหมายให้คุณดูแล กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
+      ]);
+      // The former อสม.'s own message, not sent before the assignment ended, is dropped.
       await expect(prisma.appointmentLineNotification.findFirstOrThrow({
         where: { eventKind: AppointmentLineNotificationEventKind.OSM_PATIENT_ASSIGNED, patientOsmAssignmentId: formerAssignment.id },
         select: { state: true, safeOutcome: true },
       })).resolves.toEqual({ state: AppointmentLineNotificationState.SUPPRESSED, safeOutcome: "AUTHORITY_CHANGED" });
-      expect(calls.slice(callsBeforeHandoff)).toHaveLength(1);
+      expect(calls.slice(callsBeforeHandoff)).toHaveLength(2);
     } finally {
       if (previousEnabled === undefined) delete process.env.DEMI_LINE_APPOINTMENT_NOTIFICATIONS_ENABLED;
       else process.env.DEMI_LINE_APPOINTMENT_NOTIFICATIONS_ENABLED = previousEnabled;
@@ -1992,11 +1990,8 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
     await setOwnAppointmentLineNotificationPreference(osm.actor, true, { database: prisma });
     await assignOsmToPatient(subject.owner, { patientHospitalRelationshipId: subject.patient.relationshipId, osmUserId: osm.userId }, { database: prisma });
     const assignment = await prisma.patientOsmAssignment.findFirstOrThrow({
-      where: { patientHospitalRelationshipId: subject.patient.relationshipId, endedAt: null }, select: { id: true, createdAt: true },
+      where: { patientHospitalRelationshipId: subject.patient.relationshipId, endedAt: null }, select: { id: true },
     });
-    await prisma.$transaction((transaction) => createPatientOsmAssignmentLineNotificationIntent(transaction, {
-      assignmentId: assignment.id, patientHospitalRelationshipId: subject.patient.relationshipId, osmUserId: osm.userId, sourceUpdatedAt: assignment.createdAt,
-    }, new Date()));
     const calls: string[] = [];
     await drainAppointmentLineNotificationOutbox({
       database: prisma, now: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), batchSize: 10, logSummary: () => undefined,
@@ -3286,6 +3281,84 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
       .rejects.toBeInstanceOf(ForbiddenError);
     await expect(rescheduleAppointment(currentOsm.actor, rescheduleInput(patient.relationshipId, own.appointmentId, own.updatedAt, { locationType: "HOME_VISIT", assignedOsmUserId: currentOsm.userId })))
       .resolves.toMatchObject({ status: AppointmentStatus.SCHEDULED });
+  });
+});
+
+describe("An Appointment is never booked in, or moved to, the past (H-05)", () => {
+  const HOUR = 60 * 60 * 1000;
+  const refused = { code: "VALIDATION", message: "The appointment time must be in the future" };
+
+  beforeAll(async () => {
+    await prisma.$connect();
+    await clearDatabase();
+  });
+  afterEach(clearDatabase);
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function setup() {
+    const hospital = await createHospital("H05");
+    const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
+    const osm = await createOsmActor(hospital.id);
+    const patient = await provisionPatient(owner.actor, {
+      identity: { namespace: "appointment-past-integration", value: randomUUID() },
+      targetHospitalId: hospital.id,
+      givenName: "ผู้ป่วย",
+      familyName: "นัดย้อนหลัง",
+    });
+    await activateProvisionedPatient(patient.userId);
+    await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: patient.relationshipId, osmUserId: osm.userId });
+    return { owner, osm, relationshipId: patient.relationshipId };
+  }
+
+  it("refuses a time before or at now for staff and อสม., writes nothing, and accepts the next millisecond", async () => {
+    const { owner, osm, relationshipId } = await setup();
+    const now = new Date();
+    const at = (offsetMs: number) => ({ scheduledAt: bangkokIso(new Date(now.getTime() + offsetMs)) });
+    const audits = await prisma.auditEvent.count();
+    const notifications = await prisma.appointmentLineNotification.count();
+
+    for (const offsetMs of [-1, 0]) {
+      await expect(createAppointment(owner.actor, appointmentInput(relationshipId, at(offsetMs)), { now: () => now })).rejects.toMatchObject(refused);
+      await expect(createAppointment(osm.actor, appointmentInput(relationshipId, { ...at(offsetMs), locationType: "HOME_VISIT" }), { now: () => now }))
+        .rejects.toMatchObject(refused);
+    }
+    expect(await prisma.patientAppointment.count()).toBe(0);
+    expect(await prisma.auditEvent.count()).toBe(audits);
+    expect(await prisma.appointmentLineNotification.count()).toBe(notifications);
+
+    await expect(createAppointment(owner.actor, appointmentInput(relationshipId, at(1)), { now: () => now })).resolves.toMatchObject({ status: AppointmentStatus.SCHEDULED });
+  });
+
+  it("replays an identical booking after its time has passed", async () => {
+    const { owner, relationshipId } = await setup();
+    const input = appointmentInput(relationshipId);
+    const created = await createAppointment(owner.actor, input);
+    const later = { now: () => new Date(Date.now() + 48 * HOUR) };
+    await expect(createAppointment(owner.actor, input, later)).resolves.toMatchObject({ appointmentId: created.appointmentId });
+    await expect(createAppointment(owner.actor, { ...input, submissionNonce: randomUUID() }, later)).rejects.toMatchObject(refused);
+    expect(await prisma.patientAppointment.count()).toBe(1);
+  });
+
+  it("does not move an Appointment to the past, but edits an overdue one in place and moves it ahead", async () => {
+    const { owner, relationshipId } = await setup();
+    const input = appointmentInput(relationshipId);
+    const created = await createAppointment(owner.actor, input);
+    const past = { scheduledAt: bangkokIso(new Date(Date.now() - 1)) };
+    await expect(rescheduleAppointment(owner.actor, rescheduleInput(relationshipId, created.appointmentId, created.updatedAt, past))).rejects.toMatchObject(refused);
+
+    const overdueNow = new Date(Date.now() + 48 * HOUR);
+    const deps = { now: () => overdueNow };
+    const edited = await rescheduleAppointment(owner.actor, rescheduleInput(relationshipId, created.appointmentId, created.updatedAt, {
+      scheduledAt: input.scheduledAt, note: "แก้ไขหมายเหตุของนัดที่เลยเวลา", responsibleUserId: owner.userId,
+    }), deps);
+    expect(await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId }, select: { note: true, responsibleUserId: true, scheduledAt: true } }))
+      .toEqual({ note: "แก้ไขหมายเหตุของนัดที่เลยเวลา", responsibleUserId: owner.userId, scheduledAt: new Date(String(input.scheduledAt)) });
+
+    const ahead = new Date(overdueNow.getTime() + HOUR);
+    await rescheduleAppointment(owner.actor, rescheduleInput(relationshipId, created.appointmentId, edited.updatedAt, { scheduledAt: bangkokIso(ahead) }), deps);
+    expect((await prisma.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId } })).scheduledAt).toEqual(ahead);
   });
 });
 

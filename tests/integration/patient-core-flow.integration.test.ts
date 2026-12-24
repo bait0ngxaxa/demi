@@ -943,6 +943,12 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
     const before = await assignmentSnapshot(patient.relationshipId);
     expect(before).toEqual([{ id: expect.any(String), osmUserId: assignedOsm.userId, endedAt: null }]);
     const input = confirmInput(request.requestId, visitOsm.userId, { locationDetail: "บ้านเลขที่ 12", note: "นำแบบประเมินไปด้วย" });
+    // H-05: a time that is not later than now is refused, and the request stays open.
+    const now = new Date();
+    await expect(confirmPatientServiceRequest(owner.actor, { ...input, scheduledAt: now.toISOString() }, { now: () => now }))
+      .rejects.toMatchObject({ code: "VALIDATION", message: "The appointment time must be in the future" });
+    expect(await prisma.patientServiceRequest.findUniqueOrThrow({ where: { id: request.requestId }, select: { status: true } }))
+      .toEqual({ status: PatientServiceRequestStatus.PENDING });
     const confirmed = await confirmPatientServiceRequest(owner.actor, input);
     expect(await prisma.patientAppointment.findUniqueOrThrow({
       where: { id: confirmed.appointmentId },
@@ -983,6 +989,8 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
 
     // Idempotent by nonce: the retry returns the same appointment and writes nothing.
     await expect(confirmPatientServiceRequest(owner.actor, input)).resolves.toEqual(confirmed);
+    // H-05: also after the appointment time has passed.
+    await expect(confirmPatientServiceRequest(owner.actor, input, { now: () => new Date(Date.now() + 10 * DAY_MS) })).resolves.toEqual(confirmed);
     expect(await prisma.patientAppointment.count({ where: { sourceServiceRequestId: request.requestId } })).toBe(1);
     await expect(confirmPatientServiceRequest(owner.actor, { ...input, scheduledAt: new Date(Date.now() + 4 * DAY_MS).toISOString() }))
       .rejects.toMatchObject({ code: "CONFLICT" });

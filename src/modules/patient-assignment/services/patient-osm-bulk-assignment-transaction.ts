@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { HospitalStatus, Prisma, Role } from "@prisma/client";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { createPatientOsmAssignmentLineNotificationIntent } from "@/modules/appointments/services/appointment-line-notification-outbox-service";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
 import { recordAuditEvents } from "@/modules/audit/services/audit-service";
 import { ConflictError, ForbiddenError } from "@/shared/errors/application-error";
@@ -74,6 +75,9 @@ function readReplayMetadata(metadata: Prisma.JsonValue | null): ReplayMetadata |
  * patient that already has a current OSM is rejected (reassignment stays a per-patient
  * decision). The submission nonce is recorded as an audit marker together with a
  * fingerprint of the selection, so only the identical request is replayed.
+ *
+ * ADR-0033: the whole batch queues one LINE notification, anchored on one of its assignments. Delivery finds the
+ * batch by OSM, assigner, `createdAt` and Hospital, so every row must keep the same `now`.
  */
 export async function assignOsmToPatientsInTransaction(
   transaction: Prisma.TransactionClient,
@@ -196,6 +200,16 @@ export async function assignOsmToPatientsInTransaction(
     ],
     transaction,
   );
+
+  // The insert may return rows in any order: the lowest relationship id is the anchor.
+  const anchor = created.reduce((lowest, row) =>
+    row.patientHospitalRelationshipId < lowest.patientHospitalRelationshipId ? row : lowest);
+  await createPatientOsmAssignmentLineNotificationIntent(transaction, {
+    assignmentId: anchor.id,
+    patientHospitalRelationshipId: anchor.patientHospitalRelationshipId,
+    osmUserId: input.osmUserId,
+    sourceUpdatedAt: now,
+  }, now);
 
   return {
     operation: "ASSIGNED",

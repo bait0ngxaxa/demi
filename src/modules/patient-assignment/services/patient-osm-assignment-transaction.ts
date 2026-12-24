@@ -18,7 +18,10 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/shared/errors/application-error";
-import { createAppointmentLineNotificationIntent } from "@/modules/appointments/services/appointment-line-notification-outbox-service";
+import {
+  createAppointmentLineNotificationIntent,
+  createPatientOsmAssignmentLineNotificationIntent,
+} from "@/modules/appointments/services/appointment-line-notification-outbox-service";
 import { transferFutureAppointmentAssignee } from "@/modules/appointments/services/appointment-assignee-transfer";
 
 import {
@@ -294,6 +297,13 @@ export async function assignOsmToPatientInTransaction(
     }),
     transaction,
   );
+
+  await createPatientOsmAssignmentLineNotificationIntent(transaction, {
+    assignmentId: assignment.id,
+    patientHospitalRelationshipId: relationship.id,
+    osmUserId: assignment.osmUserId,
+    sourceUpdatedAt: now,
+  }, now);
 
   if (activeAssignment) {
     await handoffFutureAppointments(transaction, {
