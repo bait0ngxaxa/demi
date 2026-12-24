@@ -3,10 +3,12 @@ import "server-only";
 import { Prisma, Role, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransientTransactionError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { SERVICE_ONE_HOME_ROUND } from "@/modules/patient-program-rounds/domain/round-catalog";
-import { ensureRoundLedgerEntry } from "@/modules/patient-program-rounds/services/round-ledger";
+import { ensureRoundLedgerEntry, ROUND_LEDGER_UNIQUE_RACES } from "@/modules/patient-program-rounds/services/round-ledger";
 import { assertActivePlanItem, classifyRoundActivity } from "@/modules/patient-program-rounds/services/round-plan-service";
 import { assertRoundWritable, currentOpenRound } from "@/modules/patient-program-rounds/services/round-sequencing";
 import { lockActivePatientProgram } from "@/modules/patient-program/services/patient-program-lifecycle-service";
@@ -33,6 +35,13 @@ import {
 } from "./screening-access-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
+/** The next attempt replays the same submission, or reports the instrument that is already recorded. */
+export const SCREENING_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "ScreeningAssessment", fields: ["submissionNonce"] },
+  { model: "ScreeningAssessment", fields: ["patientProgramId", "instrument"] },
+  ...ROUND_LEDGER_UNIQUE_RACES,
+];
+
 export type ScreeningDatabase = PrismaClient;
 
 export type ScreeningServiceDependencies = {
@@ -50,8 +59,6 @@ export type ScreeningSubmissionResult = {
   outcome: ScreeningOutcome;
 };
 
-const DEFAULT_TRANSACTION_RETRIES = 2;
-
 function getDatabase(dependencies: ScreeningServiceDependencies): ScreeningDatabase {
   return dependencies.database ?? getPrisma();
 }
@@ -64,10 +71,6 @@ function isKnownRequestError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2034") || isKnownRequestError(error, "P2002");
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
@@ -77,33 +80,19 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
     return new ConflictError("The Screening submission conflicted with another request");
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError("The Screening submission conflicted with another request");
   }
 
   return toInfrastructureError("screening.screening-service", error, "Screening could not be submitted");
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: ScreeningDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
+  retryLimit?: number,
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, { retryUniqueViolations: SCREENING_UNIQUE_RACES });
 }
 
 function toJsonObject(value: unknown): Prisma.InputJsonValue {
@@ -340,7 +329,7 @@ export async function submitScreening(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => submitInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -350,7 +339,6 @@ export async function submitScreening(
 export const screeningServiceInternals = {
   canonicalizeJson,
   hasSameJson,
-  isRetryableTransactionError,
   normalizeDatabaseError,
   runSerializable,
   submitInTransaction,

@@ -1,11 +1,19 @@
 import "server-only";
 
-import { HospitalStatus, Prisma, Role, UserStatus, type PrismaClient } from "@prisma/client";
+import { HospitalStatus, Role, UserStatus, type Prisma, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
-import { ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
+import { ApplicationError, ConflictError, ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** One preference row per account and binding, created on first use: the next attempt updates the committed row. */
+export const MEDICATION_PREFERENCE_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "LineMedicationReminderPreference", fields: ["userId"] },
+  { model: "LineMedicationReminderPreference", fields: ["bindingId"] },
+];
 
 export type OwnMedicationLineReminderPreference = { enabled: boolean; canEnable: boolean };
 
@@ -44,7 +52,8 @@ export async function setOwnMedicationLineReminderPreference(actor: ActorContext
   const now = new Date((input.now?.() ?? new Date()).getTime());
   if (!Number.isFinite(now.getTime())) throw new InfrastructureError();
   try {
-    return await database.$transaction(async (transaction) => {
+    // Each attempt locks the User first and reads eligibility, binding generation and preference again.
+    return await runSerializableTransaction(database, async (transaction) => {
       await transaction.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${actor.userId}::uuid FOR UPDATE`;
       if (!await eligiblePatient(actor, transaction)) throw new ForbiddenError();
       const current = await bindings(actor.userId, transaction);
@@ -65,10 +74,10 @@ export async function setOwnMedicationLineReminderPreference(actor: ActorContext
       }
       await recordAuditEvent({ actorUserId: actor.userId, action: enabled ? "line.medication_reminders.opted_in" : "line.medication_reminders.opted_out", resourceType: "LineMedicationReminderPreference", resourceId: actor.userId, metadata: enabled && binding ? { bindingLifecycleVersion: binding.lifecycleVersion } : undefined }, transaction);
       return { enabled, canEnable: Boolean(binding?.lineUserId) };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, undefined, { retryUniqueViolations: MEDICATION_PREFERENCE_UNIQUE_RACES });
   } catch (error: unknown) {
-    if (error instanceof ForbiddenError || error instanceof InfrastructureError) throw error;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") throw error;
+    if (error instanceof ApplicationError) throw error;
+    if (isTransactionConflictError(error)) throw new ConflictError("Medication reminder preference changed concurrently");
     throw toInfrastructureError("medications.setOwnMedicationLineReminderPreference", error, "Medication reminder preference could not be saved");
   }
 }

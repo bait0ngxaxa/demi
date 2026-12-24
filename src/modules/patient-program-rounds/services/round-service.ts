@@ -7,6 +7,8 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
@@ -56,13 +58,28 @@ import {
   type RoundStepUnskipRequest,
   type RoundVitalsRequest,
 } from "../schemas/round-schemas";
-import { ensureRoundLedgerEntry, recordRoundLedgerEvidence } from "./round-ledger";
+import { ensureRoundLedgerEntry, recordRoundLedgerEvidence, ROUND_LEDGER_UNIQUE_RACES } from "./round-ledger";
 import { assertPatientMayRecordVitals } from "./round-record-ownership";
 import { findRoundRecordingReceipt, recordRoundRecordingReceipt } from "./round-recording-receipt";
 import { assertActivePlanItem, classifyRoundActivity, openGuidelineRound } from "./round-plan-service";
 import { buildProgramRoundFacts, loadProgramRoundRecord } from "./round-query-service";
 import { assertRoundWritable } from "./round-sequencing";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** The next attempt replays the same submission, or continues from the committed row of the round. */
+export const PROGRAM_ROUND_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientProgramRound", fields: ["submissionNonce"] },
+  { model: "PatientProgramRound", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramRoundVitals", fields: ["submissionNonce"] },
+  { model: "PatientProgramRoundVitals", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramRoundAchieveScore", fields: ["submissionNonce"] },
+  { model: "PatientProgramRoundAchieveScore", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramRoundCompletion", fields: ["submissionNonce"] },
+  { model: "PatientProgramRoundCompletion", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramRoundStepSkip", fields: ["planItemId"] },
+  { model: "PatientHospitalProfile", fields: ["patientHospitalRelationshipId"] },
+  ...ROUND_LEDGER_UNIQUE_RACES,
+];
 
 export type PatientProgramRoundDatabase = PrismaClient;
 
@@ -94,8 +111,6 @@ export type PatientProgramRoundReviewResult = PatientProgramRoundWriteResult & {
   toolCode: PatientProgramRoundToolCode;
   source: "PLANNED" | "EXTRA";
 };
-
-const DEFAULT_TRANSACTION_RETRIES = 2;
 
 const roundVitalsSelect = {
   id: true,
@@ -133,16 +148,12 @@ function isKnownRequestError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034");
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new RoundConflictError("ข้อมูลครั้งนี้ถูกบันทึกพร้อมกับคำขออื่น กรุณาตรวจสอบข้อมูลล่าสุด");
   }
 
@@ -153,27 +164,15 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
   return toInfrastructureError("patient-program-rounds.round-service", error, "Program round could not be saved");
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: PatientProgramRoundDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
+  retryLimit?: number,
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** (retryCount - 1) + Math.floor(Math.random() * 10)));
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, {
+    retryUniqueViolations: PROGRAM_ROUND_UNIQUE_RACES,
+    retryDelayMs: (retry) => 10 * 2 ** (retry - 1) + Math.floor(Math.random() * 10),
+  });
 }
 
 async function runRoundWrite<TInput, TResult>(
@@ -203,7 +202,7 @@ async function runRoundWrite<TInput, TResult>(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => operation(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);

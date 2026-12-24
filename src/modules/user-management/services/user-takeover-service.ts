@@ -11,10 +11,12 @@ import {
 
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import {
   revokeProviderSessionsBySuspension,
   type ProviderSessionRevocationOutcome,
 } from "@/modules/account-security/adapters/supabase-account-security-provider";
+import { TAKEOVER_LOCK_UNIQUE_RACES } from "@/modules/account-security/services/caregiver-invitation-takeover-lock";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
@@ -210,10 +212,10 @@ export async function lockSuspectedTakeover(
         },
       }, transaction);
       return { lockId: lock.id, userId: target.user.id, authSubject: target.user.authSubject, providerState: UserTakeoverProviderState.PENDING, alreadyLocked: false };
-    });
+    }, undefined, { retryUniqueViolations: TAKEOVER_LOCK_UNIQUE_RACES });
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) {
+    if (isTransactionConflictError(error)) {
       throw new ConflictError("The account changed");
     }
     throw toInfrastructureError("user-management.lockSuspectedTakeover", error, "The account could not be locked");

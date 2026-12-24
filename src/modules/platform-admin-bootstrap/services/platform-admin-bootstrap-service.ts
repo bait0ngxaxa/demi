@@ -4,6 +4,8 @@ import { Prisma, Role, UserStatus, type PrismaClient } from "@prisma/client";
 
 import { getSupabaseAdminClient } from "@/lib/auth/supabase-admin";
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import {
   provisionPasswordAuthIdentity,
   type ProvisionPasswordAuthIdentityResult,
@@ -81,7 +83,7 @@ function normalizeDatabaseError(error: unknown, fallbackMessage: string): Applic
     return new ConflictError("The requested platform admin identity already exists");
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError("Platform admin bootstrap conflicted with another bootstrap");
   }
 
@@ -425,7 +427,9 @@ async function finalizePlatformAdmin(
   acceptLegal: LegalAcceptanceInput,
 ): Promise<void> {
   try {
-    await database.$transaction(
+    // No replay: a lost race means that another first ADMIN may exist, which is checked below.
+    await runSerializableTransaction(
+      database,
       async (transaction) => {
         const existingAdmin = await transaction.userRole.findFirst({
           where: { role: Role.ADMIN },
@@ -504,10 +508,10 @@ async function finalizePlatformAdmin(
           transaction,
         );
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      0,
     );
   } catch (error: unknown) {
-    if (isKnownRequestError(error, "P2034")) {
+    if (isTransientTransactionError(error)) {
       if (await hasPlatformAdmin(database)) {
         throwExistingAdminConflict();
       }

@@ -22,6 +22,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
 import { HOSPITAL_SEARCH_MAX_LENGTH, HOSPITAL_SEARCH_RESULT_LIMIT } from "@/shared/search/hospital-search";
 import { assertWorkforceRelationshipsCompatible } from "@/modules/identity/services/workforce-relationship-compatibility";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
@@ -77,6 +78,17 @@ import {
   ValidationError,
 } from "@/shared/errors/application-error";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** One unfinished reset per account: the loser runs again, sees the committed one, and revokes or refuses it. */
+export const RESET_ISSUE_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "AccountRecovery", fields: ["targetUserId"] },
+  { model: "WorkforceActivation", fields: ["userId"] },
+];
+
+/** The cleanup marker is find-or-create per provider subject. A duplicate `User.authSubject` is never retried. */
+export const PROVIDER_CLEANUP_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "ProviderIdentityCleanup", fields: ["authSubject"] },
+];
 
 export const MEDIATED_RESET_IN_PERSON_TTL_MS = 15 * 60 * 1000;
 export const MEDIATED_RESET_ONLINE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -789,7 +801,7 @@ export async function issueMediatedPasswordReset(
         },
       }, transaction);
       return { resetId, mode };
-    });
+    }, undefined, { retryUniqueViolations: RESET_ISSUE_UNIQUE_RACES });
     await retryPendingProviderIdentityCleanups(database, dependencies, now);
     return { resetId: issued.resetId, token, mode: parsed.data.mode, expiresAt };
   } catch (error: unknown) {
@@ -1521,7 +1533,7 @@ async function switchIdentityAndFinalize(
       }, transaction);
     }
     return cleanupId;
-  });
+  }, undefined, { retryUniqueViolations: PROVIDER_CLEANUP_UNIQUE_RACES });
 }
 
 /** A definite provider rejection created no identity: release the claim so the same link can be retried. */
@@ -1570,7 +1582,7 @@ async function revokeAfterAuthorizationLoss(
       metadata: { issuerUserId: record.issuerUserId, hospitalId: record.hospitalId, mode: record.mode, outcome: "AUTHORIZATION_LOST" },
     }, transaction);
     return cleanupId;
-  });
+  }, undefined, { retryUniqueViolations: PROVIDER_CLEANUP_UNIQUE_RACES });
 }
 
 async function notifyLineBinding(
@@ -1811,7 +1823,7 @@ export async function recoverPlatformAdminPassword(
         lineSubjectFingerprint: null,
       };
       return { record, previousAuthSubject: user.authSubject };
-    });
+    }, undefined, { retryUniqueViolations: RESET_ISSUE_UNIQUE_RACES });
   } catch (error: unknown) {
     return asApplicationError(error);
   }
@@ -2292,7 +2304,7 @@ export async function reconcileMediatedPasswordReset(
         : null;
       await recordReconcileAudit(transaction, reconcileAuditActorUserId, record, outcome, operatorNoteText);
       return id;
-    });
+    }, undefined, { retryUniqueViolations: PROVIDER_CLEANUP_UNIQUE_RACES });
 
     if (cleanupId) await attemptProviderIdentityCleanup(database, cleanupId, dependencies, now).catch(() => false);
     await retryPendingProviderIdentityCleanups(database, dependencies, now);

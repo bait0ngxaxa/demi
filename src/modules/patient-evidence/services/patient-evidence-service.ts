@@ -4,6 +4,8 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, isTransientTransactionError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
@@ -112,7 +114,7 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("หลักฐานรูปภาพนี้ไม่สามารถบันทึกซ้ำได้");
   }
 
@@ -292,7 +294,7 @@ function normalizeRemovalError(error: unknown): ApplicationError {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError(PATIENT_EVIDENCE_REMOVAL_CHANGED_MESSAGE);
   }
 
@@ -406,9 +408,11 @@ export async function removePatientEvidenceArtifact(
   let removed: RemovedArtifact;
 
   try {
-    removed = await database.$transaction(
+    // No replay: a concurrent removal is a conflict, and the storage object is removed only after this one commit.
+    removed = await runSerializableTransaction(
+      database,
       (transaction) => removeInTransaction(transaction, actor, normalized, getNow(dependencies)),
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      0,
     );
   } catch (error: unknown) {
     throw normalizeRemovalError(error);

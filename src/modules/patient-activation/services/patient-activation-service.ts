@@ -13,6 +13,8 @@ import {
 
 import { getSupabaseAdminClient } from "@/lib/auth/supabase-admin";
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransientTransactionError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import {
   PasswordAuthProvisioningReconciliationError,
   provisionPasswordAuthIdentity,
@@ -64,6 +66,11 @@ import {
   type AccountCreationLegalInput,
 } from "@/modules/legal/services/account-creation-legal-service";
 import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** One usable activation per account and purpose: the next attempt sees the committed one and replaces or refuses it. */
+export const PATIENT_ACTIVATION_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientActivation", fields: ["userId", "purpose"] },
+];
 
 export type PatientActivationDatabase = PrismaClient;
 export type PatientActivationAuthorizationDatabase =
@@ -124,7 +131,6 @@ type PatientActivationTargetRecord = {
   familyName: string | null;
 };
 
-const DEFAULT_TRANSACTION_RETRIES = 2;
 const GENERIC_ACTIVATION_ERROR = "ลิงก์เปิดใช้งานไม่ถูกต้องหรือหมดอายุ";
 const WORKFORCE_AUTHORITY_PENDING_MESSAGE =
   "บัญชีนี้มีสิทธิ์เจ้าหน้าที่โรงพยาบาลที่รอเปิดใช้งานอยู่ จึงออกลิงก์เปิดใช้งานผู้ป่วยไม่ได้ ต้องเปิดใช้งานบัญชีให้เสร็จหรือให้ผู้ดูแลระบบ DEMI ตรวจสอบก่อน";
@@ -150,10 +156,6 @@ function isKnownRequestError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2034") || isKnownRequestError(error, "P2002");
-}
-
 function normalizeDatabaseError(error: unknown, fallbackMessage: string): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
@@ -163,33 +165,19 @@ function normalizeDatabaseError(error: unknown, fallbackMessage: string): Applic
     return new ConflictError("The patient activation state conflicts with existing data");
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError("The patient activation operation conflicted with another request");
   }
 
   return toInfrastructureError("patient-activation.patient-activation-service", error, fallbackMessage);
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: PatientActivationDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
+  retryLimit?: number,
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, { retryUniqueViolations: PATIENT_ACTIVATION_UNIQUE_RACES });
 }
 
 export function isProviderSubject(value: string): boolean {
@@ -804,7 +792,7 @@ export async function issuePatientActivation(
           dependencies,
         });
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Patient activation could not be issued");
@@ -1119,7 +1107,7 @@ async function claimPatientActivation(
           },
         };
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
 
     if (result.kind === "RECONCILIATION_REQUIRED") {
@@ -1280,7 +1268,7 @@ async function markPatientActivationReconciliationRequired(
           throw new ConflictError("Patient activation reconciliation marker could not be written");
         }
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     reportUnexpectedError("patient-activation.markPatientActivationReconciliationRequired", error);
@@ -1447,7 +1435,7 @@ async function finalizePatientActivationLocally(
         );
       }
     },
-    dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+    dependencies.transactionRetries,
   );
 }
 

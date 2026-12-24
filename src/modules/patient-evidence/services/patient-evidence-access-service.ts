@@ -9,6 +9,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import type {
   ActorContext,
   ActorHospitalMembership,
@@ -275,7 +276,9 @@ export async function resolvePatientEvidenceAccessContext(
     if (
       error instanceof ForbiddenError ||
       error instanceof NotFoundError ||
-      error instanceof InfrastructureError
+      error instanceof InfrastructureError ||
+      // The enclosing transaction reports a lost race as a conflict, not as an outage.
+      isTransientTransactionError(error)
     ) {
       throw error;
     }

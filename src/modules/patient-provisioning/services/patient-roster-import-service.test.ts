@@ -34,7 +34,8 @@ vi.mock("./patient-provisioning-transaction", async (importOriginal) => ({
 vi.mock("@/modules/patient-baseline/services/patient-baseline-transaction", () => ({
   createPatientBaselineInTransaction,
 }));
-vi.mock("@/modules/patient-classification/services/patient-classification-transaction", () => ({
+vi.mock("@/modules/patient-classification/services/patient-classification-transaction", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/patient-classification/services/patient-classification-transaction")>()),
   setPatientClassificationInTransaction,
 }));
 vi.mock("@/modules/patient-hospital-profile/services/patient-health-history-service", () => ({

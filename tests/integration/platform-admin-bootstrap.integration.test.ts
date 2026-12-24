@@ -12,6 +12,8 @@ import {
 } from "@/modules/platform-admin-bootstrap/services/platform-admin-bootstrap-service";
 import { InfrastructureError } from "@/shared/errors/application-error";
 import { accountCreationLegalFields, clearLegalRecords, publishNewerLegalVersion } from "./support/legal";
+import { deferred } from "./support/observed-transactions";
+import { backendPid, blockersOf, waitUntilBlockedBy } from "./support/postgres-locks";
 
 const prisma = getPrisma();
 
@@ -372,23 +374,6 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
     return (current, run) => current === call ? Promise.reject(lostConnection()) : run();
   }
 
-  const backendPid = async (transaction: Prisma.TransactionClient): Promise<number> =>
-    (await transaction.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS "pid"`)[0].pid;
-
-  /** The backends that block exactly `waiterPid`; lock waits of any other session are not in the answer. */
-  const blockersOf = async (waiterPid: number): Promise<number[]> =>
-    (await prisma.$queryRaw<{ blockers: number[] }[]>`SELECT pg_blocking_pids(${waiterPid}::int) AS "blockers"`)[0].blockers;
-
-  const untilBlockedBy = (waiterPid: number, holderPid: number): Promise<void> => vi.waitFor(async () => {
-    expect(await blockersOf(waiterPid)).toEqual([holderPid]);
-  }, { timeout: 3_000, interval: 20 });
-
-  function deferred<T = void>(): { promise: Promise<T>; resolve: (value: T) => void } {
-    let resolve: (value: T) => void = () => undefined;
-    const promise = new Promise<T>((settle) => { resolve = settle; });
-    return { promise, resolve };
-  }
-
   const readTarget = () => prisma.user.findFirstOrThrow({
     select: { id: true, status: true, authSubject: true, roles: { select: { role: true } } },
   });
@@ -469,7 +454,7 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
       const detaching = deferred<number>();
       detachment = run(async (transaction) => detaching.resolve(await backendPid(transaction)));
       const detachmentPid = await Promise.race([detaching.promise, detachment.then(() => Promise.reject(new Error("The detachment did not wait")))]);
-      await untilBlockedBy(detachmentPid, holderPid);
+      await waitUntilBlockedBy(prisma, detachmentPid, holderPid);
       observed = "detachment blocked by the holder";
       released.resolve();
       return detachment;
@@ -510,11 +495,11 @@ describe("platform admin bootstrap ambiguous finalization and compensation", () 
         await lock(transaction);
       }, { timeout: 10_000 });
       const waiterPid = await Promise.race([waiting.promise, waiter.then(() => Promise.reject(new Error("The waiter did not wait")))]);
-      await untilBlockedBy(waiterPid, holderPid);
+      await waitUntilBlockedBy(prisma, waiterPid, holderPid);
 
       // While that wait is real, a session outside it is not reported as blocked.
       await prisma.$transaction(async (transaction) => {
-        expect(await blockersOf(await backendPid(transaction))).toEqual([]);
+        expect(await blockersOf(prisma, await backendPid(transaction))).toEqual([]);
       });
     } finally {
       released.resolve();

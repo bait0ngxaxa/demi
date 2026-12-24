@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
@@ -38,5 +39,15 @@ describe("internal LINE drain routes report the cause of a 503", () => {
     verify.mockRejectedValueOnce(new ForbiddenError());
     expect((await post(request())).status).toBe(404);
     expect(h.report).not.toHaveBeenCalled();
+  });
+
+  it.each(routes)("%s drain answers 503, not 409, when the invocation could not be consumed, and does not drain", async (_name, post, drain, verify, scope) => {
+    const exhausted = new Prisma.PrismaClientKnownRequestError("private write conflict", { code: "P2034", clientVersion: "test" });
+    verify.mockRejectedValue(exhausted);
+    const response = await post(request());
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("private");
+    expect(drain).not.toHaveBeenCalled();
+    expect(h.report).toHaveBeenCalledWith(scope, exhausted);
   });
 });

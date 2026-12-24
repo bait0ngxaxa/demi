@@ -3,6 +3,8 @@ import "server-only";
 import { Prisma, type PatientHospitalHealthHistory, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { APPOINTMENT_READ_CAPABILITY } from "@/modules/appointments/policies/appointment-policy";
@@ -54,7 +56,8 @@ export async function updatePatientHealthHistory(
   const parsed = patientHealthHistorySchema.safeParse(input);
   if (!parsed.success) throw new ValidationError("Health history data is invalid");
   try {
-    return await database.$transaction(async (tx) => {
+    // No replay: the version the person loaded decides; a concurrent change is a conflict they must see.
+    return await runSerializableTransaction(database, async (tx) => {
       const access = await resolveAppointmentAccessContext(actor, relationshipId, APPOINTMENT_READ_CAPABILITY, tx);
       if (!access.scopes.directHospital) throw new ForbiddenError();
       const current = await tx.patientHospitalHealthHistory.findUnique({ where: { patientHospitalRelationshipId: relationshipId } });
@@ -73,10 +76,10 @@ export async function updatePatientHealthHistory(
         metadata: { hospitalId: access.target.hospitalId, fromVersion: expectedVersion, toVersion: expectedVersion + 1 },
       }, tx);
       return { version: expectedVersion + 1 };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, 0);
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2034"].includes(error.code)) throw new ConflictError("Health history changed");
+    if (isTransactionConflictError(error)) throw new ConflictError("Health history changed");
     throw toInfrastructureError("patient-hospital-profile.updatePatientHealthHistory", error, "Health history could not be saved");
   }
 }

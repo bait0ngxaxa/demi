@@ -10,7 +10,8 @@ const mockedSetInTransaction = vi.hoisted(() => vi.fn());
 vi.mock("./patient-classification-access-service", () => ({
   resolvePatientClassificationAccessContext: mockedResolveAccess,
 }));
-vi.mock("./patient-classification-transaction", () => ({
+vi.mock("./patient-classification-transaction", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./patient-classification-transaction")>()),
   setPatientClassificationInTransaction: mockedSetInTransaction,
 }));
 

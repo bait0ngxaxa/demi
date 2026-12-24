@@ -26,6 +26,8 @@ import { createLineAccountIntent, getLineAccountSummary, refreshLineAccountReach
 import { lineWebhookInternals } from "@/modules/line/services/line-webhook-service";
 import { LINE_RICH_MENU_BY_KEY } from "@/modules/line/rich-menu/catalog";
 import { lineMenuReconcilerInternals, reconcileLineBinding, type LinePresentationProvider } from "@/modules/line/services/line-menu-reconciler";
+import { deferred, reportFirstBackend } from "./support/observed-transactions";
+import { backendPid, waitUntilBlockedBy } from "./support/postgres-locks";
 
 const database = getPrisma();
 let connected = false;
@@ -180,12 +182,6 @@ async function clearFixtures(): Promise<void> {
     await database.person.deleteMany({ where: { id: { in: [...personIds] } } });
     personIds.splice(0);
   }
-}
-
-function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolvePromise: () => void = () => undefined;
-  const promise = new Promise<void>((resolve) => { resolvePromise = resolve; });
-  return { promise, resolve: resolvePromise };
 }
 
 async function waitForPostgresLockWait(): Promise<void> {
@@ -987,30 +983,29 @@ describe("Phase 17J.1 LINE PostgreSQL invariants", () => {
     const { lineUserId, ids } = await createSharedBindings();
     const older = new Date("2026-10-06T00:00:00.000Z");
     const newer = new Date("2026-10-06T00:00:01.000Z");
-    let signalHeld: () => void = () => undefined;
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => { signalHeld = resolve; });
-    const released = new Promise<void>((resolve) => { release = resolve; });
+    const held = deferred<number>();
+    const released = deferred();
 
     const first = runSerializableTransaction(database, (transaction) => applyLineReachabilityObservation(
       observeLocks(transaction, async (id) => {
         // The first binding is already locked when the second is requested.
         if (id !== ids[1]) return;
-        signalHeld();
-        await released;
+        held.resolve(await backendPid(transaction));
+        await released.promise;
       }), lineUserId, LineReachability.NOT_FRIEND, newer,
     ));
-    await held;
-    const second = runSerializableTransaction(database, (transaction) => applyLineReachabilityObservation(
-      transaction, lineUserId, LineReachability.FRIEND, older,
-    ));
+    first.catch(held.reject);
+    const waiter = reportFirstBackend(database);
+    let second: Promise<readonly string[]> = Promise.resolve([]);
     try {
-      await vi.waitFor(async () => {
-        const waiting = await database.$queryRaw<{ count: number }[]>`SELECT count(*)::int AS "count" FROM pg_locks WHERE NOT granted`;
-        expect(waiting[0]?.count).toBeGreaterThan(0);
-      });
+      const holderPid = await held.promise;
+      second = runSerializableTransaction(waiter.database, (transaction) => applyLineReachabilityObservation(
+        transaction, lineUserId, LineReachability.FRIEND, older,
+      ));
+      second.catch(() => undefined);
+      await waitUntilBlockedBy(database, await waiter.started, holderPid);
     } finally {
-      release();
+      released.resolve();
     }
 
     await expect(Promise.all([first, second])).resolves.toEqual([ids, []]);

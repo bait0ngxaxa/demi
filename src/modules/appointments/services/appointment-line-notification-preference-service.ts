@@ -3,18 +3,27 @@ import "server-only";
 import {
   HospitalStatus,
   MembershipStatus,
-  Prisma,
   Role,
   UserStatus,
+  type Prisma,
   type PrismaClient,
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import { appointmentGrantCaregiverWhere } from "@/modules/family/policies/appointment-grant-policy";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
-import { ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
+import { ApplicationError, ConflictError, ForbiddenError, InfrastructureError } from "@/shared/errors/application-error";
+import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** One preference row per account and binding, created on first use: the next attempt updates the committed row. */
+export const APPOINTMENT_PREFERENCE_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "LineAppointmentNotificationPreference", fields: ["userId"] },
+  { model: "LineAppointmentNotificationPreference", fields: ["bindingId"] },
+];
 
 type PreferenceDatabase = PrismaClient;
 type PreferenceTransaction = Prisma.TransactionClient;
@@ -149,10 +158,6 @@ async function lockPatientAndBinding(
   }
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
-}
-
 export async function setOwnAppointmentLineNotificationPreference(
   actor: ActorContext | null | undefined,
   enabled: boolean,
@@ -163,75 +168,74 @@ export async function setOwnAppointmentLineNotificationPreference(
   const now = new Date((input.now?.() ?? new Date()).getTime());
   if (Number.isNaN(now.getTime())) throw new InfrastructureError("Preference time could not be resolved");
 
-  let retryCount = 0;
-  while (true) {
-    try {
-      return await db.$transaction(async (transaction) => {
-        await lockPatientAndBinding(transaction, actor.userId, null);
-        const currentUser = await loadCurrentNotificationUser(actor, transaction);
-        if (!currentUser) throw new ForbiddenError();
+  try {
+    // Each attempt locks the User first and reads eligibility, binding generation and preference again.
+    return await runSerializableTransaction(db, async (transaction) => {
+      await lockPatientAndBinding(transaction, actor.userId, null);
+      const currentUser = await loadCurrentNotificationUser(actor, transaction);
+      if (!currentUser) throw new ForbiddenError();
 
-        const bindings = await currentBinding(actor.userId, transaction);
-        if (bindings.length > 1) throw new ForbiddenError();
-        const binding = bindings[0] ?? null;
-        if (enabled && (!binding?.lineUserId || bindings.length !== 1)) throw new ForbiddenError();
-        await lockPatientAndBinding(transaction, actor.userId, binding?.id ?? null);
+      const bindings = await currentBinding(actor.userId, transaction);
+      if (bindings.length > 1) throw new ForbiddenError();
+      const binding = bindings[0] ?? null;
+      if (enabled && (!binding?.lineUserId || bindings.length !== 1)) throw new ForbiddenError();
+      await lockPatientAndBinding(transaction, actor.userId, binding?.id ?? null);
 
-        const preference = await transaction.lineAppointmentNotificationPreference.findUnique({
-          where: { userId: actor.userId },
-        });
-        const currentlyEnabled = isPreferenceEnabledForCurrentBinding(preference, bindings);
-        if (currentlyEnabled === enabled) {
-          return { enabled, canEnable: Boolean(binding?.lineUserId) };
-        }
-
-        if (enabled && binding) {
-          const preferenceVersion = (preference?.preferenceVersion ?? 0) + 1;
-          await transaction.lineAppointmentNotificationPreference.upsert({
-            where: { userId: actor.userId },
-            create: {
-              userId: actor.userId,
-              bindingId: binding.id,
-              bindingLifecycleVersion: binding.lifecycleVersion,
-              preferenceVersion,
-              enabled: true,
-              changedAt: now,
-            },
-            update: {
-              bindingId: binding.id,
-              bindingLifecycleVersion: binding.lifecycleVersion,
-              preferenceVersion,
-              enabled: true,
-              changedAt: now,
-            },
-          });
-        } else if (preference) {
-          await transaction.lineAppointmentNotificationPreference.update({
-            where: { userId: actor.userId },
-            data: {
-              preferenceVersion: { increment: 1 },
-              enabled: false,
-              changedAt: now,
-            },
-          });
-        }
-
-        await recordAuditEvent({
-          actorUserId: actor.userId,
-          action: enabled ? "line.appointment_notifications.opted_in" : "line.appointment_notifications.opted_out",
-          resourceType: "LineAppointmentNotificationPreference",
-          resourceId: actor.userId,
-          metadata: enabled && binding
-            ? { bindingLifecycleVersion: binding.lifecycleVersion }
-            : undefined,
-        }, transaction);
-
+      const preference = await transaction.lineAppointmentNotificationPreference.findUnique({
+        where: { userId: actor.userId },
+      });
+      const currentlyEnabled = isPreferenceEnabledForCurrentBinding(preference, bindings);
+      if (currentlyEnabled === enabled) {
         return { enabled, canEnable: Boolean(binding?.lineUserId) };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= 2) throw error;
-      retryCount += 1;
-    }
+      }
+
+      if (enabled && binding) {
+        const preferenceVersion = (preference?.preferenceVersion ?? 0) + 1;
+        await transaction.lineAppointmentNotificationPreference.upsert({
+          where: { userId: actor.userId },
+          create: {
+            userId: actor.userId,
+            bindingId: binding.id,
+            bindingLifecycleVersion: binding.lifecycleVersion,
+            preferenceVersion,
+            enabled: true,
+            changedAt: now,
+          },
+          update: {
+            bindingId: binding.id,
+            bindingLifecycleVersion: binding.lifecycleVersion,
+            preferenceVersion,
+            enabled: true,
+            changedAt: now,
+          },
+        });
+      } else if (preference) {
+        await transaction.lineAppointmentNotificationPreference.update({
+          where: { userId: actor.userId },
+          data: {
+            preferenceVersion: { increment: 1 },
+            enabled: false,
+            changedAt: now,
+          },
+        });
+      }
+
+      await recordAuditEvent({
+        actorUserId: actor.userId,
+        action: enabled ? "line.appointment_notifications.opted_in" : "line.appointment_notifications.opted_out",
+        resourceType: "LineAppointmentNotificationPreference",
+        resourceId: actor.userId,
+        metadata: enabled && binding
+          ? { bindingLifecycleVersion: binding.lifecycleVersion }
+          : undefined,
+      }, transaction);
+
+      return { enabled, canEnable: Boolean(binding?.lineUserId) };
+    }, undefined, { retryUniqueViolations: APPOINTMENT_PREFERENCE_UNIQUE_RACES });
+  } catch (error: unknown) {
+    if (error instanceof ApplicationError) throw error;
+    if (isTransactionConflictError(error)) throw new ConflictError("Appointment notification preference changed concurrently");
+    throw toInfrastructureError("appointments.setOwnAppointmentLineNotificationPreference", error, "Appointment notification preference could not be saved");
   }
 }
 

@@ -6,6 +6,8 @@ import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { APPOINTMENT_READ_CAPABILITY } from "@/modules/appointments/policies/appointment-policy";
 import { resolveAppointmentAccessContext } from "@/modules/appointments/services/appointment-access-service";
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
@@ -217,10 +219,6 @@ function toUpdateManyData(
   return data;
 }
 
-function isPrismaCode(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
 export async function updateOwnPatientHospitalProfile(
   actor: ActorContext | null | undefined,
   relationshipId: unknown,
@@ -247,7 +245,9 @@ export async function updateOwnPatientHospitalProfile(
   const patch = toPatch(parsedInput.data);
 
   try {
-    return await database.$transaction(
+    // No replay: the version the person loaded decides; a concurrent change is a conflict they must see.
+    return await runSerializableTransaction(
+      database,
       async (transaction) => {
         const relationship = await transaction.patientHospitalRelationship.findFirst({
           where: { ...ownRelationshipWhere(actor, normalizedRelationshipId), ...activePatientHospitalRelationshipWhere },
@@ -333,7 +333,7 @@ export async function updateOwnPatientHospitalProfile(
 
         return { version: 1 };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      0,
     );
   } catch (error: unknown) {
     if (
@@ -345,7 +345,7 @@ export async function updateOwnPatientHospitalProfile(
       throw error;
     }
 
-    if (isPrismaCode(error, "P2002") || isPrismaCode(error, "P2034")) {
+    if (isTransactionConflictError(error)) {
       throw new ConflictError("Patient profile changed after it was loaded");
     }
 
@@ -378,7 +378,8 @@ export async function updateStaffPatientHospitalProfile(
   const parsed = staffPatientHospitalProfileUpdateSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError("Patient profile data is invalid");
   try {
-    return await database.$transaction(async (tx) => {
+    // No replay: the version the person loaded decides; a concurrent change is a conflict they must see.
+    return await runSerializableTransaction(database, async (tx) => {
       const access = await resolveAppointmentAccessContext(actor, relationshipId, APPOINTMENT_READ_CAPABILITY, tx);
       if (!access.scopes.directHospital) throw new ForbiddenError();
       const record = await tx.patientHospitalRelationship.findUnique({ where: { id: relationshipId }, select: patientHospitalProfileSelect });
@@ -395,10 +396,10 @@ export async function updateStaffPatientHospitalProfile(
       await recordAuditEvent({ actorUserId: actor.userId, action: "patient.hospital_profile.updated", resourceType: "PatientHospitalRelationship", resourceId: relationshipId,
         metadata: { hospitalId: access.target.hospitalId, fromVersion: expectedVersion, toVersion: expectedVersion + 1 } }, tx);
       return { version: expectedVersion + 1 };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, 0);
   } catch (error: unknown) {
     if (error instanceof ConflictError || error instanceof ForbiddenError || error instanceof NotFoundError) throw error;
-    if (isPrismaCode(error, "P2002") || isPrismaCode(error, "P2034")) throw new ConflictError("Patient profile changed");
+    if (isTransactionConflictError(error)) throw new ConflictError("Patient profile changed");
     throw toInfrastructureError("patient-hospital-profile.updateStaffPatientHospitalProfile", error, "Patient profile could not be updated");
   }
 }

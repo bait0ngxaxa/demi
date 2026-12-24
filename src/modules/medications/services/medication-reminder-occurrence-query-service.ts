@@ -1,7 +1,8 @@
 import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
-import { isRetryableSerializableTransactionError, runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ApplicationError, ConflictError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 import { LOOKAHEAD, MAX_SCHEDULES, PAGE_SIZE, canonicalReminderUuid, deriveReminderCandidates, isCanonicalReminderInstant, isSupportedReminderInstant, reminderWindowDates, type MedicationReminderOccurrencePage, type MedicationReminderOccurrenceRevalidation, type MedicationReminderOccurrenceSource, type ReminderSchedule } from "../domain/medication-reminder-occurrence";
@@ -42,7 +43,7 @@ async function ownRecord(actor: ActorContext, medicationId: string, transaction:
 
 function readError(error: unknown): never {
   if (error instanceof ApplicationError) throw error;
-  if (isRetryableSerializableTransactionError(error)) throw new ConflictError();
+  if (isTransactionConflictError(error)) throw new ConflictError();
   throw toInfrastructureError("medications.medication-reminder-occurrence-query-service", error, "Personal medication reminder source could not be loaded");
 }
 

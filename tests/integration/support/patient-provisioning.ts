@@ -7,7 +7,7 @@ import { revokeCaregiverInvitationTakeoverSessionsAfterCommit } from "@/modules/
 import { assertPatientBulkProvisioningPolicy, PATIENT_PROVISIONING_CAPABILITY } from "@/modules/patient-provisioning/policies/patient-provisioning-policy";
 import { patientProvisionInputSchema, type ProvisionPatientInput } from "@/modules/patient-provisioning/schemas/patient-provisioning-schemas";
 import type { PatientProvisioningServiceDependencies } from "@/modules/patient-provisioning/services/patient-provisioning-service";
-import { PatientProvisioningConflictError, provisionPatientInTransaction, type PatientProvisioningResult } from "@/modules/patient-provisioning/services/patient-provisioning-transaction";
+import { PATIENT_PROVISIONING_UNIQUE_RACES, PatientProvisioningConflictError, provisionPatientInTransaction, type PatientProvisioningResult } from "@/modules/patient-provisioning/services/patient-provisioning-transaction";
 import { ApplicationError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
 
 /** Tests of care domains seed through the import's internal row operation, never a retired transport. */
@@ -24,7 +24,7 @@ export async function provisionPatientFixture(
     const database = dependencies.database ?? getPrisma();
     const result = await runSerializableTransaction(database, (transaction) =>
       provisionPatientInTransaction(transaction, actor, parsed.data, "BULK"),
-    dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES);
+    dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES, { retryUniqueViolations: PATIENT_PROVISIONING_UNIQUE_RACES });
     if (result.takeoverTask) {
       await revokeCaregiverInvitationTakeoverSessionsAfterCommit(database, result.takeoverTask, {
         revokeProviderSessions: dependencies.revokeProviderSessions,

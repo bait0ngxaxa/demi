@@ -3,6 +3,8 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
@@ -49,6 +51,14 @@ import {
 } from "./goal-access-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
+/** The next attempt replays the same submission, or derives the next round from the committed Goal Plan. */
+export const GOAL_PLAN_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientGoalPlan", fields: ["submissionNonce"] },
+  { model: "PatientGoalPlan", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientGoalPlan", fields: ["patientHospitalRelationshipId", "roundNumber"] },
+  { model: "PatientGoalPlan", fields: ["sourceFollowupId"] },
+];
+
 export type GoalDatabase = PrismaClient;
 
 export type GoalServiceDependencies = {
@@ -89,8 +99,6 @@ type GoalPlanRetrySnapshot = {
     sortOrder: number;
   }>;
 };
-
-const DEFAULT_TRANSACTION_RETRIES = 2;
 
 /** R2-E: the booklet columns, in the order of ValidatedGoalPlanBooklet. */
 const BOOKLET_COLUMNS = [
@@ -166,46 +174,24 @@ function getNow(dependencies: GoalServiceDependencies): Date {
   return dependencies.now ? new Date(dependencies.now().getTime()) : new Date();
 }
 
-function isKnownRequestError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2034") || isKnownRequestError(error, "P2002");
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("The Goal Plan submission conflicted with another request");
   }
 
   return toInfrastructureError("goals.goal-service", error, "Goal Plan could not be submitted");
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: GoalDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
+  retryLimit?: number,
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, { retryUniqueViolations: GOAL_PLAN_UNIQUE_RACES });
 }
 
 function canonicalizeItems(items: GoalPlanRetrySnapshot["items"]): GoalPlanRetrySnapshot["items"] {
@@ -531,7 +517,7 @@ export async function createGoalPlan(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => createInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -577,7 +563,7 @@ export async function createGoalPlanForProgram(
           parsed.data.sourceFollowupId ?? null,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -589,7 +575,6 @@ export const goalServiceInternals = {
   canonicalizeItems,
   createInTransaction,
   hasSamePlanPayload,
-  isRetryableTransactionError,
   normalizeDatabaseError,
   runSerializable,
   toGoalAccessContext,

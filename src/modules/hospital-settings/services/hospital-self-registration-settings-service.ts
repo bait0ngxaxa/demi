@@ -1,8 +1,9 @@
 import "server-only";
 
-import { HospitalStatus, MembershipStatus, MembershipType, Role, UserStatus, Prisma, type PrismaClient } from "@prisma/client";
+import { HospitalStatus, MembershipStatus, MembershipType, Role, UserStatus, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
@@ -24,27 +25,6 @@ export type HospitalSelfRegistrationSettingsDependencies = {
 
 function getDatabase(dependencies: HospitalSelfRegistrationSettingsDependencies): PrismaClient {
   return dependencies.database ?? getPrisma();
-}
-
-function isRetryableTransactionError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError &&
-    (error.code === "P2034" || error.code === "P2002");
-}
-
-async function runSerializable<T>(
-  database: PrismaClient,
-  operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
-): Promise<T> {
-  let retryCount = 0;
-  while (true) {
-    try {
-      return await database.$transaction(operation, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) throw error;
-      retryCount += 1;
-    }
-  }
 }
 
 export async function listOwnedHospitalSelfRegistrationSettings(
@@ -92,7 +72,7 @@ export async function setHospitalSelfRegistrationEnabled(
   if (!actor || !actor.roles.includes(Role.HOSPITAL) || actor.roles.includes(Role.ADMIN)) throw new ForbiddenError();
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, actor);
@@ -140,7 +120,7 @@ export async function setHospitalSelfRegistrationEnabled(
         }, transaction);
         return { enabled: parsed.data.enabled, changed: true };
       },
-      dependencies.transactionRetries ?? 2,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;

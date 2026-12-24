@@ -6,6 +6,8 @@ import { findRoundRecordingReceipt, recordRoundRecordingReceipt } from "@/module
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { serviceDateToUtcDate } from "@/shared/time/service-date";
@@ -49,7 +51,7 @@ import {
   PLAN_REVIEW_RECORD_ROUND,
   toFollowupRoundNumber,
 } from "@/modules/patient-program-rounds/domain/round-catalog";
-import { recordRoundLedgerEvidence } from "@/modules/patient-program-rounds/services/round-ledger";
+import { recordRoundLedgerEvidence, ROUND_LEDGER_UNIQUE_RACES } from "@/modules/patient-program-rounds/services/round-ledger";
 import {
   assertActivePlanItem,
   classifyRoundActivity,
@@ -63,6 +65,28 @@ import {
   type ActivePatientProgramMutationContext,
 } from "./patient-program-lifecycle-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** One record per Program round and one photo per activity: the next attempt finds the committed record or photo. */
+export const SERVICE_ONE_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientProgramServiceOneRoutine", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOneFloatingChart", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOneDreamCard", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOneConfidence", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOneHealthChoice", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOneMicroHabit", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOneMyChange", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOnePlanReview", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["patientEvidenceArtifactId", "patientHospitalRelationshipId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["routineId", "patientProgramId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["floatingChartId", "patientProgramId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["dreamCardId", "patientProgramId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["goalPlanId", "patientProgramId", "patientHospitalRelationshipId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["healthChoiceId", "patientProgramId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["microHabitId", "patientProgramId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["myChangeId", "patientProgramId"] },
+  { model: "PatientProgramServiceOneArtifactAssociation", fields: ["planReviewId", "patientProgramId"] },
+  ...ROUND_LEDGER_UNIQUE_RACES,
+];
 
 export type PatientProgramServiceOneDatabase = PrismaClient;
 
@@ -102,8 +126,6 @@ export type PatientProgramServiceOneArtifactAssociationResult = {
   hospitalId: string;
   associatedAt: Date;
 };
-
-const DEFAULT_TRANSACTION_RETRIES = 2;
 
 const routineMutationSelect = {
   id: true,
@@ -242,16 +264,12 @@ function isKnownRequestError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034");
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("กิจกรรม Service 1 ถูกบันทึกพร้อมกับคำขออื่น กรุณาตรวจสอบข้อมูลล่าสุด");
   }
 
@@ -262,26 +280,12 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
   return toInfrastructureError("patient-program.patient-program-service-one-service", error, "Service 1 could not be saved");
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: PatientProgramServiceOneDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
+  retryLimit?: number,
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, { retryUniqueViolations: SERVICE_ONE_UNIQUE_RACES });
 }
 
 function toMutationResult(
@@ -1405,7 +1409,7 @@ export async function recordPatientProgramServiceOneRoutine(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordRoutineInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1431,7 +1435,7 @@ export async function recordPatientProgramServiceOneFloatingChart(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordFloatingChartInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1457,7 +1461,7 @@ export async function recordPatientProgramServiceOneDreamCard(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordDreamCardInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1483,7 +1487,7 @@ export async function recordPatientProgramServiceOneConfidence(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordConfidenceInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1509,7 +1513,7 @@ export async function recordPatientProgramServiceOneHealthChoice(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordHealthChoiceInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1535,7 +1539,7 @@ export async function recordPatientProgramServiceOneMicroHabit(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordMicroHabitInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1561,7 +1565,7 @@ export async function recordPatientProgramServiceOneMyChange(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordMyChangeInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1587,7 +1591,7 @@ export async function recordPatientProgramServiceOnePlanReview(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => recordPlanReviewInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1613,7 +1617,7 @@ export async function associatePatientProgramServiceOneArtifact(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => associateArtifactInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -1631,7 +1635,6 @@ export const patientProgramServiceOneInternals = {
   dreamCardMutationSelect,
   floatingChartMutationSelect,
   healthChoiceMutationSelect,
-  isRetryableTransactionError,
   lockActiveProgram: lockActivePatientProgram,
   microHabitMutationSelect,
   myChangeMutationSelect,

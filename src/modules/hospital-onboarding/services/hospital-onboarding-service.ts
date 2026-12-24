@@ -459,7 +459,8 @@ export async function submitHospitalOnboarding(
   try {
     // Serializable with the status re-read: a concurrent ADMIN retire (N1-D2/D3) or ADMIN OWNER invitation (ADR-0024)
     // and this submit cannot both commit.
-    const application = await database.$transaction(async (transaction) => {
+    // No replay: any failure compensates the provider identity that was provisioned for this submission.
+    const application = await runSerializableTransaction(database, async (transaction) => {
       const current = await transaction.hospital.findFirst({
         where: { id: hospital.id, ...publicOnboardableHospitalWhere },
         select: { status: true },
@@ -496,7 +497,7 @@ export async function submitHospitalOnboarding(
       );
 
       return created;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, 0);
 
     return {
       applicationId: application.id,

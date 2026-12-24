@@ -1,7 +1,9 @@
 import "server-only";
 
-import { Prisma, UserStatus, type PrismaClient } from "@prisma/client";
+import { UserStatus, type PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { ConflictError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
@@ -26,7 +28,8 @@ export async function updateOwnContactEmail(actor: ActorContext | null | undefin
   const now = new Date((dependencies.now?.() ?? new Date()).getTime());
   if (!Number.isFinite(now.getTime())) throw new InfrastructureError();
   try {
-    return await database.$transaction(async (transaction) => {
+    // No replay: the version the person loaded decides; a concurrent change is a conflict they must see.
+    return await runSerializableTransaction(database, async (transaction) => {
       const users = await transaction.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "User" WHERE "id" = ${actor.userId}::uuid AND "personId" = ${actor.personId}::uuid AND "status" = 'ACTIVE'::"UserStatus" FOR UPDATE`;
       if (users.length !== 1) throw new ForbiddenError();
       const current = await transaction.userContactSetting.findUnique({ where: { userId: actor.userId } });
@@ -41,10 +44,10 @@ export async function updateOwnContactEmail(actor: ActorContext | null | undefin
       const created = await transaction.userContactSetting.create({ data: { userId: actor.userId, email: parsed.data.email, version: 1, createdAt: now, updatedAt: now }, select: { email: true, version: true } });
       await recordAuditEvent({ actorUserId: actor.userId, action: "account.contact_email.updated", resourceType: "UserContactSetting", resourceId: actor.userId }, transaction);
       return created;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, 0);
   } catch (error: unknown) {
     if (error instanceof ForbiddenError || error instanceof ConflictError || error instanceof ValidationError || error instanceof InfrastructureError) throw error;
-    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) throw new ConflictError("Contact settings changed");
+    if (isTransactionConflictError(error)) throw new ConflictError("Contact settings changed");
     throw toInfrastructureError("account-settings.updateOwnContactEmail", error, "Contact settings could not be saved");
   }
 }

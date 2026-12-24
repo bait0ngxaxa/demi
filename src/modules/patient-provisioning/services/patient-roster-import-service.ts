@@ -1,12 +1,11 @@
 import "server-only";
 
-import { Prisma } from "@prisma/client";
-
 import { getPrisma } from "@/lib/db/prisma";
 import {
   DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
   runSerializableTransaction,
 } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import {
   revokeCaregiverInvitationTakeoverSessionsAfterCommit,
@@ -14,9 +13,9 @@ import {
 } from "@/modules/account-security/services/caregiver-invitation-takeover-lock";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
-import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
+import { PERSON_NATIONAL_ID_UNIQUE_RACES, recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { createPatientBaselineInTransaction } from "@/modules/patient-baseline/services/patient-baseline-transaction";
-import { setPatientClassificationInTransaction } from "@/modules/patient-classification/services/patient-classification-transaction";
+import { PATIENT_CLASSIFICATION_UNIQUE_RACES, setPatientClassificationInTransaction } from "@/modules/patient-classification/services/patient-classification-transaction";
 import { createImportedPatientHealthHistoryInTransaction } from "@/modules/patient-hospital-profile/services/patient-health-history-service";
 import {
   ForbiddenError,
@@ -30,6 +29,7 @@ import { readPatientImportProfile } from "../import/patient-import-profile";
 import type { ProvisionPatientInput } from "../schemas/patient-provisioning-schemas";
 import {
   assertPatientProvisioningActorInDatabase,
+  PATIENT_PROVISIONING_UNIQUE_RACES,
   PatientProvisioningConflictError,
   provisionPatientInTransaction,
 } from "./patient-provisioning-transaction";
@@ -83,16 +83,12 @@ function getDatabase(
   return dependencies.database ?? getPrisma();
 }
 
-function isKnownRequestError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new PatientProvisioningConflictError(
       "RECONCILIATION_REQUIRED",
       "Patient provisioning conflicted with another request",
@@ -159,7 +155,7 @@ async function backfillExistingPatientNationalId(
       });
       if (!person) return;
       await recordPersonNationalId(transaction, { personId: person.id, identityKeyHash, nationalId: input.identity.value });
-    }, dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES);
+    }, dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES, { retryUniqueViolations: PERSON_NATIONAL_ID_UNIQUE_RACES });
   } catch (error: unknown) {
     if (error instanceof ForbiddenError) throw error;
     reportUnexpectedError("patient-provisioning.backfillExistingPatientNationalId", error);
@@ -313,6 +309,7 @@ async function importPatientRosterRow(
         };
       },
       dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
+      { retryUniqueViolations: [...PATIENT_PROVISIONING_UNIQUE_RACES, ...PATIENT_CLASSIFICATION_UNIQUE_RACES] },
     );
     if ("existing" in committed) return committed;
     if (committed.takeoverTask) {

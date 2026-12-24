@@ -14,12 +14,13 @@ import {
 
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, isUniqueConstraintViolation } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { hospitalOperatorMembershipWhere } from "@/modules/identity/services/hospital-authority";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { SERVICE_APPOINTMENT_TYPE } from "@/modules/appointments/domain/appointment-service-definitions";
-import { createServiceRequestAppointmentInTransaction } from "@/modules/appointments/services/appointment-service";
+import { APPOINTMENT_UNIQUE_RACES, createServiceRequestAppointmentInTransaction } from "@/modules/appointments/services/appointment-service";
 import { createPatientServiceRequestLineNotificationIntent } from "@/modules/appointments/services/appointment-line-notification-outbox-service";
 import { currentAssignedOsmRecipient } from "@/modules/appointments/services/appointment-line-notification-recipient-service";
 import { searchEligibleOsmCandidatePage } from "@/modules/patient-assignment/services/patient-osm-assignment-query-service";
@@ -160,10 +161,8 @@ function normalizeDatabaseError(error: unknown): Error {
     return error;
   }
 
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2002" || error.code === "P2034") {
-      return new ConflictError("The Patient service request conflicts with a current request");
-    }
+  if (isTransactionConflictError(error)) {
+    return new ConflictError("The Patient service request conflicts with a current request");
   }
 
   return toInfrastructureError("patient-service-requests.patient-service-request-service", error, "Patient service requests could not be saved");
@@ -488,7 +487,7 @@ export async function createPatientServiceRequest(
         }).catch((error: unknown) => {
           // The request's other unique keys hold a fresh id, so a unique violation here is the one-open-request
           // partial unique index: a concurrent request for the same service was saved first.
-          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          if (isUniqueConstraintViolation(error)) {
             throw new ConflictError(DUPLICATE_OPEN_SERVICE_REQUEST_MESSAGE);
           }
           throw error;
@@ -666,6 +665,7 @@ export async function confirmPatientServiceRequest(
         };
       },
       dependencies.transactionRetries,
+      { retryUniqueViolations: APPOINTMENT_UNIQUE_RACES },
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);

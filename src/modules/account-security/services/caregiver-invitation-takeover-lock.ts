@@ -16,6 +16,10 @@ import { lockFirstCredentialOperation } from "@/modules/identity/services/first-
 import { unlinkLineBindingForSuspectedTakeover } from "@/modules/line/services/line-account-service";
 import { credentialEstablishedAt, type UsedActivation } from "@/modules/user-management/domain/user-management-values";
 import { InfrastructureError } from "@/shared/errors/application-error";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
+
+/** One takeover lock per account: the next attempt finds the committed lock and reuses it. */
+export const TAKEOVER_LOCK_UNIQUE_RACES: readonly UniqueConstraint[] = [{ model: "UserTakeoverLock", fields: ["userId"] }];
 
 export type CaregiverInvitationTakeoverTask = {
   lockId: string;

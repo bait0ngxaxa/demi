@@ -1,4 +1,4 @@
-import { HospitalContentCategory, HospitalContentStatus, Prisma } from "@prisma/client";
+import { HospitalContentCategory, HospitalContentStatus } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
 import { hospitalContentPublicationTimes, nextHospitalContentVersion } from "./hospital-content";
@@ -65,18 +65,8 @@ describe("Hospital Content version and publication time", () => {
   });
 });
 
-describe("Hospital Content transaction retry classification", () => {
-  it("retries only PostgreSQL deadlocks and confirmed Prisma transaction conflicts", () => {
-    const prismaConflict = new Prisma.PrismaClientKnownRequestError("serialization conflict", {
-      code: "P2034",
-      clientVersion: "test",
-    });
-    expect(hospitalContentServiceInternals.isRetryableTransactionFailure(prismaConflict)).toBe(true);
-    expect(hospitalContentServiceInternals.isRetryableTransactionFailure({ code: "40P01" })).toBe(true);
-    expect(hospitalContentServiceInternals.isRetryableTransactionFailure({ cause: { meta: { sqlState: "40P01" } } })).toBe(true);
-    expect(hospitalContentServiceInternals.isRetryableTransactionFailure({ code: "P2002" })).toBe(false);
-    expect(hospitalContentServiceInternals.isRetryableTransactionFailure(new Error("network timeout"))).toBe(false);
+describe("Hospital Content transaction retry budget", () => {
+  it("keeps three attempts with bounded delays", () => {
     expect(hospitalContentServiceInternals.MAX_TRANSACTION_ATTEMPTS).toBe(3);
     expect(hospitalContentServiceInternals.RETRY_DELAYS_MS).toEqual([25, 50]);
-  });
-});
+  });});

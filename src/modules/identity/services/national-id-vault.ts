@@ -10,6 +10,12 @@ import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 import { THAI_NATIONAL_IDENTITY_NAMESPACE, thaiNationalIdFormatSchema } from "../schemas/identity-schemas";
 import { hashIdentityReference, identityKeyHashesMatch } from "./identity-service";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
+
+/** The vault row is find-or-create per Person; an existing row is kept. */
+export const PERSON_NATIONAL_ID_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PersonNationalIdentity", fields: ["personId"] },
+];
 
 /**
  * ADR-0037: the only code that holds the national ID key. The plaintext leaves this module only through

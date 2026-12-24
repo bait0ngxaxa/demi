@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { AppointmentStatus, Prisma, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
@@ -44,6 +46,13 @@ import {
 } from "../schemas/followup-schemas";
 import { resolveFollowupAccessContext } from "./followup-access-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/** The next attempt replays the same submission, or derives the next round from the committed Follow-up. */
+export const FOLLOWUP_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientFollowup", fields: ["submissionNonce"] },
+  { model: "PatientFollowup", fields: ["patientProgramId", "roundNumber"] },
+  { model: "PatientFollowup", fields: ["patientHospitalRelationshipId", "roundNumber"] },
+];
 
 export type FollowupDatabase = PrismaClient;
 
@@ -95,8 +104,6 @@ type NormalizedFollowupRequest = {
   activityProgress: NormalizedFollowupProgress[];
 };
 
-const DEFAULT_TRANSACTION_RETRIES = 2;
-
 const followupRetrySelect = {
   id: true,
   patientHospitalRelationshipId: true,
@@ -141,46 +148,24 @@ function getNow(dependencies: FollowupServiceDependencies): Date {
   return copy;
 }
 
-function isKnownRequestError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2034") || isKnownRequestError(error, "P2002");
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isRetryableTransactionError(error)) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("The Follow-up operation conflicted with another request");
   }
 
   return toInfrastructureError("followups.followup-service", error, "Follow-up could not be saved");
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: FollowupDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
+  retryLimit?: number,
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, { retryUniqueViolations: FOLLOWUP_UNIQUE_RACES });
 }
 
 function nullableText(value: string | null | undefined): string | null {
@@ -571,7 +556,7 @@ export async function createFollowup(
     return await runSerializable(
       getDatabase(dependencies),
       (transaction) => createInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -616,7 +601,7 @@ export async function createFollowupForProgram(
           programAccess,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -629,7 +614,6 @@ export const followupServiceInternals = {
   createFollowupRequestHash,
   createInTransaction,
   hasSameCreateRequestIdentity,
-  isRetryableTransactionError,
   normalizeDatabaseError,
   normalizeFollowupInput,
   runSerializable,

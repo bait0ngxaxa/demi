@@ -16,7 +16,6 @@ const { recordAuditEvent } = vi.hoisted(() => ({ recordAuditEvent: vi.fn() }));
 vi.mock("@/modules/audit/services/audit-service", () => ({ recordAuditEvent }));
 
 import {
-  hospitalContactServiceInternals,
   listEligibleHospitalContactOwnerHospitals,
   listOwnPatientHospitalContacts,
   readHospitalContactForOwner,
@@ -674,13 +673,15 @@ describe("Hospital Contact transaction results", () => {
     expect(transaction).toHaveBeenCalledOnce();
   });
 
-  it("recognizes P2034 and PostgreSQL 40P01 while rejecting unrelated errors", () => {
-    expect(hospitalContactServiceInternals.isRetryableTransactionFailure(knownPrismaError("P2034"))).toBe(true);
-    expect(
-      hospitalContactServiceInternals.isRetryableTransactionFailure(
-        knownPrismaError("P2010", { code: "40P01", message: "deadlock detected" }),
-      ),
-    ).toBe(true);
-    expect(hospitalContactServiceInternals.isRetryableTransactionFailure(knownPrismaError("P2003"))).toBe(false);
+  it.each([
+    ["a raw-query deadlock", knownPrismaError("P2010", { code: "40P01", message: "deadlock detected" }), 2],
+    ["a foreign key violation", knownPrismaError("P2003"), 1],
+    ["a look-alike object", { code: "40P01" }, 1],
+  ])("runs the expected number of attempts after %s", async (_name, failure, attempts) => {
+    const { database, transaction } = createTransaction({ currentContact: null });
+    transaction.mockRejectedValue(new ConflictError("second attempt")).mockRejectedValueOnce(failure);
+    const update = updateHospitalContact(ownerActor(), input(), { database, sleep: async () => {} });
+    await expect(update).rejects.toMatchObject({ code: attempts === 2 ? "CONFLICT" : "INFRASTRUCTURE" });
+    expect(transaction).toHaveBeenCalledTimes(attempts);
   });
 });

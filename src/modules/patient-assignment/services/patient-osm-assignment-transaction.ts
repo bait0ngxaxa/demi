@@ -29,6 +29,12 @@ import type {
   PatientOsmAssignmentRequest,
   PatientOsmUnassignmentRequest,
 } from "../schemas/patient-osm-assignment-schemas";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
+
+/** Another assignment became active meanwhile: the next attempt sees it (no-op, or a reassignment that ends it). */
+export const OSM_ASSIGNMENT_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientOsmAssignment", fields: ["patientHospitalRelationshipId"] },
+];
 
 export type PatientOsmAssignmentOperation =
   | "ASSIGNED"

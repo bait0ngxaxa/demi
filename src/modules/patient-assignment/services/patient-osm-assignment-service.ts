@@ -8,9 +8,9 @@ import {
 import { getPrisma } from "@/lib/db/prisma";
 import {
   DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
-  isRetryableSerializableTransactionError,
   runSerializableTransaction,
 } from "@/lib/db/serializable-transaction";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { ApplicationError, ConflictError, ForbiddenError, ValidationError } from "@/shared/errors/application-error";
@@ -26,6 +26,7 @@ import {
 } from "./patient-osm-bulk-assignment-transaction";
 import {
   assignOsmToPatientInTransaction,
+  OSM_ASSIGNMENT_UNIQUE_RACES,
   patientOsmAssignmentTransactionInternals,
   unassignOsmFromPatientInTransaction,
   type PatientOsmAssignmentMutationResult,
@@ -80,7 +81,7 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
     return new ConflictError("The patient assignment conflicts with another request");
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError("The patient assignment conflicted with another request");
   }
 
@@ -110,6 +111,7 @@ export async function assignOsmToPatient(
         return assignOsmToPatientInTransaction(transaction, actor, parsed.data, getNow(dependencies));
       },
       dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
+      { retryUniqueViolations: OSM_ASSIGNMENT_UNIQUE_RACES },
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -139,7 +141,7 @@ export async function assignOsmToPatients(
         return assignOsmToPatientsInTransaction(transaction, actor, parsed.data, getNow(dependencies));
       },
       dependencies.transactionRetries ?? DEFAULT_SERIALIZABLE_TRANSACTION_RETRIES,
-      { timeout: BULK_ASSIGNMENT_TRANSACTION_TIMEOUT_MS },
+      { timeout: BULK_ASSIGNMENT_TRANSACTION_TIMEOUT_MS, retryUniqueViolations: OSM_ASSIGNMENT_UNIQUE_RACES },
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -179,10 +181,8 @@ export const patientOsmAssignmentInternals = {
   assertOperatorInDatabase: patientOsmAssignmentTransactionInternals.assertOperatorInDatabase,
   assertTargetOsmInDatabase:
     patientOsmAssignmentTransactionInternals.assertTargetOsmInDatabase,
-  isRetryableTransactionError: isRetryableSerializableTransactionError,
   normalizeDatabaseError,
   resolveActiveAssignment: patientOsmAssignmentTransactionInternals.resolveActiveAssignment,
   resolvePatientHospitalRelationship:
     patientOsmAssignmentTransactionInternals.resolvePatientHospitalRelationship,
-  runSerializable: runSerializableTransaction,
 };

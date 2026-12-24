@@ -9,6 +9,15 @@ import type {
   PatientProgramRoundToolCode,
   Prisma,
 } from "@prisma/client";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
+
+/** The ledger row and the audit receipt of a round submission are the idempotency backstops: a reread returns them. */
+export const ROUND_LEDGER_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientProgramRoundActivity", fields: ["patientProgramId", "roundNumber", "toolCode"] },
+  { model: "PatientProgramRoundActivity", fields: ["submissionNonce"] },
+  // "AuditEvent_round_plan_submission_nonce_key" is an expression index; PostgreSQL reports its SQL text.
+  { model: "AuditEvent", expression: "(metadata ->> 'submissionNonce'::text)" },
+];
 
 export type RoundLedgerEntryInput = {
   patientProgramId: string;

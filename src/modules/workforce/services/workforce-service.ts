@@ -21,12 +21,14 @@ import { fingerprintWorkforceBulkSubmission, workforceBulkReceiptSchema, workfor
 
 import { getSupabaseAdminClient } from "@/lib/auth/supabase-admin";
 import { getPrisma } from "@/lib/db/prisma";
-import type { SerializableTransactionOptions } from "@/lib/db/serializable-transaction";
+import { runSerializableTransaction, type SerializableTransactionOptions } from "@/lib/db/serializable-transaction";
+import { isTransientTransactionError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ProviderSessionRevocationOutcome } from "@/modules/account-security/adapters/supabase-account-security-provider";
 import {
   lockCaregiverInvitationIdentityInTransaction,
   revokeCaregiverInvitationTakeoverSessionsAfterCommit,
   type CaregiverInvitationTakeoverTask,
+  TAKEOVER_LOCK_UNIQUE_RACES,
 } from "@/modules/account-security/services/caregiver-invitation-takeover-lock";
 import {
   PasswordAuthProvisioningReconciliationError,
@@ -63,7 +65,7 @@ import {
   hashIdentityReference,
   resolvePerson,
 } from "@/modules/identity/services/identity-service";
-import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
+import { PERSON_NATIONAL_ID_UNIQUE_RACES, recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import {
   ApplicationError,
   ConflictError,
@@ -144,6 +146,22 @@ import {
   type SelfRegistrationRelationship,
 } from "@/modules/self-registration/domain/self-registration-schemas";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+
+/**
+ * Provisioning is find-or-create and a bulk submission is keyed by its receipt, so the next attempt reuses what another
+ * request committed. A duplicate provider subject, activation token or open OWNER invitation is never retried.
+ */
+export const WORKFORCE_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  ...PERSON_NATIONAL_ID_UNIQUE_RACES,
+  ...TAKEOVER_LOCK_UNIQUE_RACES,
+  { model: "User", fields: ["personId"] },
+  { model: "UserRole", fields: ["userId", "role"] },
+  { model: "HospitalMembership", fields: ["userId", "hospitalId"] },
+  { model: "OsmHospitalRelationship", fields: ["userId", "hospitalId"] },
+  { model: "WorkforceActivation", fields: ["userId"] },
+  { model: "WorkforceBulkSubmission", fields: ["actorUserId", "submissionId"] },
+  { model: "WorkforceBulkRowReceipt", fields: ["actorUserId", "submissionId", "rowNumber"] },
+];
 
 export type WorkforceDatabase = PrismaClient;
 
@@ -339,7 +357,6 @@ type ActivationClaim = {
   authSubject: string | null;
 };
 
-const DEFAULT_TRANSACTION_RETRIES = 2;
 /**
  * Interactive transaction budget for a workforce release. The release versions and audits every future
  * Appointment of the released user one by one (the per-Appointment evidence model), so its duration grows
@@ -456,10 +473,6 @@ function isKnownRequestError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2034") || isKnownRequestError(error, "P2002");
-}
-
 function normalizeDatabaseError(error: unknown, fallbackMessage: string): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
@@ -469,36 +482,24 @@ function normalizeDatabaseError(error: unknown, fallbackMessage: string): Applic
     return new ConflictError("The requested workforce state conflicts with existing data");
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError("The workforce operation conflicted with another request");
   }
 
   return toInfrastructureError("workforce.workforce-service", error, fallbackMessage);
 }
 
-async function runSerializable<T>(
+function runSerializable<T>(
   database: WorkforceDatabase,
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
-  options: SerializableTransactionOptions = {},
+  retryLimit?: number,
+  options: Pick<SerializableTransactionOptions, "timeout"> = {},
 ): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(100, 10 * 2 ** retryCount) + Math.floor(Math.random() * 20)));
-    }
-  }
+  return runSerializableTransaction(database, operation, retryLimit, {
+    ...options,
+    retryUniqueViolations: WORKFORCE_UNIQUE_RACES,
+    retryDelayMs: (retry) => Math.min(100, 10 * 2 ** retry) + Math.floor(Math.random() * 20),
+  });
 }
 
 async function assertHospitalActorInDatabase(
@@ -1352,7 +1353,7 @@ async function provisionWorkforce(
           issueInitialActivation: options.issueInitialActivation !== false,
         });
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
 
     if (identity.takeoverTask) {
@@ -2284,7 +2285,7 @@ async function executeHospitalOwnerMutation(
         await assertOwnerInDatabase(transaction, actor.userId, parsed.data.targetHospitalId);
         return operation(transaction, parsed.data, actor.userId);
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital Owner governance operation could not be completed");
@@ -2580,7 +2581,7 @@ export async function updateWorkforceContactPhone(
         resourceType: request.kind === "staff" ? "HospitalMembership" : "OsmHospitalRelationship",
         resourceId: row.id, metadata: { hospitalId: row.hospitalId } }, transaction);
       return { relationshipId: row.id, hospitalId: row.hospitalId, updatedAt: row.updatedAt };
-    }, dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES);
+    }, dependencies.transactionRetries);
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "ไม่สามารถบันทึกเบอร์ติดต่อได้");
   }
@@ -2611,7 +2612,7 @@ export async function updateHospitalMembershipProfession(
           actor!.userId,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital membership profession could not be updated");
@@ -2645,7 +2646,7 @@ async function transitionHospitalMembership(
           transition,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital membership lifecycle operation could not be completed");
@@ -2884,7 +2885,7 @@ async function transitionOsmRelationship(
           transition,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "OSM relationship lifecycle operation could not be completed");
@@ -3083,7 +3084,7 @@ export async function regenerateWorkforceActivation(
           dependencies,
         });
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Activation regeneration could not be completed");
@@ -3161,7 +3162,7 @@ export async function revokeWorkforceActivation(
           transaction,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Activation revocation could not be completed");
@@ -3531,7 +3532,7 @@ async function claimWorkforceActivation(
           authSubject: activation.user.authSubject,
         };
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
 
     if (!claim) {
@@ -3800,7 +3801,7 @@ async function finalizeWorkforceActivationLocally(
         );
       }
     },
-    dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+    dependencies.transactionRetries,
   );
 }
 
@@ -3876,7 +3877,7 @@ async function transitionWorkforceProviderOperation(
     }
     const changed = await transaction.workforceActivation.updateMany({ where: { id: claim.activationId, claimedAt: claim.claimedAt, operationState: expectedState, usedAt: null, revokedAt: null }, data: { operationState: state } });
     if (changed.count !== 1) throw new ConflictError(ACTIVATION_UNAVAILABLE_MESSAGE);
-  }, dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES);
+  }, dependencies.transactionRetries);
 }
 
 async function requireWorkforceActivationReconciliation(
@@ -3891,7 +3892,7 @@ async function requireWorkforceActivationReconciliation(
       }, data: { operationState: WorkforceActivationOperationState.RECONCILIATION_REQUIRED, reconciliationRequiredAt: getNow(dependencies) } });
       if (marked.count) await recordAuditEvent({ actorUserId: null, action: "workforce_activation.reconciliation_required",
         resourceType: "WorkforceActivation", resourceId: claim.activationId, metadata: { targetUserId: claim.userId } }, transaction);
-    }, dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES);
+    }, dependencies.transactionRetries);
   } catch {
     // The already-durable claim/provider state still blocks all retries when even the marker cannot be stored.
     console.error("Workforce activation reconciliation marker could not be persisted");
@@ -4145,7 +4146,7 @@ export async function revokeIssuedWorkforceActivation(
           transaction,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Activation revocation could not be completed");
@@ -4240,7 +4241,7 @@ export async function provisionWorkforceBulk(
   const expiresAt = workforceBulkSubmissionExpiry(submissionId, now);
   const requestFingerprint = fingerprintWorkforceBulkSubmission(actor.userId, parsed.data);
   const batchKey = { actorUserId: actor.userId, submissionId };
-  const retryLimit = dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES;
+  const retryLimit = dependencies.transactionRetries;
   try {
     await runSerializable(database, async (transaction) => {
       await assertRequiredActorSessionInTransaction(transaction, actor);
@@ -4452,7 +4453,7 @@ export async function issueWorkforceActivationSlips(
             activationExpiresAt: issued.activationExpiresAt,
           };
         },
-        dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+        dependencies.transactionRetries,
       );
 
       slips.push(slip);
@@ -4623,6 +4624,6 @@ export async function releaseWorkforceRelationship(
         metadata: { hospitalId: data.targetHospitalId, targetUserId: current.userId, fromStatus: current.status, toStatus: MembershipStatus.ENDED,
           endedAssignmentCount: ended.count, revokedActivationCount: revoked.count, unassignedAppointmentCount: unassigned.length } }, tx);
       return { relationshipId: current.id, hospitalId: data.targetHospitalId, unassignedAppointmentCount: unassigned.length };
-    }, dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES, { timeout: WORKFORCE_RELEASE_TRANSACTION_TIMEOUT_MS });
+    }, dependencies.transactionRetries, { timeout: WORKFORCE_RELEASE_TRANSACTION_TIMEOUT_MS });
   } catch (error: unknown) { throw normalizeDatabaseError(error, "Workforce release could not be completed"); }
 }

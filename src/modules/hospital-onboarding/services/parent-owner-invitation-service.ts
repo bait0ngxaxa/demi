@@ -13,7 +13,8 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
-import { isRetryableSerializableTransactionError, runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ProviderSessionRevocationOutcome } from "@/modules/account-security/adapters/supabase-account-security-provider";
 import {
   revokeCaregiverInvitationTakeoverSessionsAfterCommit,
@@ -81,7 +82,7 @@ async function operation<T>(database: PrismaClient, work: (tx: Prisma.Transactio
     return await runSerializableTransaction(database, work, 0);
   } catch (error: unknown) {
     if (error instanceof ApplicationError) throw error;
-    if (isRetryableSerializableTransactionError(error)) throw new ConflictError("The owner invitation changed concurrently; reload before retrying");
+    if (isTransactionConflictError(error)) throw new ConflictError("The owner invitation changed concurrently; reload before retrying");
     throw toInfrastructureError("hospital-onboarding.operation", error, "Parent owner invitation could not be completed");
   }
 }

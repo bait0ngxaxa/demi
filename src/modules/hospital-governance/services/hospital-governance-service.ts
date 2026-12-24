@@ -17,6 +17,8 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent, recordAuditEvents } from "@/modules/audit/services/audit-service";
@@ -75,7 +77,6 @@ export type HospitalGovernanceServiceDependencies = {
 };
 
 const DEFAULT_DIRECTORY_LIMIT = 100;
-const DEFAULT_TRANSACTION_RETRIES = 2;
 
 const hospitalGovernanceSelect = {
   id: true,
@@ -105,46 +106,16 @@ function getDatabase(dependencies: HospitalGovernanceServiceDependencies): Hospi
   return dependencies.database ?? getPrisma();
 }
 
-function isKnownRequestError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2034") || isKnownRequestError(error, "P2002");
-}
-
 function normalizeDatabaseError(error: unknown, fallbackMessage: string): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034")) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("The Hospital governance operation conflicted with another request");
   }
 
   return toInfrastructureError("hospital-governance.hospital-governance-service", error, fallbackMessage);
-}
-
-async function runSerializable<T>(
-  database: HospitalGovernanceDatabase,
-  operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
-): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
 }
 
 function toProjection(record: HospitalGovernanceRecord): HospitalGovernanceProjection {
@@ -338,13 +309,13 @@ async function transitionHospital(
   const currentActor = getMutationActor(actor, transition.capability);
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, currentActor);
         return transitionHospitalInTransaction(transaction, parsed.data, currentActor.userId, transition);
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital governance lifecycle operation could not be completed");
@@ -468,7 +439,7 @@ export async function createHospital(
   const database = getDatabase(dependencies);
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       database,
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, currentActor);
@@ -521,7 +492,7 @@ export async function createHospital(
       0,
     );
   } catch (error: unknown) {
-    if (isRetryableTransactionError(error)) {
+    if (isTransactionConflictError(error)) {
       // A concurrent submit of the same nonce may have won: answer with its Hospital when it matches.
       let replayed: HospitalGovernanceProjection | null;
 
@@ -761,7 +732,7 @@ export async function retireHospital(
   const currentActor = getMutationActor(actor, HOSPITAL_GOVERNANCE_CAPABILITIES.retire);
 
   try {
-    const [retired] = await runSerializable(
+    const [retired] = await runSerializableTransaction(
       getDatabase(dependencies),
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, currentActor);
@@ -775,7 +746,7 @@ export async function retireHospital(
           currentActor.userId,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
 
     if (!retired) {
@@ -803,7 +774,7 @@ export async function retireHospitals(
   const currentActor = getMutationActor(actor, HOSPITAL_GOVERNANCE_CAPABILITIES.retire);
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, currentActor);
@@ -813,7 +784,7 @@ export async function retireHospitals(
           currentActor.userId,
         );
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital bulk retirement could not be completed");
@@ -835,7 +806,7 @@ export async function restoreRetiredHospital(
   const currentActor = getMutationActor(actor, HOSPITAL_GOVERNANCE_CAPABILITIES.restoreRetired);
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, currentActor);
@@ -908,7 +879,7 @@ export async function restoreRetiredHospital(
 
         return toProjection(result);
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital restore could not be completed");
@@ -929,7 +900,7 @@ export async function renameHospital(
   const currentActor = getMutationActor(actor, HOSPITAL_GOVERNANCE_CAPABILITIES.rename);
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, currentActor);
@@ -996,7 +967,7 @@ export async function renameHospital(
 
         return toProjection(result);
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital rename could not be completed");
@@ -1159,13 +1130,13 @@ export async function previewHospitalBulkRegistration(
   const rows = readRegistrationRows(parsed.data.csvText);
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       async (transaction) => {
         await assertPlatformAdminInDatabase(transaction, currentActor.userId);
         return evaluateRegistrationRows(transaction, rows);
       },
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error, "Hospital registration preview could not be completed");
@@ -1194,7 +1165,7 @@ export async function applyHospitalBulkRegistration(
   const database = getDatabase(dependencies);
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       database,
       async (transaction) => {
         await assertRequiredActorSessionInTransaction(transaction, currentActor);
@@ -1255,7 +1226,7 @@ export async function applyHospitalBulkRegistration(
       0,
     );
   } catch (error: unknown) {
-    if (isRetryableTransactionError(error)) {
+    if (isTransactionConflictError(error)) {
       let replayed: HospitalGovernanceProjection[] | null;
 
       try {

@@ -4,6 +4,7 @@ import { HospitalStatus, Prisma, Role, UserStatus, type PrismaClient } from "@pr
 
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
@@ -151,7 +152,7 @@ async function readPatientAccount(
 
 function rethrow(error: unknown, scope: string, message: string): never {
   if (error instanceof ApplicationError) throw error;
-  if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
+  if (isTransactionConflictError(error)) {
     throw new ConflictError("Patient care relationship changed");
   }
   throw toInfrastructureError(scope, error, message);

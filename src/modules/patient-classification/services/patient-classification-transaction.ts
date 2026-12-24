@@ -16,6 +16,12 @@ import type {
   PatientClassificationType,
 } from "../schemas/patient-classification-schemas";
 import { resolvePatientClassificationAccessContext } from "./patient-classification-access-service";
+import type { UniqueConstraint } from "@/lib/db/transaction-error";
+
+/** The first classification was created meanwhile: the next attempt compares with it (no-op, change or stale conflict). */
+export const PATIENT_CLASSIFICATION_UNIQUE_RACES: readonly UniqueConstraint[] = [
+  { model: "PatientClassification", fields: ["patientProfileId"] },
+];
 
 export type PatientClassificationTransactionDatabase = Prisma.TransactionClient;
 
