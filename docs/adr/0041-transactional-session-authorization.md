@@ -1,6 +1,6 @@
 # ADR-0041 — Transactional session authorization for sensitive domain mutations
 
-Proposed 2026-12-22. Resolves the Tier 2 half of review finding F-07 recorded in [ADR-0040](./0040-account-session-revocation.md). ADR-0039 and ADR-0040 stay in force; no schema, generation, provider or UI change.
+Accepted 2026-12-22, merged in PR #133. Resolves the Tier 2 half of review finding F-07 recorded in [ADR-0040](./0040-account-session-revocation.md). ADR-0039 and ADR-0040 stay in force; no schema, generation, provider or UI change.
 
 ## Context
 

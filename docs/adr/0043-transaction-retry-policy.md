@@ -1,6 +1,6 @@
 # ADR-0043 — One transaction retry policy
 
-Proposed 2026-12-24. Builds on [ADR-0041](./0041-transactional-session-authorization.md). It changes no schema, isolation level, timeout or authorization rule.
+Accepted 2026-12-24, merged in PR #138. Builds on [ADR-0041](./0041-transactional-session-authorization.md). It changes no schema, isolation level, timeout or authorization rule.
 
 ## Context
 

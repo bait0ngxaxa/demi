@@ -1,6 +1,6 @@
 # ADR-0040 — Account session revocation and application authorization enforcement
 
-Proposed 2026-12-22 for PR2 of Account Session & Device Management; revised 2026-12-23 after review findings F-01 to F-08, and again after F-09 (crash-consistent password change finalization). Builds on [ADR-0039](./0039-account-session-registry.md), which stays in force except where this ADR turns observation into a fail-closed authorization decision.
+Accepted 2026-12-22, merged in PR #132 (user interface in PR #134). Verification against a live Supabase project is still open ([checklist](../engineering/ACCOUNT_SESSION_RELEASE_CHECKLIST.md)). PR2 of Account Session & Device Management; revised 2026-12-23 after review findings F-01 to F-08, and again after F-09 (crash-consistent password change finalization). Builds on [ADR-0039](./0039-account-session-registry.md), which stays in force except where this ADR turns observation into a fail-closed authorization decision.
 
 ## Context
 

@@ -1,7 +1,7 @@
 # ADR-0021: Caregiver accounts by patient invitation
 
 - Status: Accepted — Product Owner decision AF-D1, 2026-10-23
-- Related: [ADR-0002](0002-roles-capabilities-and-scope.md), [ADR-0012](0012-global-credential-recovery-proof.md), [ADR-0019](0019-owner-administration-and-import-only-roster.md), [ADR-0020](0020-self-registration-by-national-id.md)
+- Related: [ADR-0002](0002-role-capability-scope-authorization.md), [ADR-0012](0012-global-credential-recovery-proof.md), [ADR-0019](0019-owner-administration-and-import-only-roster.md), [ADR-0020](0020-self-registration-by-national-id.md)
 - Amended: 2026-10-23 (FIX-1: caregiver-claim assurance and invitation non-enumeration; FIX-1b: child OWNER quarantine and REC-1 exception; FIX-1c: multi-hospital locks); 2026-10-25 (REC-2A: caregiver-only mediated password reset)
 
 ## Context
