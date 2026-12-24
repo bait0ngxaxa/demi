@@ -2,9 +2,9 @@
 
 - Status: Accepted (Product Owner requirement 2026-12-12; decisions NID-D1..NID-D8)
 - Date: 2026-12-13
-- Amends: [Phase 5A](../phases/PHASE_5A_PATIENT_PROVISIONING.md) "Raw Thai National ID is not stored", [ADR-0025](./0025-network-report-export.md) (the network workbook carries national IDs).
+- Amends: Phase 5A (`PHASE_5A_PATIENT_PROVISIONING.md`) "Raw Thai National ID is not stored", [ADR-0025](./0025-network-report-export.md) (the network workbook carries national IDs).
 - Does not change: identity matching (`Person.identityKeyHash`), login, self-registration, activation, any screen, API, read model, search or notification; export access, confirmation and limits.
-- Decision register: [NID-D1..NID-D8](../requirements/WB_ALIGNMENT_DECISIONS.md#national-id-in-the-report-export-2026-12-12). Handoff: [NATIONAL_ID_EXPORT_HANDOFF.md](../phases/NATIONAL_ID_EXPORT_HANDOFF.md).
+- Decision register: [NID-D1..NID-D8](../requirements/WB_ALIGNMENT_DECISIONS.md#national-id-in-the-report-export-2026-12-12). Handoff: `NATIONAL_ID_EXPORT_HANDOFF.md`.
 
 ## Context
 
@@ -76,7 +76,7 @@ Public and unauthenticated reads (self-registration lookup, activation preview, 
 
 `loadReportNationalIds` (`src/modules/reporting/services/report-national-id-service.ts`) runs after the export dataset is authorised and built: one query for the exported relationships' Persons and one for their rows, bounded by the export's Program limit; no per-row query. The map, keyed by `patientHospitalRelationshipId`, is passed to the workbook writer and never enters the dataset or any read model.
 
-Column D of both template sheets (every row of a Program, continuation rows included) is the 13 digits as a string with number format `@`, so Excel keeps every digit; no dashes; empty when unavailable. The HN is no longer exported (the template has no HN column). The network export uses the same writer. **Amendment 2026-12-18:** each Program now has one row; continuation rows were removed by E3-D2 ([REPORT_SIX_ROUNDS_ONLY.md](../phases/REPORT_SIX_ROUNDS_ONLY.md)).
+Column D of both template sheets (every row of a Program, continuation rows included) is the 13 digits as a string with number format `@`, so Excel keeps every digit; no dashes; empty when unavailable. The HN is no longer exported (the template has no HN column). The network export uses the same writer. **Amendment 2026-12-18:** each Program now has one row; continuation rows were removed by E3-D2 (`REPORT_SIX_ROUNDS_ONLY.md`).
 
 Export audit metadata gains `includesIdentityNumber: true` and `identityNumberCount` (a number; named so because the audit schema refuses any metadata key matching `national.?id`, a guard this ADR keeps) on `hospital_reporting.export.prepared`, `global_reporting.export.prepared` and `hospital_reporting.network_export.prepared`. The network export confirmation reads "ไฟล์มีข้อมูลส่วนบุคคลของผู้ป่วยทุกหน่วยบริการที่เลือก รวมเลขบัตรประจำตัวประชาชน". Access, confirmation flow and limits are unchanged.
 

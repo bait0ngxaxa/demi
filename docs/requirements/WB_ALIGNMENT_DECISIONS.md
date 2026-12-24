@@ -124,7 +124,7 @@ Decision Register ที่บันทึกตามที่ Product Owner �
 - **ประวัติสุขภาพ:** แยกตาม PatientHospitalRelationship, optimistic concurrency เช่นโปรไฟล์. มี/ไม่มี/ไม่ทราบเป็นข้อมูลที่เจ้าหน้าที่บันทึก ไม่อนุมานจาก PatientClassification. ญาติสายตรงหมายถึงบิดา มารดา พี่น้อง หรือบุตร; โรคอื่นเป็นข้อความ ≤1,000 ตัวอักษร. ปีวินิจฉัยเป็น พ.ศ. ตั้งแต่ 2400 ถึงปีปัจจุบันประเทศไทย หรือไม่ทราบ (null).
 - **ระยะเวลาในรายงาน:** ปี พ.ศ. ปัจจุบันประเทศไทย − diagnosisYear (จำนวนปีเต็มตามปีปฏิทิน; ปีเดียวกัน = 0); ไม่ทราบปีจะแสดง “ไม่ทราบปีวินิจฉัย”. ใช้ประวัติระดับโรงพยาบาลปัจจุบัน จึงไม่ใช่ snapshot ณ วันเริ่ม Program และไม่ใช่ระยะเวลาตั้งแต่เริ่ม Program. ค่าใน Dashboard และคอลัมน์ E ของทั้งสอง sheet มาจาก source เดียวกัน. ข้อนี้ supersedes CL-05/P-07 เฉพาะ default WB-DF-11; clinical metrics อื่นยัง pending.
 
-ดู [Phase B handoff](../phases/PHASE_B_HOSPITAL_OPERATIONS_IMPLEMENTATION.md) สำหรับ implementation และ verification.
+ดู Phase B handoff (`PHASE_B_HOSPITAL_OPERATIONS_IMPLEMENTATION.md`) สำหรับ implementation และ verification.
 
 ## จ. Customer decisions Phase D (ที่มา: ลูกค้าตอบเอกสาร decision 2026-10-15)
 
@@ -150,7 +150,7 @@ Decision Register ที่บันทึกตามที่ Product Owner �
 2. **D6 "ล่าสุด":** ใช้ความคืบหน้าที่มี `achievedDays` จาก Follow-up ที่อ้างแผนต้นทางเดียวกัน ตั้งแต่ครั้งแรกจนถึงครั้งนั้น (ไม่ดูครั้งหลัง); ก่อนบันทึก Follow-up ของครั้งนั้น แผนต้นทาง = Goal Plan ล่าสุดของ Program; หลังปรับแผน แผนใหม่เริ่มโดยยังไม่มีความคืบหน้า (ทุกกิจกรรม due).
 3. **D4 ครั้งที่ 4 (แก้หลัง review):** นับเฉพาะแผนที่ปรับจาก Follow-up ของครั้งที่ 4 (`sourceFollowup.roundNumber = 2`). ถ้อยคำ "รอบที่ 4 หรือหลังจากนั้น" ของ D4 ตีความว่าแผนฉบับปรับที่เกิดตั้งแต่ครั้งที่ 4 เป็น "แผนสุขภาพดีของฉัน" แต่ประวัติของครั้งที่ 4 นับ DONE ได้จากสิ่งที่เกิดในครั้งนั้นเท่านั้น; ถ้าปรับครั้งแรกในครั้งที่ 5–6 ครั้งที่ 4 ยังเป็น "ยังไม่ได้บันทึก" และแสดง "มีแผนฉบับปรับในครั้งที่ N" เป็นข้อมูลปัจจุบัน (`laterAdjustedPlan`).
 4. **D9 ช่วงเวลา:** 28 วันก่อนวันอ้างอิง ไม่รวมวันอ้างอิง; วันเริ่ม = วันที่เวลาไทยของ `PatientProgram.startedAt`; Final Assessment ที่ไม่มี `serviceDate` (ข้อมูลเดิม) ใช้วันที่เวลาไทยของ `recordedAt`; ไม่มี Final Assessment = After ไม่มีบันทึก. ค่าเฉลี่ยปัดทศนิยม 1 ตำแหน่ง.
-5. **D9 กับ Wellness Q56/Q79:** [Wellness decision pack](../phases/PHASE_17H0_WELLNESS_DECISION_PACK.md) Q79 (Option A) ไม่ให้นำบันทึกส่วนตัวเข้ารายงาน. D9 เป็น decision ภายหลังของลูกค้าและ **supersede Q79 เฉพาะค่าเฉลี่ยนาที/สัปดาห์ในรายงานโรงพยาบาล** (Product Owner ยืนยันในงานนี้): report อ่านเฉพาะวันที่และนาทีของรายการในช่วงเวลา ไม่อ่านชื่อกิจกรรม/โน้ต และเจ้าหน้าที่ยังไม่มีสิทธิ์อ่านรายการบันทึกการออกกำลังกาย (Q56 คงเดิม).  **ฐานความยินยอม (Product Owner ยืนยัน 2026-10-16):** ผู้ป่วยยินยอมให้เปิดเผยค่าเฉลี่ยนี้แก่โรงพยาบาลแล้ว จึงไม่มี disclosure gate (flag ชั่วคราวที่เพิ่มหลัง review ถูกถอดออก). *(2026-10-17: ลูกค้าเลื่อนการตัดสินความยินยอม (จ-6) — runtime คงเดิม แต่ความยินยอมเป็น gate ใน WB-PD-06 ก่อนใช้ข้อมูลผู้ป่วยจริง; ดู §ฌ)* บันทึกเป็นของ `PatientProfile` ไม่ใช่ของโรงพยาบาล ผู้ป่วยที่ผูกกับโรงพยาบาล A และ B ทำให้ทั้งสองโรงพยาบาลเห็นค่าเฉลี่ยเดียวกัน (มี test). การยืนยันนี้บันทึกตามคำยืนยันของ Product Owner ในงานนี้ ไม่ได้ตรวจเอกสารความยินยอมในระบบ; ส่วนอื่นของ WB-PD-06 (Terms, Privacy Policy, ความยินยอมการตลาด) ยังเปิด.
+5. **D9 กับ Wellness Q56/Q79:** Wellness decision pack (`PHASE_17H0_WELLNESS_DECISION_PACK.md`) Q79 (Option A) ไม่ให้นำบันทึกส่วนตัวเข้ารายงาน. D9 เป็น decision ภายหลังของลูกค้าและ **supersede Q79 เฉพาะค่าเฉลี่ยนาที/สัปดาห์ในรายงานโรงพยาบาล** (Product Owner ยืนยันในงานนี้): report อ่านเฉพาะวันที่และนาทีของรายการในช่วงเวลา ไม่อ่านชื่อกิจกรรม/โน้ต และเจ้าหน้าที่ยังไม่มีสิทธิ์อ่านรายการบันทึกการออกกำลังกาย (Q56 คงเดิม).  **ฐานความยินยอม (Product Owner ยืนยัน 2026-10-16):** ผู้ป่วยยินยอมให้เปิดเผยค่าเฉลี่ยนี้แก่โรงพยาบาลแล้ว จึงไม่มี disclosure gate (flag ชั่วคราวที่เพิ่มหลัง review ถูกถอดออก). *(2026-10-17: ลูกค้าเลื่อนการตัดสินความยินยอม (จ-6) — runtime คงเดิม แต่ความยินยอมเป็น gate ใน WB-PD-06 ก่อนใช้ข้อมูลผู้ป่วยจริง; ดู §ฌ)* บันทึกเป็นของ `PatientProfile` ไม่ใช่ของโรงพยาบาล ผู้ป่วยที่ผูกกับโรงพยาบาล A และ B ทำให้ทั้งสองโรงพยาบาลเห็นค่าเฉลี่ยเดียวกัน (มี test). การยืนยันนี้บันทึกตามคำยืนยันของ Product Owner ในงานนี้ ไม่ได้ตรวจเอกสารความยินยอมในระบบ; ส่วนอื่นของ WB-PD-06 (Terms, Privacy Policy, ความยินยอมการตลาด) ยังเปิด.
 6. **D7 การบันทึก:** ช่วง 0–100 เป็น DB CHECK (`20261021100000_cvd_risk_score`); ทศนิยม 1 ตำแหน่งตรวจที่ server (`src/shared/clinical/cvd-risk-score.ts`); Baseline/Final Assessment ที่บันทึกก่อนมีช่องนี้แสดง "ยังไม่บันทึก".
 
 ยังเปิด: เส้นทางสุขภาพ (ก-3, U-3/U-6), PAM/PROMs scoring (ก-8), คำผลลัพธ์ (ก-9 / WB-PD-02) และ Phase G (Phase F ปิดใน §ช; เขตความรับผิดชอบปิดใน §ซ — ดำเนินการเป็น Phase H).
@@ -222,7 +222,7 @@ Requirement A: active direct Parent Hospital OWNER manages attach/end of eligibl
 
 [ADR-0014](../adr/0014-operational-hospital-service-areas.md) supersedes only H1's operational attach/detach prohibition and canonical-only area model; H2–H5 are unchanged. Official identity, verification, canonical hierarchy and reconciliation remain master/platform-owned. `HospitalServiceArea` is separate from `HospitalMembership`. Existing Phase H overview/export and STAFF-04 continue using their existing canonical/direct-membership inputs. Ending an operational assignment does not revoke canonical summary access.
 
-Confirmed baseline: one ACTIVE operational Parent per Child, end with confirmation/reason, immutable history, same-Parent reattach by new row, atomic audit, current direct OWNER proof. No approved edit fields exist, so no update API is invented. Missing trusted facility classification fails closed: current Master lacks explicit RPST/operational eligibility; no name/code inference or automatic backfill. Canonical placement must match the chosen Parent until transfer approval is specified; prior other-Parent history blocks self-service transfer. Adoption report is read-only, repeatable and has no apply/import mode. [Phase A handoff](../phases/PHASE_A_HOSPITAL_SERVICE_AREAS.md) records exact services, rollout and Phase B/C contracts.
+Confirmed baseline: one ACTIVE operational Parent per Child, end with confirmation/reason, immutable history, same-Parent reattach by new row, atomic audit, current direct OWNER proof. No approved edit fields exist, so no update API is invented. Missing trusted facility classification fails closed: current Master lacks explicit RPST/operational eligibility; no name/code inference or automatic backfill. Canonical placement must match the chosen Parent until transfer approval is specified; prior other-Parent history blocks self-service transfer. Adoption report is read-only, repeatable and has no apply/import mode. Phase A handoff (`PHASE_A_HOSPITAL_SERVICE_AREAS.md`) records exact services, rollout and Phase B/C contracts.
 
 **Amendment (Product Owner, 2026-10-20, [ADR-0015](../adr/0015-admin-governed-hospital-network.md)):** ผู้ดูแลระบบ (Platform ADMIN) กำหนดบทบาทแม่ข่าย/ลูกข่ายผ่านระบบ, เพิ่มและแก้ชื่อโรงพยาบาลได้; OWNER แม่ข่ายเลือกลูกข่ายที่ยังว่างได้ทุกแห่งโดยไม่ต้องอยู่ใต้แม่ข่ายตาม Master; การย้ายลูกข่ายที่มีแม่ข่ายอยู่แล้วทำโดยผู้ดูแลระบบแบบ atomic พร้อมเหตุผลและ audit. ข้อ classification source และ cross-Parent approval ด้านล่างจึงปิดด้วยการตัดสินใจนี้
 
@@ -441,7 +441,7 @@ Migration `20261126100000_followup_open_round_guard` ปฏิเสธ Program 
 
 ## Report template v2 (2026-12-11)
 
-Product Owner อนุมัติ `Dashboard_App_Demi2.xlsx` เป็น template รายงานของลูกค้า (แทน v1) และวางไว้ที่ `docs/Dashboard App Demi.xlsx` (sha256 `d2419a914d9d682779a6bea32eca63aeb7fc3690e83566ecbaeba6930bca5a28`). แผ่น `Dashboard ภาพรวม` เหมือน v1 ทุกช่อง; แผ่น `รายงานการจัดบริการ` เปลี่ยนคอลัมน์ S–BZ. รายละเอียด column map: [REPORT_TEMPLATE_V2_PR1_HANDOFF.md](../phases/REPORT_TEMPLATE_V2_PR1_HANDOFF.md).
+Product Owner อนุมัติ `Dashboard_App_Demi2.xlsx` เป็น template รายงานของลูกค้า (แทน v1) และวางไว้ที่ `docs/Dashboard App Demi.xlsx` (sha256 `d2419a914d9d682779a6bea32eca63aeb7fc3690e83566ecbaeba6930bca5a28`). แผ่น `Dashboard ภาพรวม` เหมือน v1 ทุกช่อง; แผ่น `รายงานการจัดบริการ` เปลี่ยนคอลัมน์ S–BZ. ดู [ผังคอลัมน์](#ผังคอลัมน์ของไฟล์รายงาน).
 
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
@@ -457,24 +457,63 @@ Product Owner อนุมัติ `Dashboard_App_Demi2.xlsx` เป็น temp
 
 รายการที่เคยเปิดของ PR2 (ทางเลือกสุขภาพ W–Y / BF–BH, เป้าหมายสุขภาพเล็กๆ Z–AA, ปรับแผนใหม่ครั้งที่ 2 AB–AC) ปิดแล้วด้วย [Booklet guideline (2026-12-11)](#booklet-guideline-2026-12-11) G-D8; V2-D7 เหลือเฉพาะ DM / Pre-DM ในแผ่น `คำอธิบาย`
 
-แก้ไข 2026-12-17 (layout ของไฟล์): คอลัมน์วันที่กว้างอย่างน้อย 11 และแถวตีกรอบของ template ถูกตัดให้เท่าจำนวนแถวข้อมูล โดยเว้นหนึ่งแถวก่อน “หมายเหตุ” ([REPORT_DATE_WIDTH_AND_GRID_TRIM.md](../phases/REPORT_DATE_WIDTH_AND_GRID_TRIM.md))
+แก้ไข 2026-12-17 (layout ของไฟล์): คอลัมน์วันที่กว้างอย่างน้อย 11 และแถวตีกรอบของ template ถูกตัดให้เท่าจำนวนแถวข้อมูล โดยเว้นหนึ่งแถวก่อน “หมายเหตุ” (`REPORT_DATE_WIDTH_AND_GRID_TRIM.md`)
 
 ### Report rounds 1-6 only (2026-12-18)
 
-Product Owner ตัดสินให้ไฟล์รายงานแสดงเฉพาะครั้งที่ 1–6 ตาม template ครั้งที่ 7–12 ดูในระบบ แทน FR-D6 และส่วน “ข้อความ Follow-up ครั้งเพิ่มเติมในไฟล์” ของ V2-D8 เฉพาะไฟล์ที่ส่งออก รายละเอียด: [REPORT_SIX_ROUNDS_ONLY.md](../phases/REPORT_SIX_ROUNDS_ONLY.md)
+Product Owner ตัดสินให้ไฟล์รายงานแสดงเฉพาะครั้งที่ 1–6 ตาม template ครั้งที่ 7–12 ดูในระบบ แทน FR-D6 และส่วน “ข้อความ Follow-up ครั้งเพิ่มเติมในไฟล์” ของ V2-D8 เฉพาะไฟล์ที่ส่งออก รายละเอียด: `REPORT_SIX_ROUNDS_ONLY.md`
 
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
 | E3-D1 | ไม่มีคอลัมน์ต่อท้าย template ทั้งสองแผ่น: Dashboard จบที่ AQ, รายงานการจัดบริการจบที่ BZ |
 | E3-D2 | หนึ่งแถวต่อ Program ไม่มีแถวต่อเนื่อง; ไฟล์ใช้เฉพาะ Follow-up 1–4 (ครั้งที่ 3–6) |
-| E3-D3 | คอลัมน์ R (>70%) นับเฉพาะครั้งที่ 3–6; ช่อง After จาก Final Assessment ไม่เปลี่ยน |
+| E3-D3 | คอลัมน์ R (>70%) นับเฉพาะครั้งที่ 3–6 (ไม่มีครั้งที่คำนวณได้ → ว่าง; คำนวณได้แต่ไม่มีครั้งใดเกิน 70% → 0); ช่อง After จาก Final Assessment ไม่เปลี่ยน |
 | E3-D4 | ไฟล์เครือข่าย: “หน่วยบริการ” อยู่ที่ AR / CA; แผ่น `สรุปรายหน่วยบริการ` ไม่เปลี่ยน |
 | E3-D5 | แผ่น `คำอธิบาย` มีแถว “ครั้งที่ 7 ขึ้นไป” บอกที่ดูในระบบด้วยชื่อเมนูจริง |
 | E3-D6 | หน้าจอรายงาน, projection, query, เพดานส่งออก, template, เลขบัตรประชาชน, สิทธิ์, audit, ชื่อไฟล์ และไฟล์แม่ข่าย–ลูกข่าย ไม่เปลี่ยน |
+| E4-D1 | หน้ารายงานโรงพยาบาลโหลด Follow-up ครบทุกครั้งของ Program (สูงสุด 10) |
+| E4-D2 | หน้าจอไม่ชี้ไปไฟล์ Excel สำหรับ Follow-up; ถ้าเกินจำนวนที่แสดงได้ แสดง “แสดง x จาก y รายการ” และลิงก์ “ดูทั้งหมดในรายงานโปรแกรม” ให้ผู้ที่เปิดรายงานนั้นได้ |
+| E4-D3 | หน้าจอไม่ชี้ไปไฟล์ Excel สำหรับแผนสุขภาพ จำนวนแผนที่แสดงไม่เปลี่ยน |
+| E4-D4 | หน้าจอนับผลสำเร็จมากกว่า 70% จากทุกครั้ง (FR-D6) ต่างจากคอลัมน์ R ของไฟล์ |
+| E4-D5 | คอลัมน์ Achieve score ของ Dashboard กว้างอย่างน้อย 8 |
+
+### มติพื้นฐานของไฟล์รายงาน (Product Owner, 2026-10-12)
+
+มติ V2, E3 และโค้ดของไฟล์รายงานอ้างรหัสเหล่านี้
+
+| ข้อ | กติกาที่ใช้จริง |
+| --- | --- |
+| WB-D01, R24A-D11 | “ระหว่างโปรแกรม 1–6” คือครั้งบริการที่ 1–6: ครั้งที่ 1 = Service 1, ครั้งที่ 2 = Goal Plan, ครั้งที่ 3–6 = Follow-up ลำดับที่ 1–4. ครั้งที่ 7 ขึ้นไปใช้ E3-D2 |
+| BR-01 | Before = Baseline ที่ผูกกับ Program, After = Final Assessment. Follow-up ใช้วันที่ให้บริการ และรายการเก่าที่ไม่มีวันที่นั้นใช้วันที่บันทึก |
+| BR-02 | “ทำ” = มีบันทึกกิจกรรมนั้นใน Program, “ไม่ทำ” = ไม่มีบันทึก ไม่ใช่การยืนยันผลการรักษา |
+| BR-03 | เป้าหมายครั้งที่ 2 มาจาก Goal Plan แรกของ Program (รูปแบบช่องตาม V2-D6) |
+| BR-04 | จำนวนวันที่ทำได้ 0–7 ต่อกิจกรรมในช่วง 7 วันก่อนวันให้บริการ; อัตรา = ผลรวมวันที่ทำได้ ÷ ผลรวมวันเป้าหมายของ Goal Plan ที่ Follow-up อ้างอิง ปัดเป็นจำนวนเต็ม; ไม่นับกิจกรรมที่ไม่เกี่ยวข้อง; “>70%” เทียบอัตราส่วนจริงก่อนปัดและต้องมากกว่า 70 |
+| BR-06, BR-07 | แบบฟอร์มติดตามบังคับตอบ ปรับ/ไม่ปรับแผน และ มี/ไม่มีอุปสรรค; หมายเหตุอุปสรรคไม่บังคับและไม่ออกในไฟล์; รายการเก่าที่ไม่มีคำตอบ → ว่างทั้งคู่ |
+| BR-08 | อสม. ที่ดูแล = ผู้ที่ได้รับมอบหมายอยู่ ณ เวลาที่ออกรายงาน |
+
+### ผังคอลัมน์ของไฟล์รายงาน
+
+ข้อมูลเริ่มแถวที่ 9 หนึ่งแถวต่อ Program ค่าคงที่อยู่ใน `src/modules/reporting/services/hospital-report-workbook-service.ts` ช่องคู่ใส่ ✓ ในช่องแรกเมื่อ ทำ/มี/ปรับ และช่องที่สองเมื่อ ไม่ทำ/ไม่มี/ไม่ปรับ ไม่ทราบ → ว่างทั้งสอง
+
+| แผ่น | คอลัมน์ | ค่า | กติกา |
+| --- | --- | --- | --- |
+| ทั้งสองแผ่น | A–G | ลำดับ, ชื่อ, สกุล, เลขบัตร, ระยะเวลาเจ็บป่วย, อสม. ที่ดูแล, วันที่เริ่ม | NID-D1, WB-DF-11, BR-08 |
+| Dashboard | H–P | Before: CVD risk, HbA1c, DTX, น้ำหนัก, BMI, ส่วนสูง, รอบเอว, ความดันตัวบน, ตัวล่าง | BR-01 |
+| Dashboard | Q–AH | ครั้งที่ 1–6 ครั้งละ 3 ช่อง: DTX, น้ำหนัก, Achieve score | R24A-D11, BR-04, AS-D1..D3 |
+| Dashboard | AI–AQ | วันที่สิ้นสุด; After: CVD risk, HbA1c, DTX, น้ำหนัก, BMI, รอบเอว, ความดันตัวบน, ตัวล่าง | BR-01 |
+| รายงานการจัดบริการ | H, I–N | วันที่สิ้นสุด; Before: DTX, น้ำหนัก, PAM, PROMs, ไม้บรรทัดวัดใจ, เวลาออกกำลังกายต่อสัปดาห์ | BR-01, G-D7 |
+| รายงานการจัดบริการ | O–Q, R | After: DTX, น้ำหนัก, เวลาออกกำลังกายต่อสัปดาห์; จำนวนครั้งที่สำเร็จเกิน 70% | BR-01, E3-D3 |
+| รายงานการจัดบริการ | S–T, U–V, W–Y, Z–AA | ครั้งที่ 1: กราฟวัดลอยจม, ตารางกิจวัตร, ทางเลือกสุขภาพ A/B/C, เป้าหมายเล็กๆ | BR-02, G-D8 |
+| รายงานการจัดบริการ | AB–AC, AD–AE, AF, AG–AH, AI | ครั้งที่ 2: ปรับแผน, เป้าหมายอาหาร, มื้อ/สัปดาห์, เป้าหมายออกกำลังกาย, วัน/สัปดาห์ | G-D8, BR-03, V2-D6 |
+| รายงานการจัดบริการ | AJ, AK–AL, AM–AN, AO–AP, AQ, AR, AS, AT | ครั้งที่ 3: วันที่, ทบทวนแผน, อุปสรรค, ความฝันของฉัน, วันที่ทำได้ (อาหาร, ออกกำลังกาย), อัตรา, ผลลัพธ์ | V2-D2..D5, BR-07 |
+| รายงานการจัดบริการ | AU, AV–AW, AX, AY, AZ, BA, BB–BC, BD–BE, BF–BH | ครั้งที่ 4: วันที่, ทบทวนแผน, วันที่ทำได้ (อาหาร, ออกกำลังกาย), อัตรา, ผลลัพธ์, ปรับแผน, อุปสรรค, ทางเลือกสุขภาพ A/B/C | V2-D2..D4, BR-06, G-D8 |
+| รายงานการจัดบริการ | BI, BJ, BK, BL, BM, BN–BO, BP–BQ | ครั้งที่ 5: วันที่, วันที่ทำได้ (อาหาร, ออกกำลังกาย), อัตรา, ผลลัพธ์, ปรับแผน, อุปสรรค | V2-D2, V2-D3, BR-06 |
+| รายงานการจัดบริการ | BR, BS, BT, BU, BV, BW–BX, BY–BZ | ครั้งที่ 6: เหมือนครั้งที่ 5 | V2-D2, V2-D3, BR-06 |
+| ไฟล์เครือข่าย | AR / CA | หน่วยบริการ | E3-D4 |
 
 ## Booklet guideline (2026-12-11)
 
-Product Owner ตัดสิน 2026-12-11: สมุดของลูกค้าสองเล่ม “แนวทางการทำงาน อสม.” และ “สมุดสุขภาพ DiActive Journey” (ทั้งคู่ 9 ต.ค. Final) เป็นแนวทางการจัดบริการครั้งที่ 1–6; business flow ทำตามสมุด และรับ default ที่แนะนำข้อ 1–7. บทวิเคราะห์: `claude/DEMI_GUIDELINE_BOOKLETS_GAP_2026-12-11.md`. การส่งมอบ: [BOOKLET_GUIDELINE_PR2A_HANDOFF.md](../phases/BOOKLET_GUIDELINE_PR2A_HANDOFF.md), [BOOKLET_GUIDELINE_PR2B_HANDOFF.md](../phases/BOOKLET_GUIDELINE_PR2B_HANDOFF.md). ข้อความในสมุดเก็บแบบ verbatim ที่ `src/modules/patient-program/presentation/booklet-texts.ts`
+Product Owner ตัดสิน 2026-12-11: สมุดของลูกค้าสองเล่ม “แนวทางการทำงาน อสม.” และ “สมุดสุขภาพ DiActive Journey” (ทั้งคู่ 9 ต.ค. Final) เป็นแนวทางการจัดบริการครั้งที่ 1–6; business flow ทำตามสมุด และรับ default ที่แนะนำข้อ 1–7. บทวิเคราะห์: `claude/DEMI_GUIDELINE_BOOKLETS_GAP_2026-12-11.md`. การส่งมอบ: `BOOKLET_GUIDELINE_PR2A_HANDOFF.md`, `BOOKLET_GUIDELINE_PR2B_HANDOFF.md`. ข้อความในสมุดเก็บแบบ verbatim ที่ `src/modules/patient-program/presentation/booklet-texts.ts`
 
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
@@ -493,11 +532,11 @@ Product Owner ตัดสิน 2026-12-11: สมุดของลูกค�
 | G-D13 | การเปลี่ยนแปลงของฉัน — บันทึกการเดินทางของฉัน (`MY_CHANGE`, สมุด p.58): ครั้งที่ 1 “ปัจจุบัน” และ “อนาคต” (≤ 1000 บังคับทั้งคู่), ครั้งที่ 5 “3 เดือนต่อมา” (≤ 1000 บังคับ) โดยฟอร์มครั้งที่ 5 แสดง “ปัจจุบัน” และ “อนาคต” ของครั้งที่ 1 แบบอ่านอย่างเดียวด้านบน; คำแนะนำและตัวอย่างจากสมุดเป็น hint/placeholder; รูป “ถ่ายรูปแล้วแปะ” = รูปหลักฐาน (G-D9). ตาราง `PatientProgramServiceOneMyChange` หนึ่งผลต่อครั้ง ทำแบบการ์ดความฝัน (composite key, plan-required trigger, CHECK trim, `roundNumber IN (1, 5)` และ CHECK ช่องตามครั้ง); ผู้บันทึก `PER_ROUND` (ผู้ป่วยเขียนทับเจ้าหน้าที่ไม่ได้, FR-7). “เพิ่มรายการ” เสนอได้เฉพาะครั้งที่ 1 และ 5 (นอกนั้น “การเปลี่ยนแปลงของฉันบันทึกได้ในครั้งที่ 1 และ 5”). ไม่อยู่ใน template รายงาน. แนวทาง: 1 `VITALS, KNOW_SELF, PAM, PROMS, FLOATING_CHART, ROUTINE, HEALTH_CHOICE, MICRO_HABIT, MY_CHANGE`; 5 `VITALS, HEALTH_PLAN_REVIEW, ROUTINE, MY_CHANGE`; ครั้งอื่นเดิม. ครั้งที่เปิดแล้วคงแผนเดิม ไม่มี backfill |
 | G-D14 | ทบทวนเส้นทาง (สมุด p.47): ชื่อจุดเวลา ครั้งที่ 1–6 = 1 สัปดาห์ / 2 สัปดาห์ / 3 สัปดาห์ / 4 สัปดาห์ / 2 เดือน / 5–6 เดือน; “จุดเริ่มต้น” เป็นเครื่องหมายก่อนครั้งที่ 1 บน timeline ไม่ใช่ชื่อของครั้งที่ 1; หมายเหตุใต้ timeline “หมายเหตุ: ไม่ต้องเจาะน้ำตาลทุกครั้ง แต่ให้บันทึกทุกครั้งที่เจาะ”. ไม่ใช้เลขวันของคู่มือ อสม. (1, 7, 14, 21, 1 เดือน, 3 เดือน) |
 
-**สถานะ 2026-12-12:** การปรับให้ตรงกับสมุดทั้งสองเล่มครบแล้ว (PR2a G-D1..G-D9, PR2b G-D10..G-D14; [BOOKLET_GUIDELINE_PR2B_HANDOFF.md](../phases/BOOKLET_GUIDELINE_PR2B_HANDOFF.md)). จำนวน DM / Pre-DM ในหัวรายงานปิดด้วย [C-D1..C-D5](#report-dm--pre-dm-header-counts-2026-12-12)
+**สถานะ 2026-12-12:** การปรับให้ตรงกับสมุดทั้งสองเล่มครบแล้ว (PR2a G-D1..G-D9, PR2b G-D10..G-D14; `BOOKLET_GUIDELINE_PR2B_HANDOFF.md`). จำนวน DM / Pre-DM ในหัวรายงานปิดด้วย [C-D1..C-D5](#report-dm--pre-dm-header-counts-2026-12-12)
 
 ## Report DM / Pre-DM header counts (2026-12-12)
 
-Product Owner นิยาม 2026-12-12: “กลุ่มเสี่ยง = Pre-DM, เบาหวาน = DM” (C-D1). C-D2..C-D5 เป็น engineering default ที่บันทึกไว้ให้ Product Owner ยืนยัน. การส่งมอบ: [REPORT_DM_PREDM_COUNTS_HANDOFF.md](../phases/REPORT_DM_PREDM_COUNTS_HANDOFF.md)
+Product Owner นิยาม 2026-12-12: “กลุ่มเสี่ยง = Pre-DM, เบาหวาน = DM” (C-D1). C-D2..C-D5 เป็น engineering default ที่บันทึกไว้ให้ Product Owner ยืนยัน. การส่งมอบ: `REPORT_DM_PREDM_COUNTS_HANDOFF.md`
 
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
@@ -509,7 +548,7 @@ Product Owner นิยาม 2026-12-12: “กลุ่มเสี่ยง =
 
 ## National ID in the report export (2026-12-12)
 
-Product Owner requirement 2026-12-12: column D "ID" of the report template is the Thai national ID, not the HN; the workbook is submitted to the hospitals' parent agency (ต้นสังกัด), which matches people across hospitals by national ID. PDPA and data-governance items stay with the partner agency (to be told that the export now carries national IDs) and do not block the build. Authority: [ADR-0037](../adr/0037-encrypted-national-id-for-report-export.md). การส่งมอบ: [NATIONAL_ID_EXPORT_HANDOFF.md](../phases/NATIONAL_ID_EXPORT_HANDOFF.md)
+Product Owner requirement 2026-12-12: column D "ID" of the report template is the Thai national ID, not the HN; the workbook is submitted to the hospitals' parent agency (ต้นสังกัด), which matches people across hospitals by national ID. PDPA and data-governance items stay with the partner agency (to be told that the export now carries national IDs) and do not block the build. Authority: [ADR-0037](../adr/0037-encrypted-national-id-for-report-export.md). การส่งมอบ: `NATIONAL_ID_EXPORT_HANDOFF.md`
 
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
@@ -526,4 +565,4 @@ Product Owner requirement 2026-12-12: column D "ID" of the report template is th
 
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
-| UI-LBL-1 | ป้ายทางลัดของพื้นที่ส่วนตัวคือ "Food & Fitness" (Product Owner อนุมัติ 2026-12-13) แก้คำที่ลูกค้าสะกดผิด "Food & Finess" ซึ่งเคยคงไว้ตามคำของลูกค้าภายใต้ UI-01 ([UI_01_CUSTOMER_NAV_ALIGNMENT.md](../phases/UI_01_CUSTOMER_NAV_ALIGNMENT.md)). route `/app/personal/wellness` และ id `food-fitness` ไม่เปลี่ยน. หลักฐานที่บันทึกไว้ใน `docs/verification/` เป็นภาพของสิ่งที่แอปแสดงในเวลานั้นและไม่ถูกแก้ |
+| UI-LBL-1 | ป้ายทางลัดของพื้นที่ส่วนตัวคือ "Food & Fitness" (Product Owner อนุมัติ 2026-12-13) แก้คำที่ลูกค้าสะกดผิด "Food & Finess" ซึ่งเคยคงไว้ตามคำของลูกค้าภายใต้ UI-01 (`UI_01_CUSTOMER_NAV_ALIGNMENT.md`). route `/app/personal/wellness` และ id `food-fitness` ไม่เปลี่ยน. หลักฐานที่บันทึกไว้ใน `docs/verification/` เป็นภาพของสิ่งที่แอปแสดงในเวลานั้นและไม่ถูกแก้ |

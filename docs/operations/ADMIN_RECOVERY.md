@@ -132,7 +132,19 @@ WHERE u."status" = 'PROVISIONED' AND u."authSubject" IS NULL
 GROUP BY u."id" HAVING COUNT(DISTINCT p."hospitalId") > 1;
 ```
 
-Before anyone changes such a record, confirm the person's identity and which Hospital really onboarded them, that no activation row of the User is claimed or used, that no provider identity exists, and that the audit trail is kept. Which Hospital continues is a Product Owner decision. A User that is also an unactivated patient is blocked on purpose: the patient activates first ([ADR-0008](../adr/0008-workforce-provisioning-and-activation.md)).
+Before anyone changes such a record, confirm the person's identity and which Hospital really onboarded them, that no activation row of the User is claimed or used, that no provider identity exists, and that the audit trail is kept. Which Hospital continues is a Product Owner decision.
+
+### Staff access and patient access on one person
+
+The first password belongs to the whole account, so only one flow may set it ([ADR-0008](../adr/0008-workforce-provisioning-and-activation.md)). A refusal below is intended. Do not work around it.
+
+| Account | Staff provisioning and activation | Patient provisioning and activation |
+| --- | --- | --- |
+| New person | Allowed | Allowed |
+| `PROVISIONED`, already a patient | Refused; the patient activates first | Allowed |
+| `PROVISIONED`, pending staff or อสม. access | Allowed, in one Hospital | Refused |
+| `ACTIVE` | Adds the relationship, no new credential | Adds the role and profile, no new credential |
+| Older `PROVISIONED` record with both | Refused at every step, data unchanged | Refused at every step, data unchanged |
 
 ### Never do this by hand
 

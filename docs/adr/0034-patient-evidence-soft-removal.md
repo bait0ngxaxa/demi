@@ -2,7 +2,7 @@
 
 - Status: Accepted (engineering default taken for finding N4, 2026-11-17; open to Product Owner review in the PR)
 - Date: 2026-11-17
-- Amends: [Phase 10D.0 Patient Evidence](../phases/PHASE_10D0_PATIENT_STATUS_ARTIFACTS_WORKING_PROTOTYPE.md), where a `PatientEvidenceArtifact` could only be created.
+- Amends: Phase 10D.0 Patient Evidence (`PHASE_10D0_PATIENT_STATUS_ARTIFACTS_WORKING_PROTOTYPE.md`), where a `PatientEvidenceArtifact` could only be created.
 - Does not change: who may upload or view evidence, the upload pipeline, the short-lived signed URL, ADR-0016 network read (read-only), Service 1 association rules.
 
 ## Context

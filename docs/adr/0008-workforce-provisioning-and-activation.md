@@ -285,7 +285,7 @@ copy link/QR/ใบเปิดใช้งานที่พิมพ์มี 
 - [ADR-0004: Patient Provisioning and First-Time Activation](./0004-patient-provisioning-and-activation.md)
 - [ADR-0005: Server-Side Application Boundary](./0005-server-side-application-boundary.md)
 - [ADR-0006: Transactional Business Operations](./0006-transactional-business-operations.md)
-- [Phase 4A Workforce Provisioning Contract](../phases/PHASE_4A_WORKFORCE_PROVISIONING.md)
+- Phase 4A Workforce Provisioning Contract (`PHASE_4A_WORKFORCE_PROVISIONING.md`)
 
 ## Remediation amendment — review `e61cd8638ca6be450cdc017fd2405475f059fc74`
 
@@ -357,8 +357,8 @@ legacy tokens require reconciliation; the migrations never assume provider rollb
 An unused claimed RESET or unfinished claimed AccountRecovery quarantines global application access at the auth-owned actor and
 exact-session database boundaries, even if the token is revoked/expired and User is ACTIVE.
 Token revocation alone cannot undo a password that may already have changed. Reconciliation
-must not clear a claim simply to permit login. See the [remediation handoff and operator
-runbook](../phases/WORKFORCE_ONBOARDING_V2_REMEDIATION.md). No production provider or data
+must not clear a claim simply to permit login. See the [operator
+runbook](../operations/ADMIN_RECOVERY.md#quarantined-activation-or-reset). No production provider or data
 operations were performed during implementation.
 
 ### Directory and bulk receipts
@@ -407,7 +407,7 @@ Historical decisions above are preserved; these rules are additive.
    provisioning succeeded but activation could never complete. It is a restriction until the
    cross-Hospital first-activation trust semantics are approved; it is not a one-Hospital-per-User rule.
 4. **Stranded legacy rows are not auto-repaired.** See the operator procedure in the
-   [remediation handoff](../phases/WORKFORCE_ONBOARDING_V2_REMEDIATION.md).
+   [recovery runbook](../operations/ADMIN_RECOVERY.md#quarantined-activation-or-reset).
 
 Status: SECURITY_GATED pending product/security owners (independent ownership proof for activating
 workforce authority on an unactivated Patient; cross-Hospital first-activation semantics). Neither
@@ -421,7 +421,7 @@ in the same transaction, from the canonical Person (`PATIENT` role or `PatientPr
 `PatientProfile` and no User is therefore rejected before anything is committed. The reverse direction
 is enforced by Patient provisioning and Patient activation (ADR-0004 amendment): they refuse a
 `PROVISIONED` User with pending workforce authority, so neither flow can invalidate or capture the other's
-first credential. See the [remediation handoff](../phases/WORKFORCE_ONBOARDING_V2_REMEDIATION.md) for the
+first credential. See the [operator runbook](../operations/ADMIN_RECOVERY.md#quarantined-activation-or-reset) for the
 state table, evidence and open decisions.
 
 ## Cross-reference — ADR-0020 self-registration exception (2026-10-22)

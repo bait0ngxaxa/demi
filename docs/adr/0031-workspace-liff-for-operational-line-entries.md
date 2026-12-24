@@ -2,7 +2,7 @@
 
 - Status: Accepted (Product Owner direction, 2026-11-08)
 - Date: 2026-11-08
-- Supersedes in part: the "ลิงก์เมนูงานเปิด **เว็บ DEMI ปกติ** … ไม่ใช่ LIFF" decision of [Phase LINE-QA.A — Hybrid Quick Action Rich Menu](../phases/PHASE_LINE_QA_A_HYBRID_QUICK_ACTION_RICH_MENU.md), for operational entries launched from LINE only.
+- Supersedes in part: the "ลิงก์เมนูงานเปิด **เว็บ DEMI ปกติ** … ไม่ใช่ LIFF" decision of Phase LINE-QA.A — Hybrid Quick Action Rich Menu (`PHASE_LINE_QA_A_HYBRID_QUICK_ACTION_RICH_MENU.md`), for operational entries launched from LINE only.
 - Amends: [ADR-0009](./0009-demi-line-oa-liff-identity-and-messaging.md) decision 1 (one more LIFF app in the same DEMI LINE Login channel). Every other ADR-0009 decision is unchanged.
 - Superseded in part (2026-11-17): the MINI parts of this ADR (decisions 2, 8 and 11, the `mini` session dimension and the MINI items below) are superseded by [ADR-0035](./0035-retire-line-mini-app.md); the MINI App is retired.
 - Does not change: DEMI authentication, login-return allowlist, Role + Capability + Scope authorization, Account LIFF, Account Link/Unlink/Full Disconnection/Recovery, the MINI App channel and its scoped routes, Rich Menu catalog/role presentation (Option C), notifications, database schema.
@@ -57,7 +57,7 @@ The round-3 decision to retain the initialization/redirect race is superseded. P
 
 The production Next smoke now checks an initial public document with no auth redirect, then separately requests RSC and verifies the existing exact login return. The Playwright harness runs the actual Next route tree, protected layout, Supabase SSR session cookies, DEMI login server action and disposable PostgreSQL fixture. Its isolated source copy aliases only the external LINE SDK; a local Supabase provider returns signed synthetic JWTs and current-session responses. No production test flag, session bypass or mock loader is introduced. The harness logs document, module, init, SDK redirect, RSC and History API events. Delayed module loading and delayed init both precede any protected RSC/navigation; timeout and rejection do not advance. Browser tests are Chromium evidence, not Android/iOS LINE evidence.
 
-See [the remediation evidence and commands](../engineering/WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md) for the 13-step lifecycle timeline, claims A/B/C, SDK source paths, regression matrix, reproducible old-HEAD failure and test limitations.
+See [the lifecycle reference](../engineering/WORKSPACE_LIFF_LIFECYCLE_REMEDIATION.md) for the 13-step lifecycle timeline, the identity and restoration rules, the SDK facts, the test scenarios and commands, and the test limits.
 
 ## Open questions for UAT
 

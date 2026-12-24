@@ -50,4 +50,4 @@ The code cannot do these:
 
 - Patients see appointments only through the ordinary pages (`/app/personal/appointments`), opened from the Workspace LIFF or a browser.
 - An open tab from before the deploy may show the ordinary `/line/account` link until its next Workspace entry. This is presentation only and never grants access.
-- Historical phase documents about MINI (Phase 17J.3A/3B, LINE-QA.B1–B2.4) stay as records; [docs/phases/README.md](../phases/README.md) points here.
+- Historical phase documents about MINI (Phase 17J.3A/3B, LINE-QA.B1–B2.4) are records only. Since 2026-12-24 they live in git history: `git show cafc70f:docs/phases/<FILE>.md`.

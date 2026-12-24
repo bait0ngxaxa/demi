@@ -34,7 +34,7 @@ Use local geometry and filename-prefixed IDs for definitions such as gradients. 
 
 See the [preview, fixture and rollout instructions](../verification/rich-menu-visual-identity/README.md).
 
-## Phase VI.5 Home destination inventory
+## Home destinations
 
 The approved Home previews retain the four-column mobile grid, horizontal Patient cards and grouped Work tool lists. Color and depth are confined to the artwork. The [Home mapping](../../src/components/home/home-artwork.ts) reads destination semantics from already-projected links. Hospital and relationship locators stay in the link, while a report scope, appointment tab or contact fragment can select a distinct drawing. Legacy service-task redirects share the service coordination drawing. LINE's type is derived from its original tone table and covers its original eleven keys.
 
@@ -61,11 +61,11 @@ The approved Home previews retain the four-column mobile grid, horizontal Patien
 
 Home reuses five existing identities and adds eleven. The new drawings use a warm family portrait, blue hospital telephone, plus-marked calendar, teal patient folder, indigo report and report stack, staff card with a shield, amber megaphone and open book, and green spreadsheet import and facility network. The mobile overflow tile `/app/more` keeps its existing ellipsis. Unknown links retain their prior presentation: glyph for mobile/Patient cards and text-only for Work tool rows. Platform system tools retain their existing presentation. Patient + Work accounts see the same artwork for the links already available within each workspace. Restricted workspaces display only projected destinations. The assigned-patient directory can appear in the Work hero or shell, OSM assignment appears in navigation and care flows, and service requests appear in Shared Actions. Those entries sit outside the approved shortcut surfaces.
 
-The [current canonical contact sheet](../verification/visual-identity-consolidation/artwork-contact.png) shows every registered SVG at 128, 32, 40, 48 and 56 px. The [Phase VI.5 sheet](../verification/home-visual-identity/artwork-contact.png) remains the evidence for its 22 drawings.
+The [current canonical contact sheet](../verification/visual-identity-consolidation/artwork-contact.png) shows every registered SVG at 128, 32, 40, 48 and 56 px.
 
-The [shared Home grid](../../src/components/home/home-shortcut-grid.tsx) reserves the existing 60 px mobile icon surface for the 56 px drawing and uses 40 px artwork within horizontal desktop Patient cards. The [Work tool list](../../src/components/home/work-home-tool-groups.tsx) uses 32 px artwork inside the existing full-row link. [CanonicalArtwork](../../src/components/artwork/canonical-artwork.tsx) renders the registry's local SVG with explicit square dimensions and decorative alternative text. The visible label names the link. Work Home uses its existing system scope to preserve governance presentation. Keep LIFF, workspace headers, sidebar and bottom navigation changes for their respective phases.
+The [shared Home grid](../../src/components/home/home-shortcut-grid.tsx) reserves the existing 60 px mobile icon surface for the 56 px drawing and uses 40 px artwork within horizontal desktop Patient cards. The [Work tool list](../../src/components/home/work-home-tool-groups.tsx) uses 32 px artwork inside the existing full-row link. [CanonicalArtwork](../../src/components/artwork/canonical-artwork.tsx) renders the registry's local SVG with explicit square dimensions and decorative alternative text. The visible label names the link. Work Home uses its existing system scope to preserve governance presentation.
 
-## Phase VI.6 Workspace LIFF entry
+## Workspace LIFF entry
 
 The public Workspace LIFF entry (`WorkspaceLiffEntryScreen` in [the root entry](../../app/workspace-liff-entry.tsx)) renders before DEMI knows the actor, so it cannot use a Patient, OSM, Hospital or account-linking drawing. It uses one generic identity, `workspace-entry` (`workspace-entry.svg`): a DEMI green application window with a neutral tile grid and an entry arrow. It has no check mark, lock, card, chain or person, so it never suggests sign-in, LINE linking, verified identity, granted access or loaded data. LINE's illustration type keeps its original eleven keys.
 
@@ -75,11 +75,11 @@ The public Workspace LIFF entry (`WorkspaceLiffEntryScreen` in [the root entry](
 | Progress | `CONTINUING`, `INITIALIZING`, `REDIRECTING` | A quarter `brand` arc spinning on the disc's border track (`motion-safe:animate-spin`), `aria-busy="true"` and the existing five-second slow-loading hint |
 | Failure or unavailable | `INIT_FAILED`, `UNAVAILABLE`, `NAVIGATION_INVALID`, `LOOP_STOPPED`, `CONTINUATION_FAILED` | No arc; a 38 px `warning-soft` attention badge with a 3 px `canvas` border at the disc's bottom right, and no busy state. A "ปิดหน้านี้" button (`liff.closeWindow()`) appears only when this document's SDK reported the LINE client |
 
-The copy, live region and heading association are unchanged; ENTRY-A (2026-12-10) removed the panel and added a "ปิดหน้านี้" control shown only in error states inside the LINE client. All five failure states share one restrained warning treatment, keeping their existing meanings and adding no categories. The SVG is a static same-origin file under `/assets/artwork/`. Proxy treats it as a static asset before the document rewrite. The Home grid, Work tools, workspace headers, sidebar, bottom navigation and Account LIFF keep their existing presentation. See [the verification record](../verification/workspace-liff-visual-identity/README.md).
+The copy, live region and heading association are unchanged; ENTRY-A (2026-12-10) removed the panel and added a "ปิดหน้านี้" control shown only in error states inside the LINE client. All five failure states share one restrained warning treatment, keeping their existing meanings and adding no categories. The SVG is a static same-origin file under `/assets/artwork/`. Proxy treats it as a static asset before the document rewrite. The Home grid, Work tools, workspace headers, sidebar, bottom navigation and Account LIFF keep their existing presentation.
 
-## Phase VI.7 Workspace headers
+## Workspace headers
 
-The header family keeps four separate jobs. Phase VI.7 adds decorative artwork to three of them and does not merge them.
+The header family keeps four separate jobs. Three of them can show decorative artwork. Do not merge them.
 
 | Component | Job | Artwork |
 | --- | --- | --- |
@@ -103,9 +103,9 @@ HEADER-H1 (2026-12-19) added the raised tiles, the glyph tile and the background
 | Mobile root `AppHeader`, Personal workspace | `workspace-entry` |
 | Mobile root `AppHeader`, `work` or unresolved | None. The client context cannot tell governance from operational work. |
 
-Module headers use the `MODULE_HEADER_ARTWORK` key that their Home shortcut, or LINE action, already uses. Detail, form, import-step, assessment, recovery, confirmation and error headers have no artwork; they show the glyph tile. `PageHeaderSkeleton`, `DirectorySkeleton`, `FormSkeleton` and `HomeHeroSkeleton` take an opt-in `artwork` flag. It reserves the same blank tile ([shared sizes](../../src/components/artwork/header-artwork-size.ts)) and never shows an identity before the context is known. No artwork was added; the registry stays at 23 drawings. The [module header inventory](../verification/workspace-header-visual-identity/module-header-inventory.md) lists every integrated route, and the [verification record](../verification/workspace-header-visual-identity/README.md) holds the browser evidence.
+Module headers use the `MODULE_HEADER_ARTWORK` key that their Home shortcut, or LINE action, already uses. Detail, form, import-step, assessment, recovery, confirmation and error headers have no artwork; they show the glyph tile. `PageHeaderSkeleton`, `DirectorySkeleton`, `FormSkeleton` and `HomeHeroSkeleton` take an opt-in `artwork` flag. It reserves the same blank tile ([shared sizes](../../src/components/artwork/header-artwork-size.ts)) and never shows an identity before the context is known. No artwork was added; the registry stays at 23 drawings. The `MODULE_HEADER_ARTWORK` map in [the header artwork module](../../src/components/artwork/workspace-header-artwork.ts) lists every module that opts in.
 
-## Phase VI.8 Compact navigation
+## Compact navigation
 
 Hybrid Navigation shows Concept D in the desktop sidebar and the mobile bottom navigation without changing their layout. Navigation stays clear first: only the current item changes.
 
@@ -119,20 +119,20 @@ Hybrid Navigation shows Concept D in the desktop sidebar and the mobile bottom n
 
 The current fill, text colour, weight and `aria-current` are unchanged, so the current item reads the same without the drawing or without colour.
 
-**Compact variants.** [The compact registry](../../src/lib/artwork/compact-registry.ts) registers 17 variants of existing canonical identities in `public/assets/artwork-compact/`. Each keeps its canonical key and file name. A compact drawing uses a `0 0 32 32` grid with 2 units clear, a dark underside offset 2 units, a flat face, and only colours from its canonical drawing, with no gradients. Draw marks at 1.5–2.4 units with round caps, and check them at 20, 24, 26 and 32 px on the active fill and on white (`npm run artwork:compact-contact-sheet`). Add a variant only for an identity that a navigation destination uses. See the [inventory](../verification/navigation-visual-identity/compact-artwork-inventory.md).
+**Compact variants.** [The compact registry](../../src/lib/artwork/compact-registry.ts) registers 17 variants of existing canonical identities in `public/assets/artwork-compact/`. Each keeps its canonical key and file name. A compact drawing uses a `0 0 32 32` grid with 2 units clear, a dark underside offset 2 units, a flat face, and only colours from its canonical drawing, with no gradients. Draw marks at 1.5–2.4 units with round caps, and check them at 20, 24, 26 and 32 px on the active fill and on white (`npm run artwork:compact-contact-sheet`). Add a variant only for an identity that a navigation destination uses.
 
-**Mapping.** [`resolveNavigationArtwork`](../../src/components/artwork/navigation-artwork.ts) maps the projected href to an identity after projection. It never reads labels, glyph names or permissions, and never changes the href or the current state. The Work Home `/app` keeps its glyph because it is also the Platform governance Home. "ข้อมูลสุขภาพ" keeps its glyph because no identity is justified yet. See the [semantic mapping](../verification/navigation-visual-identity/semantic-mapping-inventory.md).
+**Mapping.** [`resolveNavigationArtwork`](../../src/components/artwork/navigation-artwork.ts) maps the projected href to an identity after projection. It never reads labels, glyph names or permissions, and never changes the href or the current state. The Work Home `/app` keeps its glyph because it is also the Platform governance Home. "ข้อมูลสุขภาพ" keeps its glyph because no identity is justified yet.
 
 **Surfaces.**
 
 | Surface | Treatment |
 | --- | --- |
 | [`AppSidebar`](../../src/components/app-shell/app-sidebar.tsx) expanded list and collapsed rail | `NavigationList activeArtwork`. Rows stay 40 px, the label offset and dot position are unchanged, the rail icon stays centred |
-| Desktop brand row | 32 px `workspace-entry` beside the wordmark in the Personal workspace only, the Phase VI.7 `AppHeader` rule. Work, Platform governance and the collapsed rail keep the original row, still 72 px |
+| Desktop brand row | 32 px `workspace-entry` beside the wordmark in the Personal workspace only, the same rule as `AppHeader`. Work, Platform governance and the collapsed rail keep the original row, still 72 px |
 | [`MobileBottomNavigation`](../../src/components/app-shell/mobile-bottom-navigation.tsx) | Current tab only. The bar stays 64 px with the same tabs, labels and links |
 | `WorkspaceSwitch`, mobile More hub, `MobileTopBar` | Unchanged. `NavigationList` artwork is opt-in, and the More hub has its own component |
 
-[`NavigationIcon`](../../src/components/app-shell/navigation-icon.tsx) is the one icon slot both surfaces share. [`CompactNavigationArtwork`](../../src/components/artwork/compact-navigation-artwork.tsx) renders a decorative `img` (`alt=""`, `aria-hidden`, 24 × 24, `-m-0.5`) that is never focusable. The ordinary browser and Workspace LIFF use the same components. See the [verification record](../verification/navigation-visual-identity/README.md).
+[`NavigationIcon`](../../src/components/app-shell/navigation-icon.tsx) is the one icon slot both surfaces share. [`CompactNavigationArtwork`](../../src/components/artwork/compact-navigation-artwork.tsx) renders a decorative `img` (`alt=""`, `aria-hidden`, 24 × 24, `-m-0.5`) that is never focusable. The ordinary browser and Workspace LIFF use the same components.
 
 ## Current contract and contributor guide
 
@@ -162,7 +162,7 @@ Dependency direction is **canonical semantic identity → presentation variant �
 
 4. For an approved Home shortcut, extend `resolveHomeArtwork` using the already projected href. Use the existing cards and rows for rendering. For navigation, extend `resolveNavigationArtwork` only when the already projected destination has a registered compact variant. `NavigationIcon` handles the current-item gate and glyph fallback. Keep artwork decorative and static, retain explicit dimensions, and leave the visible label or link accessible name in charge.
 5. Keep the glyph for inactive items, utilities, unsupported destinations and ambiguous Work Home navigation. Keep platform governance, `MobileTopBar`, transactional and detail headers, the workspace switch and Mobile More outside the artwork opt-ins. The restricted Work Home hero uses its existing neutral mark. Network reporting uses full artwork on its landing and Home shortcut and has no separate navigation item or compact variant.
-6. Run the registry, contact-sheet, surface mapping and affected header or navigation tests. Use the declared mobile-layout profiles for responsive or accessibility changes, including collapsed desktop and pending navigation when relevant. Capture with synthetic accounts and the disposable database. Reserve separate manifest-managed output and comparison directories under `.artifacts/`. Keep current-state assertions and historical before/after evidence tied to their own contracts. [Mobile layout audit](../engineering/MOBILE_LAYOUT_AUDIT.md)
+6. Run the registry, contact-sheet, surface mapping and affected header or navigation tests. Use the declared mobile-layout profiles for responsive or accessibility changes, including collapsed desktop and pending navigation when relevant. Capture with synthetic accounts and the disposable database. Reserve separate manifest-managed output and comparison directories under `.artifacts/`. [Mobile layout audit](../engineering/MOBILE_LAYOUT_AUDIT.md)
 7. Review LINE asset changes separately with the deterministic fixture and offline preview workflow. Preserve the eleven-key boundary unless the LINE scope explicitly changes. Artwork work in the app does not require regenerating provider images or running provider operations. [LINE Rich Menu evidence](../verification/rich-menu-visual-identity/README.md)
 
-Run `npm run artwork:contact-sheet` and `npm run artwork:compact-contact-sheet` to generate both [current sheets](../verification/visual-identity-consolidation/) directly from the registries. Use the lockfile-pinned Sharp native renderer (libvips and librsvg) with a monospace font available to its SVG text renderer. Exact PNG reproduction requires the same OS, native renderer and installed font configuration. The compact sheet shows 20, 24, 26 and 32 px on white and the active fill. Phase-specific sheets remain with their original evidence.
+Run `npm run artwork:contact-sheet` and `npm run artwork:compact-contact-sheet` to generate both current sheets, [full](../verification/visual-identity-consolidation/artwork-contact.png) and [compact](../verification/visual-identity-consolidation/compact-artwork-contact.png), directly from the registries. Use the lockfile-pinned Sharp native renderer (libvips and librsvg) with a monospace font available to its SVG text renderer. Exact PNG reproduction requires the same OS, native renderer and installed font configuration. The compact sheet shows 20, 24, 26 and 32 px on white and the active fill.

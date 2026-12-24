@@ -5,7 +5,7 @@ const WELLNESS_LABEL = CUSTOMER_TOP_MENU.find(({ id }) => id === "food-fitness")
 const LABEL_FIELDS = ["text", "name", "label", "tooltip"] as const;
 
 /**
- * The reviewed audit summaries under docs/verification were captured before the owner-approved "Food & Fitness"
+ * The two reviewed audit summaries that remain under docs/verification (Home and Navigation) were captured before the owner-approved "Food & Fitness"
  * spelling correction (docs/requirements/WB_ALIGNMENT_DECISIONS.md, "UI label correction (2026-12-13)"). They stay
  * exactly as captured; checks that validate them against today's profile read them through this, which gives every
  * captured `/app/personal/wellness` link today's label and leaves everything else as recorded.

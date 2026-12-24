@@ -74,4 +74,4 @@ Hospital-led onboarding ทำให้ role และ membership เกิด�
 - [Architecture Baseline: Hospital Owner](../architecture/DEMI_ARCHITECTURE_BASELINE.md#8-hospital-owner-is-not-platform-admin)
 - [Architecture Baseline: Signup and Onboarding](../architecture/DEMI_ARCHITECTURE_BASELINE.md#9-signup-and-onboarding-strategy)
 - [Architecture Baseline: Staff and OSM Provisioning](../architecture/DEMI_ARCHITECTURE_BASELINE.md#10-staff-and-osm-are-provisioned-not-self-assigned)
-- [Phase 3A Hospital Onboarding Contract](../phases/PHASE_3A_HOSPITAL_ONBOARDING.md)
+- Phase 3A Hospital Onboarding Contract (`PHASE_3A_HOSPITAL_ONBOARDING.md`)

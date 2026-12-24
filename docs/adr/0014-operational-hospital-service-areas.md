@@ -46,4 +46,4 @@ The cost is an explicit source-classification prerequisite and deliberately unav
 
 Approve the authoritative facility classification source and its ingestion/revocation process; approved operational edit fields; cross-Parent transfer approval; Patient read fields/purpose/privacy/record-time rules; Phase C management UX and any reporting source switch. H2–H5 and all existing real-data disclosure conditions remain separate.
 
-Exact services, rollout and integration map: [Phase A handoff](../phases/PHASE_A_HOSPITAL_SERVICE_AREAS.md). This decision does not mark the full responsibility-area or Patient-access flow complete.
+Exact services, rollout and integration map: Phase A handoff (`PHASE_A_HOSPITAL_SERVICE_AREAS.md`). This decision does not mark the full responsibility-area or Patient-access flow complete.

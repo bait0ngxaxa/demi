@@ -4,7 +4,7 @@
 
 `DEMI CI` runs five independent jobs on separate isolated GitHub-hosted VMs, without `needs` dependencies. All five must pass for a green baseline; failures propagate without retries, exclusions or `continue-on-error`. Runner availability/account concurrency can delay otherwise independent jobs. It runs for pull requests targeting `main` and via `workflow_dispatch`. There is no push-to-main, schedule or deployment trigger. Concurrency is scoped to workflow and PR/ref; a running job is not cancelled by a newer run. GitHub may replace an older pending run with the latest pending run in the same group. Different refs have separate ephemeral databases.
 
-This removes local desktop contention from routine CI verification; it does not establish a performance improvement or resolve the intermittent historical 5-second deadlines. See [the engineering closure evidence](FINAL_ENGINEERING_CLOSURE.md), including the two subsequent local full passes and the unresolved timing cause.
+This removes local desktop contention from routine CI verification; it does not establish a performance improvement or resolve the intermittent historical 5-second deadlines. The cause of those deadlines was never proven. If they return, collect CPU, database and host evidence from the failing run before you change a deadline.
 
 ## Jobs and command dependencies
 
