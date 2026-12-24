@@ -50,7 +50,7 @@ function program(index: number, givenName: string, followupCount = 0): HospitalR
       hospitalNumber: { state: "RECORDED", value: `HN-${index}` },
     },
     currentRelationshipOsmAssignment: { state: "MISSING" },
-    lifecycle: { status: PatientProgramStatus.ACTIVE, startedAt: "2026-08-17T05:00:00.000Z", completedAt: { state: "NOT_RECORDED" } },
+    lifecycle: { status: PatientProgramStatus.ACTIVE, startedAt: "2026-08-17T05:00:00.000Z", completedAt: { state: "NOT_RECORDED" }, careEndedAt: null },
     baseline: { state: "MISSING" },
     serviceOne: {
       routine: { state: "MISSING" },
@@ -86,7 +86,7 @@ function counts(
   return {
     patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: relationships },
     relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: withoutProgram },
-    programs: { grain: "PATIENT_PROGRAM", total: active + completed, active, completed },
+    programs: { grain: "PATIENT_PROGRAM", total: active + completed, active, completed, careEnded: 0 },
     classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes, risk },
   };
 }
@@ -204,6 +204,27 @@ describe("ADR-0025 network report workbook", () => {
     expect(summary.rowCount).toBe(4);
     expect(JSON.stringify(rows)).not.toContain("แม่หนึ่ง");
     expect(JSON.stringify(rows)).not.toMatch(/P-001|C-002/u);
+  });
+
+  it("adds one column for the Programs closed by the end of care when ended care is included (ADR-0045)", async () => {
+    const withEnded = (summary: HospitalReportingSummary, careEnded: number): HospitalReportingSummary =>
+      ({ ...summary, programs: { ...summary.programs, total: summary.programs.total + careEnded, careEnded } });
+    const dataset = networkDataset();
+    const workbook = await load(await generateNetworkReportWorkbook({
+      ...dataset,
+      cohort: "INCLUDE_ENDED",
+      counts: withEnded(dataset.counts, 3),
+      hospitals: [{ ...parentSection, counts: withEnded(parentSection.counts, 2) }, { ...childSection, counts: withEnded(childSection.counts, 1) }],
+    }));
+    const summary = sheet(workbook, SUMMARY);
+
+    expect([1, 2, 3, 4].map((row) => (summary.getRow(row).values as unknown[]).slice(1))).toEqual([
+      ["หน่วยบริการ", "ประเภท", "จำนวนเคส", "Program ทั้งหมด", "ACTIVE", "COMPLETED", "สิ้นสุดการดูแลก่อนจบ", "ความสัมพันธ์ที่ยังไม่มี Program", "เบาหวาน (DM)", "กลุ่มเสี่ยง (Pre-DM)"],
+      ["โรงพยาบาลแม่ข่าย", "แม่ข่าย", 3, 4, 2, 0, 2, 1, 2, 1],
+      ["รพ.สต.ลูกข่าย ก", "ลูกข่าย", 1, 2, 1, 0, 1, 0, 0, 1],
+      ["รวม", "", 4, 6, 3, 0, 3, 1, 2, 2],
+    ]);
+    expect(sheet(workbook, SERVICE).getCell("F4").value).toBe("3 / 0 / 3");
   });
 
   it("tells a same-named Child apart by its Parent in the unit column and summary, never by code", async () => {

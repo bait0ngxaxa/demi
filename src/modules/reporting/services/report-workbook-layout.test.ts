@@ -49,7 +49,7 @@ function program(index: number, followupCount = 0): HospitalReportProgramRow {
       hospitalNumber: { state: "RECORDED", value: `HN-${index}` },
     },
     currentRelationshipOsmAssignment: { state: "MISSING" },
-    lifecycle: { status: PatientProgramStatus.COMPLETED, startedAt: "2026-08-17T05:00:00.000Z", completedAt: { state: "RECORDED", value: "2026-11-17T05:00:00.000Z" } },
+    lifecycle: { status: PatientProgramStatus.COMPLETED, startedAt: "2026-08-17T05:00:00.000Z", completedAt: { state: "RECORDED", value: "2026-11-17T05:00:00.000Z" }, careEndedAt: null },
     baseline: { state: "MISSING" },
     serviceOne: {
       routine: { state: "MISSING" },
@@ -89,7 +89,7 @@ function dataset(dataRowCount: number): HospitalReportingDataset {
     counts: {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: programs.length },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
-      programs: { grain: "PATIENT_PROGRAM", total: programs.length, active: 0, completed: programs.length },
+      programs: { grain: "PATIENT_PROGRAM", total: programs.length, active: 0, completed: programs.length, careEnded: 0 },
       classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 },
     },
     programs,

@@ -3,11 +3,11 @@ import type { RoundReport } from "./round-report-projection";
 import type {
   FollowupActivityProgressStatus,
   PatientProgramHealthChoiceOption,
-  PatientProgramStatus,
 } from "@prisma/client";
 
 import type { FollowupAchievement } from "@/modules/followups/domain/followup-achievement";
 import type { GoalActivityCategory } from "@/modules/goals/domain/goal-templates";
+import type { PatientProgramDisplayState } from "@/modules/patient-program/domain/patient-program-display-state";
 import type { HospitalReportCohort, HospitalReportFilters } from "@/modules/reporting/schemas/hospital-report-schemas";
 
 export type HospitalReportUnavailableReason =
@@ -100,9 +100,12 @@ export type HospitalReportProgramRow = {
     assignedAt: string;
   }>;
   lifecycle: {
-    status: PatientProgramStatus;
+    /** ADR-0045: CARE_ENDED only with the INCLUDE_ENDED cohort. */
+    status: PatientProgramDisplayState;
     startedAt: string;
     completedAt: HospitalReportFact<string>;
+    /** Set only for a CARE_ENDED Program; it is not a completion date. */
+    careEndedAt: string | null;
   };
   baseline: HospitalReportRecord<{
     recordedOn: string;
@@ -196,7 +199,7 @@ export type HospitalReportingPageProjection = {
   /** Full-cohort Program record-presence counts; independent of filters and pagination. */
   serviceProcess: HospitalReportingServiceProcessSummary;
   filters: HospitalReportFilters;
-  roundProgress: { rounds: readonly number[]; afterRecorded: number; completed: number };
+  roundProgress: { rounds: readonly number[]; afterRecorded: number; completed: number; careEnded: number };
   page: {
     items: readonly HospitalReportCompactProgramRow[];
     total: number;
@@ -214,7 +217,12 @@ export type HospitalReportingRelationshipSummary = {
   programs: { grain: "PATIENT_PROGRAM"; total: number; active: number; completed: number };
 };
 
-export type HospitalReportingSummary = HospitalReportingRelationshipSummary & {
+/** ADR-0045: `active` excludes the Programs that the end of care closed; total = active + completed + careEnded. */
+export type HospitalReportingCohortSummary = Omit<HospitalReportingRelationshipSummary, "programs"> & {
+  programs: HospitalReportingRelationshipSummary["programs"] & { careEnded: number };
+};
+
+export type HospitalReportingSummary = HospitalReportingCohortSummary & {
   /**
    * C-D1/C-D2: relationships of the same cohort as patientHospitalRelationships whose Patient profile's current
    * PatientClassification is DIABETES (DM) or RISK (Pre-DM). Unclassified Patients are in neither count.

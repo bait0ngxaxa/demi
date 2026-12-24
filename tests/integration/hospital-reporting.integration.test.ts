@@ -497,7 +497,8 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     await prisma.patientProgramServiceOneFloatingChart.create({ data: { patientProgramId: programAt(2), roundNumber: 1, recordedByUserId: owner.userId } });
     await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(3), roundNumber: 4, recordedByUserId: owner.userId } });
     const active = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id });
-    expect(active.roundProgress).toEqual({ rounds: [1, 1, 1, 1, 1, 1, 1], afterRecorded: 1, completed: 2 });
+    expect(active.roundProgress).toEqual({ rounds: [1, 1, 1, 1, 1, 1, 1], afterRecorded: 1, completed: 2, careEnded: 0 });
+    expect(active.counts.programs).toEqual({ grain: "PATIENT_PROGRAM", total: 10, active: 8, completed: 2, careEnded: 0 });
     expect(active.serviceProcess).toEqual({
       programsWithRoutineRecord: { grain: "PATIENT_PROGRAM", value: 1 },
       programsWithFloatingChartRecord: { grain: "PATIENT_PROGRAM", value: 1 },
@@ -509,23 +510,36 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     expect(active.page.total).toBe(10);
     const history = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id, cohort: "INCLUDE_ENDED" });
     expect(history.serviceProcess.programsWithRoutineRecord.value).toBe(2);
-    expect(history.roundProgress).toEqual({ rounds: [1, 1, 1, 2, 1, 1, 1], afterRecorded: 2, completed: 3 });
+    // ADR-0045: care ended with Programs 8 and 12 open (12 already has After); 13 was completed before and stays completed.
+    expect(history.roundProgress).toEqual({ rounds: [1, 1, 1, 1, 1, 1, 1], afterRecorded: 1, completed: 3, careEnded: 2 });
+    expect(history.counts.programs).toEqual({ grain: "PATIENT_PROGRAM", total: 13, active: 8, completed: 3, careEnded: 2 });
     for (const report of [active, history]) {
       expect(report.roundProgress.rounds.reduce((sum, count) => sum + count, 0)
-        + report.roundProgress.afterRecorded + report.roundProgress.completed).toBe(report.counts.programs.total);
+        + report.roundProgress.afterRecorded + report.roundProgress.completed + report.roundProgress.careEnded).toBe(report.counts.programs.total);
       const bucketIds: string[] = [];
-      for (const progress of ["0", "1", "2", "3", "4", "5", "6", "AFTER_RECORDED", "COMPLETED"]) {
+      for (const progress of ["0", "1", "2", "3", "4", "5", "6", "AFTER_RECORDED", "COMPLETED", "CARE_ENDED"]) {
         const filtered = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id, cohort: report.cohort, progress });
         const expectedIds = progress === "COMPLETED" ? [programs[7], programs[11], ...(report.cohort === "INCLUDE_ENDED" ? [programs[13]] : [])]
-          : progress === "AFTER_RECORDED" ? [programs[10], ...(report.cohort === "INCLUDE_ENDED" ? [programs[12]] : [])]
-            : [programs[Number(progress)], ...(progress === "3" && report.cohort === "INCLUDE_ENDED" ? [programs[8]] : [])];
+          : progress === "CARE_ENDED" ? (report.cohort === "INCLUDE_ENDED" ? [programs[8], programs[12]] : [])
+            : progress === "AFTER_RECORDED" ? [programs[10]] : [programs[Number(progress)]];
         expect(filtered.page.items.map((row) => row.patientProgramId).sort()).toEqual(expectedIds.sort());
         expect(filtered.page.total).toBe(expectedIds.length);
         bucketIds.push(...filtered.page.items.map((row) => row.patientProgramId));
       }
       expect(bucketIds).toHaveLength(report.counts.programs.total);
       expect(new Set(bucketIds).size).toBe(report.counts.programs.total);
+      const { active: activeCount, completed, careEnded } = report.counts.programs;
+      for (const [status, expected] of [["ACTIVE", activeCount], ["COMPLETED", completed], ["CARE_ENDED", careEnded]] as const) {
+        const filtered = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id, cohort: report.cohort, status });
+        expect(filtered.page.total).toBe(expected);
+        expect(filtered.page.items.every(({ lifecycle }) => lifecycle.status === status && (lifecycle.careEndedAt !== null) === (status === "CARE_ENDED"))).toBe(true);
+      }
     }
+    const closedRequest = { hospitalId: hospital.id, cohort: "INCLUDE_ENDED", status: "CARE_ENDED", pageSize: 1 };
+    const closedFirst = await getHospitalReportingPage(owner.actor, closedRequest);
+    const closedSecond = await getHospitalReportingPage(owner.actor, { ...closedRequest, cursor: closedFirst.page.nextCursor });
+    expect([...closedFirst.page.items, ...closedSecond.page.items].map((row) => row.patientProgramId).sort()).toEqual([programs[8], programs[12]].sort());
+    expect(closedSecond.page.nextCursor).toBeNull();
     const byName = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id, search: "สมชาย รายงาน-2" });
     expect(byName.page.items.map((row) => row.patientProgramId)).toEqual([programs[2]]);
     const byHn = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id, search: "UX-7", status: "COMPLETED" });
@@ -667,7 +681,7 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     expect(page.counts).toEqual({
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 2 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
-      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },
+      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1, careEnded: 0 },
       classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 },
     });
     expect(page.page.items.some(({ patientHospitalRelationshipId }) => patientHospitalRelationshipId === relationshipWithoutProgram.id)).toBe(false);

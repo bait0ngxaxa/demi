@@ -94,7 +94,7 @@ const page: HospitalReportingPageProjection = {
   counts: {
     patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
     relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
-    programs: { grain: "PATIENT_PROGRAM", total: 0, active: 0, completed: 0 },
+    programs: { grain: "PATIENT_PROGRAM", total: 0, active: 0, completed: 0, careEnded: 0 },
     classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 },
   },
   serviceProcess: {
@@ -104,7 +104,7 @@ const page: HospitalReportingPageProjection = {
     programsWithConfidenceRecord: { grain: "PATIENT_PROGRAM", value: 0 },
   },
   filters: { search: "", progress: "", status: "" },
-  roundProgress: { rounds: [0, 0, 0, 0, 0, 0, 0], afterRecorded: 0, completed: 0 },
+  roundProgress: { rounds: [0, 0, 0, 0, 0, 0, 0], afterRecorded: 0, completed: 0, careEnded: 0 },
   page: { items: [], total: 0, number: 1, previousCursor: null, pageSize: 20, nextCursor: null },
 };
 

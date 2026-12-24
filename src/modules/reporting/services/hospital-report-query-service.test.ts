@@ -262,7 +262,7 @@ describe("Hospital reporting query service", () => {
     expect(result.counts).toEqual({
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 2 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
-      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },
+      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1, careEnded: 0 },
       classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 1, risk: 0 },
     });
     // C-D2: the same exact-Hospital ACTIVE cohort as จำนวนเคส, narrowed to the current classification.
@@ -327,14 +327,29 @@ describe("Hospital reporting query service", () => {
       { status: PatientProgramStatus.ACTIVE, _count: { _all: 8 } },
       { status: PatientProgramStatus.COMPLETED, _count: { _all: 2 } },
     ]);
-    vi.spyOn(database.patientProgram, "count").mockResolvedValueOnce(10).mockResolvedValueOnce(1);
+    // Three of the eight stored ACTIVE Programs are in an ended relationship; only the ended cohort can hold them.
+    const careEnded = cohort === "INCLUDE_ENDED" ? 3 : 0;
+    const openWhere = { status: "ACTIVE", patientHospitalRelationship: { is: { endedAt: null } } };
+    const closedWhere = { status: "ACTIVE", patientHospitalRelationship: { is: { NOT: { endedAt: null } } } };
+    const count = vi.fn(async (args: { where: unknown }) => {
+      const serialized = JSON.stringify(args.where);
+      if (serialized.includes(JSON.stringify(closedWhere))) return careEnded;
+      return serialized.includes('"finalAssessment":{"isNot":null}') ? 1 : 10;
+    });
+    Object.assign(database.patientProgram, { count });
+    groupBy.mockResolvedValue(Array.from({ length: 6 - careEnded }, (_, index) => ({
+      roundNumber: index + 1, _count: { _all: 6 - careEnded - index },
+    })));
     const result = await getHospitalReportingPage(actor, { hospitalId: hospitalAId, cohort }, { database });
-    expect(result.roundProgress).toEqual({ rounds: [1, 1, 1, 1, 1, 1, 1], afterRecorded: 1, completed: 2 });
+    expect(result.counts.programs).toEqual({ grain: "PATIENT_PROGRAM", total: 10, active: 8 - careEnded, completed: 2, careEnded });
+    expect(result.roundProgress).toEqual({
+      rounds: cohort === "ACTIVE" ? [1, 1, 1, 1, 1, 1, 1] : [1, 1, 1, 1, 0, 0, 0], afterRecorded: 1, completed: 2, careEnded,
+    });
     expect(result.roundProgress.rounds.reduce((sum, value) => sum + value, 0)
-      + result.roundProgress.afterRecorded + result.roundProgress.completed).toBe(result.counts.programs.total);
+      + result.roundProgress.afterRecorded + result.roundProgress.completed + result.roundProgress.careEnded).toBe(result.counts.programs.total);
     expect(groupBy).toHaveBeenCalledExactlyOnceWith({ by: ["roundNumber"], _count: { _all: true }, where: {
       patientProgram: { is: { AND: [{ patientHospitalRelationship: { is: { hospitalId: hospitalAId,
-        ...(cohort === "ACTIVE" ? { endedAt: null } : {}) } }, status: { in: ["ACTIVE", "COMPLETED"] } }, { status: "ACTIVE", finalAssessment: { is: null } }] } },
+        ...(cohort === "ACTIVE" ? { endedAt: null } : {}) } }, status: { in: ["ACTIVE", "COMPLETED"] } }, { ...openWhere, finalAssessment: { is: null } }] } },
     } });
   });
 
@@ -433,7 +448,7 @@ describe("Hospital reporting query service", () => {
 
       expect(result.page.total).toBe(1);
       expect(result.page.items).toHaveLength(1);
-      expect(result.counts.programs).toEqual({ grain: "PATIENT_PROGRAM", total: 42, active: 30, completed: 12 });
+      expect(result.counts.programs).toEqual({ grain: "PATIENT_PROGRAM", total: 42, active: 30, completed: 12, careEnded: 0 });
       expect(result.serviceProcess.programsWithRoutineRecord.value).toBe(25);
       expect(result.roundProgress.afterRecorded).toBe(4);
       expect(result.roundProgress.completed).toBe(12);
@@ -476,7 +491,7 @@ describe("Hospital reporting query service", () => {
       const result = await getHospitalReportingPage(actor, { hospitalId: hospitalAId }, { database });
 
       expect(result.roundProgress).toEqual({
-        rounds: scenario.rounds, afterRecorded: scenario.afterRecorded, completed: scenario.completed,
+        rounds: scenario.rounds, afterRecorded: scenario.afterRecorded, completed: scenario.completed, careEnded: 0,
       });
       expect(result.roundProgress.rounds.every((value) => value >= 0)).toBe(true);
       expect(result.roundProgress.rounds.reduce((sum, value) => sum + value, 0)
@@ -499,7 +514,7 @@ describe("Hospital reporting query service", () => {
   });
 
   it.each([
-    { search: "ต่างคน" }, { progress: "2" }, { status: "COMPLETED" }, { cohort: "INCLUDE_ENDED" },
+    { search: "ต่างคน" }, { progress: "2" }, { status: "COMPLETED" }, { status: "CARE_ENDED" }, { cohort: "INCLUDE_ENDED" },
   ])("rejects a continuation with changed filters %j before reading rows", async (change) => {
     const database = createDatabase({ programs: [
       programRecord({ id: programA1Id, status: PatientProgramStatus.ACTIVE }),

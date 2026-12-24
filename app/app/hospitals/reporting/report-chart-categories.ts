@@ -1,4 +1,5 @@
 import { countValue, type ReportingChartCategory } from "@/components/reporting-charts/chart-value";
+import { PATIENT_PROGRAM_CARE_ENDED_LABEL } from "@/modules/patient-program/domain/patient-program-display-state";
 import type {
   HospitalReportingPageProjection,
   HospitalReportingServiceProcessSummary,
@@ -23,11 +24,13 @@ export function serviceProcessCategories(summary: HospitalReportingServiceProces
 
 /**
  * The mutually exclusive progress buckets of the report cohort, each linked to its existing `progress` filter.
+ * The ended-care bucket is offered only when the cohort includes ended care (ADR-0045).
  * `progressHref` builds the link from the existing query contract; no new drill-down is introduced.
  */
 export function roundProgressCategories(
   roundProgress: HospitalReportingPageProjection["roundProgress"],
   progressHref: (progress: string) => string,
+  includesEnded: boolean,
 ): readonly ReportingChartCategory[] {
   return [
     ...roundProgress.rounds.map((count, round) => ({
@@ -51,5 +54,12 @@ export function roundProgressCategories(
       value: countValue(roundProgress.completed),
       href: progressHref("COMPLETED"),
     },
+    ...(includesEnded ? [{
+      key: "care-ended",
+      axisLabel: "สิ้นสุดการดูแล",
+      label: PATIENT_PROGRAM_CARE_ENDED_LABEL,
+      value: countValue(roundProgress.careEnded),
+      href: progressHref("CARE_ENDED"),
+    }] : []),
   ];
 }
