@@ -29,6 +29,7 @@ const EVERY_CONTENT: readonly AppointmentLineNotificationContent[] = [
   ...(["CREATED", "RESCHEDULED", "CANCELLED"] as const).flatMap((eventKind) =>
     (["PATIENT", "OSM", "VISIT_OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...FACTS }))),
   { eventKind: "OSM_APPOINTMENT_ASSIGNED", ...FACTS },
+  { eventKind: "OSM_APPOINTMENT_UNASSIGNED", previousScheduledAt: SCHEDULED_AT, hospitalName: FACTS.hospitalName },
   { eventKind: "OSM_RESCHEDULE_REQUESTED", ...FACTS },
   { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientCount: 1, patientDisplayName: PATIENT_NAME },
   { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientCount: 12, patientDisplayName: PATIENT_NAME },
@@ -145,6 +146,22 @@ describe("ADR-0033 appointment notification copy", () => {
     const { card } = appointmentLineNotificationCopy({ eventKind, ...FACTS });
     expect(card).toMatchObject({ title, tone, destination });
     expect(card.fields.find(({ label: fieldLabel }) => fieldLabel === "ผู้ป่วย")?.value).toBe(PATIENT_NAME);
+  });
+
+  it("H-06: tells a former visiting อสม. only the old time and the Hospital", () => {
+    const { card, text } = appointmentLineNotificationCopy({
+      eventKind: "OSM_APPOINTMENT_UNASSIGNED", previousScheduledAt: SCHEDULED_AT, hospitalName: FACTS.hospitalName,
+    });
+    expect(card).toEqual({
+      tone: "warning",
+      title: "เปลี่ยนผู้รับผิดชอบนัดหมาย",
+      fields: [{ label: "วันเวลา", value: "12 พ.ย. 2569 เวลา 09:30 น." }, { label: "หน่วยบริการ", value: "รพ.สต. บ้านทดสอบ" }],
+      note: "คุณไม่ต้องไปตามนัดนี้แล้ว",
+      destination: "OPEN_WORK_APPOINTMENTS",
+      actionLabel: "ดูนัดหมาย",
+      altText: "เปลี่ยนผู้รับผิดชอบนัดหมาย: 12 พ.ย. 2569",
+    });
+    expect(text).toBe("นัดหมายที่คุณรับผิดชอบเปลี่ยนผู้รับผิดชอบแล้ว กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ");
   });
 
   it("shows a patient assignment without appointment detail and links the assigned list", () => {

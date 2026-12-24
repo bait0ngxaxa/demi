@@ -295,6 +295,8 @@ enum AppointmentLineNotificationEventKind {
   OSM_RESCHEDULE_REQUESTED
   // ADR-0023 (SR-B): informational, about a new PatientServiceRequest; it has no appointment yet.
   OSM_SERVICE_REQUESTED
+  // ADR-0023 (H-06): to the former one-off อสม. of a visit that was given to someone else or to nobody.
+  OSM_APPOINTMENT_UNASSIGNED
 }
 
 enum AppointmentLineNotificationRecipientKind {
@@ -2686,6 +2688,8 @@ model AppointmentLineNotification {
   patientHospitalRelationshipId String                              @db.Uuid
   eventKey                    String                                @db.VarChar(255)
   sourceUpdatedAt              DateTime                              @db.Timestamptz(3)
+  // OSM_APPOINTMENT_UNASSIGNED only (DB CHECK): the time the former อสม. knew; the same edit may move the visit.
+  previousScheduledAt          DateTime?                             @db.Timestamptz(3)
   eventKind                    AppointmentLineNotificationEventKind
   // Customer decision E6 (ก-24): one row per (event, recipient); PATIENT uniqueness is a partial SQL index.
   recipientKind                AppointmentLineNotificationRecipientKind @default(PATIENT)

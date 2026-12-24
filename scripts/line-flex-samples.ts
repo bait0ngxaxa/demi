@@ -30,6 +30,7 @@ const APPOINTMENT_SAMPLES: readonly AppointmentLineNotificationContent[] = [
   ...(["CREATED", "RESCHEDULED", "CANCELLED"] as const).flatMap((eventKind) =>
     (["PATIENT", "OSM", "VISIT_OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...SAMPLE_FACTS }))),
   { eventKind: "OSM_APPOINTMENT_ASSIGNED", ...SAMPLE_FACTS },
+  { eventKind: "OSM_APPOINTMENT_UNASSIGNED", previousScheduledAt: SAMPLE_FACTS.scheduledAt, hospitalName: SAMPLE_FACTS.hospitalName },
   { eventKind: "OSM_RESCHEDULE_REQUESTED", ...SAMPLE_FACTS },
   { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: SAMPLE_FACTS.hospitalName, patientCount: 1, patientDisplayName: SAMPLE_FACTS.patientDisplayName },
   { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: SAMPLE_FACTS.hospitalName, patientCount: 12, patientDisplayName: null },

@@ -52,7 +52,7 @@ Architecture Decision Record (ADR) ใช้บันทึก decision ที�
 | [0029](./0029-native-patient-services.md) | Accepted | The three patient services are native and can be requested at every ACTIVE Hospital | Amends 0023 |
 | [0030](./0030-password-policy-length-8.md) | Accepted | Passwords have at least 8 characters, no composition rules, and a blocklist | — |
 | [0031](./0031-workspace-liff-for-operational-line-entries.md) | Accepted, partly superseded | A second LIFF app, Workspace, opens the operational LINE entries | Amends 0009; MINI App parts superseded by 0035 |
-| [0032](./0032-platform-admin-reopens-ended-care.md) | Accepted | Only ADMIN reopens ended care, and reopening restores nothing else | — |
+| [0032](./0032-platform-admin-reopens-ended-care.md) | Accepted | Only ADMIN reopens ended care, and reopening restores nothing else | Extended by 0045 |
 | [0033](./0033-line-flex-notification-cards.md) | Accepted, amended | LINE notifications are Flex cards with a lock-screen-safe summary; text is the rollback | Amended by 0038 |
 | [0034](./0034-patient-evidence-soft-removal.md) | Accepted | Evidence photos are removed softly, with a reason | — |
 | [0035](./0035-retire-line-mini-app.md) | Accepted | The LINE MINI App is retired | Amends 0009 and 0031 |
@@ -65,6 +65,7 @@ Architecture Decision Record (ADR) ใช้บันทึก decision ที�
 | [0042](./0042-account-session-retention.md) | Accepted | Old sessions are listed, not revoked; revoked rows stay, without device details after 90 days | Builds on 0039 to 0041 |
 | [0043](./0043-transaction-retry-policy.md) | Accepted | One Serializable runner and one classifier decide which errors are retried | Builds on 0006 and 0041 |
 | [0044](./0044-first-activation-reconciliation.md) | Accepted | A platform ADMIN releases a stuck first activation after its provider identity is confirmed absent | Builds on 0008, 0041 and 0043 |
+| [0045](./0045-care-end-closes-program.md) | Accepted | The end of care closes an open Program as a derived state that never counts as completed | Builds on 0032 |
 
 “Amended” means that the ADR carries dated amendments; read them to the end. “Partly superseded” names the ADR that wins for the affected part.
 

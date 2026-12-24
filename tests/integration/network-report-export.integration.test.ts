@@ -323,7 +323,9 @@ describe("ADR-0025 network report export / PostgreSQL", () => {
     });
     const historyRows = await summaryRows(history.buffer);
     expect(historyRows.slice(1).map((row) => row[0])).toEqual([f.parent.name, f.childA.name, "รวม"]);
-    expect(historyRows[2]?.slice(2)).toEqual([2, 2, 1, 1, 0, 0, 0]);
+    // ADR-0045: one more column; the ended Program was completed before the end, so it stays completed.
+    expect(historyRows[0]?.[6]).toBe("สิ้นสุดการดูแลก่อนจบ");
+    expect(historyRows[2]?.slice(2)).toEqual([2, 2, 1, 1, 0, 0, 0, 0]);
 
     const events = await audits(f.parentMember);
     expect(events.filter(({ action }) => action === "hospital_reporting.network_export.prepared").map(({ metadata }) => metadata))

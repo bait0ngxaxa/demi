@@ -28,6 +28,7 @@ import type {
 } from "@/modules/reporting/projections/hospital-report-projection";
 import { summarizeFollowupAchievements } from "@/modules/followups/domain/followup-achievement";
 import { followupAchievementOutcomeText } from "@/modules/followups/presentation/followup-achievement-summary";
+import { PATIENT_PROGRAM_CARE_ENDED_LABEL, type PatientProgramDisplayState } from "@/modules/patient-program/domain/patient-program-display-state";
 import { PROMS_RESULT_LABELS } from "@/modules/screening/presentation/screening-labels";
 import {
   REPORT_CLASSIFICATION_HINT,
@@ -50,6 +51,12 @@ import {
 } from "./report-chart-categories";
 
 type ReportView = "overview" | "service";
+
+const PROGRAM_ROW_STATUS_LABELS: Readonly<Record<PatientProgramDisplayState, string>> = {
+  ACTIVE: "กำลังดำเนินโปรแกรม",
+  COMPLETED: "สิ้นสุดโปรแกรมแล้ว",
+  CARE_ENDED: PATIENT_PROGRAM_CARE_ENDED_LABEL,
+};
 
 /** Adds `query` to `href`, which may already carry a query (the Hospital operator route keeps `hospitalId` there). */
 function appendQuery(href: string, query: string): string {
@@ -188,9 +195,11 @@ function ProgramContext({ program }: { program: HospitalReportProgramRow }): Rea
   const hospitalNumber = factText(program.patient.hospitalNumber);
   const completedAt = program.lifecycle.completedAt.state === "RECORDED"
     ? displayDate(program.lifecycle.completedAt.value)
-    : program.lifecycle.status === "ACTIVE"
-      ? "โปรแกรมกำลังดำเนินอยู่"
-      : "ยังไม่บันทึกวันที่สิ้นสุด";
+    : program.lifecycle.careEndedAt
+      ? `${PATIENT_PROGRAM_CARE_ENDED_LABEL} · ${displayDate(program.lifecycle.careEndedAt)}`
+      : program.lifecycle.status === "ACTIVE"
+        ? "โปรแกรมกำลังดำเนินอยู่"
+        : "ยังไม่บันทึกวันที่สิ้นสุด";
 
   return (
     <dl className="grid min-w-0 gap-x-6 gap-y-3 @2xl/workspace:grid-cols-2 @5xl/workspace:grid-cols-4">
@@ -465,7 +474,7 @@ function CompactProgram({ program, view, allowProgramDetail }: {
         <span className="min-w-0 break-words font-semibold"><PersonNameText name={program.patient.displayName} /></span>
         <span className="min-w-0 break-words text-sm">HN: {factText(program.patient.hospitalNumber)}</span>
         <span className="min-w-0 break-words text-sm">อสม.: {program.currentRelationshipOsmAssignment.state === "PRESENT" ? program.currentRelationshipOsmAssignment.value.displayName : "ยังไม่มอบหมาย"}</span>
-        <span className="text-sm">{program.lifecycle.status === "ACTIVE" ? "กำลังดำเนินโปรแกรม" : "สิ้นสุดโปรแกรมแล้ว"}</span>
+        <span className="text-sm">{PROGRAM_ROW_STATUS_LABELS[program.lifecycle.status]}</span>
         <span className="text-sm tabular-nums">จัดบริการแล้ว {program.completedRounds} ครั้ง</span>
         <span className="text-sm">บริการล่าสุด: {program.latestServiceDate ? displayDate(program.latestServiceDate) : "ยังไม่บันทึก"}</span>
       </span>
@@ -648,11 +657,12 @@ export function HospitalReportWorkspace({
           </div>
         )}
 
-        <dl aria-label="ตัวเลขสรุปของรายงาน" className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 @3xl/workspace:grid-cols-4 @7xl/workspace:grid-cols-7">
+        <dl aria-label="ตัวเลขสรุปของรายงาน" className={`mt-4 grid min-w-0 gap-3 sm:grid-cols-2 @3xl/workspace:grid-cols-4 ${includesEnded ? "" : "@7xl/workspace:grid-cols-7"}`}>
           <SummaryMetric hint="นับแยกตามโรงพยาบาล ผู้ป่วยคนเดียวกันอาจมีมากกว่าหนึ่งรายการ" label="รายการผู้ป่วยในโรงพยาบาล" value={page.counts.patientHospitalRelationships.value} />
           <SummaryMetric hint="ผู้ป่วยหนึ่งคนอาจมีหลายโปรแกรม" label="โปรแกรมทั้งหมด" value={page.counts.programs.total} />
           <SummaryMetric label="โปรแกรมที่กำลังดำเนิน" value={page.counts.programs.active} />
           <SummaryMetric label="โปรแกรมที่สิ้นสุดแล้ว" value={page.counts.programs.completed} />
+          {includesEnded ? <SummaryMetric label={PATIENT_PROGRAM_CARE_ENDED_LABEL} value={page.counts.programs.careEnded} /> : null}
           <SummaryMetric hint="นับรายการผู้ป่วยที่ยังไม่มีโปรแกรมในโรงพยาบาลนี้" label="รายการผู้ป่วยที่ยังไม่มีโปรแกรม" value={page.counts.relationshipsWithoutProgram.value} />
           <SummaryMetric hint={REPORT_CLASSIFICATION_HINT} label={REPORT_DIABETES_LABEL} value={page.counts.classifications.diabetes} />
           <SummaryMetric hint={REPORT_CLASSIFICATION_HINT} label={REPORT_RISK_LABEL} value={page.counts.classifications.risk} />
@@ -667,9 +677,10 @@ export function HospitalReportWorkspace({
         <div className="mt-4 grid min-w-0 gap-4 @5xl/workspace:grid-cols-2">
           <ProgramStatusDonut
             active={page.counts.programs.active}
+            careEnded={includesEnded ? page.counts.programs.careEnded : undefined}
             completed={page.counts.programs.completed}
             headingId="hospital-report-status-chart"
-            hrefs={{ active: appendQuery(cohortHref, `status=ACTIVE&view=${view}`), completed: appendQuery(cohortHref, `status=COMPLETED&view=${view}`) }}
+            hrefs={{ active: appendQuery(cohortHref, `status=ACTIVE&view=${view}`), completed: appendQuery(cohortHref, `status=COMPLETED&view=${view}`), careEnded: appendQuery(cohortHref, `status=CARE_ENDED&view=${view}`) }}
           />
           <CountBarChart
             categories={serviceProcessCategories(page.serviceProcess)}
@@ -684,7 +695,7 @@ export function HospitalReportWorkspace({
         </div>
         <div className="mt-4">
           <CountBarChart
-            categories={roundProgressCategories(page.roundProgress, (progress) => appendQuery(cohortHref, `progress=${progress}&view=${view}`))}
+            categories={roundProgressCategories(page.roundProgress, (progress) => appendQuery(cohortHref, `progress=${progress}&view=${view}`), includesEnded)}
             description="แต่ละโปรแกรมอยู่ในกลุ่มเดียว รวมทุกกลุ่มเท่ากับโปรแกรมทั้งหมดในชุดข้อมูลนี้ กดชื่อกลุ่มเพื่อกรองรายการโปรแกรมด้านล่าง"
             emptyMessage="ยังไม่มีโปรแกรมในชุดข้อมูลนี้"
             headingId="hospital-report-round-progress-chart"
@@ -708,9 +719,9 @@ export function HospitalReportWorkspace({
         {includesEnded ? <input type="hidden" name="cohort" value="INCLUDE_ENDED" /> : null}
         <label className="min-w-0 text-sm">ชื่อผู้ป่วย / HN<SearchInput name="search" maxLength={100} defaultValue={page.filters.search} key={page.filters.search} containerClassName="mt-2" /></label>
         <label className="min-w-0 text-sm">ความคืบหน้า<select name="progress" defaultValue={page.filters.progress} key={page.filters.progress} className="mt-2 min-h-12 w-full rounded-control border border-border-strong bg-surface px-3 focus-visible:ring-4 focus-visible:ring-focus-ring">
-          <option value="">ทุกรอบ</option>{Array.from({ length: 7 }, (_, round) => <option value={round} key={round}>{round === 6 ? "ครบอย่างน้อย 6 รอบ" : `ครบ ${round} รอบ`}</option>)}<option value="AFTER_RECORDED">บันทึก After แล้ว · รอจบโปรแกรม</option><option value="COMPLETED">สิ้นสุดโปรแกรม</option>
+          <option value="">ทุกรอบ</option>{Array.from({ length: 7 }, (_, round) => <option value={round} key={round}>{round === 6 ? "ครบอย่างน้อย 6 รอบ" : `ครบ ${round} รอบ`}</option>)}<option value="AFTER_RECORDED">บันทึก After แล้ว · รอจบโปรแกรม</option><option value="COMPLETED">สิ้นสุดโปรแกรม</option>{includesEnded ? <option value="CARE_ENDED">{PATIENT_PROGRAM_CARE_ENDED_LABEL}</option> : null}
         </select></label>
-        <label className="min-w-0 text-sm">สถานะโปรแกรม<select name="status" defaultValue={page.filters.status} key={page.filters.status} className="mt-2 min-h-12 w-full rounded-control border border-border-strong bg-surface px-3 focus-visible:ring-4 focus-visible:ring-focus-ring"><option value="">ทุกสถานะ</option><option value="ACTIVE">กำลังดำเนิน</option><option value="COMPLETED">สิ้นสุดแล้ว</option></select></label>
+        <label className="min-w-0 text-sm">สถานะโปรแกรม<select name="status" defaultValue={page.filters.status} key={page.filters.status} className="mt-2 min-h-12 w-full rounded-control border border-border-strong bg-surface px-3 focus-visible:ring-4 focus-visible:ring-focus-ring"><option value="">ทุกสถานะ</option><option value="ACTIVE">กำลังดำเนิน</option><option value="COMPLETED">สิ้นสุดแล้ว</option>{includesEnded ? <option value="CARE_ENDED">{PATIENT_PROGRAM_CARE_ENDED_LABEL}</option> : null}</select></label>
         <div className="flex flex-wrap items-end gap-2"><PendingSubmitButton pendingLabel="กำลังค้นหา..." variant="secondary">ค้นหา / กรอง</PendingSubmitButton><Link className={buttonClassName({ variant: "secondary" })} href={appendQuery(cohortHref, `view=${view}`)}>ล้างตัวกรอง</Link></div>
       </Form>
 

@@ -59,6 +59,7 @@ function program(input: { id: string; status: PatientProgramStatus; followups?: 
       completedAt: input.status === PatientProgramStatus.COMPLETED
         ? { state: "RECORDED", value: "2026-09-01T05:00:00.000Z" }
         : { state: "NOT_RECORDED" },
+      careEndedAt: null,
     },
     baseline: {
       state: "PRESENT",
@@ -125,7 +126,7 @@ function dataset(): HospitalReportingDataset {
     counts: {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
-      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },
+      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1, careEnded: 0 },
       classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 1 },
     },
     programs: [
@@ -300,7 +301,7 @@ describe("Hospital reporting customer workbook export", () => {
   it("keeps the canonical empty workbook structure when there are no Programs", async () => {
     const empty = dataset();
     empty.programs = [];
-    empty.counts.programs = { grain: "PATIENT_PROGRAM", total: 0, active: 0, completed: 0 };
+    empty.counts.programs = { grain: "PATIENT_PROGRAM", total: 0, active: 0, completed: 0, careEnded: 0 };
     const bytes = await generateHospitalReportWorkbook(empty, new Date("2026-10-11T05:00:00.000Z"));
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);

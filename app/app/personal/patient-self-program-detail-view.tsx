@@ -11,6 +11,7 @@ import type {
 import {
   displayPatientBloodPressure,
   displayPatientMeasurement,
+  formatPatientCareEndedDate,
   formatPatientDateTime,
   patientProgramStatusLabels,
   PatientSelfHospitalContext,
@@ -32,6 +33,11 @@ export function PatientSelfProgramDetailView({
   detail: PatientSelfProgramDetail;
 }): React.JSX.Element {
   const relationship = detail.relationship;
+  const endedText = detail.completedAt
+    ? formatPatientDateTime(detail.completedAt)
+    : detail.status === "CARE_ENDED" && relationship.careEndedAt
+      ? formatPatientCareEndedDate(relationship.careEndedAt)
+      : "ยังไม่มีวันที่สิ้นสุด";
   const programHref =
     "/app/personal/care/" +
     encodeURIComponent(relationshipId) +
@@ -78,7 +84,7 @@ export function PatientSelfProgramDetailView({
               <div className="min-w-0">
                 <dt className="text-sm font-semibold text-text-muted">สิ้นสุดเมื่อ</dt>
                 <dd className="mt-1 break-words font-semibold text-text">
-                  {detail.completedAt ? formatPatientDateTime(detail.completedAt) : "ยังไม่มีวันที่สิ้นสุด"}
+                  {endedText}
                 </dd>
               </div>
             </dl>

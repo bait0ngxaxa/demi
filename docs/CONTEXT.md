@@ -216,7 +216,7 @@ Shared code is in `src/lib/`, `src/shared/` and `src/components/`. Routes are in
 
 ### End and reopen care
 
-Only the OWNER ends care. Ending cancels future appointments, closes open requests, ends the อสม. assignment and revokes unused activation links. The Program is not closed. Only ADMIN reopens, with a reason, and reopening restores nothing else ([ADR-0032](./adr/0032-platform-admin-reopens-ended-care.md)).
+Only the OWNER ends care. Ending cancels every open appointment, overdue ones included, closes open requests, ends the อสม. assignment and revokes unused activation links. An open Program is closed because care ended: this state is derived from the relationship, not stored, and is not a completion ([ADR-0045](./adr/0045-care-end-closes-program.md)). Only ADMIN reopens, with a reason. The Program then continues where it stopped, and reopening restores nothing else ([ADR-0032](./adr/0032-platform-admin-reopens-ended-care.md)).
 
 ### Personal records and Hospital content
 
@@ -226,7 +226,7 @@ Only the OWNER ends care. Ending cancels future appointments, closes open reques
 
 ### Reports and export
 
-- Operators read their Hospital's dashboard and rows and may include ended care. Parent operators also read Child summaries and export the network, at most 5,000 Programs in one file, after a confirmation and with an audit for each Hospital ([ADR-0025](./adr/0025-network-report-export.md)). ADMIN reads the system report and exports one selected Hospital. Audiences and disclosure rules are in [REPORTING_ACCESS_CANONICAL](./requirements/REPORTING_ACCESS_CANONICAL.md).
+- Operators read their Hospital's dashboard and rows and may include ended care. A Program that the end of care closed is then counted on its own, neither active nor completed. Parent operators also read Child summaries and export the network, at most 5,000 Programs in one file, after a confirmation and with an audit for each Hospital ([ADR-0025](./adr/0025-network-report-export.md)). ADMIN reads the system report and exports one selected Hospital. Audiences and disclosure rules are in [REPORTING_ACCESS_CANONICAL](./requirements/REPORTING_ACCESS_CANONICAL.md).
 - `docs/Dashboard App Demi.xlsx` is the **runtime export template**, not documentation. `next.config.ts` ships it and `src/modules/reporting/services/hospital-report-workbook-service.ts` fills it. Do not move or edit it as a document.
 - The file covers rounds 1–6 only; later rounds are read on screen. A missing value is an empty cell. Column D is the national ID, decrypted only while the file is built. Screens show the HN.
 
@@ -240,7 +240,9 @@ Only the OWNER ends care. Ending cancels future appointments, closes open reques
 - Who hears about what:
   - The patient and granted caregivers: an appointment that is created, rescheduled or cancelled.
   - The patient's currently assigned อสม.: a reschedule, a cancellation, and a created appointment that names no อสม.
-  - The appointment's own อสม.: that the appointment is assigned to them, and a later reschedule or cancellation, also of a one-off visit. When the time and the assignee change together, a new one-off อสม. hears only about the assignment, and the former one nothing.
+  - The appointment's own อสม.: that the appointment is assigned to them, and a later reschedule or cancellation, also of a one-off visit. When the time and the assignee change together, a new one-off อสม. hears only about the assignment.
+  - A former one-off อสม.: that the visit is no longer theirs, by its old time and without the patient's name.
+  - When care ends: only the อสม. of a future appointment, that it is cancelled, without the patient's name. Nobody hears about an overdue one.
   - An อสม. who is given patients: one message for one patient, or one message with the number of patients for a bulk assignment. It is sent while at least one of those patients is still assigned. Removing an อสม. sends nothing.
   - The อสม. whom the patient chose, or otherwise the assigned one: a service request.
   - The staff creator: a reschedule request from the อสม.

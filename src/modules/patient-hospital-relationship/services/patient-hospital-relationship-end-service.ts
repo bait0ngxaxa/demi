@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   AppointmentCancellationRequestStatus,
+  AppointmentLineNotificationEventKind,
   AppointmentStatus,
   HospitalStatus,
   MembershipStatus,
@@ -16,6 +17,8 @@ import {
 import { getPrisma } from "@/lib/db/prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { isTransactionConflictError } from "@/lib/db/transaction-error";
+import { createAppointmentLineNotificationIntent } from "@/modules/appointments/services/appointment-line-notification-outbox-service";
+import { isActiveHospitalOsm } from "@/modules/appointments/services/appointment-line-notification-recipient-service";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ApplicationError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
@@ -106,10 +109,10 @@ export async function getPatientHospitalRelationshipEndStatus(
 /**
  * Phase F (ก-18) "ลบผู้ใช้งานทั่วไป": the OWNER of the exact ACTIVE Hospital ends the Patient's care relationship with
  * that Hospital. Nothing is deleted: programs, rounds, follow-ups, appointments, evidence and audit stay attributable
- * to the relationship. In one transaction the relationship is marked ended, the current OSM assignment ends, future
- * appointments are cancelled (no LINE message), open appointment/service requests close and this Hospital's pending
- * activation is revoked. The Patient account and other Hospital relationships are untouched. The OWNER cannot undo
- * an end; only a platform ADMIN reopens it (reopenPatientHospitalRelationship, ADR-0032).
+ * to the relationship. In one transaction the relationship is marked ended, the current OSM assignment ends, every
+ * SCHEDULED appointment is cancelled (LINE tells only the อสม. of a future visit), open appointment/service requests
+ * close and this Hospital's pending activation is revoked. An ACTIVE Program is closed by the end itself
+ * (ADR-0045). The Patient account and other Hospital relationships are untouched. The OWNER cannot undo an end; only a platform ADMIN reopens it (reopenPatientHospitalRelationship, ADR-0032).
  */
 export async function endPatientHospitalRelationship(
   actor: ActorContext | null | undefined,
@@ -152,23 +155,24 @@ export async function endPatientHospitalRelationship(
         data: { endedAt: now, endedByUserId: actor.userId },
       });
 
-      // Existing cancellation semantics (status CANCELLED, updatedAt bump, audit per appointment) without the LINE
-      // intent: notifications for an ended relationship stop.
-      const futureAppointments = await transaction.patientAppointment.findMany({
+      // Existing cancellation semantics (status CANCELLED, updatedAt bump, audit per appointment). An overdue one is
+      // cancelled too: NO_SHOW would claim something that nobody recorded.
+      const openAppointments = await transaction.patientAppointment.findMany({
         where: {
           patientHospitalRelationshipId: relationship.id,
           status: AppointmentStatus.SCHEDULED,
-          scheduledAt: { gte: now },
         },
         orderBy: [{ scheduledAt: "asc" }, { id: "asc" }],
-        select: { id: true, updatedAt: true },
+        select: { id: true, updatedAt: true, scheduledAt: true, assignedOsmUserId: true },
       });
-      for (const appointment of futureAppointments) {
+      for (const appointment of openAppointments) {
+        const overdue = appointment.scheduledAt.getTime() <= now.getTime();
+        const updatedAt = new Date(Math.max(appointment.updatedAt.getTime() + 1, now.getTime()));
         const cancelled = await transaction.patientAppointment.updateMany({
           where: { id: appointment.id, status: AppointmentStatus.SCHEDULED, updatedAt: appointment.updatedAt },
           data: {
             status: AppointmentStatus.CANCELLED,
-            updatedAt: new Date(Math.max(appointment.updatedAt.getTime() + 1, now.getTime())),
+            updatedAt,
           },
         });
         if (cancelled.count !== 1) throw new ConflictError("An Appointment changed while care was ending");
@@ -184,8 +188,23 @@ export async function endPatientHospitalRelationship(
             fromStatus: AppointmentStatus.SCHEDULED,
             toStatus: AppointmentStatus.CANCELLED,
             cause: "PATIENT_HOSPITAL_RELATIONSHIP_ENDED",
+            ...(overdue ? { overdue: true } : {}),
           },
         }, transaction);
+        // ADR-0023: the visit's อสม. would go for nothing, whether they are the patient's own or a one-off visitor.
+        // The patient's assignment ended above, so both are told as the appointment's own อสม.
+        if (
+          !overdue && appointment.assignedOsmUserId &&
+          await isActiveHospitalOsm(transaction, appointment.assignedOsmUserId, relationship.hospitalId)
+        ) {
+          await createAppointmentLineNotificationIntent(transaction, {
+            appointmentId: appointment.id,
+            patientHospitalRelationshipId: relationship.id,
+            sourceUpdatedAt: updatedAt,
+            eventKind: AppointmentLineNotificationEventKind.CANCELLED,
+            patientUserId: null,
+          }, now, { onlyOsmUserId: appointment.assignedOsmUserId, onlyOsmIsVisitOsm: true });
+        }
       }
 
       const openRequestWhere = {
@@ -231,7 +250,7 @@ export async function endPatientHospitalRelationship(
         hospitalId: relationship.hospitalId,
         endedAt: now,
         osmAssignmentsEnded: osmAssignments.count,
-        appointmentsCancelled: futureAppointments.length,
+        appointmentsCancelled: openAppointments.length,
         appointmentRequestsClosed: rescheduleRequests.count + cancellationRequests.count,
         serviceRequestsClosed: serviceRequests.count,
         activationsRevoked: activations.count,

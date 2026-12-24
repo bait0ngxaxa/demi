@@ -187,6 +187,7 @@ async function createUserIntent(
     patientServiceRequestId?: string | null;
     patientHospitalRelationshipId: string;
     sourceUpdatedAt: Date;
+    previousScheduledAt?: Date | null;
     recipientKind: AppointmentLineNotificationRecipientKind;
     recipientUserId: string;
     now: Date;
@@ -203,6 +204,7 @@ async function createUserIntent(
       patientHospitalRelationshipId: input.patientHospitalRelationshipId,
       eventKey: input.eventKey,
       sourceUpdatedAt: input.sourceUpdatedAt,
+      previousScheduledAt: input.previousScheduledAt ?? null,
       eventKind: input.eventKind,
       recipientKind: input.recipientKind,
       recipientUserId: input.recipientUserId,
@@ -281,6 +283,34 @@ export async function createPatientServiceRequestLineNotificationIntent(
     sourceUpdatedAt: input.sourceUpdatedAt,
     recipientKind: AppointmentLineNotificationRecipientKind.OSM,
     recipientUserId: input.osmUserId,
+    now,
+  });
+}
+
+/**
+ * ADR-0023 (H-06): tells the former one-off อสม. of a visit that it is no longer theirs, by the time they knew. The
+ * caller checks that they are not the patient's current อสม. and that this time is still ahead.
+ */
+export async function createOsmAppointmentUnassignedLineNotificationIntent(
+  transaction: Prisma.TransactionClient,
+  input: {
+    appointmentId: string;
+    patientHospitalRelationshipId: string;
+    formerOsmUserId: string;
+    previousScheduledAt: Date;
+    sourceUpdatedAt: Date;
+  },
+  now: Date,
+): Promise<void> {
+  await createUserIntent(transaction, {
+    eventKind: AppointmentLineNotificationEventKind.OSM_APPOINTMENT_UNASSIGNED,
+    eventKey: `${AppointmentLineNotificationEventKind.OSM_APPOINTMENT_UNASSIGNED}:${input.appointmentId}:${input.sourceUpdatedAt.getTime()}`,
+    appointmentId: input.appointmentId,
+    patientHospitalRelationshipId: input.patientHospitalRelationshipId,
+    sourceUpdatedAt: input.sourceUpdatedAt,
+    previousScheduledAt: input.previousScheduledAt,
+    recipientKind: AppointmentLineNotificationRecipientKind.OSM,
+    recipientUserId: input.formerOsmUserId,
     now,
   });
 }

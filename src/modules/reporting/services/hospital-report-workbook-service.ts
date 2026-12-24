@@ -43,7 +43,7 @@ import type {
   NetworkReportingSection,
 } from "../projections/hospital-report-projection";
 import { GLOBAL_REPORTING_CAPABILITIES } from "../policies/global-reporting-policy";
-import { hospitalReportExportRequestSchema } from "../schemas/hospital-report-schemas";
+import { hospitalReportExportRequestSchema, type HospitalReportCohort } from "../schemas/hospital-report-schemas";
 import {
   HospitalReportExportLimitError,
   getGlobalAdminHospitalReportingDatasetForExport,
@@ -392,6 +392,8 @@ const CLASSIFICATION_FACT_CELLS: Readonly<Record<string, readonly { labelAddress
   ],
 };
 
+const CARE_ENDED_HEADER = "สิ้นสุดการดูแลก่อนจบ";
+
 function setClassificationFacts(sheet: ExcelJS.Worksheet, counts: HospitalReportingSummary["classifications"]): void {
   for (const { labelAddress, valueAddress, label, key } of CLASSIFICATION_FACT_CELLS[sheet.name] ?? []) {
     sheet.getCell(labelAddress).value = label;
@@ -399,12 +401,20 @@ function setClassificationFacts(sheet: ExcelJS.Worksheet, counts: HospitalReport
   }
 }
 
+/** ADR-0045: the ACTIVE cohort keeps the two customer numbers; ended care adds the third. */
+function programStatusHeader({ cohort, counts: { programs } }: Pick<HospitalReportingDataset, "cohort" | "counts">): { label: string; value: string } {
+  return cohort === "INCLUDE_ENDED"
+    ? { label: `Program ACTIVE / COMPLETED / ${CARE_ENDED_HEADER}`, value: `${programs.active} / ${programs.completed} / ${programs.careEnded}` }
+    : { label: "Program ACTIVE / COMPLETED", value: `${programs.active} / ${programs.completed}` };
+}
+
 function setHeaderFacts(
   sheet: ExcelJS.Worksheet,
-  dataset: Pick<HospitalReportingDataset, "hospital" | "counts">,
+  dataset: Pick<HospitalReportingDataset, "hospital" | "cohort" | "counts">,
   hospitalLabel = `โรงพยาบาล: ${assertCellText(dataset.hospital.name)}`,
 ): void {
   setClassificationFacts(sheet, dataset.counts.classifications);
+  const programStatus = programStatusHeader(dataset);
   if (sheet.name === SERVICE_SHEET_NAME) {
     sheet.getCell("A2").value = hospitalLabel;
     sheet.getCell("A3").value = "จำนวนเคส";
@@ -413,8 +423,8 @@ function setHeaderFacts(
     sheet.getCell("F3").value = dataset.counts.programs.total;
     sheet.getCell("A4").value = "ความสัมพันธ์ผู้ป่วยที่ยังไม่มี Program";
     sheet.getCell("B4").value = dataset.counts.relationshipsWithoutProgram.value;
-    sheet.getCell("E4").value = "Program ACTIVE / COMPLETED";
-    sheet.getCell("F4").value = `${dataset.counts.programs.active} / ${dataset.counts.programs.completed}`;
+    sheet.getCell("E4").value = programStatus.label;
+    sheet.getCell("F4").value = programStatus.value;
     return;
   }
 
@@ -425,8 +435,8 @@ function setHeaderFacts(
   sheet.getCell("F2").value = dataset.counts.programs.total;
   sheet.getCell("A3").value = "ความสัมพันธ์ผู้ป่วยที่ยังไม่มี Program";
   sheet.getCell("B3").value = dataset.counts.relationshipsWithoutProgram.value;
-  sheet.getCell("E3").value = "Program ACTIVE / COMPLETED";
-  sheet.getCell("F3").value = `${dataset.counts.programs.active} / ${dataset.counts.programs.completed}`;
+  sheet.getCell("E3").value = programStatus.label;
+  sheet.getCell("F3").value = programStatus.value;
 }
 
 function programIdentity(program: HospitalReportProgramRow): readonly (WorkbookCellValue | Date)[] {
@@ -442,7 +452,7 @@ function programIdentity(program: HospitalReportProgramRow): readonly (WorkbookC
   ];
 }
 
-/** An active Program or a missing completion date leaves the end date empty. */
+/** Only a completed Program has an end date: one that the end of care closed must not read as finished (ADR-0045). */
 function programEndDateCell(program: HospitalReportProgramRow): Date | NoValue {
   return program.lifecycle.completedAt.state === "RECORDED"
     ? toExcelDate(program.lifecycle.completedAt.value)
@@ -875,24 +885,30 @@ function writeServiceUnitColumn(
   }
 }
 
-const NETWORK_SUMMARY_HEADERS = [
-  SERVICE_UNIT_HEADER,
-  "ประเภท",
-  "จำนวนเคส",
-  "Program ทั้งหมด",
-  "ACTIVE",
-  "COMPLETED",
-  "ความสัมพันธ์ที่ยังไม่มี Program",
-  REPORT_DIABETES_LABEL,
-  REPORT_RISK_LABEL,
-] as const;
+const WITHOUT_PROGRAM_HEADER = "ความสัมพันธ์ที่ยังไม่มี Program";
 
-function summaryRowValues(counts: HospitalReportingSummary): number[] {
+function networkSummaryHeaders(cohort: HospitalReportCohort): string[] {
+  return [
+    SERVICE_UNIT_HEADER,
+    "ประเภท",
+    "จำนวนเคส",
+    "Program ทั้งหมด",
+    "ACTIVE",
+    "COMPLETED",
+    ...(cohort === "INCLUDE_ENDED" ? [CARE_ENDED_HEADER] : []),
+    WITHOUT_PROGRAM_HEADER,
+    REPORT_DIABETES_LABEL,
+    REPORT_RISK_LABEL,
+  ];
+}
+
+function summaryRowValues(counts: HospitalReportingSummary, cohort: HospitalReportCohort): number[] {
   return [
     counts.patientHospitalRelationships.value,
     counts.programs.total,
     counts.programs.active,
     counts.programs.completed,
+    ...(cohort === "INCLUDE_ENDED" ? [counts.programs.careEnded] : []),
     counts.relationshipsWithoutProgram.value,
     counts.classifications.diabetes,
     counts.classifications.risk,
@@ -906,17 +922,19 @@ function writeNetworkSummarySheet(
   labels: ReadonlyMap<string, string>,
 ): void {
   const sheet = workbook.addWorksheet(NETWORK_SUMMARY_SHEET_NAME);
-  const wideColumn = NETWORK_SUMMARY_HEADERS.indexOf("ความสัมพันธ์ที่ยังไม่มี Program");
-  sheet.columns = NETWORK_SUMMARY_HEADERS.map((_, index) => ({ width: index === 0 ? 44 : index === wideColumn ? 30 : 18 }));
-  sheet.addRow([...NETWORK_SUMMARY_HEADERS]).font = { bold: true };
+  const headers = networkSummaryHeaders(dataset.cohort);
+  sheet.columns = headers.map((header, index) => ({
+    width: index === 0 ? 44 : header === WITHOUT_PROGRAM_HEADER || header === CARE_ENDED_HEADER ? 30 : 18,
+  }));
+  sheet.addRow(headers).font = { bold: true };
   for (const section of dataset.hospitals) {
     sheet.addRow([
       serviceUnitLabel(section.hospital, labels),
       section.hospital.kind === "PARENT" ? "แม่ข่าย" : "ลูกข่าย",
-      ...summaryRowValues(section.counts),
+      ...summaryRowValues(section.counts, dataset.cohort),
     ]);
   }
-  sheet.addRow(["รวม", "", ...summaryRowValues(dataset.counts)]).font = { bold: true };
+  sheet.addRow(["รวม", "", ...summaryRowValues(dataset.counts, dataset.cohort)]).font = { bold: true };
 }
 
 /**

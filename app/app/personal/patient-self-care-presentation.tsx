@@ -4,7 +4,12 @@ import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
 import { toProgramRoundNumber } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  PATIENT_PROGRAM_CARE_ENDED_LABEL,
+  type PatientProgramDisplayState,
+} from "@/modules/patient-program/domain/patient-program-display-state";
 import type { PatientSelfRelationshipContext } from "@/modules/patient-self/services/patient-self-query-service";
+import { toServiceDateOnly } from "@/shared/time/service-date";
 
 /** Phase F (ก-18): the Hospital ended this Patient's care; history stays readable, nothing new can be sent. */
 export const PATIENT_CARE_ENDED_LABEL = "สิ้นสุดการดูแลแล้ว";
@@ -40,6 +45,11 @@ export function formatPatientIsoDate(isoDate: string): string {
   const calendarDate = new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])));
   // Date.UTC rolls 30 February into March, and reads years 0-99 as 1900-1999.
   return calendarDate.toISOString().slice(0, 10) === isoDate ? formatPatientDateOnly(calendarDate) : isoDate;
+}
+
+/** The Bangkok calendar date on which care ended (`endedAt` is an instant, not a stored date). */
+export function formatPatientCareEndedDate(careEndedAt: Date): string {
+  return formatPatientIsoDate(toServiceDateOnly(careEndedAt));
 }
 
 /** Patient wording for one Follow-up: its service round (ครั้งที่), or before the Program when it has none. */
@@ -153,7 +163,7 @@ export function PatientSelfHospitalContext({
       </div>
       {relationship.careEndedAt ? (
         <p className="mt-3 text-sm leading-6 text-text-muted">
-          โรงพยาบาลนี้สิ้นสุดการดูแลแล้วเมื่อ {formatPatientDateOnly(relationship.careEndedAt)}
+          โรงพยาบาลนี้สิ้นสุดการดูแลแล้วเมื่อ {formatPatientCareEndedDate(relationship.careEndedAt)}
         </p>
       ) : null}
     </Panel>
@@ -163,4 +173,5 @@ export function PatientSelfHospitalContext({
 export const patientProgramStatusLabels = {
   ACTIVE: "กำลังดำเนินการ",
   COMPLETED: "สิ้นสุดแล้ว",
-} as const;
+  CARE_ENDED: PATIENT_PROGRAM_CARE_ENDED_LABEL,
+} as const satisfies Record<PatientProgramDisplayState, string>;

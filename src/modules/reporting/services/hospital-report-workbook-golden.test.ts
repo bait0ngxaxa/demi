@@ -131,6 +131,7 @@ function goldenProgram(): HospitalReportProgramRow {
       status: PatientProgramStatus.COMPLETED,
       startedAt: STARTED_AT,
       completedAt: { state: "RECORDED", value: COMPLETED_AT },
+      careEndedAt: null,
     },
     baseline: {
       state: "PRESENT",
@@ -236,7 +237,7 @@ function goldenDataset(): HospitalReportingDataset {
     counts: {
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
-      programs: { grain: "PATIENT_PROGRAM", total: 1, active: 0, completed: 1 },
+      programs: { grain: "PATIENT_PROGRAM", total: 1, active: 0, completed: 1, careEnded: 0 },
       classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 1, risk: 0 },
     },
     programs: [goldenProgram()],
@@ -622,6 +623,34 @@ describe("customer workbook golden column contract (BF-GAP-WB-00)", () => {
  * booklet screenings. PAM score = the PAM total; PROMs = มีปัญหา/ไม่มีปัญหา (Q6). Every other column
  * of the row is unchanged from the legacy case above.
  */
+describe("customer workbook golden columns with ended care included (ADR-0045)", () => {
+  it("counts a Program closed by the end of care on its own, leaves its end date empty and keeps every other column", async () => {
+    const closed: HospitalReportProgramRow = {
+      ...goldenProgram(),
+      lifecycle: { status: "CARE_ENDED", startedAt: STARTED_AT, completedAt: { state: "NOT_RECORDED" }, careEndedAt: COMPLETED_AT },
+    };
+    const base = goldenDataset();
+    const generated = await loadWorkbook(await generateHospitalReportWorkbook({
+      ...base,
+      cohort: "INCLUDE_ENDED",
+      counts: { ...base.counts, programs: { grain: "PATIENT_PROGRAM", total: 6, active: 2, completed: 3, careEnded: 1 } },
+      programs: [closed],
+    }, new Date("2026-10-12T03:00:00.000Z"), NATIONAL_IDS));
+    const dashboard = sheetOrThrow(generated, "Dashboard ภาพรวม");
+    const service = sheetOrThrow(generated, "รายงานการจัดบริการ");
+
+    for (const [sheet, label, value] of [[dashboard, "E3", "F3"], [service, "E4", "F4"]] as const) {
+      expect(sheet.getCell(label).value).toBe("Program ACTIVE / COMPLETED / สิ้นสุดการดูแลก่อนจบ");
+      expect(sheet.getCell(value).value).toBe("2 / 3 / 1");
+    }
+    for (const [sheet, columns, endColumn] of [[dashboard, DASHBOARD_ROW_9, "AI"], [service, SERVICE_ROW_9, "H"]] as const) {
+      for (const [column, value] of columns) {
+        expect(normalizedCell(sheet, `${column}9`), `${sheet.name}!${column}9`).toEqual(column === endColumn ? null : value);
+      }
+    }
+  });
+});
+
 describe("customer workbook golden columns for the booklet forms (R2)", () => {
   function bookletProgram(promsHasProblem: boolean): HospitalReportProgramRow {
     const program = goldenProgram();

@@ -56,7 +56,8 @@ type SafeSuppressionOutcome =
   | "DELIVERY_WINDOW_EXPIRED";
 
 // Notifications about one appointment are not delivered once it has started; a request- or assignment-bound
-// notification (OSM_SERVICE_REQUESTED, OSM_PATIENT_ASSIGNED) is bounded by its own source instead.
+// notification (OSM_SERVICE_REQUESTED, OSM_PATIENT_ASSIGNED) is bounded by its own source instead, and
+// OSM_APPOINTMENT_UNASSIGNED by the time its recipient knew.
 const APPOINTMENT_BOUND_EVENT_KINDS: ReadonlySet<AppointmentLineNotificationEventKind> = new Set([
   AppointmentLineNotificationEventKind.CREATED,
   AppointmentLineNotificationEventKind.RESCHEDULED,
@@ -274,6 +275,10 @@ async function currentEligibility(
       return patientServiceRequestEligibility(transaction, notification, recipientUserId, now);
     }
 
+    if (notification.eventKind === AppointmentLineNotificationEventKind.OSM_APPOINTMENT_UNASSIGNED) {
+      return osmAppointmentUnassignedEligibility(transaction, notification, recipientUserId, now);
+    }
+
     if (!notification.appointmentId) {
       return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
     }
@@ -343,9 +348,23 @@ async function currentEligibility(
       hospitalName: relationship.hospital.name,
       patientDisplayName: appointmentPatientDisplayName(relationship.patientProfile.person),
     };
-    // Phase F: nothing is sent for a relationship whose care has ended.
-    if (relationship.hospital.status !== HospitalStatus.ACTIVE || isPatientHospitalRelationshipEnded(relationship)) {
+    if (relationship.hospital.status !== HospitalStatus.ACTIVE) {
       return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
+    }
+    // Phase F: nothing is sent for a relationship whose care has ended, except that the visit's own อสม. hears that it
+    // is cancelled (ADR-0023). They no longer read the Patient, so the card has no name.
+    if (isPatientHospitalRelationshipEnded(relationship)) {
+      if (
+        notification.eventKind !== AppointmentLineNotificationEventKind.CANCELLED ||
+        notification.recipientKind !== AppointmentLineNotificationRecipientKind.OSM ||
+        appointment.assignedOsmUserId !== recipientUserId ||
+        !(await isActiveHospitalOsm(transaction, recipientUserId, relationship.hospital.id))
+      ) {
+        return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
+      }
+      return resolveLineEligibility(transaction, notification, recipientUserId, now, {
+        eventKind: "CANCELLED", matchedRecipient: "VISIT_OSM", ...facts,
+      });
     }
 
     if (notification.eventKind === AppointmentLineNotificationEventKind.OSM_APPOINTMENT_ASSIGNED) {
@@ -510,6 +529,53 @@ async function patientOsmAssignmentEligibility(
     patientCount,
     // A batch of one: its only assignment is active, so the recipient reads this Patient's record.
     patientDisplayName: patientCount === 1 ? appointmentPatientDisplayName(patientProfile.person) : null,
+  });
+}
+
+/**
+ * ADR-0023 (H-06): the visit is no longer this อสม.'s, whatever happens to it later, so neither the appointment version
+ * nor its status is compared, and the end of care does not stop it. It bounds itself by the time the อสม. knew.
+ */
+async function osmAppointmentUnassignedEligibility(
+  transaction: Prisma.TransactionClient,
+  notification: Claim,
+  recipientUserId: string,
+  now: Date,
+): Promise<CurrentEligibility> {
+  const { previousScheduledAt } = notification;
+  if (!notification.appointmentId || !previousScheduledAt) {
+    return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
+  }
+  const appointment = await transaction.patientAppointment.findUnique({
+    where: { id: notification.appointmentId },
+    select: {
+      patientHospitalRelationshipId: true,
+      assignedOsmUserId: true,
+      patientHospitalRelationship: { select: { hospitalId: true, hospital: { select: { name: true } } } },
+    },
+  });
+  if (
+    !appointment ||
+    appointment.patientHospitalRelationshipId !== notification.patientHospitalRelationshipId ||
+    appointment.assignedOsmUserId === recipientUserId
+  ) {
+    return { eligible: false, outcome: AppointmentLineNotificationOutcome.STALE_SOURCE };
+  }
+  if (previousScheduledAt.getTime() <= now.getTime()) {
+    return { eligible: false, outcome: AppointmentLineNotificationOutcome.DELIVERY_WINDOW_EXPIRED };
+  }
+  const { hospitalId, hospital } = appointment.patientHospitalRelationship;
+  if (
+    notification.recipientKind !== AppointmentLineNotificationRecipientKind.OSM ||
+    // Also requires the Hospital to be ACTIVE.
+    !(await isActiveHospitalOsm(transaction, recipientUserId, hospitalId))
+  ) {
+    return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
+  }
+  return resolveLineEligibility(transaction, notification, recipientUserId, now, {
+    eventKind: "OSM_APPOINTMENT_UNASSIGNED",
+    previousScheduledAt,
+    hospitalName: hospital.name,
   });
 }
 

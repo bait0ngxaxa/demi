@@ -43,6 +43,7 @@ import {
   goalPlanRelationshipIdSchema,
 } from "@/modules/goals/schemas/goal-schemas";
 import { PATIENT_READ_CAPABILITY } from "@/modules/patient-directory/policies/patient-directory-policy";
+import { patientProgramDisplayState, type PatientProgramDisplayState } from "@/modules/patient-program/domain/patient-program-display-state";
 import { PATIENT_PROGRAM_READ_CAPABILITY } from "@/modules/patient-program/policies/patient-program-policy";
 import {
   patientProgramIdSchema,
@@ -134,7 +135,8 @@ export type PatientSelfMeasurementFacts = {
 };
 
 export type PatientSelfProgramContext = {
-  status: PatientProgramStatus;
+  /** ADR-0045: CARE_ENDED when care ended before the Program did; its end date is the relationship's `careEndedAt`. */
+  status: PatientProgramDisplayState;
   startedAt: Date;
   completedAt: Date | null;
 };
@@ -610,9 +612,9 @@ function getProgramContext(record: {
   status: PatientProgramStatus;
   startedAt: Date;
   completedAt: Date | null;
-} | null): PatientSelfProgramContext | null {
+} | null, careEndedAt: Date | null): PatientSelfProgramContext | null {
   return record
-    ? { status: record.status, startedAt: record.startedAt, completedAt: record.completedAt }
+    ? { status: patientProgramDisplayState({ status: record.status, careEndedAt }), startedAt: record.startedAt, completedAt: record.completedAt }
     : null;
 }
 
@@ -626,7 +628,7 @@ function getHistoricalTemplate(key: string, version: string) {
   return template;
 }
 
-function toGoalPlanHistoryItem(record: GoalPlanHistoryRecord): PatientSelfGoalPlanHistoryItem {
+function toGoalPlanHistoryItem(record: GoalPlanHistoryRecord, careEndedAt: Date | null): PatientSelfGoalPlanHistoryItem {
   const template = getHistoricalTemplate(record.templateKey, record.templateVersion);
   const primaryGoal = template.primaryGoals.find((goal) => goal.code === record.primaryGoalCode);
 
@@ -639,7 +641,7 @@ function toGoalPlanHistoryItem(record: GoalPlanHistoryRecord): PatientSelfGoalPl
     roundNumber: record.roundNumber,
     createdAt: record.createdAt,
     primaryGoalLabel: goalPlanTitle(template, primaryGoal.label, record.planHorizon),
-    program: getProgramContext(record.patientProgram),
+    program: getProgramContext(record.patientProgram, careEndedAt),
   };
 }
 
@@ -657,13 +659,13 @@ function scoreOwnFollowup(
     : null;
 }
 
-function toFollowupHistoryItem(record: FollowupHistoryRecord): PatientSelfFollowupHistoryItem {
+function toFollowupHistoryItem(record: FollowupHistoryRecord, careEndedAt: Date | null): PatientSelfFollowupHistoryItem {
   return {
     followupId: record.id,
     roundNumber: record.roundNumber,
     recordedAt: record.recordedAt,
     serviceDate: record.serviceDate,
-    program: getProgramContext(record.patientProgram),
+    program: getProgramContext(record.patientProgram, careEndedAt),
   };
 }
 
@@ -862,12 +864,12 @@ export async function getOwnPatientCareJourney(
         : null,
       programs: programResults.items.map((program) => ({
         programId: program.id,
-        status: program.status,
+        status: patientProgramDisplayState({ status: program.status, careEndedAt: relationship.careEndedAt }),
         startedAt: program.startedAt,
         completedAt: program.completedAt,
       })),
-      goalPlans: goalPlanResults.items.map(toGoalPlanHistoryItem),
-      followups: followupResults.items.map(toFollowupHistoryItem),
+      goalPlans: goalPlanResults.items.map((plan) => toGoalPlanHistoryItem(plan, relationship.careEndedAt)),
+      followups: followupResults.items.map((followup) => toFollowupHistoryItem(followup, relationship.careEndedAt)),
       historyPages: {
         screenings: screeningResults.page,
         programs: programResults.page,
@@ -950,7 +952,7 @@ export async function getOwnPatientProgramDetail(
     return {
       relationship,
       programId: program.id,
-      status: program.status,
+      status: patientProgramDisplayState({ status: program.status, careEndedAt: relationship.careEndedAt }),
       startedAt: program.startedAt,
       completedAt: program.completedAt,
       serviceOne: [
@@ -963,8 +965,8 @@ export async function getOwnPatientProgramDetail(
         { label: "การเปลี่ยนแปลงของฉัน", recordedAt: program.serviceOneMyChanges[0]?.recordedAt ?? null },
         { label: "ทบทวนแผนสุขภาพ", recordedAt: program.serviceOnePlanReviews[0]?.recordedAt ?? null },
       ],
-      goalPlans: goalPlanResults.items.map(toGoalPlanHistoryItem),
-      followups: followupResults.items.map(toFollowupHistoryItem),
+      goalPlans: goalPlanResults.items.map((plan) => toGoalPlanHistoryItem(plan, relationship.careEndedAt)),
+      followups: followupResults.items.map((followup) => toFollowupHistoryItem(followup, relationship.careEndedAt)),
       historyPages: {
         goalPlans: goalPlanResults.page,
         followups: followupResults.page,
@@ -1109,7 +1111,7 @@ export async function getOwnPatientGoalPlanDetail(
       roundNumber: record.roundNumber,
       createdAt: record.createdAt,
       primaryGoalLabel: goalPlanTitle(template, primaryGoal.label, record.planHorizon),
-      program: getProgramContext(record.patientProgram),
+      program: getProgramContext(record.patientProgram, relationship.careEndedAt),
       primaryGoalNote: record.primaryGoalNote,
       weeklyNote: record.weeklyNote,
       items: record.items.map((item) => {
@@ -1210,7 +1212,7 @@ export async function getOwnPatientFollowupDetail(
       relationship,
       roundNumber: record.roundNumber,
       recordedAt: record.recordedAt,
-      program: getProgramContext(record.patientProgram),
+      program: getProgramContext(record.patientProgram, relationship.careEndedAt),
       serviceDate: record.serviceDate,
       planAdjusted: record.planAdjusted,
       hasObstacle: record.hasObstacle,

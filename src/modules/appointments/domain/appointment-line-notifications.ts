@@ -16,6 +16,8 @@ import {
 
 import {
   appointmentCardAltText,
+  appointmentCardDate,
+  appointmentCardDateTime,
   appointmentCardFields,
   boundedCardValue,
   type AppointmentCardFacts,
@@ -44,6 +46,7 @@ export function patientServiceRequestLineNotificationText(input: {
 
 export const OSM_PATIENT_ASSIGNED_LINE_NOTIFICATION_TEXT = "มีผู้ป่วยที่ได้รับมอบหมายให้คุณดูแล กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ";
 export const OSM_APPOINTMENT_ASSIGNED_LINE_NOTIFICATION_TEXT = "มีนัดเยี่ยมบ้านที่ได้รับมอบหมายให้คุณ กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ";
+export const OSM_APPOINTMENT_UNASSIGNED_LINE_NOTIFICATION_TEXT = "นัดหมายที่คุณรับผิดชอบเปลี่ยนผู้รับผิดชอบแล้ว กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ";
 export const OSM_RESCHEDULE_REQUESTED_LINE_NOTIFICATION_TEXT = "มีคำขอเลื่อนนัดรอทบทวน กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ";
 
 /*
@@ -67,6 +70,12 @@ export type AppointmentLineNotificationContent =
       readonly matchedRecipient: AppointmentEventRecipientKind;
     } & AppointmentCardFacts)
   | ({ readonly eventKind: "OSM_APPOINTMENT_ASSIGNED" } & AppointmentCardFacts)
+  | {
+      /** Only what the former อสม. already knew and what cannot change between retries: no name, type or place. */
+      readonly eventKind: "OSM_APPOINTMENT_UNASSIGNED";
+      readonly previousScheduledAt: Date;
+      readonly hospitalName: string;
+    }
   | ({ readonly eventKind: "OSM_RESCHEDULE_REQUESTED" } & AppointmentCardFacts)
   | {
       readonly eventKind: "OSM_PATIENT_ASSIGNED";
@@ -172,6 +181,27 @@ export function osmAppointmentAssignedLineNotificationCopy(
   };
 }
 
+export function osmAppointmentUnassignedLineNotificationCopy(
+  content: Extract<AppointmentLineNotificationContent, { eventKind: "OSM_APPOINTMENT_UNASSIGNED" }>,
+): AppointmentLineNotificationCopy {
+  const title = "เปลี่ยนผู้รับผิดชอบนัดหมาย";
+  return {
+    text: OSM_APPOINTMENT_UNASSIGNED_LINE_NOTIFICATION_TEXT,
+    card: {
+      tone: "warning",
+      title,
+      fields: [
+        { label: "วันเวลา", value: appointmentCardDateTime(content.previousScheduledAt) },
+        { label: "หน่วยบริการ", value: boundedCardValue(content.hospitalName) },
+      ],
+      note: "คุณไม่ต้องไปตามนัดนี้แล้ว",
+      destination: "OPEN_WORK_APPOINTMENTS",
+      actionLabel: "ดูนัดหมาย",
+      altText: `${title}: ${appointmentCardDate(content.previousScheduledAt)}`,
+    },
+  };
+}
+
 export function osmRescheduleRequestedLineNotificationCopy(
   content: Extract<AppointmentLineNotificationContent, { eventKind: "OSM_RESCHEDULE_REQUESTED" }>,
 ): AppointmentLineNotificationCopy {
@@ -252,6 +282,8 @@ export function appointmentLineNotificationCopy(content: AppointmentLineNotifica
       return appointmentEventLineNotificationCopy(content);
     case "OSM_APPOINTMENT_ASSIGNED":
       return osmAppointmentAssignedLineNotificationCopy(content);
+    case "OSM_APPOINTMENT_UNASSIGNED":
+      return osmAppointmentUnassignedLineNotificationCopy(content);
     case "OSM_RESCHEDULE_REQUESTED":
       return osmRescheduleRequestedLineNotificationCopy(content);
     case "OSM_PATIENT_ASSIGNED":

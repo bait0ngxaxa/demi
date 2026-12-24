@@ -25,6 +25,7 @@ import { getDelegatedAppointment } from "@/modules/family/services/delegated-app
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
 import { correctPatientName, PatientNameCorrectionRequiresAdminError } from "@/modules/patient-hospital-profile/services/patient-name-correction-service";
 import { updateStaffPatientHospitalProfile } from "@/modules/patient-hospital-profile/services/patient-hospital-profile-service";
+import { endPatientHospitalRelationship } from "@/modules/patient-hospital-relationship/services/patient-hospital-relationship-end-service";
 import { openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import { clearProgramRoundCompletions } from "./support/program-rounds";
@@ -653,10 +654,10 @@ describe("Phase E access decisions (PostgreSQL)", () => {
     }
 
     /** Every card of one full drain, by LINE user. */
-    async function drainCards(): Promise<Map<string, LineFlexMessage[]>> {
+    async function drainCards(clock = now): Promise<Map<string, LineFlexMessage[]>> {
       const sent = new Map<string, LineFlexMessage[]>();
       await drainAppointmentLineNotificationOutbox({
-        database: db, now: () => now, flexMessages: true, logSummary: () => undefined,
+        database: db, now: () => clock, flexMessages: true, logSummary: () => undefined,
         pushFlex: async (to: string, message: LineFlexMessage) => {
           sent.set(to, [...(sent.get(to) ?? []), message]);
           return { kind: "ACCEPTED" as const };
@@ -726,7 +727,7 @@ describe("Phase E access decisions (PostgreSQL)", () => {
       });
     });
 
-    it("tells a new one-off อสม. only that the visit is theirs, and the former one nothing", async () => {
+    it("tells a new one-off อสม. only that the visit is theirs, and the former one that it is not, by its old time", async () => {
       await withFlexLineEnvironment(async () => {
         const { f, visitor, lines } = await visitFixture();
         const next = await osm(f.hospitalId);
@@ -734,8 +735,13 @@ describe("Phase E access decisions (PostgreSQL)", () => {
         const created = await book(f, visitor.userId);
         await move(f, created, { assignedOsmUserId: next.userId });
         const sent = await drainCards();
-        expect(pushCounts(sent)).toEqual({ [lines.patient]: 1, [lines.current]: 1, [nextLine]: 1 });
+        expect(pushCounts(sent)).toEqual({ [lines.patient]: 1, [lines.current]: 1, [nextLine]: 1, [lines.visitor]: 1 });
         expect(sent.get(nextLine)?.[0]?.altText).toMatch(/^ได้รับมอบหมายนัดหมาย: /u);
+        // The same edit moved the visit to 21 October; the former อสม. knows only the 20th.
+        const former = sent.get(lines.visitor)?.[0];
+        expect(former?.altText).toBe("เปลี่ยนผู้รับผิดชอบนัดหมาย: 20 ต.ค. 2569");
+        expect(JSON.stringify(former)).toContain("20 ต.ค. 2569 เวลา 10:00 น.");
+        expect(JSON.stringify(former)).not.toContain("21 ต.ค.");
       });
     });
 
@@ -760,16 +766,188 @@ describe("Phase E access decisions (PostgreSQL)", () => {
       });
     });
 
+    describe("H-06: care ends before the visit", () => {
+      const cancelledRows = (f: Fixture) => db.appointmentLineNotification.findMany({
+        where: { patientHospitalRelationshipId: f.relationshipId, eventKind: "CANCELLED" },
+        select: { recipientUserId: true, recipientKind: true, state: true, safeOutcome: true },
+      });
+      const endCare = (f: Fixture) =>
+        endPatientHospitalRelationship(f.owner, { relationshipId: f.relationshipId, endReason: "ย้ายไปรับการดูแลที่อื่น", confirmRetention: true }, dependencies);
+
+      it.each(["a one-off อสม.", "the patient's own อสม."] as const)("tells only %s of a future visit, without the patient's name", async (who) => {
+        await withFlexLineEnvironment(async () => {
+          const { f, visitor, lines } = await visitFixture();
+          await bindLine((await caregiverWithGrant(f)).caregiver);
+          await bindLine(f.member);
+          const [recipient, line] = who === "a one-off อสม." ? [visitor, lines.visitor] : [f.osm, lines.current];
+          await book(f, recipient.userId);
+          await createAppointment(f.owner, { ...appointmentInput(f.relationshipId), responsibleUserId: f.member.userId }, dependencies);
+          await createAppointment(f.owner, {
+            ...appointmentInput(f.relationshipId), scheduledAt: "2026-10-13T10:00:00+07:00", locationType: "HOME_VISIT", assignedOsmUserId: recipient.userId,
+          }, { database: db, now: () => new Date("2026-10-12T05:00:00Z") });
+          await drainCards();
+
+          expect(await endCare(f)).toMatchObject({ appointmentsCancelled: 3 });
+
+          expect(await cancelledRows(f)).toEqual([{ recipientUserId: recipient.userId, recipientKind: "OSM", state: "PENDING", safeOutcome: null }]);
+          const sent = await drainCards();
+          expect(pushCounts(sent)).toEqual({ [line]: 1 });
+          const [card] = sent.get(line) ?? [];
+          expect(card?.altText).toMatch(/^ยกเลิกนัดหมาย: /u);
+          expect(buttonUri(card)).toBe("https://liff.line.me/1234567890-WorkSpace/app/appointments");
+          expect(JSON.stringify(card)).not.toContain(PATIENT_NAME);
+        });
+      });
+
+      it("tells nothing to an อสม. who left the Hospital, before the end or before the drain", async () => {
+        await withFlexLineEnvironment(async () => {
+          const leave = (actor: ActorContext) => db.osmHospitalRelationship.updateMany({ where: { userId: actor.userId }, data: { status: MembershipStatus.SUSPENDED } });
+          const { f, visitor } = await visitFixture();
+          await book(f, visitor.userId);
+          await book(f, f.osm.userId);
+          await leave(visitor);
+          await endCare(f);
+          expect((await cancelledRows(f)).map(({ recipientUserId }) => recipientUserId)).toEqual([f.osm.userId]);
+          await leave(f.osm);
+          expect(pushCounts(await drainCards())).toEqual({});
+          expect(await cancelledRows(f)).toEqual([expect.objectContaining({ state: "SUPPRESSED", safeOutcome: "AUTHORITY_CHANGED" })]);
+        });
+      });
+
+      it("still suppresses every other row that was pending when care ended", async () => {
+        await withFlexLineEnvironment(async () => {
+          const { f, visitor, lines } = await visitFixture();
+          const visit = () => ({ ...appointmentInput(f.relationshipId), locationType: "HOME_VISIT", assignedOsmUserId: visitor.userId });
+          const moved = await createAppointment(f.owner, visit(), dependencies);
+          await move(f, moved, { assignedOsmUserId: visitor.userId });
+          // Cancelled by staff just before the end: the patient's own row no longer has a recipient who may be told.
+          const cancelled = await createAppointment(f.owner, visit(), dependencies);
+          await cancelAppointment(f.owner, transition(f, cancelled), dependencies);
+          await endCare(f);
+
+          expect(pushCounts(await drainCards())).toEqual({ [lines.visitor]: 2 });
+          const rows = await db.appointmentLineNotification.findMany({ where: { appointmentId: { in: [moved.appointmentId, cancelled.appointmentId] } } });
+          const others = rows.filter(({ eventKind, recipientUserId }) => !(eventKind === "CANCELLED" && recipientUserId === visitor.userId));
+          expect(new Set(others.map(({ eventKind }) => eventKind))).toEqual(new Set(["CREATED", "RESCHEDULED", "OSM_APPOINTMENT_ASSIGNED", "CANCELLED"]));
+          expect(others.every(({ state }) => state === "SUPPRESSED")).toBe(true);
+          expect(others.filter(({ eventKind }) => eventKind === "CANCELLED").every(({ safeOutcome }) => safeOutcome === "AUTHORITY_CHANGED")).toBe(true);
+        });
+      });
+    });
+
     it("suppresses a queued reschedule when the visit is given to someone else before the drain", async () => {
       await withFlexLineEnvironment(async () => {
         const { f, visitor, lines } = await visitFixture();
         const created = await book(f, visitor.userId);
         const moved = await move(f, created, { assignedOsmUserId: visitor.userId });
         await move(f, moved, { assignedOsmUserId: null });
-        expect((await drainCards()).has(lines.visitor)).toBe(false);
+        // They hear once, that the visit is no longer theirs, by the time they were last given.
+        expect((await drainCards()).get(lines.visitor)?.map(({ altText }) => altText)).toEqual(["เปลี่ยนผู้รับผิดชอบนัดหมาย: 21 ต.ค. 2569"]);
         expect(await db.appointmentLineNotification.findFirstOrThrow({
           where: { appointmentId: created.appointmentId, eventKind: "RESCHEDULED", recipientUserId: visitor.userId }, select: { state: true, safeOutcome: true },
         })).toEqual({ state: "SUPPRESSED", safeOutcome: "STALE_SOURCE" });
+      });
+    });
+
+    describe("H-06: a one-off visit is given to someone else", () => {
+      const SAME_TIME = "2026-10-20T10:00:00+07:00";
+      const CARD = "เปลี่ยนผู้รับผิดชอบนัดหมาย: 20 ต.ค. 2569";
+      const unassignedRows = (f: Fixture) => db.appointmentLineNotification.findMany({
+        where: { patientHospitalRelationshipId: f.relationshipId, eventKind: "OSM_APPOINTMENT_UNASSIGNED" },
+      });
+
+      it.each(["another อสม.", "staff", "nobody"] as const)("tells the former อสม. when it goes to %s, without the patient's name", async (successor) => {
+        await withFlexLineEnvironment(async () => {
+          const { f, visitor, lines } = await visitFixture();
+          const created = await book(f, visitor.userId);
+          await move(f, created, {
+            scheduledAt: SAME_TIME,
+            assignedOsmUserId: successor === "another อสม." ? (await osm(f.hospitalId)).userId : null,
+            responsibleUserId: successor === "staff" ? f.member.userId : null,
+          });
+          const sent = await drainCards();
+          expect(pushCounts(sent)).toEqual({ [lines.visitor]: 1 });
+          const card = sent.get(lines.visitor)?.[0];
+          expect(card?.altText).toBe(CARD);
+          expect(buttonUri(card)).toBe("https://liff.line.me/1234567890-WorkSpace/app/appointments");
+          expect(JSON.stringify(card)).toContain("คุณไม่ต้องไปตามนัดนี้แล้ว");
+          expect(JSON.stringify(card)).not.toContain(PATIENT_NAME);
+        });
+      });
+
+      it.each(["edited", "cancelled", "closed by the end of care"] as const)("is still sent when the appointment is %s before the drain", async (later) => {
+        await withFlexLineEnvironment(async () => {
+          const { f, visitor, lines } = await visitFixture();
+          const given = await move(f, await book(f, visitor.userId), { scheduledAt: SAME_TIME, assignedOsmUserId: null });
+          if (later === "edited") await move(f, given, { assignedOsmUserId: null });
+          else if (later === "cancelled") await cancelAppointment(f.owner, transition(f, given), dependencies);
+          else await endPatientHospitalRelationship(f.owner, { relationshipId: f.relationshipId, endReason: "ย้าย", confirmRetention: true }, dependencies);
+          expect((await drainCards()).get(lines.visitor)?.map(({ altText }) => altText)).toEqual([CARD]);
+        });
+      });
+
+      it("is suppressed when the visit is given back, its old time has passed or the อสม. left the Hospital", async () => {
+        await withFlexLineEnvironment(async () => {
+          for (const reason of ["STALE_SOURCE", "DELIVERY_WINDOW_EXPIRED", "AUTHORITY_CHANGED"] as const) {
+            const { f, visitor, lines } = await visitFixture();
+            const given = await move(f, await book(f, visitor.userId), { scheduledAt: SAME_TIME, assignedOsmUserId: null });
+            if (reason === "STALE_SOURCE") await move(f, given, { scheduledAt: SAME_TIME, assignedOsmUserId: visitor.userId });
+            if (reason === "AUTHORITY_CHANGED") await db.osmHospitalRelationship.updateMany({ where: { userId: visitor.userId }, data: { status: MembershipStatus.SUSPENDED } });
+            const sent = await drainCards(reason === "DELIVERY_WINDOW_EXPIRED" ? new Date(SAME_TIME) : now);
+            expect((sent.get(lines.visitor) ?? []).map(({ altText }) => altText)).not.toContain(CARD);
+            expect(await unassignedRows(f)).toEqual([expect.objectContaining({ state: "SUPPRESSED", safeOutcome: reason })]);
+          }
+        });
+      });
+
+      it("queues nothing for an overdue visit or for the patient's current อสม.", async () => {
+        await withFlexLineEnvironment(async () => {
+          const { f, visitor } = await visitFixture();
+          const overdueTime = "2026-10-13T10:00:00+07:00";
+          const overdue = await createAppointment(f.owner, {
+            ...appointmentInput(f.relationshipId), scheduledAt: overdueTime, locationType: "HOME_VISIT", assignedOsmUserId: visitor.userId,
+          }, { database: db, now: () => new Date("2026-10-12T05:00:00Z") });
+          await move(f, overdue, { scheduledAt: overdueTime, assignedOsmUserId: null });
+          await move(f, await book(f, f.osm.userId), { scheduledAt: SAME_TIME, assignedOsmUserId: visitor.userId });
+          expect(await unassignedRows(f)).toEqual([]);
+        });
+      });
+
+      it("sends the same payload and retry key again after an unclear answer, even when the visit changed in between", async () => {
+        await withFlexLineEnvironment(async () => {
+          const { f, visitor, lines } = await visitFixture();
+          const given = await move(f, await book(f, visitor.userId), { scheduledAt: SAME_TIME, assignedOsmUserId: null });
+          const calls: string[] = [];
+          let clock = now;
+          const drain = () => drainAppointmentLineNotificationOutbox({
+            database: db, now: () => clock, flexMessages: true, random: () => 0.5, logSummary: () => undefined,
+            pushFlex: async (to: string, message: LineFlexMessage, retryKey: string) => {
+              if (to !== lines.visitor) return { kind: "ACCEPTED" as const };
+              calls.push(JSON.stringify([message, retryKey]));
+              return { kind: calls.length === 1 ? "AMBIGUOUS_TRANSPORT_FAILURE" as const : "ACCEPTED" as const };
+            },
+          });
+          await drain();
+          await move(f, given, { type: "EDUCATION", locationType: "CLINIC", assignedOsmUserId: null });
+          clock = (await unassignedRows(f))[0]?.dueAt ?? now;
+          await drain();
+          expect(calls).toHaveLength(2);
+          expect(calls[1]).toBe(calls[0]);
+          expect(await unassignedRows(f)).toEqual([expect.objectContaining({ state: "PROVIDER_ACCEPTED", attemptCount: 2 })]);
+        });
+      });
+
+      it("the database keeps the old time on this event only", async () => {
+        const { f, visitor } = await visitFixture();
+        const created = await book(f, visitor.userId);
+        await move(f, created, { scheduledAt: SAME_TIME, assignedOsmUserId: null });
+        const [row] = await unassignedRows(f);
+        expect(row?.previousScheduledAt).toEqual(new Date(SAME_TIME));
+        const refused = /AppointmentLineNotification_source_event_check/u;
+        await expect(db.appointmentLineNotification.update({ where: { id: row?.id }, data: { previousScheduledAt: null } })).rejects.toThrow(refused);
+        const other = await db.appointmentLineNotification.findFirstOrThrow({ where: { appointmentId: created.appointmentId, eventKind: "CREATED" } });
+        await expect(db.appointmentLineNotification.update({ where: { id: other.id }, data: { previousScheduledAt: now } })).rejects.toThrow(refused);
+        await expect(db.appointmentLineNotification.update({ where: { id: other.id }, data: { eventKind: "OSM_APPOINTMENT_UNASSIGNED" } })).rejects.toThrow(refused);
       });
     });
   });

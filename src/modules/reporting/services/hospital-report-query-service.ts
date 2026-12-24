@@ -24,6 +24,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospital-relationship/domain/patient-hospital-relationship-lifecycle";
 import { computeFollowupAchievement, type FollowupAchievement } from "@/modules/followups/domain/followup-achievement";
+import { patientProgramDisplayState, patientProgramDisplayStateWhere } from "@/modules/patient-program/domain/patient-program-display-state";
 import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/body-mass-index";
 import { followupReviewedPlan } from "@/modules/patient-program-rounds/domain/round-steps";
 import {
@@ -60,6 +61,7 @@ import type {
   HospitalReportMeasurementSet,
   HospitalReportProgramRow,
   HospitalReportRecord,
+  HospitalReportingCohortSummary,
   HospitalReportingDataset,
   HospitalReportingPageProjection,
   HospitalReportingRelationshipSummary,
@@ -144,7 +146,7 @@ const REPORT_TRANSACTION_OPTIONS = {
 // A network workbook reads up to five times the single-Hospital bound in one snapshot.
 const NETWORK_REPORT_TRANSACTION_OPTIONS = { ...REPORT_TRANSACTION_OPTIONS, timeout: 120_000 } as const;
 // Progress buckets changed meaning; older continuations must restart under the new partition.
-const REPORT_CURSOR_VERSION = 5;
+const REPORT_CURSOR_VERSION = 6;
 const REPORT_CURSOR_TTL_MS = 15 * 60 * 1000;
 const REPORT_CURSOR_ORDERING = "startedAt:desc,id:desc";
 const REPORT_CURSOR_SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
@@ -221,6 +223,7 @@ const reportProgramRelationshipSelect = {
   select: {
     healthHistory: { select: { diagnosisYear: true } },
     id: true,
+    endedAt: true,
     hospitalNumber: true,
     patientProfileId: true,
     patientProfile: {
@@ -817,6 +820,7 @@ function toHospitalReportProgramRow(
   const finalAssessment = record.finalAssessment;
   const round1 = record.roundVitals.find((vitals) => vitals.roundNumber === 1);
   const round2 = record.roundVitals.find((vitals) => vitals.roundNumber === 2);
+  const status = patientProgramDisplayState({ status: record.status, careEndedAt: relationship.endedAt });
   const latestHeightCm = record.roundVitals.filter((vitals) => vitals.heightCm !== null).at(-1)?.heightCm ?? baseline?.heightCm ?? null;
 
   return {
@@ -838,9 +842,10 @@ function toHospitalReportProgramRow(
         : null,
     ),
     lifecycle: {
-      status: record.status,
+      status,
       startedAt: record.startedAt.toISOString(),
       completedAt: record.completedAt ? { state: "RECORDED", value: record.completedAt.toISOString() } : { state: "NOT_RECORDED" },
+      careEndedAt: status === "CARE_ENDED" ? relationship.endedAt?.toISOString() ?? null : null,
     },
     baseline: toRecord(
       baseline
@@ -1000,27 +1005,32 @@ async function loadRelationshipSummary(
   database: HospitalReportQueryDatabase,
   hospitalId: string,
   cohort: HospitalReportCohort = "ACTIVE",
-): Promise<HospitalReportingRelationshipSummary> {
+): Promise<HospitalReportingCohortSummary> {
   const relationshipWhere = reportRelationshipWhere(hospitalId, cohort);
-  const [relationshipCount, relationshipsWithoutProgram, programGroups] = await Promise.all([
+  const programWhere = reportHospitalProgramWhere(hospitalId, cohort);
+  const [relationshipCount, relationshipsWithoutProgram, programGroups, careEnded] = await Promise.all([
     database.patientHospitalRelationship.count({ where: relationshipWhere }),
     database.patientHospitalRelationship.count({
       where: { ...relationshipWhere, programs: { none: {} } },
     }),
     database.patientProgram.groupBy({
       by: ["status"],
-      where: reportHospitalProgramWhere(hospitalId, cohort),
+      where: programWhere,
       _count: { _all: true },
     }),
+    // The ACTIVE cohort holds no ended relationship, so it has none to count.
+    cohort === "INCLUDE_ENDED"
+      ? database.patientProgram.count({ where: { AND: [programWhere, patientProgramDisplayStateWhere.CARE_ENDED] } })
+      : 0,
   ]);
   const programCounts = new Map(programGroups.map((group) => [group.status, group._count._all]));
-  const active = programCounts.get(PatientProgramStatus.ACTIVE) ?? 0;
+  const active = (programCounts.get(PatientProgramStatus.ACTIVE) ?? 0) - careEnded;
   const completed = programCounts.get(PatientProgramStatus.COMPLETED) ?? 0;
 
   return {
     patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: relationshipCount },
     relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: relationshipsWithoutProgram },
-    programs: { grain: "PATIENT_PROGRAM", total: active + completed, active, completed },
+    programs: { grain: "PATIENT_PROGRAM", total: active + completed + careEnded, active, completed, careEnded },
   };
 }
 
@@ -1067,12 +1077,14 @@ async function loadParentChildHospitalReportingSourceSnapshot(
 ): Promise<ParentChildHospitalReportingSourceSnapshot> {
   // This exact-Child active cohort is not a historical Parent disclosure filter: access follows only the current
   // active network association (ADR-0016), so a former Parent loses the report immediately.
-  const [dashboard, serviceProcess] = await Promise.all([
+  const [summary, serviceProcess] = await Promise.all([
     loadRelationshipSummary(database, hospitalId),
     loadServiceProcessSummary(database, hospitalId),
   ]);
+  // ADR-0013: a Parent gets the nine approved values only, so the ended count (always 0 here) is not disclosed.
+  const { grain, total, active, completed } = summary.programs;
 
-  return { dashboard, serviceProcess };
+  return { dashboard: { ...summary, programs: { grain, total, active, completed } }, serviceProcess };
 }
 
 type ParentChildProgramCountRow = {
@@ -1226,16 +1238,17 @@ async function resolveAuthorizedHospitalReportScope(
 }
 
 const activeProgramsWithoutAfterWhere = {
-  status: PatientProgramStatus.ACTIVE,
+  ...patientProgramDisplayStateWhere.ACTIVE,
   finalAssessment: { is: null },
 } satisfies Prisma.PatientProgramWhereInput;
 
 function reportFiltersWhere(filters: HospitalReportFilters): Prisma.PatientProgramWhereInput {
   const clauses: Prisma.PatientProgramWhereInput[] = [];
-  if (filters.status) clauses.push({ status: filters.status });
-  if (filters.progress === "COMPLETED") clauses.push({ status: PatientProgramStatus.COMPLETED });
-  else if (filters.progress === "AFTER_RECORDED") clauses.push({
-    status: PatientProgramStatus.ACTIVE, finalAssessment: { isNot: null },
+  if (filters.status) clauses.push(patientProgramDisplayStateWhere[filters.status]);
+  if (filters.progress === "COMPLETED" || filters.progress === "CARE_ENDED") {
+    clauses.push(patientProgramDisplayStateWhere[filters.progress]);
+  } else if (filters.progress === "AFTER_RECORDED") clauses.push({
+    ...patientProgramDisplayStateWhere.ACTIVE, finalAssessment: { isNot: null },
   });
   else if (filters.progress !== "") {
     const round = Number(filters.progress);
@@ -1348,7 +1361,7 @@ async function loadHospitalReportingPage(
     counts: summary,
     serviceProcess,
     filters,
-    roundProgress: { rounds, afterRecorded, completed: summary.programs.completed },
+    roundProgress: { rounds, afterRecorded, completed: summary.programs.completed, careEnded: summary.programs.careEnded },
     page: {
       items, pageSize, total, number,
       previousCursor: firstRecord && (backwards ? hasMore : number > 1)
@@ -1883,6 +1896,7 @@ function sumReportingSummaries(summaries: readonly HospitalReportingSummary[]): 
       total: total((summary) => summary.programs.total),
       active: total((summary) => summary.programs.active),
       completed: total((summary) => summary.programs.completed),
+      careEnded: total((summary) => summary.programs.careEnded),
     },
     // C-D3: per relationship, so a Patient related to two network Hospitals counts once in each.
     classifications: {

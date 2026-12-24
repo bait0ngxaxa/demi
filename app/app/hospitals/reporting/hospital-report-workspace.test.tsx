@@ -56,6 +56,7 @@ function program(id: string, status: PatientProgramStatus): HospitalReportProgra
       completedAt: status === PatientProgramStatus.COMPLETED
         ? { state: "RECORDED", value: "2026-09-01T05:00:00.000Z" }
         : { state: "NOT_RECORDED" },
+      careEndedAt: null,
     },
     baseline: {
       state: "PRESENT",
@@ -148,6 +149,7 @@ function page(items: HospitalReportProgramRow[], total = items.length): Hospital
         total,
         active: items.filter(({ lifecycle }) => lifecycle.status === PatientProgramStatus.ACTIVE).length,
         completed: items.filter(({ lifecycle }) => lifecycle.status === PatientProgramStatus.COMPLETED).length,
+        careEnded: items.filter(({ lifecycle }) => lifecycle.status === "CARE_ENDED").length,
       },
       classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 1, risk: 0 },
     },
@@ -158,7 +160,7 @@ function page(items: HospitalReportProgramRow[], total = items.length): Hospital
       programsWithConfidenceRecord: { grain: "PATIENT_PROGRAM", value: 0 },
     },
     filters: { search: "", progress: "", status: "" },
-    roundProgress: { rounds: [total, 0, 0, 0, 0, 0, 0], afterRecorded: 0, completed: 0 },
+    roundProgress: { rounds: [total, 0, 0, 0, 0, 0, 0], afterRecorded: 0, completed: 0, careEnded: 0 },
     page: { items: items.map((item) => ({ ...item, completedRounds: 0, latestServiceDate: null })), total, number: 1, previousCursor: null, pageSize: 20, nextCursor: null },
   };
 }
@@ -254,6 +256,30 @@ describe("Hospital reporting dashboard presentation", () => {
     expect(markup).toContain(`href="/app/hospitals/reporting?hospitalId=${hospitalId}&amp;progress=AFTER_RECORDED&amp;view=service"`);
     expect(markup.indexOf('id="hospital-report-round-progress-chart"')).toBeLessThan(markup.indexOf('name="search"'));
     expect(markup.indexOf('name="search"')).toBeLessThan(markup.indexOf("<details "));
+  });
+
+  it("shows a Program closed by the end of care only when ended care is included (ADR-0045)", () => {
+    const label = "สิ้นสุดการดูแลก่อนจบโปรแกรม";
+    const open = program("33333333-3333-4333-8333-333333333333", PatientProgramStatus.ACTIVE);
+    const closed = { ...open, lifecycle: { ...open.lifecycle, status: "CARE_ENDED" as const, careEndedAt: "2026-12-24T18:30:00.000Z" } };
+    const markup = renderToStaticMarkup(createElement(HospitalReportWorkspace, {
+      hospitals, hierarchy, initialView: "overview", selectedHospitalId: hospitalId,
+      page: { ...page([closed]), cohort: "INCLUDE_ENDED", roundProgress: { rounds: [0, 0, 0, 0, 0, 0, 0], afterRecorded: 0, completed: 0, careEnded: 1 } },
+    }));
+    const cohortHref = `/app/hospitals/reporting?hospitalId=${hospitalId}&amp;cohort=INCLUDE_ENDED`;
+
+    expect(markup).toContain(`>${label}</dt><dd class="mt-1 text-2xl font-semibold tabular-nums text-text">1</dd>`);
+    expect(markup).toContain(`href="${cohortHref}&amp;status=CARE_ENDED&amp;view=overview"`);
+    expect(markup).toContain(`href="${cohortHref}&amp;progress=CARE_ENDED&amp;view=overview"`);
+    expect(markup.split(`<option value="CARE_ENDED">${label}</option>`)).toHaveLength(3);
+    expect(markup).toContain(`<span class="text-sm">${label}</span>`);
+    // 01:30 on 25 December in Bangkok.
+    expect(markup).toContain(`${label} · 25 ธ.ค. 2569`);
+    expect(markup).not.toContain("โปรแกรมกำลังดำเนินอยู่");
+
+    const defaultMarkup = render("overview");
+    expect(defaultMarkup).not.toContain(label);
+    expect(defaultMarkup).not.toContain("CARE_ENDED");
   });
 
   it("shows service presence, recorded targets and all progress facts without claiming delivery or success", () => {

@@ -65,6 +65,18 @@ function mountForm(): void {
   })));
 }
 
+describe("PatientCareEndForm consequences (H-06)", () => {
+  it("says what happens to open appointments, the Program and LINE, and asks for past results first", () => {
+    mountForm();
+    const text = container.textContent;
+    expect(text).toContain("ให้บันทึกผลก่อนสิ้นสุดการดูแล มิฉะนั้นนัดเหล่านั้นจะถูกบันทึกเป็นยกเลิก");
+    expect(text).toContain("นัดหมายที่ยังเปิดอยู่ทั้งหมดจะถูกยกเลิก รวมถึงนัดที่เลยกำหนดแล้ว");
+    expect(text).toContain("ระบบจะแจ้งทาง LINE เฉพาะ อสม. ที่รับผิดชอบนัดที่ยังไม่ถึงกำหนด");
+    expect(text).toContain("ไม่นับเป็นโปรแกรมที่จบแล้วในรายงาน");
+    expect(text).toContain("หยุดส่งแจ้งเตือนทาง LINE ของโรงพยาบาลนี้ให้ผู้ป่วยและครอบครัว");
+  });
+});
+
 describe("PatientCareEndForm unknown outcome recovery", () => {
   it("offers the exact Hospital directory after confirming the relationship ended", async () => {
     mountForm();

@@ -67,7 +67,7 @@ This is a cross-Hospital side effect and a separate functional/security review f
 
 ## Other lifecycle and safety wording
 
-- Ending Patient–Hospital care: use “สิ้นสุดการดูแลผู้ป่วยรายนี้” or “สิ้นสุดการดูแลกับโรงพยาบาลนี้”. State effects on exact-Hospital access, future appointments, OSM assignments, pending requests, LINE notifications, retained history, other Hospitals, and reversibility as implemented. Never call this patient deletion.
+- Ending Patient–Hospital care: use “สิ้นสุดการดูแลผู้ป่วยรายนี้” or “สิ้นสุดการดูแลกับโรงพยาบาลนี้”. State effects on exact-Hospital access, open appointments (overdue ones included), the open Program, OSM assignments, pending requests, LINE notifications, retained history, other Hospitals, and reversibility as implemented. Never call this patient deletion.
 - Canceling a caregiver invitation: say that the pending invitation becomes unusable. Do not say that an account or established connection is deleted.
 - Ending an established caregiver connection: use “ยกเลิกการเชื่อมต่อกับผู้ดูแล”. Describe its effect on the connection and associated sharing according to the service; do not call it a permission-only change.
 - Revoking one sharing grant: name the exact permission, such as “ยกเลิกสิทธิ์ดูนัดหมาย” or “ยกเลิกสิทธิ์ดูข้อมูลทั่วไป”. Do not imply the caregiver connection ends.
