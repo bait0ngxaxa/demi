@@ -31,7 +31,8 @@ const APPOINTMENT_SAMPLES: readonly AppointmentLineNotificationContent[] = [
     (["PATIENT", "OSM", "VISIT_OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...SAMPLE_FACTS }))),
   { eventKind: "OSM_APPOINTMENT_ASSIGNED", ...SAMPLE_FACTS },
   { eventKind: "OSM_RESCHEDULE_REQUESTED", ...SAMPLE_FACTS },
-  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: SAMPLE_FACTS.hospitalName, patientDisplayName: SAMPLE_FACTS.patientDisplayName },
+  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: SAMPLE_FACTS.hospitalName, patientCount: 1, patientDisplayName: SAMPLE_FACTS.patientDisplayName },
+  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: SAMPLE_FACTS.hospitalName, patientCount: 12, patientDisplayName: null },
   {
     eventKind: "OSM_SERVICE_REQUESTED",
     serviceCode: "SCREENING",
@@ -56,7 +57,8 @@ export const LINE_FLEX_SAMPLES: readonly LineFlexSample[] = [
   ...APPOINTMENT_SAMPLES.map((content): LineFlexSample => ({
     name: `appointment:${content.eventKind}${"matchedRecipient" in content
       ? `:${content.matchedRecipient}`
-      : content.eventKind === "OSM_SERVICE_REQUESTED" ? `:${content.recipientIsAssignedOsm ? "ASSIGNED_OSM" : "PREFERRED_OSM"}` : ""}`,
+      : content.eventKind === "OSM_SERVICE_REQUESTED" ? `:${content.recipientIsAssignedOsm ? "ASSIGNED_OSM" : "PREFERRED_OSM"}`
+        : content.eventKind === "OSM_PATIENT_ASSIGNED" && content.patientCount > 1 ? ":BATCH" : ""}`,
     build: () => buildLineNotificationCard(appointmentLineNotificationCopy(content).card),
   })),
   {

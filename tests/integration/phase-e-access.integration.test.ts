@@ -247,6 +247,7 @@ describe("Phase E access decisions (PostgreSQL)", () => {
   it("E3: a Patient related to two Hospitals as Patient is refused for both OWNERs", async () => {
     const identity = randomUUID();
     const first = await fixture();
+    await db.appointmentLineNotification.deleteMany({ where: { patientHospitalRelationshipId: first.relationshipId } });
     await db.patientOsmAssignment.deleteMany({ where: { patientHospitalRelationshipId: first.relationshipId } });
     const secondHospitalId = await hospital();
     const secondOwner = await staff(secondHospitalId, MembershipType.OWNER);

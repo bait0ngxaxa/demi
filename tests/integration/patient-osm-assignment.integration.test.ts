@@ -37,6 +37,7 @@ let actorSequence = 0;
 
 async function clearDatabase(): Promise<void> {
   await prisma.auditEvent.deleteMany();
+  await prisma.appointmentLineNotification.deleteMany();
   await prisma.patientOsmAssignment.deleteMany();
   await prisma.patientActivation.deleteMany();
   await clearProgramRoundCompletions();

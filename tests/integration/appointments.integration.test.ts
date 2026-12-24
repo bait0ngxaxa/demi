@@ -20,7 +20,6 @@ import { APPOINTMENT_TYPE_VALUES } from "@/modules/appointments/domain/appointme
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import type { LineFlexMessage } from "@/modules/line/adapters/line-messaging-client";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
-import { createPatientOsmAssignmentLineNotificationIntent } from "@/modules/appointments/services/appointment-line-notification-outbox-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import {
   getAppointmentDetail,
@@ -1535,11 +1534,13 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
         drainAppointmentLineNotificationOutbox(drainDependencies),
         drainAppointmentLineNotificationOutbox(drainDependencies),
       ]);
-      expect(first.providerAccepted + second.providerAccepted).toBe(2);
-      expect(calls).toHaveLength(2);
-      expect(calls.filter(({ lineUserId }) => lineUserId === osmLineUserId)).toHaveLength(1);
+      // The อสม. hears about the patient (H-11) and about the visit; the staff creator about the request.
+      expect(first.providerAccepted + second.providerAccepted).toBe(3);
+      expect(calls).toHaveLength(3);
+      expect(calls.filter(({ lineUserId }) => lineUserId === osmLineUserId)).toHaveLength(2);
       expect(calls.filter(({ lineUserId }) => lineUserId === staffLineUserId)).toHaveLength(1);
       expect(calls.map(({ text }) => text)).toEqual(expect.arrayContaining([
+        "มีผู้ป่วยที่ได้รับมอบหมายให้คุณดูแล กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
         "มีนัดเยี่ยมบ้านที่ได้รับมอบหมายให้คุณ กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
         "มีคำขอเลื่อนนัดรอทบทวน กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
       ]));
@@ -1559,18 +1560,6 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
         patientHospitalRelationshipId: nextPatient.relationshipId,
         osmUserId: osm.userId,
       }, { database: prisma });
-      // ADR-0023: requests no longer assign, so no service writes OSM_PATIENT_ASSIGNED any more; an existing
-      // row must still be dropped once its assignment ends.
-      const legacyAssignment = await prisma.patientOsmAssignment.findFirstOrThrow({
-        where: { patientHospitalRelationshipId: nextPatient.relationshipId, endedAt: null },
-        select: { id: true, createdAt: true },
-      });
-      await prisma.$transaction((transaction) => createPatientOsmAssignmentLineNotificationIntent(transaction, {
-        assignmentId: legacyAssignment.id,
-        patientHospitalRelationshipId: nextPatient.relationshipId,
-        osmUserId: osm.userId,
-        sourceUpdatedAt: legacyAssignment.createdAt,
-      }, new Date()));
       const nextOsmLineUserId = await bindAndEnable(nextOsm.actor);
       const handedOverAppointment = await createAppointment(owner.actor, appointmentInput(nextPatient.relationshipId, {
         assignedOsmUserId: osm.userId,
@@ -1599,12 +1588,17 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
           state: AppointmentLineNotificationState.PROVIDER_ACCEPTED,
         },
       })).toBe(1);
-      expect(calls.slice(callsBeforeHandoff).filter(({ lineUserId }) => lineUserId === nextOsmLineUserId)).toHaveLength(1);
+      // The new อสม. hears about the patient and about the visit that moved with them.
+      expect(calls.slice(callsBeforeHandoff).filter(({ lineUserId }) => lineUserId === nextOsmLineUserId).map(({ text }) => text).sort()).toEqual([
+        "มีนัดเยี่ยมบ้านที่ได้รับมอบหมายให้คุณ กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
+        "มีผู้ป่วยที่ได้รับมอบหมายให้คุณดูแล กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ",
+      ]);
+      // The former อสม.'s own message, not sent before the assignment ended, is dropped.
       await expect(prisma.appointmentLineNotification.findFirstOrThrow({
         where: { eventKind: AppointmentLineNotificationEventKind.OSM_PATIENT_ASSIGNED, patientOsmAssignmentId: formerAssignment.id },
         select: { state: true, safeOutcome: true },
       })).resolves.toEqual({ state: AppointmentLineNotificationState.SUPPRESSED, safeOutcome: "AUTHORITY_CHANGED" });
-      expect(calls.slice(callsBeforeHandoff)).toHaveLength(1);
+      expect(calls.slice(callsBeforeHandoff)).toHaveLength(2);
     } finally {
       if (previousEnabled === undefined) delete process.env.DEMI_LINE_APPOINTMENT_NOTIFICATIONS_ENABLED;
       else process.env.DEMI_LINE_APPOINTMENT_NOTIFICATIONS_ENABLED = previousEnabled;
@@ -1996,11 +1990,8 @@ describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
     await setOwnAppointmentLineNotificationPreference(osm.actor, true, { database: prisma });
     await assignOsmToPatient(subject.owner, { patientHospitalRelationshipId: subject.patient.relationshipId, osmUserId: osm.userId }, { database: prisma });
     const assignment = await prisma.patientOsmAssignment.findFirstOrThrow({
-      where: { patientHospitalRelationshipId: subject.patient.relationshipId, endedAt: null }, select: { id: true, createdAt: true },
+      where: { patientHospitalRelationshipId: subject.patient.relationshipId, endedAt: null }, select: { id: true },
     });
-    await prisma.$transaction((transaction) => createPatientOsmAssignmentLineNotificationIntent(transaction, {
-      assignmentId: assignment.id, patientHospitalRelationshipId: subject.patient.relationshipId, osmUserId: osm.userId, sourceUpdatedAt: assignment.createdAt,
-    }, new Date()));
     const calls: string[] = [];
     await drainAppointmentLineNotificationOutbox({
       database: prisma, now: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), batchSize: 10, logSummary: () => undefined,

@@ -57,10 +57,11 @@ describe("explicit appointment notification consent", () => {
     expect(container.textContent).toContain("ปิดการแจ้งเตือนแล้ว");
   });
 
-  it("states the notification scope in one line without system-guarantee prose and avoids duplicate announcements", async () => {
+  it("states the notification scope without system-guarantee prose and avoids duplicate announcements", async () => {
     await act(async () => root.render(<AppointmentNotificationPreference initial={{ enabled: false, canEnable: true }} />));
     expect(container.querySelector("details")).toBeNull();
     expect(container.textContent).toContain("ข้อความไม่มีรายละเอียดสุขภาพ");
+    expect(container.textContent).toContain("อสม. จะได้รับแจ้งเมื่อมีผู้ป่วยที่ได้รับมอบหมายใหม่ด้วย");
     expect(container.textContent).not.toContain("ไม่รับประกัน");
     expect(container.querySelectorAll('[aria-live="polite"]').length).toBe(0);
   });

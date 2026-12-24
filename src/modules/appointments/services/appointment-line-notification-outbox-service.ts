@@ -221,6 +221,10 @@ async function createUserIntent(
   });
 }
 
+/**
+ * ADR-0033: tells an อสม. about newly assigned patients: one row for one assignment, or one row for a whole bulk
+ * assignment, anchored on any one of its assignments. Delivery resolves the batch from the anchor.
+ */
 export async function createPatientOsmAssignmentLineNotificationIntent(
   transaction: Prisma.TransactionClient,
   input: {

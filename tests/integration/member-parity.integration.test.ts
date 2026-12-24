@@ -179,6 +179,7 @@ async function cleanup(): Promise<void> {
     await tx.hospitalServiceArea.deleteMany({ where: { parentHospitalId: { in: hospitals } } });
   });
   await db.hospitalContent.deleteMany({ where: { hospitalId: { in: hospitals } } });
+  await db.appointmentLineNotification.deleteMany({ where: { patientHospitalRelationship: relationshipWhere } });
   await db.patientOsmAssignment.deleteMany({ where: { patientHospitalRelationship: relationshipWhere } });
   await db.patientHospitalProfile.deleteMany({ where: { relationship: relationshipWhere } });
   await db.patientActivation.deleteMany({ where: { hospitalId: { in: hospitals } } });

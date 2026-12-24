@@ -71,6 +71,8 @@ export type AppointmentLineNotificationContent =
   | {
       readonly eventKind: "OSM_PATIENT_ASSIGNED";
       readonly hospitalName: string;
+      /** Patients assigned by the one action behind this message; above one, the card gives the number and no name. */
+      readonly patientCount: number;
       readonly patientDisplayName: string | null;
     }
   | {
@@ -198,7 +200,9 @@ export function osmPatientAssignedLineNotificationCopy(
       tone: "info",
       title,
       fields: [
-        ...(content.patientDisplayName ? [{ label: "ผู้ป่วย", value: boundedCardValue(content.patientDisplayName) }] : []),
+        ...(content.patientCount > 1
+          ? [{ label: "จำนวนผู้ป่วย", value: `${content.patientCount} คน` }]
+          : content.patientDisplayName ? [{ label: "ผู้ป่วย", value: boundedCardValue(content.patientDisplayName) }] : []),
         { label: "หน่วยบริการ", value: boundedCardValue(content.hospitalName) },
       ],
       destination: "OPEN_OSM_ASSIGNED_PATIENTS",

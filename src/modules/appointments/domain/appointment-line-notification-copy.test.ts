@@ -30,7 +30,8 @@ const EVERY_CONTENT: readonly AppointmentLineNotificationContent[] = [
     (["PATIENT", "OSM", "VISIT_OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...FACTS }))),
   { eventKind: "OSM_APPOINTMENT_ASSIGNED", ...FACTS },
   { eventKind: "OSM_RESCHEDULE_REQUESTED", ...FACTS },
-  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientDisplayName: PATIENT_NAME },
+  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientCount: 1, patientDisplayName: PATIENT_NAME },
+  { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientCount: 12, patientDisplayName: PATIENT_NAME },
   {
     eventKind: "OSM_SERVICE_REQUESTED",
     serviceCode: "SCREENING",
@@ -54,6 +55,7 @@ const EVERY_CONTENT: readonly AppointmentLineNotificationContent[] = [
 function label(content: AppointmentLineNotificationContent): string {
   if ("matchedRecipient" in content) return `${content.eventKind}/${content.matchedRecipient}`;
   if (content.eventKind === "OSM_SERVICE_REQUESTED") return `${content.eventKind}/${content.recipientIsAssignedOsm ? "assigned" : "preferred"}`;
+  if (content.eventKind === "OSM_PATIENT_ASSIGNED" && content.patientCount > 1) return `${content.eventKind}/batch`;
   return content.eventKind;
 }
 
@@ -148,6 +150,14 @@ describe("ADR-0033 appointment notification copy", () => {
   it("shows a patient assignment without appointment detail and links the assigned list", () => {
     const { card } = appointmentLineNotificationCopy(EVERY_CONTENT.find(({ eventKind }) => eventKind === "OSM_PATIENT_ASSIGNED") ?? EVERY_CONTENT[0]);
     expect(card).toMatchObject({ title: "ได้รับมอบหมายผู้ป่วย", tone: "info", destination: "OPEN_OSM_ASSIGNED_PATIENTS", altText: "ได้รับมอบหมายผู้ป่วย" });
+  });
+
+  it("H-11: names the only patient of one assignment, and gives a batch as a number without names", () => {
+    const [single, batch] = EVERY_CONTENT.filter(({ eventKind }) => eventKind === "OSM_PATIENT_ASSIGNED").map((content) => appointmentLineNotificationCopy(content));
+    expect(single?.card.fields).toEqual([{ label: "ผู้ป่วย", value: PATIENT_NAME }, { label: "หน่วยบริการ", value: FACTS.hospitalName }]);
+    expect(batch?.card).toEqual({ ...single?.card, fields: [{ label: "จำนวนผู้ป่วย", value: "12 คน" }, { label: "หน่วยบริการ", value: FACTS.hospitalName }] });
+    expect(batch?.text).toBe(single?.text);
+    expect(JSON.stringify(batch)).not.toContain(PATIENT_NAME);
   });
 
   it("keeps a service request's calendar date without a time-zone shift, with its slot", () => {

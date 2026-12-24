@@ -22,6 +22,12 @@ import { boundActor, withAuthorizedSession } from "../../../../tests/support/aut
 
 const mockedAudit = vi.hoisted(() => vi.fn());
 
+const mockedAssignedIntent = vi.hoisted(() => vi.fn());
+
+vi.mock("@/modules/appointments/services/appointment-line-notification-outbox-service", () => ({
+  createAppointmentLineNotificationIntent: vi.fn(),
+  createPatientOsmAssignmentLineNotificationIntent: mockedAssignedIntent,
+}));
 vi.mock("@/modules/audit/services/audit-service", () => ({
   recordAuditEvent: mockedAudit,
 }));
@@ -167,6 +173,12 @@ describe("PatientOsmAssignmentService", () => {
     );
     expect(JSON.stringify(mockedAudit.mock.calls[0]?.[0])).not.toContain("nationalId");
     expect(JSON.stringify(mockedAudit.mock.calls[0]?.[0])).not.toContain("HN");
+    // H-11: the notification source is the assignment itself, on the same clock.
+    expect(mockedAssignedIntent.mock.calls).toEqual([[
+      expect.anything(),
+      { assignmentId, patientHospitalRelationshipId: relationshipId, osmUserId, sourceUpdatedAt: now },
+      now,
+    ]]);
   });
 
   it("runs the composable assignment operation on the supplied transaction without nesting", async () => {
@@ -232,6 +244,7 @@ describe("PatientOsmAssignmentService", () => {
         { database, now: () => now },
       ),
     ).resolves.toMatchObject({ operation: "NOOP", assignmentId });
+    expect(mockedAssignedIntent).not.toHaveBeenCalled();
 
     expect(transaction.patientOsmAssignment.create).not.toHaveBeenCalled();
     expect(transaction.patientOsmAssignment.update).not.toHaveBeenCalled();
@@ -251,6 +264,8 @@ describe("PatientOsmAssignmentService", () => {
         { database, now: () => now },
       ),
     ).resolves.toMatchObject({ operation: "REASSIGNED", previousOsmUserId: osmUserId });
+    expect(mockedAssignedIntent).toHaveBeenCalledOnce();
+    expect(mockedAssignedIntent.mock.calls[0]?.[1]).toMatchObject({ osmUserId: otherOsmUserId });
 
     expect(transaction.patientOsmAssignment.update).toHaveBeenCalledWith({
       where: { id: assignmentId },
@@ -288,6 +303,7 @@ describe("PatientOsmAssignmentService", () => {
         { database: empty.database, now: () => now },
       ),
     ).resolves.toMatchObject({ operation: "NOOP", assignmentId: null });
+    expect(mockedAssignedIntent).not.toHaveBeenCalled();
     expect(mockedAudit).toHaveBeenCalledTimes(1);
   });
 
