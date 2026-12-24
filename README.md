@@ -6,7 +6,7 @@ It is one production-ready codebase, and the deployment environment never change
 
 ## Prerequisites
 
-- Node.js 24, as in CI (`.github/workflows/full-integration.yml`), and npm. The VPS runbook uses Node.js 22 LTS.
+- Node.js 24 and npm. `.node-version` holds the version that CI uses; the VPS runbook installs the same major.
 - A Supabase **development** project for the database, Auth and file storage.
 - Docker, either native or inside WSL, for the disposable PostgreSQL 17 of the integration tests.
 

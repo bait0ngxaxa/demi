@@ -13,6 +13,32 @@ const repositoryRoot = resolve(deployDirectory, "..");
 const read = (path) => readFileSync(join(deployDirectory, path), "utf8");
 const { apps } = createRequire(import.meta.url)("./pm2/ecosystem.config.cjs");
 
+describe("Node.js version", () => {
+  const major = read("../.node-version").match(/^(\d+)\.\d+\.\d+\s*$/u)?.[1];
+
+  it("is one major in .node-version, package.json and the VPS runbook", () => {
+    expect(major).toBeDefined();
+    expect(JSON.parse(read("../package.json")).engines).toEqual({ node: `${major}.x` });
+    const runbook = read("../docs/operations/DEPLOY_VPS.md");
+    const documented = [
+      ...runbook.matchAll(/^### 1\.1 .*Node\.js (\d+) LTS/gmu),
+      ...runbook.matchAll(/deb\.nodesource\.com\/setup_(\d+)\.x/gu),
+      ...runbook.matchAll(/`node --version` ต้องเป็น v(\d+)\.x/gu),
+    ].map(([, value]) => value);
+    expect(documented).toEqual([major, major, major]);
+  });
+
+  it("reaches every workflow through node-version-file only", () => {
+    const directory = join(repositoryRoot, ".github/workflows");
+    const workflows = readdirSync(directory).filter((name) => /\.ya?ml$/u.test(name)).map((name) => ({ name, text: readFileSync(join(directory, name), "utf8") }));
+    expect(workflows.some(({ text }) => text.includes("actions/setup-node@"))).toBe(true);
+    for (const { name, text } of workflows) {
+      expect(text, name).not.toMatch(/\bnode-version\s*:/u);
+      expect(text.match(/node-version-file: \.node-version\s*$/gmu)?.length ?? 0, name).toBe(text.match(/actions\/setup-node@/gu)?.length ?? 0);
+    }
+  });
+});
+
 describe("PM2 ecosystem", () => {
   const [app] = apps;
 
