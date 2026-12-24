@@ -28,7 +28,7 @@ Remaining risk: global recovery rows and Person display fields are materialized 
 
 The import still scans O(registry size), and its required result can grow with the number of actual name matches. Batching bounds each read and avoids retaining unrelated Hospitals; it does not promise bounded total latency or a constant-sized response. The existing transaction timeout is unchanged. The CLI inventory is live: new/replaced operations behind its cursor need another invocation; resolved items ahead can disappear. It is not a snapshot or proof of queue completion. A failed read propagates and the CLI exits unsuccessfully; no success state is persisted by listing.
 
-Totals: **2 FIXED, 0 ACCEPTED_BOUNDED_BY_DOMAIN, 5 DEFERRED_WITH_EVIDENCE**. Removed only the two resolved allowlist entries. The checker, exclusions, lint script and all unrelated exceptions are unchanged. Deferred entries remain visible with reasons pointing here. Final verification results belong in `FINAL_ENGINEERING_CLOSURE.md`.
+Totals: **2 FIXED, 0 ACCEPTED_BOUNDED_BY_DOMAIN, 5 DEFERRED_WITH_EVIDENCE**. Removed only the two resolved allowlist entries. The checker, exclusions, lint script and all unrelated exceptions are unchanged. Deferred entries remain visible with reasons pointing here.
 
 ## Production latency follow-up — 2026-11-07 review
 

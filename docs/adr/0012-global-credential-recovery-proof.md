@@ -28,7 +28,7 @@ Forward-only migrations revoke outstanding unsupported capabilities while retain
 claims and consumed history. Unfinished claimed recovery quarantines auth-owned application
 access even after revocation/expiry, because provider effects cannot be assumed rolled back.
 Controlled reconciliation must preserve evidence and may not clear claims solely on ADMIN
-attestation. See the [operation runbook](../phases/WORKFORCE_ONBOARDING_V2_REMEDIATION.md).
+attestation. See the [operation runbook](../operations/ADMIN_RECOVERY.md#quarantined-activation-or-reset).
 
 ## Original consequences (before REC-1)
 

@@ -1,35 +1,33 @@
-# PR #2: final Workspace LIFF lifecycle remediation
+# Workspace LIFF lifecycle
 
-Scope: `feature/line-workspace-liff`, reviewed baseline `93f0ac1062425950cacff62d9b22fbbe9026b826`. No schema/migration, authorization, provider settings, Messaging channel or Rich Menu changes. Real Android/iOS UAT is still required before production rollout.
+How the Workspace LIFF starts, and what must not change around it. The decision is [ADR-0031](../adr/0031-workspace-liff-for-operational-line-entries.md). Read this before you change `proxy.ts`, `app/workspace-liff-*`, `app/workspace-liff-document/` or `src/components/line/workspace-liff-document.ts`.
 
-## Contract evidence and finding 1
+## The rule
 
-Installed packages inspected: Next.js **16.3.0**, `@line/liff` and `@liff/init` **2.31.1**. Official sources:
+A new document that belongs to the Workspace LIFF finishes `liff.init()` before DEMI changes its URL, asks for protected content or redirects. Until then the page is a public shell with no navigation controls.
 
-- [Developing LIFF apps](https://developers.line.biz/en/docs/liff/developing-liff-apps/): primary/secondary initialization considerations and URL mutation ordering.
-- [Opening LIFF apps](https://developers.line.biz/en/docs/liff/opening-liff-app/): SDK secondary redirect composition and LIFF-to-LIFF return behavior.
-- [LIFF reference](https://developers.line.biz/en/reference/liff/): new-page initialization, pre-init `isInClient`, and `liff.id` as the ID supplied to init (null before init).
-- [Additional URL information, 2026-07-16](https://developers.line.biz/en/tips/2026/07/16/liff-url-additional-info/): reserved platform parameters and SPA router timing.
+## SDK and framework facts
 
-**A — Root initialization:** the root entry correctly lets the SDK consume primary parameters/credentials. With `liff.state`, the SDK itself performs a secondary document navigation; that primary init promise deliberately remains unsettled. SDK-owned redirects are not application redirects that need to await that promise.
+Sources: [Developing LIFF apps](https://developers.line.biz/en/docs/liff/developing-liff-apps/), [Opening LIFF apps](https://developers.line.biz/en/docs/liff/opening-liff-app/), [LIFF reference](https://developers.line.biz/en/reference/liff/), [Additional URL information](https://developers.line.biz/en/tips/2026/07/16/liff-url-additional-info/), [Next.js Proxy flags](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#advanced-proxy-flags), and the installed `@line/liff` 2.31.1.
 
-**B — New secondary document:** the root Endpoint has no extra path/query, so the special additional initialization required to construct redirects for endpoints with those parts is not the argument here. Independently, a new LIFF document initializes before using LIFF functionality. A same-document SPA route change after successful init shares that document's initialized SDK; it is not another primary/secondary redirect.
+- **Primary document (`/`):** with `liff.state` in the URL, the SDK itself navigates to a second document. The first `liff.init()` promise never settles in that case. This is normal and is not an application redirect.
+- **Secondary document:** it is a new document, so it initializes again. A route change inside the same document does not need another init.
+- **No URL change before init completes.** LINE forbids it, single-page routers included. During init the SDK reads the current URL for the LINE Login callback (`code`, `liffClientId`), `liff.hback` and the Android `lineAppVersion`. Cached tokens do not make an early redirect safe.
+- **`liff.id` is null before init.** It is the ID given to init, not proof of the app that opened the page. DEMI uses it only to detect a conflict with another app.
+- **`liff.isInClient()`** can be called before init.
+- **Next.js can stream a redirect** from a protected page as a router redirect or a meta refresh, even in a document that is still initializing. A parent layout that omits its children does not stop this, because Next.js renders the child route on its own.
 
-**C — Interruption is a confirmed defect:** B alone does not prove C. The developing/reference guides prohibit application URL changes ahead of init completion, and the July guidance explicitly covers SPA routers. The installed SDK still reads the current document's URL during initialization: LINE Login callback handling, `liff.hback` propagation and Android version discovery. Losing a callback `code`/`liffClientId` or killing that document before this work finishes is not justified by the primary document having cached tokens. The old executable ordering test demonstrates the mutation; the real Next baseline smoke establishes that an unauthenticated protected document can carry a streamed router redirect and a one-second meta-refresh. There is no documented general secondary-document exemption for these cases.
+## How DEMI keeps the rule
 
-Relevant installed source (read-only):
+- The Proxy rewrites a document request internally to a public shell (`app/workspace-liff-document`). The visible address stays the same and the protected route tree is not rendered. The page asks for the protected route as RSC only after init.
+- `skipProxyUrlNormalize` in `next.config.ts` keeps the raw origin and Flight headers, so that the rewrite stays internal behind a reverse proxy on loopback. Without it, the rewrite becomes an HTTP redirect to the canonical host before init. Only literal `_rsc` segments are removed when the login return path is derived; other query bytes stay raw and in order.
+- The rewrite decides transport only and grants nothing. Every read and action still checks the session, role and scope on the server.
+- A failed init, or one longer than 10 seconds, asks the user to close the page and open it again from LINE. The timeout does not cancel the SDK. DEMI does not continue, start another init or reload.
+- Three protected continuations to the same target within 60 seconds are allowed. The next document stops and shows no application controls. The root entry stops in the same way after four returns from LINE Login within 60 seconds.
+- An ordinary browser never loads the SDK and asks for RSC at once. The cost of the shell is one more RSC request, and the first load needs JavaScript.
+- `useSearchParams()` for the history marker stays inside the protected Suspense boundary; outside it the production build fails.
 
-- `node_modules/@liff/init/lib/index.es.js`: `HandleLiffState.invoke` reads `window.location.search`, calls `location.replace`, preserves `liff.hback` and awaits a never-settling promise; credential preparation builds LINE Login return URIs from `location.href`; Android version discovery reads URL/referrer `lineAppVersion`.
-- `node_modules/@liff/core/lib/index.es.js`: `id` reads configured `liffId`; it is not native-container identity before initialization. DEMI retains it only as a negative conflict guard after another app configured the SDK.
-- `node_modules/next/dist/server/app-render/make-get-server-inserted-html.js`: streamed redirect meta tag.
-- `node_modules/next/dist/server/web/adapter.js`: default normalization removes Flight headers and reserializes rewrite destinations. The official `skipProxyUrlNormalize` option retains raw URL and headers. `NextURL` loopback hostname normalization combined with the server's raw init URL otherwise turns a local rewrite into an HTTP hop. [Official Proxy documentation](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#advanced-proxy-flags) and installed `config-shared.d.ts` verify the option.
-- Installed Next docs: `01-app/03-api-reference/04-functions/{redirect,use-router}.md` and Proxy reference. `refresh()` retrieves RSC while preserving the document.
-
-**Correction:** Document requests are internally rewritten to a dedicated public transport shell, preserving the original address and excluding the protected route tree entirely. The documented Next `skipProxyUrlNormalize` setting preserves raw origins and Flight headers so the rewrite remains internal under loopback reverse proxy hosting. Only literal `_rsc` transport segments are removed from the derived RSC return-path lookup; application query bytes remain raw and ordered. This transport selection cannot authorize data. The protected route is requested as RSC only after this document's required init completes. Consequently neither a client redirect, HTTP redirect from the protected tree, nor a meta-refresh exists in the initial transport document. No protected data is supplied to the shell. All real reads/actions still execute existing session/resource/role checks on the server. Calling RSC directly can skip transport UI only; it cannot skip authorization.
-
-The shell and root entry expose no application navigation controls while SDK work may be running. A ten-second timeout does not cancel SDK work. Rejection/timeout asks the user to close and reopen from LINE, and does not silently continue, race another init or reload the document. Ordinary browsers request RSC immediately without importing the SDK. The cost is one additional RSC request and a JavaScript requirement for initial app/login document loads.
-
-## Lifecycle timeline after correction
+## Lifecycle timeline
 
 `D1` and `D2` are different browser documents. Workspace is the configured Workspace LIFF ID; these labels describe transport, never DEMI identity.
 
@@ -51,16 +49,16 @@ The shell and root entry expose no application navigation controls while SDK wor
 
 If the secondary SDK itself needs LINE Login, a pre-init one-shot match for that exact document allows the SDK-owned callback to open D3 and initialize afresh before step 6. This is independent of DEMI login and never reuses D2's promise in D3.
 
-An existing session skips steps 7–12 and receives the authorized page. An expired session follows the same server reauthentication path. A full-document reload of a marked Workspace entry uses the gate again. BFCache reuses the initialized document; its context callback does not initialize again. A fresh ordinary navigation from Account/MINI is not a Workspace restoration.
+An existing session skips steps 7–12 and receives the authorized page. An expired session follows the same server reauthentication path. A full-document reload of a marked Workspace entry uses the gate again. BFCache reuses the initialized document; its context callback does not initialize again. A fresh ordinary navigation from the Account LIFF is not a Workspace restoration.
 
-## Finding 2: identity and restoration rules
+## Identity and restoration rules
 
-The old `ACCOUNT + reload/back_forward` branch confused navigation mechanics with application identity. It is removed, along with all reads of `PerformanceNavigationTiming.type` for Workspace initialization.
+How a page was reached never proves which LIFF app owns it. Workspace initialization does not read `PerformanceNavigationTiming.type`.
 
 | Concept | Evidence / lifetime | Use |
 | --- | --- | --- |
-| Last known LIFF app | Existing session `{ current, mini, workspace }` | Link presentation only; cannot select document initialization |
-| Current navigation origin | Root entry writes a handoff for the exact approved destination; a proven Workspace document can separately prepare its own current URL for an SDK-owned LINE Login return. Consumed once, expires after 60 seconds; invalidated by Account/MINI entry; cleared on successful init or actual rejection | Primary/secondary and SDK callback transport only; stored paths are compared, never navigated or passed as DEMI `returnTo` |
+| Last known LIFF app | Existing session `{ current, workspace }` | Link presentation only; cannot select document initialization |
+| Current navigation origin | Root entry writes a handoff for the exact approved destination; a proven Workspace document can separately prepare its own current URL for an SDK-owned LINE Login return. Consumed once, expires after 60 seconds; invalidated by an Account entry; cleared on successful init or actual rejection | Primary/secondary and SDK callback transport only; stored paths are compared, never navigated or passed as DEMI `returnTo` |
 | Current document app | In-memory observation recorded by that document's own app after `isInClient()` | Prevent history bookkeeping from another app; lost on a new document |
 | Init status | Existing single-flight gateway slot in that document | Distinguishes pending/ready/timed out; remounts cannot race another init |
 | Saved Workspace history entry | Marker written only after actual init succeeds, preserving Next-owned state and URL | Reload/non-BFCache restoration of that entry; never inferred from navigation type |
@@ -70,16 +68,15 @@ The SDK-return writer reads only the proven document's current app/login URL (bo
 
 Neither cookies, user IDs, LINE tokens, roles, Hospital scopes nor authorization grants are stored in these transport markers. No server authorization code reads them. Corrupted/unavailable storage and mismatched/expired handoffs cannot create or extend sessions: clean ordinary URLs continue on the web, while unowned platform-bearing URLs require close/reopen recovery without discarding SDK parameters. LIFF feature availability when storage is lost remains a device limitation, not an inferred Workspace identity.
 
-## Executable coverage and commands
+## Tests and commands
 
-The browser harness copies current repository source into a bounded OS temp directory, excludes `.env*`, links installed dependencies, and applies a compile-time SDK alias **only in that copy**. By default it runs Next dev; with `--production` it runs `next build` and `next start` (see Production browser mode). Both use the actual production routes/layout/services/actions, a local synthetic Supabase provider with signed JWTs, and the existing disposable database. It does not mock the protected actor resolver, server action, route response or authorization services. The module fixture uses a deliberately delayed async module evaluation, independently delayed init and an SDK-owned simulated secondary redirect. Each scenario emits ordered events as JSON. Chrome dev tools controls are excluded when checking application recovery controls.
+The browser harness copies the repository into a temporary directory, leaves out `.env*`, links the installed dependencies and replaces only the LINE SDK, in that copy. The routes, layouts, services and server actions are the real ones. They run against a local synthetic Supabase provider and the disposable database. Production code has no mock flag. Each scenario prints ordered events as JSON.
 
-Install optional Playwright tooling outside the repository (no application dependency/lockfile change):
+Install the optional browser tooling outside the repository:
 
 ```powershell
 npm install --prefix "$env:TEMP/demi-liff-browser-tools" --no-package-lock --no-audit --no-fund playwright@1.58.2
 $env:DEMI_PLAYWRIGHT_MODULE="$env:TEMP/demi-liff-browser-tools/node_modules/playwright/index.mjs"
-$env:DEMI_CHROMIUM_EXECUTABLE='C:/Program Files/Google/Chrome/Application/chrome.exe'
 npm run test:db:up
 try {
   npm run prisma:migrate:test
@@ -93,13 +90,13 @@ try {
 }
 ```
 
-On systems without installed Chrome, install the matching Playwright Chromium in that temporary tooling directory and omit `DEMI_CHROMIUM_EXECUTABLE`. Production code has no mock flag or SDK-loader switch. The fixture's async module can cause webpack target warnings in this isolated development harness; it is never imported by production source.
+Install the matching Chromium in the same tooling directory, or set `DEMI_CHROMIUM_EXECUTABLE` to an installed Chrome. If an installed Chrome fails with `ERR_NAME_NOT_RESOLVED` for `demi.example.org`, use the Playwright Chromium.
 
-Run `npm run test:workspace-liff:browser -- --baseline` with the same disposable environment to run against the reviewed `93f0ac1` production files in the isolated copy. **Expected result: failure**, catching the old unauthenticated navigation while module/init is delayed. The current working tree and git history are never switched or rewritten.
+- `--production` runs the same scenarios against `next build` and `next start`. Only the copy gets a Turbopack alias for `@line/liff`. Chromium maps `demi.example.org:80` to the local server, so the canonical host guard stays active. If TypeScript runs out of memory, set `NODE_OPTIONS=--max-old-space-size=4096`, as CI does.
+- `--baseline` puts an old version of the entry files into the copy. **It must fail**: it shows that the test catches a redirect before init.
+- `npm run test:workspace-liff:next-smoke`, after `npm run build`, checks the document and RSC responses of the production server. It reads `.env` and `.next` from the working directory. Its former-screening case is open as H-13 in [HANDOFF](../HANDOFF.md).
 
-Executed baseline result: **FAIL as expected**. While the secondary SDK module was held, the real browser loaded `/login?returnTo=%2Fapp%2Fpersonal%2Fmedications`; the assertion expected `/app/personal/medications?liff.hback=2&lineAppVersion=14.19.1`. Event order was primary init → SDK secondary → secondary document → login document → secondary module start, with no secondary init completion. The same scenario passed on the remediated source.
-
-| Required scenarios | Executable evidence |
+| Scenario | Executable evidence |
 | --- | --- |
 | A: init finishes, destination opens without loop | Browser A/F |
 | B: module load delayed; then init independently delayed | Browser B/E; protected RSC/URL mutation prohibited until ready |
@@ -110,11 +107,10 @@ Executed baseline result: **FAIL as expected**. While the secondary SDK module w
 | G: session expires | Browser G, provider revokes current session; server requires exact reauthentication |
 | SDK independently requires LINE Login | Additional browser scenario: SDK-owned callback creates a third document with `code`/`liffClientId`; delayed callback init finishes before protected RSC and DEMI login; LINE Login does not establish a DEMI session |
 | H: ordinary browser and refresh | Browser H, no SDK module import |
-| I: Account and MINI isolation | Browser I variants, real app endpoints with their own mocked SDK IDs |
+| I: Account isolation | Browser I, real app endpoints with their own mocked SDK IDs |
 | Workspace → Account → Workspace URL | Browser I; root/secondary init for new entry |
 | Workspace → Account → Back | Browser I; marked original Workspace entry restored and reinitialized if a new document |
 | Account → ordinary app → reload/back-forward | Browser I; Workspace init count does not increase |
-| MINI → Account → ordinary app; MINI → Workspace | Browser I; MINI chain retained until actual new Workspace entry |
 | Workspace refresh vs ordinary refresh | Browser A/F and H |
 | Corrupted/unavailable storage, expiry, mismatch, re-encoded/conflicting query | `src/components/line/workspace-liff-document.test.ts` |
 | StrictMode/remount, pending/rejection, no session identity authority | Gate/gateway unit tests |
@@ -123,14 +119,7 @@ Executed baseline result: **FAIL as expected**. While the secondary SDK module w
 | Single protected RSC network failure / 503 non-RSC response after init | Browser K: Next same-URL document fallback, one init per document, protected RSC only after recovery init, screening renders |
 | Persistent protected RSC failure (LIFF and ordinary) | Browser L: three continuations, fourth document stops without init/RSC and shows no application controls; continuation latch unit tests |
 
-### Production browser mode
 
-`npm run test:workspace-liff:browser -- --production` runs the same scenarios against `next build` (default Turbopack, as the CI Production Build job) and `next start` in the disposable copy. Only that copy receives a Turbopack `resolveAlias` for `@line/liff`. Its `turbopack.root`/`outputFileTracingRoot` is the nearest directory containing both the copy and the linked repository `node_modules`, because Turbopack rejects symlinks outside its root. The canonical-host guard stays active. Chromium maps the configured public host `demi.example.org:80` to the loopback server, so requests carry the canonical `Host` header. The existing webpack production build in an isolated copy is not used: an unrelated client import of `node:crypto` fails under webpack. Before the latch, a persistent failure observation on production produced 131 documents and 130 `liff.init()` calls in 15 seconds.
+## Limits
 
-The first hosted run at `3d043a75` passed quality, unit and integration, but failed Production Build at `/app/hospitals/settings`: `useSearchParams()` required Suspense. History observation was placed inside the existing protected Suspense boundary; initialization remains in the public gate. A local build also hit the default approximately 2 GB TypeScript heap limit; the subsequent build uses the existing CI setting `NODE_OPTIONS=--max-old-space-size=4096`, without changing repository build configuration. The production smoke also reproduced a loopback-host normalization failure of internal rewrite under the documented reverse-proxy topology: the rewrite became a canonical-host 308 before init. A same-route layout gate also failed executable smoke because Next renders child routes independently and emitted an auth redirect despite the parent omitting children. The final implementation retains the dedicated public shell and uses the documented raw-URL option; no host guard is weakened and no special internal-host bypass is added. The smoke sends Next 16's empty `_rsc` union key for its RSC requests, matching the installed fetch contract. The latest-HEAD hosted results must be checked independently of that earlier run.
-
-Other required verification: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run test:integration` using the disposable lifecycle. Exact executed results and hosted job conclusions are recorded in the PR delivery report; a command listed here is not a claim it passed.
-
-## Verification limits
-
-Source inspection establishes the implementation path; official SDK docs establish the supported contract; Vitest establishes local transport/allowlist invariants; the production Next HTTP/RSC smoke checks emitted responses; Playwright establishes real Chromium routing with synthetic providers and PostgreSQL. None establishes native Android/iOS LIFF behavior, live consent, footer appearance, OS LIFF-to-LIFF storage continuity or native BFCache behavior. There is no claim of real-device E2E/UAT. Run the existing [LINE UAT](../operations/LINE_WORKSPACE_LIFF_UAT.md) on Android and iOS before production rollout. Independent engineering review and owner merge approval remain required.
+These tests prove routing in Chromium with synthetic providers. They do not prove the behavior of LIFF on Android or iOS, live consent, storage between LIFF apps or the native back-forward cache. Run the [LINE UAT](../operations/LINE_WORKSPACE_LIFF_UAT.md) on both platforms before a production rollout.

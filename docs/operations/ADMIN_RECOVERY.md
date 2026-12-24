@@ -81,6 +81,98 @@ Two cases have no supported resolution yet and must stay fenced until someone in
 
 DEMI has no operator-driven way to set a known credential for a non-ADMIN account outside the existing recovery ceremonies, and this procedure does not add one.
 
+## Quarantined activation or reset
+
+Staff first activation (staff, อสม., Hospital OWNER invitation) and mediated reset both store their progress in `WorkforceActivation.operationState`, because the provider call cannot join the database transaction. `AccountRecovery` and `LinePasswordRecoveryCapability` use the same states for patient resets and LINE recovery. Patient first activation has no `operationState`; see [Patient first activation](#patient-first-activation).
+
+| State | Meaning | What the system does |
+| --- | --- | --- |
+| `NOT_STARTED` | Nobody has used the link, or a claim was released after a definite failure. | The link works until it expires or is revoked. |
+| `CLAIMED` | One completion won the claim. No provider request is recorded yet. | Refuses every other use, a new link and a revocation. |
+| `PROVIDER_STARTED` | The provider request may have been applied. | Never replays the password. Only a definite provider rejection releases the claim. |
+| `PROVIDER_CONFIRMED` | The provider identity exists. Local completion remains. | Finalizes. If that fails, first activation removes only the identity it has just created. |
+| `FINALIZED` | The account, relationships, used link and audit are committed. | Done. |
+| `RECONCILIATION_REQUIRED` | The outcome is unknown, or the clean-up failed. | Keeps the claim, blocks retries and new links, and sets `reconciliationRequiredAt`. First activation also writes the audit `workforce_activation.reconciliation_required`. |
+
+If the marker itself cannot be stored, the row stays in its earlier state and still blocks retries. The log then shows “Workforce activation reconciliation marker could not be persisted”. Treat a row that stays in `CLAIMED`, `PROVIDER_STARTED` or `PROVIDER_CONFIRMED` in the same way.
+
+### A reset
+
+A claimed reset that is not completed denies the account all access to DEMI. An ADMIN opens `/app/admin/recovery` and reconciles it. The action looks up the replacement identity and the previous identity at the provider and compares both with the account:
+
+- the account already uses the replacement: the reset is completed;
+- the account still uses the previous identity and that identity exists: the reset is revoked, any orphan replacement is deleted, and the old password works again;
+- anything else, or no answer from the provider: the account stays quarantined. Every attempt is audited as `account.password_reset.reconciled`.
+
+A last-ADMIN incident uses `--reconcile` as described above. A new password always needs a new recovery with identity verification.
+
+### Patient first activation
+
+`PatientActivation` records its progress in timestamps, for a link issued by staff and for self-registration:
+
+| Field | Meaning |
+| --- | --- |
+| `claimedAt`, `claimExpiresAt` | One completion holds the link. The claim is a lease of five minutes. |
+| `providerStartedAt` | Stored before the first provider request. From then on, an expired lease does not make the link usable again. |
+| `reconciliationRequiredAt` | The outcome is unknown. The link cannot be used and no new link can be issued. |
+
+An expired claim is resolved when somebody next uses the link or asks for a new one:
+
+- **Released** only if `providerStartedAt` is null and the User is still `PROVISIONED` with no `authSubject`. The audit is `patient_activation.stale_claim_released`.
+- **Quarantined** in every other case. The system sets `reconciliationRequiredAt` and writes the audit `patient_activation.reconciliation_required` with a reason.
+
+A claim whose User already has an `authSubject` is quarantined without waiting for the lease. So is an attempt with an unclear provider result, or one whose clean-up failed. If the marker cannot be stored, the claim and `providerStartedAt` still block the link, and the next use or request after the lease tries again.
+
+A `PROVISIONED` User with an `authSubject` but no claim also gets no new link. That case has no marker and no audit event.
+
+Staff who ask for a new link see “บัญชีนี้ต้องได้รับการตรวจสอบก่อนออกลิงก์ใหม่” and are told to contact the DEMI administrator. This section is what that administrator follows: have a designated server operator run the investigation below.
+
+### Investigate a first activation
+
+This applies to staff and patients. There is no screen or command that reconciles a first activation. The account stays `PROVISIONED` and cannot get a new link. A designated server operator investigates it:
+
+1. **Record.** Open an incident with the activation ID, the User ID and the current state. For a patient, record the four timestamps above instead of `operationState`. Never copy a token, password or National ID into it.
+2. **Read the facts.** Compare the provider's admin and audit records with `AuditEvent` and `User.authSubject`. If the mapping was already detached, the server-generated login alias of the User locates the provider identity. The alias is not proof of ownership and is no permission to delete.
+3. **Verify all of these** before anyone treats the provider identity as an orphan of this operation: the operation created it, the User is still `PROVISIONED`, the subject is the expected one, the issuer, relationship and Hospital are still valid, and the link was never used to completion. For a patient, the relationship is the active patient–Hospital relationship, and the User must have no staff or อสม. access.
+4. **Escalate any doubt** to Engineering and leave the row as it is. Issue a new link only after the provider identity is confirmed absent and an approved, audited maintenance change has closed the old operation.
+
+### Pending staff in two Hospitals
+
+A `PROVISIONED` User may hold pending staff or อสม. relationships in one Hospital only. New provisioning enforces this. An older record that breaks the rule stays blocked for provisioning, new links, printed slips and activation. This read-only query finds them:
+
+```sql
+SELECT u."id" AS "userId",
+       COUNT(DISTINCT p."hospitalId") AS "hospitalCount",
+       ARRAY_AGG(DISTINCT p."hospitalId") AS "hospitalIds"
+FROM "User" u
+JOIN (
+  SELECT "userId", "hospitalId" FROM "HospitalMembership" WHERE "status" = 'PROVISIONED'
+  UNION SELECT "userId", "hospitalId" FROM "OsmHospitalRelationship" WHERE "status" = 'PROVISIONED'
+) p ON p."userId" = u."id"
+WHERE u."status" = 'PROVISIONED' AND u."authSubject" IS NULL
+GROUP BY u."id" HAVING COUNT(DISTINCT p."hospitalId") > 1;
+```
+
+Before anyone changes such a record, confirm the person's identity and which Hospital really onboarded them, that no activation row of the User is claimed or used, that no provider identity exists, and that the audit trail is kept. Which Hospital continues is a Product Owner decision.
+
+### Staff access and patient access on one person
+
+The first password belongs to the whole account, so only one flow may set it ([ADR-0008](../adr/0008-workforce-provisioning-and-activation.md)). A refusal below is intended. Do not work around it.
+
+| Account | Staff provisioning and activation | Patient provisioning and activation |
+| --- | --- | --- |
+| New person | Allowed | Allowed |
+| `PROVISIONED`, already a patient | Refused; the patient activates first | Allowed |
+| `PROVISIONED`, pending staff or อสม. access | Allowed, in one Hospital | Refused |
+| `ACTIVE` | Adds the relationship, no new credential | Adds the role and profile, no new credential |
+| Older `PROVISIONED` record with both | Refused at every step, data unchanged | Refused at every step, data unchanged |
+
+### Never do this by hand
+
+- Do not clear `claimedAt`, `claimExpiresAt`, `providerStartedAt`, `operationState`, `reconciliationRequiredAt`, `usedAt` or `revokedAt` with SQL, and do not delete the row. A database rollback does not show that the provider did nothing.
+- Do not delete the provider identity of an ACTIVE account.
+- Do not activate, end or delete a relationship to get past the block.
+
 ## LINE forgot-password recovery
 
 REC-2B adds the `/recover` choice “ลืมรหัสผ่าน · รับลิงก์ทาง LINE” and the same request entry on the LINE account page. A valid request always receives the same Thai response; only a non-ADMIN account with one active LINE binding can receive a single-use, 15-minute link. The link works only when opened with a fresh ID token from that same LINE binding. An unreachable OA or push failure leaves no usable capability. Users without a linked LINE use the existing Hospital-mediated path, and platform ADMIN accounts remain on the mediated reset path.

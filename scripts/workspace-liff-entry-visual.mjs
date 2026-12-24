@@ -1,4 +1,4 @@
-// Workspace LIFF entry presentation evidence (docs/verification/workspace-liff-visual-identity/README.md).
+// Workspace LIFF entry presentation captures. The rules are in docs/design/visual-identity.md, "Workspace LIFF entry".
 // Renders the production WorkspaceLiffEntryScreen for each of its eight states in real Next.js and Chromium.
 // A fixture page exists only in a disposable source copy; production source gets no state switch, delay or flag.
 // The slow-loading hint is captured by waiting for its real five-second timer.

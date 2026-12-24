@@ -13,7 +13,7 @@ OWNER is the Hospital administrative control plane. MEMBER and OSM are the patie
 
 Only an ACTIVE direct OWNER of the exact ACTIVE Hospital may import patients, manage workforce/OSM and caregiver assignments, issue patient activation invitations, review service requests, manage Hospital settings/catalogs/areas and use Hospital administrative reports/exports. Patient account-access requests and their OWNER review inbox were retired by ADR-0020 Addendum RA-1. The persisted actor User must be ACTIVE. Holding OSM or PATIENT alongside HOSPITAL does not remove direct OWNER authority. Another Hospital, Parent or Child membership does not imply direct authority. Existing separately authorized Platform ADMIN recovery/governance and explicit network policies remain separate boundaries.
 
-Strict Excel Import Template v2 (*superseded in version only, 2026-10-21, by [Template v3](../phases/PATIENT_IMPORT_V3_COMPLETE_INITIAL_HEALTH_DATA.md), which adds medical/family history*) is the only user-facing roster creation workflow, including a file with exactly one patient. The manual form/tab is retired; the legacy action and service reject creation. Import retains identity resolution, duplicate/conflict checks, profile/classification/baseline persistence, audits and row transactions. Authorization is re-read for template/preview/confirmation and each row transaction. Scope revocation may stop a partial import; committed rows are preserved and must be re-previewed.
+Strict Excel Import Template v2 (*superseded in version only, 2026-10-21, by Template v3 (`PATIENT_IMPORT_V3_COMPLETE_INITIAL_HEALTH_DATA.md`), which adds medical/family history*) is the only user-facing roster creation workflow, including a file with exactly one patient. The manual form/tab is retired; the legacy action and service reject creation. Import retains identity resolution, duplicate/conflict checks, profile/classification/baseline persistence, audits and row transactions. Authorization is re-read for template/preview/confirmation and each row transaction. Scope revocation may stop a partial import; committed rows are preserved and must be re-previewed.
 
 Historical reportExportGranted data and audits are retained but never authorize MEMBER exports. Delegation management is retired. Existing OSM accounts, relationships, assignments and activation state are preserved. Previously issued legitimate OSM invitation claims retain the former active direct issuer trust check solely for target-user activation; issuance, regeneration, slips and directory management require OWNER. Expiry, revocation, target eligibility and authentication fences remain.
 
@@ -21,7 +21,7 @@ Every OSM Rich Menu has four primary actions: ผู้ป่วยที่ด�
 
 **Revised 2026-11-20 (OSM-SCREENING-IN-ROUND1, owner):** "คัดกรองผู้ป่วย" is removed and "บันทึกติดตาม" is renamed "จัดบริการ" (same `START_OSM_FOLLOWUP` intent, `/app/services`). Every OSM Rich Menu now has three primary actions: ผู้ป่วยที่ดูแล, จัดบริการ and งานทั้งหมด. PAM/PROMs screening is recorded from Program round 1; see `docs/CONTEXT.md`.
 
-See [capability classification](../requirements/OWNER_ADMINISTRATION_AND_CARE.md) and [verification evidence](../phases/OWNER_ADMINISTRATION_IMPLEMENTATION.md).
+See [capability classification](../requirements/OWNER_ADMINISTRATION_AND_CARE.md) and verification evidence (`OWNER_ADMINISTRATION_IMPLEMENTATION.md`).
 
 ## Cross-reference — ADR-0020 self-registration (2026-10-22)
 

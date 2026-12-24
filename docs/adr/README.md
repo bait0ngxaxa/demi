@@ -15,6 +15,8 @@ Architecture Decision Record (ADR) ใช้บันทึก decision ที�
 
 ใช้ชื่อไฟล์ `NNNN-short-kebab-case-title.md` โดยเลข ADR เพิ่มขึ้นตามลำดับและไม่ reuse หมายเลขเดิม เช่น `0008-example-decision.md`
 
+บันทึกราย phase ถูกลบเมื่อ 2026-12-24 อ่านได้ด้วย `git show cafc70f:docs/phases/<FILE>.md`
+
 ## Index
 
 | ADR | Status | Decision | Relations |

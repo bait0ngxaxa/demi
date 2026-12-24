@@ -2,7 +2,7 @@
 
 - Status: Accepted (Product Owner, 2026-11-12)
 - Date: 2026-11-12
-- Supersedes: the generic-copy rule J4A-OD06 of the [17J.4A proactive notification decision pack](../phases/PHASE_17J4A_PROACTIVE_NOTIFICATION_DECISION_PACK.md) and the "no patient detail" sentence of [ADR-0023](./0023-service-request-appointments.md) "Notifications (SR-B)" for the card body only.
+- Supersedes: the generic-copy rule J4A-OD06 of the 17J.4A proactive notification decision pack (`PHASE_17J4A_PROACTIVE_NOTIFICATION_DECISION_PACK.md`) and the "no patient detail" sentence of [ADR-0023](./0023-service-request-appointments.md) "Notifications (SR-B)" for the card body only.
 - Provides: the explicit content/privacy approval that [ADR-0009](./0009-demi-line-oa-liff-identity-and-messaging.md) "Trade-offs / Risks" requires before detailed patient information is sent in chat.
 - Does not change: who is notified, when, eligibility and staleness checks, opt-in, retry/idempotency semantics, the outbox schema, the Rich Menu, DEMI authentication or authorization. Reactive replies are unchanged except the next-appointment reply (amendment below).
 

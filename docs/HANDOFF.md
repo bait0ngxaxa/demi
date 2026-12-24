@@ -10,7 +10,7 @@ The only handoff file in this repository. Overwrite it in place: correct, add or
 
 ## In progress
 
-- Documentation clean-up, second part: delete the retired phase, screenshot and review records, after repointing the ADRs, requirements and engineering documents that still refer to them.
+Nothing.
 
 ## Open items
 
@@ -27,6 +27,8 @@ The only handoff file in this repository. Overwrite it in place: correct, add or
 | H-09 | No message reminds anyone before an appointment. This is a product decision, not a defect. | `AppointmentLineNotificationEventKind` in `prisma/schema.prisma` | Product Owner |
 | H-11 | An อสม. gets no LINE message when a patient is assigned to them. The event kind and its text exist, but nothing creates the event. | `createPatientOsmAssignmentLineNotificationIntent` in `src/modules/appointments/services/appointment-line-notification-outbox-service.ts` | Product Owner, then Engineering |
 | H-12 | CI builds and tests on Node.js 24.22.1, but the VPS runbook installs Node.js 22, so the production runtime is not the tested one. Align them before go-live. | `.github/workflows/full-integration.yml`; [DEPLOY_VPS](./operations/DEPLOY_VPS.md) §1.1 | Operator and Engineering |
+| H-13 | A signed-out visit to the old LINE link `/app/patients/assigned?task=screening` is redirected to `/app/services` before the session check, so the exact login return can be lost. `npm run test:workspace-liff:next-smoke` expects the login return for that link. Decide which one is right. | `app/app/patients/assigned/page.tsx`; `scripts/workspace-liff-next-smoke.mjs` | Engineering |
+| H-14 | A quarantined first activation, of staff or of a patient, has no supported reconciliation tool. Only resets have one (`/app/admin/recovery`). Until then an operator investigates by hand and the account gets no new link. | [ADMIN_RECOVERY](./operations/ADMIN_RECOVERY.md#investigate-a-first-activation); `src/modules/patient-activation/services/patient-activation-service.ts`; `src/modules/workforce/services/workforce-service.ts` | Product Owner, then Engineering |
 
 ## Waiting on others
 

@@ -1526,7 +1526,7 @@ describe("workforce onboarding v2 PostgreSQL workflow", () => {
       await expect(complete(pending.token, pending.nationalId)).rejects.toMatchObject({ code: "CONFLICT" });
       expect(await identityState(pending.userId)).toEqual(before);
 
-      // The operator query documented in WORKFORCE_ONBOARDING_V2_REMEDIATION.md.
+      // The operator query documented in docs/operations/ADMIN_RECOVERY.md, "Pending staff in two Hospitals".
       const stranded = await prisma.$queryRaw<{ userId: string; hospitalCount: number }[]>`
         SELECT u."id" AS "userId", COUNT(DISTINCT p."hospitalId")::int AS "hospitalCount"
         FROM "User" u
