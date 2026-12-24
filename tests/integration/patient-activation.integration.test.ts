@@ -32,6 +32,8 @@ import {
   type PatientActivationStatus,
 } from "@/modules/patient-activation/services/patient-activation-query-service";
 import { accountCreationLegalFields, clearLegalRecords, currentConsentVersionId, publishNewerLegalVersion } from "./support/legal";
+import { holdFirstCommit, reportFirstBackend } from "./support/observed-transactions";
+import { waitUntilBlockedBy } from "./support/postgres-locks";
 
 const prisma = getPrisma();
 
@@ -1361,32 +1363,22 @@ describe("patient activation reconciliation atomicity and claim ownership", () =
       where: { id: target.activationId }, data: { claimedAt, claimExpiresAt, providerStartedAt: claimedAt },
     });
     const otherConnection = new PrismaClient();
-    const signals = { held: createDeferred(), released: createDeferred() };
-    const holding = databaseWith((transaction) => ({
-      auditEvent: {
-        create: (async (args: Parameters<typeof transaction.auditEvent.create>[0]) => {
-          signals.held.resolve();
-          await signals.released.promise;
-          return transaction.auditEvent.create(args);
-        }) as (args: never) => Promise<unknown>,
-      },
-    }));
+    const holder = holdFirstCommit(prisma);
+    const waiter = reportFirstBackend(otherConnection);
+    const attempts: Promise<void>[] = [];
 
     try {
-      const first = markReconciliation(target.claim, { database: holding, now: () => claimedAt }, "provider_ambiguous");
-      await signals.held.promise;
-      const second = markReconciliation(target.claim, { database: otherConnection, now: () => afterLease }, "local_finalize_ambiguous");
+      attempts.push(markReconciliation(target.claim, { database: holder.database, now: () => claimedAt }, "provider_ambiguous"));
+      const holderPid = await Promise.race([holder.held, attempts[0].then(() => { throw new Error("The first attempt was not held"); })]);
+      attempts.push(markReconciliation(target.claim, { database: waiter.database, now: () => afterLease }, "local_finalize_ambiguous"));
       // The second attempt is blocked on the row the first one already changed but has not committed.
-      await vi.waitFor(async () => {
-        const waiting = await prisma.$queryRaw<{ count: number }[]>`
-          SELECT count(*)::int AS "count" FROM pg_locks WHERE NOT granted`;
-        expect(waiting[0]?.count).toBeGreaterThan(0);
-      });
-      signals.released.resolve();
-      await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
+      await waitUntilBlockedBy(prisma, await waiter.started, holderPid);
+      holder.release();
+      await expect(Promise.all(attempts)).resolves.toEqual([undefined, undefined]);
       await markReconciliation(target.claim, { database: prisma, now: () => afterLease }, "claim_release_conflict");
     } finally {
-      signals.released.resolve();
+      holder.release();
+      await Promise.allSettled(attempts);
       await otherConnection.$disconnect();
     }
 

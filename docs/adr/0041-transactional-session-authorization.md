@@ -48,7 +48,7 @@ It authorizes the session, not the operation. Each service still re-reads the ac
 
 - Services keep their isolation level: Serializable everywhere except `rejectHospitalOnboarding`, which is Read Committed. There the row lock alone gives the ordering.
 - Each retry runs the whole callback again, so the session, the account and the domain authority are evaluated afresh. `UNAUTHENTICATED` and `FORBIDDEN` are never retried.
-- A serialization failure or deadlock on the raw row locks arrives from Prisma as `P2010`. The helper reports it as `P2034`, which every runner already retries or maps to `CONFLICT`.
+- A serialization failure or deadlock on the raw row locks arrives from Prisma as `P2010` and passes the helper unchanged. The shared classifier of [ADR-0043](./0043-transaction-retry-policy.md) recognizes it, so every runner retries it or maps it to `CONFLICT`.
 - A multi-transaction import (`provisionWorkforceBulk`) checks in every transaction. After a revocation it stops at the next row; rows already committed stay committed and keep their receipts.
 - No provider request runs while the locks are held. External effects start after the commit.
 
