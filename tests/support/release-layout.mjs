@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // is a real directory symlink to one of them. Commands run in a real child process of the current Node.js.
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const SCRIPTS = ["account-session-cleanup.mjs", "account-session-cleanup-command.mjs", "scheduler-tick.mjs", "scheduler-tick-command.mjs"];
+const SCRIPTS = ["account-session-cleanup.mjs", "account-session-cleanup-command.mjs", "identity-hash-rotate.mjs", "identity-hash-rotate-command.mjs", "scheduler-tick.mjs", "scheduler-tick-command.mjs"];
 const ENV_FILE = "/etc/demi/demi.env";
 
 /** Environment that a process needs to start at all; everything else has to come from --env-file, as on the VPS. */

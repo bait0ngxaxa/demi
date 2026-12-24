@@ -17,6 +17,7 @@
     "admin:recover": "node scripts/admin-recover.mjs",
     "account:password-change:reconcile": "node scripts/password-change-reconcile.mjs",
     "account:sessions:cleanup": "node scripts/account-session-cleanup.mjs",
+    "identity:hash:rotate": "node scripts/identity-hash-rotate.mjs",
     "env:check": "node scripts/env-check.mjs",
     "prisma:generate": "prisma generate",
     "line:flex:validate": "node scripts/line-flex-validate.mjs",
