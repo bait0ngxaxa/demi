@@ -16,13 +16,18 @@ import {
   PasswordChangeRecoveryPendingError,
 } from "../services/password-change-service";
 import { trustedClientIpAddress } from "@/shared/http/trusted-client-ip";
-import { ApplicationError, ConflictError, InfrastructureError } from "@/shared/errors/application-error";
+import { ApplicationError, ConflictError, InfrastructureError, NotFoundError } from "@/shared/errors/application-error";
 import type { ServerSearchPageResult } from "@/shared/search/server-search-result";
 
 import { ProviderIdentityRejectedError } from "../adapters/supabase-account-security-provider";
 import {
   changeAuthenticatedUserPassword,
 } from "../services/password-change-service";
+import {
+  FirstActivationNotSettledError,
+  FirstActivationUnresolvedError,
+  reconcileFirstActivation,
+} from "../services/first-activation-reconciliation-service";
 import {
   completePatientAccountRecovery,
   getPatientAccountRecoveryAvailability,
@@ -273,6 +278,38 @@ export async function reconcileMediatedPasswordResetAction(resetId: string): Pro
     }
     if (error instanceof ConflictError) {
       return { status: "ERROR", message: "สถานะบัญชีกับผู้ให้บริการยืนยันตัวตนไม่ตรงกับผลที่แก้ไขได้อัตโนมัติ บัญชียังถูกกักไว้ ต้องตรวจสอบตามคู่มือ" };
+    }
+    return { status: "ERROR", message: genericAccountError };
+  }
+}
+
+export type FirstActivationReconcileActionResult = { status: "SUCCESS" } | { status: "ERROR"; message: string };
+
+function bangkokTime(value: Date): string {
+  // Rounded up: a retry at the printed minute must not be refused again.
+  const minute = new Date(Math.ceil(value.getTime() / 60_000) * 60_000);
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Bangkok" }).format(minute);
+}
+
+/** Platform ADMIN: releases one stuck first activation (ADR-0044). */
+export async function reconcileFirstActivationAction(userId: string): Promise<FirstActivationReconcileActionResult> {
+  try {
+    const actor = await getProtectedApplicationActor();
+    await reconcileFirstActivation(actor, { userId });
+    revalidatePath("/app/admin/recovery");
+    return { status: "SUCCESS" };
+  } catch (error: unknown) {
+    if (error instanceof FirstActivationNotSettledError) {
+      return { status: "ERROR", message: `เพิ่งมีการตั้งรหัสผ่าน กรุณาลองอีกครั้งหลังเวลา ${bangkokTime(error.retryAt)} น.` };
+    }
+    if (error instanceof FirstActivationUnresolvedError) {
+      return { status: "ERROR", message: "สถานะบัญชีกับผู้ให้บริการยืนยันตัวตนไม่ตรงกับผลที่แก้ไขได้อัตโนมัติ บัญชียังเปิดใช้งานไม่ได้ ต้องตรวจสอบตามคู่มือ" };
+    }
+    if (error instanceof InfrastructureError) {
+      return { status: "ERROR", message: "ยังยืนยันสถานะกับผู้ให้บริการยืนยันตัวตนไม่ได้ บัญชียังเปิดใช้งานไม่ได้ กรุณาลองอีกครั้งภายหลัง" };
+    }
+    if (error instanceof ConflictError || error instanceof NotFoundError) {
+      return { status: "ERROR", message: "สถานะบัญชีเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่เพื่อดูรายการล่าสุด" };
     }
     return { status: "ERROR", message: genericAccountError };
   }

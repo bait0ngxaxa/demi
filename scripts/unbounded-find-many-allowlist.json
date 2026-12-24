@@ -2476,5 +2476,19 @@
     "target": "user.roles",
     "occurrence": 1,
     "reason": "A user's roles: one row per Role value (primary key userId, role)."
+  },
+  {
+    "file": "src/modules/account-security/policies/stuck-first-activation-policy.ts",
+    "function": "findStuckFirstActivationUserIds",
+    "target": "user",
+    "occurrence": 1,
+    "reason": "`id IN` of the Users one screen already loaded."
+  },
+  {
+    "file": "src/modules/account-security/services/first-activation-reconciliation-service.ts",
+    "function": "listStuckFirstActivations",
+    "target": "user",
+    "occurrence": 1,
+    "reason": "`id IN` of at most four sources of 51 Users each."
   }
 ]

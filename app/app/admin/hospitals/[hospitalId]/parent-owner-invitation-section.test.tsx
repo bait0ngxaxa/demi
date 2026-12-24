@@ -56,6 +56,15 @@ describe("platform ADMIN Parent OWNER invitation section (ADR-0024)", () => {
     expect(markup).toContain(`name="membershipId" value="${invitation.membershipId}"`);
   });
 
+  it("sends a stuck first activation to the recovery page and offers no new link", () => {
+    const markup = render({ invitation: { ...invitation, link: { status: "RECONCILIATION_REQUIRED", expiresAt: null, mode: null } } });
+    expect(markup).toContain("ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ");
+    expect(markup).toContain('href="/app/admin/recovery"');
+    expect(markup).not.toContain("ออกลิงก์ใหม่</button>");
+    expect(markup).not.toContain("เปิดใช้งานต่อหน้า</button>");
+    expect(render({ invitation: { ...invitation, link: { ...invitation.link, status: "IN_USE" } } })).toContain("ผู้ถูกเชิญกำลังเปิดใช้งานอยู่");
+  });
+
   it("still offers ยกเลิกคำเชิญ when the Hospital no longer takes invitations (e.g. a SUSPENDED Parent)", () => {
     const markup = render({ availability: "UNAVAILABLE", invitation });
     expect(markup).toContain("ยกเลิกคำเชิญ");

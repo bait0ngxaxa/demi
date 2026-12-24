@@ -16,6 +16,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { findStuckFirstActivationUserIds } from "@/modules/account-security/policies/stuck-first-activation-policy";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
   revokeCaregiverInvitationTakeoverSessionsAfterCommit,
@@ -828,8 +829,9 @@ export async function listManagedChildFacilities(
   if (!actor) throw new ForbiddenError();
   const { parentHospitalId } = parse(childFacilityTargetSchema.pick({ parentHospitalId: true }), input);
   const now = getNow(dependencies);
+  const database = getDatabase(dependencies);
 
-  return operation(getDatabase(dependencies), async (tx) => {
+  const { facilities, inviteeByMembership } = await operation(database, async (tx) => {
     await authorize(tx, actor, parentHospitalId, HOSPITAL_SERVICE_AREA_CAPABILITIES.read);
     const areas = await tx.hospitalServiceArea.findMany({
       where: { parentHospitalId, endedAt: null },
@@ -845,7 +847,7 @@ export async function listManagedChildFacilities(
               where: { membershipType: MembershipType.OWNER, OR: [{ status: { in: [MembershipStatus.ACTIVE, ...OPEN_INVITATION_STATUSES] } }, { invitationDeclinedAt: { not: null } }] },
               orderBy: [{ createdAt: "desc" }, { id: "desc" }],
               select: {
-                id: true, status: true, invitationDeclinedAt: true,
+                id: true, userId: true, status: true, invitationDeclinedAt: true,
                 user: {
                   select: {
                     identityAssurance: true,
@@ -859,14 +861,15 @@ export async function listManagedChildFacilities(
         },
       },
     });
-    const openIds = areas.flatMap(({ child }) => child.memberships.filter(({ status }) => status === MembershipStatus.PROVISIONED).map(({ id }) => id));
+    const pendingOwners = areas.flatMap(({ child }) => child.memberships.filter(({ status }) => status === MembershipStatus.PROVISIONED));
+    const openIds = pendingOwners.map(({ id }) => id);
     const activations = openIds.length === 0 ? [] : await tx.workforceActivation.findMany({
       where: { relationshipId: { in: openIds }, purpose: WorkforceActivationPurpose.CHILD_OWNER_ONBOARDING, usedAt: null, revokedAt: null },
       select: { relationshipId: true, expiresAt: true, mode: true, claimedAt: true },
     });
     const activationByMembership = new Map(activations.map((activation) => [activation.relationshipId, activation]));
 
-    return areas.map(({ id, createdAt, child }): ManagedChildFacility => {
+    const listed = areas.map(({ id, createdAt, child }): ManagedChildFacility => {
       const open = child.memberships.find(({ status }) => status === MembershipStatus.PROVISIONED || status === MembershipStatus.INVITED);
       const activeOwner = child.memberships.some(({ status }) => status === MembershipStatus.ACTIVE);
       const declined = child.memberships.find(({ invitationDeclinedAt }) => invitationDeclinedAt !== null);
@@ -902,5 +905,18 @@ export async function listManagedChildFacilities(
         lastDeclinedAt: declined?.invitationDeclinedAt ?? null,
       };
     }).sort((left, right) => left.child.name.localeCompare(right.child.name, "th"));
+    return { facilities: listed, inviteeByMembership: new Map(pendingOwners.map(({ id, userId }) => [id, userId])) };
+  });
+
+  // Outside the Serializable transaction above, which is never retried (see the helper).
+  const stuckUserIds = await findStuckFirstActivationUserIds(database, [...inviteeByMembership.values()], now)
+    .catch((error: unknown) => {
+      throw toInfrastructureError("hospital-service-areas.listManagedChildFacilities", error, "Child facilities could not be loaded");
+    });
+  return facilities.map((facility) => {
+    const inviteeUserId = facility.invitation ? inviteeByMembership.get(facility.invitation.membershipId) : undefined;
+    return facility.invitation && inviteeUserId && stuckUserIds.has(inviteeUserId)
+      ? { ...facility, invitation: { ...facility.invitation, link: { status: "RECONCILIATION_REQUIRED", expiresAt: null, mode: null } } }
+      : facility;
   });
 }

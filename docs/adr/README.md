@@ -64,6 +64,7 @@ Architecture Decision Record (ADR) ใช้บันทึก decision ที�
 | [0041](./0041-transactional-session-authorization.md) | Accepted | Sensitive mutations check the exact session inside their own transaction | Builds on 0040 |
 | [0042](./0042-account-session-retention.md) | Accepted | Old sessions are listed, not revoked; revoked rows stay, without device details after 90 days | Builds on 0039 to 0041 |
 | [0043](./0043-transaction-retry-policy.md) | Accepted | One Serializable runner and one classifier decide which errors are retried | Builds on 0006 and 0041 |
+| [0044](./0044-first-activation-reconciliation.md) | Accepted | A platform ADMIN releases a stuck first activation after its provider identity is confirmed absent | Builds on 0008, 0041 and 0043 |
 
 “Amended” means that the ADR carries dated amendments; read them to the end. “Partly superseded” names the ADR that wins for the affected part.
 

@@ -1,5 +1,10 @@
 import { AuthApiError } from "@supabase/supabase-js";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/env/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/env/server")>()),
+  getSupabaseAdminEnv: () => ({ NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key" }),
+}));
 
 import {
   ConflictError,
@@ -10,6 +15,7 @@ import {
 import {
   createUnpersistedPasswordAuthIdentity,
   deleteUnpersistedPasswordAuthIdentity,
+  PASSWORD_AUTH_PROVIDER_TIMEOUT_MS,
   provisionPasswordAuthIdentity,
   PasswordAuthProvisioningIdentityConflictError,
   PasswordAuthProvisioningProviderRejectedError,
@@ -240,5 +246,33 @@ describe("password auth identity provisioning", () => {
     ).rejects.toBeInstanceOf(ConflictError);
     expect(provider.deleteUser).toHaveBeenCalledOnce();
     expect(provider.deleteUser).toHaveBeenCalledWith(providerSubject);
+  });
+});
+
+describe("default provider request limit", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("aborts an identity creation after 30 seconds and keeps the outcome ambiguous", async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    const request = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      queueMicrotask(() => limit.abort(new DOMException("The operation timed out", "TimeoutError")));
+    }));
+    vi.stubGlobal("fetch", request);
+    const store = createStore();
+
+    await expect(provisionPasswordAuthIdentity({ userId, password }, { store })).rejects.toMatchObject({
+      outcome: "AMBIGUOUS_PROVIDER_OUTCOME", requiresReconciliation: true,
+    });
+
+    expect(PASSWORD_AUTH_PROVIDER_TIMEOUT_MS).toBe(30_000);
+    expect(timeout).toHaveBeenCalledWith(PASSWORD_AUTH_PROVIDER_TIMEOUT_MS);
+    // Never replayed: the first request may have been applied.
+    expect(request).toHaveBeenCalledOnce();
+    expect(store.setAuthSubject).not.toHaveBeenCalled();
   });
 });

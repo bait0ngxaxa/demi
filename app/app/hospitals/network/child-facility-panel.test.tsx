@@ -44,6 +44,16 @@ describe("Parent Child facility panel (ADR-0018 O-D5)", () => {
     expect(markup).not.toContain("นำออกจากเครือข่าย");
   });
 
+  it("offers no new link for a stuck first activation and keeps today's text for a healthy claim", () => {
+    const withLink = (status: "IN_USE" | "RECONCILIATION_REQUIRED") => renderToStaticMarkup(
+      <ChildFacilityPanel {...base} invitation={{ ...base.invitation!, link: { status, expiresAt: null, mode: null } }} />,
+    );
+    expect(withLink("RECONCILIATION_REQUIRED")).toContain("ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ");
+    expect(withLink("RECONCILIATION_REQUIRED")).not.toContain("ออกลิงก์ใหม่");
+    expect(withLink("RECONCILIATION_REQUIRED")).not.toContain("เปิดใช้งานต่อหน้า");
+    expect(withLink("IN_USE")).toContain("ผู้ถูกเชิญกำลังเปิดใช้งานอยู่");
+  });
+
   it("shows only an acceptance wait and no link controls for an ACTIVE-account invitee", () => {
     const markup = renderToStaticMarkup(<ChildFacilityPanel {...base} invitation={{ ...base.invitation!, delivery: "ACCOUNT_ACCEPTANCE", link: { status: "NONE", expiresAt: null, mode: null } }} />);
     expect(markup).toContain("รอผู้ถูกเชิญตอบรับในบัญชี DEMI ของตนเอง");

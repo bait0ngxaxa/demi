@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
+import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError } from "@/shared/errors/application-error";
 
 const mocks = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   revoke: vi.fn(),
   complete: vi.fn(),
+  reconcileActivation: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
@@ -35,6 +36,16 @@ vi.mock("../services/account-recovery-service", () => ({
   getPatientAccountRecoveryAvailability: vi.fn(),
   issuePatientAccountRecovery: vi.fn(),
 }));
+vi.mock("../services/first-activation-reconciliation-service", async () => {
+  const { ConflictError } = await import("@/shared/errors/application-error");
+  return {
+    reconcileFirstActivation: mocks.reconcileActivation,
+    FirstActivationNotSettledError: class FirstActivationNotSettledError extends ConflictError {
+      constructor(readonly retryAt: Date) { super(); }
+    },
+    FirstActivationUnresolvedError: class FirstActivationUnresolvedError extends ConflictError {},
+  };
+});
 vi.mock("../services/mediated-password-reset-service", () => ({
   completeMediatedPasswordReset: mocks.complete,
   getMediatedPasswordResetAvailability: vi.fn(),
@@ -68,7 +79,8 @@ import {
   PasswordChangeOutcomeUncertainError,
   PasswordChangeRecoveryPendingError,
 } from "../services/password-change-service";
-import { changeAuthenticatedPasswordAction, completeMediatedPasswordResetAction, issueMediatedPasswordResetAction } from "./server-actions";
+import { changeAuthenticatedPasswordAction, completeMediatedPasswordResetAction, issueMediatedPasswordResetAction, reconcileFirstActivationAction } from "./server-actions";
+import { FirstActivationNotSettledError, FirstActivationUnresolvedError } from "../services/first-activation-reconciliation-service";
 
 const actor = { userId: "11111111-1111-4111-8111-111111111111" };
 const input = {
@@ -251,5 +263,33 @@ describe("authenticated password change action outcomes", () => {
 
     expect(result).toEqual({ status: "ERROR", message: "ไม่สามารถดำเนินการได้ กรุณาตรวจสอบข้อมูลและลองอีกครั้ง" });
     expect(result.message).not.toMatch(sensitive);
+  });
+});
+
+describe("first activation reconciliation action", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.getActor.mockResolvedValue(actor);
+  });
+
+  it("releases the selected User and refreshes the recovery page", async () => {
+    mocks.reconcileActivation.mockResolvedValue({ outcome: "RELEASED" });
+    await expect(reconcileFirstActivationAction("user-id")).resolves.toEqual({ status: "SUCCESS" });
+    expect(mocks.reconcileActivation).toHaveBeenCalledWith(actor, { userId: "user-id" });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/admin/recovery");
+  });
+
+  it.each([
+    // 10:05:30 in Bangkok: the printed minute must already be allowed.
+    ["too early", () => new FirstActivationNotSettledError(new Date("2026-12-24T03:05:30.000Z")), "เพิ่งมีการตั้งรหัสผ่าน กรุณาลองอีกครั้งหลังเวลา 10:06 น."],
+    ["unresolved", () => new FirstActivationUnresolvedError(), "ต้องตรวจสอบตามคู่มือ"],
+    ["provider unclear", () => new InfrastructureError(), "ยังยืนยันสถานะกับผู้ให้บริการยืนยันตัวตนไม่ได้"],
+    ["changed", () => new ConflictError(), "สถานะบัญชีเปลี่ยนไปแล้ว"],
+    ["already released", () => new NotFoundError(), "สถานะบัญชีเปลี่ยนไปแล้ว"],
+    ["refused", () => new ForbiddenError(), "ไม่สามารถดำเนินการได้"],
+  ])("explains a %s answer", async (_name, error, message) => {
+    mocks.reconcileActivation.mockRejectedValue(error());
+    await expect(reconcileFirstActivationAction("user-id")).resolves.toEqual({ status: "ERROR", message: expect.stringContaining(message) });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

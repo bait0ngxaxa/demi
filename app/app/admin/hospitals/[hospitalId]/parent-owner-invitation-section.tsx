@@ -27,7 +27,7 @@ export type ParentOwnerInvitationSectionProps = {
     inviteeName: string;
     invitedAt: string;
     delivery: "ACTIVATION_LINK" | "ACCOUNT_ACCEPTANCE" | "ADMIN_RESET_REQUIRED";
-    link: { status: "OPEN" | "EXPIRED" | "IN_USE" | "NONE"; expiresAt: string | null; mode: "REMOTE" | "ASSISTED" | null };
+    link: { status: "OPEN" | "EXPIRED" | "IN_USE" | "NONE" | "RECONCILIATION_REQUIRED"; expiresAt: string | null; mode: "REMOTE" | "ASSISTED" | null };
   } | null;
   lastDeclinedAt: string | null;
   /** Fresh per render; the page refreshes after every success, so each submission gets its own nonce. */
@@ -52,6 +52,13 @@ function invitationStatus(invitation: NonNullable<ParentOwnerInvitationSectionPr
     return { label: "รอตอบรับ", variant: "info", detail: "ผู้ถูกเชิญมีบัญชี DEMI อยู่แล้ว และต้องตอบรับในบัญชีของตนเอง" };
   }
   const link = invitation.link;
+  if (link.status === "RECONCILIATION_REQUIRED") {
+    return {
+      label: "ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ",
+      variant: "danger",
+      detail: "ระบบไม่ทราบว่าตั้งรหัสผ่านครั้งแรกสำเร็จหรือไม่ ต้องปลดล็อกบัญชีก่อน จึงจะออกลิงก์ใหม่ได้",
+    };
+  }
   if (link.status === "EXPIRED") return { label: "หมดอายุ", variant: "neutral", detail: "ลิงก์หมดอายุแล้ว ออกลิงก์ใหม่ได้" };
   return {
     label: "รอเปิดใช้งาน",
@@ -120,7 +127,7 @@ export function ParentOwnerInvitationSection(props: ParentOwnerInvitationSection
               ผู้ถูกเชิญ: <span className="font-semibold text-text">{invitation.inviteeName}</span> · เชิญเมื่อ {formatDateTime(invitation.invitedAt)}
             </p>
             <p className="mt-1 text-sm leading-6 text-text-muted">{status.detail}</p>
-            {invitation.delivery === "ADMIN_RESET_REQUIRED" ? (
+            {invitation.delivery === "ADMIN_RESET_REQUIRED" || invitation.link.status === "RECONCILIATION_REQUIRED" ? (
               <Link className="mt-1 inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4" href="/app/admin/recovery">
                 เปิดเครื่องมือกู้คืนบัญชี
               </Link>
@@ -156,7 +163,7 @@ export function ParentOwnerInvitationSection(props: ParentOwnerInvitationSection
 
         {manageable ? (
           <div className="mt-4 space-y-3 border-t border-border pt-4">
-            {invitation?.delivery === "ACTIVATION_LINK" ? (
+            {invitation?.delivery === "ACTIVATION_LINK" && invitation.link.status !== "RECONCILIATION_REQUIRED" ? (
               <div className="flex flex-wrap gap-2">
                 <ChildOwnerInvitationForm
                   action={issueParentOwnerLinkAction}

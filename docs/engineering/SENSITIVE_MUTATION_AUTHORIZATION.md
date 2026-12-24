@@ -23,6 +23,7 @@ Common to every row in the first table:
 | Child facilities | `createChildFacility`, `renameChildFacility`, `cancelPendingChildFacility`, `issueChildOwnerLink`, `revokeChildOwnerLink`, `changeChildOwnerInvitee`, `inviteReplacementChildOwner`, `acceptChildOwnerInvitation`, `declineChildOwnerInvitation` | parent OWNER, or the invited User | child onboarding suite |
 | Parent owners | `inviteParentOwner`, `changeParentOwnerInvitee`, `issueParentOwnerLink`, `revokeParentOwnerLink`, `cancelParentOwnerInvitation` | ADMIN role | parent invitation suite |
 | Onboarding review | `approveHospitalOnboarding`, `rejectHospitalOnboarding` | ADMIN role, application state | Ordering (rejection) |
+| First activation | `reconcileFirstActivation` | ADMIN role, target credential advisory lock, stuck state; repeated in each of its transactions | first activation reconciliation suite |
 | Hospital setting | `setHospitalSelfRegistrationEnabled` | OWNER membership | settings suite |
 | Caregiver relationship | `createCaregiverInvitation`, `reissueCaregiverInvitationLink`, `revokePendingCaregiverInvitation`, `acceptCaregiverInvitation`, `rejectCaregiverInvitation`, `revokeCaregiverRelationship`, `withdrawOwnCaregiverRelationship`, `updateCaregiverRelationshipLabel` | patient ownership, or the invited caregiver | Ordering (revocation) |
 | Caregiver grants | `proposeResourceGrant`, `acceptResourceGrant`, `revokeResourceGrant`, `proposeAppointmentGrant`, `acceptAppointmentGrant`, `revokeAppointmentGrant` | relationship and grant state | Ordering (proposal), accept against revoke |

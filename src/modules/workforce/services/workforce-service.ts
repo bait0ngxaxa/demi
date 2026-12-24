@@ -41,6 +41,7 @@ import { assertUserPasswordNotPersonal } from "@/modules/auth/services/password-
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { unreconciledWorkforceResetWhere } from "@/modules/auth/services/credential-recovery-state";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
+import { findStuckFirstActivationUserIds } from "@/modules/account-security/policies/stuck-first-activation-policy";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { transferFutureAppointmentAssignee } from "@/modules/appointments/services/appointment-assignee-transfer";
 import { assertWorkforceRelationshipsCompatible, hasConflictingWorkforceRelationships, WORKFORCE_COMPATIBILITY_UNAVAILABLE_MESSAGE, WorkforceRelationshipConflictError } from "@/modules/identity/services/workforce-relationship-compatibility";
@@ -213,7 +214,8 @@ export type WorkforceHospital = {
   scope: WorkforceViewerScope;
 };
 
-export type WorkforceActivationStatus = "PENDING" | "EXPIRED" | "IN_PROGRESS";
+/** RECONCILIATION_REQUIRED: the first activation is stuck and only a platform ADMIN can release it (ADR-0044). */
+export type WorkforceActivationStatus = "PENDING" | "EXPIRED" | "IN_PROGRESS" | "RECONCILIATION_REQUIRED";
 
 export type WorkforceListRow = {
   contactPhone: string | null;
@@ -268,6 +270,8 @@ export type WorkforceDetail = {
   accountStatus: UserStatus;
   activationRequired: boolean;
   activationInProgress: boolean;
+  /** The first activation is stuck: no new link, a platform ADMIN must release it (ADR-0044). */
+  activationReconciliationRequired: boolean;
   activationLinkUsable: boolean;
   activationExpiresAt: Date | null;
   activationMode: WorkforceActivationModeValue | null;
@@ -1613,6 +1617,7 @@ function toWorkforceDetail(
   currentAssignmentCount: number | null,
   eligibleOwnerCount: number | null,
   viewer: { scope: WorkforceViewerScope; userId: string },
+  activationReconciliationRequired: boolean,
 ): WorkforceDetail {
   const membershipType = kind === "staff" ? (record as WorkforceMembershipDetailRecord).membershipType : null;
   const profession = kind === "staff" ? (record as WorkforceMembershipDetailRecord).profession : null;
@@ -1645,12 +1650,15 @@ function toWorkforceDetail(
     activationInProgress: Boolean(
       relationshipStatus !== MembershipStatus.ENDED &&
       accountStatus === UserStatus.PROVISIONED &&
-      activation?.claimedAt,
+      activation?.claimedAt &&
+      !activationReconciliationRequired,
     ),
+    activationReconciliationRequired: relationshipStatus !== MembershipStatus.ENDED && activationReconciliationRequired,
     activationLinkUsable: Boolean(
       relationshipStatus !== MembershipStatus.ENDED &&
       accountStatus === UserStatus.PROVISIONED &&
       activation &&
+      !activationReconciliationRequired &&
       !activation.claimedAt &&
       activation.expiresAt > new Date(),
     ),
@@ -1755,7 +1763,7 @@ export async function getWorkforceDetail(
       });
     }
 
-    const [activation, currentAssignmentCount, eligibleOwnerCount] = await Promise.all([
+    const [activation, currentAssignmentCount, eligibleOwnerCount, stuckUserIds] = await Promise.all([
       findDetailActivation(database, record.userId),
       parsed.data.kind === "osm"
         ? countCurrentAssignmentsForOsmInHospital(database, {
@@ -1766,6 +1774,7 @@ export async function getWorkforceDetail(
       parsed.data.kind === "staff"
         ? countEligibleOwners(database, record.hospital.id)
         : Promise.resolve(null),
+      findStuckFirstActivationUserIds(database, [record.userId], new Date()),
     ]);
     return toWorkforceDetail(
       parsed.data.kind,
@@ -1774,6 +1783,7 @@ export async function getWorkforceDetail(
       currentAssignmentCount,
       eligibleOwnerCount,
       { scope: viewerScope, userId: actor.userId },
+      stuckUserIds.has(record.userId),
     );
   } catch (error: unknown) {
     if (error instanceof NotFoundError || error instanceof ForbiddenError) {
@@ -1953,6 +1963,7 @@ export async function listWorkforce(
     }
 
     const now = new Date();
+    const stuckUserIds = await findStuckFirstActivationUserIds(database, userIds, now);
     const toActivationStatus = (
       accountStatus: UserStatus,
       userId: string,
@@ -1962,6 +1973,7 @@ export async function listWorkforce(
         return null;
       }
 
+      if (stuckUserIds.has(userId)) return "RECONCILIATION_REQUIRED";
       if (claimedUserIds.has(userId)) return "IN_PROGRESS";
       return activation && activation.expiresAt > now ? "PENDING" : "EXPIRED";
     };
