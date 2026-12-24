@@ -27,7 +27,7 @@ const FACTS = {
 
 const EVERY_CONTENT: readonly AppointmentLineNotificationContent[] = [
   ...(["CREATED", "RESCHEDULED", "CANCELLED"] as const).flatMap((eventKind) =>
-    (["PATIENT", "OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...FACTS }))),
+    (["PATIENT", "OSM", "VISIT_OSM", "CAREGIVER"] as const).map((matchedRecipient) => ({ eventKind, matchedRecipient, ...FACTS }))),
   { eventKind: "OSM_APPOINTMENT_ASSIGNED", ...FACTS },
   { eventKind: "OSM_RESCHEDULE_REQUESTED", ...FACTS },
   { eventKind: "OSM_PATIENT_ASSIGNED", hospitalName: FACTS.hospitalName, patientDisplayName: PATIENT_NAME },
@@ -116,6 +116,18 @@ describe("ADR-0033 appointment notification copy", () => {
     expect(card.fields.map(({ label: fieldLabel }) => fieldLabel)).not.toContain("ผู้ป่วย");
     expect(JSON.stringify(card)).not.toContain(PATIENT_NAME);
     expect(card).toMatchObject({ destination: "OPEN_PATIENT_APPOINTMENTS", actionLabel: "ดูนัดหมาย" });
+  });
+
+  it("H-04: gives a visiting อสม. the OSM button, with the Patient's name only while the visit is SCHEDULED", () => {
+    const copyFor = (eventKind: "RESCHEDULED" | "CANCELLED", matchedRecipient: "OSM" | "VISIT_OSM") =>
+      appointmentLineNotificationCopy({ eventKind, matchedRecipient, ...FACTS });
+    expect(copyFor("RESCHEDULED", "VISIT_OSM")).toEqual(copyFor("RESCHEDULED", "OSM"));
+
+    const cancelled = copyFor("CANCELLED", "VISIT_OSM");
+    expect(cancelled.text).toBe(copyFor("CANCELLED", "OSM").text);
+    expect(cancelled.card).toMatchObject({ destination: "OPEN_WORK_APPOINTMENTS", actionLabel: "ดูนัดหมาย", altText: "ยกเลิกนัดหมาย: ติดตาม 12 พ.ย. 2569" });
+    expect(cancelled.card.fields.map(({ label: fieldLabel }) => fieldLabel)).toEqual(["ประเภท", "วันเวลา", "สถานที่", "หน่วยบริการ"]);
+    expect(JSON.stringify(cancelled)).not.toContain(PATIENT_NAME);
   });
 
   it("sends caregivers to the family page with only fields every grant contract shows", () => {
@@ -207,6 +219,7 @@ describe("ADR-0033 notification card destinations", () => {
   it.each([
     ["PATIENT", "https://liff.line.me/1234567890-WorkSpace/app/personal/appointments"],
     ["OSM", "https://liff.line.me/1234567890-WorkSpace/app/appointments"],
+    ["VISIT_OSM", "https://liff.line.me/1234567890-WorkSpace/app/appointments"],
     ["CAREGIVER", "https://liff.line.me/1234567890-WorkSpace/app/family"],
   ] as const)("opens the %s button through the Workspace LIFF", (matchedRecipient, uri) => {
     vi.stubEnv("NEXT_PUBLIC_DEMI_LINE_WORKSPACE_LIFF_ID", "1234567890-WorkSpace");

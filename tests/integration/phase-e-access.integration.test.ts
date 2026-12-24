@@ -8,7 +8,14 @@ import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import type { LineFlexMessage } from "@/modules/line/adapters/line-messaging-client";
 import { getAppointmentDetail } from "@/modules/appointments/services/appointment-query-service";
-import { createAppointment } from "@/modules/appointments/services/appointment-service";
+import {
+  cancelAppointment,
+  createAppointment,
+  requestOwnPatientAppointmentCancellation,
+  rescheduleAppointment,
+  reviewAppointmentCancellationRequest,
+  submitAppointmentRescheduleRequest,
+} from "@/modules/appointments/services/appointment-service";
 import { drainAppointmentLineNotificationOutbox } from "@/modules/appointments/services/appointment-line-notification-delivery-service";
 import { setOwnAppointmentLineNotificationPreference } from "@/modules/appointments/services/appointment-line-notification-preference-service";
 import { acceptAppointmentGrant, proposeAppointmentGrant, revokeAppointmentGrant } from "@/modules/family/services/appointment-grant-service";
@@ -132,6 +139,8 @@ async function cleanup(): Promise<void> {
   await db.caregiverInvitation.deleteMany({ where: { patientProfileId: { in: profileIds } } });
   await db.patientSelfMeasurement.deleteMany({ where: { patientProfileId: { in: profileIds } } });
   await db.patientAppointmentAssigneeAcceptance.deleteMany({ where: { appointment: { patientHospitalRelationshipId: { in: relationshipIds } } } });
+  await db.patientAppointmentRescheduleRequest.deleteMany({ where: { appointment: { patientHospitalRelationshipId: { in: relationshipIds } } } });
+  await db.patientAppointmentCancellationRequest.deleteMany({ where: { appointment: { patientHospitalRelationshipId: { in: relationshipIds } } } });
   await db.patientAppointment.deleteMany({ where: { patientHospitalRelationshipId: { in: relationshipIds } } });
   await db.lineAppointmentNotificationPreference.deleteMany({ where: { userId: { in: users } } });
   await db.lineAccountBinding.deleteMany({ where: { userId: { in: users } } });
@@ -613,5 +622,154 @@ describe("Phase E access decisions (PostgreSQL)", () => {
     // The next event is resolved at its own source time: no assigned OSM, and only the remaining grant holder.
     const next = await createAppointment(f.owner, appointmentInput(f.relationshipId), dependencies);
     expect((await db.appointmentLineNotification.findMany({ where: { appointmentId: next.appointmentId } })).map(({ recipientKind }) => recipientKind).sort()).toEqual(["CAREGIVER", "PATIENT"]);
+  });
+
+  describe("H-04: the visiting อสม. hears about a reschedule and a cancellation", () => {
+    const PATIENT_NAME = "ผู้ป่วย ทดสอบ";
+
+    async function visitFixture() {
+      const f = await fixture();
+      const visitor = await osm(f.hospitalId);
+      const lines = { patient: await bindLine(f.patient), current: await bindLine(f.osm), visitor: await bindLine(visitor) };
+      return { f, visitor, lines };
+    }
+
+    async function book(f: Fixture, assignedOsmUserId: string) {
+      const created = await createAppointment(f.owner, { ...appointmentInput(f.relationshipId), locationType: "HOME_VISIT", assignedOsmUserId }, dependencies);
+      await drainCards();
+      return created;
+    }
+
+    function move(f: Fixture, appointment: { appointmentId: string; updatedAt: Date }, overrides: Record<string, unknown>) {
+      return rescheduleAppointment(f.owner, {
+        patientHospitalRelationshipId: f.relationshipId, appointmentId: appointment.appointmentId, expectedUpdatedAt: appointment.updatedAt.toISOString(),
+        scheduledAt: "2026-10-21T10:00:00+07:00", type: "FOLLOW_UP", responsibleUserId: null, locationType: "HOME_VISIT", durationMinutes: 30, ...overrides,
+      }, dependencies);
+    }
+
+    function transition(f: Fixture, appointment: { appointmentId: string; updatedAt: Date }) {
+      return { patientHospitalRelationshipId: f.relationshipId, appointmentId: appointment.appointmentId, expectedUpdatedAt: appointment.updatedAt.toISOString() };
+    }
+
+    /** Every card of one full drain, by LINE user. */
+    async function drainCards(): Promise<Map<string, LineFlexMessage[]>> {
+      const sent = new Map<string, LineFlexMessage[]>();
+      await drainAppointmentLineNotificationOutbox({
+        database: db, now: () => now, flexMessages: true, logSummary: () => undefined,
+        pushFlex: async (to: string, message: LineFlexMessage) => {
+          sent.set(to, [...(sent.get(to) ?? []), message]);
+          return { kind: "ACCEPTED" as const };
+        },
+      });
+      return sent;
+    }
+
+    function pushCounts(sent: Map<string, LineFlexMessage[]>): Record<string, number> {
+      return Object.fromEntries([...sent].map(([to, messages]) => [to, messages.length]));
+    }
+
+    it.each(["directly", "through an approved request"] as const)("one push each to the visiting and the current อสม., %s", async (how) => {
+      await withFlexLineEnvironment(async () => {
+        const { f, visitor, lines } = await visitFixture();
+        const once = { [lines.patient]: 1, [lines.current]: 1, [lines.visitor]: 1 };
+        const created = await book(f, visitor.userId);
+
+        const approval = how === "directly" ? {} : {
+          rescheduleRequestId: (await submitAppointmentRescheduleRequest(f.patient, {
+            ...transition(f, created), submissionNonce: randomUUID(), preferredDatetimes: ["2026-10-21T10:00:00+07:00"], reason: "ติดธุระ",
+          }, dependencies)).requestId,
+        };
+        const moved = await move(f, created, { assignedOsmUserId: visitor.userId, ...approval });
+        const rescheduled = await drainCards();
+        expect(pushCounts(rescheduled)).toEqual(once);
+        expect(rescheduled.get(lines.visitor)?.[0]?.altText).toMatch(/^เลื่อนนัดหมาย: /u);
+        expect(JSON.stringify(rescheduled.get(lines.visitor))).toContain(PATIENT_NAME);
+
+        if (how === "directly") {
+          await cancelAppointment(f.owner, transition(f, moved), dependencies);
+        } else {
+          const { requestId } = await requestOwnPatientAppointmentCancellation(f.patient, { ...transition(f, moved), submissionNonce: randomUUID() }, dependencies);
+          await reviewAppointmentCancellationRequest(f.owner, {
+            patientHospitalRelationshipId: f.relationshipId, appointmentId: moved.appointmentId, requestId, decision: "APPROVE",
+          }, dependencies);
+        }
+        const cancelled = await drainCards();
+        expect(pushCounts(cancelled)).toEqual(once);
+        const [card] = cancelled.get(lines.visitor) ?? [];
+        expect(card?.altText).toMatch(/^ยกเลิกนัดหมาย: /u);
+        expect(buttonUri(card)).toBe("https://liff.line.me/1234567890-WorkSpace/app/appointments");
+        expect(JSON.stringify(card)).not.toContain(PATIENT_NAME);
+        // The patient's current อสม. still reads the Patient, so their card keeps the name.
+        expect(JSON.stringify(cancelled.get(lines.current))).toContain(PATIENT_NAME);
+      });
+    });
+
+    it("sends one push to an อสม. who is also the current one, or also a granted caregiver", async () => {
+      await withFlexLineEnvironment(async () => {
+        const { f, visitor, lines } = await visitFixture();
+        await caregiverWithGrant(f, visitor);
+        const own = await book(f, f.osm.userId);
+        const ownMoved = await move(f, own, { assignedOsmUserId: f.osm.userId });
+        expect(pushCounts(await drainCards())).toEqual({ [lines.patient]: 1, [lines.current]: 1, [lines.visitor]: 1 });
+        await cancelAppointment(f.owner, transition(f, ownMoved), dependencies);
+        expect(pushCounts(await drainCards())).toEqual({ [lines.patient]: 1, [lines.current]: 1, [lines.visitor]: 1 });
+
+        const visit = await book(f, visitor.userId);
+        await cancelAppointment(f.owner, transition(f, visit), dependencies);
+        expect(await db.appointmentLineNotification.findMany({
+          where: { appointmentId: visit.appointmentId, eventKind: "CANCELLED", recipientUserId: visitor.userId }, select: { recipientKind: true, recipientGrantId: true },
+        })).toEqual([{ recipientKind: "OSM", recipientGrantId: null }]);
+        const cancelled = await drainCards();
+        expect(pushCounts(cancelled)).toEqual({ [lines.patient]: 1, [lines.current]: 1, [lines.visitor]: 1 });
+        expect(buttonUri(cancelled.get(lines.visitor)?.[0])).toBe("https://liff.line.me/1234567890-WorkSpace/app/appointments");
+      });
+    });
+
+    it("tells a new one-off อสม. only that the visit is theirs, and the former one nothing", async () => {
+      await withFlexLineEnvironment(async () => {
+        const { f, visitor, lines } = await visitFixture();
+        const next = await osm(f.hospitalId);
+        const nextLine = await bindLine(next);
+        const created = await book(f, visitor.userId);
+        await move(f, created, { assignedOsmUserId: next.userId });
+        const sent = await drainCards();
+        expect(pushCounts(sent)).toEqual({ [lines.patient]: 1, [lines.current]: 1, [nextLine]: 1 });
+        expect(sent.get(nextLine)?.[0]?.altText).toMatch(/^ได้รับมอบหมายนัดหมาย: /u);
+      });
+    });
+
+    it.each(["RESCHEDULED", "CANCELLED"] as const)("suppresses a queued %s when the visiting อสม. leaves the Hospital before the drain", async (eventKind) => {
+      await withFlexLineEnvironment(async () => {
+        const { f, visitor, lines } = await visitFixture();
+        const created = await book(f, visitor.userId);
+        if (eventKind === "RESCHEDULED") await move(f, created, { assignedOsmUserId: visitor.userId });
+        else await cancelAppointment(f.owner, transition(f, created), dependencies);
+        await db.osmHospitalRelationship.updateMany({ where: { userId: visitor.userId }, data: { status: MembershipStatus.SUSPENDED } });
+        expect((await drainCards()).has(lines.visitor)).toBe(false);
+        expect(await db.appointmentLineNotification.findFirstOrThrow({
+          where: { appointmentId: created.appointmentId, eventKind, recipientUserId: visitor.userId }, select: { state: true, safeOutcome: true },
+        })).toEqual({ state: "SUPPRESSED", safeOutcome: "AUTHORITY_CHANGED" });
+
+        // At source, an อสม. who already left is not a recipient at all.
+        if (eventKind === "RESCHEDULED") {
+          const current = await db.patientAppointment.findUniqueOrThrow({ where: { id: created.appointmentId }, select: { updatedAt: true } });
+          await cancelAppointment(f.owner, transition(f, { ...created, updatedAt: current.updatedAt }), dependencies);
+          expect(await db.appointmentLineNotification.count({ where: { appointmentId: created.appointmentId, eventKind: "CANCELLED", recipientUserId: visitor.userId } })).toBe(0);
+        }
+      });
+    });
+
+    it("suppresses a queued reschedule when the visit is given to someone else before the drain", async () => {
+      await withFlexLineEnvironment(async () => {
+        const { f, visitor, lines } = await visitFixture();
+        const created = await book(f, visitor.userId);
+        const moved = await move(f, created, { assignedOsmUserId: visitor.userId });
+        await move(f, moved, { assignedOsmUserId: null });
+        expect((await drainCards()).has(lines.visitor)).toBe(false);
+        expect(await db.appointmentLineNotification.findFirstOrThrow({
+          where: { appointmentId: created.appointmentId, eventKind: "RESCHEDULED", recipientUserId: visitor.userId }, select: { state: true, safeOutcome: true },
+        })).toEqual({ state: "SUPPRESSED", safeOutcome: "STALE_SOURCE" });
+      });
+    });
   });
 });

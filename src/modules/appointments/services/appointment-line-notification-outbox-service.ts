@@ -12,7 +12,10 @@ import {
 import { randomUUID } from "node:crypto";
 
 import { appointmentLineNotificationPreferenceInternals } from "./appointment-line-notification-preference-service";
-import { resolveAdditionalAppointmentNotificationRecipients } from "./appointment-line-notification-recipient-service";
+import {
+  resolveAdditionalAppointmentNotificationRecipients,
+  type AppointmentOwnOsm,
+} from "./appointment-line-notification-recipient-service";
 
 type SourceIntentInput = {
   appointmentId: string;
@@ -30,6 +33,8 @@ type SourceIntentOptions = {
    * whom the caller has checked; they are not among the patient's assignment-based recipients.
    */
   onlyOsmIsVisitOsm?: boolean;
+  /** ADR-0023: the appointment's own อสม. also hears about this event, even when they are not the patient's current one. */
+  appointmentOsm?: AppointmentOwnOsm | null;
 };
 
 type DeliveryReadiness =
@@ -117,6 +122,7 @@ export async function createAppointmentLineNotificationIntent(
   const additionalRecipients = await resolveAdditionalAppointmentNotificationRecipients(transaction, {
     patientHospitalRelationshipId: input.patientHospitalRelationshipId,
     patientUserId: patientRecipientUserId,
+    appointmentOsm: options.appointmentOsm,
   });
   const selectedAdditionalRecipients = additionalRecipients.filter((recipient) => {
       if (options.onlyOsmUserId) {

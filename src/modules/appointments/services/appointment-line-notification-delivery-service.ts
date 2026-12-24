@@ -32,6 +32,7 @@ import {
   appointmentLineNotificationRetryDelayMs,
   appointmentPatientDisplayName,
   expectedAppointmentStatusForNotification,
+  type AppointmentEventRecipientKind,
   type AppointmentLineNotificationContent,
   isFreshLineFriendObservation,
   isInsideLineRetryKeyWindow,
@@ -379,7 +380,8 @@ async function currentEligibility(
 
     const relationship = appointment.patientHospitalRelationship;
     const patientUser = relationship.patientProfile.person.user;
-    // ADR-0033 D1: every recipient below already reads this appointment, including the Patient's name.
+    // ADR-0033 D1: every recipient below already reads this appointment, including the Patient's name. The one
+    // exception, a one-off visiting อสม. after a cancellation, gets a card without the name (VISIT_OSM copy).
     const facts = {
       appointmentType: appointment.type,
       scheduledAt: appointment.scheduledAt,
@@ -445,9 +447,9 @@ async function currentEligibility(
     }
 
     // E6: a row is deduplicated by User, so OSM and caregiver eligibility must be re-resolved with OR semantics.
-    // F3: the check that passed (not the row's recipientKind) picks the card's destination and fields; the
-    // assigned อสม. check runs first, so it wins when both pass.
-    let matchedRecipient: "PATIENT" | "OSM" | "CAREGIVER" | null = null;
+    // F3: the check that passed (not the row's recipientKind) picks the card's destination and fields, in this
+    // order: the patient's current อสม., the appointment's own อสม. (VISIT_OSM), then a caregiver grant.
+    let matchedRecipient: AppointmentEventRecipientKind | null = null;
     if (notification.recipientKind === AppointmentLineNotificationRecipientKind.PATIENT) {
       if (
         patientUser && patientUser.id === recipientUserId &&
@@ -462,6 +464,11 @@ async function currentEligibility(
     ) {
       if (await currentAssignedOsmRecipient(transaction, relationship.id) === recipientUserId) {
         matchedRecipient = "OSM";
+      } else if (
+        appointment.assignedOsmUserId === recipientUserId &&
+        await isActiveHospitalOsm(transaction, recipientUserId, relationship.hospital.id)
+      ) {
+        matchedRecipient = "VISIT_OSM";
       } else if (await hasActiveCaregiverAppointmentGrant(transaction, {
         caregiverUserId: recipientUserId,
         patientHospitalRelationshipId: relationship.id,

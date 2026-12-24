@@ -118,6 +118,7 @@ function appointmentRecord(overrides: Record<string, unknown> = {}): Record<stri
     id: appointmentId,
     patientHospitalRelationshipId: relationshipId,
     responsibleUserId,
+    assignedOsmUserId: null,
     createdByUserId: hospitalUserId,
     type: "FOLLOW_UP",
     scheduledAt,

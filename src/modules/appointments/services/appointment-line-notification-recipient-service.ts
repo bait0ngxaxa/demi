@@ -16,14 +16,18 @@ import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospit
 
 /**
  * Customer decision E6 (ก-24): appointment notification recipients are the Patient, the currently assigned OSM
- * and caregivers holding an ACTIVE appointment grant. The same predicates run at source (outbox) and again at send
- * time (drain), so an unassigned OSM or a revoked grant receives nothing.
+ * and caregivers holding an ACTIVE appointment grant. ADR-0023 (2026-12-24) adds the appointment's own OSM for
+ * a reschedule and a cancellation. The same predicates run at source (outbox) and again at send time (drain), so an unassigned OSM or
+ * a revoked grant receives nothing.
  */
 export type AppointmentNotificationRecipient = {
   kind: AppointmentLineNotificationRecipientKind;
   userId: string;
   grantId: string | null;
 };
+
+/** The appointment's `assignedOsmUserId` and the Hospital of the appointment. */
+export type AppointmentOwnOsm = { userId: string; hospitalId: string };
 
 type Transaction = Prisma.TransactionClient;
 
@@ -152,18 +156,29 @@ async function activeCaregiverRecipients(
 }
 
 /**
- * Additional (non-Patient) recipients at source. One entry per User: a User who is also the Patient or already
- * listed (for example an OSM who is also a caregiver) is notified once.
+ * Additional (non-Patient) recipients at source: the Patient's current OSM, the appointment's own OSM when the caller
+ * passes one, then caregivers. One entry per User: a User who is also the Patient or already listed (for example an
+ * OSM who is also a caregiver) is notified once.
  */
 export async function resolveAdditionalAppointmentNotificationRecipients(
   transaction: Transaction,
-  input: { patientHospitalRelationshipId: string; patientUserId: string | null },
+  input: {
+    patientHospitalRelationshipId: string;
+    patientUserId: string | null;
+    appointmentOsm?: AppointmentOwnOsm | null;
+  },
 ): Promise<AppointmentNotificationRecipient[]> {
   const seen = new Set(input.patientUserId ? [input.patientUserId] : []);
   const recipients: AppointmentNotificationRecipient[] = [];
   const osmUserId = await currentAssignedOsmRecipient(transaction, input.patientHospitalRelationshipId);
+  const { appointmentOsm } = input;
+  const visitOsmUserId = appointmentOsm && appointmentOsm.userId !== osmUserId &&
+    await isActiveHospitalOsm(transaction, appointmentOsm.userId, appointmentOsm.hospitalId)
+    ? appointmentOsm.userId
+    : null;
   const candidates: AppointmentNotificationRecipient[] = [
     ...(osmUserId ? [{ kind: AppointmentLineNotificationRecipientKind.OSM, userId: osmUserId, grantId: null }] : []),
+    ...(visitOsmUserId ? [{ kind: AppointmentLineNotificationRecipientKind.OSM, userId: visitOsmUserId, grantId: null }] : []),
     ...await activeCaregiverRecipients(transaction, input.patientHospitalRelationshipId),
   ];
   for (const candidate of candidates) {

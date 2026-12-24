@@ -831,7 +831,12 @@ async function rescheduleInTransaction(
       sourceUpdatedAt: result.updatedAt,
       eventKind: AppointmentLineNotificationEventKind.RESCHEDULED,
       patientUserId: access.target.patientUserId,
-    }, now);
+    }, now, {
+      // A new assignee hears the new time from OSM_APPOINTMENT_ASSIGNED below, so only a kept one is passed.
+      appointmentOsm: current.assignedOsmUserId !== null && current.assignedOsmUserId === fields.assignedOsmUserId
+        ? { userId: current.assignedOsmUserId, hospitalId: access.target.hospitalId }
+        : null,
+    });
   }
 
   if (current.assignedOsmUserId !== fields.assignedOsmUserId && fields.assignedOsmUserId) {
@@ -1016,7 +1021,11 @@ async function terminalTransitionInTransaction(
       sourceUpdatedAt: result.updatedAt,
       eventKind: AppointmentLineNotificationEventKind.CANCELLED,
       patientUserId: access.target.patientUserId,
-    }, now);
+    }, now, {
+      appointmentOsm: current.assignedOsmUserId !== null
+        ? { userId: current.assignedOsmUserId, hospitalId: access.target.hospitalId }
+        : null,
+    });
   }
 
   return toMutationResult(result, access.target.hospitalId);
