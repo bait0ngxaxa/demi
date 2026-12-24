@@ -210,6 +210,7 @@ Shared code is in `src/lib/`, `src/shared/` and `src/components/`. Routes are in
 ### Appointments and service requests
 
 - An appointment comes from a staff booking or from a patient request that an operator confirms. It has one assignee: any operator, or any ACTIVE อสม. of the Hospital. It shows who made it (ผู้นัดหมาย).
+- An appointment cannot be created in, or moved to, the past: the time must be later than now, for staff, an อสม. and a confirmed request alike. An overdue appointment can still be edited without moving it.
 - The assigned อสม. accepts or asks to reschedule. The patient acknowledges or asks to reschedule or cancel; an operator decides.
 - A request states a preferred date (from tomorrow to 60 days ahead) and a part of the day; staff set the exact time. A second open request for the same service is refused. Rejecting needs a reason, which the patient sees. A one-off visit never changes the patient's assigned อสม. Caregivers do not make requests.
 
@@ -239,7 +240,8 @@ Only the OWNER ends care. Ending cancels future appointments, closes open reques
 - Who hears about what:
   - The patient and granted caregivers: an appointment that is created, rescheduled or cancelled.
   - The patient's currently assigned อสม.: a reschedule, a cancellation, and a created appointment that names no อสม.
-  - The appointment's own อสม.: that the appointment is assigned to them. A one-off visiting อสม. does not hear about a later reschedule or cancellation ([HANDOFF](./HANDOFF.md) H-04).
+  - The appointment's own อสม.: that the appointment is assigned to them, and a later reschedule or cancellation, also of a one-off visit. When the time and the assignee change together, a new one-off อสม. hears only about the assignment, and the former one nothing.
+  - An อสม. who is given patients: one message for one patient, or one message with the number of patients for a bulk assignment. It is sent while at least one of those patients is still assigned. Removing an อสม. sends nothing.
   - The อสม. whom the patient chose, or otherwise the assigned one: a service request.
   - The staff creator: a reschedule request from the อสม.
   - Nothing reminds a person before an appointment.
