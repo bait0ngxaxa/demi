@@ -1,12 +1,11 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
 import { isTransientTransactionError, isUniqueConstraintViolation } from "@/lib/db/transaction-error";
-import { getServerEnv } from "@/lib/env/server";
 import { ConflictError, ValidationError } from "@/shared/errors/application-error";
 
 import {
@@ -16,6 +15,7 @@ import {
   type IdentityReference,
 } from "../schemas/identity-schemas";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { persistentHash } from "./persistent-hash";
 
 export type PersonRecord = {
   id: string;
@@ -49,9 +49,7 @@ function parseIdentityReference(input: IdentityReference): IdentityReference {
 
 export function hashIdentityReference(input: IdentityReference): string {
   const normalized = parseIdentityReference(input);
-  return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
-    .update(`${normalized.namespace}\u0000${normalized.value}`, "utf8")
-    .digest("hex");
+  return persistentHash(`${normalized.namespace}\u0000${normalized.value}`);
 }
 
 export function identityKeyHashesMatch(expectedHash: string, actualHash: string): boolean {

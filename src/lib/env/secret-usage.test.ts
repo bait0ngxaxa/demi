@@ -6,15 +6,14 @@ import { describe, expect, it } from "vitest";
 /**
  * IDENTITY_HASH_SECRET keys persistent identity hashes only. Every short-lived
  * cursor, bucket or binding must use DEMI_APP_SIGNING_SECRET, so a new reader
- * of the identity secret must be added here deliberately.
+ * of the identity secret must be added here deliberately. All persistent
+ * hashes, those of ADR-0039 account sessions included, come from one file
+ * (ADR-0046), so that every one of them goes through all key layers.
  */
 const ALLOWED_READERS = new Set([
   "src/lib/env/server.ts",
   "src/lib/env/deployment-environment.ts",
-  // ADR-0039 requires a persistent digest across app signing key rotations.
-  "src/modules/auth/services/account-session-identity.ts",
-  "src/modules/identity/services/identity-service.ts",
-  "src/modules/line/services/line-identity-fingerprint.ts",
+  "src/modules/identity/services/persistent-hash.ts",
 ]);
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
 const TEST_FILE = /\.test\.[a-z]+$/u;
@@ -29,7 +28,7 @@ function sourceFiles(directory: string): string[] {
 }
 
 describe("IDENTITY_HASH_SECRET readers", () => {
-  it("are limited to persistent identity, LINE and account session hashes and the env modules", () => {
+  it("are limited to the persistent hash module and the env modules", () => {
     const readers = ["src", "app"]
       .flatMap((directory) => sourceFiles(join(root, directory)))
       .filter((path) => readFileSync(path, "utf8").includes("IDENTITY_HASH_SECRET"))

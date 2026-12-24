@@ -88,6 +88,36 @@ describe("deployment environment check", () => {
     expect(status(report, "DEMI_NATIONAL_ID_KEYS")).toBe("INVALID");
   });
 
+  // ADR-0046.
+  it("treats the identity hash wrap keys as optional and validates them once set", () => {
+    const name = "DEMI_IDENTITY_HASH_WRAP_KEYS";
+    const wrapKey = Buffer.alloc(32, "w").toString("base64");
+    expect(status(checkDeploymentEnvironment("production"), name)).toBe("UNSET");
+    vi.stubEnv(name, `2:${wrapKey}`);
+    expect(status(checkDeploymentEnvironment("production"), name)).toBe("OK");
+    expect(checkDeploymentEnvironment("production").valid).toBe(true);
+    vi.stubEnv(name, `3:${wrapKey}`);
+    const report = checkDeploymentEnvironment("production");
+    expect(report.valid).toBe(false);
+    expect(status(report, name)).toBe("INVALID");
+    expect(JSON.stringify(report)).not.toContain(wrapKey);
+  });
+
+  it("reports one key used for national IDs and for identity hashes under both names", () => {
+    vi.stubEnv("DEMI_IDENTITY_HASH_WRAP_KEYS", `2:${nationalIdKey}`);
+    const report = checkDeploymentEnvironment("production");
+    expect(status(report, "DEMI_IDENTITY_HASH_WRAP_KEYS")).toBe("INVALID");
+    expect(status(report, "DEMI_NATIONAL_ID_KEYS")).toBe("INVALID");
+    expect(checkDeploymentEnvironment("runtime").valid).toBe(false);
+  });
+
+  it("reports a wrap key equal to another compared secret", () => {
+    const shared = Buffer.alloc(32, "r").toString("base64");
+    vi.stubEnv("DEMI_IDENTITY_HASH_WRAP_KEYS", `2:${shared}`);
+    // The same 32 bytes as the reporting cursor secret of this fixture.
+    expect(status(checkDeploymentEnvironment("production"), "DEMI_IDENTITY_HASH_WRAP_KEYS")).toBe("INVALID");
+  });
+
   it.each(["DEMI_NATIONAL_ID_KEYS", "DEMI_NATIONAL_ID_KEY_CURRENT"])("reports a missing %s as MISSING", (name) => {
     vi.stubEnv(name, "");
     const report = checkDeploymentEnvironment("runtime");
