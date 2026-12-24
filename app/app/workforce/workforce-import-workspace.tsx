@@ -343,7 +343,7 @@ export function WorkforceImportWorkspace({
     classify: (next, formData) => classifyWorkforceState(next, bulkRequestMatches(next, formData)),
     notice: bulkNotice,
   });
-  const pendingRows = rows.filter((row) => row.activationStatus !== null && row.activationStatus !== "IN_PROGRESS" && row.activationRequired);
+  const pendingRows = rows.filter((row) => (row.activationStatus === "PENDING" || row.activationStatus === "EXPIRED") && row.activationRequired);
   const unknownOutcome = actionThrown || session.latest?.status === "UNCONFIRMED";
   function importHref(cursors: { staffCursor?: string | null; osmCursor?: string | null }): string {
     const params = new URLSearchParams({ hospitalId: selectedHospitalId });

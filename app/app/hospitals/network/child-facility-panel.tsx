@@ -31,7 +31,7 @@ export type ChildFacilityPanelProps = {
   invitation: {
     inviteeName: string;
     delivery: "ACTIVATION_LINK" | "ACCOUNT_ACCEPTANCE" | "ADMIN_RESET_REQUIRED";
-    link: { status: "OPEN" | "EXPIRED" | "IN_USE" | "NONE"; expiresAt: string | null; mode: "REMOTE" | "ASSISTED" | null };
+    link: { status: "OPEN" | "EXPIRED" | "IN_USE" | "NONE" | "RECONCILIATION_REQUIRED"; expiresAt: string | null; mode: "REMOTE" | "ASSISTED" | null };
   } | null;
   lastDeclinedAt: string | null;
   registeredByThisParent: boolean;
@@ -65,6 +65,8 @@ function InvitationSummary({ invitation, lastDeclinedAt }: Pick<ChildFacilityPan
         ? "ลิงก์หมดอายุแล้ว ออกลิงก์ใหม่ได้"
         : link.status === "IN_USE"
           ? "ผู้ถูกเชิญกำลังเปิดใช้งานอยู่"
+        : link.status === "RECONCILIATION_REQUIRED"
+          ? "ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ"
           : "ยังไม่มีลิงก์ที่ใช้ได้ ออกลิงก์ใหม่ได้";
   return (
     <p className="mt-2 text-sm leading-6 text-text-muted">
@@ -90,7 +92,7 @@ export function ChildFacilityPanel(props: ChildFacilityPanelProps): React.JSX.El
   );
   const target = { parentHospitalId, childHospitalId: child.id };
   const ownerManageable = state === "PENDING_ACTIVATION" || state === "NO_OWNER";
-  const linkInvitation = invitation?.delivery === "ACTIVATION_LINK";
+  const linkInvitation = invitation?.delivery === "ACTIVATION_LINK" && invitation.link.status !== "RECONCILIATION_REQUIRED";
   const status = stateCopy[state];
   const headingId = `network-child-${child.id}`;
 

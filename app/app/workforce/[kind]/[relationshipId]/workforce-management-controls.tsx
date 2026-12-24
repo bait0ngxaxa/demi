@@ -37,7 +37,12 @@ export function WorkforceManagementControls({ detail }: { detail: WorkforceDetai
       ) : null}
 
       {detail.viewerScope === "OWNER" && detail.activationRequired && detail.relationshipStatus !== "ENDED" ? (
-        detail.activationInProgress ? (
+        detail.activationReconciliationRequired ? (
+          <Alert variant="danger">
+            <p className="font-semibold">ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ</p>
+            <p className="mt-1">ระบบไม่ทราบว่าตั้งรหัสผ่านครั้งแรกสำเร็จหรือไม่ จึงยังออกลิงก์ใหม่ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ DEMI</p>
+          </Alert>
+        ) : detail.activationInProgress ? (
           <Alert variant="warning">
             <p className="font-semibold">กำลังเปิดใช้งานบัญชี</p>
             <p className="mt-1">มีการเปิดลิงก์แล้วและกำลังตรวจสอบผล กรุณารอสักครู่ หากค้างนานให้ติดต่อแอดมินโรงพยาบาลที่ส่งลิงก์</p>

@@ -91,6 +91,17 @@ describe("OWNER workforce roster", () => {
     expect(html).not.toContain("สมาชิกโรงพยาบาล");
   });
 
+  it.each([
+    ["IN_PROGRESS", "กำลังเปิดใช้งานบัญชี"],
+    ["RECONCILIATION_REQUIRED", "ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ"],
+  ] as const)("labels a %s first activation", (activationStatus, label) => {
+    const html = render([{
+      ...row, relationshipStatus: MembershipStatus.PROVISIONED, accountStatus: UserStatus.PROVISIONED,
+      activationRequired: true, activationStatus,
+    }], "pending");
+    expect(html).toContain(label);
+  });
+
   it("distinguishes account suspension from hospital-specific permission suspension", () => {
     const html = render([{
       ...row,

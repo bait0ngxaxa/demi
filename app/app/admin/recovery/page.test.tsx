@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   connection: vi.fn(),
   getActor: vi.fn(),
   listQuarantined: vi.fn(),
+  listStuck: vi.fn(),
   redirect: vi.fn(),
 }));
 
@@ -16,6 +17,10 @@ vi.mock("@/modules/auth/services/application-access-service", () => ({
 vi.mock("@/modules/account-security/services/mediated-password-reset-service", () => ({
   listQuarantinedMediatedPasswordResets: mocks.listQuarantined,
 }));
+vi.mock("@/modules/account-security/services/first-activation-reconciliation-service", () => ({
+  listStuckFirstActivations: mocks.listStuck,
+}));
+vi.mock("@/modules/account-security/transport/server-actions", () => ({}));
 
 import AdminPasswordRecoveryPage from "./page";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -35,6 +40,7 @@ describe("Platform ADMIN recovery page authorization", () => {
     mocks.connection.mockResolvedValue(undefined);
     mocks.getActor.mockResolvedValue(admin);
     mocks.listQuarantined.mockResolvedValue([]);
+    mocks.listStuck.mockResolvedValue({ items: [], hasMore: false });
     mocks.redirect.mockImplementation((href: string) => { throw new Error(`REDIRECT:${href}`); });
   });
 
@@ -44,6 +50,7 @@ describe("Platform ADMIN recovery page authorization", () => {
     expect(mocks.connection).toHaveBeenCalledOnce();
     expect(mocks.getActor).toHaveBeenCalledOnce();
     expect(mocks.listQuarantined).toHaveBeenCalledWith(admin);
+    expect(mocks.listStuck).toHaveBeenCalledWith(admin);
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
@@ -53,6 +60,7 @@ describe("Platform ADMIN recovery page authorization", () => {
     await expect(AdminPasswordRecoveryPage()).rejects.toThrow("REDIRECT:/app");
 
     expect(mocks.listQuarantined).not.toHaveBeenCalled();
+    expect(mocks.listStuck).not.toHaveBeenCalled();
   });
 
   it("sends an unauthenticated requester to login", async () => {
@@ -61,5 +69,6 @@ describe("Platform ADMIN recovery page authorization", () => {
     await expect(AdminPasswordRecoveryPage()).rejects.toThrow("REDIRECT:/login");
 
     expect(mocks.listQuarantined).not.toHaveBeenCalled();
+    expect(mocks.listStuck).not.toHaveBeenCalled();
   });
 });

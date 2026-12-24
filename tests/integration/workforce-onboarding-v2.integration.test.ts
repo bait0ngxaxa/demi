@@ -571,7 +571,7 @@ describe("workforce onboarding v2 PostgreSQL workflow", () => {
       await expect(provisionOsm(owner.actor, { contactPhone: "0812345678", nationalId: pending.nationalId, givenName: "สมชาย", familyName: "เดิม", targetHospitalId: hospital.id })).rejects.toMatchObject({ code: "CONFLICT" });
       expect(await prisma.workforceActivation.count({ where: { userId: pending.userId } })).toBe(1);
       expect(await auditCount("workforce_activation.issued")).toBe(1);
-      expect((await listWorkforce(owner.actor, { targetHospitalId: hospital.id })).rows.find(({ userId }) => userId === pending.userId)).toMatchObject({ activationStatus: "IN_PROGRESS" });
+      expect((await listWorkforce(owner.actor, { targetHospitalId: hospital.id })).rows.find(({ userId }) => userId === pending.userId)).toMatchObject({ activationStatus: "RECONCILIATION_REQUIRED" });
     });
 
     it("can retry a definitive provider rejection without persisting a password", async () => {

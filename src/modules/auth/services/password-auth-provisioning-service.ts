@@ -1,11 +1,11 @@
 import "server-only";
 
 import { Prisma } from "@prisma/client";
-import { isAuthError, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, isAuthError, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { getSupabaseAdminClient } from "@/lib/auth/supabase-admin";
 import { getPrisma } from "@/lib/db/prisma";
+import { getSupabaseAdminEnv } from "@/lib/env/server";
 import {
   ApplicationError,
   ConflictError,
@@ -169,9 +169,33 @@ function classifyProviderFailure(error: unknown): never {
   throw new PasswordAuthProvisioningReconciliationError();
 }
 
+/**
+ * Longest one identity request may run. Reconciliation of a stuck first activation waits much longer than this
+ * (ADR-0044), so no request of the failed attempt is still open when it looks at the provider.
+ */
+export const PASSWORD_AUTH_PROVIDER_TIMEOUT_MS = 30 * 1000;
+
+let provisioningClient: SupabaseClient | undefined;
+
+/** Not the shared admin client: file storage uses that one and must not inherit this time limit. */
+function getProvisioningClient(): SupabaseClient {
+  if (provisioningClient) return provisioningClient;
+  const env = getSupabaseAdminEnv();
+  provisioningClient = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
+    global: {
+      fetch: (url: RequestInfo | URL, init?: RequestInit) => {
+        const timeout = AbortSignal.timeout(PASSWORD_AUTH_PROVIDER_TIMEOUT_MS);
+        return fetch(url, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
+      },
+    },
+  });
+  return provisioningClient;
+}
+
 function getPasswordAuthAdminProvider(): PasswordAuthAdminProvider {
   try {
-    return getSupabaseAdminClient().auth.admin;
+    return getProvisioningClient().auth.admin;
   } catch (error: unknown) {
     throw toInfrastructureError("auth.getPasswordAuthAdminProvider", error, "Password authentication administration is unavailable");
   }

@@ -148,5 +148,6 @@ export type HospitalOwnerInvitationView = {
   membershipId: string;
   inviteeName: string;
   delivery: "ACTIVATION_LINK" | "ACCOUNT_ACCEPTANCE" | "ADMIN_RESET_REQUIRED";
-  link: { status: "OPEN" | "EXPIRED" | "IN_USE" | "NONE"; expiresAt: Date | null; mode: WorkforceActivationMode | null };
+  /** RECONCILIATION_REQUIRED: the first activation is stuck and only a platform ADMIN can release it (ADR-0044). */
+  link: { status: "OPEN" | "EXPIRED" | "IN_USE" | "NONE" | "RECONCILIATION_REQUIRED"; expiresAt: Date | null; mode: WorkforceActivationMode | null };
 };

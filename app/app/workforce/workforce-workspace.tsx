@@ -53,6 +53,9 @@ function statusFor(row: WorkforceListRow): { label: string; variant: StatusVaria
   if (row.accountStatus === "INVITED" || row.relationshipStatus === "INVITED") {
     return [{ label: "รอตอบรับคำเชิญ", variant: "neutral" }];
   }
+  if (row.activationStatus === "RECONCILIATION_REQUIRED") {
+    return [{ label: "ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ", variant: "danger" }];
+  }
   return [{ label: row.activationStatus === "IN_PROGRESS" ? "กำลังเปิดใช้งานบัญชี" : "รอเปิดใช้งานบัญชี", variant: "warning" }];
 }
 

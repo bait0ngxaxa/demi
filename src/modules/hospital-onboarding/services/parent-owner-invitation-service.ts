@@ -20,6 +20,7 @@ import {
   revokeCaregiverInvitationTakeoverSessionsAfterCommit,
   type CaregiverInvitationTakeoverTask,
 } from "@/modules/account-security/services/caregiver-invitation-takeover-lock";
+import { findStuckFirstActivationUserIds } from "@/modules/account-security/policies/stuck-first-activation-policy";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
@@ -504,6 +505,8 @@ export async function getParentOwnerInvitationState(
           select: { expiresAt: true, mode: true, claimedAt: true },
         })
       : null;
+    const stuck = open?.status === MembershipStatus.PROVISIONED &&
+      (await findStuckFirstActivationUserIds(tx, [open.userId], now)).has(open.userId);
 
     const availability: ParentOwnerInvitationAvailability = !invitable
       ? "UNAVAILABLE"
@@ -523,7 +526,9 @@ export async function getParentOwnerInvitationState(
         delivery: isHeldForAdminReset(open)
           ? "ADMIN_RESET_REQUIRED"
           : open.status === MembershipStatus.INVITED ? "ACCOUNT_ACCEPTANCE" : "ACTIVATION_LINK",
-        link: !activation
+        link: stuck
+          ? { status: "RECONCILIATION_REQUIRED", expiresAt: null, mode: null }
+          : !activation
           ? { status: "NONE", expiresAt: null, mode: null }
           : {
               status: activation.claimedAt ? "IN_USE" : activation.expiresAt <= now ? "EXPIRED" : "OPEN",

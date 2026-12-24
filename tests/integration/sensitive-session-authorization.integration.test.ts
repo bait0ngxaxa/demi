@@ -4,6 +4,7 @@ import { HospitalStatus, MembershipStatus, MembershipType, Prisma, PrismaClient,
 import { afterAll, describe, expect, it } from "vitest";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { reconcileFirstActivation } from "@/modules/account-security/services/first-activation-reconciliation-service";
 import { issueMediatedPasswordReset } from "@/modules/account-security/services/mediated-password-reset-service";
 import { createActorContextStore } from "@/modules/auth/services/actor-context-service";
 import type { AccountSessionHash } from "@/modules/auth/services/account-session-identity";
@@ -493,6 +494,7 @@ describe("every Tier 2 entry point", () => {
   };
   const governed = () => ({ hospitalId: id(), expectedUpdatedAt: at });
   const admin: Record<string, Call> = {
+    reconcileFirstActivation: a => reconcileFirstActivation(a, { userId: id() }),
     suspendHospital: a => suspendHospital(a, governed()),
     restoreHospital: a => restoreHospital(a, governed()),
     createHospital: a => createHospital(a, { name: "ก", submissionNonce: id() }),

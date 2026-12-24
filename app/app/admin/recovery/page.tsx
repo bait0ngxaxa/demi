@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { PageHeader } from "@/components/ui/page-header";
+import { listStuckFirstActivations } from "@/modules/account-security/services/first-activation-reconciliation-service";
 import { listQuarantinedMediatedPasswordResets } from "@/modules/account-security/services/mediated-password-reset-service";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -10,6 +11,7 @@ import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/applicatio
 
 import { QuarantinedMediatedResets } from "./quarantined-resets";
 import { AdminMediatedPasswordResetSearch } from "./reset-search";
+import { StuckFirstActivations } from "./stuck-first-activations";
 
 export const metadata: Metadata = { title: "กู้คืนบัญชีผู้ใช้" };
 
@@ -28,7 +30,7 @@ async function requireAdmin(): Promise<ActorContext> {
 export default async function AdminPasswordRecoveryPage(): Promise<React.JSX.Element> {
   await connection();
   const actor = await requireAdmin();
-  const quarantined = await listQuarantinedMediatedPasswordResets(actor);
+  const [quarantined, stuck] = await Promise.all([listQuarantinedMediatedPasswordResets(actor), listStuckFirstActivations(actor)]);
   return (
     <div className="content-detail space-y-6">
       <PageHeader
@@ -46,6 +48,10 @@ export default async function AdminPasswordRecoveryPage(): Promise<React.JSX.Ele
           verificationMethod: reset.verificationMethod,
           claimedAt: reset.claimedAt.toISOString(),
         }))}
+      />
+      <StuckFirstActivations
+        activations={stuck.items.map(({ since, ...activation }) => ({ ...activation, since: since.toISOString() }))}
+        hasMore={stuck.hasMore}
       />
     </div>
   );

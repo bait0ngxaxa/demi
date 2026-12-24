@@ -94,7 +94,7 @@ Staff first activation (staff, อสม., Hospital OWNER invitation) and mediat
 | `FINALIZED` | The account, relationships, used link and audit are committed. | Done. |
 | `RECONCILIATION_REQUIRED` | The outcome is unknown, or the clean-up failed. | Keeps the claim, blocks retries and new links, and sets `reconciliationRequiredAt`. First activation also writes the audit `workforce_activation.reconciliation_required`. |
 
-If the marker itself cannot be stored, the row stays in its earlier state and still blocks retries. The log then shows “Workforce activation reconciliation marker could not be persisted”. Treat a row that stays in `CLAIMED`, `PROVIDER_STARTED` or `PROVIDER_CONFIRMED` in the same way.
+If the marker itself cannot be stored, the row stays in its earlier state and still blocks retries. The log then shows “Workforce activation reconciliation marker could not be persisted”. A row that stays in `CLAIMED`, `PROVIDER_STARTED` or `PROVIDER_CONFIRMED` for five minutes is treated in the same way.
 
 ### A reset
 
@@ -123,18 +123,31 @@ An expired claim is resolved when somebody next uses the link or asks for a new 
 
 A claim whose User already has an `authSubject` is quarantined without waiting for the lease. So is an attempt with an unclear provider result, or one whose clean-up failed. If the marker cannot be stored, the claim and `providerStartedAt` still block the link, and the next use or request after the lease tries again.
 
-A `PROVISIONED` User with an `authSubject` but no claim also gets no new link. That case has no marker and no audit event.
+A `PROVISIONED` User with an `authSubject` but no claim also gets no new link. That case has no marker and no audit event, but the recovery page lists it.
 
-Staff who ask for a new link see “บัญชีนี้ต้องได้รับการตรวจสอบก่อนออกลิงก์ใหม่” and are told to contact the DEMI administrator. This section is what that administrator follows: have a designated server operator run the investigation below.
+Staff who ask for a new link see “บัญชีนี้ต้องได้รับการตรวจสอบก่อนออกลิงก์ใหม่” and are told to contact the DEMI administrator. That administrator follows [Release a first activation](#release-a-first-activation).
 
-### Investigate a first activation
+### Release a first activation
 
-This applies to staff and patients. There is no screen or command that reconciles a first activation. The account stays `PROVISIONED` and cannot get a new link. A designated server operator investigates it:
+This applies to staff, อสม., Hospital OWNER invitations, patients and self-registration ([ADR-0044](../adr/0044-first-activation-reconciliation.md)). An ADMIN opens `/app/admin/recovery`, panel “บัญชีที่เปิดใช้งานครั้งแรกไม่สำเร็จ”, and selects “ตรวจสอบและปลดล็อก”. The action deletes the provider identity of the failed attempt, confirms that it is gone, closes the old links and returns the User to a clean `PROVISIONED` state. It never activates the account and changes no relationship, role or Hospital.
 
-1. **Record.** Open an incident with the activation ID, the User ID and the current state. For a patient, record the four timestamps above instead of `operationState`. Never copy a token, password or National ID into it.
-2. **Read the facts.** Compare the provider's admin and audit records with `AuditEvent` and `User.authSubject`. If the mapping was already detached, the server-generated login alias of the User locates the provider identity. The alias is not proof of ownership and is no permission to delete.
-3. **Verify all of these** before anyone treats the provider identity as an orphan of this operation: the operation created it, the User is still `PROVISIONED`, the subject is the expected one, the issuer, relationship and Hospital are still valid, and the link was never used to completion. For a patient, the relationship is the active patient–Hospital relationship, and the User must have no staff or อสม. access.
-4. **Escalate any doubt** to Engineering and leave the row as it is. Issue a new link only after the provider identity is confirmed absent and an approved, audited maintenance change has closed the old operation.
+| Answer | Meaning | Next step |
+| --- | --- | --- |
+| Released | The old link is closed. The audit is `first_activation.reconciled` with `RELEASED`. | Issue a new link the normal way, or let the person self-register again. |
+| Too early | A password was set less than five minutes ago. Nothing changed. | Try again after the time shown. |
+| Provider unclear | Supabase gave no clear answer. The audit outcome is `PROVIDER_UNCONFIRMED`. The account stays closed. | Try again later. |
+| Unresolved | The records contradict each other. The audit outcome is `UNRESOLVED`. The account stays closed. | Investigate as below. |
+| Changed | Somebody else released the account, or its state changed. | Reload the page. |
+
+A Hospital onboarding applicant and an ADMIN never appear here.
+
+#### Investigate an unresolved case
+
+A designated server operator does this only after the answer “unresolved”: the login alias belongs to another subject than the account, another User maps to the identity, or a used link exists on a `PROVISIONED` User.
+
+1. **Record.** Open an incident with the User ID, the activation ID and the current state. For a patient, record the four timestamps above instead of `operationState`. Never copy a token, password or National ID into it.
+2. **Read the facts.** Compare the provider's admin and audit records with `AuditEvent` and `User.authSubject`. The login alias of the User locates the provider identity. The alias is not proof of ownership and is no permission to delete.
+3. **Escalate to Engineering** and leave the rows as they are. When the contradiction is removed by an approved, audited maintenance change, run the action again.
 
 ### Pending staff in two Hospitals
 
