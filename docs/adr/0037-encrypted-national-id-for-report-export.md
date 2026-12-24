@@ -49,6 +49,8 @@ AES-256-GCM through `node:crypto`, a fresh random 96-bit IV per write, a 128-bit
 - `DEMI_NATIONAL_ID_KEY_CURRENT`: the version that encrypts new rows; it must be listed.
 - No key may equal `IDENTITY_HASH_SECRET` or `DEMI_APP_SIGNING_SECRET` (as text or as the same 32 bytes).
 
+> Amended 2026-12-24 by [ADR-0046](./0046-identity-hash-key-rotation.md): a national ID key must also differ from every key in `DEMI_IDENTITY_HASH_WRAP_KEYS`. The identity hash of NID-D5 can now get a new outer key; the comparison goes through all layers, so stored national IDs stay valid and are not re-encrypted.
+
 `nationalIdKeyringEnvSchema` in `src/lib/env/server.ts` validates both; `getNationalIdKeyring()` (read only by the vault) fails closed without a valid keyring. Both variables are in the CORE group of `checkDeploymentEnvironment`, so `npm run env:check` and the readiness probe `/api/health` report them MISSING or INVALID by name, never by value, before the application serves traffic. Rows are decrypted with their own `keyVersion` and encrypted with the current one. Tests use a fixed test-only key (`vitest.setup.ts`).
 
 Without a valid keyring, every path that adds a Person from a national ID and every report export fails with an infrastructure error; nothing is written or exported without the ID.

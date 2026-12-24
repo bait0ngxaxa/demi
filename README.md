@@ -53,6 +53,7 @@ If the last ADMIN is locked out, follow [ADMIN_RECOVERY](docs/operations/ADMIN_R
 | `prisma:generate`, `prisma:migrate:dev`, `prisma:migrate:deploy` | Prisma client and migrations on the database that `.env` or the shell names |
 | `prisma:migrations:check` | Check the names and order of new migrations |
 | `admin:bootstrap`, `admin:recover` | First ADMIN; break-glass recovery |
+| `identity:hash:rotate` | Add a new outer key to the identity hashes, with the application stopped ([DEPLOY_VPS](docs/operations/DEPLOY_VPS.md) §5) |
 | `account:password-change:reconcile`, `account:sessions:cleanup` | Operator maintenance ([recovery](docs/operations/ADMIN_RECOVERY.md), [sessions](docs/operations/ACCOUNT_SESSION_MAINTENANCE.md)) |
 | `line:rich-menu:assets`, `line:rich-menu:previews`, `line:rich-menu:uris`, `line:rich-menu:reconcile`, `line:flex:validate` | LINE menus and cards ([LINE_PRODUCTION_SETUP](docs/operations/LINE_PRODUCTION_SETUP.md)); `reconcile` changes the live provider |
 | `artwork:contact-sheet`, `artwork:compact-contact-sheet`, `qr:logo` | Artwork outputs ([visual identity](docs/design/visual-identity.md)) |

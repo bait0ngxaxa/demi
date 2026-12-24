@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/modules/audit/services/audit-service", () => ({ recordAuditEvent: mocks.audit }));
+// The key guard has its own PostgreSQL tests (tests/integration/identity-hash-keys.integration.test.ts).
+vi.mock("@/modules/identity/services/identity-hash-key-state", () => ({ assertIdentityHashKeysMatch: vi.fn() }));
 vi.mock("@/lib/db/serializable-transaction", () => ({
   runSerializableTransaction: async <T>(
     database: { transaction: Prisma.TransactionClient },

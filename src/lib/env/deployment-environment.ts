@@ -6,6 +6,8 @@ import { REPORT_CURSOR_SECRET_MIN_BYTES } from "@/modules/reporting/services/hos
 
 import {
   getApplicationPublicOrigin,
+  IDENTITY_HASH_WRAP_KEYS_VARIABLES,
+  identityHashWrapKeysEnvSchema,
   lineLiffIdEnvSchema,
   lineLoginEnvSchema,
   lineMessagingEnvSchema,
@@ -51,6 +53,7 @@ const GROUPS: Readonly<Record<Exclude<DeploymentVariableGroup, "RETIRED">, reado
     "DEMI_NATIONAL_ID_KEY_CURRENT",
   ],
   OPTIONAL: [
+    "DEMI_IDENTITY_HASH_WRAP_KEYS",
     "DEMI_ALLOW_TEST_NATIONAL_IDS",
     "FEATURE_MARKETING_CONSENT",
     "DEMI_LINE_LOGIN_CHANNEL_ID",
@@ -155,7 +158,7 @@ function invalidCore(): string[] {
       : []),
     ...(succeeds(getApplicationPublicOrigin) ? [] : ["DEMI_LINE_PUBLIC_ORIGIN"]),
     // ADR-0037 NID-D4: the keyring parses, the current version exists and no key repeats another secret.
-    ...schemaFailures(nationalIdKeyringEnvSchema, ["DEMI_NATIONAL_ID_KEYS", "DEMI_NATIONAL_ID_KEY_CURRENT", "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET"])
+    ...schemaFailures(nationalIdKeyringEnvSchema, ["DEMI_NATIONAL_ID_KEYS", "DEMI_NATIONAL_ID_KEY_CURRENT", "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET", "DEMI_IDENTITY_HASH_WRAP_KEYS"])
       .filter((name) => name === "DEMI_NATIONAL_ID_KEYS" || name === "DEMI_NATIONAL_ID_KEY_CURRENT"),
   ];
 }
@@ -167,7 +170,8 @@ function invalidProduction(): string[] {
 }
 
 function invalidOptional(): string[] {
-  const invalid: string[] = [];
+  // ADR-0046: well-formed, versions 2, 3, … and no key repeats another secret, national ID key or layer.
+  const invalid = schemaFailures(identityHashWrapKeysEnvSchema, IDENTITY_HASH_WRAP_KEYS_VARIABLES);
   if (!optionalBooleanSchema.safeParse(read("FEATURE_MARKETING_CONSENT")).success) {
     invalid.push("FEATURE_MARKETING_CONSENT");
   }

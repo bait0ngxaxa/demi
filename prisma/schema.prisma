@@ -3006,10 +3006,22 @@ enum AccountClient {
   UNKNOWN
 }
 
+/// ADR-0046: one row (id = 1, SQL CHECK) naming the keys behind every stored identity, session and LINE hash.
+/// checkValue is the key chain over a fixed text. Written only by the key guard and the rotation command.
+model IdentityHashKeyState {
+  id         Int      @id @default(1)
+  layers     Int
+  checkValue String   @db.Char(64)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
 model AccountSession {
   id           String        @id @default(uuid()) @db.Uuid
   userId       String        @db.Uuid
   sessionHash  String        @unique @db.Char(64)
+  /// Version of the hashed message format (DEMI_ACCOUNT_SESSION_V1), not of the key: a key rotation (ADR-0046) wraps
+  /// sessionHash and leaves this at 1, because several queries accept only version 1.
   hashVersion  Int           @default(1)
   deviceType   AccountDevice @default(UNKNOWN)
   browserName  String        @default("Unknown") @db.VarChar(32)

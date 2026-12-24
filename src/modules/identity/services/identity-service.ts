@@ -1,12 +1,11 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
 import { isTransientTransactionError, isUniqueConstraintViolation } from "@/lib/db/transaction-error";
-import { getServerEnv } from "@/lib/env/server";
 import { ConflictError, ValidationError } from "@/shared/errors/application-error";
 
 import {
@@ -16,6 +15,8 @@ import {
   type IdentityReference,
 } from "../schemas/identity-schemas";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { assertIdentityHashKeysMatch } from "./identity-hash-key-state";
+import { persistentHash } from "./persistent-hash";
 
 export type PersonRecord = {
   id: string;
@@ -35,7 +36,16 @@ export type IdentityStore = {
   }): Promise<PersonRecord>;
 };
 
-export type IdentityDatabase = Pick<PrismaClient, "person"> | Prisma.TransactionClient;
+export type IdentityDatabase = Pick<PrismaClient, "person" | "$transaction"> | Prisma.TransactionClient;
+
+/** The key check and the insert share one transaction: the caller's, or a new one for a plain client. */
+function createPersonRow(database: IdentityDatabase, data: Prisma.PersonCreateInput): Promise<PersonRecord> {
+  const create = async (transaction: Prisma.TransactionClient): Promise<PersonRecord> => {
+    await assertIdentityHashKeysMatch(transaction);
+    return transaction.person.create({ data });
+  };
+  return "$transaction" in database ? database.$transaction(create) : create(database);
+}
 
 function parseIdentityReference(input: IdentityReference): IdentityReference {
   const result = identityReferenceSchema.safeParse(input);
@@ -49,9 +59,7 @@ function parseIdentityReference(input: IdentityReference): IdentityReference {
 
 export function hashIdentityReference(input: IdentityReference): string {
   const normalized = parseIdentityReference(input);
-  return createHmac("sha256", getServerEnv().IDENTITY_HASH_SECRET)
-    .update(`${normalized.namespace}\u0000${normalized.value}`, "utf8")
-    .digest("hex");
+  return persistentHash(`${normalized.namespace}\u0000${normalized.value}`);
 }
 
 export function identityKeyHashesMatch(expectedHash: string, actualHash: string): boolean {
@@ -78,9 +86,7 @@ export function createIdentityStore(database: IdentityDatabase): IdentityStore {
 
     async createPerson(input): Promise<PersonRecord> {
       try {
-        return await database.person.create({
-          data: input,
-        });
+        return await createPersonRow(database, input);
       } catch (error: unknown) {
         if (isTransientTransactionError(error)) {
           throw error;

@@ -246,6 +246,8 @@ Two additive migrations:
 
 No new secret, service or dependency. `IDENTITY_HASH_SECRET` must stay stable.
 
+> Amended 2026-12-24 by [ADR-0046](./0046-identity-hash-key-rotation.md): the secret still never changes, but an outer key can be added with a rehearsed rotation. Enrollment also refuses to run under keys that are not those of the database, so a wrong key can no longer turn a revoked session into a new one.
+
 1. `npm ci`
 2. `npm run prisma:generate`
 3. `npm run prisma:migrate:deploy`, before new code serves traffic

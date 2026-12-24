@@ -17,6 +17,7 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertRequiredActorSessionInTransaction } from "@/modules/auth/services/verified-account-session";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
+import { assertIdentityHashKeysMatch } from "@/modules/identity/services/identity-hash-key-state";
 import { hashIdentityReference, identityKeyHashesMatch } from "@/modules/identity/services/identity-service";
 import {
   createPublicSelfRegistrationRateLimiter,
@@ -323,6 +324,8 @@ export async function createCaregiverInvitation(
     const result = await runSerializableTransaction(database, async (transaction) => {
       await assertRequiredActorSessionInTransaction(transaction, actor);
       const patient = await assertPatientSelf(transaction, actor);
+      // Before the lookup: under a wrong key an existing recipient looks like an unknown one.
+      await assertIdentityHashKeysMatch(transaction);
       const recipientPerson = await transaction.person.findUnique({
         where: { identityKeyHash: recipientIdentityHash },
         select: {

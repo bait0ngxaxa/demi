@@ -27,7 +27,7 @@ const key = randomUUID();
 const origin = "https://example.supabase.co";
 vi.mock("@/lib/env/server", () => ({ getServerEnv: () => ({
   NEXT_PUBLIC_SUPABASE_URL: origin, NEXT_PUBLIC_SUPABASE_ANON_KEY: "anonymous", IDENTITY_HASH_SECRET: key,
-}) }));
+}), getIdentityHashWrapKeys: () => [] }));
 const events: string[] = [];
 vi.mock("@/lib/auth/supabase-server", async importOriginal => {
   const actual = await importOriginal<typeof import("@/lib/auth/supabase-server")>();

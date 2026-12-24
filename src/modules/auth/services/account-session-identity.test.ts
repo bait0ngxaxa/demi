@@ -6,7 +6,7 @@ import { hashAccountSessionId as hash } from "./account-session-identity";
 const key = randomUUID();
 vi.mock("@/lib/env/server", () => ({ getServerEnv: () => ({
   NEXT_PUBLIC_SUPABASE_URL: "https://example.org", IDENTITY_HASH_SECRET: key,
-}) }));
+}), getIdentityHashWrapKeys: () => [] }));
 
 it("binds stable canonical session, separate from LINE", () => {
   const id = randomUUID();

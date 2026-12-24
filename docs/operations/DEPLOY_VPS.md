@@ -70,7 +70,7 @@ openssl rand -base64 48
 
 กฎ:
 - ห้ามวางไฟล์ `.env*` ไว้ในโฟลเดอร์ release (`next start` จะอ่าน `.env` ใน cwd เพิ่ม)
-- `IDENTITY_HASH_SECRET` ตั้งครั้งเดียว ห้าม rotate (ดู §5)
+- `IDENTITY_HASH_SECRET` ตั้งครั้งเดียวและห้ามแก้ค่า ถ้าต้องเปลี่ยน key ให้เพิ่มชั้นใหม่ใน `DEMI_IDENTITY_HASH_WRAP_KEYS` ตาม §5.1 เท่านั้น ก่อนหมุนครั้งแรกไม่ต้องตั้งตัวแปรนี้
 - `DEMI_APP_SIGNING_SECRET` สุ่มอย่างน้อย 32 bytes (`openssl rand -hex 32`) ใช้ลงนาม cursor, rate-limit/throttle bucket, request binding และ LINE intent อายุสั้น; rotate ได้ทุกเมื่อ (ดู §5)
 - `DEMI_NATIONAL_ID_KEYS` / `DEMI_NATIONAL_ID_KEY_CURRENT` ([ADR-0037](../adr/0037-encrypted-national-id-for-report-export.md)) ต้องตั้งก่อน deploy release ที่มี ADR-0037: สร้าง key ด้วย `openssl rand -base64 32` แล้วตั้ง `DEMI_NATIONAL_ID_KEYS=1:<key>` และ `DEMI_NATIONAL_ID_KEY_CURRENT=1`; key ต้องยาว 32 bytes และไม่ซ้ำ secret อื่น. **สำรองทุก version ไว้ใน secret store/password manager ของทีม** — ถ้า key หายทั้งหมด เลขบัตรที่เก็บไว้จะอ่านไม่ได้ (กลับมาได้โดยนำเข้าบุคคลเหล่านั้นใหม่เท่านั้น). ไม่ตั้ง = `env:check` และ `/api/health` รายงาน MISSING และการเพิ่มบุคคล/การส่งออกรายงานล้มเหลว
 - secret ทุกตัวต้องมีค่าไม่ซ้ำกัน และห้ามใช้ค่าเดียวกับ Supabase key ใด ๆ: `env:check` และ `/api/health` รายงาน INVALID (เฉพาะชื่อ ไม่แสดงค่า) เมื่อ `IDENTITY_HASH_SECRET`, `DEMI_APP_SIGNING_SECRET`, `DEMI_HOSPITAL_REPORTING_CURSOR_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` หรือ `NEXT_PUBLIC_SUPABASE_ANON_KEY` คู่ใดมีค่าเท่ากัน
@@ -327,7 +327,11 @@ curl -fsS http://127.0.0.1:3000/api/health
 curl -fsS "https://$PROD_HOST/api/health"
 ```
 
-`/api/health` ต้องได้ `{"status":"ok","checks":{"database":true,"migrations":true,"configuration":true,"jitOff":true}}` (ค่าใน checks เป็น boolean ล้วน) ถ้าได้ 503 ให้ดู check ที่เป็น `false` แล้ว rollback (§3) ส่วน `jitOff` เป็นค่าเตือน ไม่ทำให้ได้ 503 และ rollback แอปไม่ช่วย ถ้าได้ `false` ให้หยุดการ deploy ไว้ก่อนแล้วแก้ค่า `jit` ของฐานข้อมูลตาม [SUPABASE_PRODUCTION.md](SUPABASE_PRODUCTION.md) §2 ส่วน uptime monitor ภายนอกให้ใช้ `https://<PROD_HOST>/api/health` ซึ่งตรวจเฉพาะว่าระบบพร้อมใช้งาน (status code) จึงมองไม่เห็นกรณี `jitOff` เป็น `false` เพราะ response ยังเป็น 200 ค่า `jitOff` ต้องตรวจด้วยขั้นตอนนี้ทุกครั้งที่ deploy
+`/api/health` ต้องได้ `{"status":"ok","checks":{"database":true,"migrations":true,"configuration":true,"identityHashKeys":true,"jitOff":true}}` (ค่าใน checks เป็น boolean ล้วน) ถ้าได้ 503 ให้ดู check ที่เป็น `false` แล้ว rollback (§3) ส่วน `jitOff` เป็นค่าเตือน ไม่ทำให้ได้ 503 และ rollback แอปไม่ช่วย ถ้าได้ `false` ให้หยุดการ deploy ไว้ก่อนแล้วแก้ค่า `jit` ของฐานข้อมูลตาม [SUPABASE_PRODUCTION.md](SUPABASE_PRODUCTION.md) §2 ส่วน uptime monitor ภายนอกให้ใช้ `https://<PROD_HOST>/api/health` ซึ่งตรวจเฉพาะว่าระบบพร้อมใช้งาน (status code) จึงมองไม่เห็นกรณี `jitOff` เป็น `false` เพราะ response ยังเป็น 200 ค่า `jitOff` ต้องตรวจด้วยขั้นตอนนี้ทุกครั้งที่ deploy
+
+`identityHashKeys` เป็น `false` เมื่อ key ของ hash ตัวตนใน env ไม่ตรงกับที่ฐานข้อมูลบันทึกไว้ ให้แก้ `IDENTITY_HASH_SECRET` และ `DEMI_IDENTITY_HASH_WRAP_KEYS` ให้ถูกต้อง ห้ามแก้แถวใน `IdentityHashKeyState` และการ rollback ไม่ช่วย
+
+**ครั้งแรกที่ deploy release ที่มี [ADR-0046](../adr/0046-identity-hash-key-rotation.md)** ฐานข้อมูลยังไม่มีบันทึกนี้ และจะเชื่อ key ที่พบในการเขียนครั้งแรก ให้เข้าสู่ระบบด้วยบัญชีเดิมหนึ่งครั้งทันทีหลัง deploy ถ้าเข้าไม่ได้ทั้งที่รหัสผ่านถูก ให้หยุดแอปและตรวจ `IDENTITY_HASH_SECRET` ก่อนเปิดให้ใช้
 
 หลัง tick รอบถัดไป (timer ทุกนาที; `TOO_SOON` อาจทำให้รออีกหนึ่งรอบหลัง completed) ให้ตรวจ readiness ของ scheduler ตาม §1.11
 
@@ -354,6 +358,7 @@ curl -fsS http://127.0.0.1:3000/api/health
 ```
 
 - ไม่มีการ "migrate down" ถ้า schema ใหม่ใช้กับ release เก่าไม่ได้ ทางเดียวคือแก้ไปข้างหน้า (release ใหม่) หรือ restore database (`SUPABASE_PRODUCTION.md` §7) ซึ่งข้อมูลหลังเวลา backup จะหาย ต้องให้ owner ตัดสินใจ
+- **หลังหมุน key ของ hash ตัวตนแล้ว (§5.1) ห้าม rollback ไป release ที่เก่ากว่า ADR-0046** เพราะ release เก่าไม่รู้จักตัวแปรใหม่และไม่มีการป้องกัน จะหาบัญชีเดิมไม่พบ สร้างบุคคลซ้ำ และรับ session ที่ถูกยกเลิกกลับเข้ามา
 - ถ้า release ที่ rollback มีชุด Rich Menu ต่างกัน ให้ทำ rollback Rich Menu ตาม `LINE_PRODUCTION_SETUP.md` §6.4
 - ถ้าตัว nginx หรือ systemd unit เปลี่ยนใน release ให้ติดตั้งไฟล์ของ release ที่ rollback กลับไปด้วย (§1.9, §1.11)
 
@@ -372,7 +377,7 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
 
 | ตัวแปร | วิธี | ผลระหว่างเปลี่ยน |
 | --- | --- | --- |
-| `IDENTITY_HASH_SECRET` | **ห้าม rotate** ถ้าไม่มีแผน migration ที่อนุมัติแล้ว (hash ของตัวตนจะเทียบกันไม่ได้); แผน rotation อยู่ระหว่างทำ (PR ถัดไป: identity keyring) | — |
+| `IDENTITY_HASH_SECRET` / `DEMI_IDENTITY_HASH_WRAP_KEYS` | ห้ามแก้หรือลบค่าเดิม: เพิ่มชั้นใหม่ต่อท้ายตาม §5.1 | ต้องหยุดแอปและ timer ระหว่างหมุน; session, LINE และการเข้าสู่ระบบเดิมใช้ต่อได้ ตัวนับ rate-limit ที่ผูกกับเลขบัตรเริ่มใหม่ |
 | `DEMI_APP_SIGNING_SECRET` | rotate ได้ทุกเมื่อ: สร้างค่าใหม่ (`openssl rand -hex 32`, ต้องไม่ซ้ำกับ secret อื่นหรือ Supabase key) → §4 | รายการที่เปิดค้างไว้กลับไปเริ่มหน้าแรก, ตัวนับ rate-limit/throttle เริ่มใหม่, พรีวิวนำเข้าผู้ป่วย, การลองส่งรายชื่อเจ้าหน้าที่ซ้ำ หรือคำขอยกเลิกเชื่อม/กู้คืนบัญชีผ่าน LINE ที่ค้างอยู่ต้องเริ่มใหม่; ไม่กระทบข้อมูลผู้ใช้หรือการเข้าสู่ระบบ |
 | `DEMI_NATIONAL_ID_KEYS` / `DEMI_NATIONAL_ID_KEY_CURRENT` | ห้ามลบ version เดิมที่ยังมีแถวใช้อยู่: เพิ่ม version ใหม่ (`2:<openssl rand -base64 32>`) ต่อท้าย → ตั้ง `DEMI_NATIONAL_ID_KEY_CURRENT=2` → `env:check --strict` → §4; ลบ version เก่าได้หลังเข้ารหัสแถวเก่าใหม่แล้วเท่านั้น (ขั้นตอนใน ADR-0037) | แถวใหม่ใช้ version ใหม่ แถวเดิมยังถอดด้วย version เดิม; ไม่กระทบการเข้าสู่ระบบ |
 | `DEMI_SCHEDULER_SECRET` | สร้างค่าใหม่ → §4 timer กับ app อ่านไฟล์เดียวกัน | tick ที่ยิงระหว่าง reload อาจได้ 404 รอบถัดไปตามทัน |
@@ -387,6 +392,69 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
 | Cloudflare Origin certificate | ออกใบใหม่ใน Cloudflare → แทนไฟล์ §1.6 → `sudo nginx -t && sudo systemctl reload nginx` ก่อนใบเดิมหมดอายุ | ไม่มี |
 
 ห้ามใช้ค่าเดียวกันกับสองวัตถุประสงค์ และห้ามนำค่าจาก demo (Vercel / `Demi-dev`) มาใช้
+
+### 5.1 หมุน key ของ hash ตัวตน
+
+เหตุผลและข้อจำกัดอยู่ใน [ADR-0046](../adr/0046-identity-hash-key-rotation.md) คำสั่งนี้เพิ่ม key ใหม่ครอบ hash เดิมทุกแถว ของเดิมจึงต้องอยู่ครบตลอดไป
+
+**ทำเมื่อ** `IDENTITY_HASH_SECRET` หรือ key ชั้นใดรั่วหรือสงสัยว่ารั่ว หรือผู้ที่เคยเห็นค่าพ้นหน้าที่ ถ้าเครื่องหรือไฟล์ env ถูกเข้าถึง ให้จัดการเครื่องให้ปลอดภัยก่อนแล้วจึงหมุน ไม่ต้องหมุนตามรอบเวลา
+
+**ต้องรู้ก่อนเริ่ม**
+
+- **หลังหมุนแล้ว ห้ามกลับไปใช้ release ที่เก่ากว่า ADR-0046** เพราะ release เก่าไม่รู้จักตัวแปรใหม่และไม่มีการป้องกัน ตรวจว่า `/srv/demi/previous-release` ไม่ใช่ release เก่าแบบนั้น
+- หลัง commit ย้อนกลับไม่ได้ นอกจาก restore จาก backup
+- backup ที่ทำก่อนหมุนต้องใช้กับจำนวนชั้นเดิม ถ้า restore ให้เอา key ที่เพิ่มหลังเวลานั้นออกจาก env ด้วย
+- การหมุนป้องกันเฉพาะสำเนาข้อมูลในอนาคต ไฟล์ dump ที่รั่วไปพร้อม key เดิมยังค้นได้ตลอดไป และต้องจัดการเป็นเหตุละเมิดข้อมูลส่วนบุคคล
+- ห้ามลบชั้นเก่า และต้องเก็บทุกชั้นไว้ใน password manager ของทีม ถ้าหายหนึ่งชั้น ทุกคนจะเข้าระบบไม่ได้
+
+**ขั้นตอน**
+
+1. ยืนยันว่ามี backup ล่าสุดที่ restore ได้ (`SUPABASE_PRODUCTION.md` §7) และจดจำนวนชั้นที่ใช้อยู่ไว้กับ backup
+2. สร้าง key ด้วย `openssl rand -base64 32` แล้วเก็บลง password manager ก่อนใช้
+3. หยุด timer และแอป ถ้าติดตั้ง timer ดูแล session ตาม §1.13 ไว้ ให้หยุดด้วย
+
+   ```sh
+   sudo systemctl stop demi-scheduler.timer
+   while systemctl is-active --quiet demi-scheduler.service; do sleep 5; done
+   sudo -u demi -H pm2 stop demi
+   ```
+
+4. เพิ่ม key ต่อท้ายหนึ่งตัวเท่านั้น ครั้งแรกคือ `DEMI_IDENTITY_HASH_WRAP_KEYS=2:<key>` ครั้งต่อไปคือ `2:<key เดิม>,3:<key ใหม่>` แล้วตรวจไฟล์
+
+   ```sh
+   sudoedit /etc/demi/demi.env
+   sudo -u demi -H sh -c 'cd /srv/demi/current && npm run env:check -- --strict /etc/demi/demi.env'
+   ```
+
+5. Dry run ไม่แก้ข้อมูล ต้องได้ `"status":"READY"`, `toLayers` มากกว่า `fromLayers` หนึ่งชั้น และจำนวนแถวที่สมเหตุสมผล
+
+   ```sh
+   sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/identity-hash-rotate.mjs --dry-run'
+   ```
+
+6. หมุนจริง ต้องได้ `"status":"APPLIED"`
+
+   ```sh
+   sudo -u demi -H sh -c 'cd /srv/demi/current && /usr/bin/node --env-file=/etc/demi/demi.env scripts/identity-hash-rotate.mjs --apply'
+   ```
+
+7. เปิดแอป ตรวจ health แล้วเปิด timer
+
+   ```sh
+   sudo -u demi -H pm2 startOrReload /srv/demi/current/deploy/pm2/ecosystem.config.cjs
+   curl -fsS http://127.0.0.1:3000/api/health
+   sudo systemctl start demi-scheduler.timer
+   ```
+
+   `identityHashKeys` ต้องเป็น `true` จากนั้นเข้าสู่ระบบด้วยบัญชีเดิมหนึ่งครั้ง
+
+| Exit code | ความหมาย | ทำต่อ |
+| --- | --- | --- |
+| 0 | `READY`, `APPLIED` หรือ `ALREADY_APPLIED` (ทำไปแล้ว ไม่มีอะไรเปลี่ยน) | ขั้นถัดไป |
+| 1 | ตัวเลือกผิด หรือล้มเหลวโดยไม่ทราบสาเหตุ | รัน dry run อีกครั้งก่อนตัดสินใจ |
+| 2 | ปฏิเสธเพราะ key, ข้อมูล หรือแอปที่ยังทำงานอยู่ ไม่มีอะไรเปลี่ยน | ทำตามข้อความที่แสดง |
+
+**ถ้า `--apply` ไม่สำเร็จ** ให้รัน dry run ก่อน เพราะการเชื่อมต่ออาจหลุดตอน commit ถ้าได้ `ALREADY_APPLIED` แปลว่าหมุนสำเร็จแล้ว ให้เก็บ key ใหม่ไว้และทำขั้นที่ 7 ถ้าได้ผลอื่นแปลว่าข้อมูลยังเหมือนเดิม ให้เอา key ใหม่ออกจากไฟล์ env แล้วเปิดแอปและ timer ตามเดิม
 
 ## 6. หลักฐานที่ต้องบันทึก (ส่งเข้า `RELEASE_GATE.md`)
 

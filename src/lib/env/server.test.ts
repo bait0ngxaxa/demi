@@ -6,6 +6,7 @@ import {
   getLineWorkspaceLiffId,
   isLineFlexMessagesEnabled,
   lineLoginEnvSchema,
+  identityHashWrapKeysEnvSchema,
   nationalIdKeyringEnvSchema,
   resolveLineWorkspaceLiffId,
   serverEnvSchema,
@@ -189,6 +190,15 @@ describe("national ID keyring", () => {
     }).success).toBe(false);
   });
 
+  it("rejects a key that is also an identity hash wrap key", () => {
+    expect(nationalIdKeyringEnvSchema.safeParse({
+      ...secrets,
+      DEMI_NATIONAL_ID_KEYS: `1:${key("a")},2:${key("b")}`,
+      DEMI_NATIONAL_ID_KEY_CURRENT: "1",
+      DEMI_IDENTITY_HASH_WRAP_KEYS: `2:${key("c")},3:${key("b")}`,
+    }).success).toBe(false);
+  });
+
   it("never echoes a key in its issues", () => {
     const secretKey = key("z", 31);
     const result = nationalIdKeyringEnvSchema.safeParse({
@@ -199,5 +209,51 @@ describe("national ID keyring", () => {
 
     expect(result.success).toBe(false);
     expect(JSON.stringify(result.error?.issues)).not.toContain(secretKey);
+  });
+});
+
+// ADR-0046.
+describe("identity hash wrap keys", () => {
+  const key = (fill: string, bytes = 32): string => Buffer.alloc(bytes, fill).toString("base64");
+  const parse = (list: string | undefined, others: Record<string, string> = {}) =>
+    identityHashWrapKeysEnvSchema.safeParse({ IDENTITY_HASH_SECRET: "i".repeat(40), ...others, DEMI_IDENTITY_HASH_WRAP_KEYS: list });
+
+  it.each([undefined, "", "  "])("is one layer when the list is %j", (list) => {
+    expect(parse(list).data).toEqual([]);
+  });
+
+  it("returns the keys in layer order", () => {
+    expect(parse(` 3:${key("c")}, 2:${key("b")} `).data).toEqual([Buffer.alloc(32, "b"), Buffer.alloc(32, "c")]);
+  });
+
+  it.each([
+    ["the first version is 1", `1:${key("a")}`],
+    ["the first version is 3", `3:${key("a")}`],
+    ["a version is missing", `2:${key("a")},4:${key("b")}`],
+    ["a version repeats", `2:${key("a")},2:${key("b")}`],
+    ["two versions hold one key", `2:${key("a")},3:${key("a")}`],
+    ["a key is 31 bytes", `2:${key("a", 31)}`],
+    ["a key is 33 bytes", `2:${key("a", 33)}`],
+    ["a key is not canonical base64", `2:${key("a").replace("=", "")}`],
+    ["an entry has no version", key("a")],
+    ["the list ends with a comma", `2:${key("a")},`],
+    ["the list is too long", `2:${key("a")}${" ".repeat(4096)},3:${key("b")}`],
+  ])("rejects a list where %s, without echoing it", (_case, list) => {
+    const result = parse(list);
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).not.toContain(key("a").slice(0, 20));
+  });
+
+  it.each([
+    "IDENTITY_HASH_SECRET", "DEMI_APP_SIGNING_SECRET", "DEMI_HOSPITAL_REPORTING_CURSOR_SECRET",
+    "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  ])("rejects a key equal to %s, as text or as bytes", (name) => {
+    expect(parse(`2:${key("k")}`, { [name]: "k".repeat(32) }).success).toBe(false);
+    expect(parse(`2:${key("k")}`, { [name]: ` ${key("k")} ` }).success).toBe(false);
+  });
+
+  it("rejects a key that is also a national ID key", () => {
+    expect(parse(`2:${key("k")}`, { DEMI_NATIONAL_ID_KEYS: `1:${key("n")}, 2:${key("k")}` }).success).toBe(false);
+    expect(parse(`2:${key("k")}`, { DEMI_NATIONAL_ID_KEYS: `1:${key("n")}` }).success).toBe(true);
   });
 });

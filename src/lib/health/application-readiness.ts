@@ -7,6 +7,7 @@ import type { PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
 import { checkDeploymentEnvironment } from "@/lib/env/deployment-environment";
+import { identityHashKeysMatchDatabase } from "@/modules/identity/services/identity-hash-key-state";
 
 export const APPLICATION_READINESS_TIMEOUT_MS = 5_000;
 
@@ -22,6 +23,8 @@ export type ApplicationReadiness = {
     readonly database: boolean;
     readonly migrations: boolean;
     readonly configuration: boolean;
+    /** ADR-0046: the identity hash keys of this process are those of the database, or none are recorded yet. */
+    readonly identityHashKeys: boolean;
     readonly jitOff: boolean;
   };
 };
@@ -89,10 +92,15 @@ export async function getApplicationReadiness(dependencies: ApplicationReadiness
     const shipped = await (dependencies.listMigrations ?? listShippedMigrations)();
     return shipped.length > 0 && shipped.every((name) => finished.has(name));
   });
+  const identityHashKeys = prisma !== null && database &&
+    await settles(() => withTimeout(identityHashKeysMatchDatabase(prisma), timeoutMs));
   // The setting as the application role sees it, including any role or database override.
   const jitOff = prisma !== null && database && await settles(async () => {
     const rows = await withTimeout(prisma.$queryRaw<JitSettingRow[]>`SELECT current_setting('jit') AS jit`, timeoutMs);
     return rows[0]?.jit === "off";
   });
-  return { ready: configuration && database && migrations, checks: { database, migrations, configuration, jitOff } };
+  return {
+    ready: configuration && database && migrations && identityHashKeys,
+    checks: { database, migrations, configuration, identityHashKeys, jitOff },
+  };
 }

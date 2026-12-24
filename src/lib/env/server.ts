@@ -9,7 +9,8 @@ const postgresUrlSchema = z
   });
 
 /**
- * IDENTITY_HASH_SECRET keys persistent identity hashes. DEMI_APP_SIGNING_SECRET
+ * IDENTITY_HASH_SECRET keys persistent identity hashes and never changes: ADR-0046
+ * replaces it by adding an outer key. DEMI_APP_SIGNING_SECRET
  * keys short-lived cursors, rate-limit buckets and request bindings and may be
  * rotated at any time. The two must never be the same key.
  */
@@ -41,14 +42,73 @@ export const serverEnvSchema = z
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+/** Keys written as `version:base64key`, comma-separated: the national ID keyring and the identity hash wrap keys. */
+export const VERSIONED_KEY_BYTES = 32;
+const VERSIONED_KEY_ENTRY = /^([1-9]\d{0,8}):([A-Za-z0-9+/]+={0,2})$/u;
+
+type VersionedKey = { version: number; encoded: string; key: Buffer };
+
+/** Null unless the entry is exactly version:base64 of 32 bytes. */
+function parseVersionedKey(raw: string): VersionedKey | null {
+  const match = VERSIONED_KEY_ENTRY.exec(raw.trim());
+  if (!match) return null;
+  const [, version, encoded] = match;
+  const key = Buffer.from(encoded, "base64");
+  return key.length === VERSIONED_KEY_BYTES && key.toString("base64") === encoded
+    ? { version: Number(version), encoded, key }
+    : null;
+}
+
+/** True when the key is the secret itself, as the same text or as the same 32 bytes. */
+function versionedKeyEqualsSecret(entry: VersionedKey, secret: string | undefined): boolean {
+  if (secret === undefined) return false;
+  const trimmed = secret.trim();
+  return entry.encoded === trimmed || entry.key.equals(Buffer.from(trimmed, "utf8"));
+}
+
+/** True when the key is one of the well-formed entries of another key list; that list's own schema reports the rest. */
+function versionedKeyIsListed(entry: VersionedKey, list: string | undefined): boolean {
+  return (list ?? "").split(",").some((raw) => parseVersionedKey(raw)?.key.equals(entry.key) === true);
+}
+
+/** Adds one issue without a value and returns null when a key is malformed, repeated or equal to another secret. */
+function parseVersionedKeys(
+  list: string,
+  context: z.RefinementCtx,
+  name: string,
+  label: string,
+  others: { readonly secrets: readonly (string | undefined)[]; readonly keyLists: readonly (string | undefined)[] },
+): Map<number, Buffer> | null {
+  const keys = new Map<number, Buffer>();
+  const reject = (message: string): null => {
+    context.addIssue({ code: "custom", path: [name], message });
+    return null;
+  };
+  for (const raw of list.split(",")) {
+    const entry = parseVersionedKey(raw);
+    if (!entry) return reject(`Each ${label} must be version:base64 of exactly 32 bytes`);
+    if (keys.has(entry.version)) return reject(`${label} versions must be unique`);
+    if (
+      others.secrets.some((secret) => versionedKeyEqualsSecret(entry, secret)) ||
+      others.keyLists.some((other) => versionedKeyIsListed(entry, other))
+    ) {
+      return reject(`${label} values must differ from every other secret`);
+    }
+    if ([...keys.values()].some((existing) => existing.equals(entry.key))) {
+      return reject(`${label} versions must hold different keys`);
+    }
+    keys.set(entry.version, entry.key);
+  }
+  return keys;
+}
+
 /**
  * ADR-0037 NID-D4: the national ID keyring. `DEMI_NATIONAL_ID_KEYS` is a comma-separated list of
  * `version:base64key` entries, each key exactly 32 bytes; `DEMI_NATIONAL_ID_KEY_CURRENT` names the version that
  * encrypts new rows. Rows are decrypted with the version they were written with, so an old version stays listed
- * until its rows are re-encrypted. No key may equal IDENTITY_HASH_SECRET or DEMI_APP_SIGNING_SECRET.
+ * until its rows are re-encrypted. No key may equal IDENTITY_HASH_SECRET, DEMI_APP_SIGNING_SECRET or an identity hash
+ * wrap key.
  */
-export const NATIONAL_ID_KEY_BYTES = 32;
-const NATIONAL_ID_KEY_ENTRY = /^([1-9]\d{0,8}):([A-Za-z0-9+/]+={0,2})$/u;
 const NATIONAL_ID_KEYRING_UNAVAILABLE_MESSAGE = "National ID keyring is not configured correctly";
 
 export type NationalIdKeyring = {
@@ -56,47 +116,20 @@ export type NationalIdKeyring = {
   readonly keys: ReadonlyMap<number, Buffer>;
 };
 
-function nationalIdKeyEqualsSecret(entry: { encoded: string; key: Buffer }, secret: string | undefined): boolean {
-  if (secret === undefined) return false;
-  const trimmed = secret.trim();
-  return entry.encoded === trimmed || entry.key.equals(Buffer.from(trimmed, "utf8"));
-}
-
 export const nationalIdKeyringEnvSchema = z
   .object({
     DEMI_NATIONAL_ID_KEYS: z.string().trim().min(1).max(4096),
     DEMI_NATIONAL_ID_KEY_CURRENT: z.string().trim().regex(/^[1-9]\d{0,8}$/u),
     IDENTITY_HASH_SECRET: z.string().optional(),
     DEMI_APP_SIGNING_SECRET: z.string().optional(),
+    DEMI_IDENTITY_HASH_WRAP_KEYS: z.string().optional(),
   })
   .transform((value, context): NationalIdKeyring => {
-    const keys = new Map<number, Buffer>();
-    for (const raw of value.DEMI_NATIONAL_ID_KEYS.split(",")) {
-      const match = NATIONAL_ID_KEY_ENTRY.exec(raw.trim());
-      const version = match ? Number(match[1]) : Number.NaN;
-      const encoded = match?.[2] ?? "";
-      const key = Buffer.from(encoded, "base64");
-      if (!match || key.length !== NATIONAL_ID_KEY_BYTES || key.toString("base64") !== encoded) {
-        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "Each national ID key must be version:base64 of exactly 32 bytes" });
-        return z.NEVER;
-      }
-      if (keys.has(version)) {
-        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "National ID key versions must be unique" });
-        return z.NEVER;
-      }
-      if (
-        nationalIdKeyEqualsSecret({ encoded, key }, value.IDENTITY_HASH_SECRET) ||
-        nationalIdKeyEqualsSecret({ encoded, key }, value.DEMI_APP_SIGNING_SECRET)
-      ) {
-        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "National ID keys must differ from every other secret" });
-        return z.NEVER;
-      }
-      if ([...keys.values()].some((existing) => existing.equals(key))) {
-        context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEYS"], message: "National ID key versions must hold different keys" });
-        return z.NEVER;
-      }
-      keys.set(version, key);
-    }
+    const keys = parseVersionedKeys(value.DEMI_NATIONAL_ID_KEYS, context, "DEMI_NATIONAL_ID_KEYS", "National ID key", {
+      secrets: [value.IDENTITY_HASH_SECRET, value.DEMI_APP_SIGNING_SECRET],
+      keyLists: [value.DEMI_IDENTITY_HASH_WRAP_KEYS],
+    });
+    if (!keys) return z.NEVER;
     const currentVersion = Number(value.DEMI_NATIONAL_ID_KEY_CURRENT);
     if (!keys.has(currentVersion)) {
       context.addIssue({ code: "custom", path: ["DEMI_NATIONAL_ID_KEY_CURRENT"], message: "The current national ID key version is not in the keyring" });
@@ -104,6 +137,42 @@ export const nationalIdKeyringEnvSchema = z
     }
     return { currentVersion, keys };
   });
+
+/**
+ * ADR-0046: the optional outer keys of the identity hash chain, `2:base64key,3:base64key`, written like the national ID
+ * keyring. IDENTITY_HASH_SECRET is layer 1, so versions start at 2 and have no gap. Unset or empty means one layer. Every
+ * listed key stays forever: each lookup goes through all of them. Resolves to the keys in layer order.
+ */
+const FIRST_WRAP_KEY_VERSION = 2;
+
+export const identityHashWrapKeysEnvSchema = z
+  .object({
+    DEMI_IDENTITY_HASH_WRAP_KEYS: z.string().trim().max(4096).optional(),
+    IDENTITY_HASH_SECRET: z.string().optional(),
+    DEMI_APP_SIGNING_SECRET: z.string().optional(),
+    DEMI_HOSPITAL_REPORTING_CURSOR_SECRET: z.string().optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
+    DEMI_NATIONAL_ID_KEYS: z.string().optional(),
+  })
+  .transform((value, context): readonly Buffer[] => {
+    const { DEMI_IDENTITY_HASH_WRAP_KEYS: list, DEMI_NATIONAL_ID_KEYS: nationalIdKeys, ...secrets } = value;
+    if (!list) return [];
+    const keys = parseVersionedKeys(list, context, "DEMI_IDENTITY_HASH_WRAP_KEYS", "Identity hash wrap key", {
+      secrets: Object.values(secrets),
+      keyLists: [nationalIdKeys],
+    });
+    if (!keys) return z.NEVER;
+    const ordered = [...keys].sort(([left], [right]) => left - right);
+    if (ordered.some(([version], index) => version !== FIRST_WRAP_KEY_VERSION + index)) {
+      context.addIssue({ code: "custom", path: ["DEMI_IDENTITY_HASH_WRAP_KEYS"], message: "Identity hash wrap key versions must start at 2 and have no gap" });
+      return z.NEVER;
+    }
+    return ordered.map(([, key]) => key);
+  });
+
+/** Every variable that `identityHashWrapKeysEnvSchema` reads. */
+export const IDENTITY_HASH_WRAP_KEYS_VARIABLES = Object.keys(identityHashWrapKeysEnvSchema.in.shape);
 
 export const supabaseAdminEnvSchema = z
   .object({
@@ -268,6 +337,7 @@ export function getNationalIdKeyring(): NationalIdKeyring {
     DEMI_NATIONAL_ID_KEY_CURRENT: process.env.DEMI_NATIONAL_ID_KEY_CURRENT,
     IDENTITY_HASH_SECRET: process.env.IDENTITY_HASH_SECRET,
     DEMI_APP_SIGNING_SECRET: process.env.DEMI_APP_SIGNING_SECRET,
+    DEMI_IDENTITY_HASH_WRAP_KEYS: process.env.DEMI_IDENTITY_HASH_WRAP_KEYS,
   });
 
   if (!result.success) {
@@ -276,6 +346,29 @@ export function getNationalIdKeyring(): NationalIdKeyring {
 
   cachedNationalIdKeyring = result.data;
   return cachedNationalIdKeyring;
+}
+
+let cachedIdentityHashWrapKeys: readonly Buffer[] | undefined;
+
+/**
+ * ADR-0046: read only by `src/modules/identity/services/persistent-hash.ts`. Fails closed: with an invalid list no
+ * persistent hash is computed, and the error never carries a key.
+ */
+export function getIdentityHashWrapKeys(): readonly Buffer[] {
+  if (cachedIdentityHashWrapKeys) {
+    return cachedIdentityHashWrapKeys;
+  }
+
+  const result = identityHashWrapKeysEnvSchema.safeParse(
+    Object.fromEntries(IDENTITY_HASH_WRAP_KEYS_VARIABLES.map((name) => [name, process.env[name]])),
+  );
+
+  if (!result.success) {
+    throw new Error("Identity hash wrap keys are not configured correctly");
+  }
+
+  cachedIdentityHashWrapKeys = result.data;
+  return cachedIdentityHashWrapKeys;
 }
 
 export function getSupabaseAdminEnv(): SupabaseAdminEnv {

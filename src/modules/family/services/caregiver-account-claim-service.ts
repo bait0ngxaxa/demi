@@ -24,6 +24,7 @@ import {
 } from "@/modules/auth/services/password-auth-provisioning-service";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
+import { assertIdentityHashKeysMatch } from "@/modules/identity/services/identity-hash-key-state";
 import {
   hashIdentityReference,
   identityKeyHashesMatch,
@@ -337,6 +338,7 @@ export async function createCaregiverAccountFromInvitation(
       });
       if (existing) throw new CaregiverAccountClaimRejectedError();
 
+      await assertIdentityHashKeysMatch(transaction);
       const person = await transaction.person.create({
         data: {
           identityKeyHash: personHash,

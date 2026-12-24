@@ -13,6 +13,7 @@ import {
 import { assertPasswordNotPersonal } from "@/modules/auth/domain/password-personal-info";
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
 import { THAI_NATIONAL_IDENTITY_NAMESPACE } from "@/modules/identity/schemas/identity-schemas";
+import { assertIdentityHashKeysMatch } from "@/modules/identity/services/identity-hash-key-state";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
@@ -139,6 +140,7 @@ async function createBootstrapIdentity(
 ): Promise<BootstrapIdentity> {
   try {
     const identity = await database.$transaction(async (transaction) => {
+      await assertIdentityHashKeysMatch(transaction);
       const person = await transaction.person.create({
         data: {
           identityKeyHash: input.identityKeyHash,
