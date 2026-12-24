@@ -25,7 +25,7 @@
 
 ## หลักฐานการปฏิบัติงาน
 
-T-01 ถึง T-29 ใน [RELEASE_GATE](../operations/RELEASE_GATE.md) ต้องตรวจทีละข้อ ได้แก่ configuration, scheduler, backup และ restore, rollback, monitoring, ความปลอดภัย, LINE, การทดสอบบนอุปกรณ์จริง และการเพิกถอน session กับผู้ให้บริการจริง
+T-01 ถึง T-30 ใน [RELEASE_GATE](../operations/RELEASE_GATE.md) ต้องตรวจทีละข้อ ได้แก่ configuration, scheduler, backup และ restore, rollback, monitoring, ความปลอดภัย, LINE, การทดสอบบนอุปกรณ์จริง การเพิกถอน session และการปลดการเปิดใช้บัญชีที่ค้างกับผู้ให้บริการจริง
 
 ## การตัดสินใจของหน่วยงาน
 

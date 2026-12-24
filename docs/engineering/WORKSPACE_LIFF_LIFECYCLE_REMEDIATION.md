@@ -94,7 +94,7 @@ Install the matching Chromium in the same tooling directory, or set `DEMI_CHROMI
 
 - `--production` runs the same scenarios against `next build` and `next start`. Only the copy gets a Turbopack alias for `@line/liff`. Chromium maps `demi.example.org:80` to the local server, so the canonical host guard stays active. If TypeScript runs out of memory, set `NODE_OPTIONS=--max-old-space-size=4096`, as CI does.
 - `--baseline` puts an old version of the entry files into the copy. **It must fail**: it shows that the test catches a redirect before init.
-- `npm run test:workspace-liff:next-smoke`, after `npm run build`, checks the document and RSC responses of the production server. It reads `.env` and `.next` from the working directory. Its former-screening case is open as H-13 in [HANDOFF](../HANDOFF.md).
+- `npm run test:workspace-liff:next-smoke`, after `npm run build`, checks the document and RSC responses of the production server. It reads `.env` and `.next` from the working directory. The Production Build job of CI runs it with synthetic values.
 
 | Scenario | Executable evidence |
 | --- | --- |

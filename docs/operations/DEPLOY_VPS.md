@@ -34,18 +34,18 @@ export PROD_HOST='<PROD_HOST>'
 
 ## 1. ติดตั้งครั้งแรก
 
-### 1.1 แพ็กเกจ, Node.js 22 LTS และ PM2
+### 1.1 แพ็กเกจ, Node.js 24 LTS และ PM2
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y nginx git ufw ca-certificates curl
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt-get install -y nodejs
 node --version
 sudo npm install -g pm2@6
 ```
 
-`node --version` ต้องเป็น v22.x (Next.js 16 ต้องการ Node ≥ 20.9; `--env-file` ต้องการ Node ≥ 20.6) และ systemd unit ใช้ `/usr/bin/node`
+`node --version` ต้องเป็น v24.x ซึ่งเป็น major เดียวกับที่ CI ใช้ทดสอบ (`.node-version`) เลข patch ที่ติดตั้งอาจใหม่กว่าใน CI ได้ จึงต้องบันทึก `node --version` ทุกครั้งที่ deploy ตาม §6 และ systemd unit ใช้ `/usr/bin/node`
 
 ### 1.2 ผู้ใช้ระบบและโฟลเดอร์
 
@@ -390,4 +390,4 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
 
 ## 6. หลักฐานที่ต้องบันทึก (ส่งเข้า `RELEASE_GATE.md`)
 
-ทุกครั้งที่ deploy production ให้บันทึก: วันที่, `<GIT_SHA>`, ผล `env:check --strict`, ผล `migrate status` ก่อนและหลัง, ผล `/api/health`, ผล readiness ของ scheduler หลัง tick แรก และผู้ดำเนินการ ห้ามคัดลอกค่า secret หรือข้อมูลผู้ป่วยลงในหลักฐาน
+ทุกครั้งที่ deploy production ให้บันทึก: วันที่, `<GIT_SHA>`, ผล `node --version`, ผล `env:check --strict`, ผล `migrate status` ก่อนและหลัง, ผล `/api/health`, ผล readiness ของ scheduler หลัง tick แรก และผู้ดำเนินการ ห้ามคัดลอกค่า secret หรือข้อมูลผู้ป่วยลงในหลักฐาน

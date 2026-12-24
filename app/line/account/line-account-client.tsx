@@ -25,7 +25,7 @@ type MenuPresentation = NonNullable<InitialStatus["menuState"]>;
 type CleanupPresentation = NonNullable<InitialStatus["cleanupState"]>;
 type Intent = { intentId: string; challenge: string };
 type LiffState = "LOADING" | "READY" | "LOGIN_REQUIRED" | "UNAVAILABLE";
-type ViewState = "READY" | "LINK_CONFIRM" | "UNLINK_CONFIRM" | "BUSY" | "SUCCESS" | "FAILURE";
+type ViewState = "READY" | "LINK_CONFIRM" | "UNLINK_CONFIRM" | "BUSY" | "SUCCESS" | "FAILURE" | "LINK_CONFLICT";
 type SuccessAction = "LINK" | "UNLINK" | null;
 type RelinkEligibility = "ELIGIBLE" | "BLOCKED" | "UNVERIFIED";
 /** DEMI session end that follows a committed unlink; never repeats the unlink. */
@@ -45,13 +45,18 @@ export type LineAccountLifecycleReadiness =
   | { state: "NOT_CHECKED" };
 
 const safeFailure = "ทำรายการไม่สำเร็จ กรุณาลองใหม่";
+const unlinkLabel = "ยกเลิกการเชื่อมต่อ LINE";
+/** Names neither side of the other binding: the person may not own it. */
+const linkConflictMessage = `LINE นี้หรือบัญชี DEMI นี้เชื่อมกับอีกบัญชีหนึ่งอยู่ หากต้องการเปลี่ยนบัญชี ให้เข้าสู่ระบบด้วยบัญชี DEMI ที่เชื่อมอยู่เดิม แล้วกด “${unlinkLabel}” ก่อน จากนั้นเข้าสู่ระบบด้วยบัญชีใหม่แล้วเชื่อมอีกครั้ง`;
 const menuStates = new Set<MenuPresentation>(["UNKNOWN", "APPLIED", "MISMATCH", "UNAVAILABLE"]);
 const cleanupStates = new Set<CleanupPresentation>(["PENDING", "CONFIRMED_CLEAN", "MISMATCH", "UNAVAILABLE", "UNKNOWN"]);
 const primaryButtonClass = "inline-flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 py-3 text-center font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring";
 const secondaryButtonClass = "inline-flex min-h-12 w-full items-center justify-center rounded-control border border-line-strong bg-surface px-5 py-3 text-center font-semibold text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring";
 
+type LineRequestErrorCode = "LINE_BINDING_CONFLICT";
+
 class LineRequestError extends Error {
-  constructor(message: string, readonly currentPasswordError?: string, readonly retryAfter = 0) {
+  constructor(message: string, readonly currentPasswordError?: string, readonly retryAfter = 0, readonly code?: LineRequestErrorCode) {
     super(message);
     this.name = "LineRequestError";
   }
@@ -442,7 +447,7 @@ export function LineAccountScreen({
 
                   {canUnlink && view === "READY" ? (
                     <button type="button" disabled={busy || reachabilityBusy || friendshipBusy} onClick={onBeginUnlink} className={secondaryButtonClass}>
-                      ยกเลิกการเชื่อมต่อ LINE
+                      {unlinkLabel}
                     </button>
                   ) : null}
                   {lifecycleReadiness.state === "DEGRADED" ? (
@@ -573,6 +578,14 @@ export function LineAccountScreen({
               {view === "FAILURE" ? (
                 <div className="mt-5 space-y-3">
                   <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{message || safeFailure}</p>
+                  <button type="button" onClick={onRestart} className={secondaryButtonClass}>ลองใหม่</button>
+                </div>
+              ) : null}
+              {view === "LINK_CONFLICT" ? (
+                <div className="mt-5 space-y-3">
+                  <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{linkConflictMessage}</p>
+                  <LineDemiAccountSwitch label="ใช้บัญชี DEMI อื่น" className={primaryButtonClass}
+                    hint="ออกจากระบบ แล้วเข้าสู่ระบบด้วยบัญชีอื่น" />
                   <button type="button" onClick={onRestart} className={secondaryButtonClass}>ลองใหม่</button>
                 </div>
               ) : null}
@@ -767,7 +780,7 @@ export function LineAccountClient({
   }, [statusRetryAfter]);
 
   useEffect(() => {
-    if (view === "SUCCESS" || view === "FAILURE") {
+    if (view === "SUCCESS" || view === "FAILURE" || view === "LINK_CONFLICT") {
       const target = privateRoot.current?.querySelector<HTMLElement>(view === "SUCCESS" ? "#line-account-status" : '[role="alert"]');
       if (target) { target.tabIndex = -1; target.focus(); }
     }
@@ -792,7 +805,8 @@ export function LineAccountClient({
       const currentPasswordError = record && isRecord(record.fieldErrors) && typeof record.fieldErrors.currentPassword === "string"
         ? record.fieldErrors.currentPassword
         : undefined;
-      throw new LineRequestError(error, currentPasswordError);
+      const code = record?.code === "LINE_BINDING_CONFLICT" ? record.code : undefined;
+      throw new LineRequestError(error, currentPasswordError, 0, code);
     }
     return parse(value);
   }
@@ -866,6 +880,14 @@ export function LineAccountClient({
         setCurrentPasswordError(error.currentPasswordError);
         setMessage("ยืนยันรหัสผ่านปัจจุบันไม่สำเร็จ");
         setView("LINK_CONFIRM");
+        return;
+      }
+      if (error instanceof LineRequestError && error.code === "LINE_BINDING_CONFLICT") {
+        // The server consumed the intent, and the next step can be another DEMI account.
+        setIntent(null);
+        setCurrentPassword("");
+        setCurrentPasswordError("");
+        setView("LINK_CONFLICT");
         return;
       }
       setMessage(error instanceof Error ? error.message : safeFailure);

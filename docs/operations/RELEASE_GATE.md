@@ -40,7 +40,7 @@
 
 ## A. Product / technical — เจ้าของ: ทีม product
 
-### A.1 Operational gates (T-01..T-29)
+### A.1 Operational gates (T-01..T-30)
 
 
 | ID | รายการ | Owner | หลักฐานที่ต้องมี | สถานะ |
@@ -74,6 +74,7 @@
 | T-27 | ปิด Data API หรือเอา `public` ออกจาก exposed schemas และตรวจ Security Advisor | ผู้ดูแลระบบ | บันทึกการตั้งค่าและผลตรวจที่ไม่พบ `rls_disabled_in_public` | เปิด |
 | T-28 | ตรวจการเพิกถอน session กับ Supabase จริงครบทุกข้อใน [ACCOUNT_SESSION_RELEASE_CHECKLIST](../engineering/ACCOUNT_SESSION_RELEASE_CHECKLIST.md) | ผู้ดูแลระบบ | ผลรายข้อพร้อมวันที่ project ที่แยกจาก production, commit และผู้ตรวจ โดยไม่บันทึก token หรือ secret | เปิด |
 | T-29 | Device UAT คำเชิญผู้ดูแลและการแชร์ข้อมูลตาม [ขั้นตอน T-29](#t-29-ขั้นตอนทดสอบคำเชิญผู้ดูแล) บน iPhone, Android และเบราว์เซอร์ใน LINE | owner / ผู้ทดสอบ | ผลรายข้อ + commit ที่ deploy + รุ่นเครื่อง/เวอร์ชัน โดยไม่แนบลิงก์หรือ QR ที่ยังใช้ได้ | เปิด |
+| T-30 | ปลดการเปิดใช้บัญชีครั้งแรกที่ค้าง ([ADR-0044](../adr/0044-first-activation-reconciliation.md)) กับ Supabase จริงที่ไม่ใช่ production: ทำให้ค้างหนึ่งบัญชีเจ้าหน้าที่และหนึ่งบัญชีผู้ป่วย ปลดทั้งสองที่ `/app/admin/recovery` ตรวจใน Supabase Auth ว่า identity เดิมหายไป แล้วออกลิงก์ใหม่และเข้าสู่ระบบ | ผู้ดูแลระบบ | ผลของทั้งสองบัญชีพร้อมวันที่ commit และผู้ตรวจ โดยไม่บันทึก token หรือเลขบัตรประชาชน | เปิด |
 
 #### T-10 ขั้นตอนทดสอบบนอุปกรณ์จริง
 
@@ -144,7 +145,7 @@
 | สถานะ | ความหมาย / หลักฐาน |
 | --- | --- |
 | CODE VERIFIED | commit SHA, focused regression tests, lint/typecheck และ integration checks ที่รันจริง; ถ้าไม่รันให้ระบุเหตุผลและห้ามอ้างว่าผ่าน |
-| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-29 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
+| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-30 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
 | BUSINESS APPROVED | คำตัดสินของหน่วยงานพันธมิตรตาม G-01–G-06 และเนื้อหาจากลูกค้าตาม C-01–C-04; ยังเป็น `เปิด` จนมีหลักฐาน |
 
 - `deploy/pm2/ecosystem.config.cjs`, `deploy/nginx/demi.conf.example`, `deploy/systemd/demi-scheduler.{service,timer}`, `scripts/scheduler-tick.mjs`, `.env.production.example`, `npm run env:check`, `/api/health` + `/api/health/live`

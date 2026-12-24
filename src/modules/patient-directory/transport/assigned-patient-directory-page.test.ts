@@ -72,7 +72,8 @@ describe("assigned Patient directory page", () => {
   ])("redirects the former รอคัดกรอง picker %j to จัดบริการ, where round 1 records screening", async (searchParams, location) => {
     await expect(AssignedPatientDirectoryPage({ searchParams: Promise.resolve(searchParams) }))
       .rejects.toThrow(`REDIRECT:${location}`);
-    expect(mockedGetProtectedApplicationActor).not.toHaveBeenCalled();
+    expect(mockedGetProtectedApplicationActor).toHaveBeenCalledOnce();
+    expect(mockedRedirect.mock.calls).toEqual([[location]]);
     expect(mockedFindAssignedPatientDirectory).not.toHaveBeenCalled();
   });
 
@@ -83,9 +84,30 @@ describe("assigned Patient directory page", () => {
   ])("redirects the former follow-up queue %j to the จัดบริการ workspace (CT-3)", async (searchParams, location) => {
     await expect(AssignedPatientDirectoryPage({ searchParams: Promise.resolve(searchParams) }))
       .rejects.toThrow(`REDIRECT:${location}`);
-    expect(mockedRedirect).toHaveBeenCalledWith(location);
-    // Before any session or roster read, so a LINE message sent earlier lands on the workspace (or its login).
-    expect(mockedGetProtectedApplicationActor).not.toHaveBeenCalled();
+    expect(mockedRedirect.mock.calls).toEqual([[location]]);
+    // The session comes first: signed out, the link goes to login and returns here (H-13).
+    expect(mockedGetProtectedApplicationActor).toHaveBeenCalledOnce();
+    expect(mockedFindAssignedPatientDirectory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the former follow-up link", { task: "followup" }, "/login?returnTo=%2Fapp%2Fpatients%2Fassigned%3Ftask%3Dfollowup"],
+    ["the former screening link", { task: "screening" }, "/login?returnTo=%2Fapp%2Fpatients%2Fassigned%3Ftask%3Dscreening"],
+    ["the plain list", {}, "/login?returnTo=%2Fapp%2Fpatients%2Fassigned"],
+  ])("asks for login first and returns to %s", async (_name, searchParams, location) => {
+    mockedGetProtectedApplicationActor.mockRejectedValue(new UnauthenticatedError());
+
+    await expect(AssignedPatientDirectoryPage({ searchParams: Promise.resolve(searchParams) }))
+      .rejects.toThrow(`REDIRECT:${location}`);
+    expect(mockedRedirect.mock.calls).toEqual([[location]]);
+    expect(mockedFindAssignedPatientDirectory).not.toHaveBeenCalled();
+  });
+
+  it.each([{ task: "followup" }, { task: "screening" }, {}])("sends a forbidden account at %j to /app, not to the workspace", async (searchParams) => {
+    mockedGetProtectedApplicationActor.mockRejectedValue(new ForbiddenError());
+
+    await expect(AssignedPatientDirectoryPage({ searchParams: Promise.resolve(searchParams) })).rejects.toThrow("REDIRECT:/app");
+    expect(mockedRedirect.mock.calls).toEqual([["/app"]]);
     expect(mockedFindAssignedPatientDirectory).not.toHaveBeenCalled();
   });
 
