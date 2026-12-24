@@ -566,3 +566,4 @@ Product Owner requirement 2026-12-12: column D "ID" of the report template is th
 | ข้อ | กติกาที่ใช้จริง |
 | --- | --- |
 | UI-LBL-1 | ป้ายทางลัดของพื้นที่ส่วนตัวคือ "Food & Fitness" (Product Owner อนุมัติ 2026-12-13) แก้คำที่ลูกค้าสะกดผิด "Food & Finess" ซึ่งเคยคงไว้ตามคำของลูกค้าภายใต้ UI-01 (`UI_01_CUSTOMER_NAV_ALIGNMENT.md`). route `/app/personal/wellness` และ id `food-fitness` ไม่เปลี่ยน. หลักฐานที่บันทึกไว้ใน `docs/verification/` เป็นภาพของสิ่งที่แอปแสดงในเวลานั้นและไม่ถูกแก้ |
+| UI-01 | เมนูพื้นที่ส่วนตัวของผู้ป่วยใช้ข้อความและลำดับของลูกค้า: เมนูล่าง 5 รายการ และเมนูบนของหน้าหลัก 5 รายการ ตาม `src/components/app-shell/customer-navigation.ts` ห้ามเพิ่มแท็บ “เพิ่มเติม” ในพื้นที่ส่วนตัว รายการอื่นอยู่ในโปรไฟล์. พื้นที่งานและ Platform ADMIN ใช้เมนูตามบทบาท (Product Owner, 2026-10-21; เมนูที่ 4 เปลี่ยนชื่อเป็น “บริการ” 2026-11-20) |
