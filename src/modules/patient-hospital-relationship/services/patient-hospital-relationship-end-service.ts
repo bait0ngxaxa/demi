@@ -111,8 +111,8 @@ export async function getPatientHospitalRelationshipEndStatus(
  * that Hospital. Nothing is deleted: programs, rounds, follow-ups, appointments, evidence and audit stay attributable
  * to the relationship. In one transaction the relationship is marked ended, the current OSM assignment ends, every
  * SCHEDULED appointment is cancelled (LINE tells only the อสม. of a future visit), open appointment/service requests
- * close and this Hospital's pending activation is revoked. An ACTIVE Program is closed by the end itself (ADR-0045). The Patient account and other Hospital relationships are untouched. The OWNER cannot undo
- * an end; only a platform ADMIN reopens it (reopenPatientHospitalRelationship, ADR-0032).
+ * close and this Hospital's pending activation is revoked. An ACTIVE Program is closed by the end itself
+ * (ADR-0045). The Patient account and other Hospital relationships are untouched. The OWNER cannot undo an end; only a platform ADMIN reopens it (reopenPatientHospitalRelationship, ADR-0032).
  */
 export async function endPatientHospitalRelationship(
   actor: ActorContext | null | undefined,

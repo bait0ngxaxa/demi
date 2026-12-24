@@ -817,11 +817,11 @@ describe("Phase E access decisions (PostgreSQL)", () => {
       it("still suppresses every other row that was pending when care ended", async () => {
         await withFlexLineEnvironment(async () => {
           const { f, visitor, lines } = await visitFixture();
-          const visit = { ...appointmentInput(f.relationshipId), locationType: "HOME_VISIT", assignedOsmUserId: visitor.userId };
-          const moved = await createAppointment(f.owner, visit, dependencies);
+          const visit = () => ({ ...appointmentInput(f.relationshipId), locationType: "HOME_VISIT", assignedOsmUserId: visitor.userId });
+          const moved = await createAppointment(f.owner, visit(), dependencies);
           await move(f, moved, { assignedOsmUserId: visitor.userId });
           // Cancelled by staff just before the end: the patient's own row no longer has a recipient who may be told.
-          const cancelled = await createAppointment(f.owner, visit, dependencies);
+          const cancelled = await createAppointment(f.owner, visit(), dependencies);
           await cancelAppointment(f.owner, transition(f, cancelled), dependencies);
           await endCare(f);
 

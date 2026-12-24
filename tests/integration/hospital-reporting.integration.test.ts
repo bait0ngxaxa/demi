@@ -1285,7 +1285,7 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     expect(ownParentReport.counts).toEqual({
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 0 },
-      programs: { grain: "PATIENT_PROGRAM", total: 1, active: 1, completed: 0 },
+      programs: { grain: "PATIENT_PROGRAM", total: 1, active: 1, completed: 0, careEnded: 0 },
       classifications: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 },
     });
 
@@ -1379,14 +1379,17 @@ describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
     // ADR-0013 allowlist: the Parent sees the same relationship and Program counts, but not the DM / Pre-DM counts.
     const { classifications: directClassifications, ...directRelationshipCounts } = directChildReport.counts;
     expect(directClassifications).toEqual({ grain: "PATIENT_HOSPITAL_RELATIONSHIP", diabetes: 0, risk: 0 });
-    expect(parentChildProjection.content.dashboard.value).toEqual(directRelationshipCounts);
+    // The nine Child values contain no ended care, so the summary carries no number for it.
+    const { careEnded: directCareEnded, ...directPrograms } = directRelationshipCounts.programs;
+    expect(directCareEnded).toBe(0);
+    expect(parentChildProjection.content.dashboard.value).toEqual({ ...directRelationshipCounts, programs: directPrograms });
     expect(parentChildProjection.content.dashboard.value).not.toHaveProperty("classifications");
     // The direct OWNER dashboard reuses the exact-Child record-presence predicates for the same ACTIVE cohort.
     expect(directChildReport.serviceProcess).toEqual(parentChildProjection.content.serviceProcess.value);
     expect(directRelationshipCounts).toEqual({
       patientHospitalRelationships: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 3 },
       relationshipsWithoutProgram: { grain: "PATIENT_HOSPITAL_RELATIONSHIP", value: 1 },
-      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1 },
+      programs: { grain: "PATIENT_PROGRAM", total: 2, active: 1, completed: 1, careEnded: 0 },
     });
     expect(directChildReport.page.items).toHaveLength(2);
     expect(directChildReport.page.items.some(({ patientProgramId }) => patientProgramId === siblingProgram.id)).toBe(false);
