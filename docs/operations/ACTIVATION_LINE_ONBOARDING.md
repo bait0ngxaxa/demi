@@ -19,7 +19,7 @@
 - Abort ของ HTTP write ไม่รับประกัน provider ย้อนผลที่อาจรับไปแล้ว หาก timeout หลังส่ง write ถือผลไม่แน่นอน ใช้ UNAVAILABLE/ไม่มี confirmed read-back และ version-fenced persistence เดิม ไม่ลด lease หรือข้าม read-back ผู้ใช้ตรวจซ้ำภายหลังผ่าน quota และ lease ได้ ไม่มี automatic retry/polling Page/link/friendship `after()` เดิมยังแยกจาก endpoint นี้และไม่รับรอง completion
 - UI แสดง 429 และปิดปุ่มตรวจตาม `Retry-After` timer ไม่เรียก provider เองเมื่อครบเวลา Timeout แสดง “ยังตรวจสอบสถานะ LINE ไม่สำเร็จ กรุณาลองใหม่ภายหลัง” และแยกข้อมูล binding ที่เคยตรวจได้ออกจากสถานะปัจจุบันที่ยังไม่ยืนยัน ไม่อ้างว่ายัง linked จาก timeout เพียงอย่างเดียว มีเว็บ fallback และไม่ opt-in notification
 
-ติดตาม aggregate counts ของ 429/503, latency ของ status route, provider-budget abort, BUSY และ persisted UNAVAILABLE เพื่อหาความผิดปกติและปรับ capacity ตามหลักฐาน ห้าม log request body, credentials, invitation URL, principal/LINE subject, appointment หรือ clinical data การยืนยันบน Vercel และ real-device UAT ยัง pending ดู [audit/verification](./MOBILE_ONBOARDING_AUDIT_UAT.md)
+ติดตาม aggregate counts ของ 429/503, latency ของ status route, provider-budget abort, BUSY และ persisted UNAVAILABLE เพื่อหาความผิดปกติและปรับ capacity ตามหลักฐาน ห้าม log request body, credentials, invitation URL, principal/LINE subject, appointment หรือ clinical data การยืนยันบน Vercel และ real-device UAT ยัง pending ดู [Manual UAT](#manual-uat--ต้องทดสอบกับอุปกรณ์จริง)
 
 ## LINE Disconnection แบบรวมขั้นตอน (2026-10-27)
 
@@ -46,7 +46,7 @@ UAT บนอุปกรณ์จริงของ flow นี้**ยัง�
 
 ## UX-C.1 — ความต่อเนื่องบนมือถือ (2026-10-26)
 
-เส้นทาง activation → เลือก LINE/เว็บ → login เมื่อจำเป็น → ยืนยัน password → binding → friendship → menu → optional opt-in ยังคงเดิม ดู [audit และ UAT 20 สถานการณ์](./MOBILE_ONBOARDING_AUDIT_UAT.md) สำหรับหลักฐานและรายการที่ยังไม่ได้ทดสอบบนอุปกรณ์จริง
+เส้นทาง activation → เลือก LINE/เว็บ → login เมื่อจำเป็น → ยืนยัน password → binding → friendship → menu → optional opt-in ยังคงเดิม ดูรายการทดสอบบนอุปกรณ์จริงใน [Manual UAT](#manual-uat--ต้องทดสอบกับอุปกรณ์จริง)
 
 - ปุ่มตรวจเมนูไม่ reload หน้าแล้ว แต่ส่ง POST `/api/line/account/status` พร้อม LINE proof ใน body เท่านั้น ใช้ exact same-origin, bounded JSON, strict schema และ `refreshLineAccountReachability()` เดิมเพื่อยืนยัน session/LINE subject/ownership ก่อนเรียก reconciler กับ binding ที่ server resolve
 - Endpoint รอ `reconcileLineBinding()` เดิมหนึ่งครั้ง แล้วอ่าน summary ที่ persisted ใหม่ `CHECKED` หมายถึงการเรียกจบ ไม่ได้รับรองว่า menu พร้อม; ต้องตรวจ `LINKED + FRIEND + APPLIED` อีกชั้น `BUSY`/`MISSING` ส่ง `PENDING` และ UI ไม่ใช้ APPLIED เก่ามาประกาศพร้อมในครั้งนั้น ไม่วนตรวจเอง
@@ -139,6 +139,11 @@ Public Hospital application/approval, `/register`, การรับคำเ�
 | friendship UNKNOWN หรือ provider ล่ม | ไม่รายงานว่าพร้อม มี safe retry/fallback และไม่ polling |
 | FRIEND แต่ menu UNKNOWN/MISMATCH/UNAVAILABLE | เห็นกำลังเตรียมเมนู; กดตรวจสถานะใช้ scheduler เดิม |
 | FRIEND และ menu APPLIED | เห็นพร้อม; กลับ LINE เฉพาะใน client |
+| แตะ “ตรวจสอบอีกครั้ง” รัว ๆ | ทำงานครั้งเดียวระหว่างรอผล ปุ่มปิดจนกว่าจะเสร็จ; เมื่อตรวจบ่อยเกินไปเห็นเวลาที่ต้องรอ และระบบไม่ตรวจซ้ำเอง |
+| มีการตรวจเมนูอื่นค้างอยู่ (busy) | แจ้งว่ายังยืนยันไม่ได้ ไม่แสดงว่าพร้อม; รอแล้วกดตรวจใหม่ได้ |
+| เน็ตช้าหรือหลุดระหว่างตรวจสถานะ | หยุดรอภายใน 25 วินาที แจ้งว่าตรวจไม่สำเร็จ ไม่อ้างว่ายังเชื่อมอยู่หรือหลุดแล้ว; ลองใหม่หรือใช้เว็บได้ |
+| ออกจากหน้าระหว่างตรวจสถานะ แล้วกลับมา | ไม่มีผลเก่าแสดงทับหน้าใหม่ |
+| LINE นี้ผูกกับบัญชี DEMI อื่นแล้ว | แจ้งว่าผูกไม่ได้โดยไม่เปิดเผยบัญชีนั้น และไม่เกิด binding ใหม่ |
 | ผูก LINE แล้วเปิด/ปิด notification | ไม่เปิดให้อัตโนมัติ; เปลี่ยนสถานะหลัง persisted success; refresh แล้วยังคงค่า |
 | บัญชีไม่มี notification eligibility | ไม่แสดง preference และ server ปฏิเสธการเปิดนอกสิทธิ์ |
 | ข้าม LINE | login เว็บและเข้าเฉพาะ workspace ที่มีสิทธิ์ได้ |
@@ -148,31 +153,4 @@ Public Hospital application/approval, `/register`, การรับคำเ�
 | token หมดอายุ/ใช้แล้ว/ผลไม่ยืนยัน | ไม่มี LINE success CTA; ให้ติดต่อโรงพยาบาลหรือ login ตามคำแนะนำเดิม |
 | keyboard / screen reader / 320px / zoom 200% | heading, status focus, ลำดับอ่าน, focus ring, touch target และปุ่ม fallback ใช้ได้ |
 
-Automated component/service tests ไม่ยืนยัน app launching, LINE provider state, screen-reader output หรือภาพจริงบนอุปกรณ์ ต้องทำ UAT ข้างต้นก่อนกล่าวอ้างผลเหล่านี้ ไม่มีการ deploy, push, provider configuration หรือ operator menu reconciliation ในงานนี้
-
-## ไฟล์และหลักฐานส่งมอบ
-
-- `src/components/activation/activation-onboarding.tsx`: introduction, progression และ success panel ที่ใช้ร่วมกัน
-- `app/activate/{patient,workforce}/page.tsx` และ activation forms: ส่งเฉพาะ LIFF URL สาธารณะจาก server, ย่อส่วนหัวมือถือ, แสดง heading ตามสถานะและแยก RESET
-- `app/login/page.tsx`: คำอธิบาย login-to-LINE หลังตรวจ allowlist
-- `app/line/account/line-account-client.tsx`: progression และคำแนะนำตามสถานะจริง, menu refresh, external/web fallback, focus ผลสำเร็จ/ผิดพลาด
-- `app/line/account/appointment-notification-preference.tsx`: ทำหัวข้อ opt-in ให้ค้นพบง่ายขึ้น โดยไม่เปลี่ยน service หรือ consent semantics
-- `src/modules/line/services/line-deep-link-builder.ts`: nullable public helper บน builder เดิม ไม่สร้าง URL ซ้ำ
-- Tests เพิ่ม/ปรับใน activation interactions/pages, LINE screen/preference, login page และ deep-link builder; บันทึกบริบทใน `docs/CONTEXT.md` และ LINE production runbook
-
-ผลตรวจจริง ณ วันที่ข้างต้น:
-
-| คำสั่ง/ขอบเขต | ผล |
-| --- | --- |
-| `npm run test -- app/activate/activation-interactions.test.tsx app/activate/activation-pages.test.tsx app/activate/workforce/workforce-activation-form.test.tsx app/line/account app/login/login-page.test.tsx src/modules/line/services/line-deep-link-builder.test.ts` | 14 files / 149 tests ผ่าน |
-| `npm run test --` พร้อม path ของ patient-activation, workforce server actions/reset/recovery policies, Child service-area operation, LINE services/domain/presentation/transport, auth login schema/return/quick-action flow และ appointment notification preference service/actions | 44 files / 625 tests ผ่าน (deep-link suite ซ้ำกับชุด UI) |
-| `npm run test:db:status` | local disposable PostgreSQL healthy |
-| `npm run test:integration:focused -- tests/integration/line-account-linking.integration.test.ts` | 1 file / 27 tests ผ่าน; ไม่มี pending migration |
-| `node --env-file=.env.integration node_modules/vitest/vitest.mjs run --config vitest.integration.config.mts tests/integration/patient-activation.integration.test.ts tests/integration/workforce.integration.test.ts tests/integration/line-authorization-lifecycle.integration.test.ts tests/integration/line-disconnection-orchestration.integration.test.ts` | 4 files / 111 tests ผ่าน |
-| `node --env-file=.env.integration node_modules/vitest/vitest.mjs run --config vitest.integration.config.mts tests/integration/parent-led-child-onboarding.integration.test.ts tests/integration/appointments.integration.test.ts` | 2 files / 54 tests ผ่าน |
-| `npm run typecheck` | ผ่าน |
-| `npm run lint -- --max-warnings=0` | ไม่ผ่าน warning threshold: 0 errors, 5 warnings เดิมเรื่อง `<img>` ใน Hospital knowledge/content (4 ไฟล์ที่ไม่เปลี่ยนจาก HEAD) |
-| ESLint `--max-warnings=0` เฉพาะ `.ts`/`.tsx` ที่แก้และเพิ่ม | ผ่าน ไม่มี warning |
-| `git diff --check` และตรวจ UTF-8/line endings | ผ่าน; ไฟล์เดิมคง CRLF ไม่มี replacement character |
-
-Integration ใช้ฐานทดสอบ local และ provider doubles เท่านั้น ไม่ได้แก้บัญชีหรือ provider จริง ไม่มี script `lint:strict` หรือ `architecture:check` ใน `package.json` ปัจจุบัน จึงใช้ ESLint threshold ข้างต้นและทบทวน dependency boundary โดยตรง ไม่รัน full repository suite, production build หรือ development server เพราะไม่มีการเปลี่ยน auth/domain implementation, schema, bundler หรือ runtime configuration ที่ต้องอาศัยการตรวจเหล่านั้น
+Automated component/service tests ไม่ยืนยัน app launching, LINE provider state, screen-reader output หรือภาพจริงบนอุปกรณ์ ต้องทำ UAT ข้างต้นก่อนกล่าวอ้างผลเหล่านี้
