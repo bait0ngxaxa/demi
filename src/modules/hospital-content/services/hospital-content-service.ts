@@ -14,6 +14,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
@@ -184,33 +185,6 @@ function toListItem(record: HospitalContentListRecord): HospitalContentListItem 
     latestPublishedAt: record.latestPublishedAt?.toISOString() ?? null,
     expectedUpdatedAt: record.updatedAt.toISOString(),
   };
-}
-
-function isKnownPrismaError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
-function getPostgresSqlState(error: unknown, visited = new Set<object>()): string | null {
-  // An InfrastructureError keeps its original error as `cause` for server logs only; it was
-  // already classified by a lower layer and must not become retryable through that cause.
-  if (error instanceof InfrastructureError) {
-    return null;
-  }
-
-  if (typeof error !== "object" || error === null || visited.has(error)) return null;
-  visited.add(error);
-  const record = error as Record<string, unknown>;
-  const direct = record.sqlState ?? record.code;
-  if (direct === "40P01") return "40P01";
-  if (typeof record.meta === "object" && record.meta !== null) {
-    const meta = record.meta as Record<string, unknown>;
-    if (meta.code === "40P01" || meta.sqlState === "40P01") return "40P01";
-  }
-  return getPostgresSqlState(record.cause, visited);
-}
-
-function isRetryableTransactionFailure(error: unknown): boolean {
-  return isKnownPrismaError(error, "P2034") || getPostgresSqlState(error) === "40P01";
 }
 
 function expectedVersionMatches(expectedUpdatedAt: string, currentUpdatedAt: Date): boolean {
@@ -554,7 +528,7 @@ export async function createHospitalContent(
       });
     } catch (error: unknown) {
       if (error instanceof HospitalContentAuditFailure) throw toInfrastructureError("hospital-content.createHospitalContent", error, "Hospital Content could not be saved");
-      if (isRetryableTransactionFailure(error)) {
+      if (isTransientTransactionError(error)) {
         if (attempt + 1 >= MAX_TRANSACTION_ATTEMPTS) throw new ConflictError("Hospital Content changed during the operation");
         await retryDelay(attempt, dependencies);
         continue;
@@ -701,7 +675,7 @@ async function mutateHospitalContent(
       });
     } catch (error: unknown) {
       if (error instanceof HospitalContentAuditFailure) throw toInfrastructureError("hospital-content.mutateHospitalContent", error, "Hospital Content could not be saved");
-      if (isRetryableTransactionFailure(error)) {
+      if (isTransientTransactionError(error)) {
         if (attempt + 1 >= MAX_TRANSACTION_ATTEMPTS) throw new ConflictError("Hospital Content changed during the operation");
         await retryDelay(attempt, dependencies);
         continue;
@@ -738,8 +712,6 @@ export const hospitalContentServiceInternals = {
   getActiveOwnerHospitalWhere,
   toDetailProjection,
   toListItem,
-  getPostgresSqlState,
-  isRetryableTransactionFailure,
   lockAndRevalidateAuthority,
   validateStoredContentForPublish,
   expectedVersionMatches,

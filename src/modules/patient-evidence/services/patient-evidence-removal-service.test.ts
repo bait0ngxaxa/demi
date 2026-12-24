@@ -227,13 +227,14 @@ describe("Patient Evidence removal service (N4)", () => {
     expect(storage.removeObject).not.toHaveBeenCalled();
   });
 
-  it("maps a serialization failure to Conflict", async () => {
+  it.each([["P2034", {}], ["P2010", { code: "40001" }], ["P2010", { code: "40P01" }]])("maps %s %o to Conflict and never replays the removal", async (code, meta) => {
     const actor = hospitalActor(otherUserId, MembershipType.OWNER);
-    const serialization = new Prisma.PrismaClientKnownRequestError("serialization", { code: "P2034", clientVersion: "test" });
+    const serialization = new Prisma.PrismaClientKnownRequestError("serialization", { code, clientVersion: "test", meta });
     const { database } = createDatabase({ transactionError: serialization });
 
     await expect(removePatientEvidenceArtifact(actor, input, { database, storage: createStorage() }))
       .rejects.toBeInstanceOf(ConflictError);
+    expect(database.$transaction).toHaveBeenCalledOnce();
   });
 
   it("blocks removal of a photo attached to a Service 1 activity", async () => {

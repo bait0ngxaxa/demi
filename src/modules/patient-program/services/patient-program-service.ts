@@ -7,6 +7,8 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransactionConflictError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { openGuidelineRound } from "@/modules/patient-program-rounds/services/round-plan-service";
@@ -55,8 +57,6 @@ export type PatientProgramMutationResult = {
   createdAt: Date;
 };
 
-const DEFAULT_TRANSACTION_RETRIES = 2;
-
 const patientProgramMutationSelect = {
   id: true,
   patientHospitalRelationshipId: true,
@@ -89,16 +89,12 @@ function isKnownRequestError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034");
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
   }
 
-  if (isRetryableTransactionError(error)) {
+  if (isTransactionConflictError(error)) {
     return new ConflictError("มีคำขอเปิดโปรแกรมที่ขัดแย้งกัน กรุณาเปิดหน้าใหม่แล้วลองอีกครั้ง");
   }
 
@@ -107,28 +103,6 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
   }
 
   return toInfrastructureError("patient-program.patient-program-service", error, "Program could not be saved");
-}
-
-async function runSerializable<T>(
-  database: PatientProgramDatabase,
-  operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
-): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
 }
 
 function assertValidLifecycle(record: Pick<PatientProgramMutationRecord, "status" | "startedAt" | "completedAt">): void {
@@ -346,10 +320,10 @@ export async function openPatientProgram(
   }
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       (transaction) => openInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -372,10 +346,10 @@ export async function completePatientProgram(
   }
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       (transaction) => completeInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -385,9 +359,7 @@ export async function completePatientProgram(
 export const patientProgramServiceInternals = {
   assertValidLifecycle,
   completeInTransaction,
-  isRetryableTransactionError,
   normalizeDatabaseError,
   openInTransaction,
-  runSerializable,
   toMutationResult,
 };

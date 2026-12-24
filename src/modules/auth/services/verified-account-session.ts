@@ -1,6 +1,5 @@
 import "server-only";
-import { Prisma } from "@prisma/client";
-import { isTransientTransactionError } from "@/lib/db/transaction-error";
+import type { Prisma } from "@prisma/client";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 import type { ActorContext } from "../types/actor-context";
 import type { AccountSessionHash } from "./account-session-identity";
@@ -30,19 +29,6 @@ export function requireVerifiedAccountSession(actor: ActorContext): AccountSessi
 }
 
 /**
- * Prisma reports serialization failures from ORM statements as P2034, but from the raw row locks below as P2010. Every transaction
- * runner retries or maps P2034, so the raw form is reported as the same thing. All other errors pass unchanged.
- */
-function asTransactionConflict(error: unknown): unknown {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2010" && isTransientTransactionError(error)) {
-    return new Prisma.PrismaClientKnownRequestError("Session authorization conflicted with another transaction", {
-      code: "P2034", clientVersion: error.clientVersion,
-    });
-  }
-  return error;
-}
-
-/**
  * Session authorization of a sensitive mutation (ADR-0041). Call it as the first statement of the mutation's
  * transaction, with the actor object returned by getProtectedApplicationActor. It locks the actor's User row, then the
  * actor's own AccountSession, both FOR SHARE until commit:
@@ -59,10 +45,6 @@ export async function assertRequiredActorSessionInTransaction(
   actor: ActorContext,
 ): Promise<void> {
   const sessionHash = requireVerifiedAccountSession(actor);
-  try {
-    await assertAccountSessionAllowedInTransaction(tx, actor.userId, sessionHash, "SHARE");
-    if (!await isAccountAccessAllowedInTransaction(tx, actor.userId, new Date())) throw new ForbiddenError();
-  } catch (error: unknown) {
-    throw asTransactionConflict(error);
-  }
+  await assertAccountSessionAllowedInTransaction(tx, actor.userId, sessionHash, "SHARE");
+  if (!await isAccountAccessAllowedInTransaction(tx, actor.userId, new Date())) throw new ForbiddenError();
 }

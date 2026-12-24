@@ -11,6 +11,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import type { ProvisionPasswordAuthIdentityResult } from "@/modules/auth/services/password-auth-provisioning-service";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
@@ -71,27 +72,6 @@ function getDatabase(dependencies: SelfRegistrationServiceDependencies): PrismaC
 
 function getNow(dependencies: SelfRegistrationServiceDependencies): Date {
   return dependencies.now ? new Date(dependencies.now().getTime()) : new Date();
-}
-
-function isSerializationConflict(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
-}
-
-async function runSerializable<T>(
-  database: PrismaClient,
-  operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-): Promise<T> {
-  let retries = 0;
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isSerializationConflict(error) || retries >= 2) throw error;
-      retries += 1;
-    }
-  }
 }
 
 /**
@@ -203,7 +183,7 @@ export async function lookupPublicSelfRegistration(
 
   let outcome: SelfRegistrationOutcome;
   try {
-    outcome = await runSerializable(getDatabase(dependencies), async (transaction) => {
+    outcome = await runSerializableTransaction(getDatabase(dependencies), async (transaction) => {
       const person = await transaction.person.findUnique({
         where: { identityKeyHash },
         select: { user: { select: { id: true } } },

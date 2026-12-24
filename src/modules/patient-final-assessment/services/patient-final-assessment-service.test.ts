@@ -384,6 +384,13 @@ describe("Patient Final Assessment service", () => {
     expect(database.$transaction).toHaveBeenCalledTimes(2);
   });
 
+  it("answers a concurrent duplicate Final Assessment without running it again", async () => {
+    const { database } = createDatabase({ createError: knownError("P2002") });
+    await expect(createPatientFinalAssessment(actor, validInput(), { database, now: () => recordedAt }))
+      .rejects.toMatchObject({ code: "CONFLICT", message: "This Program already has a Final Assessment" });
+    expect(database.$transaction).toHaveBeenCalledOnce();
+  });
+
   it.each(["P2002", "P2003"] as const)("normalizes %s without leaking Prisma details", async (code) => {
     const { database } = createDatabase({
       createError: knownError(code),

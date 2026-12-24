@@ -11,6 +11,7 @@ import {
 } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import {
@@ -104,42 +105,6 @@ function getDatabase(dependencies: HospitalContactServiceDependencies): Hospital
 
 function isKnownPrismaError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
-function getPostgresSqlState(error: unknown, visited = new Set<object>()): string | null {
-  // An InfrastructureError keeps its original error as `cause` for server logs only; it was
-  // already classified by a lower layer and must not become retryable through that cause.
-  if (error instanceof InfrastructureError) {
-    return null;
-  }
-
-  if (typeof error !== "object" || error === null || visited.has(error)) {
-    return null;
-  }
-
-  visited.add(error);
-  const record = error as Record<string, unknown>;
-  const direct = record.sqlState ?? record.code;
-
-  if (direct === "40P01") {
-    return "40P01";
-  }
-
-  const meta = record.meta;
-
-  if (typeof meta === "object" && meta !== null) {
-    const metaRecord = meta as Record<string, unknown>;
-
-    if (metaRecord.code === "40P01" || metaRecord.sqlState === "40P01") {
-      return "40P01";
-    }
-  }
-
-  return getPostgresSqlState(record.cause, visited);
-}
-
-function isRetryableTransactionFailure(error: unknown): boolean {
-  return isKnownPrismaError(error, "P2034") || getPostgresSqlState(error) === "40P01";
 }
 
 function toEditorProjection(record: HospitalContactOwnerReadRow): HospitalContactEditorProjection {
@@ -631,7 +596,7 @@ export async function updateHospitalContact(
         throw new ConflictError("Hospital Contact changed before this update");
       }
 
-      if (isRetryableTransactionFailure(error)) {
+      if (isTransientTransactionError(error)) {
         if (attempt + 1 >= MAX_TRANSACTION_ATTEMPTS) {
           throw new ConflictError("Hospital Contact changed before this update");
         }
@@ -844,8 +809,6 @@ export const hospitalContactServiceInternals = {
   RETRY_DELAYS_MS,
   getActiveOwnerHospitalWhere,
   isKnownPrismaError,
-  getPostgresSqlState,
-  isRetryableTransactionFailure,
   lockAndRevalidateEditorAuthority,
   toEditorProjection,
   toPatientContactRead,

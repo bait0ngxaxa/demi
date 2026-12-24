@@ -3,6 +3,8 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { assertRoundsFinished } from "@/modules/patient-program-rounds/services/round-sequencing";
@@ -41,8 +43,6 @@ export type PatientFinalAssessmentCreateResult = {
   recordedAt: Date;
   createdAt: Date;
 };
-
-const DEFAULT_TRANSACTION_RETRIES = 2;
 
 const patientFinalAssessmentMutationSelect = {
   id: true,
@@ -91,10 +91,6 @@ function isKnownRequestError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
 
-function isRetryableTransactionError(error: unknown): boolean {
-  return isKnownRequestError(error, "P2002") || isKnownRequestError(error, "P2034");
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
@@ -104,7 +100,7 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
     return new ConflictError("This Program already has a Final Assessment");
   }
 
-  if (isKnownRequestError(error, "P2034")) {
+  if (isTransientTransactionError(error)) {
     return new ConflictError("The Final Assessment operation conflicted with another request");
   }
 
@@ -113,28 +109,6 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
   }
 
   return toInfrastructureError("patient-final-assessment.patient-final-assessment-service", error, "Final Assessment could not be saved");
-}
-
-async function runSerializable<T>(
-  database: PatientFinalAssessmentDatabase,
-  operation: (transaction: Prisma.TransactionClient) => Promise<T>,
-  retryLimit: number,
-): Promise<T> {
-  let retryCount = 0;
-
-  while (true) {
-    try {
-      return await database.$transaction(operation, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (error: unknown) {
-      if (!isRetryableTransactionError(error) || retryCount >= retryLimit) {
-        throw error;
-      }
-
-      retryCount += 1;
-    }
-  }
 }
 
 function normalizeInput(
@@ -260,10 +234,10 @@ export async function createPatientFinalAssessment(
   }
 
   try {
-    return await runSerializable(
+    return await runSerializableTransaction(
       getDatabase(dependencies),
       (transaction) => createInTransaction(transaction, actor, parsed.data, getNow(dependencies)),
-      dependencies.transactionRetries ?? DEFAULT_TRANSACTION_RETRIES,
+      dependencies.transactionRetries,
     );
   } catch (error: unknown) {
     throw normalizeDatabaseError(error);
@@ -273,10 +247,8 @@ export async function createPatientFinalAssessment(
 export const patientFinalAssessmentServiceInternals = {
   createInTransaction,
   isKnownRequestError,
-  isRetryableTransactionError,
   normalizeDatabaseError,
   normalizeInput,
-  runSerializable,
   toCreateResult,
   PATIENT_PROGRAM_MANAGE_CAPABILITY,
 };
