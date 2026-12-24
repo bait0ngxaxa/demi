@@ -20,7 +20,9 @@ An ADMIN removes the provider identity of the failed attempt, closes the old lin
 
 ### Settlement window
 
-A claim counts as stopped 5 minutes after it started, the same time as the patient claim lease. Requests that create or clean up an identity end after 30 seconds, so none of them is still open by then. An aborted request stays an ambiguous outcome. The shared Supabase admin client has no such limit, because file storage uses it.
+A claim counts as stopped 5 minutes after it started, the same time as the patient claim lease. Requests that create an identity, or remove it at once because its subject could not be stored, end after 30 seconds (`password-auth-provisioning-service.ts`), so none of them is still open by then. An aborted request stays an ambiguous outcome.
+
+The delete after a failed finalization, in the workforce and patient activation services, has no such limit: it uses the shared Supabase admin client, which file storage uses too. A late delete is harmless. It targets only the subject of the failed attempt, and a new attempt gets a new subject.
 
 ### Order of the work
 

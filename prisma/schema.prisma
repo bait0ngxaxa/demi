@@ -1902,7 +1902,7 @@ model PatientProgramRoundActivity {
   @@index([recordedByUserId, performedAt])
 }
 
-// Phase A: round vitals; ADR-0022 allows any opened round 1-12 (the service still writes rounds 1-2 only).
+// Phase A: round vitals; ADR-0022 allows any opened round 1-12, and the service accepts all of them.
 model PatientProgramRoundVitals {
   id                            String   @id @default(uuid()) @db.Uuid
   patientProgramId              String   @db.Uuid
