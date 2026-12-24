@@ -62,6 +62,11 @@ This is a narrow, Product-Owner-directed provider-format switch for rollback whi
 - **`VISIT_OSM` card.** The appointment's own อสม. who is not the Patient's current one now receives RESCHEDULED and CANCELLED. At send time the matched authority is, in order: the Patient's assigned อสม., the appointment's own อสม. (still an ACTIVE อสม. of the Hospital), an active caregiver grant. Button and destination are those of the assigned อสม. A reschedule card shows the Patient's name. A cancellation card does not: the one-off scope ends when the appointment leaves SCHEDULED, so under D1 the type, date, time, place kind and Hospital identify the visit.
 - **Assigned patients.** One assignment gives one card with the Patient's name. A bulk assignment gives one card for the whole batch, with "จำนวนผู้ป่วย" and the Hospital and no names. The row is anchored on one assignment; the batch is every assignment with the same อสม., assigner, creation time and Hospital, which one action writes with one clock reading. It is sent while at least one of them is active, whether or not the anchor is. The number is the size of the batch when it was created, ended assignments included, so every attempt of one row sends the same payload.
 
+## Amendment — an อสม. is told not to go (Product Owner, 2026-12-24)
+
+- **Care ended.** The อสม. of a future visit gets the `VISIT_OSM` cancellation card, also when they were the Patient's own อสม.: the assignment ended with care, so the card has no name.
+- **`OSM_APPOINTMENT_UNASSIGNED` card.** Title "เปลี่ยนผู้รับผิดชอบนัดหมาย", warning tone, note "คุณไม่ต้องไปตามนัดนี้แล้ว", button to the work appointments. Its fields are the old date and time and the Hospital only. It never shows the Patient's name, the new time, the new assignee, the type or the place: the recipient has no access to the visit any more, and an edit between two attempts could change them. `altText` is the title and the old date. The text for the rollback flag is "นัดหมายที่คุณรับผิดชอบเปลี่ยนผู้รับผิดชอบแล้ว กรุณาเข้าสู่ระบบ DEMI เพื่อตรวจสอบ".
+
 ## Consequences
 
 - Recipients see what happened and open the right page in one tap; healthcare activity is visible in the chat history of a recipient's LINE, as the Product Owner accepted.

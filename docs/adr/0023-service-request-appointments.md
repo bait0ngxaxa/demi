@@ -86,4 +86,11 @@ The appointment's อสม. is checked when it is booked or changed: the patien
 ## Open questions
 
 - SR-B2: whether a visiting อสม. may read or record the care items of the requested service.
-- *Closed 2026-12-24 (Product Owner):* a visiting อสม. hears about a reschedule and a cancellation of the visit, as the patient's assigned อสม. and caregivers do. When the same edit gives the visit to someone else, a new one-off อสม. gets `OSM_APPOINTMENT_ASSIGNED` only and the former one nothing.
+- *Closed 2026-12-24 (Product Owner):* a visiting อสม. hears about a reschedule and a cancellation of the visit, as the patient's assigned อสม. and caregivers do. When the same edit gives the visit to someone else, a new one-off อสม. gets `OSM_APPOINTMENT_ASSIGNED` only and the former one `OSM_APPOINTMENT_UNASSIGNED` (amendment below).
+
+## Amendment — an อสม. is told not to go (Product Owner, 2026-12-24)
+
+- **Care ends.** The end cancels every SCHEDULED appointment, overdue ones included. The อสม. of each future one gets `CANCELLED`, whether they are the patient's own อสม. or a one-off visitor. The patient, caregivers and staff get nothing, and an overdue appointment tells nobody. This is the only message that is sent for an ended relationship. It needs the recipient to be the appointment's own อสม. and still an ACTIVE อสม. of the ACTIVE Hospital.
+- **The visit is given to someone else.** When an edit removes or replaces a one-off อสม. while the old time is still ahead, they get `OSM_APPOINTMENT_UNASSIGNED`, whether the visit goes to an อสม., to staff or to nobody. The patient's current อสม. gets none, because they still see the appointment.
+- **Its row survives later edits.** It keeps the old time in `previousScheduledAt`, because the same edit may move the visit and the former อสม. knows it by that time. At send time the appointment's version and status are not compared, so it is also sent after a cancellation or the end of care. It is dropped when the visit is theirs again, when the old time has passed, or when they are no longer an ACTIVE อสม. of the ACTIVE Hospital. A CHECK allows the old time on this event only.
+- **Not covered:** a new assigned อสม. for the patient, whose future visits move with them, and an อสม. who leaves the Hospital.
