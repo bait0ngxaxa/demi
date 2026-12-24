@@ -10,7 +10,7 @@ The only handoff file in this repository. Overwrite it in place: correct, add or
 
 ## In progress
 
-- Documentation clean-up, second part: delete the retired phase, screenshot and review records, after repointing the ADRs, requirements and engineering documents that still refer to them.
+Nothing.
 
 ## Open items
 

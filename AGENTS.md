@@ -51,6 +51,7 @@ Set-Content -Encoding utf8NoBOM
 * A PR that changes behavior updates the affected section of `docs/CONTEXT.md`, `DESIGN.md` or the runbook **in place**, and `docs/HANDOFF.md` if an open item changes. Do not append dated addenda.
 * A durable decision gets an ADR and a row in `docs/adr/README.md`, with the correct status at merge.
 * Screenshots go to CI artifacts or the PR, not to `docs/`, unless a test reads them.
+* `scripts/docs-integrity.test.mjs` enforces the links, the ADR index, the size limits and the folders that must not return.
 
 ## 4. Code Quality and Type Safety
 
