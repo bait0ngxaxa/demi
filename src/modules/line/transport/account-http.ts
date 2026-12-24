@@ -88,7 +88,9 @@ function errorResponse(error: unknown): Response {
       : error.code === "DEMI_ACCOUNT_INELIGIBLE" || error.code === "UNLINK_UNAUTHORIZED" ? 403
       : error.code === "LINK_INTENT_INVALID_EXPIRED_OR_REPLAYED" || error.code === "LINE_TOKEN_INVALID_OR_EXPIRED" ? 400
       : 503;
-    return Response.json({ error: messages[error.code] }, { status });
+    // The only code sent to the browser: it leads the person through the change. It never says which side is bound.
+    const code = error.code === "LINE_BINDING_CONFLICT" ? { code: error.code } : {};
+    return Response.json({ error: messages[error.code], ...code }, { status });
   }
   return Response.json({ error: "ระบบไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง" }, { status: 503 });
 }
