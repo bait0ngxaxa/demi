@@ -88,8 +88,8 @@ describe("LINE link conflict", () => {
     expect(container.textContent).not.toContain(serverText);
     const [accountSwitch, retry] = [buttons("ใช้บัญชี DEMI อื่น"), buttons("ลองใหม่")];
     expect([accountSwitch.length, retry.length]).toEqual([1, 1]);
-    expect(accountSwitch[0]?.className).toContain("bg-brand");
-    expect(retry[0]?.className).not.toContain("bg-brand");
+    const order = [...container.querySelectorAll("button")];
+    expect(order.indexOf(accountSwitch[0] as HTMLButtonElement)).toBeLessThan(order.indexOf(retry[0] as HTMLButtonElement));
     expect(container.textContent).toContain("ออกจากระบบ แล้วเข้าสู่ระบบด้วยบัญชีอื่น");
     await click("ใช้บัญชี DEMI อื่น");
     expect(h.switchAccount).toHaveBeenCalledOnce();
