@@ -7,7 +7,7 @@ vi.mock("@/lib/health/application-readiness", () => ({ getApplicationReadiness: 
 import { GET as live } from "./live/route";
 let GET: typeof import("./route").GET;
 
-const allTrue = { database: true, migrations: true, configuration: true, jitOff: true };
+const allTrue = { database: true, migrations: true, configuration: true, identityHashKeys: true, jitOff: true };
 
 describe("GET /api/health", () => {
   beforeEach(async () => {
@@ -55,7 +55,7 @@ describe("GET /api/health", () => {
     expect(await response.json()).toEqual({ status: "ok", checks });
   });
 
-  it.each(["database", "migrations", "configuration"] as const)("returns 503 when %s is not ready", async (failing) => {
+  it.each(["database", "migrations", "configuration", "identityHashKeys"] as const)("returns 503 when %s is not ready", async (failing) => {
     const checks = { ...allTrue, [failing]: false };
     mocks.getApplicationReadiness.mockResolvedValue({ ready: false, checks });
     const response = await GET();

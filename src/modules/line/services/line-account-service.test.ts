@@ -23,6 +23,9 @@ import {
 } from "./line-account-service";
 import type { CurrentLineSession } from "./line-session-service";
 
+// The key guard has its own PostgreSQL tests (tests/integration/identity-hash-keys.integration.test.ts).
+vi.mock("@/modules/identity/services/identity-hash-key-state", () => ({ assertIdentityHashKeysMatch: vi.fn() }));
+
 const userId = "83da3ab8-2895-4cab-bb63-19f807246288";
 const bindingId = "1a9c6559-3f23-44b6-b920-07d176777772";
 const intentId = "82ce5f58-4a66-4b03-a5e8-2418e8544271";

@@ -25,6 +25,7 @@ import {
   PasswordAuthProvisioningReconciliationError,
   type ProvisionPasswordAuthIdentityResult,
 } from "@/modules/auth/services/password-auth-provisioning-service";
+import { assertIdentityHashKeysMatch } from "@/modules/identity/services/identity-hash-key-state";
 import { hashIdentityReference } from "@/modules/identity/services/identity-service";
 import { recordPersonNationalId } from "@/modules/identity/services/national-id-vault";
 import { throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
@@ -165,6 +166,7 @@ async function createApplicantIdentity(
 ): Promise<{ personId: string; userId: string }> {
   try {
     return await database.$transaction(async (transaction) => {
+      await assertIdentityHashKeysMatch(transaction);
       const person = await transaction.person.create({
         data: {
           identityKeyHash: input.identityKeyHash,

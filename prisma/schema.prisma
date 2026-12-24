@@ -3006,6 +3006,16 @@ enum AccountClient {
   UNKNOWN
 }
 
+/// ADR-0046: one row (id = 1, SQL CHECK) naming the keys behind every stored identity, session and LINE hash.
+/// checkValue is the key chain over a fixed text. Written only by the key guard and the rotation command.
+model IdentityHashKeyState {
+  id         Int      @id @default(1)
+  layers     Int
+  checkValue String   @db.Char(64)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
 model AccountSession {
   id           String        @id @default(uuid()) @db.Uuid
   userId       String        @db.Uuid

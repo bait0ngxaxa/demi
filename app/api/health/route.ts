@@ -18,7 +18,8 @@ function publicReadiness(): Promise<ApplicationReadiness> {
 }
 
 /**
- * Readiness: database reachable, shipped migrations applied, core configuration valid. Booleans only. `checks.jitOff`
+ * Readiness: database reachable, shipped migrations applied, core configuration valid, identity hash keys those
+ * of the database. Booleans only. `checks.jitOff`
  * is reported but advisory: it never turns the response into 503.
  */
 export async function GET(): Promise<Response> {

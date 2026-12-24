@@ -1,6 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
+import { configuredIdentityHashKeyState } from "@/modules/identity/services/identity-hash-key-state";
+
 import { getApplicationReadiness } from "./application-readiness";
 
 type Row = { migration_name: string; finished: boolean; rolled_back: boolean };
@@ -10,18 +12,21 @@ function database(input: {
   ping?: () => Promise<unknown>;
   rows?: () => Promise<Row[]>;
   jit?: () => Promise<unknown>;
+  keys?: () => Promise<unknown>;
 } = {}): () => PrismaClient {
   const queryRaw = vi.fn((strings: TemplateStringsArray) => {
     const sql = strings.join("");
     if (sql.includes("_prisma_migrations")) return (input.rows ?? (async () => applied("m1", "m2")))();
     if (sql.includes("current_setting('jit')")) return (input.jit ?? (async () => [{ jit: "off" }]))();
+    if (sql.includes("IdentityHashKeyState")) return (input.keys ?? (async () => [configuredIdentityHashKeyState()]))();
     return (input.ping ?? (async () => [{ "?column?": 1 }]))();
   });
   return () => ({ $queryRaw: queryRaw }) as unknown as PrismaClient;
 }
 
 const shipped = async () => ["m1", "m2"];
-const ready = { database: true, migrations: true, configuration: true, jitOff: true };
+const ready = { database: true, migrations: true, configuration: true, identityHashKeys: true, jitOff: true };
+const nothing = { database: false, migrations: false, configuration: true, identityHashKeys: false, jitOff: false };
 
 describe("application readiness", () => {
   it("is ready when the database answers, every shipped migration is applied and configuration is valid", async () => {
@@ -37,13 +42,13 @@ describe("application readiness", () => {
   it("is not ready when the database client cannot be created", async () => {
     const failing = () => { throw new Error("Server environment is not configured correctly"); };
     await expect(getApplicationReadiness({ database: failing, listMigrations: shipped, configurationValid: () => true }))
-      .resolves.toEqual({ ready: false, checks: { database: false, migrations: false, configuration: true, jitOff: false } });
+      .resolves.toEqual({ ready: false, checks: nothing });
   });
 
   it("is not ready when the database is unreachable or does not answer in time", async () => {
     const unreachable = database({ ping: async () => { throw new Error("connect ECONNREFUSED 10.0.0.1:5432"); } });
     await expect(getApplicationReadiness({ database: unreachable, listMigrations: shipped, configurationValid: () => true }))
-      .resolves.toEqual({ ready: false, checks: { database: false, migrations: false, configuration: true, jitOff: false } });
+      .resolves.toEqual({ ready: false, checks: nothing });
     const hanging = database({ ping: () => new Promise(() => undefined) });
     await expect(getApplicationReadiness({ database: hanging, listMigrations: shipped, configurationValid: () => true, timeoutMs: 10 }))
       .resolves.toMatchObject({ ready: false, checks: { database: false } });
@@ -71,6 +76,20 @@ describe("application readiness", () => {
       .resolves.toMatchObject({ ready: false, checks: { migrations: false } });
     await expect(getApplicationReadiness({ database: database(), listMigrations: async () => [], configurationValid: () => true }))
       .resolves.toMatchObject({ ready: false, checks: { migrations: false } });
+  });
+
+  it.each([
+    ["other keys", async () => [{ ...configuredIdentityHashKeyState(), checkValue: "0".repeat(64) }]],
+    ["another number of layers", async () => [{ ...configuredIdentityHashKeyState(), layers: 2 }]],
+    ["an unreadable state", async () => { throw new Error('relation "IdentityHashKeyState" does not exist'); }],
+  ])("is not ready when the database was written with %s", async (_case, keys) => {
+    await expect(getApplicationReadiness({ database: database({ keys }), listMigrations: shipped, configurationValid: () => true }))
+      .resolves.toEqual({ ready: false, checks: { ...ready, identityHashKeys: false } });
+  });
+
+  it("is ready before any identity hash was written", async () => {
+    await expect(getApplicationReadiness({ database: database({ keys: async () => [] }), listMigrations: shipped, configurationValid: () => true }))
+      .resolves.toEqual({ ready: true, checks: ready });
   });
 
   it("reports JIT left on without taking the application out of service", async () => {

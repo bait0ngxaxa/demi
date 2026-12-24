@@ -17,6 +17,9 @@ import {
 } from "./platform-admin-bootstrap-service";
 import { legalAcceptanceFixture, legalTablesMock } from "../../../../tests/support/legal-fixtures";
 
+// The key guard has its own PostgreSQL tests (tests/integration/identity-hash-keys.integration.test.ts).
+vi.mock("@/modules/identity/services/identity-hash-key-state", () => ({ assertIdentityHashKeysMatch: vi.fn() }));
+
 const personId = "11111111-1111-4111-8111-111111111111";
 const userId = "22222222-2222-4222-8222-222222222222";
 const providerSubject = "33333333-3333-4333-8333-333333333333";

@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
+import { assertIdentityHashKeysMatch } from "@/modules/identity/services/identity-hash-key-state";
 import { InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
 import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 import type { ActorContext } from "../types/actor-context";
@@ -169,6 +170,8 @@ async function enroll(
     const denial = source === "LOGIN" && login
       ? (generation > login.generation ? "STALE_LOGIN" : null)
       : (await hasPendingRevocationBoundary(tx, userId) ? "ENROLLMENT_BOUNDARY" : null);
+    // ADR-0046: under a wrong key a revoked session is unknown and would be enrolled as a new one.
+    await assertIdentityHashKeysMatch(tx);
     const [inserted] = await tx.accountSession.createManyAndReturn({
       data: [{
         userId, sessionHash, ...device, firstSeenAt: now, lastSeenAt: now,

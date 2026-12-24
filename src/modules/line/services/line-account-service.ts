@@ -19,6 +19,7 @@ import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 import { CurrentPasswordRejectedError, verifyAuthenticatedCurrentPassword } from "@/modules/account-security/adapters/supabase-account-security-provider";
 import { createAuthAttemptThrottle, type AuthAttemptThrottle } from "@/modules/auth/services/auth-attempt-throttle-service";
+import { assertIdentityHashKeysMatch } from "@/modules/identity/services/identity-hash-key-state";
 
 import { LineFailure } from "../domain/line-errors";
 import { verifyLineFriendship, verifyLineIdToken, verifyFreshLineIdToken } from "../adapters/line-login-client";
@@ -258,6 +259,8 @@ export async function linkLineAccount(
         throw new LineFailure("LINK_INTENT_INVALID_EXPIRED_OR_REPLAYED");
       }
 
+      // Before the lookups: under a wrong key the user's own LINE account looks like a conflict.
+      await assertIdentityHashKeysMatch(transaction);
       const userBinding = await transaction.lineAccountBinding.findFirst({ where: { userId: session.userId, unlinkedAt: null } });
       if (userBinding && userBinding.lineSubjectFingerprint !== identity.fingerprint) {
         await consumeIntent(transaction, intent.id, nowOf(dependencies), LineAccountActionOutcome.CONFLICT);

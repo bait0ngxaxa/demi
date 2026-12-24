@@ -23,6 +23,12 @@ BEGIN
     GRANT SELECT, INSERT, UPDATE, DELETE ON public."AccountSessionBoundary" TO anon, authenticated;
     COMMENT ON EVENT TRIGGER fixture_account_session_grants IS 'browser grants applied';
   END IF;
+  IF EXISTS (
+    SELECT FROM pg_event_trigger_ddl_commands()
+    WHERE object_type = 'table' AND object_identity = 'public."IdentityHashKeyState"'
+  ) THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public."IdentityHashKeyState" TO anon, authenticated;
+  END IF;
 END
 $$;
 CREATE EVENT TRIGGER fixture_account_session_grants ON ddl_command_end
