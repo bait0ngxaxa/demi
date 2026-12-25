@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db/prisma";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { getFollowupDetailForProgram } from "@/modules/followups/services/followup-query-service";
-import { createFollowupForProgram as createFollowupForProgramService } from "@/modules/followups/services/followup-service";
+import { createFollowup, createFollowupForProgram as createFollowupForProgramService } from "@/modules/followups/services/followup-service";
 import { createGoalPlanForProgram } from "@/modules/goals/services/goal-service";
 import {
   assignOsmToPatient,
@@ -55,7 +55,7 @@ import {
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import { getHospitalReportingDatasetForExport } from "@/modules/reporting/services/hospital-report-query-service";
 import { submitScreening } from "@/modules/screening/services/screening-service";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
+import { ConfirmationRequiredError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 
 import { dreamCard, healthChoice, microHabit, planReview, routineTable } from "./support/booklet-forms";
 import { bookletGoalPayload, myChangeRoundFive, myChangeRoundOne, oneMonthGoalPayload, oneMonthPlan } from "./support/booklet-forms";
@@ -248,7 +248,7 @@ function vitalsInput(programId: string, overrides: Record<string, unknown> = {})
     patientProgramId: programId,
     roundNumber: 1,
     submissionNonce: randomUUID(),
-    serviceDate: "2026-08-17",
+    serviceDate: "2026-08-17", confirmWarnings: true,
     weight: 74,
     heightCm: 162,
     waistCircumference: 92,
@@ -307,7 +307,7 @@ function followupInput(programId: string, overrides: Record<string, unknown> = {
     followedPlan: true,
     reflectionNote: "ทำตามแผนได้ต่อเนื่อง",
     generalNote: null,
-    serviceDate: "2026-08-20",
+    serviceDate: "2026-08-20", confirmWarnings: true,
     planAdjusted: false,
     hasObstacle: false,
     activityProgress: [],
@@ -462,7 +462,7 @@ describe("Flexible service round writes (FR-2)", () => {
       await completePatientProgramRound(fixture.osm.actor, request(fixture, round));
     }
     await expect(addProgramRound(fixture.osm.actor, { patientProgramId: fixture.programId, submissionNonce: randomUUID() })).rejects.toBeInstanceOf(RoundConflictError);
-    await createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", weight: 70 });
+    await createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", confirmWarnings: true, weight: 70 });
   }, 20_000);
 
   it("D1/D2: a Program Follow-up names its Goal Plan and reports every activity of it, or writes nothing", async () => {
@@ -536,11 +536,11 @@ describe("Flexible service round writes (FR-2)", () => {
     const fixture = await createFixture("fr2-after7");
     await openProgramRound(fixture.programId, 7);
     await addProgramRound(fixture.osm.actor, { patientProgramId: fixture.programId, submissionNonce: randomUUID() });
-    await expect(createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", weight: 70 })).rejects.toBeInstanceOf(RoundConflictError);
+    await expect(createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", confirmWarnings: true, weight: 70 })).rejects.toBeInstanceOf(RoundConflictError);
     const item = await addRoundPlanItem(fixture.osm.actor, { ...request(fixture, 7), stepCode: "CUSTOM", customTitle: "ครั้งเพิ่มเติม" });
     await markCustomItemDone(fixture.osm.actor, { ...request(fixture, 7), planItemId: item.planItemId });
     await completePatientProgramRound(fixture.osm.actor, request(fixture, 7));
-    await createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", weight: 70 });
+    await createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", confirmWarnings: true, weight: 70 });
     await expect(addProgramRound(fixture.osm.actor, { patientProgramId: fixture.programId, submissionNonce: randomUUID() })).rejects.toBeInstanceOf(RoundConflictError);
   });
 
@@ -730,7 +730,7 @@ describe("Program service rounds: must-complete flow (Phase R1)", () => {
       createPatientFinalAssessment(actor, {
         patientProgramId: programId,
         patientHospitalRelationshipId: fixture.relationshipId,
-        serviceDate: "2026-08-21",
+        serviceDate: "2026-08-21", confirmWarnings: true,
         weight: 69,
       }),
       "ต้องจบบริการทุกครั้งที่เปิดไว้ (อย่างน้อย 6 ครั้ง) ก่อนบันทึกการประเมินหลังจบโปรแกรม",
@@ -935,7 +935,7 @@ describe("Program service rounds: must-complete flow (Phase R1)", () => {
       createPatientFinalAssessment(fixture.owner.actor, {
         patientProgramId: programId,
         patientHospitalRelationshipId: fixture.relationshipId,
-        serviceDate: "2026-08-21",
+        serviceDate: "2026-08-21", confirmWarnings: true,
         weight: 69,
       }),
     ).resolves.toMatchObject({ patientProgramId: programId });
@@ -2070,7 +2070,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     await addRoundPlanItem(fixture.osm.actor, { ...request(fixture, 7), stepCode: "CUSTOM", customTitle: "ยังไม่ได้ทำ" });
     await markCustomItemDone(fixture.osm.actor, { ...request(fixture, 7), planItemId: first.planItemId });
     expect(await completePatientProgramRound(fixture.osm.actor, request(fixture, 7))).toMatchObject({ done: 1, skipped: 0, notDone: 1 });
-    await createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", weight: 70 });
+    await createPatientFinalAssessment(fixture.osm.actor, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", confirmWarnings: true, weight: 70 });
     const detail = await getProgramReportingProjection(fixture.osm.actor, fixture.relationshipId, fixture.programId);
     const hospital = await getHospitalReportingDatasetForExport(fixture.owner.actor, { hospitalId: fixture.hospitalId });
     expect(detail.rounds).toHaveLength(7);
@@ -2205,7 +2205,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
       () => addProgramRound(patient, { patientProgramId: fixture.programId, submissionNonce: randomUUID() }),
       () => recordPatientProgramRoundReview(patient, reviewInput(fixture.programId, 1, "HEALTH_PATH")),
       () => createGoalPlanForProgram(patient, { patientProgramId: fixture.programId, submissionNonce: randomUUID(), ...oneMonthGoalPayload() }),
-      () => createPatientFinalAssessment(patient, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", weight: 70 }),
+      () => createPatientFinalAssessment(patient, { patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2026-08-21", confirmWarnings: true, weight: 70 }),
     ]) await expectDenied(operation());
     for (const roles of [[Role.CAREGIVER], [Role.HOSPITAL], [Role.OSM]]) {
       const user = await createUser("fr4-denied");
@@ -2870,5 +2870,166 @@ describe("การเปลี่ยนแปลงของฉัน (G-D13, P
       await expectDenied(recordPatientProgramServiceOneMyChange(denied, { ...nonce(fixture, 1), ...myChangeRoundOne("ไม่มีสิทธิ์") }));
     }
     expect((await prisma.patientProgramServiceOneMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).currentText).toBe("เจ้าหน้าที่บันทึก");
+  }, 20_000);
+});
+
+describe("Confirm an unlikely service date before the save (PostgreSQL)", () => {
+  const dependencies = { now: () => new Date("2026-12-25T05:00:00.000Z") };
+  const bothWarnings = [
+    { code: "BEFORE_PREVIOUS_ROUND", serviceDate: "2025-12-25", previousServiceDate: "2026-12-10", previousRoundNumber: 1 },
+    { code: "OLDER_THAN_30_DAYS", daysAgo: 365 },
+  ];
+
+  beforeAll(async () => { await prisma.$connect(); await clearDatabase(); });
+  afterEach(clearDatabase);
+  afterAll(async () => { await prisma.$disconnect(); });
+
+  async function warningsOf(save: Promise<unknown>): Promise<unknown> {
+    const error: unknown = await save.then(() => null, (reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ConfirmationRequiredError);
+    return error instanceof ConfirmationRequiredError ? error.warnings : null;
+  }
+
+  /** Every row a save could leave behind; audit events hold the round receipts too. */
+  async function written(): Promise<readonly number[]> {
+    return Promise.all([
+      prisma.patientProgramRoundVitals.count(),
+      prisma.patientFollowup.count(),
+      prisma.patientFinalAssessment.count(),
+      prisma.auditEvent.count(),
+    ]);
+  }
+
+  async function confirmedAudits(action: string): Promise<unknown[]> {
+    const events = await prisma.auditEvent.findMany({ where: { action }, select: { metadata: true } });
+    return events.flatMap(({ metadata }) =>
+      metadata && typeof metadata === "object" && "confirmedWarnings" in metadata ? [metadata.confirmedWarnings] : []);
+  }
+
+  async function fixtureWithRoundOne(label: string, serviceDate = "2026-12-10"): Promise<Fixture> {
+    const fixture = await createFixture(label);
+    await recordPatientProgramRoundVitals(
+      fixture.osm.actor, { ...vitalsInput(fixture.programId, { serviceDate }), confirmWarnings: undefined }, dependencies);
+    await skipRestAndComplete(fixture, 1);
+    return fixture;
+  }
+
+  it("vitals: a warning writes nothing, the confirmed attempt with the same nonce saves once and is replayed", async () => {
+    const fixture = await fixtureWithRoundOne("confirm-vitals");
+    const { confirmWarnings: _confirmed, ...input } = vitalsInput(fixture.programId, { roundNumber: 2, serviceDate: "2025-12-25" });
+    void _confirmed;
+    const before = await written();
+
+    expect(await warningsOf(recordPatientProgramRoundVitals(fixture.osm.actor, input, dependencies))).toEqual(bothWarnings);
+    expect(await written()).toEqual(before);
+
+    const saved = await recordPatientProgramRoundVitals(fixture.osm.actor, { ...input, confirmWarnings: true }, dependencies);
+    expect(saved.operation).toBe("RECORDED");
+    // The confirmation is not part of the identity: a replay with or without it finds the first result.
+    for (const replay of [{ ...input, confirmWarnings: true }, input]) {
+      expect(await recordPatientProgramRoundVitals(fixture.osm.actor, replay, dependencies))
+        .toMatchObject({ operation: "ALREADY_RECORDED", roundVitalsId: saved.roundVitalsId });
+    }
+    expect(await prisma.patientProgramRoundVitals.count({ where: { roundNumber: 2 } })).toBe(1);
+    expect(await confirmedAudits("patient_program_round.vitals_recorded")).toEqual(["BEFORE_PREVIOUS_ROUND,OLDER_THAN_30_DAYS"]);
+  });
+
+  it("vitals: refusals win over the confirmation step", async () => {
+    const fixture = await createFixture("confirm-refusals");
+    const old = { serviceDate: "2025-12-25", confirmWarnings: undefined };
+    const save = (overrides: Record<string, unknown>) =>
+      recordPatientProgramRoundVitals(fixture.osm.actor, vitalsInput(fixture.programId, { ...old, ...overrides }), dependencies);
+
+    await expect(save({ serviceDate: "2026-12-26", confirmWarnings: true })).rejects.toMatchObject({ name: "ValidationError" });
+    await expect(save({ roundNumber: 2 })).rejects.toBeInstanceOf(RoundConflictError);
+    // A stale profile version is refused before the user is asked about the date.
+    await expect(save({ preferredName: "ลุงชาย", profileVersion: 9 })).rejects.toBeInstanceOf(RoundConflictError);
+    const stranger = await createOsm(fixture.hospitalId);
+    await expectDenied(recordPatientProgramRoundVitals(stranger.actor, vitalsInput(fixture.programId, old), dependencies));
+    expect(await prisma.patientProgramRoundVitals.count()).toBe(0);
+  });
+
+  it("vitals recorded again: the stored date never warns, a changed one does", async () => {
+    const fixture = await createFixture("confirm-again");
+    const old = vitalsInput(fixture.programId, { serviceDate: "2025-12-25", bloodSugar: null });
+    await recordPatientProgramRoundVitals(fixture.osm.actor, old, dependencies);
+    const again = (overrides: Record<string, unknown>) =>
+      recordPatientProgramRoundVitals(
+        fixture.osm.actor, { ...old, submissionNonce: randomUUID(), confirmWarnings: undefined, ...overrides }, dependencies);
+
+    await expect(again({ bloodSugar: 110 })).resolves.toMatchObject({ operation: "RECORDED" }); // supplement
+    await expect(again({ weight: 75 })).resolves.toMatchObject({ operation: "RECORDED" }); // new value
+    expect(await warningsOf(again({ serviceDate: "2025-12-24" }))).toEqual([{ code: "OLDER_THAN_30_DAYS", daysAgo: 366 }]);
+    await expect(again({ serviceDate: "2026-12-20" })).resolves.toMatchObject({ operation: "RECORDED" });
+  });
+
+  it("Follow-up: compares with all lower rounds, and the next round compares with its date", async () => {
+    const fixture = await fixtureWithRoundOne("confirm-followup");
+    await skipRestAndComplete(fixture, 2); // no service date
+    const input = followupInput(fixture.programId, { serviceDate: "2025-12-25", confirmWarnings: undefined });
+    const before = await written();
+
+    expect(await warningsOf(createFollowupForProgram(fixture.osm.actor, input, dependencies))).toEqual(bothWarnings);
+    expect(await written()).toEqual(before);
+    await expect(createFollowupForProgram(fixture.osm.actor, { ...input, serviceDate: "2026-12-26", confirmWarnings: true }, dependencies))
+      .rejects.toMatchObject({ name: "ValidationError" });
+
+    const saved = await createFollowupForProgram(fixture.osm.actor, { ...input, confirmWarnings: true }, dependencies);
+    for (const replay of [{ ...input, confirmWarnings: true }, input]) {
+      expect((await createFollowupForProgram(fixture.osm.actor, replay, dependencies)).followupId).toBe(saved.followupId);
+    }
+    expect(await prisma.patientFollowup.count()).toBe(1);
+    expect(await confirmedAudits("followup.created")).toEqual(["BEFORE_PREVIOUS_ROUND,OLDER_THAN_30_DAYS"]);
+  });
+
+  it("vitals after a round that has only a Follow-up date", async () => {
+    const fixture = await fixtureWithRoundOne("confirm-followup-only");
+    await skipRestAndComplete(fixture, 2);
+    await createFollowupForProgram(
+      fixture.osm.actor, followupInput(fixture.programId, { serviceDate: "2026-12-20", confirmWarnings: undefined }), dependencies);
+    const detail = await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, fixture.programId, "3");
+    expect(detail.serviceDates).toEqual({ recorded: ["2026-12-20"], previous: { serviceDate: "2026-12-10", roundNumber: 1 } });
+    await skipRestAndComplete(fixture, 3);
+
+    const roundFour = (serviceDate: string) => recordPatientProgramRoundVitals(
+      fixture.osm.actor, vitalsInput(fixture.programId, { roundNumber: 4, serviceDate, confirmWarnings: undefined }), dependencies);
+    expect(await warningsOf(roundFour("2026-12-19"))).toEqual([
+      { code: "BEFORE_PREVIOUS_ROUND", serviceDate: "2026-12-19", previousServiceDate: "2026-12-20", previousRoundNumber: 3 },
+    ]);
+    await expect(roundFour("2026-12-20")).resolves.toMatchObject({ operation: "RECORDED" });
+  });
+
+  it("Follow-up outside a Program: only the 30-day rule", async () => {
+    const fixture = await fixtureWithRoundOne("confirm-outside");
+    const { patientProgramId: _program, followedPlan: _plan, ...payload } = followupInput(fixture.programId, { confirmWarnings: undefined });
+    void _program;
+    void _plan;
+    const input = { ...payload, patientHospitalRelationshipId: fixture.relationshipId, submissionNonce: randomUUID() };
+
+    expect(await warningsOf(createFollowup(fixture.osm.actor, { ...input, serviceDate: "2026-11-24" }, dependencies)))
+      .toEqual([{ code: "OLDER_THAN_30_DAYS", daysAgo: 31 }]);
+    // Exactly 30 days ago, and before round 1 of the Program: no warning.
+    await expect(createFollowup(fixture.osm.actor, { ...input, serviceDate: "2026-11-25" }, dependencies)).resolves.toMatchObject({ roundNumber: 1 });
+  });
+
+  it("Final Assessment: compares with every round, saves once after the confirmation and never twice", async () => {
+    const fixture = await fixtureWithRoundOne("confirm-final");
+    for (let round = 2; round <= 6; round += 1) await skipRestAndComplete(fixture, round);
+    const input = {
+      patientProgramId: fixture.programId, patientHospitalRelationshipId: fixture.relationshipId, serviceDate: "2025-12-25", weight: 70,
+    };
+    const before = await written();
+
+    expect(await warningsOf(createPatientFinalAssessment(fixture.osm.actor, input, dependencies))).toEqual(bothWarnings);
+    expect(await written()).toEqual(before);
+    await expect(createPatientFinalAssessment(fixture.osm.actor, { ...input, serviceDate: "2026-12-26", confirmWarnings: true }, dependencies))
+      .rejects.toMatchObject({ name: "ValidationError" });
+
+    await createPatientFinalAssessment(fixture.osm.actor, { ...input, confirmWarnings: true }, dependencies);
+    // A Final Assessment has no submission nonce: the Program's unique row answers a repeated save.
+    await expect(createPatientFinalAssessment(fixture.osm.actor, { ...input, confirmWarnings: true }, dependencies))
+      .rejects.toBeInstanceOf(ConflictError);
+    expect(await prisma.patientFinalAssessment.count()).toBe(1);
+    expect(await confirmedAudits("patient_final_assessment.created")).toEqual(["BEFORE_PREVIOUS_ROUND,OLDER_THAN_30_DAYS"]);
   }, 20_000);
 });

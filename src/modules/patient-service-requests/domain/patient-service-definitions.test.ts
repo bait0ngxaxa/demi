@@ -1,12 +1,14 @@
-import { PatientServiceCode } from "@prisma/client";
+import { PatientServiceCode, PatientServiceRequestStatus, type PatientServiceRequestSlot } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
 import {
   PATIENT_SERVICE_CODES,
   PATIENT_SERVICE_LABELS,
   PATIENT_SERVICE_REQUEST_SLOT_LABELS,
+  isPreferredDatePassed,
   isValidPreferredDate,
   preferredDateBounds,
+  suggestedVisitTime,
 } from "./patient-service-definitions";
 
 describe("preferredDateBounds (ADR-0023 SR-D6)", () => {
@@ -70,5 +72,40 @@ describe("Patient service definitions (ADR-0023)", () => {
       expect(isValidPreferredDate("2027-03-01", lateDecember)).toBe(true);
       expect(isValidPreferredDate("2027-03-02", lateDecember)).toBe(false);
     });
+  });
+});
+
+describe("overdue service requests", () => {
+  // 23:59:59.999 on 25 December and 00:00 on 26 December in Bangkok.
+  const beforeMidnight = new Date("2026-12-25T16:59:59.999Z");
+  const afterMidnight = new Date("2026-12-25T17:00:00.000Z");
+  const passed = (preferredDate: string | null, now: Date, status: PatientServiceRequestStatus = "PENDING") =>
+    isPreferredDatePassed({ preferredDate, status }, now);
+
+  it("passes at midnight in Bangkok: yesterday, not today or tomorrow", () => {
+    expect([passed("2026-12-24", beforeMidnight), passed("2026-12-25", beforeMidnight), passed("2026-12-26", beforeMidnight)])
+      .toEqual([true, false, false]);
+    expect([passed("2026-12-25", afterMidnight), passed("2026-12-26", afterMidnight)]).toEqual([true, false]);
+    expect(passed(null, afterMidnight)).toBe(false);
+  });
+
+  it("marks open requests only", () => {
+    const marked = Object.values(PatientServiceRequestStatus).filter((status) => passed("2026-12-01", afterMidnight, status));
+    expect(marked.sort()).toEqual(["APPROVED", "PENDING"]);
+  });
+
+  it("suggests the start of the slot only while it is later than now", () => {
+    const suggest = (preferredSlot: PatientServiceRequestSlot | null, now: string, preferredDate: string | null = "2026-12-25") =>
+      suggestedVisitTime({ preferredDate, preferredSlot }, new Date(now));
+
+    expect(suggest("MORNING", "2026-12-25T08:59:59.999+07:00")).toBe("2026-12-25T09:00");
+    expect(suggest("MORNING", "2026-12-25T09:00:00+07:00")).toBeNull();
+    expect(suggest("ANY", "2026-12-25T09:30:00+07:00")).toBeNull();
+    // Today, and the afternoon is still ahead.
+    expect(suggest("AFTERNOON", "2026-12-25T09:30:00+07:00")).toBe("2026-12-25T13:00");
+    expect(suggest("AFTERNOON", "2026-12-25T13:00:00+07:00")).toBeNull();
+    expect(suggest("AFTERNOON", "2026-12-26T00:00:00+07:00")).toBeNull();
+    expect(suggest(null, "2026-12-01T00:00:00+07:00")).toBeNull();
+    expect(suggest("MORNING", "2026-12-01T00:00:00+07:00", null)).toBeNull();
   });
 });

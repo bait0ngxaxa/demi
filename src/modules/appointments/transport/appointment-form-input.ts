@@ -1,3 +1,5 @@
+import { CONFIRM_WARNINGS_FIELD, confirmWarningsInput } from "@/shared/save-warnings/save-warning";
+
 // Moved unchanged from server-actions.ts: a "use server" module may export only async functions, and the
 // form contract tests import these allow-lists and parsers (tests/support/form-contract.ts).
 export const CREATE_FORM_FIELDS = new Set([
@@ -12,6 +14,7 @@ export const CREATE_FORM_FIELDS = new Set([
   "locationType",
   "locationDetail",
   "note",
+  CONFIRM_WARNINGS_FIELD,
 ]);
 
 export const RESCHEDULE_FORM_FIELDS = new Set([
@@ -27,6 +30,7 @@ export const RESCHEDULE_FORM_FIELDS = new Set([
   "locationType",
   "locationDetail",
   "note",
+  CONFIRM_WARNINGS_FIELD,
 ]);
 
 export const TRANSITION_FORM_FIELDS = new Set([
@@ -150,6 +154,7 @@ export function buildCreateInput(formData: FormData): unknown {
     locationType: getNullableString(formData, "locationType"),
     locationDetail: getNullableString(formData, "locationDetail"),
     note: getNullableString(formData, "note"),
+    ...confirmWarningsInput(formData),
   } satisfies Record<string, unknown>;
 }
 
@@ -171,6 +176,7 @@ export function buildRescheduleInput(formData: FormData): unknown {
     locationType: getNullableString(formData, "locationType"),
     locationDetail: getNullableString(formData, "locationDetail"),
     note: getNullableString(formData, "note"),
+    ...confirmWarningsInput(formData),
   } satisfies Record<string, unknown>;
 }
 

@@ -10,7 +10,7 @@ import {
   getPatientSelfLoginHref,
   PATIENT_SELF_SESSION_EXPIRED_MESSAGE,
 } from "@/modules/patient-self/transport/patient-self-session";
-import { ApplicationError } from "@/shared/errors/application-error";
+import { ApplicationError, toNeedsConfirmationState } from "@/shared/errors/application-error";
 
 import {
   APPOINTMENT_TIME_NOT_FUTURE_ERROR,
@@ -213,7 +213,7 @@ export async function createAppointmentAction(
     revalidateAppointmentPaths(result.patientHospitalRelationshipId, result.appointmentId);
     return toSuccessState(result);
   } catch (error: unknown) {
-    return { status: "ERROR", ...mapAppointmentError(error, "create") };
+    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapAppointmentError(error, "create") };
   }
 }
 
@@ -238,7 +238,7 @@ export async function rescheduleAppointmentAction(
     revalidateAppointmentPaths(result.patientHospitalRelationshipId, result.appointmentId);
     return toSuccessState(result);
   } catch (error: unknown) {
-    return { status: "ERROR", ...mapAppointmentError(error, "reschedule") };
+    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapAppointmentError(error, "reschedule") };
   }
 }
 

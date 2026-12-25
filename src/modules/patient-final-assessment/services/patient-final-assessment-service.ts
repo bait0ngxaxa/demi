@@ -7,6 +7,7 @@ import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { isTransientTransactionError } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
+import { assertServiceDateConfirmed } from "@/modules/patient-program-rounds/services/round-service-date-confirmation";
 import { assertRoundsFinished } from "@/modules/patient-program-rounds/services/round-sequencing";
 import { lockActivePatientProgram } from "@/modules/patient-program/services/patient-program-lifecycle-service";
 import { PATIENT_PROGRAM_MANAGE_CAPABILITY } from "@/modules/patient-program/policies/patient-program-policy";
@@ -18,6 +19,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "@/shared/errors/application-error";
+import { confirmedWarningsMetadata } from "@/shared/save-warnings/save-warning";
 import { isServiceDateAfter, serviceDateToUtcDate } from "@/shared/time/service-date";
 
 import {
@@ -180,6 +182,14 @@ async function createInTransaction(
   // FR-2: at least six opened rounds, with every opened round completed.
   await assertRoundsFinished(transaction, locked.program.id, "การประเมินหลังจบโปรแกรม");
 
+  const confirmedWarnings = await assertServiceDateConfirmed(transaction, {
+    serviceDate: normalized.serviceDate,
+    now,
+    confirmWarnings: input.confirmWarnings,
+    patientProgramId: locked.program.id,
+    beforeRoundNumber: null,
+  });
+
   const finalAssessment = await transaction.patientFinalAssessment.create({
     data: {
       patientProgramId: locked.program.id,
@@ -210,6 +220,7 @@ async function createInTransaction(
         patientProgramId: finalAssessment.patientProgramId,
         patientHospitalRelationshipId: finalAssessment.patientHospitalRelationshipId,
         hospitalId: locked.access.target.hospitalId,
+        ...confirmedWarningsMetadata(confirmedWarnings),
       },
     },
     transaction,

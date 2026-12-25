@@ -15,6 +15,7 @@ import type { PatientServiceRequestStatusView } from "@/modules/patient-service-
 import type { PatientServiceCode, PatientServiceRequestSlot } from "@prisma/client";
 import { PATIENT_SERVICE_REQUEST_NOTE_MAX_LENGTH } from "@/modules/patient-service-requests/domain/patient-service-definitions";
 import {
+  PREFERRED_DATE_PASSED_LABEL,
   formatPatientServicePreferredDate,
   formatPatientServiceRequestDate,
   patientServiceLabel,
@@ -325,7 +326,11 @@ export function PatientServiceRequestHistoryItem({
               <dd className="mt-1 break-words text-text">
                 <time dateTime={request.preferredDate}>{formatPatientServicePreferredDate(request.preferredDate)}</time>
                 {" · "}{patientServiceRequestSlotLabel(request.preferredSlot)}
+                {request.preferredDatePassed ? <StatusBadge className="ml-2" variant="warning">{PREFERRED_DATE_PASSED_LABEL}</StatusBadge> : null}
               </dd>
+              {request.preferredDatePassed ? (
+                <dd className="mt-1 text-sm leading-6 text-text-muted">โรงพยาบาลยังยืนยันวันอื่นให้ได้ หรือถอนคำขอนี้แล้วส่งใหม่</dd>
+              ) : null}
             </div>
           ) : null}
           {request.note ? <div className="min-w-0 sm:col-span-2">

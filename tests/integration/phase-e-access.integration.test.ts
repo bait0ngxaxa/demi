@@ -127,7 +127,7 @@ async function bindLine(actor: ActorContext, optIn = true): Promise<string> {
 }
 
 function appointmentInput(relationshipId: string): Record<string, unknown> {
-  return { patientHospitalRelationshipId: relationshipId, submissionNonce: randomUUID(), scheduledAt: "2026-10-20T10:00:00+07:00", type: "FOLLOW_UP", responsibleUserId: null, locationType: "CLINIC", durationMinutes: 30 };
+  return { patientHospitalRelationshipId: relationshipId, submissionNonce: randomUUID(), confirmWarnings: true, scheduledAt: "2026-10-20T10:00:00+07:00", type: "FOLLOW_UP", responsibleUserId: null, locationType: "CLINIC", durationMinutes: 30 };
 }
 
 async function cleanup(): Promise<void> {
@@ -645,7 +645,7 @@ describe("Phase E access decisions (PostgreSQL)", () => {
     function move(f: Fixture, appointment: { appointmentId: string; updatedAt: Date }, overrides: Record<string, unknown>) {
       return rescheduleAppointment(f.owner, {
         patientHospitalRelationshipId: f.relationshipId, appointmentId: appointment.appointmentId, expectedUpdatedAt: appointment.updatedAt.toISOString(),
-        scheduledAt: "2026-10-21T10:00:00+07:00", type: "FOLLOW_UP", responsibleUserId: null, locationType: "HOME_VISIT", durationMinutes: 30, ...overrides,
+        scheduledAt: "2026-10-21T10:00:00+07:00", type: "FOLLOW_UP", responsibleUserId: null, locationType: "HOME_VISIT", durationMinutes: 30, confirmWarnings: true, ...overrides,
       }, dependencies);
     }
 

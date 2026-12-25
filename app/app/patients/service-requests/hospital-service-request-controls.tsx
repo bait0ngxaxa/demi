@@ -6,18 +6,21 @@ import { AssigneeSearchPicker, type AssigneeOption } from "@/components/assignee
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SaveWarningList } from "@/components/ui/save-warning-dialog";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { APPOINTMENT_DEFAULT_DURATION_MINUTES } from "@/modules/appointments/domain/appointment-definitions";
 import { PATIENT_SERVICE_REQUEST_REJECTION_REASON_MAX_LENGTH } from "@/modules/patient-service-requests/domain/patient-service-definitions";
 import {
+  PREFERRED_DATE_PASSED_LABEL,
   formatPatientServicePreferredDate,
   patientServiceLabel,
   patientServiceRequestSlotLabel,
-  preferredSlotDateTimeInput,
 } from "@/modules/patient-service-requests/presentation/patient-service-request-presentation";
 import type { HospitalPatientServiceRequestView } from "@/modules/patient-service-requests/services/patient-service-request-service";
 import type { PatientServiceMutationActionState } from "@/modules/patient-service-requests/transport/action-state";
 import { searchServiceRequestOsmCandidatesAction } from "@/modules/patient-service-requests/transport/server-actions";
+import { CONFIRM_WARNINGS_FIELD } from "@/shared/save-warnings/save-warning";
 
 const inputClassName = "min-h-11 w-full rounded-control border border-border bg-surface px-3 py-2 text-base text-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
 const labelClassName = "block space-y-1 text-sm font-semibold text-text";
@@ -78,13 +81,13 @@ export function HospitalPatientServiceRequestReviewControls({
   );
   const osmUserId = selectedOsm?.id ?? "";
   const pickerFormId = `${useId()}-osm-picker`;
-  const [scheduledAtLocal, setScheduledAtLocal] = useState(
-    preferredSlotDateTimeInput(request.preferredDate, request.preferredSlot),
-  );
+  const [scheduledAtLocal, setScheduledAtLocal] = useState(request.suggestedVisitTime ?? "");
   const [durationMinutes, setDurationMinutes] = useState(String(APPOINTMENT_DEFAULT_DURATION_MINUTES));
   const [locationDetail, setLocationDetail] = useState("");
   const [appointmentNote, setAppointmentNote] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
+  // The answer whose warnings no longer fit the form, because the time, the duration or the อสม. changed after it.
+  const [outdatedMutation, setOutdatedMutation] = useState<HospitalServiceRequestResolvedMutation>(null);
   const dateTimeRef = useRef<HTMLInputElement>(null);
   const rejectionReasonRef = useRef<HTMLTextAreaElement>(null);
 
@@ -101,6 +104,9 @@ export function HospitalPatientServiceRequestReviewControls({
     ? resolvedMutation.state
     : null;
   const confirmError = confirmResult?.status === "ERROR" && !confirmResult.conflict ? confirmResult.message : null;
+  const overlapWarnings = confirmResult?.status === "NEEDS_CONFIRMATION" && resolvedMutation !== outdatedMutation
+    ? confirmResult.warnings
+    : [];
   const rejectError = rejectResult?.status === "ERROR" && !rejectResult.conflict ? rejectResult.message : null;
   const resolvedDecision = resolvedMutation?.requestId === requestId && resolvedMutation.kind === dialogMode
     ? resolvedMutation.state
@@ -132,14 +138,26 @@ export function HospitalPatientServiceRequestReviewControls({
           description="ตรวจสอบรายละเอียดการเยี่ยมและนัดหมาย ก่อนยืนยันเพื่อสร้างนัดหมายให้ อสม."
           dismissible={!disabled}
           footer={(
+            <>
+            {overlapWarnings.length > 0 ? (
+              <SaveWarningList className="mb-3" heading="ยังไม่ได้สร้างนัด เวลานี้ซ้อนกับนัดอื่น" warnings={overlapWarnings} />
+            ) : null}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button disabled={disabled} form={`confirm-request-${requestId}`} onClick={() => setDialogMode(null)} size="compact" type="button" variant="secondary">
                 ยกเลิก
               </Button>
-              <Button disabled={disabled || !osmUserId || !scheduledAtLocal} form={`confirm-request-${requestId}`} size="compact" type="submit">
-                ยืนยันนัดและสร้างนัดหมาย
+              <Button
+                disabled={disabled || !osmUserId || !scheduledAtLocal}
+                form={`confirm-request-${requestId}`}
+                name={overlapWarnings.length > 0 ? CONFIRM_WARNINGS_FIELD : undefined}
+                size="compact"
+                type="submit"
+                value={overlapWarnings.length > 0 ? "true" : undefined}
+              >
+                {overlapWarnings.length > 0 ? "ยืนยันนัดแม้เวลาซ้อน" : "ยืนยันนัดและสร้างนัดหมาย"}
               </Button>
             </div>
+            </>
           )}
           initialFocusRef={dateTimeRef}
           onRequestClose={() => setDialogMode(null)}
@@ -152,7 +170,7 @@ export function HospitalPatientServiceRequestReviewControls({
               <div><dt className="text-sm text-text-muted">ผู้ป่วย</dt><dd className="mt-1 font-semibold text-text">{request.patientName}</dd></div>
               <div><dt className="text-sm text-text-muted">โรงพยาบาล</dt><dd className="mt-1 font-semibold text-text">{request.hospitalName}</dd></div>
               <div><dt className="text-sm text-text-muted">บริการที่ขอ</dt><dd className="mt-1 text-text">{patientServiceLabel(request.serviceCode)}</dd></div>
-              <div><dt className="text-sm text-text-muted">วันที่และช่วงเวลาที่ผู้ป่วยสะดวก</dt><dd className="mt-1 text-text">{preferredVisit}</dd></div>
+              <div><dt className="text-sm text-text-muted">วันที่และช่วงเวลาที่ผู้ป่วยสะดวก</dt><dd className="mt-1 text-text">{preferredVisit}{request.preferredDatePassed ? <StatusBadge className="ml-2" variant="warning">{PREFERRED_DATE_PASSED_LABEL}</StatusBadge> : null}</dd></div>
               <div><dt className="text-sm text-text-muted">อสม. ที่ผู้ป่วยต้องการ</dt><dd className="mt-1 text-text">{request.preferredOsmName ?? "ไม่ได้ระบุ"}</dd></div>
               <div><dt className="text-sm text-text-muted">อสม. ผู้ดูแลปัจจุบัน</dt><dd className="mt-1 text-text">{request.currentOsmName ?? "ยังไม่มีผู้ดูแล"}</dd></div>
               {request.note ? <div className="sm:col-span-2"><dt className="text-sm text-text-muted">หมายเหตุจากผู้ป่วย</dt><dd className="mt-1 break-words text-text">{request.note}</dd></div> : null}
@@ -171,7 +189,7 @@ export function HospitalPatientServiceRequestReviewControls({
                   formId={pickerFormId}
                   hospitalId={request.hospitalId}
                   inputName={`osm-candidate-${requestId}`}
-                  onSelect={setSelectedOsm}
+                  onSelect={(option) => { setSelectedOsm(option); setOutdatedMutation(resolvedMutation); }}
                   pinned={currentOsm ? { option: currentOsm, label: "ผู้ดูแลปัจจุบัน" } : null}
                   search={(query, page) => searchServiceRequestOsmCandidatesAction(requestId, query, page)}
                   selected={selectedOsm}
@@ -184,7 +202,7 @@ export function HospitalPatientServiceRequestReviewControls({
                   className={inputClassName}
                   disabled={disabled}
                   id={`confirm-at-${requestId}`}
-                  onChange={(event) => setScheduledAtLocal(event.currentTarget.value)}
+                  onChange={(event) => { setScheduledAtLocal(event.currentTarget.value); setOutdatedMutation(resolvedMutation); }}
                   ref={dateTimeRef}
                   required
                   type="datetime-local"
@@ -206,7 +224,7 @@ export function HospitalPatientServiceRequestReviewControls({
               </dl>
               <label className={labelClassName} htmlFor={`confirm-duration-${requestId}`}>
                 <span>ระยะเวลา (นาที, ไม่บังคับ)</span>
-                <input className={inputClassName} disabled={disabled} id={`confirm-duration-${requestId}`} max={480} min={5} name="durationMinutes" onChange={(event) => setDurationMinutes(event.currentTarget.value)} type="number" value={durationMinutes} />
+                <input className={inputClassName} disabled={disabled} id={`confirm-duration-${requestId}`} max={480} min={5} name="durationMinutes" onChange={(event) => { setDurationMinutes(event.currentTarget.value); setOutdatedMutation(resolvedMutation); }} type="number" value={durationMinutes} />
               </label>
               <label className={labelClassName} htmlFor={`confirm-location-${requestId}`}>
                 <span>รายละเอียดสถานที่ (ไม่บังคับ)</span>

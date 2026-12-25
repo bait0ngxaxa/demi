@@ -20,6 +20,7 @@ import {
 import { PATIENT_PROGRAM_MANAGE_CAPABILITY } from "@/modules/patient-program/policies/patient-program-policy";
 import { toProgramRoundNumber } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { RoundConflictError } from "@/modules/patient-program-rounds/domain/round-conflict-error";
+import { assertServiceDateConfirmed } from "@/modules/patient-program-rounds/services/round-service-date-confirmation";
 import { assertFollowupRoundWritable, currentOpenRound } from "@/modules/patient-program-rounds/services/round-sequencing";
 import { lockActivePatientProgram } from "@/modules/patient-program/services/patient-program-lifecycle-service";
 import {
@@ -29,6 +30,7 @@ import {
   InfrastructureError,
   ValidationError,
 } from "@/shared/errors/application-error";
+import { confirmedWarningsMetadata } from "@/shared/save-warnings/save-warning";
 import { isServiceDateAfter, serviceDateToUtcDate } from "@/shared/time/service-date";
 
 import type { FollowupProgressStatus } from "../domain/followup-definitions";
@@ -455,6 +457,14 @@ async function createInTransaction(
   // After round sequencing, so a refused round reports its own reason; still before any write.
   await assertGoalActivityProgress(transaction, authoritativeActor, normalized);
 
+  const confirmedWarnings = await assertServiceDateConfirmed(transaction, {
+    serviceDate: normalized.serviceDate,
+    now,
+    confirmWarnings: input.confirmWarnings,
+    patientProgramId: normalized.patientProgramId,
+    beforeRoundNumber: toProgramRoundNumber(roundNumber),
+  });
+
   const followup = await transaction.patientFollowup.create({
     data: {
       patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
@@ -516,6 +526,7 @@ async function createInTransaction(
         roundNumber: followup.roundNumber,
         ...(normalized.appointmentId ? { appointmentId: normalized.appointmentId } : {}),
         ...(normalized.sourceGoalPlanId ? { sourceGoalPlanId: normalized.sourceGoalPlanId } : {}),
+        ...confirmedWarningsMetadata(confirmedWarnings),
       },
     },
     transaction,

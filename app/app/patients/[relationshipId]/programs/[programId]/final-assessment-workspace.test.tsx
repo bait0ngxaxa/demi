@@ -54,6 +54,8 @@ let root: Root;
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 });
 
 afterEach(() => {
@@ -116,5 +118,31 @@ describe("Final Assessment form clinical value limits (N3)", () => {
 
     expect(input("cvdRiskScore").min).toBe("0");
     expect(input("cvdRiskScore").max).toBe("100");
+  });
+});
+
+describe("Final Assessment form: confirm an unlikely service date", () => {
+  it("asks once, keeps the values and sends the confirmed form", async () => {
+    mocks.create
+      .mockResolvedValueOnce({ status: "NEEDS_CONFIRMATION", warnings: [{ code: "OLDER_THAN_30_DAYS", daysAgo: 40 }] })
+      .mockResolvedValueOnce({ status: "IDLE" });
+    mount();
+    const weight = input("weight");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(weight, "70");
+      weight.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
+
+    const dialog = container.querySelector("dialog");
+    expect(dialog?.textContent).toContain("วันที่นี้ย้อนหลัง 40 วัน");
+    expect(container.querySelector("form [role='alert']")).toBeNull();
+    const confirm = [...(dialog?.querySelectorAll("button") ?? [])].find((button) => button.textContent === "บันทึกด้วยวันที่นี้");
+    await act(async () => confirm?.click());
+
+    const [first, second] = mocks.create.mock.calls.map((call) => Object.fromEntries(call[1].entries()));
+    expect(second).toEqual({ ...first, confirmWarnings: "true" });
+    expect(first).toMatchObject({ weight: "70" });
+    expect(container.querySelector("dialog")).toBeNull();
   });
 });

@@ -1,3 +1,5 @@
+import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
+
 export type PatientProgramRoundActionErrorCode =
   | "INVALID_INPUT"
   | "UNAUTHENTICATED"
@@ -8,6 +10,7 @@ export type PatientProgramRoundActionErrorCode =
 
 export type PatientProgramRoundActionState =
   | { status: "IDLE" }
+  | NeedsConfirmationState
   | {
       status: "ERROR";
       code: PatientProgramRoundActionErrorCode;

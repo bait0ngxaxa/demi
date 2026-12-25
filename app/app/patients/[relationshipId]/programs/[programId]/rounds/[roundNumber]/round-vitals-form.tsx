@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
+import { SaveWarningDialog } from "@/components/ui/save-warning-dialog";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/body-mass-index";
@@ -130,7 +131,10 @@ export function RoundVitalsForm({
     </Button>
   );
 
+  const serviceDateFieldId = `round-${roundNumber}-service-date`;
+
   return (
+    <>
     <form action={action} onSubmit={submitPreservingInput(action)} ref={formRef}>
       <input name="patientHospitalRelationshipId" type="hidden" value={patientHospitalRelationshipId} />
       <input name="patientProgramId" type="hidden" value={patientProgramId} />
@@ -178,12 +182,12 @@ export function RoundVitalsForm({
         {supplement ? (
           <input name="serviceDate" type="hidden" value={supplement.serviceDate} />
         ) : (
-          <label className="mt-5 block max-w-sm space-y-2 text-sm font-semibold text-text" htmlFor={`round-${roundNumber}-service-date`}>
+          <label className="mt-5 block max-w-sm space-y-2 text-sm font-semibold text-text" htmlFor={serviceDateFieldId}>
             <span>{patientMode ? "วันที่วัด" : "วันที่ให้บริการ"}</span>
             <input
               className={inputClassName}
               defaultValue={defaultServiceDate ?? todayServiceDate}
-              id={`round-${roundNumber}-service-date`}
+              id={serviceDateFieldId}
               max={todayServiceDate}
               name="serviceDate"
               required
@@ -258,5 +262,18 @@ export function RoundVitalsForm({
       {/* The form's last child either way; StickyActionBar adds nothing from lg, so desktop is the plain row. */}
       {stickySubmit ? <StickyActionBar className="mt-6">{submit}</StickyActionBar> : <div className="mt-6">{submit}</div>}
     </form>
+    <SaveWarningDialog
+      confirmLabel="บันทึกด้วยวันที่นี้"
+      description={patientMode ? "ตรวจสอบวันที่วัดอีกครั้ง หากถูกต้องแล้วบันทึกได้" : "ตรวจสอบวันที่ให้บริการอีกครั้ง หากถูกต้องแล้วบันทึกได้"}
+      dispatch={action}
+      fieldId={serviceDateFieldId}
+      formRef={formRef}
+      heading="วันที่นี้อาจไม่ถูกต้อง"
+      pending={pending}
+      state={state}
+      title="ยืนยันวันที่ก่อนบันทึก"
+      unknownOutcome={unknownOutcome}
+    />
+    </>
   );
 }

@@ -14,6 +14,7 @@ import {
 
 import {
   captureSubmittedFormData,
+  clickButton,
   expectFormContract,
   installFormContractEnvironment,
   interactWithForm,
@@ -99,7 +100,7 @@ describe("Appointment form ↔ appointment server actions", () => {
       interact: fillDetails,
     });
 
-    expect(expectFormContract(payload, { fields: CREATE_FORM_FIELDS, parse: buildCreateInput, schema: appointmentCreateRequestSchema }))
+    expect(expectFormContract(payload, { fields: CREATE_FORM_FIELDS, notPosted: ["confirmWarnings"], parse: buildCreateInput, schema: appointmentCreateRequestSchema }))
       .toMatchObject({ scheduledAt: "2026-11-25T09:30:00+07:00", durationMinutes: 45, locationDetail: "ห้องตรวจ 3", serviceCode: null });
   });
 
@@ -114,7 +115,7 @@ describe("Appointment form ↔ appointment server actions", () => {
       },
     });
 
-    const parsed = expectFormContract(payload, { fields: CREATE_FORM_FIELDS, parse: buildCreateInput, schema: appointmentCreateRequestSchema });
+    const parsed = expectFormContract(payload, { fields: CREATE_FORM_FIELDS, notPosted: ["confirmWarnings"], parse: buildCreateInput, schema: appointmentCreateRequestSchema });
     expect(parsed).toMatchObject({ serviceCode: expect.any(String) });
   });
 
@@ -127,7 +128,7 @@ describe("Appointment form ↔ appointment server actions", () => {
 
     expect(expectFormContract(payload, {
       fields: RESCHEDULE_FORM_FIELDS,
-      notPosted: ["rescheduleRequestId"],
+      notPosted: ["rescheduleRequestId", "confirmWarnings"],
       parse: buildRescheduleInput,
       schema: appointmentRescheduleRequestSchema,
     })).toMatchObject({ appointmentId: ids.appointment, expectedUpdatedAt: existing.updatedAt, durationMinutes: 45 });
@@ -149,7 +150,7 @@ describe("Appointment form ↔ appointment server actions", () => {
       interact: fillDetails,
     });
 
-    expect(expectFormContract(payload, { fields: RESCHEDULE_FORM_FIELDS, parse: buildRescheduleInput, schema: appointmentRescheduleRequestSchema }))
+    expect(expectFormContract(payload, { fields: RESCHEDULE_FORM_FIELDS, notPosted: ["confirmWarnings"], parse: buildRescheduleInput, schema: appointmentRescheduleRequestSchema }))
       .toMatchObject({ rescheduleRequestId: ids.rescheduleRequest });
   });
 });
@@ -234,5 +235,67 @@ describe("Appointment form actions (StickyActionBar)", () => {
     expect(form?.querySelectorAll('button[type="submit"]')).toHaveLength(1);
     expect([...(bar?.querySelectorAll("a") ?? [])].map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["ยกเลิก", cancelHref]]);
     expect(bar?.previousElementSibling?.textContent).toContain("ตรวจสอบก่อนบันทึก");
+  });
+});
+
+describe("Overlapping appointments: warn, then confirm", () => {
+  const needsConfirmation = () => ({
+    status: "NEEDS_CONFIRMATION",
+    warnings: [{
+      code: "APPOINTMENT_OVERLAP", assigneeBusy: true, patientBusy: false,
+      startsAt: "2026-11-25T02:30:00.000Z", endsAt: "2026-11-25T03:00:00.000Z",
+    }],
+  });
+  const warningText = "ผู้รับผิดชอบคนนี้มีนัดอื่น 25 พฤศจิกายน 2569 09:30–10:00 น.";
+  const payloads = (action: typeof actions.create): Record<string, unknown>[] =>
+    action.mock.calls.map((call) => Object.fromEntries((call[1] as FormData).entries()));
+
+  it.each(["create", "reschedule"] as const)("%s confirms with the same form and identity", async (mode) => {
+    const action = actions[mode];
+    action.mockImplementationOnce(async () => needsConfirmation());
+    await interactWithForm({
+      render: () => mode === "create"
+        ? <AppointmentForm {...common} mode="create" submissionNonce={ids.nonce} />
+        : <AppointmentForm {...common} appointment={existing} mode="reschedule" />,
+      interact: async (container) => {
+        fillDetails(container);
+        await settleForm();
+        expect(container.querySelectorAll("dialog")).toHaveLength(1);
+        expect(container.querySelector("dialog")?.textContent).toContain(warningText);
+        expect(container.querySelector("form [role='alert']")).toBeNull();
+        expect(actions.router.refresh).not.toHaveBeenCalled();
+        clickButton(container, "ยืนยันนัดแม้เวลาซ้อน");
+        await settleForm();
+        expect(container.querySelector("dialog")).toBeNull();
+      },
+    });
+
+    const [first, second] = payloads(action);
+    expect(first).not.toHaveProperty("confirmWarnings");
+    expect(second).toEqual({ ...first, confirmWarnings: "true" });
+  });
+
+  it("goes back to the time with every value kept, and checks a changed time again", async () => {
+    actions.create.mockImplementation(async () => needsConfirmation());
+    await interactWithForm({
+      render: () => <AppointmentForm {...common} mode="create" submissionNonce={ids.nonce} />,
+      interact: async (container) => {
+        fillDetails(container);
+        await settleForm();
+        clickButton(container, "กลับไปแก้ไข");
+        const time = container.querySelector<HTMLInputElement>("#appointment-scheduled-at");
+        expect(document.activeElement).toBe(time);
+        expect(time?.value).toBe("2026-11-25T09:30");
+        expect(container.querySelector<HTMLTextAreaElement>("#appointment-note")?.value).toBe("งดอาหารก่อนเจาะเลือด");
+
+        setFieldValue(time, "2026-11-25T11:00");
+        const form = container.querySelector("form");
+        submitForm(form, form?.querySelector<HTMLButtonElement>('button[type="submit"]'));
+        await settleForm();
+        expect(container.querySelectorAll("dialog")).toHaveLength(1);
+      },
+    });
+    expect(payloads(actions.create)[1]).toMatchObject({ scheduledAt: "2026-11-25T11:00:00+07:00" });
+    expect(payloads(actions.create)[1]).not.toHaveProperty("confirmWarnings");
   });
 });

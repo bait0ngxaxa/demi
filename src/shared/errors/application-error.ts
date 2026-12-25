@@ -1,3 +1,5 @@
+import type { NeedsConfirmationState, SaveWarning } from "../save-warnings/save-warning";
+
 export type ApplicationErrorCode =
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
@@ -35,6 +37,27 @@ export class ValidationError extends ApplicationError {
     super("VALIDATION", message);
     this.name = "ValidationError";
   }
+}
+
+/**
+ * The save is allowed, but the user should confirm it first. Thrown before the first write, so nothing is saved.
+ * A caller that does not know it reports an ordinary validation error.
+ */
+export class ConfirmationRequiredError extends ValidationError {
+  readonly warnings: readonly SaveWarning[];
+
+  constructor(warnings: readonly SaveWarning[]) {
+    super("The submitted data needs a confirmation");
+    this.name = "ConfirmationRequiredError";
+    this.warnings = warnings;
+  }
+}
+
+/** The action state of an unconfirmed save, or null for every other error. */
+export function toNeedsConfirmationState(error: unknown): NeedsConfirmationState | null {
+  return error instanceof ConfirmationRequiredError
+    ? { status: "NEEDS_CONFIRMATION", warnings: error.warnings }
+    : null;
 }
 
 export class ConflictError extends ApplicationError {

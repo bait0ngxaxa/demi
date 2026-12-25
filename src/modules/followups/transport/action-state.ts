@@ -1,5 +1,8 @@
+import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
+
 export type FollowupActionState =
   | { status: "IDLE" }
+  | NeedsConfirmationState
   | {
       status: "ERROR";
       code: "INVALID_INPUT" | "FORBIDDEN" | "CONFLICT" | "UNAVAILABLE";

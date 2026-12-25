@@ -110,6 +110,8 @@ const vitalsProps = {
   submissionNonce: ids.nonce,
   todayServiceDate: "2026-11-02",
 };
+// Posted only by the confirm button of the save-warning dialog (round-vitals-form.test.tsx).
+const unconfirmed = "confirmWarnings";
 const vitalsContract = { fields: VITALS_FORM_FIELDS, parse: buildVitalsInput, schema: roundVitalsRequestSchema };
 const profileFields = ["preferredName", "occupation", "profileVersion"];
 
@@ -128,7 +130,7 @@ describe("Round vitals form ↔ recordPatientProgramRoundVitalsAction", () => {
       },
     });
 
-    expect(expectFormContract(payload, { ...vitalsContract, notPosted: profileFields })).toMatchObject({
+    expect(expectFormContract(payload, { ...vitalsContract, notPosted: [...profileFields, unconfirmed] })).toMatchObject({
       patientProgramId: ids.program,
       roundNumber: 2,
       weight: 68.5,
@@ -156,7 +158,7 @@ describe("Round vitals form ↔ recordPatientProgramRoundVitalsAction", () => {
       },
     });
 
-    expect(expectFormContract(payload, vitalsContract))
+    expect(expectFormContract(payload, { ...vitalsContract, notPosted: [unconfirmed] }))
       .toMatchObject({ roundNumber: 1, preferredName: "ลุงชาย", occupation: "เกษตรกร", profileVersion: 3, weight: 70 });
   });
 
@@ -177,7 +179,7 @@ describe("Round vitals form ↔ recordPatientProgramRoundVitalsAction", () => {
       },
     });
 
-    expect(expectFormContract(payload, { ...vitalsContract, notPosted: ["preferredName", "occupation"] }))
+    expect(expectFormContract(payload, { ...vitalsContract, notPosted: ["preferredName", "occupation", unconfirmed] }))
       .toMatchObject({ roundNumber: 1, bloodSugar: 98, preferredName: null });
   });
 
@@ -197,7 +199,7 @@ describe("Round vitals form ↔ recordPatientProgramRoundVitalsAction", () => {
       },
     });
 
-    expect(expectFormContract(payload, { ...vitalsContract, notPosted: profileFields }))
+    expect(expectFormContract(payload, { ...vitalsContract, notPosted: [...profileFields, unconfirmed] }))
       .toMatchObject({ serviceDate: "2026-10-30", weight: 68, bloodSugar: null, systolicBloodPressure: 130 });
   });
 
@@ -215,7 +217,7 @@ describe("Round vitals form ↔ recordPatientProgramRoundVitalsAction", () => {
 
     expect(expectFormContract(payload, {
       ...vitalsContract,
-      notPosted: [...profileFields, "weight", "heightCm", "systolicBloodPressure", "diastolicBloodPressure"],
+      notPosted: [...profileFields, unconfirmed, "weight", "heightCm", "systolicBloodPressure", "diastolicBloodPressure"],
     })).toMatchObject({ serviceDate: "2026-10-30", bloodSugar: 110, waistCircumference: null, weight: null });
   });
 });

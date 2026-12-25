@@ -27,6 +27,7 @@ import {
   type PatientProgramServiceOneProjection,
 } from "@/modules/patient-program/services/patient-program-service-one-query-service";
 import { ApplicationError, NotFoundError } from "@/shared/errors/application-error";
+import type { PreviousServiceDate } from "@/shared/time/service-date-warnings";
 
 import { screeningAnswersInstrument } from "@/modules/screening/domain/screening-outcome";
 
@@ -45,6 +46,7 @@ import {
   toFollowupRoundNumber,
   toProgramRoundNumber,
 } from "../domain/round-catalog";
+import { latestRoundServiceDate, serviceDatesOfRound } from "../domain/round-service-dates";
 import {
   computeRoundStatus,
   followupHoldsVitals,
@@ -183,6 +185,8 @@ export type ProgramRoundDetail = {
   status: RoundStatus;
   planChoices?: readonly { code: keyof typeof ROUND_ITEM_CATALOG; label: string; unavailableReason: string | null; recommended: boolean }[];
   vitals: RoundVitalsView | null;
+  /** The service dates (YYYY-MM-DD) that ending this round freezes, and the latest one of the rounds before it. */
+  serviceDates: { recorded: readonly string[]; previous: PreviousServiceDate | null };
   /**
    * FR-7: steps whose record of this round (its vitals row or per-round tool row, complete or not) was made
    * by someone other than the patient. The patient cannot replace such a record.
@@ -922,6 +926,10 @@ export function buildProgramRoundDetail(
     status,
     planChoices: Object.values(ROUND_ITEM_CATALOG).filter((item) => !item.retired).map((item) => ({ code: item.code, label: item.code === "CUSTOM" ? "อื่น ๆ (กำหนดเอง)" : item.label, unavailableReason: roundPlanItemUnavailableReason(facts, roundNumber, item.code), recommended: roundGuideline(roundNumber).some((step) => step.code === item.code) && !status.steps.some((step) => step.code === item.code) })),
     vitals: buildRoundVitalsView(program, roundNumber, options),
+    serviceDates: {
+      recorded: serviceDatesOfRound(program, roundNumber),
+      previous: latestRoundServiceDate(program, roundNumber),
+    },
     staffRecordedSteps: staffRecordedRoundSteps(program, roundNumber),
     vitalsForm: {
       heightEditable: isGuidelineHeightEntryRound(roundNumber),

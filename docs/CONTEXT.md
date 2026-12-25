@@ -195,6 +195,7 @@ Shared code is in `src/lib/`, `src/shared/` and `src/components/`. Routes are in
 - A round ends only with at least one done item. The rest is recorded as `NOT_DONE_AT_CLOSE`. A completed round is frozen, except for the staff-entered Achieve score.
 - The assigned อสม., MEMBER and OWNER record and edit plans. The patient may record allowed items in the open round, and never overwrites a staff record. Staff see “ผู้ป่วยบันทึกเอง”.
 - A Final Assessment needs at least six opened rounds, all completed.
+- A service date in the future is refused. One before the latest date of the earlier rounds, or more than 30 days ago, is saved only after the user confirms a warning (vitals, Follow-up, Final Assessment); the stored date of vitals recorded again is not asked about twice, and ending a round only shows the same warnings.
 - A Baseline can be edited until a Program uses it, and is then immutable.
 - The round strip and step timeline are shared components (`src/modules/patient-program-rounds/presentation/round-strip.tsx`) with one look for staff, patients and caregivers. Patient and caregiver projections are allowlists: they never carry the Achieve score, recorder names, clinical answers, free-text notes or staff controls.
 - PAM and PROMs keep the versioned booklet forms in `src/modules/screening/`. Official wording is still pending ([HANDOFF](./HANDOFF.md)).
@@ -211,8 +212,10 @@ Shared code is in `src/lib/`, `src/shared/` and `src/components/`. Routes are in
 
 - An appointment comes from a staff booking or from a patient request that an operator confirms. It has one assignee: any operator, or any ACTIVE อสม. of the Hospital. It shows who made it (ผู้นัดหมาย).
 - An appointment cannot be created in, or moved to, the past: the time must be later than now, for staff, an อสม. and a confirmed request alike. An overdue appointment can still be edited without moving it.
+- A booking or a move that overlaps another SCHEDULED appointment of the same assignee or patient in the same Hospital is saved only after the user confirms a warning; it is never refused. The warning says who is busy and when, without a name, and says nothing about other Hospitals.
 - The assigned อสม. accepts or asks to reschedule. The patient acknowledges or asks to reschedule or cancel; an operator decides.
 - A request states a preferred date (from tomorrow to 60 days ahead) and a part of the day; staff set the exact time. A second open request for the same service is refused. Rejecting needs a reason, which the patient sees. A one-off visit never changes the patient's assigned อสม. Caregivers do not make requests.
+- An open request whose preferred date is before today in Bangkok is marked “เลยวันที่สะดวกแล้ว” for both sides and stays open; it is never closed automatically. The confirm dialog suggests a time only while it is later than now.
 
 ### End and reopen care
 

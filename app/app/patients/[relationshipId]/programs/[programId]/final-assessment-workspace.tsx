@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
+import { SaveWarningDialog } from "@/components/ui/save-warning-dialog";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
@@ -74,7 +75,7 @@ function ActionFeedback({
 }: {
   state: PatientFinalAssessmentActionState;
 }): React.JSX.Element | null {
-  if (state.status === "IDLE") {
+  if (state.status === "IDLE" || state.status === "NEEDS_CONFIRMATION") {
     return null;
   }
 
@@ -209,6 +210,18 @@ function FinalAssessmentForm({
           </Button>
         </div>
       </form>
+      <SaveWarningDialog
+        confirmLabel="บันทึกด้วยวันที่นี้"
+        description="ตรวจสอบวันที่ประเมินอีกครั้ง Final Assessment บันทึกแล้วแก้ไขไม่ได้"
+        dispatch={action}
+        fieldId="final-assessment-service-date"
+        formRef={formRef}
+        heading="วันที่นี้อาจไม่ถูกต้อง"
+        pending={pending}
+        state={state}
+        title="ยืนยันวันที่ก่อนบันทึก"
+        unknownOutcome={unknownOutcome}
+      />
     </Panel>
   );
 }

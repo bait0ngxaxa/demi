@@ -1,4 +1,4 @@
-import type { PatientServiceCode, PatientServiceRequestSlot } from "@prisma/client";
+import type { PatientServiceCode, PatientServiceRequestSlot, PatientServiceRequestStatus } from "@prisma/client";
 
 import { serviceDateToUtcDate, toServiceDateOnly } from "@/shared/time/service-date";
 
@@ -52,4 +52,38 @@ export function preferredDateBounds(now: Date): { min: string; max: string } {
     min: addCalendarDays(today, 1),
     max: addCalendarDays(today, PREFERRED_DATE_MAX_DAYS_AHEAD),
   };
+}
+
+/**
+ * An open request whose preferred date (YYYY-MM-DD) is before today in Bangkok. It stays open: the hospital can still
+ * confirm another day or reject it, and the patient can withdraw it.
+ */
+export function isPreferredDatePassed(
+  request: { preferredDate: string | null; status: PatientServiceRequestStatus },
+  now: Date,
+): boolean {
+  return (
+    (request.status === "PENDING" || request.status === "APPROVED") &&
+    request.preferredDate !== null &&
+    request.preferredDate < toServiceDateOnly(now)
+  );
+}
+
+const SLOT_START_TIME: Record<PatientServiceRequestSlot, string> = { MORNING: "09:00", AFTERNOON: "13:00", ANY: "09:00" };
+
+/**
+ * "ยืนยันนัด" prefill: the start of the preferred slot as a Bangkok `datetime-local` value, or null when it is not later
+ * than now, because an appointment is never booked in the past.
+ */
+export function suggestedVisitTime(
+  request: { preferredDate: string | null; preferredSlot: PatientServiceRequestSlot | null },
+  now: Date,
+): string | null {
+  if (!request.preferredDate || !request.preferredSlot) {
+    return null;
+  }
+
+  const local = `${request.preferredDate}T${SLOT_START_TIME[request.preferredSlot]}`;
+
+  return new Date(`${local}:00+07:00`).getTime() > now.getTime() ? local : null;
 }

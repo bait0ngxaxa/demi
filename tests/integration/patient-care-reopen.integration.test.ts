@@ -189,7 +189,7 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
     });
     const [completedId, openId] = opened as [string, string];
     const rounds = () => db.patientProgramRound.findMany({ where: { patientProgramId: openId }, orderBy: { roundNumber: "asc" } });
-    const vitals = { patientProgramId: openId, roundNumber: 1, submissionNonce: randomUUID(), serviceDate: "2026-10-16", weight: 70 };
+    const vitals = { patientProgramId: openId, roundNumber: 1, submissionNonce: randomUUID(), serviceDate: "2026-10-16", confirmWarnings: true, weight: 70 };
     const before = await rounds();
     expect(before.map(({ roundNumber }) => roundNumber)).toEqual([1]);
     await expect(recordPatientProgramRoundVitals(f.owner, vitals)).rejects.toBeInstanceOf(NotFoundError);

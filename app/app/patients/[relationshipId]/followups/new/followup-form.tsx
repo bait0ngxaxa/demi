@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { SAVE_WARNING_BACK_LABEL, SaveWarningList } from "@/components/ui/save-warning-dialog";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
+import { CONFIRM_WARNINGS_FIELD, type SaveWarning } from "@/shared/save-warnings/save-warning";
 import {
   APPOINTMENT_TYPE_LABELS,
   type AppointmentTypeValue,
@@ -404,6 +406,9 @@ export function FollowupForm({
   const actionStateRef = useRef<FollowupActionState>(initialFollowupActionState);
   const [submissionLocked, setSubmissionLocked] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  // Set while the open review waits for a second, confirming attempt; going back clears it, so the date is checked again.
+  const [saveWarnings, setSaveWarnings] = useState<readonly SaveWarning[]>([]);
+  const returnToServiceDateRef = useRef(false);
   const [missingVitalsPrompt, setMissingVitalsPrompt] = useState<string[]>([]);
   const [missingVitalsAcknowledged, setMissingVitalsAcknowledged] = useState(false);
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<FollowupActionState, FormData>(
@@ -412,14 +417,24 @@ export function FollowupForm({
       actionStateRef.current = result;
       submissionLockRef.current = false;
       setSubmissionLocked(false);
-      setReviewOpen(false);
+      if (result.status === "NEEDS_CONFIRMATION") {
+        setSaveWarnings(result.warnings);
+      } else {
+        setSaveWarnings([]);
+        setReviewOpen(false);
+      }
       return result;
     },
     initialFollowupActionState,
   );
   const busy = pending || unknownOutcome || submissionLocked;
+  const reviewStep = saveWarnings.length > 0 ? "save-warnings" : "review";
 
   function followupReturnFocusTarget(): HTMLElement | null {
+    if (returnToServiceDateRef.current) {
+      return document.getElementById("followup-service-date");
+    }
+
     if (reviewValidationTargetRef.current?.isConnected) {
       return reviewValidationTargetRef.current;
     }
@@ -564,7 +579,12 @@ export function FollowupForm({
   function handleFormSubmit(event: FormEvent<HTMLFormElement>): void {
     if (reviewConfirmedRef.current) {
       reviewConfirmedRef.current = false;
-      dispatchFormDataPreservingInput(event, action, { omitFields: UI_ONLY_CHOICE_FIELDS });
+      dispatchFormDataPreservingInput(event, (formData) => {
+        if (saveWarnings.length > 0) {
+          formData.set(CONFIRM_WARNINGS_FIELD, "true");
+        }
+        action(formData);
+      }, { omitFields: UI_ONLY_CHOICE_FIELDS });
       return;
     }
 
@@ -593,7 +613,14 @@ export function FollowupForm({
       : [];
     setMissingVitalsPrompt(missing);
     setMissingVitalsAcknowledged(false);
+    returnToServiceDateRef.current = false;
     setReviewOpen(true);
+  }
+
+  function closeReview(): void {
+    returnToServiceDateRef.current = saveWarnings.length > 0 && !unknownOutcome;
+    setSaveWarnings([]);
+    setReviewOpen(false);
   }
 
   function validateFinalReview(): boolean {
@@ -609,6 +636,7 @@ export function FollowupForm({
       "input:invalid, select:invalid, textarea:invalid",
     );
     reportReviewValidationRef.current = true;
+    setSaveWarnings([]);
     setReviewOpen(false);
     return false;
   }
@@ -1200,9 +1228,9 @@ export function FollowupForm({
             </Panel>
           </form>
           <ConfirmDialog
-            cancelLabel={unknownOutcome ? "ปิดหน้าต่าง" : undefined}
+            cancelLabel={unknownOutcome ? "ปิดหน้าต่าง" : saveWarnings.length > 0 ? SAVE_WARNING_BACK_LABEL : undefined}
             confirmDisabled={busy || (programId !== null && missingVitalsPrompt.length > 0 && !missingVitalsAcknowledged)}
-            confirmLabel="บันทึกต่อ"
+            confirmLabel={saveWarnings.length > 0 ? "บันทึกด้วยวันที่นี้" : "บันทึกต่อ"}
             description={
               <>
                 ผู้ป่วย {patient.displayName} · โรงพยาบาล {patient.hospital.name}
@@ -1218,6 +1246,9 @@ export function FollowupForm({
                     active={unknownOutcome}
                     recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }}
                   />
+                ) : null}
+                {saveWarnings.length > 0 ? (
+                  <SaveWarningList heading="ยังไม่ได้บันทึก วันที่นี้อาจไม่ถูกต้อง" warnings={saveWarnings} />
                 ) : null}
                 <section>
                   <h3 className="font-semibold text-text">บริบทการติดตาม</h3>
@@ -1349,13 +1380,15 @@ export function FollowupForm({
                 </p>
               </div>
             }
-            onCancel={() => setReviewOpen(false)}
+            onCancel={closeReview}
             onBeforeConfirm={validateFinalReview}
             onConfirm={confirmFinalReview}
             open={reviewOpen}
             pending={pending || (submissionLocked && !unknownOutcome)}
             pendingLabel="กำลังบันทึก…"
+            recoveryKey={reviewStep}
             returnFocusTarget={followupReturnFocusTarget}
+            stepKey={reviewStep}
             title="ตรวจทานก่อนบันทึก"
           />
         </>

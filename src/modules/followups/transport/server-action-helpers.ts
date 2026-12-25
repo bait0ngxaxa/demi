@@ -1,5 +1,6 @@
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { CONFIRM_WARNINGS_FIELD, confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 
 import { FollowupProgressIncompleteError } from "../domain/followup-progress-coverage";
 
@@ -22,6 +23,7 @@ export const FOLLOWUP_FORM_FIELDS = new Set([
   "confidencePlan",
   "generalNote",
   "activityProgress",
+  CONFIRM_WARNINGS_FIELD,
 ]);
 
 export const FOLLOWUP_PROGRAM_FORM_FIELDS = new Set([
@@ -44,6 +46,7 @@ export const FOLLOWUP_PROGRAM_FORM_FIELDS = new Set([
   "expertAdvice",
   "generalNote",
   "activityProgress",
+  CONFIRM_WARNINGS_FIELD,
 ]);
 
 function getSingleString(formData: FormData, field: string): string | undefined {
@@ -143,6 +146,7 @@ function buildFollowupPayloadInput(formData: FormData): Record<string, unknown> 
     confidencePlan: getOptionalString(formData, "confidencePlan"),
     generalNote: getOptionalString(formData, "generalNote"),
     activityProgress: parseActivityProgress(formData),
+    ...confirmWarningsInput(formData),
   } satisfies Record<string, unknown>;
 }
 

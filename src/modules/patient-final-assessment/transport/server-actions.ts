@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
+import { toNeedsConfirmationState } from "@/shared/errors/application-error";
 
 import {
   patientFinalAssessmentCreateRequestSchema,
@@ -54,6 +55,6 @@ export async function createPatientFinalAssessmentAction(
       },
     };
   } catch (error: unknown) {
-    return { status: "ERROR", ...mapPatientFinalAssessmentError(error) };
+    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapPatientFinalAssessmentError(error) };
   }
 }

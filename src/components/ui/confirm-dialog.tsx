@@ -18,6 +18,8 @@ export type ConfirmDialogProps = {
   confirmDisabled?: boolean;
   /** Change only after a confirmed, explicitly recoverable failure. Pending changes alone do not unlock retry. */
   recoveryKey?: string | number | null;
+  /** Changing it shows new content from the top: the body scrolls up and the heading receives focus. */
+  stepKey?: string;
   /** Return false to abort before the dialog locks confirmation. */
   onBeforeConfirm?: () => boolean;
   returnFocusTarget?: () => HTMLElement | null;
@@ -37,6 +39,7 @@ export function ConfirmDialog({
   pending = false,
   confirmDisabled = false,
   recoveryKey,
+  stepKey,
   onBeforeConfirm,
   returnFocusTarget,
   onConfirm,
@@ -82,6 +85,7 @@ export function ConfirmDialog({
       className="max-h-[calc(100svh-1rem)]"
       description={description}
       dismissible={!pending}
+      focusOnStepChange={stepKey !== undefined}
       footer={
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button ref={cancelButtonRef} className="w-full sm:w-auto" disabled={pending} onClick={onCancel} variant="secondary">
@@ -102,6 +106,7 @@ export function ConfirmDialog({
       onRequestClose={onCancel}
       returnFocusTarget={returnFocusTarget}
       size="compact"
+      stepKey={stepKey}
       title={title}
     >
       {details ? <div className="space-y-3 text-sm leading-6 text-text-muted">{details}</div> : null}

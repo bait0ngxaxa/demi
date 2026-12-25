@@ -24,12 +24,14 @@ import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { hospitalOperatorMembershipWhere } from "@/modules/identity/services/hospital-authority";
 import {
   ApplicationError,
+  ConfirmationRequiredError,
   ConflictError,
   ForbiddenError,
   InfrastructureError,
   NotFoundError,
   ValidationError,
 } from "@/shared/errors/application-error";
+import { confirmedWarningsMetadata, type SaveWarning } from "@/shared/save-warnings/save-warning";
 
 import {
   assertAppointmentPolicy,
@@ -49,8 +51,10 @@ import {
   type AppointmentLocationValue,
   type AppointmentTypeValue,
 } from "../domain/appointment-definitions";
+import { appointmentEnd, appointmentOverlapWarnings, effectiveDurationMinutes } from "../domain/appointment-overlap";
 import { SERVICE_APPOINTMENT_TYPE, isOneOffVisitOsm } from "../domain/appointment-service-definitions";
 import {
+  APPOINTMENT_MAX_DURATION_MINUTES,
   appointmentPatientRescheduleRequestSchema,
   appointmentRescheduleRejectionSchema,
   appointmentCreateRequestSchema,
@@ -90,6 +94,9 @@ export const APPOINTMENT_UNIQUE_RACES: readonly UniqueConstraint[] = [
   { model: "PatientAppointmentRescheduleRequest", fields: ["submissionNonce"] },
   { model: "PatientAppointmentRescheduleRequest", fields: ["appointmentId"] },
 ];
+
+/** Far above the appointments one person can have in the hours around a new one; it only bounds the read. */
+const OVERLAP_CANDIDATE_LIMIT = 100;
 
 export type AppointmentDatabase = PrismaClient;
 
@@ -181,6 +188,7 @@ const appointmentCurrentSelect = {
   sourceServiceRequestId: true,
   serviceCode: true,
   scheduledAt: true,
+  durationMinutes: true,
   status: true,
   createdAt: true,
   updatedAt: true,
@@ -409,6 +417,65 @@ async function assertAssignedOsmIsEligible(
   }
 }
 
+/**
+ * Asks for a confirmation when the assignee or the patient already has a SCHEDULED appointment at this time in the same
+ * Hospital. Never a refusal: a duration is an estimate and staff may book several patients together. Call it after every
+ * eligibility check and before the first write; it returns the warnings the user confirmed, for the audit. Appointments
+ * of another Hospital are neither read nor mentioned.
+ */
+async function assertAppointmentOverlapConfirmed(
+  transaction: Prisma.TransactionClient,
+  input: {
+    hospitalId: string;
+    patientHospitalRelationshipId: string;
+    fields: Pick<NormalizedAppointmentFields, "scheduledAt" | "durationMinutes" | "assignedOsmUserId" | "responsibleUserId">;
+    confirmWarnings: boolean | undefined;
+    /** The appointment being moved. */
+    exceptAppointmentId?: string;
+  },
+): Promise<readonly SaveWarning[]> {
+  const { fields, patientHospitalRelationshipId } = input;
+  const assigneeUserId = fields.assignedOsmUserId ?? fields.responsibleUserId;
+  const candidates = await transaction.patientAppointment.findMany({
+    where: {
+      status: AppointmentStatus.SCHEDULED,
+      patientHospitalRelationship: { hospitalId: input.hospitalId },
+      // An earlier start cannot reach the new one, however long that appointment is.
+      scheduledAt: {
+        gt: new Date(fields.scheduledAt.getTime() - APPOINTMENT_MAX_DURATION_MINUTES * 60 * 1000),
+        lt: appointmentEnd(fields.scheduledAt, fields.durationMinutes),
+      },
+      ...(input.exceptAppointmentId ? { id: { not: input.exceptAppointmentId } } : {}),
+      OR: [
+        { patientHospitalRelationshipId },
+        ...(assigneeUserId ? [{ assignedOsmUserId: assigneeUserId }, { responsibleUserId: assigneeUserId }] : []),
+      ],
+    },
+    orderBy: [{ scheduledAt: "desc" }, { id: "desc" }],
+    take: OVERLAP_CANDIDATE_LIMIT,
+    select: {
+      scheduledAt: true,
+      durationMinutes: true,
+      patientHospitalRelationshipId: true,
+      assignedOsmUserId: true,
+      responsibleUserId: true,
+    },
+  });
+  const warnings = appointmentOverlapWarnings(fields, candidates.map((candidate) => ({
+    scheduledAt: candidate.scheduledAt,
+    durationMinutes: candidate.durationMinutes,
+    assigneeBusy: assigneeUserId !== null &&
+      (candidate.assignedOsmUserId === assigneeUserId || candidate.responsibleUserId === assigneeUserId),
+    patientBusy: candidate.patientHospitalRelationshipId === patientHospitalRelationshipId,
+  })));
+
+  if (warnings.length > 0 && input.confirmWarnings !== true) {
+    throw new ConfirmationRequiredError(warnings);
+  }
+
+  return warnings;
+}
+
 /** ADR-0023 (SR-D1): set only by `confirmPatientServiceRequest`, never from request data. */
 export type AppointmentServiceRequestSource = {
   serviceRequestId: string;
@@ -508,6 +575,13 @@ async function createInTransaction(
     }
   }
 
+  const confirmedWarnings = await assertAppointmentOverlapConfirmed(transaction, {
+    hospitalId: access.target.hospitalId,
+    patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
+    fields,
+    confirmWarnings: input.confirmWarnings,
+  });
+
   const appointment = await transaction.patientAppointment.create({
     data: {
       patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
@@ -546,6 +620,7 @@ async function createInTransaction(
         patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
         hospitalId: access.target.hospitalId,
         toStatus: AppointmentStatus.SCHEDULED,
+        ...confirmedWarningsMetadata(confirmedWarnings),
       },
     },
     transaction,
@@ -771,6 +846,22 @@ async function rescheduleInTransaction(
     responsibleUserId: fields.responsibleUserId,
   });
 
+  // A note, a place or a type never warns; neither does an unset duration that the form sends as the default one.
+  const bookingChanged =
+    fields.scheduledAt.getTime() !== current.scheduledAt.getTime() ||
+    effectiveDurationMinutes(fields.durationMinutes) !== effectiveDurationMinutes(current.durationMinutes) ||
+    fields.assignedOsmUserId !== current.assignedOsmUserId ||
+    fields.responsibleUserId !== current.responsibleUserId;
+  const confirmedWarnings = bookingChanged
+    ? await assertAppointmentOverlapConfirmed(transaction, {
+        hospitalId: access.target.hospitalId,
+        patientHospitalRelationshipId: current.patientHospitalRelationshipId,
+        fields,
+        confirmWarnings: input.confirmWarnings,
+        exceptAppointmentId: current.id,
+      })
+    : [];
+
   const updatedAt = nextUpdatedAt(current.updatedAt, now);
   const updated = await transaction.patientAppointment.updateMany({
     where: {
@@ -820,6 +911,7 @@ async function rescheduleInTransaction(
         hospitalId: access.target.hospitalId,
         fromStatus: AppointmentStatus.SCHEDULED,
         toStatus: AppointmentStatus.SCHEDULED,
+        ...confirmedWarningsMetadata(confirmedWarnings),
       },
     },
     transaction,

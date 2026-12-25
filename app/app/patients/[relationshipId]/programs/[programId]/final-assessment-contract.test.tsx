@@ -81,6 +81,7 @@ describe("Final Assessment form ↔ createPatientFinalAssessmentAction", () => {
 
     expect(expectFormContract(payload, {
       fields: FINAL_ASSESSMENT_FORM_FIELDS,
+      notPosted: ["confirmWarnings"],
       parse: buildCreateInput,
       schema: patientFinalAssessmentCreateRequestSchema,
     })).toMatchObject({ patientProgramId: programId, serviceDate: "2026-08-21", weight: 70.2, cvdRiskScore: 9.5 });

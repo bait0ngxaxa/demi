@@ -266,7 +266,7 @@ describe("ADR-0016 network Patient read / PostgreSQL", () => {
         patientHospitalRelationshipId,
         assignedOsmUserId: visitor.userId,
         submissionNonce: randomUUID(),
-        scheduledAt: upcomingAppointmentAt,
+        scheduledAt: upcomingAppointmentAt, confirmWarnings: true, // one visitor for both patients at one time
         type: "FOLLOW_UP",
         responsibleUserId: null,
         locationType: "CLINIC",

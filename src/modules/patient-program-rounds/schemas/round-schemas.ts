@@ -7,6 +7,7 @@ import {
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
 import { oneDecimalPercentSchema } from "@/shared/clinical/cvd-risk-score";
+import { confirmWarningsSchema } from "@/shared/save-warnings/save-warning";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
 import { MAX_PROGRAM_ROUNDS, REVIEWABLE_TOOL_CODES } from "../domain/round-catalog";
@@ -60,6 +61,7 @@ export const roundVitalsRequestSchema = z
     roundNumber: roundVitalsRoundNumberSchema,
     submissionNonce: roundSubmissionNonceSchema,
     serviceDate: serviceDateSchema,
+    confirmWarnings: confirmWarningsSchema,
     weight: optionalMeasurementSchema("weight"),
     heightCm: optionalMeasurementSchema("height"),
     waistCircumference: optionalMeasurementSchema("waistCircumference"),

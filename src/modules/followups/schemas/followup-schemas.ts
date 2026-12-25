@@ -6,6 +6,7 @@ import {
   refineBloodPressureOrder,
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
+import { confirmWarningsSchema } from "@/shared/save-warnings/save-warning";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
 import { FOLLOWUP_ACHIEVED_DAYS_MAX } from "../domain/followup-achievement";
@@ -59,6 +60,7 @@ const followupPayloadSchema = z
     appointmentId: followupAppointmentIdSchema.nullable().optional(),
     sourceGoalPlanId: followupGoalPlanIdSchema.nullable().optional(),
     serviceDate: serviceDateSchema,
+    confirmWarnings: confirmWarningsSchema,
     planAdjusted: z.boolean(),
     hasObstacle: z.boolean(),
     obstacleNote: z.string().trim().max(FOLLOWUP_OBSTACLE_NOTE_MAX_LENGTH).nullable().optional(),
