@@ -42,6 +42,8 @@ const request: HospitalPatientServiceRequestView = {
   preferredOsmEligible: true,
   currentOsmEligible: true,
   preferredDate: "2026-11-02",
+  preferredDatePassed: false,
+  suggestedVisitTime: "2026-11-02T13:00",
   preferredSlot: "AFTERNOON",
   note: "สะดวกหลังบ่ายสอง",
   rejectionReason: null,
@@ -363,5 +365,29 @@ describe("Overlapping visit: the warning stays inside the confirm dialog", () =>
     act(() => { if (note) typeValue(note, "โทรก่อนถึง"); });
     expect(dialog.textContent).toContain(warningText);
     expect(button("ยืนยันนัดแม้เวลาซ้อน", dialog).disabled).toBe(false);
+  });
+});
+
+describe("Overdue request: the preferred date has passed", () => {
+  it("marks the date in the card and the dialog, and starts without a time", async () => {
+    mount([{ ...request, preferredDatePassed: true, suggestedVisitTime: null }]);
+    expect(container?.textContent).toContain("2 พฤศจิกายน 2569 · บ่ายเลยวันที่สะดวกแล้ว");
+    act(() => button("ยืนยันนัด").click());
+    await settle();
+
+    const dialog = container?.querySelector<HTMLDialogElement>("dialog");
+    if (!dialog) throw new Error("Missing confirmation dialog");
+    expect(dialog.textContent).toContain("เลยวันที่สะดวกแล้ว");
+    const time = dialog.querySelector<HTMLInputElement>(`#confirm-at-${request.requestId}`);
+    if (!time) throw new Error("Missing time field");
+    expect(time.value).toBe("");
+    expect(button("ยืนยันนัดและสร้างนัดหมาย", dialog).disabled).toBe(true);
+    act(() => typeValue(time, "2026-11-10T09:00"));
+    expect(button("ยืนยันนัดและสร้างนัดหมาย", dialog).disabled).toBe(false);
+  });
+
+  it("shows no badge for a date that has not passed", () => {
+    mount();
+    expect(container?.textContent).not.toContain("เลยวันที่สะดวกแล้ว");
   });
 });

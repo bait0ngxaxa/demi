@@ -1023,6 +1023,40 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
     expect(await prisma.appointmentLineNotification.count({ where: { appointmentId: confirmed.appointmentId, eventKind: "OSM_APPOINTMENT_ASSIGNED" } })).toBe(1);
   });
 
+  it("marks an overdue request for both sides from the server clock; it stays open, first and confirmable", async () => {
+    const { owner, visitOsm, patient, patientActor, service } = await setupVisit("OVERDUE");
+    const preferredDate = preferredDateAhead(2);
+    const overdue = await createPatientServiceRequest(patientActor, requestInput({
+      relationshipId: patient.relationshipId, serviceCode: service, preferredDate, preferredSlot: "AFTERNOON",
+    }));
+    const later = await createPatientServiceRequest(patientActor, requestInput({
+      relationshipId: patient.relationshipId, serviceCode: PatientServiceCode.SCREENING, preferredDate: preferredDateAhead(9),
+    }));
+    const at = (time: string) => ({ now: () => new Date(`${preferredDate}T${time}+07:00`) });
+    const views = async (dependencies: { now: () => Date }) => {
+      const hospitalPage = await listHospitalPatientServiceRequests(owner.actor, dependencies);
+      const own = (await listOwnPatientServiceRequests(patientActor, dependencies)).flatMap(({ requests }) => requests);
+      return { hospital: hospitalPage.requests, own: own.find(({ requestId }) => requestId === overdue.requestId) };
+    };
+
+    const today = await views(at("12:59:59"));
+    expect(today.hospital[0]).toMatchObject({ requestId: overdue.requestId, preferredDatePassed: false, suggestedVisitTime: `${preferredDate}T13:00` });
+    expect(today.own?.preferredDatePassed).toBe(false);
+    // The part of the day has passed: still today, but no suggested time.
+    expect((await views(at("13:00:00"))).hospital[0]).toMatchObject({ preferredDatePassed: false, suggestedVisitTime: null });
+
+    const nextDay = { now: () => new Date(at("00:00:00").now().getTime() + DAY_MS) };
+    const passed = await views(nextDay);
+    expect(passed.hospital.map(({ requestId }) => requestId)).toEqual([overdue.requestId, later.requestId]);
+    expect(passed.hospital[0]).toMatchObject({ status: "PENDING", preferredDatePassed: true, suggestedVisitTime: null });
+    expect(passed.hospital[1]?.preferredDatePassed).toBe(false);
+    expect(passed.own).toMatchObject({ status: "PENDING", preferredDatePassed: true });
+
+    const scheduledAt = new Date(nextDay.now().getTime() + DAY_MS).toISOString();
+    await confirmPatientServiceRequest(owner.actor, confirmInput(overdue.requestId, visitOsm.userId, { scheduledAt }), nextDay);
+    expect((await views(nextDay)).own).toMatchObject({ status: "STARTED", preferredDatePassed: false });
+  });
+
   it("SR-C paginates pending requests by preferred date, then recency/id, with legacy dates last", async () => {
     const { hospital, owner, service } = await setupVisit("SRC-QUEUE");
     const rows: Array<{ id: string; date: string | null; createdAt: Date }> = [];

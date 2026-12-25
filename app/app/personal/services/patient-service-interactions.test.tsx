@@ -44,6 +44,7 @@ const pendingRequest: PatientServiceRequestStatusView = {
   status: "PENDING",
   preferredOsmName: "สมชาย อสม.",
   preferredDate: "2026-11-03",
+  preferredDatePassed: false,
   preferredSlot: "MORNING",
   note: "โทรก่อนถึง",
   rejectionReason: null,
@@ -497,5 +498,26 @@ describe("layout contract — M4b-1 service request page (DESIGN.md StickyAction
     }));
     expect(host.querySelector('[class*="order-first"]')).toBeNull();
     expect(host.querySelector("[data-sticky-action-bar-summary] > span")?.classList.contains("lg:hidden")).toBe(true);
+  });
+});
+
+describe("Overdue request on the patient's card", () => {
+  const hint = "โรงพยาบาลยังยืนยันวันอื่นให้ได้ หรือถอนคำขอนี้แล้วส่งใหม่";
+  const card = (preferredDatePassed: boolean): string => renderToStaticMarkup(
+    <PatientServiceRequestHistoryItem hospitalName="โรงพยาบาล ก" request={serviceRequest({ preferredDatePassed })} />,
+  );
+
+  it("shows the badge and what the patient can do, with the status and the withdraw action unchanged", () => {
+    const markup = card(true);
+    expect(markup).toContain("เลยวันที่สะดวกแล้ว");
+    expect(markup).toContain(hint);
+    expect(markup).toContain("รอโรงพยาบาลยืนยัน");
+    expect(markup).toContain("ถอนคำขอ");
+  });
+
+  it("shows neither before the date has passed", () => {
+    const markup = card(false);
+    expect(markup).not.toContain("เลยวันที่สะดวกแล้ว");
+    expect(markup).not.toContain(hint);
   });
 });

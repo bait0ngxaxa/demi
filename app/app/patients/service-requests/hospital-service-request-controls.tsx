@@ -7,14 +7,15 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SaveWarningList } from "@/components/ui/save-warning-dialog";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { APPOINTMENT_DEFAULT_DURATION_MINUTES } from "@/modules/appointments/domain/appointment-definitions";
 import { PATIENT_SERVICE_REQUEST_REJECTION_REASON_MAX_LENGTH } from "@/modules/patient-service-requests/domain/patient-service-definitions";
 import {
+  PREFERRED_DATE_PASSED_LABEL,
   formatPatientServicePreferredDate,
   patientServiceLabel,
   patientServiceRequestSlotLabel,
-  preferredSlotDateTimeInput,
 } from "@/modules/patient-service-requests/presentation/patient-service-request-presentation";
 import type { HospitalPatientServiceRequestView } from "@/modules/patient-service-requests/services/patient-service-request-service";
 import type { PatientServiceMutationActionState } from "@/modules/patient-service-requests/transport/action-state";
@@ -80,9 +81,7 @@ export function HospitalPatientServiceRequestReviewControls({
   );
   const osmUserId = selectedOsm?.id ?? "";
   const pickerFormId = `${useId()}-osm-picker`;
-  const [scheduledAtLocal, setScheduledAtLocal] = useState(
-    preferredSlotDateTimeInput(request.preferredDate, request.preferredSlot),
-  );
+  const [scheduledAtLocal, setScheduledAtLocal] = useState(request.suggestedVisitTime ?? "");
   const [durationMinutes, setDurationMinutes] = useState(String(APPOINTMENT_DEFAULT_DURATION_MINUTES));
   const [locationDetail, setLocationDetail] = useState("");
   const [appointmentNote, setAppointmentNote] = useState("");
@@ -171,7 +170,7 @@ export function HospitalPatientServiceRequestReviewControls({
               <div><dt className="text-sm text-text-muted">ผู้ป่วย</dt><dd className="mt-1 font-semibold text-text">{request.patientName}</dd></div>
               <div><dt className="text-sm text-text-muted">โรงพยาบาล</dt><dd className="mt-1 font-semibold text-text">{request.hospitalName}</dd></div>
               <div><dt className="text-sm text-text-muted">บริการที่ขอ</dt><dd className="mt-1 text-text">{patientServiceLabel(request.serviceCode)}</dd></div>
-              <div><dt className="text-sm text-text-muted">วันที่และช่วงเวลาที่ผู้ป่วยสะดวก</dt><dd className="mt-1 text-text">{preferredVisit}</dd></div>
+              <div><dt className="text-sm text-text-muted">วันที่และช่วงเวลาที่ผู้ป่วยสะดวก</dt><dd className="mt-1 text-text">{preferredVisit}{request.preferredDatePassed ? <StatusBadge className="ml-2" variant="warning">{PREFERRED_DATE_PASSED_LABEL}</StatusBadge> : null}</dd></div>
               <div><dt className="text-sm text-text-muted">อสม. ที่ผู้ป่วยต้องการ</dt><dd className="mt-1 text-text">{request.preferredOsmName ?? "ไม่ได้ระบุ"}</dd></div>
               <div><dt className="text-sm text-text-muted">อสม. ผู้ดูแลปัจจุบัน</dt><dd className="mt-1 text-text">{request.currentOsmName ?? "ยังไม่มีผู้ดูแล"}</dd></div>
               {request.note ? <div className="sm:col-span-2"><dt className="text-sm text-text-muted">หมายเหตุจากผู้ป่วย</dt><dd className="mt-1 break-words text-text">{request.note}</dd></div> : null}

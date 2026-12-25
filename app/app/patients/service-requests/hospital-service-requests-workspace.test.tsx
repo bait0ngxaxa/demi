@@ -37,6 +37,8 @@ const request: HospitalPatientServiceRequestView = {
   preferredOsmEligible: true,
   currentOsmEligible: true,
   preferredDate: "2026-11-02",
+  preferredDatePassed: false,
+  suggestedVisitTime: "2026-11-02T13:00",
   preferredSlot: "AFTERNOON",
   note: "สะดวกหลังบ่ายสอง",
   rejectionReason: null,

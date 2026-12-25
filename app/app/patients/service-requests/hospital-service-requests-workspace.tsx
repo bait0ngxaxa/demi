@@ -15,6 +15,7 @@ import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import type { HospitalPatientServiceRequestPage } from "@/modules/patient-service-requests/services/patient-service-request-service";
 import {
+  PREFERRED_DATE_PASSED_LABEL,
   formatPatientServicePreferredDate,
   formatPatientServiceRequestDate,
   hospitalServiceRequestGroups,
@@ -207,6 +208,7 @@ export function HospitalPatientServiceRequestsWorkspace({
                       {request.preferredDate && request.preferredSlot
                         ? `${formatPatientServicePreferredDate(request.preferredDate)} · ${patientServiceRequestSlotLabel(request.preferredSlot)}`
                         : "ไม่ระบุ"}
+                      {request.preferredDatePassed ? <StatusBadge className="ml-2" variant="warning">{PREFERRED_DATE_PASSED_LABEL}</StatusBadge> : null}
                     </dd>
                   </div>
                   <div>

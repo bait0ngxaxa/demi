@@ -103,7 +103,7 @@ describe("SR-C appointment surfaces", () => {
   it("puts the form before the requests and open requests before history (M4b-1 F2); shows Thai statuses, rejection reason and STARTED appointment link", () => {
     const request = (status: PatientServiceRequestStatusView["status"]): PatientServiceRequestStatusView => ({
       requestId: status, relationshipId: "relationship", appointmentId: status === "STARTED" ? "booked" : null,
-      serviceCode: "SCREENING", status, preferredOsmName: null, preferredDate: "2026-11-02", preferredSlot: "MORNING",
+      serviceCode: "SCREENING", status, preferredOsmName: null, preferredDate: "2026-11-02", preferredDatePassed: false, preferredSlot: "MORNING",
       note: null, rejectionReason: status === "REJECTED" ? "ไม่มีเจ้าหน้าที่ว่าง" : null, createdAt: at,
     });
     const markup = renderToStaticMarkup(<PatientServicesWorkspace preferredDateBounds={{ min: "2026-11-01", max: "2026-12-30" }} relationships={[{

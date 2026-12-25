@@ -103,11 +103,5 @@ export function formatPatientServicePreferredDate(preferredDate: string): string
   );
 }
 
-/** "ยืนยันนัด" prefill: the start of the preferred slot, as a Bangkok `datetime-local` value. */
-export function preferredSlotDateTimeInput(
-  preferredDate: string | null,
-  preferredSlot: PatientServiceRequestSlot | null,
-): string {
-  if (!preferredDate || !preferredSlot) return "";
-  return `${preferredDate}T${preferredSlot === "AFTERNOON" ? "13:00" : "09:00"}`;
-}
+/** Badge of an open request whose preferred date is over, for the hospital and the patient alike. */
+export const PREFERRED_DATE_PASSED_LABEL = "เลยวันที่สะดวกแล้ว";

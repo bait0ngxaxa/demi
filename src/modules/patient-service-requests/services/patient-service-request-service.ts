@@ -35,7 +35,7 @@ import {
   ValidationError,
 } from "@/shared/errors/application-error";
 
-import { PATIENT_SERVICE_CODES, isValidPreferredDate } from "../domain/patient-service-definitions";
+import { PATIENT_SERVICE_CODES, isPreferredDatePassed, isValidPreferredDate, suggestedVisitTime } from "../domain/patient-service-definitions";
 import {
   PATIENT_SERVICE_REQUEST_CAPABILITIES,
   decidePatientServiceRequestPolicy,
@@ -66,6 +66,8 @@ export type PatientServiceRequestPreferenceView = {
   preferredDate: string | null;
   preferredSlot: PatientServiceRequestSlot | null;
   note: string | null;
+  /** Server clock: the request is still open and its preferred date is before today in Bangkok. */
+  preferredDatePassed: boolean;
 };
 
 export type PatientServiceRequestStatusView = PatientServiceRequestPreferenceView & {
@@ -114,6 +116,8 @@ export type HospitalPatientServiceRequestView = PatientServiceRequestPreferenceV
   preferredOsmEligible: boolean;
   currentOsmEligible: boolean;
   rejectionReason: string | null;
+  /** Bangkok `datetime-local` value the confirm dialog starts from; null when it is not later than now. */
+  suggestedVisitTime: string | null;
   createdAt: Date;
 };
 
@@ -244,17 +248,32 @@ async function assertPersistedHospitalReviewer(
   }
 }
 
-function toPreferenceView(request: {
+type PersistedPreference = {
+  status: PatientServiceRequestStatus;
   preferredDate: Date | null;
   preferredSlot: PatientServiceRequestSlot | null;
   note: string | null;
-}): PatientServiceRequestPreferenceView {
+};
+
+function toPreferenceView(request: PersistedPreference, now: Date): PatientServiceRequestPreferenceView {
+  // A DATE column reads back as UTC midnight of that calendar date.
+  const preferredDate = request.preferredDate ? request.preferredDate.toISOString().slice(0, 10) : null;
+
   return {
-    // A DATE column reads back as UTC midnight of that calendar date.
-    preferredDate: request.preferredDate ? request.preferredDate.toISOString().slice(0, 10) : null,
+    preferredDate,
+    preferredDatePassed: isPreferredDatePassed({ preferredDate, status: request.status }, now),
     preferredSlot: request.preferredSlot,
     note: request.note,
   };
+}
+
+function toHospitalPreferenceView(
+  request: PersistedPreference,
+  now: Date,
+): PatientServiceRequestPreferenceView & Pick<HospitalPatientServiceRequestView, "suggestedVisitTime"> {
+  const preference = toPreferenceView(request, now);
+
+  return { ...preference, suggestedVisitTime: suggestedVisitTime(preference, now) };
 }
 
 function fullName(givenName: string | null, familyName: string | null): string {
@@ -352,6 +371,8 @@ export async function listOwnPatientServiceRequests(
       select: { id: true, userId: true, hospitalId: true, user: { select: { person: { select: { givenName: true, familyName: true } } } } },
     });
 
+    const now = getNow(dependencies);
+
     return relationships.map((relationship) => {
       const hospitalActive = relationship.hospital.status === HospitalStatus.ACTIVE;
       const careEnded = relationship.endedAt !== null;
@@ -370,7 +391,7 @@ export async function listOwnPatientServiceRequests(
           ? { relationshipId: assigned.id, displayName: fullName(assigned.user.person.givenName, assigned.user.person.familyName) }
           : null,
         requests: relationship.serviceRequests.map((request) => ({
-          ...toPreferenceView(request),
+          ...toPreferenceView(request, now),
           requestId: request.id,
           relationshipId: relationship.id,
           appointmentId: request.appointments[0]?.id ?? null,
@@ -861,6 +882,8 @@ export async function listHospitalPatientServiceRequests(
     const eligibleOsmKeys = new Set(eligibleOsm.map(({ userId, hospitalId }) => osmKey(hospitalId, userId)));
     const isEligibleOsm = (hospitalId: string, userId: string | null): boolean =>
       userId !== null && eligibleOsmKeys.has(osmKey(hospitalId, userId));
+    const now = getNow(dependencies);
+
     return {
       group,
       after,
@@ -868,7 +891,7 @@ export async function listHospitalPatientServiceRequests(
         ? { createdAt: last.createdAt.toISOString(), requestId: last.id, ...(group === "PENDING" ? { preferredDate: last.preferredDate ? last.preferredDate.toISOString().slice(0, 10) : null } : {}) }
         : null,
       requests: visible.map((request) => ({
-        ...toPreferenceView(request),
+        ...toHospitalPreferenceView(request, now),
         requestId: request.id,
         appointmentId: request.appointments[0]?.id ?? null,
         relationshipId: request.relationship.id,
