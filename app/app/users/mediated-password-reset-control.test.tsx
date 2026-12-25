@@ -10,6 +10,7 @@ vi.mock("@/lib/qr/branded-qr-png.client", () => ({ createBrandedQrPngDataUrl: mo
 
 import { createBrandedQrSvgDataUrl } from "@/lib/qr/branded-qr";
 
+import { waitForClosedHandoff } from "../../../tests/support/credential-handoff";
 import { MediatedPasswordResetControl } from "./mediated-password-reset-control";
 
 let container: HTMLDivElement;
@@ -218,7 +219,7 @@ describe("OWNER/ADMIN-mediated password reset handoff", () => {
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: handoffUrl }));
 
     click("footer button");
-    expect(container.querySelector("dialog")).toBeNull();
+    await waitForClosedHandoff();
     expect(document.activeElement).toBe(container.querySelector("button"));
     click("button");
     expect(container.querySelector("img, input[readonly]")).toBeNull();
@@ -308,10 +309,36 @@ describe("ONLINE password recovery dismiss protection", () => {
     click('button[aria-label="ปิดหน้าต่าง"]');
     expect(dialog.textContent).toContain("ยังไม่ได้ส่งมอบลิงก์");
     act(() => getButton("ปิดโดยไม่ส่งมอบ").click());
-    expect(container.querySelector("dialog")).toBeNull();
+    await waitForClosedHandoff();
     const released = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(released);
     expect(released.defaultPrevented).toBe(false);
+  });
+
+  it("asks before Back drops a live link, returns to it, and leaves no extra entry after closing", async () => {
+    if (originalLocationDescriptor) Object.defineProperty(window, "location", originalLocationDescriptor);
+    window.history.pushState(null, "", "/app/users");
+    window.history.pushState(null, "", "/app/users/target");
+    mocks.issue.mockResolvedValue(onlineResult);
+    await renderControl();
+    click("button");
+    await issueOnline();
+
+    window.history.back();
+    await vi.waitFor(async () => {
+      await act(async () => { await Promise.resolve(); });
+      expect(container.querySelector("dialog")?.textContent).toContain("ยังไม่ได้ส่งมอบลิงก์");
+    });
+    expect(window.location.pathname).toBe("/app/users/target");
+    act(() => getButton("กลับไปที่ลิงก์").click());
+    expect(container.querySelector<HTMLInputElement>("input[readonly]")?.value).toBe(onlineResult.handoffUrl);
+
+    act(() => getButton("ส่งมอบแล้ว").click());
+    expect(getButton("ส่งมอบแล้ว").disabled).toBe(true);
+    await waitForClosedHandoff();
+    expect(window.location.pathname).toBe("/app/users/target");
+    window.history.back();
+    await vi.waitFor(() => expect(window.location.pathname).toBe("/app/users"));
   });
 
   it("keeps the form step closable without confirmation before a link exists", async () => {
@@ -415,6 +442,7 @@ describe("ONLINE password recovery QR actions", () => {
     Object.defineProperty(navigator, "share", { value: undefined });
     await issueOnline();
     click("footer button");
+    await waitForClosedHandoff();
     click("button");
     expect(findButton("บันทึกรูป QR Code")).toBeUndefined();
 

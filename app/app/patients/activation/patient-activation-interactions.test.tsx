@@ -34,6 +34,7 @@ vi.mock("@/modules/patient-activation/transport/server-actions", () => ({
 }));
 
 import type { PatientActivationCandidateState } from "@/modules/patient-activation/transport/action-state";
+import { waitForClosedHandoff } from "../../../../tests/support/credential-handoff";
 import { PatientActivationActionsWorkspace } from "./patient-activation-actions-workspace";
 
 const scope = { hospitalId: "hospital-1", hospitalCode: "H001", hospitalName: "โรงพยาบาลทดสอบ" };
@@ -398,6 +399,7 @@ describe("Patient activation search and link issuance", () => {
       await act(async () => {
         buttonByText("ส่งมอบแล้ว").click();
       });
+      await waitForClosedHandoff();
       expect(container.innerHTML).not.toContain(token);
       expect(buttonByText("ค้นหา").disabled).toBe(false);
 

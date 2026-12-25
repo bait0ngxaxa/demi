@@ -31,6 +31,7 @@ vi.mock("@/modules/workforce/transport/server-actions", () => ({
   startAssistedWorkforceActivationAction: mocks.assistedAction,
 }));
 
+import { waitForClosedHandoff } from "../../../tests/support/credential-handoff";
 import { WorkforceNewWorkspace } from "./workforce-new-workspace";
 
 const HOSPITAL_ID = "11111111-1111-4111-8111-111111111111";
@@ -313,6 +314,7 @@ describe("workforce three-step onboarding", () => {
 
     await act(async () => addAnother.click());
     await act(async () => button("ปิดโดยไม่ส่งมอบ").click());
+    await waitForClosedHandoff();
     expect(mocks.routerPush).toHaveBeenCalledWith(`/app/workforce/new?hospitalId=${HOSPITAL_ID}&step=1`);
     expect(document.querySelector("dialog[open]")).toBeNull();
   });

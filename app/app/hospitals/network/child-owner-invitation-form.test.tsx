@@ -175,16 +175,16 @@ describe("ChildOwnerInvitationForm task dialog", () => {
     expect(handoff[0]?.textContent).toContain("ใช้ได้ครั้งเดียว · ห้ามส่งต่อ");
     expect(mocks.refresh).toHaveBeenCalledOnce();
 
-    // ASSISTED: starting on this device is a deliberate hand-over, so the leave warning does not interrupt it.
-    const assign = vi.fn();
+    // ASSISTED: starting on this device is a deliberate hand-over, so the leave warning does not interrupt it, and it replaces the extra history entry.
+    const replace = vi.fn();
     const original = Object.getOwnPropertyDescriptor(window, "location");
-    Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, href: window.location.href, assign } });
+    Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, href: window.location.href, replace } });
     try {
       const unloadBefore = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(unloadBefore);
       expect(unloadBefore.defaultPrevented).toBe(true);
       await act(async () => button("เริ่มเปิดใช้งานบนเครื่องนี้", handoff[0] as HTMLElement).click());
-      expect(assign).toHaveBeenCalledExactlyOnceWith(activationUrl);
+      expect(replace).toHaveBeenCalledExactlyOnceWith(activationUrl);
       const unloadAfter = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(unloadAfter);
       expect(unloadAfter.defaultPrevented).toBe(false);

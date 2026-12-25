@@ -37,6 +37,7 @@ import {
 import { HOME_AUDIT_ROUTES, HOME_AUDIT_VIEWPORTS, expectedHomeAuditCases } from "./home-visual-audit-profile.mjs";
 import { measureContainment } from "./mobile-layout-containment.mjs";
 import { DEVICES_ROUTE, DEVICES_ROUTES, DEVICES_VIEWPORTS, exerciseAccountDevices, exerciseStaleDeviceConfirmation } from "./account-devices-audit-profile.mjs";
+import { CREDENTIAL_HANDOFF_ROUTE, CREDENTIAL_HANDOFF_VIEWPORTS, exerciseCredentialHandoffBack } from "./credential-handoff-audit-profile.mjs";
 import { assertSearchDirectoryLayout, exerciseNetworkDirectoryScope, exercisePatientDirectorySearch, SEARCH_DIRECTORY_ROUTES, SEARCH_DIRECTORY_VIEWPORTS } from "./search-directory-audit-profile.mjs";
 import { EXPECTED_REDIRECTS, PLACEHOLDERS, ROLES, ROUTES as ROUTE_LIST } from "./mobile-layout-routes.mjs";
 
@@ -1115,6 +1116,25 @@ try {
       }
       await context.close();
     }
+  }
+  // Last: it creates caregiver invitations, which no other route may see.
+  for (const viewport of profileMode ? [] : VIEWPORTS.filter(({ name }) => CREDENTIAL_HANDOFF_VIEWPORTS.includes(name))) {
+    const result = { viewport: viewport.name, role: "PATIENT", route: CREDENTIAL_HANDOFF_ROUTE, status: "ok", overflow: null, detail: null };
+    const context = await browser.newContext({
+      storageState: states.PATIENT, viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.phone, hasTouch: viewport.phone,
+    });
+    try {
+      const page = await context.newPage();
+      page.setDefaultTimeout(stepTimeout);
+      await exerciseCredentialHandoffBack(page, { base });
+    } catch (error) {
+      result.status = "error";
+      result.detail = error instanceof Error ? error.message : String(error);
+    } finally {
+      await context.close();
+    }
+    results.push(result);
+    console.log(`${result.status.padEnd(15)} ${viewport.name.padEnd(9)} ${result.role.padEnd(8)} ${result.route}${result.detail ? `  (${result.detail})` : ""}`);
   }
   if (!baseline && results.every(({ status }) => status === "ok")) {
     const captured = (cases) => desktopOnly ? cases.filter(({ viewport }) => isDesktopRecheckWidth(viewport)) : cases;

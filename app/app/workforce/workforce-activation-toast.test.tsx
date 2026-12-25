@@ -21,6 +21,7 @@ vi.mock("@/modules/workforce/transport/server-actions", () => ({
   startAssistedWorkforceActivationAction: mocks.assistedAction,
 }));
 
+import { waitForClosedHandoff } from "../../../tests/support/credential-handoff";
 import { WorkforceActivationControl } from "./[kind]/[relationshipId]/workforce-activation-control";
 
 const HOSPITAL_ID = "11111111-1111-4111-8111-111111111111";
@@ -221,6 +222,7 @@ describe("workforce detail activation handoff", () => {
     expect(unload.defaultPrevented).toBe(true);
 
     await act(async () => button("ส่งมอบแล้ว").click());
+    await waitForClosedHandoff();
     expect(container.querySelector("dialog[open]")).toBeNull();
     expect(container.textContent).toContain("ออกลิงก์ใหม่");
     expect(container.textContent).toContain("มีลิงก์ที่ยังใช้ได้");
