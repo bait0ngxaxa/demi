@@ -53,6 +53,8 @@ Up goes through `useMobileNavigationGuard` (`onNavigateAction`), so it confirms 
 
 Device back and iOS swipe-back stay browser history.
 
+> Note (2026-12-25): the one exception is a live one-time link. While it is shown, the credential hand-off holds one extra history entry with the same URL, so Back asks before the link is lost ([DESIGN.md](../../DESIGN.md) “Credential hand-off”). It does not identify the entry through `history.state`.
+
 ### Sheets and action bars (M3, MOB-KIT)
 
 Both build on the screen kinds and on `--app-mobile-bottom-navigation-content-inset`, which this ADR sets per kind:
