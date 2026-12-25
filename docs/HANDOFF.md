@@ -16,7 +16,6 @@ Nothing.
 
 | ID | What | Evidence | Owner |
 | --- | --- | --- | --- |
-| H-01 | Desktop Back and the iOS swipe-back gesture lose a one-time credential link while its dialog is open. The link must be issued again. | [DESIGN.md](../DESIGN.md) “Credential hand-off”; `src/components/credential-handoff/` | Engineering |
 | H-08 | Session revocation has never been checked against a live Supabase project. | [ACCOUNT_SESSION_RELEASE_CHECKLIST](./engineering/ACCOUNT_SESSION_RELEASE_CHECKLIST.md); T-28 | Operator |
 | H-09 | No message reminds anyone before an appointment. Decided 2026-12-24: none for now. Review after one month of measured LINE quota in production. | `AppointmentLineNotificationEventKind` in `prisma/schema.prisma` | Product Owner |
 

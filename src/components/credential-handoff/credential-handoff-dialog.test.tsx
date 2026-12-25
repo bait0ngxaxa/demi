@@ -9,6 +9,8 @@ vi.mock("@/lib/qr/branded-qr-png.client", () => ({ createBrandedQrPngDataUrl: mo
 
 import { createBrandedQrSvgDataUrl } from "@/lib/qr/branded-qr";
 
+import { waitForClosedHandoff } from "../../../tests/support/credential-handoff";
+
 import { CredentialHandoffDialog, useCredentialHandoffLeave, type CredentialHandoffDialogProps } from "./credential-handoff-dialog";
 import { prepareCredentialQrFile } from "./use-credential-qr";
 
@@ -133,7 +135,7 @@ describe("CredentialHandoffDialog", () => {
 
     act(() => container.querySelector<HTMLButtonElement>('button[aria-label="ปิดหน้าต่าง"]')?.click());
     act(() => button("ปิดโดยไม่ส่งมอบ").click());
-    expect(value.onDiscard).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(value.onDiscard).toHaveBeenCalledOnce());
     expect(value.onHandedOver).not.toHaveBeenCalled();
   });
 
@@ -157,6 +159,7 @@ describe("CredentialHandoffDialog", () => {
     expect(container.querySelector("dialog")?.textContent).toContain("ยังไม่ได้ส่งมอบลิงก์");
 
     act(() => button("ปิดโดยไม่ส่งมอบ").click());
+    await waitForClosedHandoff();
     expect(followed).toHaveBeenCalledOnce();
     expect(container.querySelector("dialog")).toBeNull();
     expect(unloadPrevented()).toBe(false);
@@ -165,9 +168,10 @@ describe("CredentialHandoffDialog", () => {
   });
 
   it("lets a flow action leave the page on purpose without the leave warning", async () => {
-    const assign = vi.fn();
+    // The extra history entry is replaced, so Back from the destination does not stop at a dead entry.
+    const replace = vi.fn();
     const original = Object.getOwnPropertyDescriptor(window, "location");
-    Object.defineProperty(window, "location", { configurable: true, value: { href: "https://demi.example/app", assign } });
+    Object.defineProperty(window, "location", { configurable: true, value: { href: "https://demi.example/app", replace } });
     function Start(): React.JSX.Element {
       const leaveTo = useCredentialHandoffLeave();
       return createElement("button", { onClick: () => leaveTo(firstUrl), type: "button" }, "เริ่มเปิดใช้งานบนเครื่องนี้");
@@ -175,7 +179,7 @@ describe("CredentialHandoffDialog", () => {
     try {
       await render(props({ extraActions: createElement(Start) }));
       act(() => button("เริ่มเปิดใช้งานบนเครื่องนี้").click());
-      expect(assign).toHaveBeenCalledExactlyOnceWith(firstUrl);
+      expect(replace).toHaveBeenCalledExactlyOnceWith(firstUrl);
       expect(unloadPrevented()).toBe(false);
     } finally {
       if (original) Object.defineProperty(window, "location", original);

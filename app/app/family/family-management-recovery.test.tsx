@@ -24,6 +24,7 @@ vi.mock("@/modules/family/transport/server-actions", () => ({
 }));
 
 import type { FamilyManagementOverview } from "@/modules/family/services/caregiver-relationship-query-service";
+import { waitForClosedHandoff } from "../../../tests/support/credential-handoff";
 import { installDialogSupport, restoreDialogSupport, settle, submitForm } from "../workforce/[kind]/[relationshipId]/controls-test-support";
 import { FamilyManagementWorkspace } from "./family-management-workspace";
 
@@ -199,6 +200,7 @@ describe("Caregiver invitation lost-response recovery", () => {
     expect(buttonByText("สร้างคิวอาร์โค้ดใหม่")).toBeDefined();
 
     await act(async () => dialogButtonByText("ส่งมอบแล้ว").click());
+    await waitForClosedHandoff();
     expect(container.querySelector("dialog")).toBeNull();
     expect(container.textContent).toContain("ส่งมอบลิงก์แล้ว");
     expect(container.innerHTML).not.toContain("b".repeat(43));

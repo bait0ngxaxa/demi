@@ -89,6 +89,12 @@ To capture the prior layout, run `npm run test:mobile:layout -- --search --basel
 
 At 390, 1280 and 1440 px it then opens two tabs in one new browser context, with new synthetic sessions of the PATIENT and CAREGIVER accounts. The second tab signs out and in while the first holds an open confirmation. The first tab's focus and visibility events are blocked, so the shell's refresh cannot help and the server has to refuse. The exercise compares sessions, generations, boundaries and audit events in PostgreSQL before and after, and revokes only the sessions it created.
 
+## Back during a one-time link
+
+At the end of the default audit, after every route, `scripts/credential-handoff-audit-profile.mjs` runs once at 390x844 and once at 1280x800 as PATIENT, with the real Next router. It opens `/app/family` through a link and creates a caregiver invitation. Back has to show the confirmation without changing the URL, and returning has to show the same link. After Back again and closing without handing over, the page and its notice have to be there. After a second invitation is handed over, one Back has to return to the previous page.
+
+It runs last because the invitations stay in the fixture. It takes no screenshot, and a failure names only the step, so no link reaches the log or the artifacts. Its two results appear in `summary.json` under `/app/family (Back during a one-time link)`. Playwright navigates history directly and does not apply the browser rules that skip entries added without a user gesture. The device check in [RELEASE_GATE](../operations/RELEASE_GATE.md) T-29 covers those.
+
 ## Known overflow allowlist
 
 `scripts/mobile-layout-known-overflow.json` lists overflow that is already known, as `{ "route", "viewport", "reason", "removedBy" }`. `route` is a route `path` from `scripts/mobile-layout-routes.mjs` (for example `/app/patients/[rel]/programs/[pid]/rounds/1`), `viewport` is a phone viewport name, and `removedBy` is the redesign phase that removes it (for example `M5`). A newly audited route that overflows is allowlisted with the overflowing element the audit printed as its reason and fixed in a later phase, not in the PR that adds the route.

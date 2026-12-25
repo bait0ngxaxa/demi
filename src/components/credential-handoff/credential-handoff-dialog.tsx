@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 
+import { abandonHistoryEntry, armHistoryEntry, releaseHistoryEntry, surrenderHistoryEntry } from "./credential-history-guard";
 import { CredentialLinkActions } from "./credential-link-actions";
 import { CredentialQrActions } from "./credential-qr-actions";
 
@@ -66,7 +67,7 @@ type Confirmation = { url: string; anchor: HTMLAnchorElement | null };
 
 /**
  * The shared hand-off content and its dismiss protection. While a link is live, closing the dialog, reloading
- * the page or following a link first asks for confirmation, because the link cannot be shown again.
+ * the page, going back or following a link first asks for confirmation, because the link cannot be shown again.
  */
 export function useCredentialHandoffStep({
   handoff,
@@ -77,8 +78,34 @@ export function useCredentialHandoffStep({
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const allowLeaveRef = useRef(false);
   const bypassLinkGuardRef = useRef(false);
+  /** True from the user's final choice until the extra history entry is gone. */
+  const [releasing, setReleasing] = useState(false);
+  const releasingRef = useRef(false);
+  const liveRef = useRef(false);
+  const handleBackRef = useRef<() => void>(() => {});
   const url = handoff?.url ?? null;
+  const live = url !== null;
   const confirming = confirmation !== null && confirmation.url === url;
+
+  useLayoutEffect(() => {
+    handleBackRef.current = () => {
+      if (url !== null && !busy && !confirming) setConfirmation({ url, anchor: null });
+    };
+  }, [busy, confirming, url]);
+
+  useEffect(() => {
+    if (!live) return;
+    liveRef.current = true;
+    return () => {
+      liveRef.current = false;
+      abandonHistoryEntry();
+    };
+  }, [live]);
+
+  useEffect(() => {
+    // Runs again when the user returns to the link, a reissue ends or the link changes; an armed entry is kept.
+    if (url !== null && !confirming && !busy && !releasing) armHistoryEntry(() => handleBackRef.current());
+  }, [busy, confirming, releasing, url]);
 
   useEffect(() => {
     if (url === null) return;
@@ -127,8 +154,21 @@ export function useCredentialHandoffStep({
   if (!handoff || url === null) return null;
 
   function leaveTo(href: string): void {
+    if (releasingRef.current) return;
     allowLeaveRef.current = true;
-    window.location.assign(href);
+    if (surrenderHistoryEntry()) window.location.replace(href);
+    else window.location.assign(href);
+  }
+
+  function finish(complete: () => void): void {
+    if (releasingRef.current) return;
+    releasingRef.current = true;
+    const waiting = releaseHistoryEntry(() => {
+      releasingRef.current = false;
+      setReleasing(false);
+      if (liveRef.current) complete();
+    });
+    if (waiting) setReleasing(true);
   }
 
   function discard(): void {
@@ -147,28 +187,32 @@ export function useCredentialHandoffStep({
     }
   }
 
+  function returnToLink(): void {
+    if (!releasingRef.current) setConfirmation(null);
+  }
+
   if (confirming) {
     return {
       stepKey: "confirm-discard",
-      dismissible: true,
+      dismissible: !releasing,
       focusOnStepChange: false,
-      requestClose: () => setConfirmation(null),
+      requestClose: returnToLink,
       body: (
         <div className="space-y-2">
           <p className="font-semibold text-text">ยังไม่ได้ส่งมอบลิงก์</p>
           <p className="text-sm leading-6 text-text-muted">ลิงก์นี้จะแสดงซ้ำไม่ได้ หากปิดตอนนี้ ต้องออกลิงก์ใหม่เพื่อส่งมอบ</p>
         </div>
       ),
-      footer: <ConfirmDiscardFooter onBack={() => setConfirmation(null)} onDiscard={discard} />,
+      footer: <ConfirmDiscardFooter disabled={releasing} onBack={returnToLink} onDiscard={() => finish(discard)} />,
     };
   }
 
   return {
     stepKey: `handoff:${url}`,
-    dismissible: !busy,
+    dismissible: !busy && !releasing,
     focusOnStepChange: true,
     requestClose: () => {
-      if (!busy) setConfirmation({ url, anchor: null });
+      if (!busy && !releasingRef.current) setConfirmation({ url, anchor: null });
     },
     body: (
       <div className="space-y-5">
@@ -187,7 +231,7 @@ export function useCredentialHandoffStep({
     ),
     footer: (
       <div className="flex flex-col sm:flex-row sm:justify-end">
-        <Button className="w-full sm:w-auto" disabled={busy} onClick={onHandedOver} type="button">
+        <Button className="w-full sm:w-auto" disabled={busy || releasing} onClick={() => finish(onHandedOver)} type="button">
           ส่งมอบแล้ว
         </Button>
       </div>
@@ -195,7 +239,15 @@ export function useCredentialHandoffStep({
   };
 }
 
-function ConfirmDiscardFooter({ onBack, onDiscard }: { onBack: () => void; onDiscard: () => void }): React.JSX.Element {
+function ConfirmDiscardFooter({
+  disabled,
+  onBack,
+  onDiscard,
+}: {
+  disabled: boolean;
+  onBack: () => void;
+  onDiscard: () => void;
+}): React.JSX.Element {
   const backRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
@@ -204,10 +256,10 @@ function ConfirmDiscardFooter({ onBack, onDiscard }: { onBack: () => void; onDis
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-      <Button className="w-full sm:w-auto" onClick={onBack} ref={backRef} type="button" variant="secondary">
+      <Button className="w-full sm:w-auto" disabled={disabled} onClick={onBack} ref={backRef} type="button" variant="secondary">
         กลับไปที่ลิงก์
       </Button>
-      <Button className="w-full sm:w-auto" onClick={onDiscard} type="button" variant="danger">
+      <Button className="w-full sm:w-auto" disabled={disabled} onClick={onDiscard} type="button" variant="danger">
         ปิดโดยไม่ส่งมอบ
       </Button>
     </div>
