@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
+import { toNeedsConfirmationState } from "@/shared/errors/application-error";
 
 import {
   followupCreateRequestSchema,
@@ -63,7 +64,7 @@ export async function createFollowupAction(
       },
     };
   } catch (error: unknown) {
-    return { status: "ERROR", ...mapFollowupError(error) };
+    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapFollowupError(error) };
   }
 }
 
@@ -100,6 +101,6 @@ export async function createFollowupForProgramAction(
       },
     };
   } catch (error: unknown) {
-    return { status: "ERROR", ...mapFollowupError(error) };
+    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapFollowupError(error) };
   }
 }

@@ -1,5 +1,6 @@
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { CONFIRM_WARNINGS_FIELD, confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 
 export const FINAL_ASSESSMENT_FORM_FIELDS = new Set([
   "patientHospitalRelationshipId",
@@ -12,6 +13,7 @@ export const FINAL_ASSESSMENT_FORM_FIELDS = new Set([
   "bloodSugar",
   "hba1c",
   "cvdRiskScore",
+  CONFIRM_WARNINGS_FIELD,
 ]);
 
 function getSingleString(formData: FormData, field: string): string | undefined {
@@ -82,6 +84,7 @@ export function buildCreateInput(formData: FormData): unknown {
     bloodSugar: getOptionalNumber(formData, "bloodSugar"),
     hba1c: getOptionalNumber(formData, "hba1c"),
     cvdRiskScore: getOptionalNumber(formData, "cvdRiskScore"),
+    ...confirmWarningsInput(formData),
   } satisfies Record<string, unknown>;
 }
 

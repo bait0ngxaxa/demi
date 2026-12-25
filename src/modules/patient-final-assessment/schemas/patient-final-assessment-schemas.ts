@@ -10,6 +10,7 @@ import {
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
 import { cvdRiskScoreSchema } from "@/shared/clinical/cvd-risk-score";
+import { confirmWarningsSchema } from "@/shared/save-warnings/save-warning";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
 function optionalMeasurementSchema(kind: ClinicalMeasurementKind) {
@@ -29,6 +30,7 @@ export const patientFinalAssessmentCreateRequestSchema = z
     patientProgramId: patientProgramIdSchema,
     patientHospitalRelationshipId: patientProgramRelationshipIdSchema,
     serviceDate: serviceDateSchema,
+    confirmWarnings: confirmWarningsSchema,
     weight: optionalMeasurementSchema("weight"),
     waistCircumference: optionalMeasurementSchema("waistCircumference"),
     systolicBloodPressure: optionalMeasurementSchema("systolicBloodPressure"),

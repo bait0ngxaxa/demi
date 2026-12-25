@@ -8,7 +8,12 @@ import { ValidationError } from "@/shared/errors/application-error";
 import { RoundConflictError } from "../domain/round-conflict-error";
 import type { RoundStepCode } from "../domain/round-steps";
 
-type RecordingInput = { patientProgramId: string; roundNumber: number; submissionNonce?: string };
+type RecordingInput = {
+  patientProgramId: string;
+  roundNumber: number;
+  submissionNonce?: string;
+  confirmWarnings?: boolean;
+};
 const ACTION = "patient_program_round.recording_request";
 
 export type RoundSubmissionReceipt = {
@@ -67,7 +72,11 @@ export async function findRoundSubmissionReceipt(
 }
 
 function requestHash(input: RecordingInput, stepCode: RoundStepCode): string {
-  return createHash("sha256").update(JSON.stringify({ stepCode, ...input })).digest("hex");
+  // The confirmation of a warning is not part of the submission: both attempts carry the same nonce.
+  const { confirmWarnings, ...submission } = input;
+  void confirmWarnings;
+
+  return createHash("sha256").update(JSON.stringify({ stepCode, ...submission })).digest("hex");
 }
 
 /** Immutable receipt: retries cannot reapply an old answer after a later correction. */

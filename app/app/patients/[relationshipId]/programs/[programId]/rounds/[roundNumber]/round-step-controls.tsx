@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm, type ConfirmableActionOutcome } from "@/components/ui/confirmable-action-form";
 import { inputClassName } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SaveWarningList } from "@/components/ui/save-warning-dialog";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -22,6 +23,7 @@ import {
   skipPatientProgramRoundStepAction,
   unskipPatientProgramRoundStepAction,
 } from "@/modules/patient-program-rounds/transport/server-actions";
+import { formatThaiServiceDate, type ServiceDateWarning } from "@/shared/save-warnings/save-warning";
 
 type RoundTarget = {
   patientHospitalRelationshipId: string;
@@ -287,14 +289,20 @@ function toOutcome(state: PatientProgramRoundActionState): ConfirmableActionOutc
   return state.status === "SUCCESS" ? "success" : state.status === "ERROR" ? "error" : "idle";
 }
 
+/** A service date the round keeps once it ends, with the warnings the same date gives when it is saved. */
+export type RoundServiceDateReview = { serviceDate: string; warnings: readonly ServiceDateWarning[] };
+
 /** SR-D4: "จบบริการครั้งที่ n" after confirming that the round becomes read-only. */
 export function CompleteRoundControl({
   roundsHref,
+  serviceDates = [],
   steps = [],
   submissionNonce,
   target,
 }: {
   roundsHref: string;
+  /** Information only: ending the round needs no confirmation of its own. */
+  serviceDates?: readonly RoundServiceDateReview[];
   steps?: readonly RoundStepState[];
   submissionNonce: string;
   target: RoundTarget;
@@ -315,7 +323,7 @@ export function CompleteRoundControl({
       confirmation={{
         title: `จบบริการครั้งที่ ${target.roundNumber} หรือไม่`,
         description: "จบแล้วแก้ไข เพิ่ม หรือยกเลิกการข้ามในครั้งนี้ไม่ได้",
-        details: <div className="space-y-3">{(["DONE", "SKIPPED", "TODO"] as const).map((status) => <div key={status}><h3 className="font-semibold">{status === "DONE" ? "ทำแล้ว" : status === "SKIPPED" ? "ข้ามแล้ว" : "ยังไม่ได้ทำเมื่อจบบริการ"} ({steps.filter((step) => step.status === status).length})</h3><ul className="list-disc pl-5">{steps.filter((step) => step.status === status).map((step) => <li key={step.planItemId ?? step.code}>{step.label}</li>)}</ul></div>)}<p>รายการในแผนที่ยังไม่ได้ทำจะถูกบันทึกเป็น “ยังไม่ได้ทำเมื่อจบบริการ” ต้องมีอย่างน้อยหนึ่งรายการที่ทำแล้วจึงจะจบได้ และไม่จำเป็นต้องจัดการทุกรายการก่อนจบ</p></div>,
+        details: <div className="space-y-3">{serviceDates.map(({ serviceDate, warnings }) => <div key={serviceDate}><p>วันที่ให้บริการ <span className="font-semibold text-text">{formatThaiServiceDate(serviceDate)}</span></p>{warnings.length > 0 ? <SaveWarningList className="mt-2" heading="วันที่นี้อาจไม่ถูกต้อง" warnings={warnings} /> : null}</div>)}{(["DONE", "SKIPPED", "TODO"] as const).map((status) => <div key={status}><h3 className="font-semibold">{status === "DONE" ? "ทำแล้ว" : status === "SKIPPED" ? "ข้ามแล้ว" : "ยังไม่ได้ทำเมื่อจบบริการ"} ({steps.filter((step) => step.status === status).length})</h3><ul className="list-disc pl-5">{steps.filter((step) => step.status === status).map((step) => <li key={step.planItemId ?? step.code}>{step.label}</li>)}</ul></div>)}<p>รายการในแผนที่ยังไม่ได้ทำจะถูกบันทึกเป็น “ยังไม่ได้ทำเมื่อจบบริการ” ต้องมีอย่างน้อยหนึ่งรายการที่ทำแล้วจึงจะจบได้ และไม่จำเป็นต้องจัดการทุกรายการก่อนจบ</p></div>,
         confirmLabel: `จบบริการครั้งที่ ${target.roundNumber}`,
       }}
       outcome={unknownOutcome ? "unknown" : toOutcome(state)}

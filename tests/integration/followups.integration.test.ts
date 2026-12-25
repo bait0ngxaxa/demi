@@ -189,7 +189,7 @@ function followupInput(relationshipId: string, overrides: Record<string, unknown
     reflectionNote: "ข้อความสะท้อนที่ไม่ควรอยู่ใน audit",
     confidencePlan: "แผนความมั่นใจแบบต้นแบบ",
     generalNote: "หมายเหตุทั่วไปที่ไม่ควรอยู่ใน audit",
-    serviceDate: "2026-08-01",
+    serviceDate: "2026-08-01", confirmWarnings: true,
     planAdjusted: false,
     hasObstacle: false,
     activityProgress: [],
@@ -251,7 +251,7 @@ describe("Phase 9C.0 Follow-up PostgreSQL workflow", () => {
       submissionNonce: randomUUID(),
       appointmentId: appointment.appointmentId,
       sourceGoalPlanId: goal.goalPlanId,
-      serviceDate: "2026-08-01",
+      serviceDate: "2026-08-01", confirmWarnings: true,
       planAdjusted: false,
       hasObstacle: false,
       activityProgress: [

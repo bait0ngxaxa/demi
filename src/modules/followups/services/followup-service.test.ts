@@ -628,7 +628,7 @@ describe("Follow-up service", () => {
     mockedAudit.mockRejectedValueOnce(new InfrastructureError("audit unavailable"));
     const { database, transaction } = createDatabase();
 
-    await expect(createFollowup(hospitalActor, validInput(), { database })).rejects.toBeInstanceOf(
+    await expect(createFollowup(hospitalActor, validInput(), { database, now: () => now })).rejects.toBeInstanceOf(
       InfrastructureError,
     );
     expect(transaction.patientFollowup.create).toHaveBeenCalledOnce();
@@ -642,7 +642,7 @@ describe("Follow-up service", () => {
     await createFollowup(
       hospitalActor,
       validInput({ appointmentId, sourceGoalPlanId: goalPlanId }),
-      { database },
+      { database, now: () => now },
     );
 
     expect(transaction.patientAppointment.findFirst).toHaveBeenCalledOnce();

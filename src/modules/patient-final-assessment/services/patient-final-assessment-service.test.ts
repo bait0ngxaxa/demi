@@ -136,6 +136,9 @@ function createDatabase(input: {
         ? vi.fn().mockRejectedValue(input.createError)
         : vi.fn().mockResolvedValue(input.createResult ?? finalAssessmentRecord()),
     },
+    // No earlier service date to compare with.
+    patientProgramRoundVitals: { findFirst: vi.fn().mockResolvedValue(null) },
+    patientFollowup: { findFirst: vi.fn().mockResolvedValue(null) },
     patientProgramRound: { findMany: vi.fn().mockResolvedValue([1, 2, 3, 4, 5, 6].map((roundNumber) => ({ roundNumber }))) },
     // SR-D5: the After assessment needs round 6 completed (all six by default).
     patientProgramRoundCompletion: {
@@ -317,7 +320,7 @@ describe("Patient Final Assessment service", () => {
   it("rejects unauthenticated, empty, and browser-provided provenance input before persistence", async () => {
     const { database, transaction } = createDatabase();
 
-    await expect(createPatientFinalAssessment(null, validInput(), { database })).rejects.toBeInstanceOf(
+    await expect(createPatientFinalAssessment(null, validInput(), { database, now: () => recordedAt })).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     await expect(
@@ -358,7 +361,7 @@ describe("Patient Final Assessment service", () => {
     });
 
     await expect(
-      createPatientFinalAssessment(actor, validInput(), { database }),
+      createPatientFinalAssessment(actor, validInput(), { database, now: () => recordedAt }),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(transaction.patientFinalAssessment.findUnique).not.toHaveBeenCalled();
     expect(transaction.patientFinalAssessment.create).not.toHaveBeenCalled();
@@ -369,7 +372,7 @@ describe("Patient Final Assessment service", () => {
     const { database, transaction } = createDatabase({ existing: finalAssessmentRecord() });
 
     await expect(
-      createPatientFinalAssessment(actor, validInput(), { database }),
+      createPatientFinalAssessment(actor, validInput(), { database, now: () => recordedAt }),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(transaction.patientFinalAssessment.create).not.toHaveBeenCalled();
     expect(mockedAudit).not.toHaveBeenCalled();
@@ -397,10 +400,10 @@ describe("Patient Final Assessment service", () => {
     });
 
     await expect(
-      createPatientFinalAssessment(actor, validInput(), { database, transactionRetries: 0 }),
+      createPatientFinalAssessment(actor, validInput(), { database, now: () => recordedAt, transactionRetries: 0 }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(
-      createPatientFinalAssessment(actor, validInput(), { database, transactionRetries: 0 }),
+      createPatientFinalAssessment(actor, validInput(), { database, now: () => recordedAt, transactionRetries: 0 }),
     ).rejects.not.toHaveProperty("code", code);
   });
 
@@ -409,7 +412,7 @@ describe("Patient Final Assessment service", () => {
     mockedAudit.mockRejectedValue(new InfrastructureError("Audit event could not be persisted"));
 
     await expect(
-      createPatientFinalAssessment(actor, validInput(), { database }),
+      createPatientFinalAssessment(actor, validInput(), { database, now: () => recordedAt }),
     ).rejects.toBeInstanceOf(InfrastructureError);
     expect(transaction.patientFinalAssessment.create).toHaveBeenCalledOnce();
     expect(mockedAudit).toHaveBeenCalledOnce();

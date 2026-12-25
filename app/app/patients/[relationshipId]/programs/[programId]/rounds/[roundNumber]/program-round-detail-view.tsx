@@ -38,6 +38,7 @@ import type {
   RoundPlanItem,
 } from "@/modules/patient-program-rounds/services/round-query-service";
 import { ageInFullYears } from "@/shared/time/age";
+import { serviceDateWarnings } from "@/shared/time/service-date-warnings";
 
 import { ServiceOneToolStep, type ServiceOneToolKey } from "../../service-one-workspace";
 import { RoundAchieveScoreForm } from "./round-achieve-score-form";
@@ -570,6 +571,10 @@ function RoundSummary({ context }: { context: StepContext }): React.JSX.Element 
         </Alert>
       ) : status.canComplete && context.editable ? (
         <CompleteRoundControl
+          serviceDates={detail.serviceDates.recorded.map((serviceDate) => ({
+            serviceDate,
+            warnings: serviceDateWarnings(serviceDate, context.todayServiceDate, detail.serviceDates.previous),
+          }))}
           steps={status.steps}
           roundsHref={buildPatientRoundsPath(detail.patientHospitalRelationshipId, detail.patientProgramId)}
           submissionNonce={context.nonces.completion}

@@ -1,3 +1,5 @@
+import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
+
 export type PatientFinalAssessmentActionErrorCode =
   | "INVALID_INPUT"
   | "UNAUTHENTICATED"
@@ -8,6 +10,7 @@ export type PatientFinalAssessmentActionErrorCode =
 
 export type PatientFinalAssessmentActionState =
   | { status: "IDLE" }
+  | NeedsConfirmationState
   | {
       status: "ERROR";
       code: PatientFinalAssessmentActionErrorCode;

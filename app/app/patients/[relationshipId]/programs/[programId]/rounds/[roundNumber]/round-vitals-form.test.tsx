@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn() },
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => mocks.router }));
+vi.mock("next/navigation", () => ({ useRouter: () => mocks.router, unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
   recordPatientProgramRoundVitalsAction: mocks.record,
 }));
@@ -21,6 +21,8 @@ let root: Root;
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; };
 });
 
 afterEach(() => {
@@ -95,5 +97,89 @@ describe("Round vitals form clinical value limits (N3)", () => {
     expect([input("waistCircumference").min, input("waistCircumference").max]).toEqual(["20", "300"]);
     expect([input("systolicBloodPressure").min, input("systolicBloodPressure").max]).toEqual(["40", "300"]);
     expect([input("bloodSugar").min, input("bloodSugar").max]).toEqual(["10", "1000"]);
+  });
+});
+
+describe("Round vitals form: confirm an unlikely service date", () => {
+  const needsConfirmation = {
+    status: "NEEDS_CONFIRMATION",
+    warnings: [
+      { code: "BEFORE_PREVIOUS_ROUND", serviceDate: "2025-10-14", previousServiceDate: "2026-10-01", previousRoundNumber: 1 },
+      { code: "OLDER_THAN_30_DAYS", daysAgo: 365 },
+    ],
+  } as const;
+  const success = { status: "SUCCESS", result: { operation: "RECORDED" } } as const;
+
+  function clickButton(label: string): Promise<void> {
+    const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((node) => node.textContent === label);
+    if (!button) throw new Error(`Missing button ${label}`);
+    return act(async () => button.click());
+  }
+
+  const payload = (call: number): Record<string, unknown> =>
+    Object.fromEntries(mocks.record.mock.calls[call]?.[1].entries() ?? []);
+
+  async function submitUnlikelyDate(): Promise<void> {
+    mount();
+    setValue("serviceDate", "2025-10-14");
+    setValue("weight", "68.5");
+    await submit();
+  }
+
+  it("lists the warnings in one dialog without an error alert or a refresh", async () => {
+    mocks.record.mockImplementation(async () => ({ ...needsConfirmation }));
+    await submitUnlikelyDate();
+
+    const dialogs = container.querySelectorAll("dialog");
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0]?.textContent).toContain("วันที่ 14 ตุลาคม 2568 อยู่ก่อนครั้งที่ 1 (1 ตุลาคม 2569)");
+    expect(dialogs[0]?.textContent).toContain("วันที่นี้ย้อนหลัง 365 วัน");
+    expect(container.querySelector("form [role='alert']")).toBeNull();
+    expect(mocks.router.refresh).not.toHaveBeenCalled();
+    expect(mocks.router.push).not.toHaveBeenCalled();
+    expect(payload(0)).not.toHaveProperty("confirmWarnings");
+  });
+
+  it("keeps every value after going back, focuses the date and checks a changed date again", async () => {
+    mocks.record.mockImplementation(async () => ({ ...needsConfirmation }));
+    await submitUnlikelyDate();
+    await clickButton("กลับไปแก้ไข");
+
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(input("weight").value).toBe("68.5");
+    expect(input("serviceDate").value).toBe("2025-10-14");
+    expect(document.activeElement).toBe(input("serviceDate"));
+
+    setValue("serviceDate", "2025-10-15");
+    await submit();
+    expect(payload(1)).toMatchObject({ serviceDate: "2025-10-15", weight: "68.5" });
+    expect(payload(1)).not.toHaveProperty("confirmWarnings");
+    expect(container.querySelectorAll("dialog")).toHaveLength(1);
+  });
+
+  it("sends the same form with the same nonce and the confirmation", async () => {
+    mocks.record.mockResolvedValueOnce(needsConfirmation).mockResolvedValueOnce(success);
+    await submitUnlikelyDate();
+    await clickButton("บันทึกด้วยวันที่นี้");
+
+    expect(mocks.record).toHaveBeenCalledTimes(2);
+    expect(payload(1)).toEqual({ ...payload(0), confirmWarnings: "true" });
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(mocks.router.push).toHaveBeenCalledWith("/next");
+  });
+
+  it("repeats the confirmed payload when its outcome is unknown", async () => {
+    mocks.record
+      .mockResolvedValueOnce(needsConfirmation)
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(success);
+    await submitUnlikelyDate();
+    await clickButton("บันทึกด้วยวันที่นี้");
+
+    expect(container.querySelector("dialog")).toBeNull();
+    await clickButton("ตรวจสอบผลของรายการ");
+    expect(payload(2)).toEqual(payload(1));
+    expect(payload(2)).toMatchObject({ confirmWarnings: "true" });
+    expect(mocks.router.push).toHaveBeenCalledWith("/next");
   });
 });

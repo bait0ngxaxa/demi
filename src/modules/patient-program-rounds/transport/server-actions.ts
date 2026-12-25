@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { toNeedsConfirmationState } from "@/shared/errors/application-error";
 import {
   addRoundPlanItem, removeRoundPlanItem, markCustomItemDone, unmarkCustomItemDone, addProgramRound,
   addRoundPlanItemSchema, changeRoundPlanItemSchema, customItemDoneSchema, addProgramRoundSchema,
@@ -75,7 +76,7 @@ async function runRoundAction(
       },
     };
   } catch (error: unknown) {
-    return { status: "ERROR", ...mapPatientProgramRoundError(error) };
+    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapPatientProgramRoundError(error) };
   }
 }
 

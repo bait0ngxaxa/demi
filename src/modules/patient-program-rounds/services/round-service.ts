@@ -26,6 +26,7 @@ import {
   BLOOD_PRESSURE_ORDER_MESSAGE,
   isBloodPressureOrderValid,
 } from "@/shared/clinical/clinical-value-limits";
+import { confirmedWarningsMetadata } from "@/shared/save-warnings/save-warning";
 import { isServiceDateAfter, serviceDateToUtcDate } from "@/shared/time/service-date";
 
 import {
@@ -61,6 +62,7 @@ import {
 import { ensureRoundLedgerEntry, recordRoundLedgerEvidence, ROUND_LEDGER_UNIQUE_RACES } from "./round-ledger";
 import { assertPatientMayRecordVitals } from "./round-record-ownership";
 import { findRoundRecordingReceipt, recordRoundRecordingReceipt } from "./round-recording-receipt";
+import { assertServiceDateConfirmed } from "./round-service-date-confirmation";
 import { assertActivePlanItem, classifyRoundActivity, openGuidelineRound } from "./round-plan-service";
 import { buildProgramRoundFacts, loadProgramRoundRecord } from "./round-query-service";
 import { assertRoundWritable } from "./round-sequencing";
@@ -273,21 +275,23 @@ function hasSameVitals(
   );
 }
 
-/**
- * SR-D12 / R1-B3: the round 1 actor may write only the preferred name and an empty occupation of the
- * hospital profile, guarded by the profile version (optimistic concurrency).
- */
-async function writeRoundProfileFields(
+type RoundProfileFieldsInput = {
+  preferredName?: string | null;
+  occupation?: string | null;
+  profileVersion?: number | null;
+};
+
+/** Every refusal of a round profile write, without writing; null when the input has no profile field. */
+async function resolveRoundProfileFields(
   transaction: Prisma.TransactionClient,
   context: ActivePatientProgramMutationContext,
-  input: { preferredName?: string | null; occupation?: string | null; profileVersion?: number | null },
-  now: Date,
-): Promise<void> {
+  input: RoundProfileFieldsInput,
+) {
   const preferredName = input.preferredName ?? null;
   const occupation = input.occupation ?? null;
 
   if (!preferredName && !occupation) {
-    return;
+    return null;
   }
 
   if (context.patientSelfRecording && occupation) {
@@ -317,6 +321,26 @@ async function writeRoundProfileFields(
     throw new RoundConflictError("อาชีพของผู้ป่วยบันทึกไว้แล้ว แก้ไขได้ที่ข้อมูลผู้ป่วย");
   }
 
+  return { preferredName, occupation, profile, relationshipId };
+}
+
+/**
+ * SR-D12 / R1-B3: the round 1 actor may write only the preferred name and an empty occupation of the
+ * hospital profile, guarded by the profile version (optimistic concurrency).
+ */
+async function writeRoundProfileFields(
+  transaction: Prisma.TransactionClient,
+  context: ActivePatientProgramMutationContext,
+  input: RoundProfileFieldsInput,
+  now: Date,
+): Promise<void> {
+  const resolved = await resolveRoundProfileFields(transaction, context, input);
+
+  if (!resolved) {
+    return;
+  }
+
+  const { preferredName, occupation, profile, relationshipId } = resolved;
   const data = {
     ...(preferredName ? { preferredName } : {}),
     ...(occupation ? { occupation } : {}),
@@ -474,6 +498,16 @@ async function reRecordVitalsInTransaction(
       .map((field) => [field, input[field] ?? null]),
   );
   assertMergedBloodPressureOrder(existing, measurements);
+  // The stored date was confirmed when it was first saved, so only a changed one is checked.
+  const confirmedWarnings = existing.serviceDate.toISOString().slice(0, 10) === input.serviceDate
+    ? []
+    : await assertServiceDateConfirmed(transaction, {
+        serviceDate: input.serviceDate,
+        now,
+        confirmWarnings: input.confirmWarnings,
+        patientProgramId: context.program.id,
+        beforeRoundNumber: input.roundNumber,
+      });
   const record = await transaction.patientProgramRoundVitals.update({
     where: { id: existing.id },
     data: {
@@ -495,6 +529,7 @@ async function reRecordVitalsInTransaction(
         ...auditMetadata(context, input.roundNumber),
         reRecorded: true,
         ...(replacesPatientRecord ? { replacedPatientRecord: true } : {}),
+        ...confirmedWarningsMetadata(confirmedWarnings),
       },
     },
     transaction,
@@ -567,6 +602,18 @@ async function recordVitalsInTransaction(
     return reRecordVitalsInTransaction(transaction, context, existing, input, now);
   }
 
+  if (input.roundNumber === SERVICE_ONE_HOME_ROUND) {
+    // The profile refusals come before the confirmation step, so a confirmed save is not refused afterwards.
+    await resolveRoundProfileFields(transaction, context, input);
+  }
+
+  const confirmedWarnings = await assertServiceDateConfirmed(transaction, {
+    serviceDate: input.serviceDate,
+    now,
+    confirmWarnings: input.confirmWarnings,
+    patientProgramId: program.id,
+    beforeRoundNumber: input.roundNumber,
+  });
   const record = await transaction.patientProgramRoundVitals.create({
     data: {
       patientProgramId: program.id,
@@ -597,7 +644,7 @@ async function recordVitalsInTransaction(
       action: "patient_program_round.vitals_recorded",
       resourceType: "PatientProgramRoundVitals",
       resourceId: record.id,
-      metadata: auditMetadata(context, input.roundNumber),
+      metadata: { ...auditMetadata(context, input.roundNumber), ...confirmedWarningsMetadata(confirmedWarnings) },
     },
     transaction,
   );

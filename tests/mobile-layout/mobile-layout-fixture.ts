@@ -204,17 +204,13 @@ function baselineInput(patientHospitalRelationshipId: string): Record<string, un
   };
 }
 
-function serviceDate(daysAgo: number): string {
-  return new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
-}
-
 /** Follow-up fields shared by the relationship and the Program Follow-up. */
 function followupPayload(): Record<string, unknown> {
   return {
     submissionNonce: randomUUID(),
     appointmentId: null,
-    // Today (UTC), which is never after today in Bangkok, the service-date reference.
-    serviceDate: serviceDate(0),
+    // Today in Bangkok like the round vitals below: a UTC date can be a day before them and would need a confirmation.
+    serviceDate: toServiceDateOnly(new Date()),
     planAdjusted: false,
     hasObstacle: false,
     weight: 72,

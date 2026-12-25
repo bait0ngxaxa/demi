@@ -507,6 +507,97 @@ describe("follow-up recording review", () => {
   });
 });
 
+describe("follow-up review: confirm an unlikely service date", () => {
+  const needsConfirmation = {
+    status: "NEEDS_CONFIRMATION",
+    warnings: [{ code: "BEFORE_PREVIOUS_ROUND", serviceDate: "2025-11-02", previousServiceDate: "2026-10-10", previousRoundNumber: 2 }],
+  } as const;
+  const warningText = "วันที่ 2 พฤศจิกายน 2568 อยู่ก่อนครั้งที่ 2 (10 ตุลาคม 2569)";
+  const dialogNode = (): HTMLDialogElement => {
+    const dialogs = container.querySelectorAll<HTMLDialogElement>("dialog");
+    expect(dialogs).toHaveLength(1);
+    return dialogs[0] as HTMLDialogElement;
+  };
+  const payload = (call: number): Record<string, unknown> =>
+    Object.fromEntries(formDataFor(actions.createFollowupAction, call).entries());
+
+  async function submitUnlikelyDate(): Promise<void> {
+    mountRelationship();
+    fillRelationshipRequiredFields();
+    setValue("#followup-service-date", "2025-11-02");
+    setValue("#followup-general-note", "คงไว้");
+    openReview();
+    click("บันทึกต่อ", dialogNode());
+    await settle();
+  }
+
+  it("shows the warnings at the top of the same review and confirms from it", async () => {
+    actions.createFollowupAction.mockResolvedValueOnce(needsConfirmation).mockResolvedValueOnce(success);
+    await submitUnlikelyDate();
+
+    const dialog = dialogNode();
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(warningText);
+    expect((dialog.textContent ?? "").indexOf(warningText)).toBeLessThan((dialog.textContent ?? "").indexOf("บริบทการติดตาม"));
+    expect(actions.router.refresh).not.toHaveBeenCalled();
+    expect(container.querySelector("#followup-action-feedback")?.textContent).toBe("");
+
+    click("บันทึกด้วยวันที่นี้", dialog);
+    await settle();
+    expect(payload(1)).toEqual({ ...payload(0), confirmWarnings: "true" });
+    expect(actions.router.push).toHaveBeenCalled();
+    actions.createFollowupAction.mockReset();
+  });
+
+  it("goes back to the date with the draft kept, then checks the changed date again", async () => {
+    actions.createFollowupAction.mockResolvedValue(needsConfirmation);
+    await submitUnlikelyDate();
+    click("กลับไปแก้ไข", dialogNode());
+
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector("#followup-service-date"));
+    expect(container.querySelector<HTMLTextAreaElement>("#followup-general-note")?.value).toBe("คงไว้");
+
+    setValue("#followup-service-date", "2025-11-03");
+    openReview();
+    expect(dialogNode().textContent).not.toContain(warningText);
+    click("บันทึกต่อ", dialogNode());
+    await settle();
+    expect(payload(1)).toMatchObject({ serviceDate: "2025-11-03" });
+    expect(payload(1)).not.toHaveProperty("confirmWarnings");
+    actions.createFollowupAction.mockReset();
+  });
+
+  it("does not carry a confirmation over a refused save", async () => {
+    actions.createFollowupAction
+      .mockResolvedValueOnce(needsConfirmation)
+      .mockResolvedValueOnce({ status: "ERROR", code: "INVALID_INPUT", message: "ตรวจสอบข้อมูล" })
+      .mockResolvedValueOnce(success);
+    await submitUnlikelyDate();
+    click("บันทึกด้วยวันที่นี้", dialogNode());
+    await settle();
+    openReview();
+    click("บันทึกต่อ", dialogNode());
+    await settle();
+    expect(payload(2)).not.toHaveProperty("confirmWarnings");
+    actions.createFollowupAction.mockReset();
+  });
+
+  it("resends the confirmed payload after an unknown outcome", async () => {
+    actions.createFollowupAction
+      .mockResolvedValueOnce(needsConfirmation)
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(success);
+    await submitUnlikelyDate();
+    click("บันทึกด้วยวันที่นี้", dialogNode());
+    await settle();
+    click("ตรวจสอบผลของรายการ", dialogNode());
+    await settle();
+    expect(payload(2)).toEqual(payload(1));
+    expect(payload(2)).toMatchObject({ confirmWarnings: "true" });
+    actions.createFollowupAction.mockReset();
+  });
+});
+
 // Client ↔ server contract: the FormData the real form posts must pass the real server-side
 // allow-list (buildSubmissionInput / buildProgramSubmissionInput) and request schema.
 describe("Follow-up form ↔ server action contract", () => {
@@ -522,11 +613,13 @@ describe("Follow-up form ↔ server action contract", () => {
   const contractGoalPlans = [{ ...goalPlans[0], goalPlanId: ids.goalPlan }];
   const programContract = {
     fields: FOLLOWUP_PROGRAM_FORM_FIELDS,
+    notPosted: ["confirmWarnings"],
     parse: buildProgramSubmissionInput,
     schema: followupProgramCreateRequestSchema,
   };
   const relationshipContract = {
     fields: FOLLOWUP_FORM_FIELDS,
+    notPosted: ["confirmWarnings"],
     parse: buildSubmissionInput,
     schema: followupCreateRequestSchema,
   };

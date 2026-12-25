@@ -195,6 +195,7 @@ Shared code is in `src/lib/`, `src/shared/` and `src/components/`. Routes are in
 - A round ends only with at least one done item. The rest is recorded as `NOT_DONE_AT_CLOSE`. A completed round is frozen, except for the staff-entered Achieve score.
 - The assigned อสม., MEMBER and OWNER record and edit plans. The patient may record allowed items in the open round, and never overwrites a staff record. Staff see “ผู้ป่วยบันทึกเอง”.
 - A Final Assessment needs at least six opened rounds, all completed.
+- A service date in the future is refused. One before the latest date of the earlier rounds, or more than 30 days ago, is saved only after the user confirms a warning (vitals, Follow-up, Final Assessment); the stored date of vitals recorded again is not asked about twice, and ending a round only shows the same warnings.
 - A Baseline can be edited until a Program uses it, and is then immutable.
 - The round strip and step timeline are shared components (`src/modules/patient-program-rounds/presentation/round-strip.tsx`) with one look for staff, patients and caregivers. Patient and caregiver projections are allowlists: they never carry the Achieve score, recorder names, clinical answers, free-text notes or staff controls.
 - PAM and PROMs keep the versioned booklet forms in `src/modules/screening/`. Official wording is still pending ([HANDOFF](./HANDOFF.md)).

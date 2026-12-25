@@ -1,5 +1,6 @@
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { CONFIRM_WARNINGS_FIELD, confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 
 export const VITALS_FORM_FIELDS = new Set([
   "patientHospitalRelationshipId",
@@ -16,6 +17,7 @@ export const VITALS_FORM_FIELDS = new Set([
   "preferredName",
   "occupation",
   "profileVersion",
+  CONFIRM_WARNINGS_FIELD,
 ]);
 
 export const PROFILE_FORM_FIELDS = new Set([
@@ -132,6 +134,7 @@ export function buildVitalsInput(formData: FormData): unknown {
     diastolicBloodPressure: getOptionalNumber(formData, "diastolicBloodPressure"),
     bloodSugar: getOptionalNumber(formData, "bloodSugar"),
     ...buildProfileFields(formData),
+    ...confirmWarningsInput(formData),
   } satisfies Record<string, unknown>;
 }
 
