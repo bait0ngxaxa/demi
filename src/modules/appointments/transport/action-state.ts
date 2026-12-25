@@ -1,7 +1,10 @@
+import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
+
 import type { AppointmentMutationResult } from "../services/appointment-service";
 
 export type AppointmentActionState =
   | { status: "IDLE" }
+  | NeedsConfirmationState
   | {
       status: "ERROR";
       code: "INVALID_INPUT" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "UNAVAILABLE";

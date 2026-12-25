@@ -2,6 +2,7 @@ import { PatientServiceCode, PatientServiceRequestSlot } from "@prisma/client";
 import { z } from "zod";
 
 import { pageNumberSchema } from "@/shared/pagination/page-number";
+import { confirmWarningsSchema } from "@/shared/save-warnings/save-warning";
 import { assigneeSearchTermSchema } from "@/shared/search/assignee-search";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
@@ -59,6 +60,7 @@ export const patientServiceRequestConfirmSchema = z
     osmUserId: z.uuid(),
     note: z.string().trim().max(APPOINTMENT_NOTE_MAX_LENGTH).nullable().optional(),
     submissionNonce: z.uuid(),
+    confirmWarnings: confirmWarningsSchema,
   })
   .strict();
 

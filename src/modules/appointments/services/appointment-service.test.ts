@@ -203,6 +203,8 @@ function createDatabase(input: {
     caregiverAppointmentGrant: { findMany: vi.fn().mockResolvedValue([]) },
     appointmentLineNotification: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     patientAppointment: {
+      // No other appointment at the same time.
+      findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn().mockImplementation(async () => {
         if (input.findUniqueResults) {
           const result = input.findUniqueResults[findUniqueIndex];

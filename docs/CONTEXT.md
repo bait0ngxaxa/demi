@@ -212,6 +212,7 @@ Shared code is in `src/lib/`, `src/shared/` and `src/components/`. Routes are in
 
 - An appointment comes from a staff booking or from a patient request that an operator confirms. It has one assignee: any operator, or any ACTIVE อสม. of the Hospital. It shows who made it (ผู้นัดหมาย).
 - An appointment cannot be created in, or moved to, the past: the time must be later than now, for staff, an อสม. and a confirmed request alike. An overdue appointment can still be edited without moving it.
+- A booking or a move that overlaps another SCHEDULED appointment of the same assignee or patient in the same Hospital is saved only after the user confirms a warning; it is never refused. The warning says who is busy and when, without a name, and says nothing about other Hospitals.
 - The assigned อสม. accepts or asks to reschedule. The patient acknowledges or asks to reschedule or cancel; an operator decides.
 - A request states a preferred date (from tomorrow to 60 days ahead) and a part of the day; staff set the exact time. A second open request for the same service is refused. Rejecting needs a reason, which the patient sees. A one-off visit never changes the patient's assigned อสม. Caregivers do not make requests.
 

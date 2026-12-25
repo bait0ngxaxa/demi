@@ -56,7 +56,7 @@ async function fixture(): Promise<{ owner: ActorContext; staff: ActorContext; os
 }
 
 function appointmentInput(relationshipId: string, home = false): Record<string, unknown> {
-  return { patientHospitalRelationshipId: relationshipId, submissionNonce: randomUUID(), scheduledAt: "2026-10-20T10:00:00+07:00", type: "FOLLOW_UP", responsibleUserId: null, locationType: home ? "HOME_VISIT" : "CLINIC", durationMinutes: 30 };
+  return { patientHospitalRelationshipId: relationshipId, submissionNonce: randomUUID(), confirmWarnings: true, scheduledAt: "2026-10-20T10:00:00+07:00", type: "FOLLOW_UP", responsibleUserId: null, locationType: home ? "HOME_VISIT" : "CLINIC", durationMinutes: 30 };
 }
 
 async function cleanup(): Promise<void> {

@@ -6,7 +6,8 @@ import {
   APPOINTMENT_TIME_NOT_FUTURE_MESSAGE,
 } from "@/modules/appointments/domain/appointment-definitions";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
-import { ApplicationError } from "@/shared/errors/application-error";
+import { ApplicationError, toNeedsConfirmationState } from "@/shared/errors/application-error";
+import { confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 import type { AssigneeSearchResult } from "@/shared/search/assignee-search";
 
 import {
@@ -147,6 +148,7 @@ export async function confirmPatientServiceRequestAction(
     osmUserId: formString(formData, "osmUserId"),
     note: formString(formData, "note") || null,
     submissionNonce: formString(formData, "submissionNonce"),
+    ...confirmWarningsInput(formData),
   });
 
   if (!parsed.success) {
@@ -163,7 +165,7 @@ export async function confirmPatientServiceRequestAction(
     revalidatePath(`/app/patients/${result.patientHospitalRelationshipId}/appointments`);
     return { status: "SUCCESS", message: "ยืนยันนัดแล้ว ระบบแจ้ง อสม. ผู้ไปเยี่ยมให้ตอบรับนัด", appointment: { relationshipId: result.patientHospitalRelationshipId, appointmentId: result.appointmentId } };
   } catch (error: unknown) {
-    return conflictState(error);
+    return toNeedsConfirmationState(error) ?? conflictState(error);
   }
 }
 

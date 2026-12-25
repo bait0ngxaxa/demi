@@ -649,6 +649,7 @@ export async function confirmPatientServiceRequest(
             locationType: "HOME_VISIT",
             locationDetail: parsed.data.locationDetail ?? null,
             note: parsed.data.note ?? null,
+            confirmWarnings: parsed.data.confirmWarnings,
           },
           now,
           { serviceRequestId: request.id },

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { OneOffVisitNote } from "../../../../appointment-service-source";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PatientServiceCode, Profession } from "@prisma/client";
 
@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { SaveWarningDialog } from "@/components/ui/save-warning-dialog";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
@@ -193,6 +194,7 @@ function ActionFeedback({ state }: { state: AppointmentActionState }): React.JSX
 
 export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const appointment = props.mode === "reschedule" ? props.appointment : null;
   const [createState, createAction, createPending, createUnknown, resendCreate] = useMutationActionState<
     AppointmentActionState,
@@ -274,7 +276,7 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
         title={title}
       />
 
-      <form action={formAction} className="space-y-6 pt-8" onSubmit={submitPreservingInput(formAction)}>
+      <form action={formAction} className="space-y-6 pt-8" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
         {props.rescheduleRequestId ? <><input name="rescheduleRequestId" type="hidden" value={props.rescheduleRequestId} /><Alert variant="info">กำลังพิจารณาคำขอเลื่อนนัด คำขอจะปิดเมื่อบันทึกวันเวลาใหม่สำเร็จ
           <p className="mt-2 break-words">เหตุผล: {props.rescheduleReason}</p>
           <ul className="mt-2 list-inside list-disc">{props.reschedulePreferredDates?.map((date) => <li key={date}>{new Date(date).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</li>)}</ul>
@@ -532,6 +534,18 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
           </Link>
         </StickyActionBar>
       </form>
+      <SaveWarningDialog
+        confirmLabel="ยืนยันนัดแม้เวลาซ้อน"
+        description="นัดซ้อนกันได้ หากตั้งใจนัดเวลานี้"
+        dispatch={formAction}
+        fieldId="appointment-scheduled-at"
+        formRef={formRef}
+        heading="เวลานี้ซ้อนกับนัดอื่นของโรงพยาบาลนี้"
+        pending={pending}
+        state={state}
+        title="ยืนยันเวลานัดหมาย"
+        unknownOutcome={unknownOutcome}
+      />
     </div>
   );
 }

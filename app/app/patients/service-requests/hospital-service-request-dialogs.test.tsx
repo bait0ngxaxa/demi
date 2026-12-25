@@ -302,3 +302,66 @@ describe("Hospital service request decision dialogs", () => {
     expect(serverActions.confirm).toHaveBeenCalledOnce();
   });
 });
+
+describe("Overlapping visit: the warning stays inside the confirm dialog", () => {
+  const warningText = "ผู้รับผิดชอบคนนี้มีนัดอื่น 2 พฤศจิกายน 2569 13:00–13:30 น.";
+  const needsConfirmation = async () => ({
+    status: "NEEDS_CONFIRMATION",
+    warnings: [{
+      code: "APPOINTMENT_OVERLAP", assigneeBusy: true, patientBusy: false,
+      startsAt: "2026-11-02T06:00:00.000Z", endsAt: "2026-11-02T06:30:00.000Z",
+    }],
+  });
+  const payload = (call: number): Record<string, unknown> =>
+    Object.fromEntries((serverActions.confirm.mock.calls[call]?.[1] as FormData).entries());
+
+  async function openWithWarning(): Promise<HTMLDialogElement> {
+    serverActions.confirm.mockImplementation(needsConfirmation);
+    mount();
+    act(() => button("ยืนยันนัด").click());
+    await settle();
+    act(() => button("ยืนยันนัดและสร้างนัดหมาย").click());
+    await settle();
+    const dialogs = container?.querySelectorAll<HTMLDialogElement>("dialog");
+    expect(dialogs).toHaveLength(1);
+    const dialog = dialogs?.[0];
+    if (!dialog) throw new Error("Missing confirmation dialog");
+    expect(dialog.textContent).toContain(warningText);
+    return dialog;
+  }
+
+  it("unlocks the page, relabels the button and confirms with the same nonce", async () => {
+    const dialog = await openWithWarning();
+    expect(payload(0)).not.toHaveProperty("confirmWarnings");
+    const confirm = button("ยืนยันนัดแม้เวลาซ้อน", dialog);
+    expect(confirm.disabled).toBe(false);
+
+    serverActions.confirm.mockImplementation(async () => ({ status: "SUCCESS", message: "ยืนยันนัดแล้ว" }));
+    act(() => confirm.click());
+    await settle();
+    expect(payload(1)).toEqual({ ...payload(0), confirmWarnings: "true" });
+    expect(container?.querySelector("dialog")).toBeNull();
+  });
+
+  it.each([
+    ["the time", (dialog: HTMLDialogElement) => typeValue(dialog.querySelector<HTMLInputElement>(`#confirm-at-${request.requestId}`)!, "2026-11-02T15:00")],
+    ["the duration", (dialog: HTMLDialogElement) => typeValue(dialog.querySelector<HTMLInputElement>(`#confirm-duration-${request.requestId}`)!, "60")],
+    ["the อสม.", (dialog: HTMLDialogElement) => dialog.querySelector<HTMLInputElement>(`input[name="osm-candidate-${request.requestId}"][value="${request.currentOsmUserId}"]`)?.click()],
+  ])("drops the warning when %s changes, so the next save is checked again", async (_field, change) => {
+    const dialog = await openWithWarning();
+    act(() => change(dialog));
+    expect(dialog.textContent).not.toContain(warningText);
+    act(() => button("ยืนยันนัดและสร้างนัดหมาย", dialog).click());
+    await settle();
+    expect(payload(1)).not.toHaveProperty("confirmWarnings");
+    expect(dialog.textContent).toContain(warningText);
+  });
+
+  it("keeps the warning when only the note changes", async () => {
+    const dialog = await openWithWarning();
+    const note = dialog.querySelector<HTMLTextAreaElement>(`#confirm-note-${request.requestId}`);
+    act(() => { if (note) typeValue(note, "โทรก่อนถึง"); });
+    expect(dialog.textContent).toContain(warningText);
+    expect(button("ยืนยันนัดแม้เวลาซ้อน", dialog).disabled).toBe(false);
+  });
+});

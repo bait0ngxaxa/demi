@@ -327,6 +327,8 @@ function confirmInput(requestId: string, osmUserId: string, overrides: Record<st
     scheduledAt: new Date(Date.now() + 3 * DAY_MS).toISOString(),
     durationMinutes: 30,
     submissionNonce: randomUUID(),
+    // Tests of other concerns book equal times on purpose.
+    confirmWarnings: true,
     ...overrides,
   };
 }
@@ -998,6 +1000,29 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
       .rejects.toMatchObject({ code: "CONFLICT" });
   });
 
+  it("warns before confirming a visit at a time the อสม. is already booked, then confirms it once", async () => {
+    const { hospital, owner, visitOsm, patient, patientActor, service } = await setupVisit("OVERLAP-CONFIRM");
+    const otherPatient = await createActivePatient({ hospitalId: hospital.id });
+    const scheduledAt = new Date(Date.now() + 3 * DAY_MS).toISOString();
+    await createAppointment(owner.actor, {
+      patientHospitalRelationshipId: otherPatient.relationshipId, submissionNonce: randomUUID(), scheduledAt, type: "FOLLOW_UP",
+      assignedOsmUserId: visitOsm.userId,
+    });
+    const request = await createPatientServiceRequest(patientActor, requestInput({ relationshipId: patient.relationshipId, serviceCode: service }));
+    const input = confirmInput(request.requestId, visitOsm.userId, { scheduledAt, confirmWarnings: undefined });
+
+    await expect(confirmPatientServiceRequest(owner.actor, input)).rejects.toMatchObject({
+      name: "ConfirmationRequiredError", warnings: [{ code: "APPOINTMENT_OVERLAP", assigneeBusy: true, patientBusy: false }],
+    });
+    const status = async () => (await prisma.patientServiceRequest.findUniqueOrThrow({ where: { id: request.requestId }, select: { status: true } })).status;
+    expect(await status()).toBe(PatientServiceRequestStatus.PENDING);
+
+    const confirmed = await confirmPatientServiceRequest(owner.actor, { ...input, confirmWarnings: true });
+    expect((await confirmPatientServiceRequest(owner.actor, { ...input, confirmWarnings: true })).appointmentId).toBe(confirmed.appointmentId);
+    expect(await status()).toBe(PatientServiceRequestStatus.STARTED);
+    expect(await prisma.appointmentLineNotification.count({ where: { appointmentId: confirmed.appointmentId, eventKind: "OSM_APPOINTMENT_ASSIGNED" } })).toBe(1);
+  });
+
   it("SR-C paginates pending requests by preferred date, then recency/id, with legacy dates last", async () => {
     const { hospital, owner, service } = await setupVisit("SRC-QUEUE");
     const rows: Array<{ id: string; date: string | null; createdAt: Date }> = [];
@@ -1181,6 +1206,7 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
       scheduledAt: new Date(Date.now() + 3 * DAY_MS).toISOString(),
       locationType: "HOME_VISIT",
       responsibleUserId: null,
+      confirmWarnings: true,
     };
     const oneOff = await createAppointment(owner.actor, { ...booking, submissionNonce: randomUUID(), type: "FOLLOW_UP", assignedOsmUserId: visitOsm.userId });
     await expect(getAppointmentDetail(visitOsm.actor, patient.relationshipId, oneOff.appointmentId))

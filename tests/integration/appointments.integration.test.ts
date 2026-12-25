@@ -18,6 +18,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { getPrisma } from "@/lib/db/prisma";
 import { APPOINTMENT_TYPE_VALUES } from "@/modules/appointments/domain/appointment-definitions";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
+import { ConfirmationRequiredError } from "@/shared/errors/application-error";
+import { saveWarningText } from "@/shared/save-warnings/save-warning";
 import type { LineFlexMessage } from "@/modules/line/adapters/line-messaging-client";
 import { assignOsmToPatient } from "@/modules/patient-assignment/services/patient-osm-assignment-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
@@ -250,6 +252,8 @@ function appointmentInput(relationshipId: string, overrides: Record<string, unkn
     locationType: "CLINIC",
     locationDetail: "ห้องตรวจต้นแบบ",
     note: "หมายเหตุสำหรับการตรวจ workflow",
+    // Tests of other concerns book equal times on purpose.
+    confirmWarnings: true,
     ...overrides,
   };
 }
@@ -271,6 +275,7 @@ function rescheduleInput(
     locationType: "ONLINE",
     locationDetail: "ห้องประชุมออนไลน์",
     note: "หมายเหตุหลังเลื่อนนัด",
+    confirmWarnings: true,
     ...overrides,
   };
 }
@@ -3508,5 +3513,165 @@ describe("นัดเยี่ยมของฉัน: an อสม.'s own upc
     expect(ids([...first.items, ...second.items])).not.toContain(staffClinic.appointmentId);
     await expect(listWorkAppointments(me.actor, { hospitalId: hospital.id, tab: "UPCOMING", cursor: first.nextCursor ?? undefined }))
       .rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("Overlapping appointments are warned about and can be confirmed", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  // 10:00 in Bangkok, at least two days ahead.
+  const base = new Date(Math.floor(Date.now() / DAY) * DAY + 3 * DAY + 3 * 60 * 60 * 1000);
+  const at = (minutes: number): string => bangkokIso(new Date(base.getTime() + minutes * 60_000));
+
+  beforeAll(async () => {
+    await prisma.$connect();
+    await clearDatabase();
+  });
+  afterEach(clearDatabase);
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function createPatientOf(actor: ActorContext, hospitalId: string): Promise<string> {
+    const patient = await provisionPatient(actor, {
+      identity: { namespace: "appointment-overlap-integration", value: randomUUID() },
+      targetHospitalId: hospitalId,
+      givenName: "ชื่อลับ",
+      familyName: "นามสกุลลับ",
+    });
+    await activateProvisionedPatient(patient.userId);
+    return patient.relationshipId;
+  }
+
+  async function setup() {
+    const hospital = await createHospital("OVERLAP");
+    const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
+    const osm = await createOsmActor(hospital.id);
+    const [first, second] = [await createPatientOf(owner.actor, hospital.id), await createPatientOf(owner.actor, hospital.id)];
+    await assignOsmToPatient(owner.actor, { patientHospitalRelationshipId: second, osmUserId: osm.userId });
+    return { hospital, owner, osm, first, second };
+  }
+
+  async function warningsOf(save: Promise<unknown>): Promise<readonly string[]> {
+    const error: unknown = await save.then(() => null, (reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ConfirmationRequiredError);
+    if (!(error instanceof ConfirmationRequiredError)) return [];
+    expect(JSON.stringify(error.warnings)).not.toMatch(/ลับ|Appointment|[0-9a-f]{8}-/u);
+    return error.warnings.map(saveWarningText);
+  }
+
+  const booking = (relationshipId: string, minutes: number, overrides: Record<string, unknown> = {}) =>
+    appointmentInput(relationshipId, { scheduledAt: at(minutes), confirmWarnings: undefined, ...overrides });
+
+  it("warns for the same staff member, the same อสม. and the same patient, and writes nothing", async () => {
+    const { owner, osm, first, second } = await setup();
+    await createAppointment(owner.actor, booking(first, 0, { responsibleUserId: owner.userId }));
+    await createAppointment(owner.actor, booking(second, 60, { assignedOsmUserId: osm.userId }));
+    const count = async () => [await prisma.patientAppointment.count(), await prisma.auditEvent.count(), await prisma.appointmentLineNotification.count()];
+    const before = await count();
+
+    expect(await warningsOf(createAppointment(owner.actor, booking(second, 15, { responsibleUserId: owner.userId }))))
+      .toEqual([expect.stringMatching(/^ผู้รับผิดชอบคนนี้มีนัดอื่น .* 10:00–10:30 น\.$/u)]);
+    expect(await warningsOf(createAppointment(owner.actor, booking(first, 75, { assignedOsmUserId: osm.userId }))))
+      .toEqual([expect.stringMatching(/^ผู้รับผิดชอบคนนี้มีนัดอื่น .* 11:00–11:30 น\.$/u)]);
+    expect(await warningsOf(createAppointment(owner.actor, booking(first, 15))))
+      .toEqual([expect.stringMatching(/^ผู้ป่วยคนนี้มีนัดอื่น .* 10:00–10:30 น\.$/u)]);
+    expect(await warningsOf(createAppointment(owner.actor, booking(first, 15, { responsibleUserId: owner.userId }))))
+      .toEqual([expect.stringMatching(/^ผู้รับผิดชอบและผู้ป่วยคนนี้มีนัดอื่น /u)]);
+    expect(await count()).toEqual(before);
+
+    // Another person at the same time, and touching times, are fine.
+    const other = await createHospitalActor({ hospitalId: (await prisma.hospital.findFirstOrThrow({ select: { id: true } })).id, membershipType: MembershipType.MEMBER });
+    await createAppointment(owner.actor, booking(second, 0, { responsibleUserId: other.userId }));
+    await createAppointment(owner.actor, booking(first, 30, { responsibleUserId: owner.userId }));
+  });
+
+  it("finds a long appointment that began hours before and counts a null duration as 30 minutes", async () => {
+    const { owner, first, second } = await setup();
+    const mine = { responsibleUserId: owner.userId };
+    await createAppointment(owner.actor, booking(first, -479, { ...mine, durationMinutes: 480 }));
+    expect(await warningsOf(createAppointment(owner.actor, booking(second, 0, mine)))).toHaveLength(1);
+    await createAppointment(owner.actor, booking(second, 1, { ...mine, durationMinutes: null }));
+    expect(await warningsOf(createAppointment(owner.actor, booking(first, 30, { ...mine, durationMinutes: 5 })))).toHaveLength(1);
+    await createAppointment(owner.actor, booking(first, 31, mine));
+  });
+
+  it("ignores cancelled, completed and no-show appointments, and another Hospital without a word", async () => {
+    const { owner, osm, first, second } = await setup();
+    for (const status of [AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED, AppointmentStatus.NO_SHOW]) {
+      const closed = await createAppointment(owner.actor, booking(first, 0, { assignedOsmUserId: osm.userId }));
+      await prisma.patientAppointment.update({ where: { id: closed.appointmentId }, data: { status } });
+    }
+    // The same อสม. also works for another Hospital and is booked there at the same time.
+    const elsewhere = await createHospital("OVERLAP-ELSEWHERE");
+    const foreignOwner = await createHospitalActor({ hospitalId: elsewhere.id, membershipType: MembershipType.OWNER });
+    await prisma.osmHospitalRelationship.create({ data: { userId: osm.userId, hospitalId: elsewhere.id, status: MembershipStatus.ACTIVE } });
+    const foreignPatient = await createPatientOf(foreignOwner.actor, elsewhere.id);
+    await createAppointment(foreignOwner.actor, booking(foreignPatient, 0, { assignedOsmUserId: osm.userId }));
+
+    await expect(createAppointment(owner.actor, booking(second, 0, { assignedOsmUserId: osm.userId }))).resolves.toMatchObject({ status: "SCHEDULED" });
+  });
+
+  it("confirms with the same nonce: one appointment, one audit code and one LINE notification for each recipient", async () => {
+    const { owner, osm, first, second } = await setup();
+    await createAppointment(owner.actor, booking(first, 0, { assignedOsmUserId: osm.userId }));
+    const input = booking(second, 0, { assignedOsmUserId: osm.userId });
+    await warningsOf(createAppointment(owner.actor, input));
+    // Refusals still apply to a confirmed save.
+    await expect(createAppointment(owner.actor, { ...input, scheduledAt: bangkokIso(new Date(Date.now() - 1)), confirmWarnings: true }))
+      .rejects.toMatchObject({ message: "The appointment time must be in the future" });
+
+    const saved = await createAppointment(owner.actor, { ...input, confirmWarnings: true });
+    const notifications = await prisma.appointmentLineNotification.count({ where: { appointmentId: saved.appointmentId } });
+    expect(notifications).toBe(2); // CREATED for the patient, OSM_APPOINTMENT_ASSIGNED for the อสม.
+    for (const replay of [{ ...input, confirmWarnings: true }, input]) {
+      expect((await createAppointment(owner.actor, replay)).appointmentId).toBe(saved.appointmentId);
+    }
+    expect(await prisma.patientAppointment.count({ where: { patientHospitalRelationshipId: second } })).toBe(1);
+    expect(await prisma.appointmentLineNotification.count({ where: { appointmentId: saved.appointmentId } })).toBe(notifications);
+    expect(await prisma.auditEvent.findFirstOrThrow({ where: { action: "appointment.created", resourceId: saved.appointmentId }, select: { metadata: true } }))
+      .toMatchObject({ metadata: { confirmedWarnings: "APPOINTMENT_OVERLAP" } });
+  });
+
+  it("warns an อสม. who books their own home visit", async () => {
+    const { owner, osm, first, second } = await setup();
+    await createAppointment(owner.actor, booking(first, 0, { assignedOsmUserId: osm.userId }));
+    const visit = booking(second, 10, { locationType: "HOME_VISIT" });
+    expect(await warningsOf(createAppointment(osm.actor, visit))).toEqual([expect.stringMatching(/^ผู้รับผิดชอบคนนี้มีนัดอื่น /u)]);
+    await expect(createAppointment(osm.actor, { ...visit, confirmWarnings: true })).resolves.toMatchObject({ status: "SCHEDULED" });
+  });
+
+  it("reschedule: checks a changed time, duration or assignee, never itself and never a note", async () => {
+    const { owner, first, second } = await setup();
+    const mine = { responsibleUserId: owner.userId };
+    await createAppointment(owner.actor, booking(first, 0, mine));
+    const moved = await createAppointment(owner.actor, booking(second, 60, { ...mine, durationMinutes: null }));
+    let updatedAt = moved.updatedAt;
+    const reschedule = (overrides: Record<string, unknown>) => rescheduleAppointment(owner.actor, rescheduleInput(second, moved.appointmentId, updatedAt, {
+      ...mine, scheduledAt: at(60), type: "EDUCATION", durationMinutes: null, confirmWarnings: undefined, ...overrides,
+    }));
+
+    // Its own old time does not count.
+    updatedAt = (await reschedule({ scheduledAt: at(50) })).updatedAt;
+    expect(await warningsOf(reschedule({ scheduledAt: at(29) }))).toHaveLength(1);
+    // Confirmed: now both overlap, so only a change of the booking is checked again.
+    updatedAt = (await reschedule({ scheduledAt: at(29), confirmWarnings: true })).updatedAt;
+    updatedAt = (await reschedule({ scheduledAt: at(29), note: "แก้หมายเหตุเท่านั้น", locationType: "OTHER" })).updatedAt;
+    // The form sends the default for a missing duration: still the same length.
+    updatedAt = (await reschedule({ scheduledAt: at(29), durationMinutes: 30 })).updatedAt;
+    expect(await warningsOf(reschedule({ scheduledAt: at(29), durationMinutes: 45 }))).toHaveLength(1);
+    updatedAt = (await reschedule({ scheduledAt: at(29), responsibleUserId: null })).updatedAt;
+    expect(await warningsOf(reschedule({ scheduledAt: at(29) }))).toHaveLength(1);
+    expect(await prisma.auditEvent.findMany({ where: { action: "appointment.rescheduled", metadata: { path: ["confirmedWarnings"], equals: "APPOINTMENT_OVERLAP" } } }))
+      .toHaveLength(1);
+  });
+
+  it("two bookings at the same moment: one is saved, the other gets only the warning", async () => {
+    const { owner, first, second } = await setup();
+    const results = await Promise.allSettled([first, second].map((relationshipId) =>
+      createAppointment(owner.actor, booking(relationshipId, 0, { responsibleUserId: owner.userId }))));
+    const refused = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toBeInstanceOf(ConfirmationRequiredError);
+    expect(await prisma.patientAppointment.count()).toBe(1);
   });
 });
