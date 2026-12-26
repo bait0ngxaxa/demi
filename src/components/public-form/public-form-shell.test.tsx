@@ -92,7 +92,7 @@ describe("layout contract — DESIGN.md PublicFormShell", () => {
 });
 
 describe("layout contract — no dark panel on public forms (2026-11-29, 2026-12-26)", () => {
-  it.each(["app/login", "app/register", "app/activate", "app/hospital/onboarding", "app/recover", "app/(invitation)", "src/components/public-form", "src/components/activation"])("%s", (directory) => {
+  it.each(["app/login", "app/register", "app/activate", "app/hospital/onboarding", "app/recover", "app/(invitation)", "app/line/account/recover", "src/components/public-form", "src/components/activation"])("%s", (directory) => {
     const files = listRepoSourceFiles(directory).filter(({ name }) => !/\.test\./u.test(name)).map((entry) => join(entry.parentPath, entry.name));
     expect(files.length).toBeGreaterThan(0);
     expect(files.filter((file) => readRepoSource(file).includes("bg-brand-deep"))).toEqual([]);
