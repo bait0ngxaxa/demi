@@ -49,6 +49,44 @@ describe("public account recovery", () => {
     expect(container.querySelector('a[href="/recover/line"]')).not.toBeNull();
   });
 
+  it.each([true, false])("shows the Hospital instructions for #recover-hospital instead of checking it as a token (LINE available: %s)", async (lineRecoveryAvailable) => {
+    window.history.replaceState(null, "", "/recover#recover-hospital");
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id); };
+    try {
+      await act(async () => {
+        root.render(createElement(PublicAccountRecoveryForm, { lineRecoveryAvailable }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+
+    expect(container.querySelector("h1")?.textContent).toBe("เลือกวิธีกู้คืน");
+    expect(container.querySelector("#recover-hospital")?.textContent).toContain("แจ้งโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตน");
+    expect(container.textContent).not.toContain("ลิงก์นี้ใช้ไม่ได้แล้ว");
+    expect(mocks.check).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#recover-hospital");
+    expect(scrolled).toEqual(["recover-hospital"]);
+  });
+
+  it("still reports an invalid token and removes it from the address bar", async () => {
+    mocks.check.mockResolvedValue({ status: "INVALID" });
+    window.history.replaceState(null, "", "/recover#not-a-valid-token");
+
+    await act(async () => {
+      root.render(createElement(PublicAccountRecoveryForm, { lineRecoveryAvailable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(mocks.check).toHaveBeenCalledWith("not-a-valid-token");
+    expect(window.location.hash).toBe("");
+    expect(container.querySelector("h1")?.textContent).toBe("ลิงก์นี้ใช้ไม่ได้แล้ว");
+  });
+
   it("keeps tokenized REC-1 links on the existing mediated-reset form", async () => {
     await act(async () => {
       root.render(createElement(PublicAccountRecoveryForm));
@@ -57,6 +95,7 @@ describe("public account recovery", () => {
     });
 
     expect(mocks.check).toHaveBeenCalledWith("z".repeat(43));
+    expect(window.location.hash).toBe("");
     expect(container.textContent).toContain("ตั้งรหัสผ่านใหม่");
     expect(container.querySelector('input[name="nationalId"]')).not.toBeNull();
     expect(container.querySelector('input[name="newPassword"]')).not.toBeNull();

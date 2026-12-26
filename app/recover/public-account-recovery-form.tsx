@@ -16,6 +16,9 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/domain/password-policy";
 import { PASSWORD_POLICY_HINT } from "@/modules/auth/domain/password-policy-copy";
 
+/** Other pages link to `/recover#recover-hospital`; every other fragment of this page is a one-time reset token. */
+const HOSPITAL_SECTION_ID = "recover-hospital";
+
 type Availability = "READY" | "INVALID";
 type ConfirmationKind = "THAI_NATIONAL_ID" | "PLATFORM_ADMIN_IDENTIFIER";
 
@@ -41,6 +44,10 @@ export function PublicAccountRecoveryForm({ lineRecoveryAvailable }: { lineRecov
     const hash = window.location.hash;
     if (!hash) return;
     const rawToken = hash.slice(1);
+    if (rawToken === HOSPITAL_SECTION_ID) {
+      document.getElementById(HOSPITAL_SECTION_ID)?.scrollIntoView();
+      return;
+    }
     window.history.replaceState(null, document.title, `${window.location.pathname}${window.location.search}`);
     void Promise.resolve().then(() => {
       try {
@@ -82,10 +89,10 @@ export function PublicAccountRecoveryForm({ lineRecoveryAvailable }: { lineRecov
           <section aria-labelledby="recover-line-heading" className="mt-6">
             <h2 className="text-lg font-semibold text-text" id="recover-line-heading">รับลิงก์ทาง LINE</h2>
             <p className="mt-1 text-sm leading-6 text-text-muted" role="status">ช่องทางนี้ยังไม่พร้อม กรุณาติดต่อโรงพยาบาล</p>
-            <Link className={`${publicFormLinkClassName} text-sm`} href="#recover-hospital">ดูวิธีติดต่อโรงพยาบาล</Link>
+            <Link className={`${publicFormLinkClassName} text-sm`} href={`#${HOSPITAL_SECTION_ID}`}>ดูวิธีติดต่อโรงพยาบาล</Link>
           </section>
         )}
-        <section aria-labelledby="recover-hospital-heading" className="mt-6 border-t border-border pt-6" id="recover-hospital">
+        <section aria-labelledby="recover-hospital-heading" className="mt-6 border-t border-border pt-6" id={HOSPITAL_SECTION_ID}>
           <h2 className="text-lg font-semibold text-text" id="recover-hospital-heading">ติดต่อโรงพยาบาล</h2>
           <p className="mt-1 break-words text-sm leading-6 text-text-muted">แจ้งโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและตั้งรหัสผ่านใหม่</p>
         </section>
