@@ -696,6 +696,57 @@ describe("application navigation active state", () => {
     expect([...resolveActiveNavigationHrefs("/app/patients/provision", "", care)]).toEqual([]);
   });
 
+  describe("one correct current row for every work route", () => {
+    const direct = { roles: [Role.HOSPITAL], osmHospitalRelationships: [] };
+    const subjects = {
+      OWNER: actor({ ...direct, hospitalMemberships: [membership(parentId, MembershipType.OWNER)] }),
+      MEMBER: actor({ ...direct, hospitalMemberships: [membership(hospitalId, MembershipType.MEMBER)] }),
+      OSM: actor({ roles: [Role.OSM], osmHospitalRelationships: [osm(hospitalId)] }),
+    };
+    const current = (role: keyof typeof subjects, path: string): string[] => {
+      const items = project(subjects[role], [workspace(parentId, null)]).flatMap((group) => group.items);
+      return [...resolveActiveNavigationHrefs(path, "", items)];
+    };
+    const patient = "/app/patients/99999999-9999-4999-8999-999999999999";
+
+    it.each([
+      ["OWNER", "/app/appointments/new", "/app/appointments"],
+      ["MEMBER", "/app/appointments/new", "/app/appointments"],
+      ["OWNER", "/app/patients", "/app/patients"],
+      ["OWNER", "/app/patients/assign-osm", "/app/patients/assign-osm"],
+      ["OWNER", "/app/patients/provision", "/app/patients/provision"],
+      ["OWNER", "/app/patients/service-requests", "/app/patients/service-requests"],
+      ["OSM", "/app/patients/assigned", "/app/patients/assigned"],
+      ["OWNER", patient, "/app/patients"],
+      ["MEMBER", patient, "/app/patients"],
+      ["OSM", patient, "/app/patients/assigned"],
+      ["OWNER", `${patient}/appointments/appointment-id/edit`, "/app/appointments"],
+      ["MEMBER", `${patient}/appointments/new`, "/app/appointments"],
+      ["OSM", `${patient}/appointments`, "/app/appointments"],
+      ["OWNER", `${patient}/screenings/new`, "/app/services"],
+      ["MEMBER", `${patient}/screenings/screening-id`, "/app/services"],
+      ["OSM", `${patient}/screenings`, "/app/services"],
+      ["OWNER", `${patient}/programs/program-id/rounds/1`, "/app/patients"],
+      ["MEMBER", `${patient}/programs/program-id/rounds/1`, "/app/patients"],
+      ["OSM", `${patient}/programs/program-id/rounds/1`, "/app/patients/assigned"],
+      ["OWNER", "/app/users/staff/relationship-id", "/app/users"],
+      ["OWNER", "/app/workforce", "/app/users"],
+      ["OWNER", "/app/workforce/new", "/app/users"],
+      ["OWNER", "/app/workforce/osm/relationship-id", "/app/users"],
+      ["OWNER", "/app/hospitals/contact", "/app/hospitals/settings"],
+      ["OWNER", "/app/hospitals/contacts", "/app/hospitals/contacts"],
+      ["OWNER", "/app/hospitals/reporting/export", "/app/hospitals/reporting"],
+    ] as const)("%s at %s", (role, path, expected) => {
+      expect(current(role, path)).toEqual([expected]);
+    });
+
+    it("marks nothing when the actor has no menu for the page", () => {
+      expect(current("MEMBER", "/app/workforce")).toEqual([]);
+      expect(current("MEMBER", "/app/hospitals/contact")).toEqual([]);
+      expect(current("OSM", "/app/patients/service-requests")).toEqual([]);
+    });
+  });
+
   it("UI01-G3: highlights only one of นัดหมาย and ประวัติการนัดหมาย for the appointment hub", () => {
     const items = project(actor({ roles: [Role.PATIENT] }))
       .filter(({ workspace }) => workspace === "personal")

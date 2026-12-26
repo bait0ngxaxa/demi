@@ -26,6 +26,8 @@ export type ApplicationNavigationItem = {
   prefetch?: boolean;
   badgeCount?: number;
   pendingAction?: PendingAction;
+  /** Creates something instead of opening a place: the sidebar shows it as a button and it is never the current menu. */
+  kind?: "action";
   /** UI-01: set on customer menu items only; their icon and mobile tab follow the menu entry, not the href. */
   menuId?: CustomerMenuId;
 };

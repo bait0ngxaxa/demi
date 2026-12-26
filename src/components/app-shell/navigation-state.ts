@@ -3,6 +3,9 @@ import type {
   ApplicationWorkspaceContext,
 } from "./navigation-types";
 
+/** Menus a patient detail page can belong to. */
+export type PatientDetailDestination = "/app/appointments" | "/app/services" | "/app/patients/assigned" | "/app/patients";
+
 function normalizePathname(pathname: string): string {
   const path = pathname.split("?")[0] ?? "";
   return path.length > 1 ? path.replace(/\/+$/, "") : path;
@@ -89,18 +92,63 @@ export function isNavigationItemActive(
     : pathname === path || pathname.startsWith(`${path}/`);
 }
 
-/** The active hrefs, preferring the item with the more specific query when several share one path. */
+const patientDetailStaticSegments = new Set(["assigned", "activation", "provision", "service-requests"]);
+
+/**
+ * The menu a patient detail page belongs to, or `null` for any other path. One rule for the sidebar and the bottom
+ * tabs: each caller says which of these destinations it shows.
+ */
+export function resolvePatientDetailDestination(
+  pathname: string,
+  isAvailable: (href: PatientDetailDestination) => boolean,
+): PatientDetailDestination | null {
+  const segments = pathname.split("/").filter(Boolean);
+  const [root, section, relationshipId] = segments;
+  if (root !== "app" || section !== "patients" || !relationshipId || patientDetailStaticSegments.has(relationshipId)) {
+    return null;
+  }
+
+  const candidates: readonly PatientDetailDestination[] = [
+    ...(segments.includes("appointments") ? ["/app/appointments" as const] : []),
+    // OSM-SCREENING-IN-ROUND1: screening is part of Program round 1, reached through จัดบริการ.
+    ...(segments.includes("screenings") ? ["/app/services" as const] : []),
+    "/app/patients/assigned",
+    "/app/patients",
+  ];
+  return candidates.find(isAvailable) ?? null;
+}
+
+/** Pages without a menu of their own, opened from the menu they belong to. */
+function resolveParentDestination(pathname: string, isAvailable: (href: string) => boolean): string | null {
+  const parent = isPathWithin(pathname, "/app/workforce")
+    ? "/app/users"
+    : isPathWithin(pathname, "/app/hospitals/contact")
+      ? "/app/hospitals/settings"
+      : null;
+  return parent !== null && isAvailable(parent) ? parent : resolvePatientDetailDestination(pathname, isAvailable);
+}
+
+/**
+ * The current hrefs: one menu at most. The longest matching path wins, then the more specific query among items that
+ * share that path. A page that matches no menu belongs to the menu it is opened from. An action is never current.
+ */
 export function resolveActiveNavigationHrefs(
   pathname: string,
   search: string,
   items: readonly ApplicationNavigationItem[],
 ): ReadonlySet<string> {
-  const active = items.filter((item) => isNavigationItemActive(pathname, item, search));
-  const specificity = (href: string): number => [...new URLSearchParams(href.split("?")[1] ?? "")].length;
-  const pathOf = (href: string): string => href.split("?")[0] ?? href;
+  const menus = items.filter(({ kind }) => kind !== "action");
+  const active = menus.filter((item) => isNavigationItemActive(pathname, item, search));
+  if (active.length === 0) {
+    const parent = resolveParentDestination(pathname, (href) => menus.some((item) => item.href === href));
+    return new Set(parent === null ? [] : [parent]);
+  }
 
-  return new Set(active
-    .filter((item) => !active.some((other) =>
-      pathOf(other.href) === pathOf(item.href) && specificity(other.href) > specificity(item.href)))
-    .map(({ href }) => href));
+  const pathLength = (href: string): number => (href.split("?")[0] ?? href).length;
+  const specificity = (href: string): number => [...new URLSearchParams(href.split("?")[1] ?? "")].length;
+  const longestPath = Math.max(...active.map(({ href }) => pathLength(href)));
+  const closest = active.filter(({ href }) => pathLength(href) === longestPath);
+  const mostSpecific = Math.max(...closest.map(({ href }) => specificity(href)));
+
+  return new Set(closest.filter(({ href }) => specificity(href) === mostSpecific).map(({ href }) => href));
 }
