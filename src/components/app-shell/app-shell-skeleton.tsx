@@ -5,24 +5,34 @@ import {
 } from "@/components/ui/loading-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const sidebarItemWidths = ["w-44", "w-36", "w-48"] as const;
+const primaryItemWidths = ["w-40", "w-32", "w-44", "w-36", "w-40"] as const;
+const secondaryItemWidths = ["w-36", "w-32", "w-28"] as const;
 
+/** The action button, the home row, the larger group on its panel and one smaller group, at AppSidebar's sizes. */
 function SidebarNavigationSkeleton(): React.JSX.Element {
-  return (
-    <div className="min-h-0 flex-1 space-y-3 overflow-hidden py-3 pl-3 pr-1">
-      {Array.from({ length: 3 }, (_, groupIndex) => (
-        <div className="space-y-0.5" key={groupIndex}>
-          <Skeleton className="mb-1 h-3 w-24 max-w-full" tone="inverse" />
-          {sidebarItemWidths.map((width, itemIndex) => (
-            <Skeleton
-              className={`h-10 ${width} max-w-full`}
-              key={itemIndex}
-              tone="inverse"
-            />
-          ))}
-        </div>
-      ))}
+  const row = (height: string, width: string, index: number): React.JSX.Element => (
+    <div className={`flex ${height} items-center px-3`} key={index}>
+      <Skeleton className={`h-4 ${width} max-w-full`} tone="inverse" />
     </div>
+  );
+
+  return (
+    <>
+      <div className="shrink-0 pl-3 pr-4 pt-3">
+        <Skeleton className="h-11 w-full" tone="inverse" />
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-hidden py-3 pl-1.5 pr-2">
+        <div className="px-1.5">{row("h-11", "w-24", 0)}</div>
+        <div className="rounded-panel bg-white/7 px-1.5 py-2">
+          <Skeleton className="mx-3 mb-2 mt-1 h-3 w-24" tone="inverse" />
+          {primaryItemWidths.map((width, index) => row("h-11", width, index))}
+        </div>
+        <div className="px-1.5">
+          <Skeleton className="mx-3 mb-2 mt-1 h-3 w-28" tone="inverse" />
+          {secondaryItemWidths.map((width, index) => row("h-9", width, index))}
+        </div>
+      </div>
+    </>
   );
 }
 

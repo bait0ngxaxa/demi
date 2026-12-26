@@ -46,8 +46,7 @@ describe("responsive shell contract", () => {
   it("keeps collapsed navigation reachable as an icon rail with the restore control outside it", () => {
     const sidebar = source("src/components/app-shell/app-sidebar.tsx");
     expect(sidebar).not.toMatch(/\binert\b/);
-    // One scrolling region holds every section, account last; nothing else in the sidebar scrolls.
-    expect(sidebar).toContain('<NavigationList activeArtwork collapsed={collapsed} density="compact" groups={navigation} />');
+    // One scrolling region holds the sections; nothing else in the sidebar scrolls.
     expect(sidebar.match(/overflow-y-auto/g)).toHaveLength(1);
     expect(sidebar).toContain("overflow-x-clip");
     expect(sidebar).toContain("h-app-header");

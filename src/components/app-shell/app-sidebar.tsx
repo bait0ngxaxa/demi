@@ -22,6 +22,8 @@ import { MobileNavigationGlyph } from "./mobile-navigation-glyph";
 import type { ApplicationNavigationGroup, ApplicationWorkspaceContext } from "./navigation-types";
 import { NavigationList } from "./navigation-list";
 import { useNavigationWorkspaceContext } from "./navigation-workspace-provider";
+import { SidebarActionLink } from "./sidebar-action-link";
+import { useVisibleNavigation } from "./use-visible-navigation";
 import { WorkspaceSwitch } from "./workspace-switch";
 
 type AppSidebarProps = {
@@ -136,6 +138,11 @@ export function AppSidebar({
     </div>
   );
 
+  const { activeHrefs, groups } = useVisibleNavigation(navigation);
+  const actions = groups.flatMap(({ items }) => items.filter(({ kind }) => kind === "action"));
+  const listGroups = groups
+    .map((group) => ({ ...group, items: group.items.filter(({ kind }) => kind !== "action") }))
+    .filter(({ items }) => items.length > 0);
   const initial = getDisplayNameInitial(displayName);
   const roleLine = roleLabels.length > 0 ? roleLabels.join(" · ") : "ผู้ใช้งาน DEMI";
   const showTooltip = (event: SyntheticEvent): void => setTooltip(collapsed ? tooltipFor(event) : null);
@@ -197,15 +204,20 @@ export function AppSidebar({
           />
         </div>
       ) : null}
-      {/* The only scrolling region; the account section is its last section (NAVIGATION_SECTION_ORDER). */}
+      {actions.length > 0 ? (
+        <div className={classNames("shrink-0 pt-3", collapsed ? "px-2" : "pl-3 pr-4")}>
+          {actions.map((item) => <SidebarActionLink collapsed={collapsed} item={item} key={item.href} />)}
+        </div>
+      ) : null}
+      {/* The only scrolling region. */}
       <nav
         aria-label="เมนูหลัก"
-        className={classNames("app-sidebar-scroll min-h-0 flex-1 overflow-y-auto py-3", collapsed ? "px-1" : "pl-3 pr-1")}
+        className={classNames("app-sidebar-scroll min-h-0 flex-1 overflow-y-auto py-3", collapsed ? "px-1" : "pl-1.5")}
         data-rail={collapsed ? "" : undefined}
         id="desktop-application-navigation"
         onScroll={hideTooltip}
       >
-        <NavigationList activeArtwork collapsed={collapsed} density="compact" groups={navigation} />
+        <NavigationList activeHrefs={activeHrefs} collapsed={collapsed} groups={listGroups} />
       </nav>
       <div
         className={classNames(

@@ -48,3 +48,12 @@ export function getNavigationSectionLabel(
 export function compareNavigationSections(left: NavigationSectionId, right: NavigationSectionId): number {
   return NAVIGATION_SECTION_ORDER.indexOf(left) - NAVIGATION_SECTION_ORDER.indexOf(right);
 }
+
+const PRIMARY_SECTION_CANDIDATES: readonly NavigationSectionId[] = ["primary", "care", "review-queue"];
+
+/** The one section the sidebar shows larger and on its own panel, or `null` when the actor has none of them. */
+export function resolvePrimaryNavigationSection(
+  visibleSections: readonly { id: NavigationSectionId }[],
+): NavigationSectionId | null {
+  return PRIMARY_SECTION_CANDIDATES.find((candidate) => visibleSections.some(({ id }) => id === candidate)) ?? null;
+}
