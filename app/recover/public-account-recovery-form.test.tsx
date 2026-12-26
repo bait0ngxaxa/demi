@@ -39,10 +39,10 @@ describe("public account recovery", () => {
     window.history.replaceState(null, "", "/recover");
 
     await act(async () => root.render(createElement(PublicAccountRecoveryForm, { lineRecoveryAvailable: true })));
-    expect(container.textContent).toContain("ติดต่อโรงพยาบาลเพื่อยืนยันตัวตน");
+    expect(container.textContent).toContain("แจ้งโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและตั้งรหัสผ่านใหม่");
     expect(container.textContent).toContain("รับลิงก์ทาง LINE");
-    expect(container.textContent).toContain("ผูกบัญชี LINE และผ่านเงื่อนไข");
-    expect(container.textContent).toContain("แอดมินโรงพยาบาลเพียงคนเดียว");
+    expect(container.textContent).toContain("สำหรับบัญชีที่เชื่อม LINE แล้ว");
+    expect(container.textContent).toContain("แอดมินโรงพยาบาลที่ไม่มีแอดมินคนอื่น");
     expect(container.textContent).toContain("ผู้ดูแลระบบ DEMI อีกคน");
     expect(container.textContent).toContain("ผู้ปฏิบัติงานระบบ");
     expect(container.textContent).not.toContain("admin:recover");
@@ -91,7 +91,7 @@ describe("public account recovery", () => {
     expect(container.textContent).toContain("ช่องทางนี้ยังไม่พร้อม");
     expect(container.querySelector('a[href="/recover/line"]')).toBeNull();
     expect(container.querySelector('a[href="#recover-hospital"]')?.textContent).toBe("ดูวิธีติดต่อโรงพยาบาล");
-    expect(container.querySelector("#recover-hospital")?.textContent).toContain("กรุณาติดต่อโรงพยาบาลที่ดูแลเพื่อขอความช่วยเหลือ");
+    expect(container.querySelector("#recover-hospital")?.textContent).toContain("แจ้งโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตน");
   });
 
   it("keeps the reset form usable and marks the password field when provider policy rejects it", async () => {

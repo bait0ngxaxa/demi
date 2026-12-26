@@ -284,7 +284,7 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
 
   return shell(
     <form action={formAction} className="space-y-5" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
-      <PublicFormTitle>{purpose === "RESET" ? "ตั้งรหัสผ่านใหม่" : "เปิดใช้งานบัญชี DEMI"}</PublicFormTitle>
+      <PublicFormTitle>{purpose === "RESET" ? "ตั้งรหัสผ่านใหม่" : "ตั้งรหัสผ่าน"}</PublicFormTitle>
       <ActivationDetails
         rows={[
           ["ชื่อ", preview.maskedName],
@@ -293,12 +293,10 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
         ]}
       >
         {purpose === "PARENT_OWNER_ONBOARDING" ? (
-          <p className="mt-3 border-t border-border pt-3">คำเชิญจากผู้ดูแลระบบ DEMI เมื่อเปิดใช้งาน โรงพยาบาลจะเริ่มใช้งานได้ทันที</p>
+          <p className="mt-3 border-t border-border pt-3">คำเชิญจากผู้ดูแลระบบ DEMI เมื่อเปิดใช้งานบัญชี โรงพยาบาลจะเริ่มใช้งานได้ทันที</p>
         ) : null}
       </ActivationDetails>
-      <p className="text-sm leading-6 text-text-muted">
-        ลิงก์นี้ใช้ได้ครั้งเดียว กรุณากรอกเลขบัตรประชาชนของคุณเองและตั้งรหัสผ่านด้วยตนเอง อย่าบอกให้ผู้อื่นทราบ
-      </p>
+      <p className="text-sm leading-6 text-text-muted">ลิงก์ใช้ได้ครั้งเดียว กรุณาเก็บรหัสผ่านเป็นความลับ</p>
 
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="nationalId">
@@ -326,7 +324,7 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
 
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="password">
-          รหัสผ่านใหม่
+          {purpose === "RESET" ? "รหัสผ่านใหม่" : "รหัสผ่าน"}
         </label>
         <PasswordInput
           aria-describedby={fieldErrors?.password ? "password-error" : "password-hint"}
@@ -353,7 +351,7 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
 
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="passwordConfirmation">
-          ยืนยันรหัสผ่านใหม่
+          {purpose === "RESET" ? "ยืนยันรหัสผ่านใหม่" : "ยืนยันรหัสผ่าน"}
         </label>
         <PasswordInput
           aria-describedby={

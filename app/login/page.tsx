@@ -33,7 +33,7 @@ export default async function LoginPage({
   const parsedReturnTo = loginReturnToSchema.safeParse(query.returnTo);
   const safeReturnTo = parsedReturnTo.success ? parsedReturnTo.data : null;
   const loginHint = query.reset === "1" || query.activated === "1"
-    ? "หากเพิ่งตั้งรหัสผ่าน ให้ลองเข้าสู่ระบบด้วยรหัสผ่านนั้น หากยังเข้าสู่ระบบไม่ได้ กรุณาติดต่อโรงพยาบาลที่ดูแล"
+    ? "หากเพิ่งตั้งรหัสผ่าน ให้ใช้รหัสผ่านนั้นเข้าสู่ระบบ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาล"
     : null;
   const access = await resolveCurrentActorAccess();
 
@@ -53,8 +53,8 @@ export default async function LoginPage({
 
       {safeReturnTo === "/line/account" ? (
         <Alert className="mt-5" variant="info">
-          <p className="font-semibold">อีกหนึ่งขั้นตอนก่อนใช้งานผ่าน LINE</p>
-          <p className="mt-1">เข้าสู่ระบบ DEMI แล้วระบบจะพาคุณกลับไปเชื่อมบัญชี LINE</p>
+          <p className="font-semibold">เข้าสู่ระบบเพื่อเชื่อมบัญชี LINE</p>
+          <p className="mt-1">หลังเข้าสู่ระบบ ระบบจะกลับไปหน้าเชื่อมบัญชี LINE</p>
         </Alert>
       ) : null}
 
@@ -73,8 +73,8 @@ export default async function LoginPage({
 
       {/* LG-D1: no acceptance step at login; the shell keeps the legal documents one tap away. */}
       <ListSection className="mt-4 border-t border-border pt-5" title="ยังไม่มีบัญชี" titleId="login-entry-options-title">
-        <ListRow href="/register" meta="สำหรับเจ้าหน้าที่โรงพยาบาล อสม. และผู้ป่วยที่โรงพยาบาลเพิ่มข้อมูลไว้แล้ว" title="ลงทะเบียนครั้งแรก" />
-        <ListRow href="/hospital/onboarding" meta="สำหรับผู้แทนโรงพยาบาลแม่ข่ายที่ต้องการส่งคำขอใช้งานระบบ" title="ขอใช้งาน DEMI สำหรับโรงพยาบาล" />
+        <ListRow href="/register" meta="เจ้าหน้าที่ อสม. และผู้ป่วย" title="ลงทะเบียนครั้งแรก" />
+        <ListRow href="/hospital/onboarding" meta="ผู้แทนโรงพยาบาลแม่ข่าย" title="ขอใช้งานสำหรับโรงพยาบาล" />
       </ListSection>
     </PublicFormShell>
   );

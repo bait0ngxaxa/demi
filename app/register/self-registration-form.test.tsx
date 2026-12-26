@@ -146,9 +146,9 @@ describe("public self-registration form", () => {
 
     expect(container.textContent).toContain("สมชาย ใจ***");
     // N-D3: the hint tells a person what to do when the name is not theirs.
-    expect(container.textContent).toContain("ถ้าไม่ใช่ชื่อของคุณ อย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาลที่ดูแลคุณ");
+    expect(container.textContent).toContain("หากไม่ใช่ กรุณาอย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาล");
     expect(container.textContent).not.toContain("ตรวจสอบชื่อก่อนตั้งรหัสผ่าน");
-    expect(container.textContent).toContain("ยืนยันว่าชื่อที่แสดงเป็นชื่อของฉัน");
+    expect(container.textContent).toContain("ยืนยันว่าเป็นชื่อของข้าพเจ้า");
     expect(container.textContent).not.toContain("โรงพยาบาลทดสอบ");
     expect(container.textContent).not.toContain("HN-");
     expect(container.textContent).not.toContain("เบอร์โทร");
@@ -224,7 +224,7 @@ describe("public self-registration form", () => {
     setInput(idInput, nationalId());
     await submitForm();
 
-    expect(container.textContent).toContain("รหัสผ่านอย่างน้อย 8 ตัวอักษร ใช้ตัวอักษร ตัวเลข หรือภาษาไทยก็ได้ ไม่ต้องมีอักขระพิเศษ");
+    expect(container.textContent).toContain("อย่างน้อย 8 ตัวอักษร");
     expect(container.querySelector("#registration-password")?.getAttribute("minLength")).toBe("8");
     const checkbox = container.querySelector<HTMLInputElement>("#registration-name-confirmed");
     const password = container.querySelector<HTMLInputElement>("#registration-password");
@@ -303,9 +303,9 @@ describe("public self-registration form", () => {
     setInput(confirmation, "a-valid-password");
     await submitForm();
 
-    expect(container.textContent).toContain("ตั้งรหัสผ่านสำเร็จแล้ว");
-    expect(container.textContent).toContain("บัญชีของคุณพร้อมใช้งานแล้ว");
-    expect(container.querySelector('a[href="/login"]')?.textContent).toContain("ไปหน้าเข้าสู่ระบบ");
+    expect(container.textContent).toContain("ลงทะเบียนแล้ว");
+    expect(container.textContent).toContain("เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้");
+    expect(container.querySelector('a[href="/login"]')?.textContent).toContain("เข้าสู่ระบบ");
     expect(container.querySelector("form")).toBeNull();
     const status = container.querySelector('[role="status"]');
     expect(status?.getAttribute("aria-live")).toBe("off");
@@ -442,7 +442,7 @@ describe("public self-registration form", () => {
     await submitForm();
 
     expect(container.textContent).toContain("ยังยืนยันผลการลงทะเบียนไม่ได้");
-    expect(container.textContent).not.toContain("ตั้งรหัสผ่านสำเร็จแล้ว");
+    expect(container.textContent).not.toContain("ลงทะเบียนแล้ว");
     expect(container.querySelector("form")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -468,7 +468,7 @@ describe("public self-registration form", () => {
     await submitForm();
 
     expect(container.textContent).toContain("ไม่สามารถลงทะเบียนได้");
-    expect(container.textContent).not.toContain("ตั้งรหัสผ่านสำเร็จแล้ว");
+    expect(container.textContent).not.toContain("ลงทะเบียนแล้ว");
     expect(container.querySelector("form")).toBeNull();
     expect(document.activeElement).toBe(container.querySelector('[role="alert"]'));
     expect(container.querySelector('button[type="button"]')?.textContent).toContain("เริ่มตรวจสอบใหม่");
@@ -499,7 +499,7 @@ describe("public self-registration form", () => {
     await submitForm();
 
     expect(container.textContent).toContain("ยังยืนยันผลการลงทะเบียนไม่ได้");
-    expect(container.textContent).not.toContain("ตั้งรหัสผ่านสำเร็จแล้ว");
+    expect(container.textContent).not.toContain("ลงทะเบียนแล้ว");
     expect(container.querySelector("form")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

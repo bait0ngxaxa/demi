@@ -59,21 +59,21 @@ export function ActivationSuccess({
 }): React.JSX.Element {
   return (
     <div className="space-y-6">
-      <PublicFormStatus idPrefix="activation-success" role="status" statusRef={statusRef} title="เปิดใช้งานบัญชีสำเร็จ!" tone="success">
+      <PublicFormStatus idPrefix="activation-success" role="status" statusRef={statusRef} title="เปิดใช้งานบัญชีแล้ว" tone="success">
         <p>
           {lineAccountUrl
-            ? "เชื่อมบัญชี LINE เพื่อใช้งานเมนู DEMI จากแชตได้สะดวก โดยไม่ต้องค้นหาเว็บไซต์ทุกครั้ง"
-            : "ขณะนี้ยังเปิดหน้าเชื่อม LINE ไม่ได้ คุณเข้าสู่ระบบผ่านเว็บก่อนได้ แล้วเชื่อม LINE ภายหลังจากเมนูบัญชีในแชต DEMI"}
+            ? "เชื่อมบัญชี LINE เพื่อใช้งานผ่านแชต DEMI หรือเข้าสู่ระบบผ่านเว็บไซต์"
+            : "ขณะนี้ยังเชื่อมบัญชี LINE ไม่ได้ สามารถเชื่อมภายหลังจากเมนูบัญชีในแชต DEMI"}
         </p>
       </PublicFormStatus>
       <div className="space-y-3">
         {lineAccountUrl ? (
           <a className={buttonClassName({ className: "w-full" })} href={lineAccountUrl} rel="noreferrer" referrerPolicy="no-referrer">
-            เชื่อม LINE เพื่อเริ่มใช้งาน
+            เชื่อมบัญชี LINE
           </a>
         ) : null}
         <Link className={buttonClassName({ variant: lineAccountUrl ? "secondary" : "primary", className: "w-full" })} href="/login">
-          เข้าสู่ระบบผ่านเว็บก่อน
+          เข้าสู่ระบบ
         </Link>
       </div>
     </div>

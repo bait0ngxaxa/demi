@@ -76,23 +76,23 @@ export function PublicAccountRecoveryForm({ lineRecoveryAvailable }: { lineRecov
         <PublicFormTitle>เลือกวิธีกู้คืน</PublicFormTitle>
         {lineRecoveryAvailable ? (
           <ListSection className="mt-6">
-            <ListRow href="/recover/line" meta="ผู้ที่ผูกบัญชี LINE และผ่านเงื่อนไข สามารถขอรับลิงก์สำหรับตั้งรหัสผ่านใหม่ทาง LINE ได้" title="รับลิงก์ทาง LINE" />
+            <ListRow href="/recover/line" meta="สำหรับบัญชีที่เชื่อม LINE แล้ว" title="รับลิงก์ทาง LINE" />
           </ListSection>
         ) : (
           <section aria-labelledby="recover-line-heading" className="mt-6">
             <h2 className="text-lg font-semibold text-text" id="recover-line-heading">รับลิงก์ทาง LINE</h2>
-            <p className="mt-1 text-sm leading-6 text-text-muted" role="status">ผู้ที่ผูก LINE และผ่านเงื่อนไขสามารถขอรับลิงก์ตั้งรหัสผ่านใหม่ทาง LINE ได้ ขณะนี้ช่องทางนี้ยังไม่พร้อม กรุณาติดต่อโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตน</p>
+            <p className="mt-1 text-sm leading-6 text-text-muted" role="status">ช่องทางนี้ยังไม่พร้อม กรุณาติดต่อโรงพยาบาล</p>
             <Link className={`${publicFormLinkClassName} text-sm`} href="#recover-hospital">ดูวิธีติดต่อโรงพยาบาล</Link>
           </section>
         )}
         <section aria-labelledby="recover-hospital-heading" className="mt-6 border-t border-border pt-6" id="recover-hospital">
-          <h2 className="text-lg font-semibold text-text" id="recover-hospital-heading">ติดต่อโรงพยาบาลเพื่อยืนยันตัวตน</h2>
-          <p className="mt-1 break-words text-sm leading-6 text-text-muted">หากไม่ได้ผูก LINE หรือใช้ช่องทางนี้ไม่ได้ กรุณาติดต่อโรงพยาบาลที่ดูแลเพื่อขอความช่วยเหลือและยืนยันตัวตน</p>
+          <h2 className="text-lg font-semibold text-text" id="recover-hospital-heading">ติดต่อโรงพยาบาล</h2>
+          <p className="mt-1 break-words text-sm leading-6 text-text-muted">แจ้งโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและตั้งรหัสผ่านใหม่</p>
         </section>
         <section aria-labelledby="recover-demi-heading" className="mt-6 border-t border-border pt-6">
           <h2 className="text-lg font-semibold text-text" id="recover-demi-heading">ติดต่อผู้ดูแลระบบ DEMI</h2>
-          <p className="mt-1 break-words text-sm leading-6 text-text-muted">หากเป็นแอดมินโรงพยาบาลเพียงคนเดียวและไม่มีแอดมินคนอื่นช่วยได้ ให้ติดต่อผู้ดูแลระบบ DEMI</p>
-          <p className="mt-2 break-words text-sm leading-6 text-text-muted">ผู้ดูแลระบบ DEMI ต้องให้ผู้ดูแลระบบ DEMI อีกคนช่วยกู้คืนบัญชี หากทำไม่ได้ให้ติดต่อผู้ปฏิบัติงานระบบตามช่องทางสนับสนุนที่กำหนด</p>
+          <p className="mt-1 break-words text-sm leading-6 text-text-muted">สำหรับแอดมินโรงพยาบาลที่ไม่มีแอดมินคนอื่น</p>
+          <p className="mt-2 break-words text-sm leading-6 text-text-muted">ผู้ดูแลระบบ DEMI ให้ผู้ดูแลระบบ DEMI อีกคนช่วยกู้คืน หากทำไม่ได้ ให้ติดต่อผู้ปฏิบัติงานระบบ</p>
         </section>
         <Link className={buttonClassName({ variant: "secondary", className: "mt-8 w-full" })} href="/login">ไปหน้าเข้าสู่ระบบ</Link>
       </>,

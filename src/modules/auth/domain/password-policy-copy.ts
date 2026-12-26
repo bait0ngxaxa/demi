@@ -2,7 +2,7 @@ import { isPasswordPolicyIssueCode, type PasswordPolicyIssueCode } from "./passw
 
 /** One shared hint for every password input that sets or changes a user-owned password (ADR-0030). */
 export const PASSWORD_POLICY_HINT =
-  "รหัสผ่านอย่างน้อย 8 ตัวอักษร ใช้ตัวอักษร ตัวเลข หรือภาษาไทยก็ได้ ไม่ต้องมีอักขระพิเศษ แนะนำให้ใช้วลีที่จำง่ายแต่เดายาก";
+  "อย่างน้อย 8 ตัวอักษร";
 
 export const PASSWORD_LENGTH_MESSAGE = "รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร";
 export const PASSWORD_TOO_MANY_BYTES_MESSAGE =

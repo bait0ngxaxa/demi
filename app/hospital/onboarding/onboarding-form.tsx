@@ -137,8 +137,8 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
   if (state.status === "SUCCESS") {
     return onboardingShell(
       <div className="space-y-6">
-        <PublicFormStatus idPrefix="hospital-onboarding-success" role="status" statusRef={successStatusRef} title="ส่งคำขอเรียบร้อยแล้ว" tone="success">
-          <p>ระบบได้รับคำขอของคุณแล้ว กรุณารอผู้ดูแลระบบ DEMI ตรวจสอบและอนุมัติก่อนเข้าสู่ระบบ</p>
+        <PublicFormStatus idPrefix="hospital-onboarding-success" role="status" statusRef={successStatusRef} title="ส่งคำขอแล้ว" tone="success">
+          <p>กรุณารอผู้ดูแลระบบ DEMI ตรวจสอบและอนุมัติก่อนเข้าสู่ระบบ</p>
         </PublicFormStatus>
         <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">
           กลับไปหน้าเข้าสู่ระบบ
@@ -152,7 +152,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
     <form action={formAction} className="space-y-7" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
       <div>
         <PublicFormTitle>ส่งคำขอ</PublicFormTitle>
-        <p className="mt-2 text-base leading-7 text-text-muted">บัญชีจะเข้าใช้งานได้เมื่อคำขอได้รับอนุมัติ</p>
+        <p className="mt-2 text-base leading-7 text-text-muted">เข้าสู่ระบบได้หลังคำขอได้รับอนุมัติ</p>
       </div>
 
       <fieldset
@@ -160,7 +160,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
         aria-describedby={fieldErrors.hospitalCode ? "hospitalCode-error" : undefined}
         className="space-y-4"
       >
-        <legend className="text-lg font-semibold text-text">เลือกโรงพยาบาล</legend>
+        <legend className="text-lg font-semibold text-text">โรงพยาบาล</legend>
         {selectedHospital ? (
           <div className="flex items-start justify-between gap-4 rounded-panel border border-brand bg-brand-soft p-4">
             <div className="min-w-0">
@@ -288,139 +288,144 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
         ) : null}
       </fieldset>
 
-      <fieldset className="space-y-5 border-t border-border pt-7">
-        <legend className="text-lg font-semibold text-text">ข้อมูลผู้สมัคร</legend>
+      {/* The line is on a wrapper: a legend would sit on top of its own fieldset border. */}
+      <div className="border-t border-border pt-7">
+        <fieldset className="space-y-5">
+          <legend className="text-lg font-semibold text-text">ผู้สมัคร</legend>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className={publicFormLabelClassName} htmlFor="givenName">
+                ชื่อ
+              </label>
+              <Input
+                aria-describedby={fieldErrors.givenName ? "givenName-error" : undefined}
+                aria-invalid={fieldErrors.givenName ? true : undefined}
+                autoComplete="given-name"
+                disabled={pending}
+                id="givenName"
+                maxLength={120}
+                name="givenName"
+                required
+                type="text"
+              />
+              {fieldErrors.givenName ? (
+                <p className="text-sm leading-6 text-danger" id="givenName-error">
+                  {fieldErrors.givenName}
+                </p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <label className={publicFormLabelClassName} htmlFor="familyName">
+                นามสกุล
+              </label>
+              <Input
+                aria-describedby={fieldErrors.familyName ? "familyName-error" : undefined}
+                aria-invalid={fieldErrors.familyName ? true : undefined}
+                autoComplete="family-name"
+                disabled={pending}
+                id="familyName"
+                maxLength={120}
+                name="familyName"
+                required
+                type="text"
+              />
+              {fieldErrors.familyName ? (
+                <p className="text-sm leading-6 text-danger" id="familyName-error">
+                  {fieldErrors.familyName}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
           <div className="space-y-2">
-            <label className={publicFormLabelClassName} htmlFor="givenName">
-              ชื่อ
+            <label className={publicFormLabelClassName} htmlFor="nationalId">
+              เลขบัตรประชาชน
             </label>
             <Input
-              aria-describedby={fieldErrors.givenName ? "givenName-error" : undefined}
-              aria-invalid={fieldErrors.givenName ? true : undefined}
-              autoComplete="given-name"
+              aria-describedby={fieldErrors.nationalId ? "nationalId-error" : undefined}
+              aria-invalid={fieldErrors.nationalId ? true : undefined}
+              autoCapitalize="none"
+              autoComplete="username"
               disabled={pending}
-              id="givenName"
-              maxLength={120}
-              name="givenName"
+              id="nationalId"
+              inputMode="numeric"
+              maxLength={13}
+              name="nationalId"
+              pattern="[0-9]{13}"
+              placeholder="เลข 13 หลัก"
               required
+              spellCheck={false}
               type="text"
             />
-            {fieldErrors.givenName ? (
-              <p className="text-sm leading-6 text-danger" id="givenName-error">
-                {fieldErrors.givenName}
+            {fieldErrors.nationalId ? (
+              <p className="text-sm leading-6 text-danger" id="nationalId-error">
+                {fieldErrors.nationalId}
               </p>
             ) : null}
           </div>
+        </fieldset>
+      </div>
+
+      <div className="border-t border-border pt-7">
+        <fieldset className="space-y-5">
+          <legend className="text-lg font-semibold text-text">รหัสผ่าน</legend>
           <div className="space-y-2">
-            <label className={publicFormLabelClassName} htmlFor="familyName">
-              นามสกุล
+            <label className={publicFormLabelClassName} htmlFor="password">
+              รหัสผ่าน
             </label>
-            <Input
-              aria-describedby={fieldErrors.familyName ? "familyName-error" : undefined}
-              aria-invalid={fieldErrors.familyName ? true : undefined}
-              autoComplete="family-name"
+            <PasswordInput
+              aria-describedby={fieldErrors.password ? "password-error" : "password-hint"}
+              aria-invalid={fieldErrors.password ? true : undefined}
+              autoComplete="new-password"
+              className={inputClassName}
               disabled={pending}
-              id="familyName"
-              maxLength={120}
-              name="familyName"
+              id="password"
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_LENGTH}
+              name="password"
               required
-              type="text"
             />
-            {fieldErrors.familyName ? (
-              <p className="text-sm leading-6 text-danger" id="familyName-error">
-                {fieldErrors.familyName}
+            {fieldErrors.password ? (
+              <p className="text-sm leading-6 text-danger" id="password-error">
+                {fieldErrors.password}
+              </p>
+            ) : (
+              <p className="text-sm leading-6 text-text-muted" id="password-hint">
+                {PASSWORD_POLICY_HINT}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className={publicFormLabelClassName} htmlFor="passwordConfirmation">
+              ยืนยันรหัสผ่าน
+            </label>
+            <PasswordInput
+              aria-describedby={
+                fieldErrors.passwordConfirmation ? "passwordConfirmation-error" : undefined
+              }
+              aria-invalid={fieldErrors.passwordConfirmation ? true : undefined}
+              autoComplete="new-password"
+              className={inputClassName}
+              disabled={pending}
+              id="passwordConfirmation"
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_LENGTH}
+              name="passwordConfirmation"
+              required
+            />
+            {fieldErrors.passwordConfirmation ? (
+              <p
+                className="text-sm leading-6 text-danger"
+                id="passwordConfirmation-error"
+              >
+                {fieldErrors.passwordConfirmation}
               </p>
             ) : null}
           </div>
-        </div>
-
-        <div className="space-y-2">
-          <label className={publicFormLabelClassName} htmlFor="nationalId">
-            เลขบัตรประชาชน
-          </label>
-          <Input
-            aria-describedby={fieldErrors.nationalId ? "nationalId-error" : undefined}
-            aria-invalid={fieldErrors.nationalId ? true : undefined}
-            autoCapitalize="none"
-            autoComplete="username"
-            disabled={pending}
-            id="nationalId"
-            inputMode="numeric"
-            maxLength={13}
-            name="nationalId"
-            pattern="[0-9]{13}"
-            placeholder="เลข 13 หลัก"
-            required
-            spellCheck={false}
-            type="text"
-          />
-          {fieldErrors.nationalId ? (
-            <p className="text-sm leading-6 text-danger" id="nationalId-error">
-              {fieldErrors.nationalId}
-            </p>
-          ) : null}
-        </div>
-      </fieldset>
-
-      <fieldset className="space-y-5 border-t border-border pt-7">
-        <legend className="text-lg font-semibold text-text">สร้างรหัสผ่านของคุณ</legend>
-        <div className="space-y-2">
-          <label className={publicFormLabelClassName} htmlFor="password">
-            รหัสผ่าน
-          </label>
-          <PasswordInput
-            aria-describedby={fieldErrors.password ? "password-error" : "password-hint"}
-            aria-invalid={fieldErrors.password ? true : undefined}
-            autoComplete="new-password"
-            className={inputClassName}
-            disabled={pending}
-            id="password"
-            minLength={PASSWORD_MIN_LENGTH}
-            maxLength={PASSWORD_MAX_LENGTH}
-            name="password"
-            required
-          />
-          {fieldErrors.password ? (
-            <p className="text-sm leading-6 text-danger" id="password-error">
-              {fieldErrors.password}
-            </p>
-          ) : (
-            <p className="text-sm leading-6 text-text-muted" id="password-hint">
-              {PASSWORD_POLICY_HINT}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label className={publicFormLabelClassName} htmlFor="passwordConfirmation">
-            ยืนยันรหัสผ่าน
-          </label>
-          <PasswordInput
-            aria-describedby={
-              fieldErrors.passwordConfirmation ? "passwordConfirmation-error" : undefined
-            }
-            aria-invalid={fieldErrors.passwordConfirmation ? true : undefined}
-            autoComplete="new-password"
-            className={inputClassName}
-            disabled={pending}
-            id="passwordConfirmation"
-            minLength={PASSWORD_MIN_LENGTH}
-            maxLength={PASSWORD_MAX_LENGTH}
-            name="passwordConfirmation"
-            required
-          />
-          {fieldErrors.passwordConfirmation ? (
-            <p
-              className="text-sm leading-6 text-danger"
-              id="passwordConfirmation-error"
-            >
-              {fieldErrors.passwordConfirmation}
-            </p>
-          ) : null}
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
 
       <LegalAcceptanceFields
         disabled={pending}
@@ -440,10 +445,10 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
 
       <div className="space-y-2">
         <Button className="w-full" disabled={unknownOutcome || !selectedHospital} loading={pending} type="submit">
-          {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอใช้งาน DEMI"}
+          {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอ"}
         </Button>
         <p className="text-center text-sm text-text-muted">
-          มีบัญชีแล้ว?{" "}
+          มีบัญชีแล้ว{" "}
           <Link className={publicFormLinkClassName} href="/login">เข้าสู่ระบบ</Link>
         </p>
       </div>

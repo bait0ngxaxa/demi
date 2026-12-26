@@ -32,9 +32,9 @@ describe("server-configured activation entry", () => {
 
   it("offers actionable web access instead of an empty LINE button when configuration is missing", () => {
     const markup = renderToStaticMarkup(<ActivationSuccess statusRef={null} lineAccountUrl={null} />);
-    expect(markup).toContain("ขณะนี้ยังเปิดหน้าเชื่อม LINE ไม่ได้");
+    expect(markup).toContain("ขณะนี้ยังเชื่อมบัญชี LINE ไม่ได้");
     expect(markup).toContain('href="/login"');
-    expect(markup).toContain("เข้าสู่ระบบผ่านเว็บก่อน");
-    expect(markup).not.toContain("เชื่อม LINE เพื่อเริ่มใช้งาน</a>");
+    expect(markup).toContain("เข้าสู่ระบบ");
+    expect(markup).not.toContain("เชื่อมบัญชี LINE</a>");
   });
 });

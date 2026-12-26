@@ -254,7 +254,7 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
 
   return shell(
     <form action={formAction} className="space-y-5" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
-      <PublicFormTitle>ตั้งรหัสผ่านของคุณ</PublicFormTitle>
+      <PublicFormTitle>ตั้งรหัสผ่าน</PublicFormTitle>
       <ActivationDetails
         rows={[
           ["ชื่อ", visibleDetails.displayName],
@@ -262,11 +262,11 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
           ["ลิงก์หมดอายุ", formatDate(visibleDetails.activationExpiresAt)],
         ]}
       />
-      <p className="text-sm leading-6 text-text-muted">ลิงก์นี้ใช้ได้ครั้งเดียว กรุณาตั้งรหัสผ่านด้วยตนเองและอย่าบอกให้ผู้อื่นทราบ</p>
+      <p className="text-sm leading-6 text-text-muted">ลิงก์ใช้ได้ครั้งเดียว กรุณาเก็บรหัสผ่านเป็นความลับ</p>
 
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="patient-password">
-          รหัสผ่านใหม่
+          รหัสผ่าน
         </label>
         <PasswordInput
           aria-describedby={fieldErrors?.password ? "patient-password-error" : "patient-password-hint"}
@@ -293,7 +293,7 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
 
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="patient-password-confirmation">
-          ยืนยันรหัสผ่านใหม่
+          ยืนยันรหัสผ่าน
         </label>
         <PasswordInput
           aria-describedby={

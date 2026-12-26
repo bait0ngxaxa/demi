@@ -218,7 +218,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
     const nextErrors: Partial<Record<RegistrationField, string>> = {};
 
     if (!capability || !maskedName || !nameConfirmed) {
-      nextErrors.nameConfirmed = "กรุณายืนยันว่าชื่อที่แสดงเป็นชื่อของคุณ";
+      nextErrors.nameConfirmed = "กรุณายืนยันชื่อก่อนตั้งรหัสผ่าน";
     }
     // Length only on the client; the blocklist and personal-information checks run on the server (ADR-0030).
     const passwordIssue = passwordLengthIssue(password);
@@ -334,11 +334,11 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
   if (completionStatus === "SUCCESS") {
     return registrationShell(
       <div className="space-y-6">
-        <PublicFormStatus idPrefix="registration-success" role="status" statusRef={terminalStatusRef} title="ตั้งรหัสผ่านสำเร็จแล้ว" tone="success">
-          <p>บัญชีของคุณพร้อมใช้งานแล้ว สามารถเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้</p>
+        <PublicFormStatus idPrefix="registration-success" role="status" statusRef={terminalStatusRef} title="ลงทะเบียนแล้ว" tone="success">
+          <p>เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้</p>
         </PublicFormStatus>
         <Link className={buttonClassName({ className: "w-full" })} href="/login">
-          ไปหน้าเข้าสู่ระบบ
+          เข้าสู่ระบบ
         </Link>
       </div>,
       3,
@@ -434,7 +434,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
             </p>
           ) : (
             <p className="text-sm leading-6 text-text-muted" id="registration-national-id-hint">
-              กรอกตัวเลข 13 หลักที่โรงพยาบาลใช้จัดเตรียมบัญชีของคุณ
+              ใช้เลขที่โรงพยาบาลบันทึกไว้
             </p>
           )}
         </div>
@@ -443,7 +443,6 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
           <Alert variant="info">
             <p className="font-semibold">ยังไม่พบข้อมูลสำหรับลงทะเบียน</p>
             <p className="mt-1">{responseMessage(outcome)}</p>
-            <p className="mt-1">หากคิดว่าควรลงทะเบียนได้ กรุณาติดต่อโรงพยาบาลที่ดูแลคุณ</p>
           </Alert>
         ) : null}
         {outcome?.outcome === "RETRY" ? (
@@ -456,10 +455,10 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
         ) : null}
 
         <Button className="w-full" loading={busy} type="submit">
-          {busy ? "กำลังตรวจสอบข้อมูล..." : "ตรวจสอบข้อมูล"}
+          {busy ? "กำลังตรวจสอบ..." : "ตรวจสอบ"}
         </Button>
         <p className="text-center text-sm text-text-muted">
-          มีบัญชีแล้ว?{" "}
+          มีบัญชีแล้ว{" "}
           <Link className={publicFormLinkClassName} href="/login">เข้าสู่ระบบ</Link>
         </p>
       </form>,
@@ -471,9 +470,9 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
     <form className="space-y-5" key="password" noValidate onSubmit={completeRegistration} ref={completionFormRef}>
       <PublicFormTitle ref={stepTitleRef} tabIndex={-1}>ตั้งรหัสผ่าน</PublicFormTitle>
       <Alert>
-        <p>ชื่อที่พบ</p>
+        <p>ชื่อที่พบในระบบ</p>
         <p className="break-words text-lg font-semibold leading-7">{maskedName}</p>
-        <p className="mt-1">ถ้าไม่ใช่ชื่อของคุณ อย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาลที่ดูแลคุณ</p>
+        <p className="mt-1">หากไม่ใช่ กรุณาอย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาล</p>
       </Alert>
 
       <div className="space-y-2">
@@ -493,7 +492,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
             required
             type="checkbox"
           />
-          <span>ยืนยันว่าชื่อที่แสดงเป็นชื่อของฉัน</span>
+          <span>ยืนยันว่าเป็นชื่อของข้าพเจ้า</span>
         </label>
         {fieldErrors.nameConfirmed ? (
           <p className="text-sm leading-6 text-danger" id="registration-name-confirmed-error">
@@ -503,7 +502,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
       </div>
 
       <div className="space-y-2">
-        <label className={publicFormLabelClassName} htmlFor="registration-password">ตั้งรหัสผ่าน</label>
+        <label className={publicFormLabelClassName} htmlFor="registration-password">รหัสผ่าน</label>
         <PasswordInput
           aria-describedby={fieldErrors.password ? "registration-password-error" : "registration-password-hint"}
           aria-invalid={fieldErrors.password ? true : undefined}
@@ -588,7 +587,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
       ) : null}
 
       <Button className="w-full" loading={busy} type="submit">
-        {busy ? "กำลังลงทะเบียน..." : "ตั้งรหัสผ่านและลงทะเบียน"}
+        {busy ? "กำลังลงทะเบียน..." : "ลงทะเบียน"}
       </Button>
       <p className="text-center text-sm">
         <button className={publicFormLinkClassName} disabled={busy} onClick={startOver} type="button">

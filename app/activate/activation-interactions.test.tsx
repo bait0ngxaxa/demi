@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (!container.textContent?.includes("เปิดใช้งานบัญชีสำเร็จ!")) {
+  if (!container.textContent?.includes("เปิดใช้งานบัญชีแล้ว")) {
     expect(container.querySelector('a[href^="https://liff.line.me/"]')).toBeNull();
   }
   act(() => root.unmount());
@@ -291,8 +291,8 @@ describe("Patient activation form", () => {
       expect(mocks.login).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/activate/patient");
       expect(window.location.hash).toBe("");
-      expect(container.textContent).toContain("เปิดใช้งานบัญชีสำเร็จ!");
-      expect(container.querySelector('a[href="/login"]')?.textContent).toContain("เข้าสู่ระบบผ่านเว็บก่อน");
+      expect(container.textContent).toContain("เปิดใช้งานบัญชีแล้ว");
+      expect(container.querySelector('a[href="/login"]')?.textContent).toContain("เข้าสู่ระบบ");
       expect(container.querySelector("form")).toBeNull();
       expect(status?.getAttribute("aria-live")).toBe("off");
       expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
@@ -325,7 +325,7 @@ describe("Patient activation form", () => {
       purpose: "ACTIVATION" as const,
       label: "เปิดใช้งานบัญชี",
       pendingLabel: "กำลังเปิดใช้งานบัญชี...",
-      successTitle: "เปิดใช้งานบัญชีสำเร็จ!",
+      successTitle: "เปิดใช้งานบัญชีแล้ว",
     },
     {
       purpose: "RESET" as const,
@@ -337,7 +337,7 @@ describe("Patient activation form", () => {
       purpose: "CHILD_OWNER_ONBOARDING" as const,
       label: "เปิดใช้งานบัญชี",
       pendingLabel: "กำลังเปิดใช้งานบัญชี...",
-      successTitle: "เปิดใช้งานบัญชีสำเร็จ!",
+      successTitle: "เปิดใช้งานบัญชีแล้ว",
     },
   ])("shows a purpose-specific confirmed completion for $purpose", async ({ purpose, label, pendingLabel, successTitle }) => {
     window.history.replaceState(null, "", "/activate/workforce#token-1");
@@ -372,7 +372,7 @@ describe("Patient activation form", () => {
     });
 
     expect(container.textContent).toContain(successTitle);
-    expect(container.querySelector('a[href="/login"]')?.textContent).toContain(purpose === "RESET" ? "ไปหน้าเข้าสู่ระบบ" : "เข้าสู่ระบบผ่านเว็บก่อน");
+    expect(container.querySelector('a[href="/login"]')?.textContent).toContain(purpose === "RESET" ? "ไปหน้าเข้าสู่ระบบ" : "เข้าสู่ระบบ");
     expect(Boolean(container.querySelector('a[href^="https://liff.line.me/"]'))).toBe(purpose !== "RESET");
     expect(container.querySelector('li[aria-current="step"]')?.textContent?.includes("เชื่อมบัญชี LINE") ?? false).toBe(purpose !== "RESET");
     expect(container.querySelector("form")).toBeNull();
@@ -400,7 +400,7 @@ describe("Patient activation form", () => {
     expect(account).toContain("ชื่อส*** ใจ***");
     expect(account).toContain("บทบาทแอดมินโรงพยาบาล");
     expect(account).toContain("โรงพยาบาลโรงพยาบาลชุมชนใหม่");
-    expect(container.textContent).toContain("คำเชิญจากผู้ดูแลระบบ DEMI เมื่อเปิดใช้งาน");
+    expect(container.textContent).toContain("คำเชิญจากผู้ดูแลระบบ DEMI เมื่อเปิดใช้งานบัญชี");
     expect(container.textContent).toContain("โรงพยาบาลจะเริ่มใช้งานได้ทันที");
     expect(container.querySelector("#nationalId")).not.toBeNull();
   });
@@ -415,7 +415,7 @@ describe("Patient activation form", () => {
     container.querySelector<HTMLInputElement>("#passwordConfirmation")!.value = "a-strong-password";
     checkLegalAcceptance();
     await act(async () => buttonByText("เปิดใช้งานบัญชี").click());
-    expect(container.textContent).not.toContain("เปิดใช้งานบัญชีสำเร็จ!");
+    expect(container.textContent).not.toContain("เปิดใช้งานบัญชีแล้ว");
     expect(container.querySelector('a[href^="https://liff.line.me/"]')).toBeNull();
     expect(mocks.completeWorkforce).toHaveBeenCalledOnce();
   });

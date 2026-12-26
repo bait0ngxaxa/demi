@@ -58,8 +58,8 @@ describe("Login page entry points and recovery guidance", () => {
     expect(markup).not.toContain("ติดต่อโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและขอรีเซ็ตรหัสผ่าน");
     expect(markup).toContain("ยังไม่มีบัญชี");
     expect(markup).toContain("ลงทะเบียนครั้งแรก");
-    expect(markup).toContain("สำหรับเจ้าหน้าที่โรงพยาบาล อสม. และผู้ป่วยที่โรงพยาบาลเพิ่มข้อมูลไว้แล้ว");
-    expect(markup).toContain("สำหรับผู้แทนโรงพยาบาลแม่ข่ายที่ต้องการส่งคำขอใช้งานระบบ");
+    expect(markup).toContain("เจ้าหน้าที่ อสม. และผู้ป่วย");
+    expect(markup).toContain("ผู้แทนโรงพยาบาลแม่ข่าย");
     expect(markup).toContain('href="/register"');
     expect(markup).toContain('href="/hospital/onboarding"');
     expect(markup).not.toContain('href="/patient/access-request"');
@@ -101,14 +101,13 @@ describe("Login page entry points and recovery guidance", () => {
 
   it("explains the separate DEMI session only for the validated LINE account return", async () => {
     const markup = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({ returnTo: "/line/account" }) }));
-    expect(markup).toContain("อีกหนึ่งขั้นตอนก่อนใช้งานผ่าน LINE");
-    expect(markup).toContain("ระบบจะพาคุณกลับไปเชื่อมบัญชี LINE");
-    expect(markup).toContain("ระบบจะพาคุณกลับไปเชื่อมบัญชี LINE");
+    expect(markup).toContain("เข้าสู่ระบบเพื่อเชื่อมบัญชี LINE");
+    expect(markup).toContain("ระบบจะกลับไปหน้าเชื่อมบัญชี LINE");
   });
 
   it.each([undefined, "https://evil.example/line/account", "//evil.example/line/account", "/line/account?returnTo=https://evil.example", ["/line/account", "/line/account"]])("does not trust an arbitrary or duplicated return destination %s", async (returnTo) => {
     const markup = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({ returnTo }) }));
-    expect(markup).not.toContain("อีกหนึ่งขั้นตอนก่อนใช้งานผ่าน LINE");
+    expect(markup).not.toContain("เข้าสู่ระบบเพื่อเชื่อมบัญชี LINE");
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
   it("redirects an already-authorized request before rendering the login client", async () => {
