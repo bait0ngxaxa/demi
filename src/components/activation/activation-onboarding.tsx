@@ -33,8 +33,8 @@ export function ActivationChecking({ children }: { children: string }): React.JS
   return <div role="status"><PublicFormTitle>{children}</PublicFormTitle></div>;
 }
 
-/** The account a link belongs to; a row without a value is left out. */
-export function ActivationDetails({ rows, children }: { rows: readonly (readonly [label: string, value: string | null | undefined])[]; children?: ReactNode }): React.JSX.Element {
+/** What a link is for, on activation and invitation pages; a row without a value is left out. */
+export function ActivationDetails({ rows, children }: { rows: readonly (readonly [label: string, value: ReactNode])[]; children?: ReactNode }): React.JSX.Element {
   return (
     <div className="rounded-panel border border-border bg-surface-muted px-4 py-4 text-sm leading-6 text-text">
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">

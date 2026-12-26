@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { ActivationDetails } from "@/components/activation/activation-onboarding";
+import {
+  PublicFormShell, PublicFormStatus, PublicFormTitle, publicFormLabelClassName, publicFormLinkClassName, type PublicFormStep,
+} from "@/components/public-form/public-form-shell";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
-import { Panel } from "@/components/ui/panel";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { Input, inputClassName } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { connectionFailureMessage, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -37,7 +40,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/domain/password-policy";
 import { PASSWORD_POLICY_HINT } from "@/modules/auth/domain/password-policy-copy";
-import { LegalAcceptanceFields, LegalDocumentsUnavailable, LegalFooterLinks } from "@/components/legal/legal-acceptance-fields";
+import { LegalAcceptanceFields, LegalDocumentsUnavailable } from "@/components/legal/legal-acceptance-fields";
 import { LEGAL_ACCEPTANCE_REQUIRED_MESSAGE } from "@/modules/legal/domain/legal-documents";
 import { LEGAL_FORM_FIELDS } from "@/modules/legal/domain/legal-form-fields";
 import type { AccountCreationLegalView } from "@/modules/legal/domain/legal-views";
@@ -46,33 +49,46 @@ import type { AccountCreationLegalView } from "@/modules/legal/domain/legal-view
  * AF-5: the exact acceptance text of every scope the Patient chose; accepting the invitation accepts all of them
  * together with the relationship. Hospital names appear only when the server returned them.
  */
-function RequestedSharing({ sharing }: { sharing: CaregiverInvitationRequestedSharingView }): React.JSX.Element {
-  const hasScopes = sharing.appointmentHospitalCount > 0 || sharing.resources.length > 0;
+function RequestedSharing({ sharing }: { sharing: CaregiverInvitationRequestedSharingView }): React.JSX.Element | null {
+  if (sharing.appointmentHospitalCount === 0 && sharing.resources.length === 0) return null;
   return (
-    <div className="mt-5 space-y-3">
-      {sharing.relationshipLabel ? <p className="text-sm text-text">ผู้ป่วยระบุความสัมพันธ์กับคุณว่า: <span className="font-semibold">{sharing.relationshipLabel}</span></p> : null}
-      {hasScopes ? (
-        <Alert variant="info">
-          <p className="font-semibold">เมื่อตอบรับ คุณจะได้รับสิทธิ์ดูข้อมูลต่อไปนี้</p>
-          <ul className="mt-3 space-y-3">
-            {sharing.appointmentHospitalCount > 0 ? (
-              <li>
-                <p className="font-semibold">
-                  นัดหมาย: {sharing.appointmentHospitalNames ? sharing.appointmentHospitalNames.join(", ") : `${sharing.appointmentHospitalCount} หน่วยบริการที่ผู้ป่วยเลือก`}
-                </p>
-                <p className="type-readable mt-1 text-sm leading-6">{FAMILY_APPOINTMENT_ACCEPTANCE_TEXTS[FAMILY_APPOINTMENT_LATEST_READ_CONTRACT]}</p>
-              </li>
-            ) : null}
-            {sharing.resources.map((resource) => (
-              <li key={resource}>
-                <p className="font-semibold">{CAREGIVER_RESOURCE_LABELS[resource]}</p>
-                <p className="type-readable mt-1 text-sm leading-6">{CAREGIVER_RESOURCE_ACCEPTANCE_TEXTS[resource]}</p>
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      ) : null}
-    </div>
+    <Alert variant="info">
+      <p className="font-semibold">เมื่อตอบรับ คุณจะได้รับสิทธิ์ดูข้อมูลต่อไปนี้</p>
+      <ul className="mt-3 space-y-3">
+        {sharing.appointmentHospitalCount > 0 ? (
+          <li>
+            <p className="font-semibold">
+              นัดหมาย: {sharing.appointmentHospitalNames ? sharing.appointmentHospitalNames.join(", ") : `${sharing.appointmentHospitalCount} หน่วยบริการที่ผู้ป่วยเลือก`}
+            </p>
+            <p className="type-readable mt-1 text-sm leading-6">{FAMILY_APPOINTMENT_ACCEPTANCE_TEXTS[FAMILY_APPOINTMENT_LATEST_READ_CONTRACT]}</p>
+          </li>
+        ) : null}
+        {sharing.resources.map((resource) => (
+          <li key={resource}>
+            <p className="font-semibold">{CAREGIVER_RESOURCE_LABELS[resource]}</p>
+            <p className="type-readable mt-1 text-sm leading-6">{CAREGIVER_RESOURCE_ACCEPTANCE_TEXTS[resource]}</p>
+          </li>
+        ))}
+      </ul>
+    </Alert>
+  );
+}
+
+/** Who invites, as whom, until when, and what accepting shares: the same for a new account and a signed-in recipient. */
+function InvitationDetails({ invitation }: {
+  invitation: { patientDisplayName: string; expiresAt: string; requestedSharing: CaregiverInvitationRequestedSharingView };
+}): React.JSX.Element {
+  return (
+    <>
+      <ActivationDetails
+        rows={[
+          ["ผู้ป่วย", <PersonNameText key="patient" name={invitation.patientDisplayName} />],
+          ["ความสัมพันธ์", invitation.requestedSharing.relationshipLabel],
+          ["คำเชิญหมดอายุ", formatFamilyManagementDate(invitation.expiresAt)],
+        ]}
+      />
+      <RequestedSharing sharing={invitation.requestedSharing} />
+    </>
   );
 }
 
@@ -89,137 +105,54 @@ type AccountClaimState =
   | { status: "ACCEPTED" }
   | { status: "ERROR"; message: string; legal?: "VERSION_CHANGED" | "ACCEPTANCE_REQUIRED" };
 
-function CaregiverAccountClaimForm({
-  token,
-  patientDisplayName,
-  expiresAt,
-  requestedSharing,
-  legal,
-}: {
+function CaregiverAccountClaimForm({ legal, state, onSubmit }: {
   legal: AccountCreationLegalView;
-  token: string;
-  patientDisplayName: string;
-  expiresAt: string;
-  requestedSharing: CaregiverInvitationRequestedSharingView;
+  state: AccountClaimState;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }): React.JSX.Element {
-  const [state, setState] = useState<AccountClaimState>({ status: "IDLE" });
-  const router = useRouter();
-
-  async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (state.status === "PENDING") return;
-    const formData = new FormData(event.currentTarget);
-    // LG-D4: the required box carries the exact versions shown.
-    if (formData.get(LEGAL_FORM_FIELDS.accept) !== "on") {
-      setState({ status: "ERROR", message: LEGAL_ACCEPTANCE_REQUIRED_MESSAGE, legal: "ACCEPTANCE_REQUIRED" });
-      return;
-    }
-    setState({ status: "PENDING" });
-
-    try {
-      const response = await fetch("/api/v1/family/caregiver-invitations/accept-account", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token,
-          nationalId: formData.get("nationalId"),
-          givenName: formData.get("givenName"),
-          familyName: formData.get("familyName"),
-          password: formData.get("password"),
-          passwordConfirmation: formData.get("passwordConfirmation"),
-          acceptLegal: { termsVersionId: legal.terms.id, privacyVersionId: legal.privacy.id },
-        }),
-        cache: "no-store",
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-      });
-      let payload: unknown;
-      try {
-        payload = await response.json();
-      } catch {
-        payload = null;
-      }
-      const parsed = caregiverAccountClaimResponseSchema.safeParse(payload);
-      if (response.ok && parsed.success && parsed.data.status === "ACCEPTED") {
-        setState({ status: "ACCEPTED" });
-      } else if (parsed.success && parsed.data.status === "ERROR" && parsed.data.code === "LEGAL_VERSION_CHANGED") {
-        // A newer Terms/Privacy version was published meanwhile: the invitation stays usable; reload and ask again.
-        setState({ status: "ERROR", message: parsed.data.message, legal: "VERSION_CHANGED" });
-        router.refresh();
-      } else if (parsed.success && parsed.data.status === "ERROR") {
-        setState({ status: "ERROR", message: parsed.data.message, ...(parsed.data.code === "LEGAL_ACCEPTANCE_REQUIRED" ? { legal: "ACCEPTANCE_REQUIRED" as const } : {}) });
-      } else {
-        setState({ status: "ERROR", message: "ไม่สามารถสร้างบัญชีได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง" });
-      }
-    } catch {
-      setState({ status: "ERROR", message: connectionFailureMessage });
-    }
-  }
-
-  if (state.status === "ACCEPTED") {
-    return (
-      <Alert className="mt-5" variant="success">
-        <p className="font-semibold">สร้างบัญชีและตอบรับคำเชิญแล้ว</p>
-        <p className="mt-1">เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้เพื่อดูครอบครัวของคุณ</p>
-        <Link
-          className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
-          href="/login"
-        >
-          ไปหน้าเข้าสู่ระบบ
-        </Link>
-      </Alert>
-    );
-  }
-
+  const pending = state.status === "PENDING";
   return (
-    <Panel className="mt-5">
-      <h3 className="text-lg font-semibold text-text">สร้างบัญชีผู้ดูแล</h3>
-      <p className="mt-2 text-sm leading-6 text-text-muted">
-        คำเชิญจาก {patientDisplayName} หมดอายุ {formatFamilyManagementDate(new Date(expiresAt))}
-      </p>
-      <p className="mt-2 text-sm leading-6 text-text-muted">
-        ผู้ป่วยจะเห็นชื่อนี้ในรายการครอบครัว
-      </p>
-      <RequestedSharing sharing={requestedSharing} />
-      <form className="mt-5 space-y-4" onSubmit={(event) => void submit(event)}>
-        <div className="space-y-2">
-          <label className="block text-sm font-semibold text-text" htmlFor="caregiver-claim-national-id">เลขบัตรประชาชนของคุณ</label>
-          <input autoComplete="off" className="h-12 w-full rounded-control border border-border-strong bg-surface px-4 text-base text-text outline-none focus:border-action-primary focus:ring-4 focus:ring-focus-ring" disabled={state.status === "PENDING"} id="caregiver-claim-national-id" inputMode="numeric" maxLength={13} name="nationalId" pattern="[0-9]{13}" required type="text" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-text" htmlFor="caregiver-claim-given-name">ชื่อ</label>
-            <input autoComplete="given-name" className="h-12 w-full rounded-control border border-border-strong bg-surface px-4 text-base text-text outline-none focus:border-action-primary focus:ring-4 focus:ring-focus-ring" disabled={state.status === "PENDING"} id="caregiver-claim-given-name" maxLength={120} name="givenName" required type="text" />
+    <form className="space-y-5" onSubmit={onSubmit}>
+      <div className="space-y-2">
+        <label className={publicFormLabelClassName} htmlFor="caregiver-claim-national-id">เลขบัตรประชาชน 13 หลัก</label>
+        <Input autoComplete="off" disabled={pending} id="caregiver-claim-national-id" inputMode="numeric" maxLength={13} name="nationalId" pattern="[0-9]{13}" required type="text" />
+      </div>
+      <div className="space-y-2">
+        <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+          <div className="min-w-0 space-y-2">
+            <label className={publicFormLabelClassName} htmlFor="caregiver-claim-given-name">ชื่อ</label>
+            <Input aria-describedby="caregiver-claim-name-hint" autoComplete="given-name" disabled={pending} id="caregiver-claim-given-name" maxLength={120} name="givenName" required type="text" />
           </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-semibold text-text" htmlFor="caregiver-claim-family-name">นามสกุล</label>
-            <input autoComplete="family-name" className="h-12 w-full rounded-control border border-border-strong bg-surface px-4 text-base text-text outline-none focus:border-action-primary focus:ring-4 focus:ring-focus-ring" disabled={state.status === "PENDING"} id="caregiver-claim-family-name" maxLength={120} name="familyName" required type="text" />
+          <div className="min-w-0 space-y-2">
+            <label className={publicFormLabelClassName} htmlFor="caregiver-claim-family-name">นามสกุล</label>
+            <Input aria-describedby="caregiver-claim-name-hint" autoComplete="family-name" disabled={pending} id="caregiver-claim-family-name" maxLength={120} name="familyName" required type="text" />
           </div>
         </div>
-        <div className="space-y-2">
-          <label className="block text-sm font-semibold text-text" htmlFor="caregiver-claim-password">รหัสผ่าน</label>
-          <PasswordInput aria-describedby="caregiver-claim-password-hint" autoComplete="new-password" className="h-12 w-full rounded-control border border-border-strong bg-surface px-4 text-base text-text outline-none focus:border-action-primary focus:ring-4 focus:ring-focus-ring" disabled={state.status === "PENDING"} id="caregiver-claim-password" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="password" required />
-          <p className="text-sm leading-6 text-text-muted" id="caregiver-claim-password-hint">{PASSWORD_POLICY_HINT}</p>
-        </div>
-        <div className="space-y-2">
-          <label className="block text-sm font-semibold text-text" htmlFor="caregiver-claim-password-confirmation">ยืนยันรหัสผ่าน</label>
-          <PasswordInput autoComplete="new-password" className="h-12 w-full rounded-control border border-border-strong bg-surface px-4 text-base text-text outline-none focus:border-action-primary focus:ring-4 focus:ring-focus-ring" disabled={state.status === "PENDING"} id="caregiver-claim-password-confirmation" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="passwordConfirmation" required />
-        </div>
-        <LegalAcceptanceFields
-          disabled={state.status === "PENDING"}
-          error={state.status === "ERROR" && state.legal === "ACCEPTANCE_REQUIRED" ? state.message : undefined}
-          idPrefix="caregiver-claim"
-          key={`${legal.terms.id}:${legal.privacy.id}`}
-          legal={legal}
-        />
-        {state.status === "ERROR" && state.legal !== "ACCEPTANCE_REQUIRED" ? (
-          <Alert role="alert" variant={state.legal === "VERSION_CHANGED" ? "warning" : "danger"}>{state.message}</Alert>
-        ) : null}
-        <Button disabled={state.status === "PENDING"} loading={state.status === "PENDING"} type="submit">
-          {state.status === "PENDING" ? "กำลังสร้างบัญชี..." : "สร้างบัญชีและตอบรับคำเชิญ"}
-        </Button>
-      </form>
-    </Panel>
+        <p className="text-sm leading-6 text-text-muted" id="caregiver-claim-name-hint">ผู้ป่วยจะเห็นชื่อนี้ในรายการครอบครัว</p>
+      </div>
+      <div className="space-y-2">
+        <label className={publicFormLabelClassName} htmlFor="caregiver-claim-password">รหัสผ่าน</label>
+        <PasswordInput aria-describedby="caregiver-claim-password-hint" autoComplete="new-password" className={inputClassName} disabled={pending} id="caregiver-claim-password" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="password" required />
+        <p className="text-sm leading-6 text-text-muted" id="caregiver-claim-password-hint">{PASSWORD_POLICY_HINT}</p>
+      </div>
+      <div className="space-y-2">
+        <label className={publicFormLabelClassName} htmlFor="caregiver-claim-password-confirmation">ยืนยันรหัสผ่าน</label>
+        <PasswordInput autoComplete="new-password" className={inputClassName} disabled={pending} id="caregiver-claim-password-confirmation" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="passwordConfirmation" required />
+      </div>
+      <LegalAcceptanceFields
+        disabled={pending}
+        error={state.status === "ERROR" && state.legal === "ACCEPTANCE_REQUIRED" ? state.message : undefined}
+        idPrefix="caregiver-claim"
+        key={`${legal.terms.id}:${legal.privacy.id}`}
+        legal={legal}
+      />
+      {state.status === "ERROR" && state.legal !== "ACCEPTANCE_REQUIRED" ? (
+        <Alert role="alert" variant={state.legal === "VERSION_CHANGED" ? "warning" : "danger"}>{state.message}</Alert>
+      ) : null}
+      <Button className="w-full" disabled={pending} loading={pending} type="submit">
+        {pending ? "กำลังสร้างบัญชี..." : "สร้างบัญชีและตอบรับคำเชิญ"}
+      </Button>
+    </form>
   );
 }
 
@@ -267,14 +200,30 @@ function createInvitationTokenStore(): {
   };
 }
 
-function LoginLink({ token }: { token: string }): React.JSX.Element {
+/** The only way the token leaves this page: in the fragment, which is never sent to a server. */
+function loginHref(token: string): string {
+  return `/login#${encodeURIComponent(token)}`;
+}
+
+const NEW_ACCOUNT_STEPS: readonly PublicFormStep[] = [{ label: "สร้างบัญชี" }, { label: "เข้าสู่ระบบ" }];
+
+function PrimaryLink({ href, children }: { href: string; children: string }): React.JSX.Element {
+  return <Link className={buttonClassName({ className: "w-full" })} href={href}>{children}</Link>;
+}
+
+function InvitationResult({ title, tone, statusRef, role, children, action }: {
+  title: string;
+  tone: "success" | "info" | "warning";
+  role?: "status";
+  statusRef?: Ref<HTMLDivElement>;
+  children?: ReactNode;
+  action: ReactNode;
+}): React.JSX.Element {
   return (
-    <Link
-      className="mt-4 inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface px-4 text-sm font-semibold text-text hover:border-action-primary hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-      href={`/login#${encodeURIComponent(token)}`}
-    >
-      เข้าสู่ระบบด้วยบัญชีผู้รับคำเชิญ
-    </Link>
+    <div className="space-y-6">
+      <PublicFormStatus idPrefix="caregiver-invitation-result" role={role} statusRef={statusRef} title={title} tone={tone}>{children}</PublicFormStatus>
+      {action}
+    </div>
   );
 }
 
@@ -286,10 +235,15 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
     store.getServerSnapshot,
   );
   const token = tokenSnapshot.status === "READY" ? tokenSnapshot.token : null;
+  const router = useRouter();
   const [preview, setPreview] = useState(initialCaregiverInvitationPreviewActionState);
-  const [previewFailed, setPreviewFailed] = useState(false);
+  /** Why the last check gave no answer; the preview it could not replace is kept. */
+  const [checkFailure, setCheckFailure] = useState<string | null>(null);
   const [statusCheckPending, setStatusCheckPending] = useState(false);
   const [statusVerifiedAfterUnknown, setStatusVerifiedAfterUnknown] = useState(false);
+  const [lastAnswer, setLastAnswer] = useState<"ACCEPT" | "REJECT" | null>(null);
+  const [claim, setClaim] = useState<AccountClaimState>({ status: "IDLE" });
+  const resultRef = useRef<HTMLDivElement>(null);
   const [acceptance, acceptAction, accepting, acceptingUnknown] = useMutationActionState(
     acceptCaregiverInvitationAction,
     initialFamilyMutationActionState,
@@ -311,13 +265,13 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
     let active = true;
     previewCaregiverInvitationAction(tokenSnapshot.token).then(
       (result) => {
-        if (active) {
-          setPreview(result);
-        }
+        if (!active) return;
+        if (result.status === "ERROR") setCheckFailure(result.message);
+        else setPreview(result);
       },
       () => {
         if (active) {
-          setPreviewFailed(true);
+          setCheckFailure(connectionFailureMessage);
         }
       },
     );
@@ -327,7 +281,13 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
     };
   }, [tokenSnapshot]);
 
-  const hasCompletedResponse = acceptance.status === "SUCCESS" || rejection.status === "SUCCESS";
+  // The form or button that produced the result is gone, so focus continues at the result.
+  const hasResult = claim.status === "ACCEPTED" || acceptance.status === "SUCCESS" || rejection.status === "SUCCESS";
+  useEffect(() => {
+    if (hasResult) resultRef.current?.focus();
+  }, [hasResult]);
+
+  const answerUnknown = acceptingUnknown || rejectingUnknown;
   const canRetryAfterStatusCheck =
     statusVerifiedAfterUnknown &&
     preview.status === "READY" &&
@@ -339,18 +299,17 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
     }
 
     setStatusCheckPending(true);
-    setPreviewFailed(false);
     try {
       const nextPreview = await previewCaregiverInvitationAction(token);
-      setPreview(nextPreview);
-      setStatusVerifiedAfterUnknown(
-        (acceptingUnknown || rejectingUnknown) && nextPreview.status === "READY",
-      );
       if (nextPreview.status === "ERROR") {
-        setPreviewFailed(true);
+        setCheckFailure(nextPreview.message);
+        return;
       }
+      setCheckFailure(null);
+      setPreview(nextPreview);
+      setStatusVerifiedAfterUnknown(answerUnknown && nextPreview.status === "READY");
     } catch {
-      setPreviewFailed(true);
+      setCheckFailure(connectionFailureMessage);
     } finally {
       setStatusCheckPending(false);
     }
@@ -358,162 +317,198 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
 
   function submitAcceptance(formData: FormData): void {
     setStatusVerifiedAfterUnknown(false);
+    setLastAnswer("ACCEPT");
     acceptAction(formData);
   }
 
   function submitRejection(formData: FormData): void {
     setStatusVerifiedAfterUnknown(false);
+    setLastAnswer("REJECT");
     rejectAction(formData);
   }
 
-  return (
-    <div className="max-w-3xl">
-      <PageHeader
-        breadcrumbs={[{ label: "ครอบครัวและผู้ดูแล", href: "/app/family" }, { label: "คำเชิญ" }]}
-        title="คำเชิญผู้ดูแล"
-      />
+  async function submitClaim(event: FormEvent<HTMLFormElement>, shownLegal: AccountCreationLegalView): Promise<void> {
+    event.preventDefault();
+    if (claim.status === "PENDING" || !token) return;
+    const formData = new FormData(event.currentTarget);
+    // LG-D4: the required box carries the exact versions shown.
+    if (formData.get(LEGAL_FORM_FIELDS.accept) !== "on") {
+      setClaim({ status: "ERROR", message: LEGAL_ACCEPTANCE_REQUIRED_MESSAGE, legal: "ACCEPTANCE_REQUIRED" });
+      return;
+    }
+    setClaim({ status: "PENDING" });
 
-      {previewFailed ? (
-        <Alert className="mt-6" role="alert" variant="danger">
-          <p className="font-semibold">ตรวจสอบคำเชิญไม่สำเร็จ</p>
-          <p className="mt-1">{connectionFailureMessage}</p>
-          <Button
-            className="mt-3"
-            loading={statusCheckPending}
-            onClick={() => void verifyInvitationStatus()}
-            size="compact"
-            variant="secondary"
-          >
-            {statusCheckPending ? "กำลังตรวจสอบสถานะ..." : "ลองอีกครั้ง"}
-          </Button>
-        </Alert>
-      ) : tokenSnapshot.status === "LOADING" || (tokenSnapshot.status === "READY" && preview.status === "LOADING") ? (
-        <Panel className="mt-6" aria-busy="true">
-          <p className="text-sm text-text-muted" role="status">กำลังตรวจสอบคำเชิญ...</p>
-        </Panel>
-      ) : null}
+    try {
+      const response = await fetch("/api/v1/family/caregiver-invitations/accept-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          nationalId: formData.get("nationalId"),
+          givenName: formData.get("givenName"),
+          familyName: formData.get("familyName"),
+          password: formData.get("password"),
+          passwordConfirmation: formData.get("passwordConfirmation"),
+          acceptLegal: { termsVersionId: shownLegal.terms.id, privacyVersionId: shownLegal.privacy.id },
+        }),
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      });
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      const parsed = caregiverAccountClaimResponseSchema.safeParse(payload);
+      if (response.ok && parsed.success && parsed.data.status === "ACCEPTED") {
+        setClaim({ status: "ACCEPTED" });
+      } else if (parsed.success && parsed.data.status === "ERROR" && parsed.data.code === "LEGAL_VERSION_CHANGED") {
+        // A newer Terms/Privacy version was published meanwhile: the invitation stays usable; reload and ask again.
+        setClaim({ status: "ERROR", message: parsed.data.message, legal: "VERSION_CHANGED" });
+        router.refresh();
+      } else if (parsed.success && parsed.data.status === "ERROR") {
+        setClaim({ status: "ERROR", message: parsed.data.message, ...(parsed.data.code === "LEGAL_ACCEPTANCE_REQUIRED" ? { legal: "ACCEPTANCE_REQUIRED" as const } : {}) });
+      } else {
+        setClaim({ status: "ERROR", message: "ไม่สามารถสร้างบัญชีได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง" });
+      }
+    } catch {
+      setClaim({ status: "ERROR", message: connectionFailureMessage });
+    }
+  }
 
-      {tokenSnapshot.status === "INVALID" || preview.status === "INVALID" || preview.status === "ERROR" ? (
-        <Alert className="mt-6" variant={preview.status === "ERROR" ? "danger" : "warning"}>
-          <p className="font-semibold">
-            {tokenSnapshot.status === "INVALID" && preview.status === "LOADING"
-              ? CAREGIVER_INVITATION_UNAVAILABLE_MESSAGE
-              : preview.status === "INVALID" || preview.status === "ERROR"
-                ? preview.message
-                : "คำเชิญไม่พร้อมใช้งาน"}
-          </p>
-          <Link
-            className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
-            href="/app/family"
-          >
-            กลับไปหน้าครอบครัวและผู้ดูแล
-          </Link>
-        </Alert>
-      ) : null}
+  function answerNotice(): React.JSX.Element | null {
+    if (answerUnknown && !statusVerifiedAfterUnknown) {
+      return (
+        <UnknownOutcomeAlert
+          active
+          recovery={{
+            kind: "verify",
+            label: "ตรวจสอบสถานะคำเชิญ",
+            // A failed check stays in this alert, so its leave-page guard is never lifted without an answer.
+            message: checkFailure ?? "ระบบอาจบันทึกคำตอบแล้ว ตรวจสอบสถานะปัจจุบันก่อน คำเชิญที่ตอบแล้วจะใช้ซ้ำไม่ได้",
+            onVerify: () => void verifyInvitationStatus(),
+            verifying: statusCheckPending,
+          }}
+        />
+      );
+    }
+    const answer = lastAnswer === "REJECT" ? rejection : acceptance;
+    const answerConfirmed = lastAnswer === "REJECT" ? !rejectingUnknown : !acceptingUnknown;
+    if (answerConfirmed && answer.status === "ERROR") return <Alert variant="danger">{answer.message}</Alert>;
+    return canRetryAfterStatusCheck ? <Alert role="status" variant="info">คำเชิญยังรอคุณตอบรับ</Alert> : null;
+  }
 
-      {preview.status === "NEEDS_LOGIN" ? (
-        <Alert className="mt-6" variant="info">
-          <p className="font-semibold">{preview.message}</p>
-          <p className="mt-1">หลังเข้าสู่ระบบ ระบบจะกลับมาตรวจสอบคำเชิญนี้อีกครั้ง</p>
-          {token ? <LoginLink token={token} /> : null}
-        </Alert>
-      ) : null}
-
-      {preview.status === "NEEDS_ACCOUNT" && token ? (
-        <>
-          {legal ? (
-          <CaregiverAccountClaimForm
-            legal={legal}
-            expiresAt={preview.invitation.expiresAt}
-            patientDisplayName={preview.invitation.patientDisplayName}
-            requestedSharing={preview.invitation.requestedSharing}
-            token={token}
-          />
-          ) : <LegalDocumentsUnavailable />}
-          <LegalFooterLinks className="mt-4" />
-          <p className="mt-4 text-sm text-text-muted">หากมีบัญชีแล้ว เข้าสู่ระบบเพื่อรับคำเชิญนี้</p>
-          <LoginLink token={token} />
-        </>
-      ) : null}
-
-      {preview.status === "READY" ? (
-        <Panel className="mt-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-xl font-semibold text-text"><PersonNameText name={preview.invitation.patientDisplayName} /></h2>
-              <p className="mt-2 text-sm leading-6 text-text-muted">
-                เชิญคุณเป็นผู้ดูแล
-              </p>
-            </div>
-            <StatusBadge variant={caregiverInvitationStatusVariant(preview.invitation.invitationStatus)}>
-              {caregiverInvitationStatusLabel(preview.invitation.invitationStatus)}
-            </StatusBadge>
+  /** Exactly one state, each with its own `h1`; `newAccountStep` only while a new account is needed. */
+  function currentState(): { content: ReactNode; newAccountStep?: 1 | 2 } {
+    if (claim.status === "ACCEPTED") {
+      return {
+        newAccountStep: 2,
+        content: (
+          <InvitationResult action={<PrimaryLink href="/login">เข้าสู่ระบบ</PrimaryLink>} role="status" statusRef={resultRef} title="สร้างบัญชีและตอบรับคำเชิญแล้ว" tone="success">
+            <p>เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้</p>
+          </InvitationResult>
+        ),
+      };
+    }
+    if (acceptance.status === "SUCCESS") {
+      return { content: <InvitationResult action={<PrimaryLink href="/app/family">ไปหน้าครอบครัวและผู้ดูแล</PrimaryLink>} role="status" statusRef={resultRef} title={acceptance.message} tone="success" /> };
+    }
+    if (rejection.status === "SUCCESS") {
+      return { content: <InvitationResult action={<PrimaryLink href="/app">ไปหน้าแรก</PrimaryLink>} role="status" statusRef={resultRef} title={rejection.message} tone="success" /> };
+    }
+    if (tokenSnapshot.status === "INVALID" || preview.status === "INVALID") {
+      return {
+        content: (
+          <InvitationResult action={<PrimaryLink href="/app">ไปหน้าแรก</PrimaryLink>} role="status" title={preview.status === "INVALID" ? preview.message : CAREGIVER_INVITATION_UNAVAILABLE_MESSAGE} tone="warning">
+            <p>กรุณาขอคำเชิญใหม่จากผู้ป่วย</p>
+          </InvitationResult>
+        ),
+      };
+    }
+    // Nothing to show yet: either no check has answered, or the answer was an error.
+    if (!token || preview.status === "LOADING" || preview.status === "ERROR") {
+      const failure = checkFailure ?? (preview.status === "ERROR" ? preview.message : null);
+      if (failure === null) return { content: <div role="status"><PublicFormTitle>กำลังตรวจสอบคำเชิญ...</PublicFormTitle></div> };
+      return {
+        content: (
+          <div className="space-y-6">
+            <PublicFormStatus idPrefix="caregiver-invitation-check-failed" role="alert" title="ตรวจสอบคำเชิญไม่สำเร็จ" tone="danger"><p>{failure}</p></PublicFormStatus>
+            <Button className="w-full" loading={statusCheckPending} onClick={() => void verifyInvitationStatus()}>
+              {statusCheckPending ? "กำลังตรวจสอบสถานะ..." : "ลองอีกครั้ง"}
+            </Button>
           </div>
-          <p className="mt-4 text-sm leading-6 text-text-muted">
-            คำเชิญหมดอายุ {formatFamilyManagementDate(preview.invitation.expiresAt)}
-          </p>
-          <RequestedSharing sharing={preview.invitation.requestedSharing} />
-
-          {acceptance.status === "SUCCESS" ? (
-            <Alert className="mt-5" variant="success">{acceptance.message}</Alert>
-          ) : null}
-          {rejection.status === "SUCCESS" ? (
-            <Alert className="mt-5" variant="success">{rejection.message}</Alert>
-          ) : null}
-          {acceptance.status === "ERROR" ? <Alert className="mt-5" variant="danger">{acceptance.message}</Alert> : null}
-          {rejection.status === "ERROR" ? <Alert className="mt-5" variant="danger">{rejection.message}</Alert> : null}
-          {canRetryAfterStatusCheck ? (
-            <Alert className="mt-5" role="status" variant="info">
-              คำเชิญยังรอคุณตอบรับ
-            </Alert>
-          ) : null}
-          <UnknownOutcomeAlert
-            active={acceptingUnknown && !statusVerifiedAfterUnknown}
-            className="mt-5"
-            recovery={{
-              kind: "verify",
-              label: "ตรวจสอบสถานะคำเชิญ",
-              message: "ระบบอาจบันทึกคำตอบแล้ว ตรวจสอบสถานะปัจจุบันก่อน คำเชิญที่ตอบแล้วจะใช้ซ้ำไม่ได้",
-              onVerify: () => void verifyInvitationStatus(),
-              verifying: statusCheckPending,
-            }}
-          />
-          <UnknownOutcomeAlert
-            active={rejectingUnknown && !statusVerifiedAfterUnknown}
-            className="mt-5"
-            recovery={{
-              kind: "verify",
-              label: "ตรวจสอบสถานะคำเชิญ",
-              message: "ระบบอาจบันทึกคำตอบแล้ว ตรวจสอบสถานะปัจจุบันก่อน คำเชิญที่ตอบแล้วจะใช้ซ้ำไม่ได้",
-              onVerify: () => void verifyInvitationStatus(),
-              verifying: statusCheckPending,
-            }}
-          />
-
-          {preview.invitation.invitationStatus === "PENDING" && !hasCompletedResponse ? (
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <form action={submitAcceptance}>
-                <input name="token" type="hidden" value={token ?? ""} />
-                <Button disabled={accepting || rejecting || ((acceptingUnknown || rejectingUnknown) && !canRetryAfterStatusCheck)} loading={accepting} type="submit">
-                  {accepting ? "กำลังตอบรับคำเชิญ..." : "ยอมรับคำเชิญเป็นผู้ดูแล"}
-                </Button>
-              </form>
-              <form action={submitRejection}>
-                <input name="token" type="hidden" value={token ?? ""} />
-                <Button disabled={accepting || rejecting || ((acceptingUnknown || rejectingUnknown) && !canRetryAfterStatusCheck)} loading={rejecting} type="submit" variant="secondary">
-                  {rejecting ? "กำลังปฏิเสธ..." : "ปฏิเสธคำเชิญ"}
-                </Button>
-              </form>
+        ),
+      };
+    }
+    if (preview.status === "NEEDS_LOGIN") {
+      return {
+        content: (
+          <InvitationResult action={<PrimaryLink href={loginHref(token)}>เข้าสู่ระบบ</PrimaryLink>} role="status" title={preview.message} tone="info">
+            <p>หลังเข้าสู่ระบบ ระบบจะกลับมาตรวจสอบคำเชิญนี้อีกครั้ง</p>
+          </InvitationResult>
+        ),
+      };
+    }
+    if (preview.status === "NEEDS_ACCOUNT") {
+      return {
+        newAccountStep: 1,
+        content: (
+          <div className="space-y-5">
+            <PublicFormTitle>สร้างบัญชีผู้ดูแล</PublicFormTitle>
+            <InvitationDetails invitation={preview.invitation} />
+            {legal ? <CaregiverAccountClaimForm legal={legal} onSubmit={(event) => void submitClaim(event, legal)} state={claim} /> : <LegalDocumentsUnavailable />}
+            <p className="text-center text-sm"><Link className={publicFormLinkClassName} href={loginHref(token)}>มีบัญชีแล้ว เข้าสู่ระบบ</Link></p>
+          </div>
+        ),
+      };
+    }
+    if (preview.invitation.invitationStatus !== "PENDING") {
+      return {
+        content: (
+          <div className="space-y-6">
+            <div role="status">
+              <StatusBadge variant={caregiverInvitationStatusVariant(preview.invitation.invitationStatus)}>
+                {caregiverInvitationStatusLabel(preview.invitation.invitationStatus)}
+              </StatusBadge>
+              <PublicFormTitle className="mt-4">คำเชิญนี้ใช้ไม่ได้แล้ว</PublicFormTitle>
             </div>
-          ) : null}
+            <PrimaryLink href="/app">ไปหน้าแรก</PrimaryLink>
+          </div>
+        ),
+      };
+    }
+    const answersDisabled = accepting || rejecting || (answerUnknown && !canRetryAfterStatusCheck);
+    return {
+      content: (
+        <div className="space-y-5">
+          <PublicFormTitle>คำเชิญเป็นผู้ดูแล</PublicFormTitle>
+          <InvitationDetails invitation={preview.invitation} />
+          {answerNotice()}
+          <div className="space-y-3">
+            <form action={submitAcceptance}>
+              <input name="token" type="hidden" value={token} />
+              <Button className="w-full" disabled={answersDisabled} loading={accepting} type="submit">
+                {accepting ? "กำลังตอบรับคำเชิญ..." : "ยอมรับคำเชิญเป็นผู้ดูแล"}
+              </Button>
+            </form>
+            <form action={submitRejection}>
+              <input name="token" type="hidden" value={token} />
+              <Button className="w-full" disabled={answersDisabled} loading={rejecting} type="submit" variant="secondary">
+                {rejecting ? "กำลังปฏิเสธ..." : "ปฏิเสธคำเชิญ"}
+              </Button>
+            </form>
+          </div>
+        </div>
+      ),
+    };
+  }
 
-          {preview.invitation.invitationStatus !== "PENDING" ? (
-            <p className="mt-5 text-sm leading-6 text-text-muted">
-              คำเชิญนี้ใช้ไม่ได้แล้ว
-            </p>
-          ) : null}
-        </Panel>
-      ) : null}
-    </div>
+  const { content, newAccountStep } = currentState();
+  return (
+    <PublicFormShell artwork="family-care" currentStep={newAccountStep} steps={newAccountStep ? NEW_ACCOUNT_STEPS : undefined} title="คำเชิญผู้ดูแล">
+      {content}
+    </PublicFormShell>
   );
 }

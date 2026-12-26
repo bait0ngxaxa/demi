@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Alert } from "@/components/ui/alert";
-import { PageHeader } from "@/components/ui/page-header";
-import { PLATFORM_ADMIN_CAREGIVER_INVITATION_MESSAGE } from "@/modules/family/domain/family-access";
+import { PublicFormShell, PublicFormStatus } from "@/components/public-form/public-form-shell";
+import { buttonClassName } from "@/components/ui/button";
 import { getLineWorkspaceLiffId } from "@/lib/env/server";
+import { PLATFORM_ADMIN_CAREGIVER_INVITATION_MESSAGE } from "@/modules/family/domain/family-access";
 import { isSignedInPlatformAdminViewer } from "@/modules/family/transport/appointment-grant-page-context";
 import { getAccountCreationLegalView } from "@/modules/legal/transport/legal-page-context";
 
@@ -22,18 +22,12 @@ export const dynamic = "force-dynamic";
 /** A signed-in platform ADMIN gets the terminal state before the invitation token is read or previewed. */
 function PlatformAdminInvitationNotice(): React.JSX.Element {
   return (
-    <div className="max-w-3xl">
-      <PageHeader breadcrumbs={[{ label: "หน้าหลัก", href: "/app" }, { label: "คำเชิญ" }]} title="คำเชิญผู้ดูแล" />
-      <Alert className="mt-6" variant="warning">
-        <p className="font-semibold">{PLATFORM_ADMIN_CAREGIVER_INVITATION_MESSAGE}</p>
-        <Link
-          className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
-          href="/app"
-        >
-          กลับหน้าหลัก
-        </Link>
-      </Alert>
-    </div>
+    <PublicFormShell artwork="family-care" title="คำเชิญผู้ดูแล">
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="caregiver-invitation-admin" role="status" title={PLATFORM_ADMIN_CAREGIVER_INVITATION_MESSAGE} tone="warning" />
+        <Link className={buttonClassName({ className: "w-full" })} href="/app">ไปหน้าแรก</Link>
+      </div>
+    </PublicFormShell>
   );
 }
 

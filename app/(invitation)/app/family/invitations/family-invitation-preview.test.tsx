@@ -93,20 +93,21 @@ describe("invitation client fragment and preview boundary (Node/SSR)", () => {
     };
     const markup = render();
     expect(markup).toContain("สร้างบัญชีผู้ดูแล");
-    expect(markup).toContain("เลขบัตรประชาชนของคุณ");
+    expect(markup).toContain("เลขบัตรประชาชน 13 หลัก");
     // LG-D4/LG-D6: the required Terms + Privacy box, and no consent toggles for a caregiver account.
     expect(markup).toMatch(/<input[^>]*required=""[^>]*name="acceptLegal"|<input[^>]*name="acceptLegal"[^>]*required=""/u);
     expect(markup).not.toContain('name="consent.');
     expect(markup).toContain("ผู้ป่วยจะเห็นชื่อนี้ในรายการครอบครัว");
     expect(markup).toContain("สร้างบัญชีและตอบรับคำเชิญ");
-    expect(markup).toContain("หากมีบัญชีแล้ว เข้าสู่ระบบเพื่อรับคำเชิญนี้");
+    expect(markup).toContain("มีบัญชีแล้ว เข้าสู่ระบบ");
     expect(markup).toContain(`href="/login#${"a".repeat(43)}"`);
   });
 
   it.each(["PENDING", "ACCEPTED", "REJECTED", "REVOKED", "EXPIRED"] as const)("keeps bounded recipient %s preview and never mutates on render/preview", async (invitationStatus) => {
     harness.preview = { status: "READY", invitation: { invitationStatus, patientDisplayName: "สมชาย ใจดี", expiresAt: "2026-10-02T00:00:00Z", acceptanceContractVersion: "family-delegation-v1", requestedSharing: { relationshipLabel: null, appointmentHospitalCount: 0, appointmentHospitalNames: null, resources: [] } } };
     const markup = render();
-    expect(markup).toContain(personNameMarkup("สมชาย ใจดี"));
+    // A used invitation has nothing to decide, so it shows no name; only a pending one says whose it is.
+    expect(markup.includes(personNameMarkup("สมชาย ใจดี"))).toBe(invitationStatus === "PENDING");
     expect(markup.includes("ยอมรับคำเชิญเป็นผู้ดูแล")).toBe(invitationStatus === "PENDING");
     harness.effects[1]?.();
     await Promise.resolve();
