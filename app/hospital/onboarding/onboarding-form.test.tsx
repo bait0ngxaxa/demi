@@ -276,9 +276,13 @@ describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
     renderForm(hospitalOptions());
     await fillValidOnboardingForm();
 
+    const steps = () => [...container.querySelectorAll('ol[aria-label="ขั้นตอน"] > li')].map((item) => item.getAttribute("aria-current"));
+    expect(steps()).toEqual(["step", null, null]);
+    expect(container.textContent).not.toMatch(/ขั้นตอนที่ \d/u);
     await submitOnboardingForm();
 
-    expect(container.textContent).toContain("ส่งคำขอแล้ว");
+    expect(steps()).toEqual([null, "step", null]);
+    expect(container.querySelector("h1")?.textContent).toBe("ส่งคำขอแล้ว");
     expect(container.textContent).toContain("กรุณารอผู้ดูแลระบบ DEMI ตรวจสอบและอนุมัติก่อนเข้าสู่ระบบ");
     expect(container.querySelector('a[href="/login"]')?.textContent).toContain("กลับไปหน้าเข้าสู่ระบบ");
     expect(container.querySelector("form")).toBeNull();

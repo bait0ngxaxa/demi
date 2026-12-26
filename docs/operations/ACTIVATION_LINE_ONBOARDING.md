@@ -70,8 +70,8 @@ UAT บนอุปกรณ์จริงของ flow นี้**ยัง�
 Invitation Link (token ใน fragment ตามเดิม)
   → Account Activation
   → Activation Success (เมื่อ server ยืนยันสำเร็จเท่านั้น)
-      ├── เข้าสู่ระบบผ่านเว็บก่อน → DEMI Login → Authorized Workspace
-      └── เชื่อม LINE เพื่อเริ่มใช้งาน
+      ├── เข้าสู่ระบบ → DEMI Login → Authorized Workspace
+      └── เชื่อมบัญชี LINE
             → Configured LIFF Entry
             → DEMI Login หากยังไม่มี session → /line/account
             → LINE Login หาก LIFF ต้องการ
@@ -82,9 +82,9 @@ Invitation Link (token ใน fragment ตามเดิม)
             → LINE Ready
 ```
 
-ก่อนตั้งรหัสผ่านแสดง “ตั้งรหัสผ่าน → เชื่อม LINE (เลือกได้) → เริ่มใช้งาน” หลังสำเร็จแสดง “เปิดใช้งานบัญชีสำเร็จ!” พร้อมปุ่ม LINE และเว็บ ผู้ใช้เลือกข้าม LINE ได้เสมอ การเปิดบัญชีไม่ได้สร้าง DEMI session หรือผูก LINE ให้เอง
+เมื่อตรวจแล้วว่าลิงก์ใช้ได้ หน้าแสดงสองขั้นตอน “ตั้งรหัสผ่าน” และ “เชื่อมบัญชี LINE (ไม่บังคับ)” หลังสำเร็จแสดง “เปิดใช้งานบัญชีแล้ว” โดยขั้นตอนที่ 2 เป็นขั้นตอนปัจจุบัน พร้อมปุ่ม “เชื่อมบัญชี LINE” และ “เข้าสู่ระบบ” ลิงก์ที่กำลังตรวจ ใช้ไม่ได้ หรือยังยืนยันผลไม่ได้ ไม่แสดงขั้นตอน ผู้ใช้เลือกข้าม LINE ได้เสมอ การเปิดบัญชีไม่ได้สร้าง DEMI session หรือผูก LINE ให้เอง
 
-Patient ใช้ flow เดิมของตนเอง ส่วน OSM, Hospital MEMBER/OWNER และ Child OWNER ใช้ workforce form ร่วมกัน ข้อความ onboarding ของ workforce แสดงหลัง preview purpose สำเร็จและเฉพาะ `ACTIVATION` / `CHILD_OWNER_ONBOARDING` ส่วน `RESET` ยังคงข้อความตั้งรหัสผ่านใหม่และปุ่ม login โดยไม่มีคำชวนเชื่อม LINE ซ้ำ ไม่มีการแก้ binding หรือ notification preference จาก activation
+Patient ใช้ flow เดิมของตนเอง ส่วน OSM, Hospital MEMBER/OWNER และ Child OWNER ใช้ workforce form ร่วมกัน ข้อความ onboarding ของ workforce แสดงหลัง preview purpose สำเร็จและเฉพาะ `ACTIVATION` / `CHILD_OWNER_ONBOARDING` / `PARENT_OWNER_ONBOARDING` ส่วน `RESET` ยังคงข้อความตั้งรหัสผ่านใหม่และปุ่ม login โดยไม่มีคำชวนเชื่อม LINE ซ้ำ ไม่มีการแก้ binding หรือ notification preference จาก activation
 
 Public Hospital application/approval, `/register`, การรับคำเชิญของ OWNER ที่มีบัญชี ACTIVE แล้ว และ caregiver invitation claim เป็นคนละ contract ไม่ได้เปลี่ยนในงานนี้ โดยเฉพาะ caregiver-only ไม่มีสิทธิ์ LINE binding จากการเพิ่ม UI นี้
 

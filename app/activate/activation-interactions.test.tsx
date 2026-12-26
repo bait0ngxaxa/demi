@@ -481,3 +481,83 @@ describe("Patient activation form", () => {
     expect(container.querySelector("form")).toBeNull();
   });
 });
+
+describe("activation steps follow the link", () => {
+  const legal = accountCreationLegalViewFixture();
+  const steps = () => [...container.querySelectorAll('ol[aria-label="ขั้นตอน"] > li')].map((item) => item.getAttribute("aria-current"));
+  const counter = () => /ขั้นตอนที่ \d+ จาก \d+/u.exec(container.textContent ?? "")?.[0] ?? null;
+  const title = () => {
+    const headings = [...container.querySelectorAll("h1")].map(({ textContent }) => textContent);
+    expect(headings).toHaveLength(1);
+    return headings[0];
+  };
+  const details = { status: "AVAILABLE", displayName: "สมหญิง ใจดี", hospitalName: "โรงพยาบาลทดสอบ", activationExpiresAt: "2026-10-16T00:00:00.000Z" };
+  async function open(kind: "patient" | "workforce", token = "#token-1"): Promise<void> {
+    window.history.replaceState(null, "", `/activate/${kind}${token}`);
+    await act(async () => {
+      root.render(createElement(kind === "patient" ? PatientActivationForm : WorkforceActivationForm, { legal, lineAccountUrl: null }));
+      await Promise.resolve();
+    });
+  }
+  function expectNoSteps(): void {
+    expect(steps()).toEqual([]);
+    expect(counter()).toBeNull();
+  }
+
+  it("shows none while the link is being checked, and the checking text is the title", async () => {
+    mocks.details.mockReturnValue(new Promise(() => {}));
+    await open("patient");
+    expect(title()).toBe("กำลังตรวจสอบลิงก์เปิดใช้งาน...");
+    expect(container.querySelector('[role="status"] h1')).not.toBeNull();
+    expectNoSteps();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    mocks.previewWorkforce.mockReturnValue(new Promise(() => {}));
+    await open("workforce");
+    expect(container.querySelector('[role="status"] h1')?.textContent).toBe("กำลังตรวจสอบลิงก์...");
+    expect(container.textContent).toContain("ตั้งรหัสผ่านบัญชี");
+    expectNoSteps();
+  });
+
+  it.each([
+    ["patient", "", "ไม่พบลิงก์เปิดใช้งาน"],
+    ["workforce", "", "ไม่พบลิงก์เปิดใช้งาน"],
+    ["patient", "#token-1", "ลิงก์เปิดใช้งานไม่ถูกต้องหรือหมดอายุ"],
+    ["workforce", "#token-1", "ไม่สามารถใช้ลิงก์นี้ได้"],
+  ] as const)("shows none on %s for a missing or invalid link (%s)", async (kind, token, expected) => {
+    mocks.details.mockResolvedValue({ status: "INVALID", message: "ลิงก์เปิดใช้งานไม่ถูกต้องหรือหมดอายุ" });
+    mocks.previewWorkforce.mockResolvedValue({ status: "ERROR", message: "ลิงก์หมดอายุหรือถูกใช้แล้ว" });
+    await open(kind, token);
+    expect(title()).toBe(expected);
+    expectNoSteps();
+  });
+
+  it.each([
+    [{ status: "SUCCESS" }, "เปิดใช้งานบัญชีแล้ว", [null, "step"]],
+    [{ status: "ERROR", code: "CONFLICT", message: "x" }, "ลิงก์นี้ใช้ไม่ได้แล้ว", []],
+    [{ status: "ERROR", code: "UNAVAILABLE", message: "x" }, "ยังยืนยันผลการเปิดใช้งานไม่ได้", []],
+  ])("moves from step 1 to the true state for %o", async (result, expectedTitle, expectedSteps) => {
+    mocks.details.mockResolvedValue(details);
+    mocks.completePatient.mockResolvedValue(result);
+    await open("patient");
+    expect(title()).toBe("ตั้งรหัสผ่าน");
+    expect(steps()).toEqual(["step", null]);
+    expect(counter()).toBe("ขั้นตอนที่ 1 จาก 2");
+    container.querySelector<HTMLInputElement>("#patient-password")!.value = "a-strong-password";
+    container.querySelector<HTMLInputElement>("#patient-password-confirmation")!.value = "a-strong-password";
+    checkLegalAcceptance();
+    await act(async () => buttonByText("เปิดใช้งานบัญชี").click());
+    expect(title()).toBe(expectedTitle);
+    expect(steps()).toEqual(expectedSteps);
+  });
+
+  it("keeps a password RESET link free of steps, LINE and the legal box", async () => {
+    mocks.previewWorkforce.mockResolvedValue({ status: "SUCCESS", maskedName: "ส***", purpose: "RESET" });
+    await open("workforce");
+    expect(title()).toBe("ตั้งรหัสผ่านใหม่");
+    expect(container.textContent).not.toContain("LINE");
+    expect(container.querySelector('input[name="acceptLegal"]')).toBeNull();
+    expectNoSteps();
+  });
+});

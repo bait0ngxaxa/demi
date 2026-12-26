@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { listRepoSourceFiles, readRepoSource } from "../../../tests/support/repo-source-index";
 import { PublicFormSkeleton } from "@/components/ui/loading-skeletons";
 
 import { PublicFormShell, PublicFormStatus, PublicFormTitle, type PublicFormShellProps } from "./public-form-shell";
@@ -86,6 +88,18 @@ describe("layout contract — DESIGN.md PublicFormShell", () => {
     expect(columns(skeleton)).toBe(columns(shell({ width: variant === "wide" ? "wide" : "default" })));
     expect(skeleton.querySelector("img, h1")).toBeNull();
     expect(skeleton.querySelector('[role="status"]')?.textContent).toBe("กำลังโหลด...");
+  });
+});
+
+describe("layout contract — no dark panel on public forms (2026-11-29, 2026-12-26)", () => {
+  it.each(["app/login", "app/register", "app/activate", "app/hospital/onboarding", "app/recover", "src/components/public-form", "src/components/activation"])("%s", (directory) => {
+    const files = listRepoSourceFiles(directory).filter(({ name }) => !/\.test\./u.test(name)).map((entry) => join(entry.parentPath, entry.name));
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((file) => readRepoSource(file).includes("bg-brand-deep"))).toEqual([]);
+  });
+
+  it("PublicFormSkeleton", () => {
+    expect(renderToStaticMarkup(<PublicFormSkeleton label="กำลังโหลด..." variant="wide" />)).not.toContain("bg-brand-deep");
   });
 });
 

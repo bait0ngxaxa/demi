@@ -75,6 +75,120 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 
+/** The current step as the panel list says it, or null when no steps are shown; the mobile counter must agree. */
+function currentStep(): string | null {
+  const items = [...container.querySelectorAll('ol[aria-label="ขั้นตอน"] > li')];
+  const counter = /ขั้นตอนที่ (\d+) จาก (\d+)/u.exec(container.textContent ?? "");
+  if (items.length === 0) {
+    expect(counter).toBeNull();
+    return null;
+  }
+  const index = items.findIndex((item) => item.getAttribute("aria-current") === "step");
+  expect(counter?.slice(1)).toEqual([String(index + 1), String(items.length)]);
+  return `${index + 1}/${items.length}`;
+}
+
+function heading(): HTMLHeadingElement {
+  const headings = container.querySelectorAll("h1");
+  expect(headings).toHaveLength(1);
+  return headings[0]!;
+}
+
+async function lookup(...replies: ReturnType<typeof response>[]): Promise<void> {
+  const fetchMock = vi.fn();
+  for (const reply of replies) fetchMock.mockResolvedValueOnce(reply);
+  vi.stubGlobal("fetch", fetchMock);
+  await render();
+  setInput(container.querySelector<HTMLInputElement>("#registration-national-id")!, nationalId());
+  await submitForm();
+}
+
+async function completePasswordStep(): Promise<void> {
+  await act(async () => container.querySelector<HTMLInputElement>("#registration-name-confirmed")!.click());
+  setInput(container.querySelector<HTMLInputElement>("#registration-password")!, "a-valid-password");
+  setInput(container.querySelector<HTMLInputElement>("#registration-password-confirmation")!, "a-valid-password");
+  await submitForm();
+}
+
+const found = () => response({ outcome: "FOUND", capability: "single-use-capability", maskedName: "สมชาย ใจ***" });
+
+describe("steps and focus on /register", () => {
+  it("starts at step 1 and stays there when the person is not found or must retry", async () => {
+    await lookup(response({ outcome: "NOT_FOUND", message: "ไม่พบข้อมูลในระบบ" }), response({}, 503));
+    expect(currentStep()).toBe("1/3");
+    expect(heading().textContent).toBe("ตรวจสอบข้อมูล");
+    await submitForm();
+    expect(container.textContent).toContain("ลองตรวจสอบอีกครั้ง");
+    expect(currentStep()).toBe("1/3");
+  });
+
+  it("moves focus to the new title when step 1 becomes step 2, and back when the person starts over", async () => {
+    await lookup(found());
+    expect(currentStep()).toBe("2/3");
+    expect(heading().textContent).toBe("ตั้งรหัสผ่าน");
+    expect(document.activeElement).toBe(heading());
+
+    await act(async () => [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "เริ่มตรวจสอบใหม่")?.click());
+    expect(currentStep()).toBe("1/3");
+    expect(heading().textContent).toBe("ตรวจสอบข้อมูล");
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it("does not take focus when the page opens", async () => {
+    await render();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("reaches step 3 only after a confirmed success", async () => {
+    await lookup(found(), response({ status: "SUCCESS" }));
+    await completePasswordStep();
+    expect(heading().textContent).toBe("ลงทะเบียนแล้ว");
+    expect(currentStep()).toBe("3/3");
+  });
+
+  it.each([
+    ["unconfirmed", response({ status: "ERROR" }, 500), "ยังยืนยันผลการลงทะเบียนไม่ได้"],
+    ["rejected", response({ status: "ERROR" }, 409), "ไม่สามารถลงทะเบียนได้"],
+  ])("shows no steps for an %s result", async (_name, reply, title) => {
+    await lookup(found(), reply);
+    await completePasswordStep();
+    expect(heading().textContent).toBe(title);
+    expect(currentStep()).toBeNull();
+  });
+
+  it("shows no steps for an account that is already active, and focuses the title after starting over", async () => {
+    await lookup(response({ outcome: "ALREADY_ACTIVE", message: "x" }));
+    expect(heading().textContent).toBe("บัญชีนี้เปิดใช้งานแล้ว");
+    expect(currentStep()).toBeNull();
+    await act(async () => [...container.querySelectorAll("button")].find((button) => button.textContent?.includes("ตรวจสอบเลขบัตรอื่น"))?.click());
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it("keeps the typed values after a validation error and after a newer legal version", async () => {
+    await lookup(found(), response({ status: "ERROR", code: "LEGAL_VERSION_CHANGED", message: "x" }, 409));
+    const values = () => ["#registration-password", "#registration-password-confirmation"].map((id) => container.querySelector<HTMLInputElement>(id)?.value);
+    setInput(container.querySelector<HTMLInputElement>("#registration-password")!, "a-valid-password");
+    setInput(container.querySelector<HTMLInputElement>("#registration-password-confirmation")!, "a-valid-password");
+    await submitForm();
+    expect(container.querySelector("#registration-name-confirmed-error")?.textContent).toBe("กรุณายืนยันชื่อก่อนตั้งรหัสผ่าน");
+    expect(values()).toEqual(["a-valid-password", "a-valid-password"]);
+
+    await act(async () => container.querySelector<HTMLInputElement>("#registration-name-confirmed")!.click());
+    await submitForm();
+    expect(container.textContent).toContain("มีเวอร์ชันใหม่ของข้อกำหนดหรือนโยบาย");
+    expect(values()).toEqual(["a-valid-password", "a-valid-password"]);
+
+    // The refreshed page passes the new versions: only the acceptance is asked again.
+    const next = accountCreationLegalViewFixture();
+    next.terms.id = "a0000000-0000-4000-8000-0000000000ff";
+    await act(async () => root.render(<SelfRegistrationForm legal={next} />));
+    expect(container.querySelector<HTMLInputElement>('input[name="acceptLegal"]')?.checked).toBe(false);
+    expect(container.querySelector<HTMLInputElement>("#registration-name-confirmed")?.checked).toBe(true);
+    expect(values()).toEqual(["a-valid-password", "a-valid-password"]);
+    expect(currentStep()).toBe("2/3");
+  });
+});
+
 describe("public self-registration form", () => {
   it("marks an invalid national ID beside the field and keeps it editable", async () => {
     const fetchMock = vi.fn();
