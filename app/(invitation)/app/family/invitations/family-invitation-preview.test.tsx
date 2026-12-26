@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { CaregiverInvitationPreviewActionState } from "@/modules/family/transport/action-state";
-import { accountCreationLegalViewFixture } from "../../../../tests/support/legal-fixtures";
+import { accountCreationLegalViewFixture } from "../../../../../tests/support/legal-fixtures";
 
 const harness = vi.hoisted(() => ({
   preview: { status: "LOADING" } as CaregiverInvitationPreviewActionState,
@@ -38,7 +38,7 @@ vi.mock("@/modules/family/transport/server-actions", () => ({
 import { FamilyInvitationPreview } from "./family-invitation-preview";
 import { metadata } from "./page";
 import { CAREGIVER_RESOURCE_ACCEPTANCE_TEXTS } from "@/modules/family/domain/caregiver-sharing-contract";
-import { personNameMarkup } from "../../../../tests/support/person-name-markup";
+import { personNameMarkup } from "../../../../../tests/support/person-name-markup";
 
 function render(): string { return renderToStaticMarkup(<FamilyInvitationPreview legal={accountCreationLegalViewFixture()} />); }
 

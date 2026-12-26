@@ -7,7 +7,6 @@ import {
 } from "@/modules/line/domain/line-navigation-intents";
 
 import {
-  PUBLIC_CAREGIVER_INVITATION_PAGE_HEADER,
   propagateSupabaseCookies,
   updateSupabaseSession,
 } from "./supabase-proxy";
@@ -83,36 +82,23 @@ describe("Supabase proxy cookie propagation", () => {
     expect(response.headers.get(`x-middleware-request-${LINE_QUICK_ACTION_RETURN_TO_HEADER}`)).toBeNull();
   });
 
-  it("sets the public invitation marker and private headers only on its exact route", () => {
-    const invitation = propagateSupabaseCookies(
-      new NextRequest("https://demi.example.org/app/family/invitations", {
-        headers: { [PUBLIC_CAREGIVER_INVITATION_PAGE_HEADER]: "forged" },
-      }),
-      [],
-      {},
-    );
-    expect(invitation.headers.get(`x-middleware-request-${PUBLIC_CAREGIVER_INVITATION_PAGE_HEADER}`)).toBe("1");
+  it.each(["GET", "HEAD"])("keeps %s of the public invitation page private, referrer-free and unindexed, only on its exact route", (method) => {
+    const open = (path: string, requestMethod = method) =>
+      propagateSupabaseCookies(new NextRequest(`https://demi.example.org${path}`, { method: requestMethod }), [], {});
+    const invitation = open("/app/family/invitations");
     expect(invitation.headers.get("cache-control")).toBe("private, no-store");
     expect(invitation.headers.get("referrer-policy")).toBe("no-referrer");
     expect(invitation.headers.get("x-robots-tag")).toBe("noindex, nofollow");
 
-    const protectedPage = propagateSupabaseCookies(
-      new NextRequest("https://demi.example.org/app/family", {
-        headers: { [PUBLIC_CAREGIVER_INVITATION_PAGE_HEADER]: "forged" },
-      }),
-      [],
-      {},
-    );
-    expect(protectedPage.headers.get(`x-middleware-request-${PUBLIC_CAREGIVER_INVITATION_PAGE_HEADER}`)).toBeNull();
+    for (const other of [open("/app/family"), open("/app/family/invitations/other"), open("/app/family/invitations", "POST")]) {
+      expect(other.headers.get("referrer-policy")).toBeNull();
+      expect(other.headers.get("x-robots-tag")).toBeNull();
+    }
+  });
 
-    const postRequest = propagateSupabaseCookies(
-      new NextRequest("https://demi.example.org/app/family/invitations", {
-        method: "POST",
-        headers: { [PUBLIC_CAREGIVER_INVITATION_PAGE_HEADER]: "forged" },
-      }),
-      [],
-      {},
-    );
-    expect(postRequest.headers.get(`x-middleware-request-${PUBLIC_CAREGIVER_INVITATION_PAGE_HEADER}`)).toBeNull();
+  it("never marks a request as public: the proxy adds no request header for the invitation page", () => {
+    const names = (path: string): string => propagateSupabaseCookies(new NextRequest(`https://demi.example.org${path}`), [], {})
+      .headers.get("x-middleware-override-headers") ?? "";
+    expect(names("/app/family/invitations")).toBe(names("/app/family"));
   });
 });

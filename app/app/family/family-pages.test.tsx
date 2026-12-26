@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { FamilyManagementOverview } from "@/modules/family/services/caregiver-relationship-query-service";
 
 import { FamilyManagementWorkspace } from "./family-management-workspace";
-import { FamilyInvitationPreview } from "./invitations/family-invitation-preview";
+import { FamilyInvitationPreview } from "../../(invitation)/app/family/invitations/family-invitation-preview";
 
 const confirmation = vi.hoisted(() => ({ open: false }));
 vi.mock("react", async (importOriginal) => {

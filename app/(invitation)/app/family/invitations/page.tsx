@@ -4,9 +4,11 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { PLATFORM_ADMIN_CAREGIVER_INVITATION_MESSAGE } from "@/modules/family/domain/family-access";
+import { getLineWorkspaceLiffId } from "@/lib/env/server";
 import { isSignedInPlatformAdminViewer } from "@/modules/family/transport/appointment-grant-page-context";
 import { getAccountCreationLegalView } from "@/modules/legal/transport/legal-page-context";
 
+import { WorkspaceLiffHistory } from "../../../../workspace-liff-history";
 import { FamilyInvitationPreview } from "./family-invitation-preview";
 
 export const metadata: Metadata = {
@@ -35,9 +37,19 @@ function PlatformAdminInvitationNotice(): React.JSX.Element {
   );
 }
 
-export default async function FamilyInvitationPage(): Promise<React.JSX.Element> {
+async function InvitationContent(): Promise<React.JSX.Element> {
   if (await isSignedInPlatformAdminViewer()) return <PlatformAdminInvitationNotice />;
   // LG-D6: a caregiver account accepts Terms + Privacy only.
   const legal = await getAccountCreationLegalView({ includeConsents: false });
   return <FamilyInvitationPreview legal={legal} />;
+}
+
+/** Outside app/app on purpose: a relative without an account opens it, so it must not depend on the protected layout. */
+export default async function FamilyInvitationPage(): Promise<React.JSX.Element> {
+  return (
+    <>
+      <WorkspaceLiffHistory liffId={getLineWorkspaceLiffId()} />
+      {await InvitationContent()}
+    </>
+  );
 }

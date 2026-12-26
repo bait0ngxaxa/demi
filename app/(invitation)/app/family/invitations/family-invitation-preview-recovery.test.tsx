@@ -3,7 +3,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { accountCreationLegalViewFixture } from "../../../../tests/support/legal-fixtures";
+import { accountCreationLegalViewFixture } from "../../../../../tests/support/legal-fixtures";
 
 const mocks = vi.hoisted(() => ({
   preview: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
