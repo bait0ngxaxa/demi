@@ -6,7 +6,7 @@ import { LINE_WEB_NAVIGATION_PATHS } from "../src/modules/line/domain/line-navig
 import { assertNavigationPending, compareNavigationAudits, navigationDimensionTable, readNavigationAuditRows, validateCurrentNavigationAudit } from "./compare-navigation-visual-audits.mjs";
 import {
   NAVIGATION_AUDIT_CASES, NAVIGATION_AUDIT_LIFF_PATHS, NAVIGATION_AUDIT_WIDTHS, NAVIGATION_GOVERNANCE_CASES, NAVIGATION_PENDING_CASES,
-  expectedNavigationAuditCases, navigationAuditRoutes, sidebarDestinationExpectation,
+  accountMenuExpectation, expectedNavigationAuditCases, navigationAuditRoutes, sidebarActionExpectation, sidebarDestinationExpectation,
 } from "./navigation-visual-audit-profile.mjs";
 import { COMPACT_ARTWORK_KEYS, getCompactArtwork } from "../src/lib/artwork/compact-registry";
 import { withCurrentWellnessLabel } from "../tests/support/reviewed-evidence-labels";
@@ -16,7 +16,7 @@ function sidebarLink(href, { current = false, src = null } = {}) {
   return {
     href, name: href, label: href, current: current ? "page" : null, tooltip: null, box: box(12, 100, 256, 40),
     icon: { kind: src ? "img" : "svg", src, box: src ? box(22, 108, 24, 24) : box(24, 110, 20, 20), slot: box(24, 110, 20, 20) },
-    labelBox: box(56, 110, 200, 20), dot: null,
+    labelBox: box(56, 110, 200, 20), count: null,
   };
 }
 function desktop({ artwork = false, brand = false, state = "expanded" } = {}) {
@@ -42,26 +42,42 @@ const row = (measured, extra = {}) => ({ ...expected[0], status: "ok", pending, 
 
 // Read through the label correction: the recorded evidence predates it and stays as captured.
 const reviewedNavigation = withCurrentWellnessLabel(JSON.parse(readFileSync(new URL("../docs/verification/navigation-visual-identity/after-summary.json", import.meta.url), "utf8")));
+/**
+ * The historical capture predates the task groups, the action button, the account menu, the count and legal management.
+ * Every other current link must still be one of its recorded links, so a destination that disappears fails here.
+ */
 function currentCapture() {
   const rows = structuredClone(reviewedNavigation);
-  // The historical capture predates per-link section measurements and contained the pending name only on the rail.
   for (const entry of rows.filter(({ collapsed }) => collapsed)) {
-    const sections = new Map(sidebarDestinationExpectation(entry, false).links.map(({ href, section }) => [href, section]));
-    const rail = entry.collapsed.sidebar.links;
-    // The historical fixture predates legal management in the ADMIN sidebar.
-    for (const links of [entry.navigation.sidebar.links, rail]) {
-      const recovery = links.findIndex(({ href }) => href === "/app/admin/recovery");
-      if (recovery < 0) continue;
-      const name = "จัดการข้อกำหนดและนโยบาย";
-      links.splice(recovery + 1, 0, {
-        ...links[recovery], href: "/app/admin/legal", name,
-        label: links === rail ? null : name, tooltip: links === rail ? name : null,
+    const railNames = new Map(entry.collapsed.sidebar.links.map(({ href, name }) => [href, name]));
+    for (const [measured, collapsed] of [[entry.navigation, false], [entry.collapsed, true]]) {
+      const recorded = new Map(measured.sidebar.links.map((link) => [link.href, link]));
+      const expected = sidebarDestinationExpectation(entry, collapsed);
+      const action = sidebarActionExpectation(entry, collapsed);
+      const account = accountMenuExpectation(entry);
+      const take = (href) => {
+        const source = recorded.get(href === "/app/admin/legal" ? "/app/admin/recovery" : href);
+        if (!source) throw new Error(`No recorded link for ${href}`);
+        return structuredClone(source);
+      };
+      const known = new Set([...expected.links, ...account, ...(action ? [action] : [])].map(({ href }) => href));
+      expect([...recorded.keys()].filter((href) => !known.has(href))).toEqual([]);
+      measured.sidebar.sections = expected.sections;
+      measured.sidebar.links = expected.links.map(({ href, section, count, current }) => {
+        const link = take(href);
+        if (href === "/app/admin/legal") {
+          const name = "จัดการข้อกำหนดและนโยบาย";
+          Object.assign(link, { href, name, label: collapsed ? null : name, tooltip: collapsed ? name : null });
+        } else if (!collapsed) link.name = railNames.get(href).replace(" · ", " ");
+        // A patient page now marks the menu it belongs to, with that menu's artwork.
+        if (current && !link.current) Object.assign(link, { current, icon: { ...link.icon, src: "/assets/artwork-compact/osm-patients.svg" } });
+        return { ...link, section, dot: undefined, count: count && { text: count, box: link.dot.box } };
       });
-    }
-    for (const [index, link] of entry.navigation.sidebar.links.entries()) {
-      link.section = sections.get(link.href);
-      link.name = rail[index].name.replace(" · ", " ");
-      rail[index].section = sections.get(rail[index].href);
+      measured.sidebar.action = action && { ...take(action.href), current: action.current };
+      measured.sidebar.account = {
+        links: account.map(({ href }) => { const { label, tooltip, current } = take(href); return { href, label: label ?? tooltip, current }; }),
+        logout: "ออกจากระบบ", current: account.some(({ current }) => current) ? "true" : null,
+      };
     }
   }
   return rows;
@@ -91,6 +107,19 @@ describe("navigation audit profile", () => {
     expect(new Set(expectedNavigationAuditCases({ liff: true }).map(({ viewport }) => viewport))).toEqual(new Set(["390"]));
   });
 
+  it("declares one current menu at most, in the list or in the account menu", () => {
+    for (const [role, cases] of Object.entries(NAVIGATION_AUDIT_CASES)) {
+      for (const { route } of cases) {
+        const current = [...sidebarDestinationExpectation({ role, route }, false).links, ...accountMenuExpectation({ role, route })]
+          .filter((link) => link.current).map(({ href }) => href);
+        expect(current, `${role} ${route}`).toHaveLength(route === "/app/personal/password" ? 0 : 1);
+      }
+    }
+    expect(sidebarDestinationExpectation({ role: "OWNER", route: "/app/appointments/new" }, false).links.find(({ current }) => current)?.href).toBe("/app/appointments");
+    expect(sidebarActionExpectation({ role: "OWNER", route: "/app/appointments/new" }, true)).toMatchObject({ current: "page", tooltip: "นัดหมายใหม่" });
+    expect(sidebarActionExpectation({ role: "PATIENT_MEMBER", route: "/app/personal" }, false)).toBeNull();
+  });
+
   it("captures pending navigation only on declared cases", () => {
     const keys = new Set(expectedNavigationAuditCases().map(({ role, viewport, route }) => `${role} ${viewport} ${route}`));
     for (const { role, viewport, route } of NAVIGATION_PENDING_CASES) expect(keys.has(`${role} ${viewport} ${route}`)).toBe(true);
@@ -113,6 +142,10 @@ describe("compareNavigationAudits", () => {
     ["wrong sidebar group", "1440", (entry) => { entry.navigation.sidebar.links.at(-1).section = "เมนูด่วน"; }, "Sidebar links differ"],
     ["wrong rail name", "1440", (entry) => { entry.collapsed.sidebar.links.at(-1).name = "อื่น"; }, "Sidebar links differ"],
     ["wrong rail destination", "1440", (entry) => { entry.collapsed.sidebar.links.at(-1).href = "/app/users"; }, "Sidebar links differ"],
+    ["wrong account link", "1440", (entry) => entry.navigation.sidebar.account.links.pop(), "Account menu links differ"],
+    ["missing logout", "1440", (entry) => { entry.collapsed.sidebar.account.logout = null; }, "Account menu logout differs"],
+    ["unexpected action button", "1440", (entry) => { entry.navigation.sidebar.action = { ...entry.navigation.sidebar.links[0] }; }, "Action button differs"],
+    ["unexpected count", "1440", (entry) => { entry.navigation.sidebar.links[0].count = { text: "1" }; }, "Sidebar links differ"],
     ["wrong active sidebar link", "1440", (entry) => { entry.navigation.sidebar.links[0].current = null; entry.navigation.sidebar.links[1].current = "page"; }, "Sidebar links differ"],
   ])("rejects %s in the complete current matrix", (_change, width, mutate, error) => {
     const rows = currentCapture();
@@ -187,7 +220,7 @@ describe("compareNavigationAudits", () => {
     expect(() => compareNavigationAudits([row(desktop())], [row(renamed)], { expected })).toThrow("Sidebar destinations");
     const shifted = desktop({ artwork: true });
     shifted.sidebar.links[1] = { ...shifted.sidebar.links[1], labelBox: box(58, 110, 198, 20) };
-    expect(() => compareNavigationAudits([row(desktop())], [row(shifted)], { expected })).toThrow("label or dot geometry");
+    expect(() => compareNavigationAudits([row(desktop())], [row(shifted)], { expected })).toThrow("label or count geometry");
     const taller = desktop({ artwork: true });
     taller.sidebar.links[1] = { ...taller.sidebar.links[1], box: box(12, 100, 256, 44) };
     expect(() => compareNavigationAudits([row(desktop())], [row(taller)], { expected })).toThrow("Sidebar row");

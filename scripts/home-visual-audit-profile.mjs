@@ -24,19 +24,19 @@ export function expectedHomeAuditCases() {
 
 // Fixture destinations reviewed in the VI.9 Home evidence. The grouped lists describe desktop Work tools.
 const care = "ดูแลผู้ป่วย";
-const reports = "รายงานและข้อมูล";
+const reports = "รายงานและข่าวสาร";
 const administration = "บริหารโรงพยาบาล";
 const workTools = {
   appointments: ["/app/appointments", "รายการนัดหมาย", care],
   patients: ["/app/patients", "รายชื่อผู้ป่วย", care],
   services: ["/app/services", "จัดบริการ", care],
   create: ["/app/appointments/new", "นัดหมายใหม่", care],
-  import: ["/app/patients/provision", "นำเข้าผู้ป่วย", "นำเข้าผู้ป่วย"],
+  import: ["/app/patients/provision", "นำเข้าผู้ป่วย", care],
   reporting: ["/app/hospitals/reporting", "รายงานโรงพยาบาล", reports],
   content: ["/app/hospitals/content", "ข่าวสารและความรู้", reports],
   contacts: ["/app/hospitals/contacts", "ติดต่อโรงพยาบาล", reports],
   users: ["/app/users", "ผู้ใช้และสิทธิ์", administration],
-  knowledge: ["/app/hospitals/knowledge", "เผยแพร่ข่าวสาร", administration],
+  knowledge: ["/app/hospitals/knowledge", "เผยแพร่ข่าวสาร", reports],
   settings: ["/app/hospitals/settings", "ตั้งค่าโรงพยาบาล", administration],
   network: ["/app/hospitals/network", "จัดการลูกข่าย", administration],
   networkReporting: ["/app/hospitals/reporting?scope=network", "รายงานลูกข่าย", "อื่น ๆ"],
@@ -52,7 +52,7 @@ const governanceTools = ["onboarding", "hospitals", "systemReporting", "legal"];
 const memberMobile = ["appointments", "patients", "reporting", "services", "create", "content", "contacts"];
 const memberDesktop = ["appointments", "patients", "services", "create", "reporting", "content", "contacts"];
 const ownerMobile = ["appointments", "patients", "reporting", "users", "knowledge", "services", "create", "more"];
-const ownerDesktop = ["appointments", "patients", "services", "create", "import", "reporting", "content", "contacts", "users", "knowledge", "settings"];
+const ownerDesktop = ["appointments", "patients", "services", "create", "import", "reporting", "knowledge", "content", "contacts", "users", "settings"];
 
 const workByRole = {
   OSM: ["[hid]", osmTools, osmTools],

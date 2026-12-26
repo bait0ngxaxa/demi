@@ -211,7 +211,7 @@ function assertHeaderPresentation(measured, viewport) {
 
 /**
  * Runs in the page (navigation profile). The desktop sidebar (brand row, workspace switch, every navigation link) and
- * the mobile bottom navigation: link identity, current state, icon slot, label and pending-dot geometry, and every
+ * the mobile bottom navigation: link identity, current state, icon slot, label, pending count or dot geometry, and every
  * image. Boxes are viewport CSS pixels rounded to 0.5. An image's slot is its box less its (negative) margins.
  */
 function measureNavigationPresentation() {
@@ -233,13 +233,14 @@ function measureNavigationPresentation() {
     kind: element.tagName.toLowerCase(), src: element.tagName === "IMG" ? new URL(element.currentSrc || element.src).pathname : null,
     box: box(element), slot: slot(element),
   } : null;
-  const dot = (link) => {
-    const mark = link.querySelector("span.size-2.rounded-full");
-    if (!mark) return null;
-    const rect = mark.getBoundingClientRect();
+  /** The pending mark of a link: the number in the sidebar, the dot on the bottom tabs. */
+  const mark = (link, selector) => {
+    const element = link.querySelector(selector);
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
     const inView = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
     const top = inView ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
-    return { box: box(mark), uncovered: inView ? Boolean(top && (top === mark || mark.contains(top))) : null };
+    return { text: element.textContent, box: box(element), uncovered: inView ? Boolean(top && (top === element || element.contains(top))) : null };
   };
   const aside = [...document.querySelectorAll("aside.app-desktop-sidebar")].find(visible) ?? null;
   const bottom = [...document.querySelectorAll('nav[aria-label="เมนูหลักบนมือถือ"]')].find(visible) ?? null;
@@ -251,6 +252,7 @@ function measureNavigationPresentation() {
     inCurrentLink: Boolean(image.closest('a[aria-current="page"]')), inBrand: Boolean(aside?.firstElementChild?.contains(image)), box: box(image),
   }));
   const brandRow = aside?.firstElementChild ?? null;
+  const actionLink = aside?.querySelector("[data-navigation-action]") ?? null;
   return {
     screen: document.querySelector("[data-mobile-screen]")?.getAttribute("data-mobile-screen") ?? null,
     sidebarState: document.documentElement.getAttribute("data-desktop-sidebar"),
@@ -263,6 +265,11 @@ function measureNavigationPresentation() {
         href: link.getAttribute("href"), text: link.textContent, name: link.getAttribute("aria-label"), current: link.getAttribute("aria-current"),
         box: box(link), images: link.querySelectorAll("img").length,
       })),
+      action: actionLink ? {
+        href: actionLink.getAttribute("href"), name: actionLink.getAttribute("aria-label") ?? actionLink.textContent, label: actionLink.textContent || null,
+        tooltip: actionLink.getAttribute("data-navigation-tooltip"), current: actionLink.getAttribute("aria-current"), box: box(actionLink),
+        icon: icon(actionLink.firstElementChild), scrolls: Boolean(actionLink.closest("#desktop-application-navigation")),
+      } : null,
       sections: [...aside.querySelectorAll("#desktop-application-navigation p[id^='navigation-section-']")].map((heading) => heading.textContent),
       links: sidebarLinks.map((link) => {
         const label = [...link.children].find((child) => child.tagName === "SPAN" && child.classList.contains("flex-1")) ?? null;
@@ -272,7 +279,9 @@ function measureNavigationPresentation() {
           href: link.getAttribute("href"), name: link.getAttribute("aria-label") ?? text, label: label?.textContent ?? null,
           section: sectionId ? document.getElementById(sectionId)?.textContent : null,
           current: link.getAttribute("aria-current"), tooltip: link.getAttribute("data-navigation-tooltip"), box: box(link),
-          icon: icon(link.firstElementChild), labelBox: box(label), dot: dot(link),
+          icon: icon(link.firstElementChild), labelBox: box(label), count: mark(link, "[data-navigation-count]"),
+          // Home and the group on the panel use the larger rows.
+          primary: !sectionId || Boolean(link.closest("[data-navigation-primary]")),
         };
       }),
     } : null,
@@ -283,13 +292,13 @@ function measureNavigationPresentation() {
         return {
           href: link.getAttribute("href"), name: link.getAttribute("aria-label"), current: link.getAttribute("aria-current"), box: box(link),
           slot: box(iconSlot), icon: icon(iconSlot?.firstElementChild), labelBox: box(link.querySelector("span.truncate")),
-          label: link.querySelector("span.truncate")?.textContent ?? null, dot: dot(link),
+          label: link.querySelector("span.truncate")?.textContent ?? null, dot: mark(link, "span.size-2.rounded-full"),
         };
       }),
     } : null,
     topBarImages: topBar ? topBar.querySelectorAll("img").length : null,
     dotAnimation: (() => {
-      const mark = document.querySelector("aside.app-desktop-sidebar span.size-2.rounded-full, nav[aria-label='เมนูหลักบนมือถือ'] span.size-2.rounded-full");
+      const mark = document.querySelector("nav[aria-label='เมนูหลักบนมือถือ'] span.size-2.rounded-full");
       return mark && visible(mark) ? getComputedStyle(mark).animationName : null;
     })(),
     images,
@@ -300,6 +309,7 @@ function measureNavigationPresentation() {
 async function assertNavigationAccessibleNames(page, measured) {
   const groups = [
     ["#desktop-application-navigation a", measured.sidebar?.links],
+    ["aside.app-desktop-sidebar [data-navigation-action]", measured.sidebar?.action && [measured.sidebar.action]],
     ['aside.app-desktop-sidebar nav[aria-label="พื้นที่ใช้งาน"] a', measured.sidebar?.workspaceSwitch?.map((link) => ({
       name: link.name ?? link.text,
     }))],
@@ -313,6 +323,46 @@ async function assertNavigationAccessibleNames(page, measured) {
       assert.equal(matches, 1, `Accessible name differs for link ${index + 1} in ${selector}: ${name}`);
     }));
   }
+}
+
+/**
+ * Opens the desktop account menu, measures it and closes it with Escape. The panel is inside the viewport and on top
+ * at its corners and centre, so neither the sidebar nor the page covers it.
+ */
+async function exerciseAccountMenu(page, capture) {
+  const button = page.locator("aside.app-desktop-sidebar button[aria-expanded]").last();
+  await button.click();
+  assert.equal(await button.getAttribute("aria-expanded"), "true", "The account button opens its panel");
+  await capture();
+  const measured = await button.evaluate((element) => {
+    const panel = document.getElementById(element.getAttribute("aria-controls"));
+    const rect = panel.getBoundingClientRect();
+    const [x, y] = [rect.x + rect.width / 2, rect.y + rect.height / 2];
+    const points = [[rect.left + 8, rect.top + 8], [rect.right - 8, rect.top + 8], [x, y], [rect.left + 8, rect.bottom - 8], [rect.right - 8, rect.bottom - 8]];
+    const rows = [...panel.querySelectorAll("a, button")];
+    return {
+      current: element.getAttribute("aria-current"),
+      links: [...panel.querySelectorAll("a")].map((link) => ({ href: link.getAttribute("href"), label: link.textContent, current: link.getAttribute("aria-current") })),
+      logout: panel.querySelector("button[type='submit']")?.textContent ?? null,
+      buttonHeight: element.getBoundingClientRect().height,
+      rowHeight: Math.min(...rows.map((row) => row.getBoundingClientRect().height)),
+      fits: rect.left >= 0 && rect.top >= 0 && rect.right <= window.innerWidth && rect.bottom <= window.innerHeight && panel.scrollHeight <= panel.clientHeight,
+      onTop: points.every(([left, top]) => panel.contains(document.elementFromPoint(left, top))),
+    };
+  });
+  const { buttonHeight, rowHeight, fits, onTop, ...account } = measured;
+  assert(buttonHeight >= 44 && rowHeight >= 44, `Account button and rows keep 44 px (${buttonHeight}, ${rowHeight})`);
+  assert(fits, "The account panel is inside the viewport");
+  assert(onTop, "Nothing covers the account panel");
+  // Keyboard: the rows follow the button, and Escape returns to it.
+  await page.keyboard.press("Tab");
+  assert(await button.evaluate((element) => document.getElementById(element.getAttribute("aria-controls"))?.contains(document.activeElement)), "Tab moves from the button into the panel");
+  await page.keyboard.press("Escape");
+  assert.equal(await button.getAttribute("aria-expanded"), "false", "Escape closes the account panel");
+  assert(await button.evaluate((element) => document.activeElement === element), "Escape returns the focus to the account button");
+  await button.blur();
+  await page.mouse.move(1, 1);
+  return account;
 }
 
 /** Invariants that hold before and after Phase VI.8 (ADR-0036, UI-4.1); artwork checks apply where artwork exists. */
@@ -334,16 +384,31 @@ function assertNavigationPresentation(measured, viewport, { reducedMotion = fals
     if (collapsed) assert.equal(sidebar.brand.artwork, null, "Collapsed brand row shows the toggle only");
     if (reducedMotion) assert.equal(sidebar.transition.split(",").every((value) => Number.parseFloat(value) === 0), true, "Reduced motion: no sidebar transition");
     for (const link of sidebar.links) {
-      assert(link.box.height >= 40, `Navigation row keeps at least 40 px: ${link.href}`);
+      // A --baseline capture may predate the two row sizes; both are at least 36 px in every version.
+      const minimum = link.primary && !baseline ? 44 : 36;
+      assert(link.box.height >= minimum, `Navigation row keeps at least ${minimum} px: ${link.href}`);
       assert.deepEqual([link.icon.slot.width, link.icon.slot.height], [20, 20], `Icon slot stays 20 px: ${link.href}`);
       if (collapsed) {
-        // The rail centres the icon, or the icon and its pending dot together (existing behaviour); neither is clipped.
-        const group = link.dot ? { x: link.icon.slot.x, right: link.dot.box.x + link.dot.box.width } : { x: link.icon.slot.x, right: link.icon.slot.x + 20 };
-        assert(Math.abs((group.x + group.right) / 2 - (link.box.x + link.box.width / 2)) <= 1, `Rail icon is centred: ${link.href}`);
-        assert(group.x >= link.box.x && group.right <= link.box.x + link.box.width, `Rail icon and dot stay inside the link: ${link.href}`);
+        // The count never moves the icon from the centre.
+        assert(baseline || Math.abs(link.icon.slot.x + 10 - (link.box.x + link.box.width / 2)) <= 1, `Rail icon is centred: ${link.href}`);
         assert(link.name && link.tooltip, `Rail link keeps its name and tooltip: ${link.href}`);
       }
-      if (link.dot?.uncovered === false) assert.fail(`Pending dot is covered: ${link.href}`);
+      if (link.count) {
+        const { box: pill, uncovered } = link.count;
+        assert(pill.x >= link.box.x && pill.y >= link.box.y && pill.x + pill.width <= link.box.x + link.box.width
+          && pill.y + pill.height <= link.box.y + link.box.height, `Pending count stays inside the link: ${link.href}`);
+        assert(uncovered !== false, `Pending count is covered: ${link.href}`);
+      }
+    }
+    if (sidebar.action) {
+      const { box: button, icon: glyph, scrolls } = sidebar.action;
+      assert.equal(button.height, 44, "Action button keeps 44 px");
+      assert.equal(scrolls, false, "Action button stays outside the scrolling list");
+      assert(button.x >= 0 && button.x + button.width <= sidebar.box.width, "Action button fits the sidebar");
+      if (collapsed) {
+        assert.equal(button.width, 44, "Rail action button is 44 px wide");
+        assert(Math.abs(glyph.slot.x + 10 - (button.x + 22)) <= 1, "Rail action icon is centred");
+      }
     }
     if (!collapsed) {
       const offsets = new Set(sidebar.links.map(({ box: row, labelBox }) => labelBox.x - row.x));
@@ -811,6 +876,7 @@ try {
             const unresolveLinks = (measured) => ({
               ...measured,
               sidebar: measured.sidebar && { ...measured.sidebar,
+                action: measured.sidebar.action && { ...measured.sidebar.action, href: unresolve(measured.sidebar.action.href ?? "") },
                 links: measured.sidebar.links.map((link) => ({ ...link, href: unresolve(link.href ?? "") })),
                 workspaceSwitch: measured.sidebar.workspaceSwitch.map((link) => ({ ...link, href: unresolve(link.href ?? "") })) },
               bottom: measured.bottom && { ...measured.bottom, tabs: measured.bottom.tabs.map((tab) => ({ ...tab, href: unresolve(tab.href ?? "") })) },
@@ -831,6 +897,12 @@ try {
               assert.deepEqual(result.navigation.focus, { focused: true, focusVisible: true, ring: true }, "The current navigation link is tabbable with a visible focus ring");
               await current.blur();
             }
+            const accountMenu = async (measured, state) => {
+              if (baseline || !measured.sidebar) return;
+              const accountFile = file.replace(/\.png$/u, `-${state}.png`);
+              measured.sidebar.account = await exerciseAccountMenu(page, () => captureEvidence(page, accountFile));
+            };
+            await accountMenu(result.navigation, "account");
             const sidebarToggle = page.getByRole("button", { name: "ย่อเมนู" });
             if (NAVIGATION_AUDIT_COLLAPSED_WIDTHS.includes(viewport.width) && await sidebarToggle.isVisible()) {
               await sidebarToggle.click();
@@ -853,6 +925,7 @@ try {
                 assert(result.collapsed.tooltip && !result.collapsed.tooltip.focusable, "The rail tooltip shows for the current item");
                 await page.mouse.move(1, 1);
               }
+              await accountMenu(result.collapsed, "collapsed-account");
               await page.getByRole("button", { name: "ขยายเมนู" }).click();
               await page.locator('html[data-desktop-sidebar="expanded"]').waitFor();
             }

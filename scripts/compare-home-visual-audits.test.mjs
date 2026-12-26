@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 import { compareHomeAudits, readHomeAuditRows, validateCurrentHomeAudit } from "./compare-home-visual-audits.mjs";
-import { expectedHomeAuditCases, HOME_AUDIT_ROUTES, HOME_AUDIT_WIDTHS } from "./home-visual-audit-profile.mjs";
+import { expectedHomeAuditCases, homeShortcutExpectation, HOME_AUDIT_ROUTES, HOME_AUDIT_WIDTHS } from "./home-visual-audit-profile.mjs";
 import { withCurrentWellnessLabel } from "../tests/support/reviewed-evidence-labels";
 
 const link = (href, artwork = null, size = 60) => ({ href, text: href, group: null, touchHeight: size, touchWidth: size, artwork });
@@ -16,12 +16,18 @@ const same = { presentation: "same", expected };
 // Read through the label correction: the recorded evidence predates it and stays as captured.
 const reviewedHome = withCurrentWellnessLabel(JSON.parse(readFileSync(new URL("../docs/verification/workspace-liff-visual-identity/home/ordinary-summary.json", import.meta.url), "utf8")));
 
-// Extend only the test fixture. The historical capture predates the ADMIN legal shortcut.
+// Extend only the test fixture. The historical capture predates the ADMIN legal shortcut and the task groups, so each
+// recorded shortcut takes its current group and place; a missing or unknown one still fails.
 function currentCapture() {
   const rows = structuredClone(reviewedHome);
-  for (const { homeLinks, role, route } of rows) {
-    if (route !== "/app" || !["ADMIN", "PATIENT_ADMIN"].includes(role)) continue;
-    homeLinks.push({ ...link("/app/admin/legal"), text: "จัดการข้อกำหนดและนโยบาย", group: homeLinks.at(-1).group });
+  for (const entry of rows) {
+    const { homeLinks, role, route } = entry;
+    if (route === "/app" && ["ADMIN", "PATIENT_ADMIN"].includes(role)) {
+      homeLinks.push({ ...link("/app/admin/legal"), text: "จัดการข้อกำหนดและนโยบาย", group: homeLinks.at(-1).group });
+    }
+    const expectedLinks = homeShortcutExpectation(entry);
+    expect(homeLinks.map(({ href }) => href).sort()).toEqual(expectedLinks.map(([href]) => href).sort());
+    entry.homeLinks = expectedLinks.map(([href, , group]) => ({ ...homeLinks.find((candidate) => candidate.href === href), group }));
   }
   return rows;
 }
