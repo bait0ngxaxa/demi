@@ -4,8 +4,10 @@ import {
   getWorkspaceContextForPathname,
   isNavigationItemActive,
   resolveSelectedWorkspaceContext,
+  resolveActiveNavigationHrefs,
   resolveWorkspaceContextForPathname,
 } from "./navigation-state";
+import { getMoreNavigationIcon } from "./mobile-navigation-glyph";
 
 describe("workspace context presentation", () => {
   it("matches nested routes on segment boundaries and keeps Work Home exact", () => {
@@ -70,5 +72,25 @@ describe("workspace context presentation", () => {
     expect(
       resolveWorkspaceContextForPathname("/app/more?workspace=personal", ["work"], "work"),
     ).toBe("work");
+  });
+});
+
+describe("current navigation item", () => {
+  const item = (href: string, match: "exact" | "prefix" = "prefix", kind?: "action") => ({ href, label: href, match, ...(kind ? { kind } : {}) });
+
+  it("prefers the longest path, then the more specific query on that path", () => {
+    const items = [item("/app/a"), item("/app/a/b"), item("/app/a/b?tab=history")];
+    expect([...resolveActiveNavigationHrefs("/app/a/b/c", "", items)]).toEqual(["/app/a/b"]);
+    expect([...resolveActiveNavigationHrefs("/app/a/b", "tab=history", items)]).toEqual(["/app/a/b?tab=history"]);
+    expect([...resolveActiveNavigationHrefs("/app/a/c", "tab=history", items)]).toEqual(["/app/a"]);
+  });
+
+  it("never marks an action as current, even when nothing else matches", () => {
+    expect([...resolveActiveNavigationHrefs("/app/a/new", "", [item("/app/a"), item("/app/a/new", "exact", "action")])]).toEqual(["/app/a"]);
+    expect([...resolveActiveNavigationHrefs("/app/a/new", "", [item("/app/a/new", "exact", "action")])]).toEqual([]);
+  });
+
+  it("shows the people icon on the user directory", () => {
+    expect(getMoreNavigationIcon("/app/users")).toBe("workforce");
   });
 });

@@ -17,8 +17,7 @@ vi.mock("next/link", () => ({
   useLinkStatus: () => ({ pending: false }),
 }));
 vi.mock("./logout-button", () => ({
-  LogoutButton: ({ iconOnly }: { iconOnly?: boolean }) =>
-    createElement("button", { "aria-label": "ออกจากระบบ", "data-icon-only": String(Boolean(iconOnly)), "data-navigation-tooltip": "ออกจากระบบ", type: "submit" }, iconOnly ? null : "ออกจากระบบ"),
+  LogoutButton: () => createElement("button", { type: "submit" }, "ออกจากระบบ"),
 }));
 
 import { AppSidebar } from "./app-sidebar";
@@ -75,8 +74,8 @@ describe("collapsed desktop sidebar icon rail", () => {
     expect(aside?.dataset.state).toBe("collapsed");
     expect(sidebar.querySelector("[inert]")).toBeNull();
     expect(sidebar.querySelector("#desktop-application-navigation")?.getAttribute("aria-hidden")).toBeNull();
-    // UI-4.1: account items are the last section of the single scrolling nav.
-    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual(["หน้าหลัก", "รายชื่อผู้ป่วย", "มอบหมาย อสม.", "ตั้งค่า"]);
+    // The account items are behind the account button, not in the scrolling nav.
+    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual(["หน้าหลัก", "รายชื่อผู้ป่วย", "มอบหมาย อสม."]);
     for (const link of links) {
       expect(link.tabIndex).toBe(0);
       link.focus();
@@ -84,12 +83,12 @@ describe("collapsed desktop sidebar icon rail", () => {
     }
     // Section headings are hidden visually but still label their lists.
     expect(sidebar.querySelector("#navigation-section-desktop-care")?.className).toContain("sr-only");
-    // The pinned identity row keeps only the avatar and logout icon in the rail; the name stays for screen readers.
+    // The account button keeps only the avatar in the rail; the name stays for screen readers and the tooltip.
     expect(sidebar.querySelectorAll("nav").length).toBe(2);
-    expect(sidebar.querySelector('[data-icon-only="true"]')).not.toBeNull();
-    expect(sidebar.querySelector(".rounded-full")?.textContent).toBe("ส");
-    expect([...sidebar.querySelectorAll(".sr-only")].map(({ textContent }) => textContent)).toContain("สมชาย ใจดี · แอดมินโรงพยาบาล");
-    expect([...sidebar.querySelectorAll("p")].some(({ textContent }) => textContent === "สมชาย ใจดี")).toBe(false);
+    const account = [...sidebar.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].at(-1);
+    expect(account?.textContent).toBe("ส");
+    expect(account?.getAttribute("aria-label")).toBe("เมนูบัญชี · สมชาย ใจดี · แอดมินโรงพยาบาล");
+    expect(account?.dataset.navigationTooltip).toBe("สมชาย ใจดี · แอดมินโรงพยาบาล");
     // The workspace switch is a segmented control above the sections, not a section.
     expect([...sidebar.querySelectorAll('nav[aria-label="พื้นที่ใช้งาน"] a')].map((link) => link.getAttribute("href"))).toEqual(["/app/personal", "/app"]);
   });
@@ -118,6 +117,23 @@ describe("collapsed desktop sidebar icon rail", () => {
     expect(tooltip()?.textContent).toBe("มอบหมาย อสม.");
     act(() => link.blur());
     expect(tooltip()).toBeNull();
+  });
+});
+
+describe("account menu on the rail", () => {
+  it("opens beside the rail and removes the tooltip that would cover it", () => {
+    const sidebar = renderSidebar();
+    const account = [...sidebar.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].at(-1);
+    const tooltip = (): Element | null => sidebar.querySelector(".pointer-events-none.fixed");
+    act(() => account?.focus());
+    expect(tooltip()?.textContent).toBe("สมชาย ใจดี · แอดมินโรงพยาบาล");
+
+    act(() => account?.click());
+    expect(tooltip()).toBeNull();
+    const panel = document.getElementById(account?.getAttribute("aria-controls") ?? "");
+    // The sidebar clips sideways overflow, so the panel is positioned on the viewport.
+    expect(panel?.classList.contains("fixed")).toBe(true);
+    expect([...(panel?.querySelectorAll("a, button") ?? [])].map(({ textContent }) => textContent)).toEqual(["ตั้งค่า", "ออกจากระบบ"]);
   });
 });
 

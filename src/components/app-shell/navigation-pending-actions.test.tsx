@@ -16,7 +16,13 @@ import { MobileBottomNavigation } from "./mobile-bottom-navigation";
 import { projectMobileNavigation, projectMoreNavigation } from "./mobile-tab-projection";
 import { withNavigationPendingActions } from "./navigation-pending-actions";
 import type { ApplicationNavigationGroup } from "./navigation-types";
+import { useVisibleNavigation } from "./use-visible-navigation";
 import type { PendingActionIndicator } from "@/modules/pending-actions/services/pending-action-service";
+
+/** The list as the sidebar feeds it: the visible sections and the current item resolved from the route. */
+function List({ collapsed, groups }: { collapsed?: boolean; groups: readonly ApplicationNavigationGroup[] }): React.JSX.Element {
+  return <NavigationList {...useVisibleNavigation(groups)} collapsed={collapsed} />;
+}
 
 const navigation: ApplicationNavigationGroup[] = [{ id: "care", label: "งาน", workspace: "work", items: [
   { href: "/app", label: "หน้าหลัก", match: "exact" },
@@ -55,25 +61,27 @@ describe("shared pending action presentation", () => {
     expect(tabs.find(({ id }) => id === "more")?.pendingAction?.count).toBe(2);
     const more = projectMoreNavigation(groups, tabs);
     const surfaces = [
-      renderToStaticMarkup(<NavigationList groups={groups} />),
-      renderToStaticMarkup(<NavigationList collapsed groups={groups} />),
+      renderToStaticMarkup(<List groups={groups} />),
+      renderToStaticMarkup(<List collapsed groups={groups} />),
       renderToStaticMarkup(<MobileBottomNavigation projection={projection} />),
       renderToStaticMarkup(<MoreMenuNavigation groups={more} selectedWorkspace="work" />),
     ];
-    for (const html of surfaces) {
+    for (const [index, html] of surfaces.entries()) {
       expect(html).toContain("คำขอนัดหมายรอพิจารณา 7 รายการ");
       expect(html).toContain("tab=PENDING_REQUESTS&amp;hospitalId=mine");
-      expect(html).not.toContain(">7</span>");
+      // Only the sidebar shows the number; the bottom tabs and More keep the dot.
+      expect(html.includes(">7</span>")).toBe(index < 2);
+      expect(html.includes("animate-pulse")).toBe(index >= 2);
     }
     expect(surfaces[3]).toContain("คำขอรับบริการรอพิจารณา 2 รายการ");
   });
 
   it("removes indicators only when a subsequent server calculation reports zero", () => {
     const first = withNavigationPendingActions(navigation, ready(indicators));
-    expect(renderToStaticMarkup(<NavigationList groups={first} />)).toContain("คำขอนัดหมายรอพิจารณา 7 รายการ");
-    expect(renderToStaticMarkup(<NavigationList groups={first} />)).toContain("คำขอนัดหมายรอพิจารณา 7 รายการ");
+    expect(renderToStaticMarkup(<List groups={first} />)).toContain("คำขอนัดหมายรอพิจารณา 7 รายการ");
+    expect(renderToStaticMarkup(<List groups={first} />)).toContain("คำขอนัดหมายรอพิจารณา 7 รายการ");
     const completed = withNavigationPendingActions(navigation, ready(indicators.map((indicator) => ({ ...indicator, count: 0 }))));
-    expect(renderToStaticMarkup(<NavigationList groups={completed} />)).not.toContain("animate-pulse");
+    expect(renderToStaticMarkup(<List groups={completed} />)).not.toContain("data-navigation-count");
   });
 
   it("adds no synthetic indicator when the calculation is unavailable", () => {
@@ -81,7 +89,7 @@ describe("shared pending action presentation", () => {
     expect(groups).toBe(navigation);
     const projection = projectMobileNavigation(groups);
     expect(projection.tabsByWorkspace.work.some(({ pendingAction }) => pendingAction !== undefined)).toBe(false);
-    expect(renderToStaticMarkup(<NavigationList groups={groups} />)).not.toContain("sr-only");
+    expect(renderToStaticMarkup(<List groups={groups} />)).not.toMatch(/sr-only|data-navigation-count/u);
   });
 
   it("names the pending request kinds instead of the untyped aggregate on every navigation surface", () => {
@@ -93,8 +101,8 @@ describe("shared pending action presentation", () => {
     const projection = projectMobileNavigation(groups);
     expect(projection.tabsByWorkspace.work.find(({ id }) => id === "appointments")?.pendingAction?.count).toBe(3);
     for (const html of [
-      renderToStaticMarkup(<NavigationList groups={groups} />),
-      renderToStaticMarkup(<NavigationList collapsed groups={groups} />),
+      renderToStaticMarkup(<List groups={groups} />),
+      renderToStaticMarkup(<List collapsed groups={groups} />),
       renderToStaticMarkup(<MobileBottomNavigation projection={projection} />),
     ]) {
       expect(html).toContain("ขอเลื่อนนัด 2 · ขอยกเลิกนัด 1");
@@ -103,7 +111,7 @@ describe("shared pending action presentation", () => {
     const multi = withNavigationPendingActions(navigation, ready([{ ...typed[0], hospitalQueue: { tab: "PENDING_REQUESTS" as const, hospitals: [
       { hospitalId: "a", count: 2 }, { hospitalId: "b", count: 1 },
     ] } }]));
-    expect(renderToStaticMarkup(<NavigationList groups={multi} />)).toContain("ขอเลื่อนนัด 2 · ขอยกเลิกนัด 1 จาก 2 โรงพยาบาล");
+    expect(renderToStaticMarkup(<List groups={multi} />)).toContain("ขอเลื่อนนัด 2 · ขอยกเลิกนัด 1 จาก 2 โรงพยาบาล");
   });
 
   it("names the multi-Hospital aggregate identically on every navigation surface", () => {
@@ -113,8 +121,8 @@ describe("shared pending action presentation", () => {
     const groups = withNavigationPendingActions(navigation, ready(multi));
     const projection = projectMobileNavigation(groups);
     const surfaces = [
-      renderToStaticMarkup(<NavigationList groups={groups} />),
-      renderToStaticMarkup(<NavigationList collapsed groups={groups} />),
+      renderToStaticMarkup(<List groups={groups} />),
+      renderToStaticMarkup(<List collapsed groups={groups} />),
       renderToStaticMarkup(<MobileBottomNavigation projection={projection} />),
       renderToStaticMarkup(<MoreMenuNavigation groups={projectMoreNavigation(groups, projection.tabsByWorkspace.work)} selectedWorkspace="work" />),
     ];
@@ -123,7 +131,7 @@ describe("shared pending action presentation", () => {
       expect(html).not.toContain("idle");
     }
     const single = withNavigationPendingActions(navigation, ready([{ ...indicators[0], count: 2, hospitalQueue: { tab: "PENDING_REQUESTS" as const, hospitals: [{ hospitalId: "a", count: 2 }, { hospitalId: "b", count: 0 }] } }]));
-    expect(renderToStaticMarkup(<NavigationList groups={single} />)).toContain("คำขอนัดหมายรอพิจารณา 2 รายการ");
-    expect(renderToStaticMarkup(<NavigationList groups={single} />)).not.toContain("จาก");
+    expect(renderToStaticMarkup(<List groups={single} />)).toContain("คำขอนัดหมายรอพิจารณา 2 รายการ");
+    expect(renderToStaticMarkup(<List groups={single} />)).not.toContain("จาก");
   });
 });

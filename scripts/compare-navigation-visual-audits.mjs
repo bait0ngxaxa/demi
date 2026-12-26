@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_GOVERNANCE_CASES, bottomTabExpectation, expectedNavigationAuditCases, navigationExpectation,
-  navigationPendingExpectation, sidebarDestinationExpectation,
+  NAVIGATION_AUDIT_COLLAPSED_WIDTHS, NAVIGATION_GOVERNANCE_CASES, accountMenuExpectation, bottomTabExpectation, expectedNavigationAuditCases, navigationExpectation,
+  navigationPendingExpectation, sidebarActionExpectation, sidebarDestinationExpectation,
 } from "./navigation-visual-audit-profile.mjs";
 
 const caseKey = ({ role, viewport, route }) => `${role} ${viewport} ${route}`;
@@ -40,10 +40,10 @@ export function readNavigationAuditRows(rows, label, expected = expectedNavigati
   return normalized;
 }
 
-const linkIdentity = ({ href, name, label, current, tooltip }) => ({ href, name, label: label ?? null, current, tooltip: tooltip ?? null });
+const linkIdentity = ({ href, name, label, current, tooltip, count }) => ({ href, name, label: label ?? null, current, tooltip: tooltip ?? null, count: count?.text ?? null });
 const tabIdentity = ({ href, name, label, current }) => ({ href, name, label, current });
-const linkGeometry = ({ box, icon, labelBox, dot }) => ({
-  box, slot: icon?.slot ?? null, labelOffset: labelBox ? labelBox.x - box.x : null, labelY: labelBox?.y ?? null, dot: dot?.box ?? null,
+const linkGeometry = ({ box, icon, labelBox, count }) => ({
+  box, slot: icon?.slot ?? null, labelOffset: labelBox ? labelBox.x - box.x : null, labelY: labelBox?.y ?? null, count: count?.box ?? null,
 });
 const tabGeometry = ({ box, slot, labelBox, dot }) => ({ box, slot, labelBox, dot: dot?.box ?? null });
 
@@ -59,7 +59,9 @@ function assertSameNavigationContract(then, now, key) {
     assert.equal(now.sidebar.brand.toggle, then.sidebar.brand.toggle, `Sidebar toggle changed: ${key}`);
     assert.deepEqual(now.sidebar.sections, then.sidebar.sections, `Navigation sections changed: ${key}`);
     assert.deepEqual(now.sidebar.links.map(linkIdentity), then.sidebar.links.map(linkIdentity), `Sidebar destinations, order, names or current state changed: ${key}`);
-    assert.deepEqual(now.sidebar.links.map(linkGeometry), then.sidebar.links.map(linkGeometry), `Sidebar row, icon slot, label or dot geometry changed: ${key}`);
+    assert.deepEqual(now.sidebar.links.map(linkGeometry), then.sidebar.links.map(linkGeometry), `Sidebar row, icon slot, label or count geometry changed: ${key}`);
+    assert.deepEqual(now.sidebar.action ?? null, then.sidebar.action ?? null, `Action button changed: ${key}`);
+    assert.deepEqual(now.sidebar.account ?? null, then.sidebar.account ?? null, `Account menu changed: ${key}`);
     assert.deepEqual(
       now.sidebar.workspaceSwitch.map(({ images, ...link }) => { void images; return link; }),
       then.sidebar.workspaceSwitch.map(({ images, ...link }) => { void images; return link; }),
@@ -135,6 +137,13 @@ function assertSidebarDestinations(sidebar, row, collapsed) {
   const expected = sidebarDestinationExpectation(row, collapsed);
   assert.deepEqual(sidebar.sections, expected.sections, `Sidebar sections differ: ${key}`);
   assert.deepEqual(sidebar.links.map((link) => ({ ...linkIdentity(link), section: link.section })), expected.links, `Sidebar links differ: ${key}`);
+  const action = sidebar.action && (({ href, name, label, tooltip, current }) => ({ href, name, label, tooltip, current }))(sidebar.action);
+  assert.deepEqual(action ?? null, sidebarActionExpectation(row, collapsed), `Action button differs: ${key}`);
+  const accountLinks = accountMenuExpectation(row);
+  assert(sidebar.account, `Missing account menu measurement: ${key}`);
+  assert.deepEqual(sidebar.account.links, accountLinks, `Account menu links differ: ${key}`);
+  assert.equal(sidebar.account.logout, "ออกจากระบบ", `Account menu logout differs: ${key}`);
+  assert.equal(sidebar.account.current, accountLinks.some(({ current }) => current) ? "true" : null, `Account button current state differs: ${key}`);
   const workspace = sidebar.workspaceSwitch.map(({ href, text, name, current, images }) => ({ href, text, name, current, images }));
   assert.deepEqual(workspace, expected.workspaceSwitch.map((link) => ({ ...link, images: 0 })), `Workspace switch differs: ${key}`);
 }
@@ -183,7 +192,8 @@ export function compareNavigationAudits(beforeRows, afterRows, { presentation = 
       currentTabHeight: currentTab?.box.height ?? null,
       sidebarArtwork: sidebarArtwork(row.navigation),
       tabArtwork: tabArtwork(row.navigation),
-      dots: (row.navigation.sidebar?.links ?? []).concat(row.navigation.bottom?.tabs ?? []).filter(({ dot }) => dot).length,
+      counts: (row.navigation.sidebar?.links ?? []).filter(({ count }) => count).length,
+      dots: (row.navigation.bottom?.tabs ?? []).filter(({ dot }) => dot).length,
       pending: row.pending,
     };
   });

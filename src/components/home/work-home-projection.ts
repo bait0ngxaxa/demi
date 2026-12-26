@@ -63,6 +63,8 @@ export function projectWorkNavigationOrder(navigation: readonly ApplicationNavig
     "/app/hospitals/knowledge",
     "/app/services",
     "/app/appointments/new",
+    // Home keeps settings before network management; the sidebar lists them the other way round.
+    "/app/hospitals/settings",
   ];
   return [
     ...priority.filter((href) => navigationOrder.includes(href)),

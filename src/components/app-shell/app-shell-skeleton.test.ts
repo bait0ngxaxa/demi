@@ -16,6 +16,14 @@ describe("ProtectedApplicationShellSkeleton", () => {
     expect(markup).not.toContain("href=");
   });
 
+  it("reserves the action button, one larger group on a panel and one smaller group", () => {
+    const sidebar = renderToStaticMarkup(createElement(ProtectedApplicationShellSkeleton)).match(/<aside[\s\S]*?<\/aside>/u)?.[0] ?? "";
+
+    expect(sidebar.match(/rounded-panel/g)).toHaveLength(1);
+    expect(sidebar.indexOf("h-11 w-full")).toBeLessThan(sidebar.indexOf("rounded-panel"));
+    expect(sidebar.indexOf("rounded-panel")).toBeLessThan(sidebar.indexOf("h-9"));
+  });
+
   it("provides a non-interactive More page skeleton with the shared menu layout", () => {
     const markup = renderToStaticMarkup(createElement(MoreNavigationSkeleton));
 

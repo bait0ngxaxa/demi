@@ -43,20 +43,20 @@ describe("responsive shell contract", () => {
     expect(source("src/components/app-shell/app-shell.tsx")).not.toMatch(/(?:ml|pl|left)-app-sidebar/);
   });
 
-  it("keeps collapsed navigation reachable as an icon rail with the restore control outside it", () => {
-    const sidebar = source("src/components/app-shell/app-sidebar.tsx");
-    expect(sidebar).not.toMatch(/\binert\b/);
-    // One scrolling region holds every section, account last; nothing else in the sidebar scrolls.
-    expect(sidebar).toContain('<NavigationList activeArtwork collapsed={collapsed} density="compact" groups={navigation} />');
+  it("scrolls only the desktop list, with the restore control and the action button above it", () => {
+    const navigation = [{ id: "care" as const, label: "ดูแลผู้ป่วย", workspace: "work" as const, items: [
+      { href: "/app/appointments", label: "รายการนัดหมาย", match: "prefix" as const },
+      { href: "/app/appointments/new", label: "นัดหมายใหม่", match: "exact" as const, kind: "action" as const },
+    ] }];
+    const html = renderToStaticMarkup(<AppShell displayName="สมชาย ใจดี" navigation={navigation} roleLabels={[]}>เนื้อหา</AppShell>);
+    const sidebar = html.match(/<aside[^>]*>[\s\S]*?<\/aside>/)?.[0] ?? "";
     expect(sidebar.match(/overflow-y-auto/g)).toHaveLength(1);
-    expect(sidebar).toContain("overflow-x-clip");
-    expect(sidebar).toContain("h-app-header");
-    // Rail tooltips are decorative and never focusable, so they cannot trap focus.
-    expect(sidebar).toMatch(/aria-hidden="true"\s+className="pointer-events-none fixed/);
-    expect(sidebar).toContain("ระบบบริการสุขภาพ");
-    expect(sidebar.indexOf("<DesktopSidebarToggle")).toBeLessThan(sidebar.indexOf("<nav"));
-    expect(sidebar).toContain("motion-reduce:transition-none");
-    expect(sidebar).toContain("useSyncExternalStore");
+    expect(sidebar).toMatch(/^<aside[^>]+overflow-x-clip/);
+    expect(sidebar).not.toMatch(/\binert\b/);
+    const list = sidebar.indexOf('id="desktop-application-navigation"');
+    expect(sidebar.indexOf('aria-controls="desktop-application-navigation"')).toBeLessThan(sidebar.indexOf("นัดหมายใหม่"));
+    expect(sidebar.indexOf("นัดหมายใหม่")).toBeLessThan(list);
+    expect(sidebar.indexOf("เมนูบัญชี")).toBeGreaterThan(list);
   });
 
   it("uses one mobile bottom navigation while retaining the desktop sidebar", () => {
@@ -77,9 +77,9 @@ describe("responsive shell contract", () => {
     expect(html.match(/<aside\b/gu)).toHaveLength(1);
     const header = html.match(/<header[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
     const sidebar = html.match(/<aside[^>]*>[\s\S]*?<\/aside>/)?.[0] ?? "";
-    // UI-4: logout moved from the header to the sidebar account section with the name and roles.
+    // Logout is in the sidebar account menu, behind the name and roles (sidebar-account-menu.test.tsx).
     expect(header).not.toContain("ออกจากระบบ");
-    expect(sidebar).toContain("ออกจากระบบ");
+    expect(sidebar).toContain("เมนูบัญชี");
     expect(sidebar).toContain("สมชาย ใจดี");
     expect(sidebar).toContain("อสม.");
     expect(html).not.toContain("<dialog");

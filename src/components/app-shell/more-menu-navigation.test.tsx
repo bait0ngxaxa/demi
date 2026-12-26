@@ -48,6 +48,7 @@ import { projectApplicationNavigation as projectNavigation } from "./application
 import { MobileNavigationGlyph, getMoreNavigationIcon } from "./mobile-navigation-glyph";
 import { MoreMenuNavigation } from "./more-menu-navigation";
 import { NavigationList } from "./navigation-list";
+import { useVisibleNavigation } from "./use-visible-navigation";
 import { projectMobileNavigation, projectMoreNavigation } from "./mobile-tab-projection";
 import type { ApplicationNavigationGroup, ApplicationWorkspaceContext } from "./navigation-types";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
@@ -155,11 +156,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The desktop list of one workspace, as the sidebar feeds it. */
+function SidebarList({ groups, workspace }: { groups: readonly ApplicationNavigationGroup[]; workspace: "personal" | "work" }) {
+  return createElement(NavigationList, useVisibleNavigation(groups.filter((group) => group.workspace === workspace)));
+}
+
 describe("More menu page navigation", () => {
   it("renders legal management in the ADMIN sidebar and More menu", () => {
     const groups = projectApplicationNavigation(actor([Role.ADMIN]));
     const more = projectMoreNavigation(groups, projectMobileNavigation(groups).tabsByWorkspace.work);
-    const desktop = renderToStaticMarkup(createElement(NavigationList, { availableContexts: ["work"], groups }));
+    const desktop = renderToStaticMarkup(createElement(SidebarList, { groups, workspace: "work" }));
     for (const html of [desktop, renderNavigation(more, "work")]) {
       expect(html).toContain('href="/app/admin/legal"');
       expect(html).toContain("จัดการข้อกำหนดและนโยบาย");
@@ -224,7 +230,7 @@ describe("More menu page navigation", () => {
     const groups = projectMoreNavigation(projectedNavigation, projectMobileNavigation(projectedNavigation).tabsByWorkspace[workspace]);
     const moreIds = Array.from(renderNavigation(groups, workspace).matchAll(/id="more-navigation-heading-([a-z-]+)"/g), (match) => match[1]);
     const sidebarIds = Array.from(
-      renderToStaticMarkup(createElement(NavigationList, { availableContexts: [workspace], groups: projectedNavigation })).matchAll(/<ul aria-labelledby="navigation-section-desktop-([a-z-]+)"/g),
+      renderToStaticMarkup(createElement(SidebarList, { groups: projectedNavigation, workspace })).matchAll(/<ul aria-labelledby="navigation-section-desktop-([a-z-]+)"/g),
       (match) => match[1],
     );
 

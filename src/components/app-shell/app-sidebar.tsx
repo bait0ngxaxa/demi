@@ -17,11 +17,12 @@ import {
   writeDesktopSidebarPreference,
 } from "./desktop-sidebar-state";
 import { DesktopSidebarToggle } from "./desktop-sidebar-toggle";
-import { LogoutButton } from "./logout-button";
-import { MobileNavigationGlyph } from "./mobile-navigation-glyph";
 import type { ApplicationNavigationGroup, ApplicationWorkspaceContext } from "./navigation-types";
 import { NavigationList } from "./navigation-list";
 import { useNavigationWorkspaceContext } from "./navigation-workspace-provider";
+import { SidebarAccountMenu } from "./sidebar-account-menu";
+import { SidebarActionLink } from "./sidebar-action-link";
+import { useVisibleNavigation } from "./use-visible-navigation";
 import { WorkspaceSwitch } from "./workspace-switch";
 
 type AppSidebarProps = {
@@ -40,14 +41,6 @@ function tooltipFor(event: SyntheticEvent): RailTooltip | null {
   if (!target || !label) return null;
   const rect = target.getBoundingClientRect();
   return { label, top: rect.top + rect.height / 2, left: rect.right + 8 };
-}
-
-const THAI_LEADING_VOWELS = /^[\u0E40-\u0E44]/u;
-
-/** One visible initial: the first letter of the name, skipping Thai leading vowels (เ แ โ ใ ไ). */
-export function getDisplayNameInitial(displayName: string): string | null {
-  const first = displayName.trim().replace(THAI_LEADING_VOWELS, "").charAt(0);
-  return /\p{L}/u.test(first) ? first.toLocaleUpperCase("th-TH") : null;
 }
 
 let browserSidebarState: DesktopSidebarState = DEFAULT_DESKTOP_SIDEBAR_STATE;
@@ -124,6 +117,7 @@ export function AppSidebar({
   );
   const [transitionsReady, setTransitionsReady] = useState(false);
   const [tooltip, setTooltip] = useState<RailTooltip | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
   const expanded = state === "expanded";
   const collapsed = !expanded;
   // Phase VI.8: the same rule as the Phase VI.7 mobile AppHeader (Personal workspace only), so Platform governance
@@ -136,7 +130,13 @@ export function AppSidebar({
     </div>
   );
 
-  const initial = getDisplayNameInitial(displayName);
+  const { activeHrefs, groups } = useVisibleNavigation(navigation);
+  const actions = groups.flatMap(({ items }) => items.filter(({ kind }) => kind === "action"));
+  const accountItems = groups.filter(({ id }) => id === "account").flatMap(({ items }) => items);
+  const listGroups = groups
+    .filter(({ id }) => id !== "account")
+    .map((group) => ({ ...group, items: group.items.filter(({ kind }) => kind !== "action") }))
+    .filter(({ items }) => items.length > 0);
   const roleLine = roleLabels.length > 0 ? roleLabels.join(" · ") : "ผู้ใช้งาน DEMI";
   const showTooltip = (event: SyntheticEvent): void => setTooltip(collapsed ? tooltipFor(event) : null);
   const hideTooltip = (): void => setTooltip(null);
@@ -153,6 +153,8 @@ export function AppSidebar({
       className={classNames(
         // overflow-x-clip clips the width transition without creating a second scroll container.
         "app-desktop-sidebar sticky top-0 hidden h-svh shrink-0 overflow-x-clip bg-navigation-background text-white lg:flex lg:flex-col",
+        // A sticky element is its own stacking context: without this, page content could cover the account panel.
+        accountOpen && "z-40",
         transitionsReady &&
           "motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out motion-reduce:transition-none",
       )}
@@ -197,40 +199,31 @@ export function AppSidebar({
           />
         </div>
       ) : null}
-      {/* The only scrolling region; the account section is its last section (NAVIGATION_SECTION_ORDER). */}
+      {actions.length > 0 ? (
+        <div className={classNames("shrink-0 pt-3", collapsed ? "px-2" : "pl-3 pr-4")}>
+          {actions.map((item) => <SidebarActionLink collapsed={collapsed} item={item} key={item.href} />)}
+        </div>
+      ) : null}
+      {/* The only scrolling region. */}
       <nav
         aria-label="เมนูหลัก"
-        className={classNames("app-sidebar-scroll min-h-0 flex-1 overflow-y-auto py-3", collapsed ? "px-1" : "pl-3 pr-1")}
+        className={classNames("app-sidebar-scroll min-h-0 flex-1 overflow-y-auto py-3", collapsed ? "px-1" : "pl-1.5")}
         data-rail={collapsed ? "" : undefined}
         id="desktop-application-navigation"
         onScroll={hideTooltip}
       >
-        <NavigationList activeArtwork collapsed={collapsed} density="compact" groups={navigation} />
+        <NavigationList activeHrefs={activeHrefs} collapsed={collapsed} groups={listGroups} />
       </nav>
-      <div
-        className={classNames(
-          "flex shrink-0 items-center border-t border-white/12",
-          expanded ? "h-16 gap-3 px-4" : "flex-col justify-center gap-1 px-2 py-2",
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/14 text-sm font-semibold text-white"
-          data-navigation-tooltip={collapsed ? `${displayName} · ${roleLine}` : undefined}
-        >
-          {initial ?? <MobileNavigationGlyph icon="profile" />}
-        </span>
-        {expanded ? (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold leading-5 text-white">{displayName}</p>
-            <p className="truncate text-xs leading-4 text-white/65">{roleLine}</p>
-          </div>
-        ) : (
-          <span className="sr-only">{`${displayName} · ${roleLine}`}</span>
-        )}
-        <LogoutButton iconOnly />
-      </div>
-      {tooltip ? (
+      <SidebarAccountMenu
+        activeHrefs={activeHrefs}
+        collapsed={collapsed}
+        displayName={displayName}
+        items={accountItems}
+        onOpenChange={setAccountOpen}
+        roleLine={roleLine}
+      />
+      {/* The open account panel takes the place where the rail tooltips appear. */}
+      {tooltip && !accountOpen ? (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-control bg-text px-2.5 py-1.5 text-xs font-medium text-white shadow-floating"

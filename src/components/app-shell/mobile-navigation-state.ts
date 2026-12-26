@@ -1,13 +1,8 @@
 import type { MobileNavigationTab } from "./mobile-tab-projection";
+import { resolvePatientDetailDestination, type PatientDetailDestination } from "./navigation-state";
 
 const assignedPatientPath = "/app/patients/assigned";
 const patientDirectoryPath = "/app/patients";
-const patientDetailStaticSegments = new Set([
-  "assigned",
-  "activation",
-  "provision",
-  "service-requests",
-]);
 
 function normalizePathname(pathname: string): string {
   if (pathname === "/") {
@@ -28,35 +23,19 @@ function findTabById(
   return tabs.find((tab) => tab.id === id && tab.href !== null);
 }
 
-function isPatientDetailPath(pathname: string): boolean {
-  const segments = pathname.split("/").filter(Boolean);
-
-  return (
-    segments[0] === "app" &&
-    segments[1] === "patients" &&
-    segments.length >= 3 &&
-    !patientDetailStaticSegments.has(segments[2])
-  );
-}
+const patientDetailTabIds: Readonly<Record<PatientDetailDestination, string>> = {
+  "/app/appointments": "appointments",
+  "/app/services": "service",
+  "/app/patients/assigned": "patients",
+  "/app/patients": "patients",
+};
 
 function resolvePatientDetailTab(
   pathname: string,
   tabs: readonly MobileNavigationTab[],
 ): string | null {
-  if (!isPatientDetailPath(pathname)) {
-    return null;
-  }
-
-  const segments = pathname.split("/").filter(Boolean);
-  if (segments.includes("appointments") && findTabById(tabs, "appointments")) {
-    return "appointments";
-  }
-  // OSM-SCREENING-IN-ROUND1: screening is part of Program round 1, reached through จัดบริการ.
-  if (segments.includes("screenings") && findTabById(tabs, "service")) {
-    return "service";
-  }
-
-  return findTabById(tabs, "patients")?.id ?? null;
+  const destination = resolvePatientDetailDestination(pathname, (href) => Boolean(findTabById(tabs, patientDetailTabIds[href])));
+  return destination && patientDetailTabIds[destination];
 }
 
 function resolveNavigationItemTab(

@@ -29,8 +29,8 @@ export const NAVIGATION_AUDIT_CASES = Object.freeze({
     { route: "/app", sidebar: [], tab: null, brand: false },
     { route: "/app/patients/assigned", sidebar: [OSM_PATIENTS], tab: OSM_PATIENTS, brand: false },
     { route: "/app/services", sidebar: [OSM_WORKFLOW], tab: OSM_WORKFLOW, brand: false },
-    // Stack screen: the patients tab stays active for the detail (ADR-0036); the sidebar has no exact match.
-    { route: "/app/patients/[rel]", sidebar: [], tab: OSM_PATIENTS, brand: false },
+    // Stack screen: the patients tab stays active for the detail (ADR-0036), and so does its menu in the sidebar.
+    { route: "/app/patients/[rel]", sidebar: [OSM_PATIENTS], tab: OSM_PATIENTS, brand: false },
   ],
   MEMBER: [
     { route: "/app/patients", sidebar: [PATIENT_DIRECTORY], tab: PATIENT_DIRECTORY, brand: false },
@@ -41,8 +41,8 @@ export const NAVIGATION_AUDIT_CASES = Object.freeze({
     { route: "/app/users", sidebar: ["hospital-user-permissions.svg"], tab: null, brand: false },
     { route: "/app/hospitals/reporting", sidebar: ["hospital-reporting.svg"], tab: null, brand: false },
     { route: "/app/settings", sidebar: [], tab: null, brand: false },
-    // Flow screen. The prefix item "รายการนัดหมาย" and the exact item "นัดหมายใหม่" are both current today.
-    { route: "/app/appointments/new", sidebar: [APPOINTMENT_HISTORY, "appointment-create.svg"], tab: "hidden", brand: false },
+    // Flow screen. "นัดหมายใหม่" is the action button, so "รายการนัดหมาย" is the one current row.
+    { route: "/app/appointments/new", sidebar: [APPOINTMENT_HISTORY], tab: "hidden", brand: false },
   ],
   NETWORK_OWNER: [
     { route: "/app/hospitals/network", sidebar: ["hospital-network-management.svg"], tab: null, brand: false },
@@ -137,7 +137,7 @@ export function navigationExpectation(role, route) {
 const workHome = ["/app", "หน้าหลัก"];
 const settings = ["/app/settings", "ตั้งค่าบัญชีส่วนตัว"];
 const support = ["/app/support", "แจ้งปัญหาการใช้งาน"];
-const workAccount = ["บัญชีและช่วยเหลือ", ["/app/family", "ครอบครัวและผู้ดูแล"], settings, support];
+const workAccount = [["/app/family", "ครอบครัวและผู้ดูแล"], settings, support];
 const appointment = ["/app/appointments", "รายการนัดหมาย"];
 const osmPending = "นัดหมายรอคุณตอบรับ 1 รายการ";
 const osmAppointment = ["/app/appointments?tab=AWAITING_MY_ACCEPTANCE&hospitalId=[hid]", appointment[1], osmPending];
@@ -148,12 +148,13 @@ const reporting = ["/app/hospitals/reporting", "รายงานโรงพ�
 const content = ["/app/hospitals/content", "ข่าวสารและความรู้"];
 const contacts = ["/app/hospitals/contacts", "ติดต่อโรงพยาบาล"];
 const workPrimary = [null, workHome];
-const care = ["ดูแลผู้ป่วย", appointment, patients, ["/app/patients/assign-osm", "มอบหมาย อสม."], services, ["/app/appointments/new", "นัดหมายใหม่"]];
-const importPatients = ["นำเข้าผู้ป่วย", ["/app/patients/provision", "นำเข้าผู้ป่วย"]];
-const serviceRequests = ["คำขอรอตรวจ", ["/app/patients/service-requests", "คำขอรับบริการ"]];
-const hospitalReports = ["รายงานและข้อมูล", reporting, content, contacts];
-const hospitalAdmin = ["บริหารโรงพยาบาล", ["/app/users", "ผู้ใช้และสิทธิ์"], ["/app/hospitals/settings", "ตั้งค่าโรงพยาบาล"],
-  ["/app/hospitals/knowledge", "เผยแพร่ข่าวสาร"]];
+const care = ["ดูแลผู้ป่วย", appointment, patients, services, ["/app/patients/service-requests", "คำขอรับบริการ"],
+  ["/app/patients/assign-osm", "มอบหมาย อสม."]];
+const ownerCare = [...care, ["/app/patients/provision", "นำเข้าผู้ป่วย"]];
+const hospitalReports = ["รายงานและข่าวสาร", reporting, content, contacts];
+const ownerReports = ["รายงานและข่าวสาร", reporting, content, ["/app/hospitals/knowledge", "เผยแพร่ข่าวสาร"], contacts];
+const users = ["/app/users", "ผู้ใช้และสิทธิ์"];
+const hospitalSettings = ["/app/hospitals/settings", "ตั้งค่าโรงพยาบาล"];
 const onboardingPending = "คำขอขึ้นทะเบียนโรงพยาบาลรอพิจารณา 1 รายการ";
 const onboarding = ["/app/admin/hospital-onboarding", "คำขอขึ้นทะเบียน รพ.", onboardingPending];
 const hospitals = ["/app/admin/hospitals", "โรงพยาบาลทั้งหมด"];
@@ -172,34 +173,55 @@ function sidebarGroups(role, personal) {
   if (personal) return [
     personalPrimary,
     ["เมนูด่วน", ["/app/personal/appointments?tab=history", "ประวัติการนัดหมาย"], ...(role === "PATIENT_ADMIN" ? [] : [family]), ...personalShortcuts],
-    ["การดูแลของฉัน", ["/app/personal/services", "ขอรับบริการ"]],
-    ["บันทึกสุขภาพ", ["/app/personal/measurements", "ค่าที่วัดเอง"]],
-    ["ข่าวสารและความรู้", ["/app/personal/news", "ข่าวสาร"], ["/app/personal/knowledge", "สื่อความรู้"]],
-    ["บัญชีและช่วยเหลือ", ["/app/personal/profile", "ข้อมูลของฉัน"], settings, ...(role === "PATIENT_ADMIN" ? [] : [support])],
+    ["บริการและความรู้", ["/app/personal/services", "ขอรับบริการ"], ["/app/personal/measurements", "ค่าที่วัดเอง"],
+      ["/app/personal/news", "ข่าวสาร"], ["/app/personal/knowledge", "สื่อความรู้"]],
   ];
   switch (role) {
     case "OSM":
     case "PATIENT_OSM":
       return [workPrimary, ["ดูแลผู้ป่วย", role === "OSM" ? osmAppointment : appointment, assigned, services],
-        ["รายงานและข้อมูล", content, contacts], workAccount];
+        ["ข่าวสารและติดต่อ", content, contacts]];
     case "MEMBER":
     case "PATIENT_MEMBER":
-      return [workPrimary, care, serviceRequests, hospitalReports, workAccount];
+      return [workPrimary, care, hospitalReports];
     case "OWNER":
-      return [workPrimary, care, importPatients, serviceRequests, hospitalReports, hospitalAdmin, workAccount];
+      return [workPrimary, ownerCare, ownerReports, ["บริหารโรงพยาบาล", users, hospitalSettings]];
     case "NETWORK_OWNER":
-      return [workPrimary, care, importPatients, serviceRequests, hospitalReports,
-        [...hospitalAdmin, ["/app/hospitals/network", "จัดการลูกข่าย"]], workAccount];
+      return [workPrimary, ownerCare, ownerReports,
+        ["บริหารโรงพยาบาล", users, ["/app/hospitals/network", "จัดการลูกข่าย"], hospitalSettings]];
     case "ADMIN":
-      return admin;
     case "PATIENT_ADMIN":
-      return [...admin, ["บัญชีและช่วยเหลือ", settings]];
+      return admin;
     case "RESTRICTED_MEMBER":
-      return [workPrimary, workAccount];
+      return [workPrimary];
     default:
       throw new Error(`No sidebar contract for ${role}`);
   }
 }
+
+const isPersonal = ({ role, route }) => role === "PATIENT" || route === "/app/personal";
+
+/** The account menu behind the name: the links of the visible account section, before logout. */
+export function accountMenuExpectation({ role, route }) {
+  const personal = isPersonal({ role, route });
+  const links = personal
+    ? [["/app/personal/profile", "ข้อมูลของฉัน"], settings, ...(role === "PATIENT_ADMIN" ? [] : [support])]
+    : role === "ADMIN" ? [] : role === "PATIENT_ADMIN" ? [settings] : workAccount;
+  return links.map(([href, label]) => ({ href, label, current: href === route ? "page" : null }));
+}
+
+/** The action button above the list, or `null` for an actor that may not create an appointment. */
+export function sidebarActionExpectation({ role, route }, collapsed) {
+  if (isPersonal({ role, route }) || !["OWNER", "NETWORK_OWNER", "MEMBER", "PATIENT_MEMBER"].includes(role)) return null;
+  const label = "นัดหมายใหม่";
+  return {
+    href: "/app/appointments/new", name: label, label: collapsed ? null : label, tooltip: collapsed ? label : null,
+    current: route === "/app/appointments/new" ? "page" : null,
+  };
+}
+
+/** Pages whose current menu is not their own path. */
+const sidebarMenuByRoute = { "/app/appointments/new": "/app/appointments", "/app/patients/[rel]": "/app/patients/assigned" };
 
 const activeTabsByRoute = {
   "/app": "/app", "/app/personal": "/app/personal", "/app/personal/health": "/app/personal/health",
@@ -210,9 +232,9 @@ const activeTabsByRoute = {
 };
 
 export function sidebarDestinationExpectation({ role, route }, collapsed) {
-  const personal = role === "PATIENT" || route === "/app/personal";
+  const personal = isPersonal({ role, route });
   const groups = sidebarGroups(role, personal);
-  const active = route === "/app/appointments/new" ? ["/app/appointments", route] : [route];
+  const active = sidebarMenuByRoute[route] ?? route;
   const workspaceSwitch = ["PATIENT_ADMIN", "PATIENT_MEMBER", "PATIENT_OSM"].includes(role)
     ? [["/app/personal", "ส่วนตัว", "พื้นที่ส่วนตัว", personal], ["/app", "งาน", "พื้นที่งาน", !personal]].map(
       ([href, label, name, current]) => ({
@@ -224,7 +246,8 @@ export function sidebarDestinationExpectation({ role, route }, collapsed) {
     links: groups.flatMap(([section, ...links]) => links.map(([href, label, pending]) => ({
       href, section, label: collapsed ? null : label, tooltip: collapsed ? label : null,
       name: pending ? `${label}${collapsed ? " · " : " "}${pending}` : label,
-      current: active.includes(href) ? "page" : null,
+      // Every pending item of the fixture holds one request.
+      current: active === href ? "page" : null, count: pending ? "1" : null,
     }))),
     workspaceSwitch,
   };
@@ -232,7 +255,7 @@ export function sidebarDestinationExpectation({ role, route }, collapsed) {
 
 export function bottomTabExpectation({ role, route }) {
   if (navigationExpectation(role, route).tab === "hidden") return [];
-  const personal = role === "PATIENT" || route === "/app/personal";
+  const personal = isPersonal({ role, route });
   const multi = ["PATIENT_ADMIN", "PATIENT_MEMBER", "PATIENT_OSM"].includes(role);
   const more = multi ? `/app/more?workspace=${personal ? "personal" : "work"}` : "/app/more";
   const governance = ["ADMIN", "PATIENT_ADMIN"].includes(role) && !personal;

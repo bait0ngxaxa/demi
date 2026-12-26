@@ -115,7 +115,7 @@ Hybrid Navigation shows Concept D in the desktop sidebar and the mobile bottom n
 | Current item with a compact identity | Compact drawing, 24 px, inside the 20 px glyph slot |
 | Current item without one (Work Home, utilities, Platform governance, unmapped) | Existing glyph |
 | Pending navigation | Existing spinner and announcement (desktop: after the label; mobile: replaces the icon) |
-| Pending action | Existing `ActionRequiredDot`, unmoved |
+| Pending action | Desktop sidebar: the count in a pill. Mobile: existing `ActionRequiredDot`, unmoved |
 
 The current fill, text colour, weight and `aria-current` are unchanged, so the current item reads the same without the drawing or without colour.
 
@@ -127,10 +127,10 @@ The current fill, text colour, weight and `aria-current` are unchanged, so the c
 
 | Surface | Treatment |
 | --- | --- |
-| [`AppSidebar`](../../src/components/app-shell/app-sidebar.tsx) expanded list and collapsed rail | `NavigationList activeArtwork`. Rows stay 40 px, the label offset and dot position are unchanged, the rail icon stays centred |
+| [`AppSidebar`](../../src/components/app-shell/app-sidebar.tsx) expanded list and collapsed rail | `NavigationList`. Rows are at least 44 px in the primary group and 36 px in the others, every label starts at the same offset, the rail icon stays centred |
 | Desktop brand row | 32 px `workspace-entry` beside the wordmark in the Personal workspace only, the same rule as `AppHeader`. Work, Platform governance and the collapsed rail keep the original row, still 72 px |
 | [`MobileBottomNavigation`](../../src/components/app-shell/mobile-bottom-navigation.tsx) | Current tab only. The bar stays 64 px with the same tabs, labels and links |
-| `WorkspaceSwitch`, mobile More hub, `MobileTopBar` | Unchanged. `NavigationList` artwork is opt-in, and the More hub has its own component |
+| `WorkspaceSwitch`, mobile More hub, `MobileTopBar` | Unchanged. `NavigationList` is the desktop sidebar only, and the More hub has its own component |
 
 [`NavigationIcon`](../../src/components/app-shell/navigation-icon.tsx) is the one icon slot both surfaces share. [`CompactNavigationArtwork`](../../src/components/artwork/compact-navigation-artwork.tsx) renders a decorative `img` (`alt=""`, `aria-hidden`, 24 × 24, `-m-0.5`) that is never focusable. The ordinary browser and Workspace LIFF use the same components.
 
