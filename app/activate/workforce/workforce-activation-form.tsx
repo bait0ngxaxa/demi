@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { ActivationIntroduction, ActivationSuccess } from "@/components/activation/activation-onboarding";
+import { ActivationChecking, ActivationDetails, ActivationShell, ActivationSuccess } from "@/components/activation/activation-onboarding";
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonClassName, LoadingSpinner } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
-import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { Input, inputClassName } from "@/components/ui/input";
+import { PublicFormStatus, PublicFormTitle, publicFormLabelClassName, publicFormLinkClassName } from "@/components/public-form/public-form-shell";
 import {
   initialWorkforceCompletionActionState,
   type WorkforceActivationPreviewState,
@@ -165,57 +166,48 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
   const fieldErrors = state.status === "ERROR" ? state.fieldErrors : undefined;
   const errorMessage = state.status === "ERROR" ? state.message : undefined;
 
+  // Neutral until the link's purpose is known.
+  const title = preview?.status !== "SUCCESS" ? "ตั้งรหัสผ่านบัญชี" : purpose === "RESET" ? "ตั้งรหัสผ่านใหม่" : "เปิดใช้งานบัญชี";
+  const shell = (content: ReactNode, currentStep?: 1 | 2): React.JSX.Element => (
+    <ActivationShell artwork="account-linking" currentStep={currentStep} title={title}>{content}</ActivationShell>
+  );
+
   if (state.status === "SUCCESS") {
     if (purpose !== "RESET") {
-      return <ActivationSuccess lineAccountUrl={lineAccountUrl} statusRef={terminalStatusRef} />;
+      return shell(<ActivationSuccess lineAccountUrl={lineAccountUrl} statusRef={terminalStatusRef} />, 2);
     }
-    const title = "ตั้งรหัสผ่านใหม่สำเร็จแล้ว";
-    const body = "กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่ของคุณ";
 
-    return (
-      <section className="mt-8 space-y-4">
-        <div
-          aria-describedby="workforce-activation-success-description"
-          aria-live="off"
-          aria-labelledby="workforce-activation-success-title"
-          className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          ref={terminalStatusRef}
-          role="status"
-          tabIndex={-1}
-        >
-          <Alert role="none" variant="success">
-            <h3 className="font-semibold" id="workforce-activation-success-title">{title}</h3>
-            <p className="mt-1" id="workforce-activation-success-description">{body}</p>
-          </Alert>
-        </div>
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="workforce-activation-success" role="status" statusRef={terminalStatusRef} title="ตั้งรหัสผ่านใหม่สำเร็จแล้ว" tone="success">
+          <p>กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่ของคุณ</p>
+        </PublicFormStatus>
         <Link className={buttonClassName({ className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-      </section>
+      </div>,
     );
   }
 
   if (outcomeUnconfirmed) {
-    return (
-      <section className="mt-8 space-y-4">
-        <UnknownOutcomeAlert
-          active
-          recovery={{
-            kind: "note",
-            message:
-              purpose === "RESET"
-                ? "ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้"
-                : "ยังยืนยันผลการเปิดใช้งานไม่ได้",
-            note:
-              purpose === "RESET"
-                ? "ลองเข้าสู่ระบบด้วยรหัสผ่านใหม่ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอความช่วยเหลือ"
-                : "ลองเข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่",
-          }}
-        />
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus
+          idPrefix="workforce-activation-unconfirmed"
+          role="alert"
+          title={purpose === "RESET" ? "ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้" : "ยังยืนยันผลการเปิดใช้งานไม่ได้"}
+          tone="warning"
+        >
+          <p>
+            {purpose === "RESET"
+              ? "ลองเข้าสู่ระบบด้วยรหัสผ่านใหม่ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอความช่วยเหลือ"
+              : "ลองเข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่"}
+          </p>
+        </PublicFormStatus>
         <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-      </section>
+      </div>,
     );
   }
 
@@ -223,129 +215,97 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
     state.status === "ERROR" &&
     (state.code === "CONFLICT" || state.code === "FORBIDDEN")
   ) {
-    const message = state.code === "CONFLICT"
-      ? "ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่"
-      : "ไม่สามารถดำเนินการผ่านลิงก์นี้ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอความช่วยเหลือ";
-
-    return (
-      <section className="mt-8 space-y-4">
-        <div
-          aria-describedby="workforce-activation-terminal-description"
-          aria-live="off"
-          aria-labelledby="workforce-activation-terminal-title"
-          className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          ref={terminalStatusRef}
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus
+          idPrefix="workforce-activation-terminal"
           role="status"
-          tabIndex={-1}
+          statusRef={terminalStatusRef}
+          title={state.code === "CONFLICT" ? "ลิงก์นี้ใช้ไม่ได้แล้ว" : "ไม่สามารถใช้ลิงก์นี้ได้"}
+          tone="warning"
         >
-          <Alert role="none" variant="warning">
-            <p className="font-semibold" id="workforce-activation-terminal-title">
-              {state.code === "CONFLICT" ? "ลิงก์นี้ใช้ไม่ได้แล้ว" : "ไม่สามารถใช้ลิงก์นี้ได้"}
-            </p>
-            <p className="mt-1" id="workforce-activation-terminal-description">{message}</p>
-          </Alert>
-        </div>
+          <p>
+            {state.code === "CONFLICT"
+              ? "ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่"
+              : "ไม่สามารถดำเนินการผ่านลิงก์นี้ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอความช่วยเหลือ"}
+          </p>
+        </PublicFormStatus>
         <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-      </section>
+      </div>,
     );
   }
 
   if (!token) {
-    return (
-      <div className="mt-8 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-950">
-        <p className="font-semibold">ไม่พบลิงก์เปิดใช้งาน</p>
-        <p className="mt-1">
+    return shell(
+      <PublicFormStatus idPrefix="workforce-link-missing" title="ไม่พบลิงก์เปิดใช้งาน" tone="warning">
+        <p>
           ลิงก์เปิดใช้งานใช้ได้ครั้งเดียวต่อการเปิดลิงก์ หากกลับมาหน้านี้ให้เปิดลิงก์ต้นฉบับจากข้อความหรือสแกน QR อีกครั้ง หรือขอลิงก์ใหม่จากโรงพยาบาล
         </p>
-      </div>
+      </PublicFormStatus>,
     );
   }
 
   if (!preview && previewFailedToken === token) {
-    return (
-      <div className="mt-8 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-950" role="alert">
-        <p className="font-semibold">ตรวจสอบลิงก์ไม่สำเร็จ</p>
-        <p className="mt-1">เชื่อมต่อระบบไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</p>
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="workforce-link-unchecked" role="alert" title="ตรวจสอบลิงก์ไม่สำเร็จ" tone="warning">
+          <p>เชื่อมต่อระบบไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</p>
+        </PublicFormStatus>
         <Button
-          className="mt-3"
+          className="w-full"
           onClick={() => {
             setPreviewFailedToken(null);
             setPreviewAttempt((attempt) => attempt + 1);
           }}
-          size="compact"
           variant="secondary"
         >
           ลองอีกครั้ง
         </Button>
-      </div>
+      </div>,
     );
   }
 
   if (!preview) {
-    return (
-      <p className="mt-8 text-sm leading-6 text-muted" role="status">
-        กำลังตรวจสอบลิงก์...
-      </p>
-    );
+    return shell(<ActivationChecking>กำลังตรวจสอบลิงก์...</ActivationChecking>);
   }
 
   if (preview.status === "ERROR") {
-    return (
-      <div
-        aria-describedby="workforce-link-error-description"
-        aria-live="off"
-        aria-labelledby="workforce-link-error-title"
-        className="mt-8 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-        ref={terminalStatusRef}
-        role="alert"
-        tabIndex={-1}
-      >
-        <p className="font-semibold" id="workforce-link-error-title">ไม่สามารถใช้ลิงก์นี้ได้</p>
-        <p className="mt-1" id="workforce-link-error-description">{preview.message}</p>
-        <p className="mt-1">ขอลิงก์ใหม่จากแอดมินโรงพยาบาล แล้วเปิดลิงก์อีกครั้ง</p>
-      </div>
+    return shell(
+      <PublicFormStatus idPrefix="workforce-link-error" role="alert" statusRef={terminalStatusRef} title="ไม่สามารถใช้ลิงก์นี้ได้" tone="warning">
+        <p>{preview.message}</p>
+        <p>ขอลิงก์ใหม่จากแอดมินโรงพยาบาล แล้วเปิดลิงก์อีกครั้ง</p>
+      </PublicFormStatus>,
     );
   }
 
-  return (
-    <form action={formAction} className="mt-8 space-y-5" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
-      <h2 className="text-2xl font-semibold">{purpose === "RESET" ? "ตั้งรหัสผ่านใหม่" : "เปิดใช้งานบัญชี DEMI"}</h2>
-      {purpose !== "RESET" ? <ActivationIntroduction /> : null}
-      <div className="rounded-[14px] bg-brand-soft px-4 py-3 text-sm leading-6 text-brand-deep">
-        <p>
-          {purpose === "RESET"
-            ? "รีเซ็ตรหัสผ่านของ"
-            : purpose === "CHILD_OWNER_ONBOARDING"
-              ? "เปิดใช้งานบัญชีแอดมินโรงพยาบาลของ"
-              : purpose === "PARENT_OWNER_ONBOARDING"
-                ? "เปิดใช้งานบัญชีแอดมินโรงพยาบาลของ"
-                : "เปิดใช้งานบัญชีของ"}{" "}
-          <span className="font-semibold">{preview.maskedName}</span>
-        </p>
+  const ownerInvitation = purpose === "CHILD_OWNER_ONBOARDING" || purpose === "PARENT_OWNER_ONBOARDING";
+
+  return shell(
+    <form action={formAction} className="space-y-5" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
+      <PublicFormTitle>{purpose === "RESET" ? "ตั้งรหัสผ่านใหม่" : "ตั้งรหัสผ่าน"}</PublicFormTitle>
+      <ActivationDetails
+        rows={[
+          ["ชื่อ", preview.maskedName],
+          ["บทบาท", ownerInvitation ? "แอดมินโรงพยาบาล" : null],
+          ["โรงพยาบาล", purpose === "PARENT_OWNER_ONBOARDING" ? preview.hospitalName : null],
+        ]}
+      >
         {purpose === "PARENT_OWNER_ONBOARDING" ? (
-          <p className="mt-1">
-            คำเชิญจากผู้ดูแลระบบ DEMI ให้เป็นแอดมินโรงพยาบาล{" "}
-            <span className="font-semibold">{preview.hospitalName ?? "โรงพยาบาล"}</span>{" "}
-            เมื่อเปิดใช้งาน โรงพยาบาลจะเริ่มใช้งานได้ทันที
-          </p>
+          <p className="mt-3 border-t border-border pt-3">คำเชิญจากผู้ดูแลระบบ DEMI เมื่อเปิดใช้งานบัญชี โรงพยาบาลจะเริ่มใช้งานได้ทันที</p>
         ) : null}
-        <p className="mt-1">
-          ลิงก์นี้ใช้ได้ครั้งเดียว กรุณากรอกเลขบัตรประชาชนของคุณเองและตั้งรหัสผ่านด้วยตนเอง
-          อย่าบอกให้ผู้อื่นทราบ
-        </p>
-      </div>
+      </ActivationDetails>
+      <p className="text-sm leading-6 text-text-muted">ลิงก์ใช้ได้ครั้งเดียว กรุณาเก็บรหัสผ่านเป็นความลับ</p>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="nationalId">
+        <label className={publicFormLabelClassName} htmlFor="nationalId">
           เลขบัตรประชาชน 13 หลัก
         </label>
-        <input
+        <Input
           aria-describedby={fieldErrors?.nationalId ? "nationalId-error" : undefined}
           aria-invalid={fieldErrors?.nationalId ? true : undefined}
           autoComplete="off"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
           disabled={pending}
           id="nationalId"
           inputMode="numeric"
@@ -363,14 +323,14 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
       </div>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="password">
-          รหัสผ่านใหม่
+        <label className={publicFormLabelClassName} htmlFor="password">
+          {purpose === "RESET" ? "รหัสผ่านใหม่" : "รหัสผ่าน"}
         </label>
         <PasswordInput
           aria-describedby={fieldErrors?.password ? "password-error" : "password-hint"}
           aria-invalid={fieldErrors?.password ? true : undefined}
           autoComplete="new-password"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
+          className={inputClassName}
           disabled={pending}
           id="password"
           maxLength={PASSWORD_MAX_LENGTH}
@@ -383,15 +343,15 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
             {fieldErrors.password}
           </p>
         ) : (
-          <p className="text-sm leading-6 text-muted" id="password-hint">
+          <p className="text-sm leading-6 text-text-muted" id="password-hint">
             {PASSWORD_POLICY_HINT}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="passwordConfirmation">
-          ยืนยันรหัสผ่านใหม่
+        <label className={publicFormLabelClassName} htmlFor="passwordConfirmation">
+          {purpose === "RESET" ? "ยืนยันรหัสผ่านใหม่" : "ยืนยันรหัสผ่าน"}
         </label>
         <PasswordInput
           aria-describedby={
@@ -399,7 +359,7 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
           }
           aria-invalid={fieldErrors?.passwordConfirmation ? true : undefined}
           autoComplete="new-password"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
+          className={inputClassName}
           disabled={pending}
           id="passwordConfirmation"
           maxLength={PASSWORD_MAX_LENGTH}
@@ -426,13 +386,7 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
 
       {errorMessage && !fieldErrors ? <Alert variant={legalVersionChanged ? "warning" : "danger"}>{errorMessage}</Alert> : null}
 
-      <button
-        aria-busy={pending || undefined}
-        className="flex h-12 w-full items-center justify-center rounded-[12px] bg-brand px-5 text-base font-semibold text-white shadow-[0_8px_22px_rgba(18,103,89,0.22)] transition-[background-color,box-shadow,transform] hover:bg-brand-strong hover:shadow-[0_10px_26px_rgba(18,103,89,0.28)] active:translate-y-px disabled:cursor-not-allowed disabled:bg-brand-muted disabled:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft focus-visible:ring-offset-2"
-        disabled={pending}
-        type="submit"
-      >
-        {pending ? <LoadingSpinner className="mr-2" /> : null}
+      <Button className="w-full" loading={pending} type="submit">
         {pending
           ? purpose === "RESET"
             ? "กำลังตั้งรหัสผ่าน..."
@@ -440,17 +394,13 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
           : purpose === "RESET"
             ? "ตั้งรหัสผ่านใหม่"
             : "เปิดใช้งานบัญชี"}
-      </button>
+      </Button>
 
-      <p className="text-center text-sm leading-6 text-muted">
+      <p className="text-center text-sm text-text-muted">
         มีบัญชีที่เปิดใช้งานแล้ว?{" "}
-        <Link
-          className="font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 hover:text-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
-          href="/login"
-        >
-          เข้าสู่ระบบ
-        </Link>
+        <Link className={publicFormLinkClassName} href="/login">เข้าสู่ระบบ</Link>
       </p>
-    </form>
+    </form>,
+    purpose === "RESET" ? undefined : 1,
   );
 }

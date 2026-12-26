@@ -79,7 +79,7 @@ describe("account security form presentation", () => {
     expect(markup).toContain('name="newPassword"');
     expect(markup).toContain('name="passwordConfirmation"');
     expect(markup).toContain('minLength="8"');
-    expect(markup).toContain("รหัสผ่านอย่างน้อย 8 ตัวอักษร ใช้ตัวอักษร ตัวเลข หรือภาษาไทยก็ได้");
+    expect(markup).toContain("อย่างน้อย 8 ตัวอักษร");
     expect(markup).not.toContain("authSubject");
     expect(markup).not.toContain("providerAlias");
     expect(markup).not.toContain("targetUserId");
@@ -129,9 +129,9 @@ describe("account security form presentation", () => {
   it("shows the hospital recovery instructions when no reset token is present", () => {
     const markup = renderToStaticMarkup(createElement(PublicAccountRecoveryForm, { lineRecoveryAvailable: false }));
 
-    expect(markup).toContain("ติดต่อโรงพยาบาลที่ดูแลเพื่อขอความช่วยเหลือและยืนยันตัวตน");
-    expect(markup).toContain("หากเป็นแอดมินโรงพยาบาลเพียงคนเดียวและไม่มีแอดมินคนอื่นช่วยได้");
-    expect(markup).toContain("ผู้ดูแลระบบ DEMI อีกคนช่วยกู้คืนบัญชี");
+    expect(markup).toContain("แจ้งโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและตั้งรหัสผ่านใหม่");
+    expect(markup).toContain("สำหรับแอดมินโรงพยาบาลที่ไม่มีแอดมินคนอื่น");
+    expect(markup).toContain("ผู้ดูแลระบบ DEMI อีกคนช่วยกู้คืน");
     expect(markup).not.toContain("<form");
     expect(markup).not.toContain('name="newPassword"');
     expect(markup).not.toContain("providerAlias");

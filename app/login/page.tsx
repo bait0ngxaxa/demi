@@ -14,7 +14,8 @@ import { getLineWorkspaceLiffId } from "@/lib/env/server";
 
 import { WorkspaceLiffHistory } from "../workspace-liff-history";
 import { ClearHospitalContentRecoveryOnLogin } from "./clear-hospital-content-recovery";
-import { LegalFooterLinks } from "@/components/legal/legal-acceptance-fields";
+import { PublicFormShell, PublicFormTitle, publicFormLinkClassName } from "@/components/public-form/public-form-shell";
+import { ListRow, ListSection } from "@/components/ui/list-row";
 
 import { LoginForm } from "./login-form";
 
@@ -32,7 +33,7 @@ export default async function LoginPage({
   const parsedReturnTo = loginReturnToSchema.safeParse(query.returnTo);
   const safeReturnTo = parsedReturnTo.success ? parsedReturnTo.data : null;
   const loginHint = query.reset === "1" || query.activated === "1"
-    ? "หากเพิ่งตั้งรหัสผ่าน ให้ลองเข้าสู่ระบบด้วยรหัสผ่านนั้น หากยังเข้าสู่ระบบไม่ได้ กรุณาติดต่อโรงพยาบาลที่ดูแล"
+    ? "หากเพิ่งตั้งรหัสผ่าน ให้ใช้รหัสผ่านนั้นเข้าสู่ระบบ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาล"
     : null;
   const access = await resolveCurrentActorAccess();
 
@@ -45,105 +46,36 @@ export default async function LoginPage({
   }
 
   return (
-    <main className="min-h-svh bg-canvas lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(28rem,0.95fr)]">
+    <PublicFormShell artwork="workspace-entry" mobileHeader="brand" subtitle="สำหรับโรงพยาบาล อสม. และผู้ป่วย" title="ระบบบริการสุขภาพ">
       <ClearHospitalContentRecoveryOnLogin />
       <WorkspaceLiffHistory liffId={getLineWorkspaceLiffId()} />
-      <section className="relative overflow-hidden bg-brand-deep px-6 py-8 text-white sm:px-10 lg:flex lg:min-h-svh lg:flex-col lg:justify-between lg:px-14 lg:py-12 xl:px-20">
-        <div
-          aria-hidden="true"
-          className="absolute -right-20 top-20 h-64 w-64 rounded-full border border-white/10 lg:h-96 lg:w-96"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -right-8 top-32 h-40 w-40 rounded-full border border-white/15 lg:h-64 lg:w-64"
-        />
+      <PublicFormTitle>เข้าสู่ระบบ</PublicFormTitle>
 
-        <div className="relative flex items-center gap-3">
-          <span className="h-9 w-1 rounded-full bg-brand-bright" aria-hidden="true" />
-          <span className="text-2xl font-bold tracking-[-0.03em]">DEMI</span>
-        </div>
+      {safeReturnTo === "/line/account" ? (
+        <Alert className="mt-5" variant="info">
+          <p className="font-semibold">เข้าสู่ระบบเพื่อเชื่อมบัญชี LINE</p>
+          <p className="mt-1">หลังเข้าสู่ระบบ ระบบจะกลับไปหน้าเชื่อมบัญชี LINE</p>
+        </Alert>
+      ) : null}
 
-        <div className="relative mt-14 max-w-xl lg:my-auto lg:py-16">
-          <h1 className="max-w-lg text-balance text-4xl font-semibold leading-tight tracking-[-0.03em] sm:text-5xl">
-            ระบบบริการสุขภาพสำหรับโรงพยาบาล อสม. และผู้ป่วย
-          </h1>
-          <p className="mt-5 max-w-lg text-base leading-7 text-brand-pale sm:text-lg sm:leading-8">
-            ติดตามการดูแล นัดหมาย และงานที่รับผิดชอบได้ในที่เดียว
-          </p>
-        </div>
-      </section>
+      {loginHint ? (
+        <Alert className="mt-5" variant="info">
+          <p className="font-semibold">คำแนะนำสำหรับเข้าสู่ระบบ</p>
+          <p className="mt-1">{loginHint}</p>
+        </Alert>
+      ) : null}
 
-      <section className="flex px-6 py-10 sm:px-10 lg:min-h-svh lg:items-center lg:px-14 xl:px-20">
-        <div className="mx-auto w-full max-w-md">
-          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-ink">เข้าสู่ระบบ DEMI</h2>
-          <p className="mt-3 text-base leading-7 text-muted">
-            ใช้เลขบัตรประชาชนและรหัสผ่านของบัญชีที่เปิดใช้งานแล้ว หากเป็นผู้ดูแลระบบ DEMI ให้ใช้รหัสผู้ดูแลระบบ DEMI แทนเลขบัตรประชาชน
-          </p>
+      <LoginForm applicationAccessDenied={access.status === "APPLICATION_ACCESS_DENIED"} safeReturnTo={safeReturnTo} />
 
-          {safeReturnTo === "/line/account" ? (
-            <Alert className="mt-5" variant="info">
-              <h3 className="font-semibold">อีกหนึ่งขั้นตอนก่อนใช้งานผ่าน LINE</h3>
-              <p className="mt-2">เข้าสู่ระบบ DEMI แล้วระบบจะพาคุณกลับไปเชื่อมบัญชี LINE</p>
-            </Alert>
-          ) : null}
+      <p className="mt-2 text-center text-sm">
+        <Link className={publicFormLinkClassName} href="/recover">ลืมรหัสผ่าน</Link>
+      </p>
 
-          {loginHint ? (
-            <Alert className="mt-5" variant="info">
-              <p className="font-semibold">คำแนะนำสำหรับเข้าสู่ระบบ</p>
-              <p className="mt-1">{loginHint}</p>
-            </Alert>
-          ) : null}
-
-          <LoginForm applicationAccessDenied={access.status === "APPLICATION_ACCESS_DENIED"} safeReturnTo={safeReturnTo} />
-
-          <p className="mt-5 text-sm leading-6 text-muted">
-            ต้องการกู้คืนบัญชีใช่ไหม{" "}
-            <Link
-              className="font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 hover:text-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
-              href="/recover"
-            >
-              ลืมรหัสผ่าน?
-            </Link>
-          </p>
-
-          <section aria-labelledby="login-entry-options-title" className="mt-8 border-t border-line pt-6">
-            <h3 className="text-lg font-semibold leading-7 text-ink" id="login-entry-options-title">
-              ยังไม่มีบัญชีหรือเริ่มใช้งานครั้งแรก?
-            </h3>
-            <div className="mt-4 grid gap-3">
-              <Link
-                className="group block rounded-panel border border-border bg-surface p-4 transition-colors hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-                href="/register"
-              >
-                <h4 className="font-semibold text-text group-hover:text-brand-strong">ลงทะเบียนครั้งแรก</h4>
-                <p className="mt-1 text-sm leading-6 text-text-muted">
-                  สำหรับเจ้าหน้าที่โรงพยาบาล อสม. และผู้ป่วยที่โรงพยาบาลเพิ่มข้อมูลไว้แล้ว
-                </p>
-                <span className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-strong underline underline-offset-4">
-                  เริ่มลงทะเบียน
-                </span>
-              </Link>
-              <Link
-                className="group block rounded-panel border border-border bg-surface p-4 transition-colors hover:border-action-primary hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-                href="/hospital/onboarding"
-              >
-                <h4 className="font-semibold text-text group-hover:text-brand-strong">
-                  ขอใช้งาน DEMI สำหรับโรงพยาบาล
-                </h4>
-                <p className="mt-1 text-sm leading-6 text-text-muted">
-                  สำหรับผู้แทนโรงพยาบาลแม่ข่ายที่ต้องการส่งคำขอใช้งานระบบ
-                </p>
-                <span className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand-strong underline underline-offset-4">
-                  ส่งคำขอโรงพยาบาล
-                </span>
-              </Link>
-            </div>
-          </section>
-
-          {/* LG-D1: no acceptance step at login; the documents stay one tap away. */}
-          <LegalFooterLinks className="mt-4" />
-        </div>
-      </section>
-    </main>
+      {/* LG-D1: no acceptance step at login; the shell keeps the legal documents one tap away. */}
+      <ListSection className="mt-4 border-t border-border pt-5" title="ยังไม่มีบัญชี" titleId="login-entry-options-title">
+        <ListRow href="/register" meta="เจ้าหน้าที่ อสม. และผู้ป่วย" title="ลงทะเบียนครั้งแรก" />
+        <ListRow href="/hospital/onboarding" meta="ผู้แทนโรงพยาบาลแม่ข่าย" title="ขอใช้งานสำหรับโรงพยาบาล" />
+      </ListSection>
+    </PublicFormShell>
   );
 }

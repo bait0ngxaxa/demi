@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { LINE_PASSWORD_RECOVERY_REQUEST_RESPONSE } from "@/modules/line/domain/line-password-recovery-copy";
 
 export function LinePasswordRecoveryRequestForm(): React.JSX.Element {
@@ -29,12 +31,11 @@ export function LinePasswordRecoveryRequestForm(): React.JSX.Element {
   }
 
   return (
-    <form action={submit} className="mt-5 space-y-4" aria-busy={pending}>
-      <label className="grid gap-1 text-sm font-medium text-text" htmlFor="line-recovery-national-id">
+    <form action={submit} className="mt-6 space-y-5" aria-busy={pending}>
+      <label className="grid gap-2 text-sm font-semibold text-text" htmlFor="line-recovery-national-id">
         เลขบัตรประชาชน
-        <input
+        <Input
           autoComplete="off"
-          className="min-h-12 rounded-control border border-border bg-surface px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
           id="line-recovery-national-id"
           inputMode="numeric"
           maxLength={13}
@@ -45,13 +46,9 @@ export function LinePasswordRecoveryRequestForm(): React.JSX.Element {
         />
       </label>
       <p className="text-sm leading-6 text-text-muted">กรอกเลขบัตรประชาชนของเจ้าของบัญชี ระบบจะไม่แจ้งว่าพบหรือไม่พบบัญชี</p>
-      <button
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring"
-        disabled={pending}
-        type="submit"
-      >
+      <Button className="w-full" loading={pending} type="submit">
         {pending ? "กำลังส่งคำขอ…" : "ขอลิงก์ตั้งรหัสผ่านใหม่"}
-      </button>
+      </Button>
       {message ? <p className="text-sm leading-6 text-text" role="status" aria-live="polite">{message}</p> : null}
     </form>
   );

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { HOME_HERO_ARTWORK, PAGE_HEADER_ARTWORK, PAGE_HEADER_GLYPH_TILE } from "@/components/artwork/header-artwork-size";
+import { PublicFormFrame, type PublicFormMobileHeader } from "@/components/public-form/public-form-frame";
 
 import { classNames } from "./class-names";
 import { MobileTopBarSkeleton } from "./mobile-top-bar-skeleton";
@@ -259,47 +260,40 @@ export function DetailSkeleton({
 export function PublicFormSkeleton({
   label,
   variant = "compact",
+  mobileHeader = "task",
 }: {
   label: string;
   variant?: "compact" | "wide";
+  mobileHeader?: PublicFormMobileHeader;
 }): React.JSX.Element {
+  const wide = variant === "wide";
   return (
     <LoadingRegion label={label}>
-      <main
-        className={classNames(
-          "min-h-svh bg-canvas text-ink lg:grid",
-          variant === "wide"
-            ? "lg:grid-cols-[minmax(20rem,0.7fr)_minmax(0,1.3fr)]"
-            : "lg:grid-cols-[minmax(0,1fr)_minmax(28rem,0.8fr)]",
+      <PublicFormFrame
+        mobileHeader={mobileHeader}
+        mobileTitle={<Skeleton className={mobileHeader === "brand" ? "h-14 w-32" : "h-7 w-44 max-w-full"} />}
+        panelContent={(
+          <div aria-hidden="true">
+            <Skeleton className="mt-6 h-10 w-4/5" />
+            <Skeleton className={classNames("mt-7 w-3/5", wide ? "h-36" : "h-8")} />
+          </div>
         )}
+        panelFooter={<Skeleton className="h-11 w-72 max-w-full" />}
+        width={wide ? "wide" : "default"}
       >
-        <section aria-hidden="true" className="bg-brand-deep px-6 py-8 sm:px-10 lg:flex lg:min-h-svh lg:flex-col lg:justify-between lg:px-14 lg:py-12 xl:px-20">
-          <Skeleton className="h-9 w-24" tone="inverse" />
-          <div className="mt-14 max-w-xl lg:my-auto lg:py-16">
-            <Skeleton className="h-12 w-full max-w-lg" tone="inverse" />
-            <Skeleton className="mt-4 h-12 w-4/5 max-w-md" tone="inverse" />
-            <Skeleton className="mt-6 h-5 w-full max-w-lg" tone="inverse" />
-            <Skeleton className="mt-3 h-5 w-3/4 max-w-md" tone="inverse" />
+        <div aria-hidden="true">
+          <Skeleton className="h-8 w-3/5 sm:h-9" />
+          <div className="mt-6 space-y-5">
+            {Array.from({ length: wide ? 4 : 2 }, (_, index) => (
+              <div key={index}>
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="mt-2 h-12 w-full" />
+              </div>
+            ))}
+            <Skeleton className="h-12 w-full" />
           </div>
-          <Skeleton className="mt-12 hidden h-4 w-72 lg:block" tone="inverse" />
-        </section>
-        <section aria-hidden="true" className="flex px-6 py-10 sm:px-10 lg:min-h-svh lg:items-center lg:px-14 xl:px-20">
-          <div className={classNames("mx-auto w-full", variant === "wide" ? "max-w-2xl" : "max-w-md")}>
-            <Skeleton className="h-9 w-3/5" />
-            <Skeleton className="mt-4 h-4 w-full" />
-            <Skeleton className="mt-2 h-4 w-4/5" />
-            <div className="mt-8 space-y-5 rounded-dialog border border-border bg-surface p-5 sm:p-7">
-              {Array.from({ length: variant === "wide" ? 4 : 2 }, (_, index) => (
-                <div key={index}>
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="mt-2 h-12 w-full" />
-                </div>
-              ))}
-              <Skeleton className="h-12 w-full" />
-            </div>
-          </div>
-        </section>
-      </main>
+        </div>
+      </PublicFormFrame>
     </LoadingRegion>
   );
 }

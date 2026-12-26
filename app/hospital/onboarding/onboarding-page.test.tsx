@@ -19,18 +19,9 @@ vi.mock("./onboarding-form", () => ({
 
 import HospitalOnboardingPage from "./page";
 
-describe("Hospital onboarding language", () => {
+describe("Hospital onboarding page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it("describes the Hospital list as available in DEMI and keeps approval pending", async () => {
-    const markup = renderToStaticMarkup(await HospitalOnboardingPage());
-
-    expect(markup).toContain("ขอใช้งาน DEMI สำหรับโรงพยาบาล");
-    expect(markup).toContain("รายชื่อในระบบ");
-    expect(markup).toContain("บัญชีจะเข้าใช้งานได้เมื่อคำขอได้รับอนุมัติ");
-    expect(markup).not.toContain("DEMI รับรอง");
   });
 
   it("ships no Hospital registry with the page: the applicant searches on the server", async () => {

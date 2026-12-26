@@ -41,9 +41,7 @@ describe("password policy", () => {
   });
 
   it("tells the person why, in Thai", () => {
-    expect(PASSWORD_POLICY_HINT).toBe(
-      "รหัสผ่านอย่างน้อย 8 ตัวอักษร ใช้ตัวอักษร ตัวเลข หรือภาษาไทยก็ได้ ไม่ต้องมีอักขระพิเศษ แนะนำให้ใช้วลีที่จำง่ายแต่เดายาก",
-    );
+    expect(PASSWORD_POLICY_HINT).toBe("อย่างน้อย 8 ตัวอักษร");
     expect(passwordPolicyMessage("PASSWORD_TOO_SHORT")).toBe("รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร");
     expect(passwordPolicyMessage("PASSWORD_TOO_LONG")).toBe(PASSWORD_LENGTH_MESSAGE);
     expect(passwordPolicyMessage("PASSWORD_BLOCKLISTED")).toBe(PASSWORD_BLOCKLISTED_MESSAGE);

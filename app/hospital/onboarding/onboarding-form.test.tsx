@@ -136,6 +136,13 @@ async function fillValidOnboardingForm(): Promise<void> {
 }
 
 describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
+  it("says before the request is sent that sign-in waits for approval", () => {
+    renderForm(hospitalOptions());
+    expect(container.querySelector("h1")?.textContent).toBe("ส่งคำขอ");
+    expect(container.textContent).toContain("เข้าสู่ระบบได้หลังคำขอได้รับอนุมัติ");
+    expect(container.textContent).not.toContain("DEMI รับรอง");
+  });
+
   it("LG-D4/LG-D6: requires the Terms + Privacy box and offers no consents to an OWNER applicant", () => {
     renderForm(hospitalOptions());
     expect(container.querySelector<HTMLInputElement>('input[name="acceptLegal"]')?.required).toBe(true);
@@ -269,11 +276,14 @@ describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
     renderForm(hospitalOptions());
     await fillValidOnboardingForm();
 
+    const steps = () => [...container.querySelectorAll('ol[aria-label="ขั้นตอน"] > li')].map((item) => item.getAttribute("aria-current"));
+    expect(steps()).toEqual(["step", null, null]);
+    expect(container.textContent).not.toMatch(/ขั้นตอนที่ \d/u);
     await submitOnboardingForm();
 
-    expect(container.textContent).toContain("ส่งคำขอเรียบร้อยแล้ว");
-    expect(container.textContent).toContain("ระบบได้รับคำขอของคุณแล้ว");
-    expect(container.textContent).toContain("ระบบได้รับคำขอของคุณแล้ว กรุณารอผู้ดูแลระบบ DEMI ตรวจสอบและอนุมัติก่อนเข้าสู่ระบบ");
+    expect(steps()).toEqual([null, "step", null]);
+    expect(container.querySelector("h1")?.textContent).toBe("ส่งคำขอแล้ว");
+    expect(container.textContent).toContain("กรุณารอผู้ดูแลระบบ DEMI ตรวจสอบและอนุมัติก่อนเข้าสู่ระบบ");
     expect(container.querySelector('a[href="/login"]')?.textContent).toContain("กลับไปหน้าเข้าสู่ระบบ");
     expect(container.querySelector("form")).toBeNull();
     const status = container.querySelector('[role="status"]');

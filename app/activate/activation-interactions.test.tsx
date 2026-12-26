@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (!container.textContent?.includes("เปิดใช้งานบัญชีสำเร็จ!")) {
+  if (!container.textContent?.includes("เปิดใช้งานบัญชีแล้ว")) {
     expect(container.querySelector('a[href^="https://liff.line.me/"]')).toBeNull();
   }
   act(() => root.unmount());
@@ -174,7 +174,7 @@ describe("Patient activation form", () => {
     });
 
     expect(mocks.details).toHaveBeenCalledTimes(2);
-    expect(container.textContent).toContain("บัญชีสำหรับ สมหญิง ใจดี");
+    expect(container.querySelector("dl")?.textContent).toContain("ชื่อสมหญิง ใจดี");
   });
 
   it("keeps an unconfirmed activation from being submitted again", async () => {
@@ -291,9 +291,8 @@ describe("Patient activation form", () => {
       expect(mocks.login).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/activate/patient");
       expect(window.location.hash).toBe("");
-      expect(container.textContent).toContain("เปิดใช้งานบัญชีสำเร็จ!");
-      expect(container.textContent).toContain("บัญชี DEMI ของคุณพร้อมใช้งานแล้ว");
-      expect(container.querySelector('a[href="/login"]')?.textContent).toContain("เข้าสู่ระบบผ่านเว็บก่อน");
+      expect(container.textContent).toContain("เปิดใช้งานบัญชีแล้ว");
+      expect(container.querySelector('a[href="/login"]')?.textContent).toContain("เข้าสู่ระบบ");
       expect(container.querySelector("form")).toBeNull();
       expect(status?.getAttribute("aria-live")).toBe("off");
       expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
@@ -326,7 +325,7 @@ describe("Patient activation form", () => {
       purpose: "ACTIVATION" as const,
       label: "เปิดใช้งานบัญชี",
       pendingLabel: "กำลังเปิดใช้งานบัญชี...",
-      successTitle: "เปิดใช้งานบัญชีสำเร็จ!",
+      successTitle: "เปิดใช้งานบัญชีแล้ว",
     },
     {
       purpose: "RESET" as const,
@@ -338,7 +337,7 @@ describe("Patient activation form", () => {
       purpose: "CHILD_OWNER_ONBOARDING" as const,
       label: "เปิดใช้งานบัญชี",
       pendingLabel: "กำลังเปิดใช้งานบัญชี...",
-      successTitle: "เปิดใช้งานบัญชีสำเร็จ!",
+      successTitle: "เปิดใช้งานบัญชีแล้ว",
     },
   ])("shows a purpose-specific confirmed completion for $purpose", async ({ purpose, label, pendingLabel, successTitle }) => {
     window.history.replaceState(null, "", "/activate/workforce#token-1");
@@ -354,7 +353,7 @@ describe("Patient activation form", () => {
       root.render(createElement(WorkforceActivationForm, { legal: accountCreationLegalViewFixture(), lineAccountUrl: "https://liff.line.me/1234567890-Test" }));
       await Promise.resolve();
     });
-    expect(Boolean(container.querySelector('ol[aria-label="ขั้นตอนเริ่มใช้งาน DEMI"]'))).toBe(purpose !== "RESET");
+    expect(Boolean(container.querySelector('ol[aria-label="ขั้นตอน"]'))).toBe(purpose !== "RESET");
     container.querySelector<HTMLInputElement>("#nationalId")!.value = "1000000000009";
     container.querySelector<HTMLInputElement>("#password")!.value = "a-strong-password";
     container.querySelector<HTMLInputElement>("#passwordConfirmation")!.value = "a-strong-password";
@@ -373,9 +372,9 @@ describe("Patient activation form", () => {
     });
 
     expect(container.textContent).toContain(successTitle);
-    expect(container.querySelector('a[href="/login"]')?.textContent).toContain(purpose === "RESET" ? "ไปหน้าเข้าสู่ระบบ" : "เข้าสู่ระบบผ่านเว็บก่อน");
+    expect(container.querySelector('a[href="/login"]')?.textContent).toContain(purpose === "RESET" ? "ไปหน้าเข้าสู่ระบบ" : "เข้าสู่ระบบ");
     expect(Boolean(container.querySelector('a[href^="https://liff.line.me/"]'))).toBe(purpose !== "RESET");
-    expect(container.textContent?.includes("ขั้นตอนถัดไป: เชื่อม LINE")).toBe(purpose !== "RESET");
+    expect(container.querySelector('li[aria-current="step"]')?.textContent?.includes("เชื่อมบัญชี LINE") ?? false).toBe(purpose !== "RESET");
     expect(container.querySelector("form")).toBeNull();
     const status = container.querySelector('[role="status"]');
     expect(status?.getAttribute("aria-live")).toBe("off");
@@ -397,8 +396,12 @@ describe("Patient activation form", () => {
       await Promise.resolve();
     });
 
-    expect(container.textContent).toContain("เปิดใช้งานบัญชีแอดมินโรงพยาบาลของ ส*** ใจ***");
-    expect(container.textContent).toContain("คำเชิญจากผู้ดูแลระบบ DEMI ให้เป็นแอดมินโรงพยาบาล โรงพยาบาลชุมชนใหม่");
+    const account = container.querySelector("dl")?.textContent;
+    expect(account).toContain("ชื่อส*** ใจ***");
+    expect(account).toContain("บทบาทแอดมินโรงพยาบาล");
+    expect(account).toContain("โรงพยาบาลโรงพยาบาลชุมชนใหม่");
+    expect(container.textContent).toContain("คำเชิญจากผู้ดูแลระบบ DEMI เมื่อเปิดใช้งานบัญชี");
+    expect(container.textContent).toContain("โรงพยาบาลจะเริ่มใช้งานได้ทันที");
     expect(container.querySelector("#nationalId")).not.toBeNull();
   });
 
@@ -412,7 +415,7 @@ describe("Patient activation form", () => {
     container.querySelector<HTMLInputElement>("#passwordConfirmation")!.value = "a-strong-password";
     checkLegalAcceptance();
     await act(async () => buttonByText("เปิดใช้งานบัญชี").click());
-    expect(container.textContent).not.toContain("เปิดใช้งานบัญชีสำเร็จ!");
+    expect(container.textContent).not.toContain("เปิดใช้งานบัญชีแล้ว");
     expect(container.querySelector('a[href^="https://liff.line.me/"]')).toBeNull();
     expect(mocks.completeWorkforce).toHaveBeenCalledOnce();
   });
@@ -476,5 +479,85 @@ describe("Patient activation form", () => {
     expect(container.querySelector('[role="alert"]')?.getAttribute("aria-live")).toBe("off");
     expect(document.activeElement).toBe(container.querySelector('[role="alert"]'));
     expect(container.querySelector("form")).toBeNull();
+  });
+});
+
+describe("activation steps follow the link", () => {
+  const legal = accountCreationLegalViewFixture();
+  const steps = () => [...container.querySelectorAll('ol[aria-label="ขั้นตอน"] > li')].map((item) => item.getAttribute("aria-current"));
+  const counter = () => /ขั้นตอนที่ \d+ จาก \d+/u.exec(container.textContent ?? "")?.[0] ?? null;
+  const title = () => {
+    const headings = [...container.querySelectorAll("h1")].map(({ textContent }) => textContent);
+    expect(headings).toHaveLength(1);
+    return headings[0];
+  };
+  const details = { status: "AVAILABLE", displayName: "สมหญิง ใจดี", hospitalName: "โรงพยาบาลทดสอบ", activationExpiresAt: "2026-10-16T00:00:00.000Z" };
+  async function open(kind: "patient" | "workforce", token = "#token-1"): Promise<void> {
+    window.history.replaceState(null, "", `/activate/${kind}${token}`);
+    await act(async () => {
+      root.render(createElement(kind === "patient" ? PatientActivationForm : WorkforceActivationForm, { legal, lineAccountUrl: null }));
+      await Promise.resolve();
+    });
+  }
+  function expectNoSteps(): void {
+    expect(steps()).toEqual([]);
+    expect(counter()).toBeNull();
+  }
+
+  it("shows none while the link is being checked, and the checking text is the title", async () => {
+    mocks.details.mockReturnValue(new Promise(() => {}));
+    await open("patient");
+    expect(title()).toBe("กำลังตรวจสอบลิงก์เปิดใช้งาน...");
+    expect(container.querySelector('[role="status"] h1')).not.toBeNull();
+    expectNoSteps();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    mocks.previewWorkforce.mockReturnValue(new Promise(() => {}));
+    await open("workforce");
+    expect(container.querySelector('[role="status"] h1')?.textContent).toBe("กำลังตรวจสอบลิงก์...");
+    expect(container.textContent).toContain("ตั้งรหัสผ่านบัญชี");
+    expectNoSteps();
+  });
+
+  it.each([
+    ["patient", "", "ไม่พบลิงก์เปิดใช้งาน"],
+    ["workforce", "", "ไม่พบลิงก์เปิดใช้งาน"],
+    ["patient", "#token-1", "ลิงก์เปิดใช้งานไม่ถูกต้องหรือหมดอายุ"],
+    ["workforce", "#token-1", "ไม่สามารถใช้ลิงก์นี้ได้"],
+  ] as const)("shows none on %s for a missing or invalid link (%s)", async (kind, token, expected) => {
+    mocks.details.mockResolvedValue({ status: "INVALID", message: "ลิงก์เปิดใช้งานไม่ถูกต้องหรือหมดอายุ" });
+    mocks.previewWorkforce.mockResolvedValue({ status: "ERROR", message: "ลิงก์หมดอายุหรือถูกใช้แล้ว" });
+    await open(kind, token);
+    expect(title()).toBe(expected);
+    expectNoSteps();
+  });
+
+  it.each([
+    [{ status: "SUCCESS" }, "เปิดใช้งานบัญชีแล้ว", [null, "step"]],
+    [{ status: "ERROR", code: "CONFLICT", message: "x" }, "ลิงก์นี้ใช้ไม่ได้แล้ว", []],
+    [{ status: "ERROR", code: "UNAVAILABLE", message: "x" }, "ยังยืนยันผลการเปิดใช้งานไม่ได้", []],
+  ])("moves from step 1 to the true state for %o", async (result, expectedTitle, expectedSteps) => {
+    mocks.details.mockResolvedValue(details);
+    mocks.completePatient.mockResolvedValue(result);
+    await open("patient");
+    expect(title()).toBe("ตั้งรหัสผ่าน");
+    expect(steps()).toEqual(["step", null]);
+    expect(counter()).toBe("ขั้นตอนที่ 1 จาก 2");
+    container.querySelector<HTMLInputElement>("#patient-password")!.value = "a-strong-password";
+    container.querySelector<HTMLInputElement>("#patient-password-confirmation")!.value = "a-strong-password";
+    checkLegalAcceptance();
+    await act(async () => buttonByText("เปิดใช้งานบัญชี").click());
+    expect(title()).toBe(expectedTitle);
+    expect(steps()).toEqual(expectedSteps);
+  });
+
+  it("keeps a password RESET link free of steps, LINE and the legal box", async () => {
+    mocks.previewWorkforce.mockResolvedValue({ status: "SUCCESS", maskedName: "ส***", purpose: "RESET" });
+    await open("workforce");
+    expect(title()).toBe("ตั้งรหัสผ่านใหม่");
+    expect(container.textContent).not.toContain("LINE");
+    expect(container.querySelector('input[name="acceptLegal"]')).toBeNull();
+    expectNoSteps();
   });
 });
