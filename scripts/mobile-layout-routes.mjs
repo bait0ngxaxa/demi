@@ -131,6 +131,8 @@ export const ROUTES = [
   { role: "PUBLIC", page: "/activate/patient", path: "/activate/patient" },
   { role: "PUBLIC", page: "/activate/workforce", path: "/activate/workforce" },
   { role: "PUBLIC", page: "/hospital/onboarding", path: "/hospital/onboarding" },
+  // Where a relative without an account signs up; without a token it shows its invalid-link state.
+  { role: "PUBLIC", page: "/app/family/invitations", path: "/app/family/invitations" },
   { role: "PUBLIC", page: "/line/account", path: "/line/account" },
   { role: "PUBLIC", page: "/line/account/recover", path: "/line/account/recover" },
   { role: "PUBLIC", page: "/legal/[kind]", path: "/legal/terms" },
