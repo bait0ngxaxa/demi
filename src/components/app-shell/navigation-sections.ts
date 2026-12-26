@@ -1,4 +1,4 @@
-import type { ApplicationWorkspaceContext, NavigationSectionId } from "./navigation-types";
+import type { ApplicationNavigationItem, NavigationSectionId } from "./navigation-types";
 
 /**
  * UI-4 single source of truth for desktop sidebar and mobile More section order; `account` is last.
@@ -7,23 +7,20 @@ import type { ApplicationWorkspaceContext, NavigationSectionId } from "./navigat
 export const NAVIGATION_SECTION_ORDER: readonly NavigationSectionId[] = [
   "primary",
   "top-menu",
+  "services-knowledge",
   "home",
   "care",
-  "health-records",
-  "registration",
   "review-queue",
   "reports-info",
   "administration",
+  "governance",
   "account",
 ];
 
-/** Who the administration section serves; an actor may hold both Hospital and platform governance tools. */
-export type NavigationAdministrationScope = "hospital" | "platform" | "both";
-
+/** `items` only decides whether the reading section also holds the Hospital report. */
 export function getNavigationSectionLabel(
   id: NavigationSectionId,
-  workspace: ApplicationWorkspaceContext,
-  administrationScope: NavigationAdministrationScope = "hospital",
+  items: readonly Pick<ApplicationNavigationItem, "href">[],
 ): string | null {
   switch (id) {
     case "primary":
@@ -31,22 +28,18 @@ export function getNavigationSectionLabel(
       return null;
     case "top-menu":
       return "เมนูด่วน";
+    case "services-knowledge":
+      return "บริการและความรู้";
     case "care":
-      return workspace === "personal" ? "การดูแลของฉัน" : "ดูแลผู้ป่วย";
-    case "health-records":
-      return "บันทึกสุขภาพ";
-    case "registration":
-      return "นำเข้าผู้ป่วย";
+      return "ดูแลผู้ป่วย";
     case "review-queue":
       return "คำขอรอตรวจ";
     case "reports-info":
-      return workspace === "personal" ? "ข่าวสารและความรู้" : "รายงานและข้อมูล";
+      return items.some(({ href }) => href === "/app/hospitals/reporting") ? "รายงานและข่าวสาร" : "ข่าวสารและติดต่อ";
     case "administration":
-      return administrationScope === "platform"
-        ? "กำกับดูแล"
-        : administrationScope === "both"
-          ? "บริหารโรงพยาบาลและกำกับดูแล"
-          : "บริหารโรงพยาบาล";
+      return "บริหารโรงพยาบาล";
+    case "governance":
+      return "กำกับดูแล";
     case "account":
       return "บัญชีและช่วยเหลือ";
   }

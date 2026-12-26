@@ -106,9 +106,7 @@ function simulateRuntimeEnvironment(environment: Readonly<Record<string, string>
 const personalSections = [
   ["primary", null, ["/app/personal", "/app/personal/health", "/app/personal/appointments", "/app/personal/care", "/app/more"]],
   ["top-menu", "เมนูด่วน", ["/app/personal/appointments?tab=history", "/app/family", "/app/personal/medications", "/app/personal/wellness", "/app/personal#personal-hospital-contact"]],
-  ["care", "การดูแลของฉัน", ["/app/personal/services"]],
-  ["health-records", "บันทึกสุขภาพ", ["/app/personal/measurements"]],
-  ["reports-info", "ข่าวสารและความรู้", ["/app/personal/news", "/app/personal/knowledge"]],
+  ["services-knowledge", "บริการและความรู้", ["/app/personal/services", "/app/personal/measurements", "/app/personal/news", "/app/personal/knowledge"]],
 ] as const;
 const patientAccount = ["account", "บัญชีและช่วยเหลือ", ["/app/personal/profile", "/app/settings", "/app/support"]] as const;
 const workAccount = ["account", "บัญชีและช่วยเหลือ", ["/app/family", "/app/settings", "/app/support"]] as const;
@@ -118,26 +116,26 @@ const adminWorkAccount = ["account", "บัญชีและช่วยเห
 // CT-D2 (2026-10-29): จัดบริการ replaces the OSM "รอติดตาม" queue. OSM-SCREENING-IN-ROUND1 (2026-11-20): "รอคัดกรอง"
 // is gone too; screening is recorded in Program round 1 inside จัดบริการ.
 const osmCare = ["care", "ดูแลผู้ป่วย", ["/app/appointments", "/app/patients/assigned", "/app/services"]] as const;
-const osmReports = ["reports-info", "รายงานและข้อมูล", ["/app/hospitals/content", "/app/hospitals/contacts"]] as const;
-const staffRegistration = ["registration", "นำเข้าผู้ป่วย", ["/app/patients/provision"]] as const;
-const ownerAdministration = ["/app/users", "/app/hospitals/settings", "/app/hospitals/knowledge"];
-const ownerSections = (areas: boolean) => [
+const osmReports = ["reports-info", "ข่าวสารและติดต่อ", ["/app/hospitals/content", "/app/hospitals/contacts"]] as const;
+const ownerOnly = ["/app/users", "/app/hospitals/network", "/app/hospitals/settings", "/app/hospitals/knowledge"];
+const memberCare = ["/app/appointments", "/app/appointments/new", "/app/patients", "/app/services", "/app/patients/service-requests", "/app/patients/assign-osm"];
+const ownerReports = ["reports-info", "รายงานและข่าวสาร", ["/app/hospitals/reporting", "/app/hospitals/content", "/app/hospitals/knowledge", "/app/hospitals/contacts"]] as const;
+const platformGovernance = ["governance", "กำกับดูแล", ["/app/admin/hospitals", "/app/admin/reporting", "/app/admin/recovery", "/app/admin/legal"]] as const;
+// WB-DF-14 (Product Owner 2026-10-26): the OWNER support inbox is removed; reports go to the platform ADMIN.
+const platformReviewQueue = ["review-queue", "คำขอรอตรวจ", ["/app/admin/hospital-onboarding", "/app/admin/support"]] as const;
+const ownerSections = (network: boolean) => [
   ["home", null, ["/app"]],
-  ["care", "ดูแลผู้ป่วย", ["/app/appointments", "/app/patients", "/app/patients/assign-osm", "/app/services", "/app/appointments/new"]],
-  staffRegistration,
-  // WB-DF-14 (Product Owner 2026-10-26): the OWNER support inbox is removed; reports go to the platform ADMIN.
-  ["review-queue", "คำขอรอตรวจ", ["/app/patients/service-requests"]],
-  ["reports-info", "รายงานและข้อมูล", ["/app/hospitals/reporting", "/app/hospitals/content", "/app/hospitals/contacts"]],
-  ["administration", "บริหารโรงพยาบาล", [...ownerAdministration, ...(areas ? ["/app/hospitals/network"] : [])]],
+  ["care", "ดูแลผู้ป่วย", [...memberCare, "/app/patients/provision"]],
+  ownerReports,
+  ["administration", "บริหารโรงพยาบาล", ["/app/users", ...(network ? ["/app/hospitals/network"] : []), "/app/hospitals/settings"]],
   workAccount,
 ] as const;
 // ADR-0026: a MEMBER has the OWNER's operational entries (OSM assignment, request review, reports) and no
 // Hospital or user management (no import, no administration section).
 const memberSections = () => [
   ["home", null, ["/app"]],
-  ["care", "ดูแลผู้ป่วย", ["/app/appointments", "/app/patients", "/app/patients/assign-osm", "/app/services", "/app/appointments/new"]],
-  ["review-queue", "คำขอรอตรวจ", ["/app/patients/service-requests"]],
-  ["reports-info", "รายงานและข้อมูล", ["/app/hospitals/reporting", "/app/hospitals/content", "/app/hospitals/contacts"]],
+  ["care", "ดูแลผู้ป่วย", memberCare],
+  ["reports-info", "รายงานและข่าวสาร", ["/app/hospitals/reporting", "/app/hospitals/content", "/app/hospitals/contacts"]],
   workAccount,
 ] as const;
 
@@ -204,9 +202,8 @@ const cases: Case[] = [
     workspaces: [],
     expected: { work: [
       ["home", null, ["/app"]],
-      // WB-DF-14 (Product Owner 2026-10-26): the platform ADMIN receives usage-problem reports.
-      ["review-queue", "คำขอรอตรวจ", ["/app/admin/hospital-onboarding", "/app/admin/support"]],
-      ["administration", "กำกับดูแล", ["/app/admin/hospitals", "/app/admin/reporting", "/app/admin/recovery", "/app/admin/legal"]],
+      platformReviewQueue,
+      platformGovernance,
     ] },
   },
   {
@@ -216,12 +213,11 @@ const cases: Case[] = [
     // Request review policy denies ADMIN, exactly as before UI-4.
     expected: { work: [
       ["home", null, ["/app"]],
-      ["care", "ดูแลผู้ป่วย", ["/app/appointments", "/app/patients", "/app/patients/assign-osm", "/app/services", "/app/appointments/new"]],
-      staffRegistration,
-      // WB-DF-14 (Product Owner 2026-10-26): ADMIN inbox only; no OWNER inbox and no submit entry for ADMIN.
-      ["review-queue", "คำขอรอตรวจ", ["/app/admin/hospital-onboarding", "/app/admin/support"]],
-      ["reports-info", "รายงานและข้อมูล", ["/app/admin/reporting", "/app/hospitals/reporting", "/app/hospitals/content", "/app/hospitals/knowledge", "/app/hospitals/contacts"]],
-      ["administration", "บริหารโรงพยาบาลและกำกับดูแล", ["/app/users", "/app/hospitals/settings", "/app/admin/hospitals", "/app/admin/recovery", "/app/admin/legal"]],
+      ["care", "ดูแลผู้ป่วย", ["/app/appointments", "/app/appointments/new", "/app/patients", "/app/services", "/app/patients/assign-osm", "/app/patients/provision"]],
+      platformReviewQueue,
+      ownerReports,
+      ["administration", "บริหารโรงพยาบาล", ["/app/users", "/app/hospitals/settings"]],
+      platformGovernance,
       adminWorkAccount,
     ] },
   },
@@ -303,8 +299,8 @@ describe("UI-4 task-based navigation per actor", () => {
     ]));
     expect(memberHrefs).not.toContain("/app/patients?task=screening");
     expect(memberHrefs).not.toContain("/app/patients?task=followup");
-    for (const href of ownerAdministration) expect(memberHrefs).not.toContain(href);
-    expect(memberHrefs).not.toEqual(expect.arrayContaining(ownerAdministration));
+    for (const href of ownerOnly) expect(memberHrefs).not.toContain(href);
+    expect(memberHrefs).not.toEqual(expect.arrayContaining(ownerOnly));
     expect(memberHrefs).not.toEqual(expect.arrayContaining([
       "/app/patients/provision",
       "/app/patients/activation",
@@ -336,7 +332,7 @@ describe("UI-4 task-based navigation per actor", () => {
     const groups = project(actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(hospitalId, membershipType)] }));
     const care = groups.filter(({ id }) => id === "care");
     expect(care).toHaveLength(1);
-    expect(care[0]?.items.length).toBeLessThanOrEqual(6);
+    expect(care[0]?.items.filter(({ kind }) => kind !== "action").length).toBeLessThanOrEqual(6);
   });
 
   it("keeps all existing OSM care entries alongside OWNER tasks for a mixed account", () => {
@@ -347,11 +343,13 @@ describe("UI-4 task-based navigation per actor", () => {
     }));
     expect(groups.find(({ id }) => id === "care")?.items.map(({ href }) => href)).toEqual([
       "/app/appointments",
+      "/app/appointments/new",
       "/app/patients/assigned",
       "/app/patients",
-      "/app/patients/assign-osm",
       "/app/services",
-      "/app/appointments/new",
+      "/app/patients/service-requests",
+      "/app/patients/assign-osm",
+      "/app/patients/provision",
     ]);
   });
 
@@ -424,8 +422,17 @@ describe("UI-4 task-based navigation per actor", () => {
   it("keeps sections at six items or fewer for every projected actor", () => {
     for (const { subject, workspaces } of cases) {
       for (const group of project(subject, workspaces)) {
-        expect(group.items.length, `${group.id}`).toBeLessThanOrEqual(6);
+        // An action is a button in the sidebar, not a menu.
+        expect(group.items.filter(({ kind }) => kind !== "action").length, `${group.id}`).toBeLessThanOrEqual(6);
       }
+    }
+  });
+
+  it("marks only นัดหมายใหม่ as an action, for the actors that may create an appointment", () => {
+    for (const { subject, workspaces } of cases) {
+      const items = project(subject, workspaces).flatMap((group) => group.items);
+      expect(items.filter(({ kind }) => kind === "action").map(({ href }) => href))
+        .toEqual(items.some(({ href }) => href === "/app/appointments/new") ? ["/app/appointments/new"] : []);
     }
   });
 
@@ -617,7 +624,7 @@ describe("application navigation visibility (unchanged policies)", () => {
 
       expect(labels("primary", "personal")).toEqual(bottom);
       // UI-01 rev. 2026-11-20 (owner): the service request page is the hub's "ขอรับบริการ" action, same route.
-      expect(groups.find((group) => group.id === "care" && group.workspace === "personal")?.items).toEqual(expect.arrayContaining([expect.objectContaining({ href: "/app/personal/services", label: "ขอรับบริการ" })]));
+      expect(groups.find((group) => group.id === "services-knowledge" && group.workspace === "personal")?.items).toEqual(expect.arrayContaining([expect.objectContaining({ href: "/app/personal/services", label: "ขอรับบริการ" })]));
       // Owner decision 2026-11-19: an account that also holds ADMIN loses only ครอบครัวของฉัน.
       expect(labels("top-menu", "personal")).toEqual((roles as readonly Role[]).includes(Role.ADMIN) ? top.filter((label) => label !== "ครอบครัวของฉัน") : top);
       expect(labels("primary", "work")).toEqual([]);
@@ -634,13 +641,11 @@ describe("application navigation visibility (unchanged policies)", () => {
     }
   });
 
-  it("keeps provisioning in registration and removes the standalone activation entry", () => {
-    const registration = project(actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(hospitalId, MembershipType.OWNER)] }))
-      .find(({ id }) => id === "registration");
+  it("keeps provisioning in patient care and removes the standalone activation entry", () => {
+    const care = project(actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(hospitalId, MembershipType.OWNER)] }))
+      .find(({ id }) => id === "care");
 
-    expect(registration?.items.map(({ href, label }) => [href, label])).toEqual([
-      ["/app/patients/provision", "นำเข้าผู้ป่วย"],
-    ]);
+    expect(care?.items.at(-1)).toMatchObject({ href: "/app/patients/provision", label: "นำเข้าผู้ป่วย" });
     expect(allHrefs(project(actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(hospitalId, MembershipType.OWNER)] })))).not.toContain("/app/patients/activation");
     expect(allHrefs(project(actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(hospitalId, MembershipType.OWNER)] })))).toContain("/app/users");
   });
@@ -649,7 +654,7 @@ describe("application navigation visibility (unchanged policies)", () => {
     const groups = project(actor({ roles: [Role.OSM], osmHospitalRelationships: [osm(hospitalId)] }));
 
     expect(groups.find(({ id }) => id === "care")?.items.find(({ href }) => href === "/app/patients/provision")?.label).toBeUndefined();
-    expect(groups.some(({ id }) => id === "registration")).toBe(false);
+    expect(allHrefs(groups)).not.toContain("/app/patients/provision");
     expect(allHrefs(groups)).not.toContain("/app/patients");
     expect(allHrefs(groups)).not.toContain("/app/patients/activation");
   });

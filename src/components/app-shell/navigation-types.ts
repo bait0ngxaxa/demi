@@ -5,18 +5,19 @@ export type ApplicationWorkspaceContext = "personal" | "work";
 
 /**
  * UI-4 task categories; `navigation-sections.ts` owns their fixed order and Thai labels.
- * UI-01: `primary` (bottom menu) and `top-menu` hold the customer menus (`customer-navigation.ts`).
+ * Personal: `primary` (bottom menu) and `top-menu` hold the customer menus (`customer-navigation.ts`), then
+ * `services-knowledge`. Work: `home` to `governance`. Both end with `account`.
  */
 export type NavigationSectionId =
   | "primary"
   | "top-menu"
+  | "services-knowledge"
   | "home"
   | "care"
-  | "health-records"
-  | "registration"
   | "review-queue"
   | "reports-info"
   | "administration"
+  | "governance"
   | "account";
 
 export type ApplicationNavigationItem = {

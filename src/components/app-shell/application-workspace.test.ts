@@ -71,9 +71,9 @@ describe("application workspace projection", () => {
 
     expect(actions.map(({ href }) => href)).toEqual([
       `/app/appointments?hospitalId=${hospitalId}`,
+      `/app/appointments/new?hospitalId=${hospitalId}`,
       `/app/patients?hospitalId=${hospitalId}`,
       `/app/services?hospitalId=${hospitalId}`,
-      `/app/appointments/new?hospitalId=${hospitalId}`,
       `/app/users?hospitalId=${hospitalId}`,
       `/app/hospitals/settings?hospitalId=${hospitalId}`,
       `/app/hospitals/content?hospitalId=${hospitalId}`,

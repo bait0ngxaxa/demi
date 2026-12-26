@@ -136,8 +136,23 @@ describe("desktop work home tool groups", () => {
       expect(home.tiles.at(-1)?.href).toBe("/app/more");
     }
     if (subject.roles.includes(Role.ADMIN)) {
-      expect(home.toolGroups.find(({ id }) => id === "administration")?.label).toBe("กำกับดูแล");
+      expect(home.toolGroups.find(({ id }) => id === "governance")?.label).toBe("กำกับดูแล");
     }
+  });
+});
+
+describe("desktop tools follow the sidebar sections", () => {
+  it("groups the parent OWNER's tools under the new headings, settings before network management", () => {
+    const { home } = project(
+      actor({ roles: [Role.HOSPITAL], hospitalMemberships: [membership(parentId, MembershipType.OWNER)] }),
+      [workspace(parentId, { networkRole: "PARENT", hasActiveDirectChildren: true })],
+    );
+    expect(home.toolGroups.map(({ label, tools }) => [label, tools.map(({ label: tool }) => tool)])).toEqual([
+      ["ดูแลผู้ป่วย", ["รายการนัดหมาย", "รายชื่อผู้ป่วย", "จัดบริการ", "นัดหมายใหม่", "นำเข้าผู้ป่วย"]],
+      ["รายงานและข่าวสาร", ["รายงานโรงพยาบาล", "เผยแพร่ข่าวสาร", "ข่าวสารและความรู้", "ติดต่อโรงพยาบาล"]],
+      ["บริหารโรงพยาบาล", ["ผู้ใช้และสิทธิ์", "ตั้งค่าโรงพยาบาล", "จัดการลูกข่าย"]],
+      ["อื่น ๆ", ["รายงานลูกข่าย"]],
+    ]);
   });
 });
 
@@ -342,7 +357,7 @@ describe("work home projection per actor", () => {
     expect(home.tiles.at(-1)).toEqual({ href: "/app/more", icon: "more", label: "ทั้งหมด" });
   });
 
-  it("keeps remaining items in navigation order after the seven priority destinations", () => {
+  it("keeps remaining items in navigation order after the eight priority destinations", () => {
     const subject = actor({ roles: [Role.HOSPITAL, Role.OSM], hospitalMemberships: [membership(parentId, MembershipType.OWNER)], osmHospitalRelationships: [osm(parentId)] });
     const { navigation } = project(subject, [workspace(parentId, { networkRole: "PARENT", hasActiveDirectChildren: true })]);
     const sectionOf = (href: string): number => {
@@ -350,7 +365,7 @@ describe("work home projection per actor", () => {
       const group = navigation.find(({ workspace: groupWorkspace, items }) => groupWorkspace === "work" && items.some((item) => item.href === key));
       return group ? NAVIGATION_SECTION_ORDER.indexOf(group.id) : Number.POSITIVE_INFINITY;
     };
-    const ranks = projectWorkNavigationOrder(navigation).slice(7).map((href) => sectionOf(href));
+    const ranks = projectWorkNavigationOrder(navigation).slice(8).map((href) => sectionOf(href));
 
     expect(ranks.every(Number.isFinite)).toBe(true);
     expect(ranks).toEqual([...ranks].sort((left, right) => left - right));
