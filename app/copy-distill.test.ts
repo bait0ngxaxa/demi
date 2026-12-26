@@ -6,7 +6,7 @@ import { listRepoSourceFiles, readRepoSource } from "../tests/support/repo-sourc
 
 // DESIGN.md COPY-DISTILL (2026-11-19): user copy on patient, family and LINE surfaces never explains
 // system guarantees (R1), implementation details (R2) or inline medical/legal disclaimers (R7).
-const GUARDED_DIRECTORIES = ["app/app/personal", "app/app/family", "app/line"] as const;
+const GUARDED_DIRECTORIES = ["app/app/personal", "app/app/family", "app/(invitation)", "app/line"] as const;
 // PR 2 (OSM and hospital staff daily flows): implementation terms only (R2).
 const STAFF_DIRECTORIES = [
   "app/app/patients/[relationshipId]",

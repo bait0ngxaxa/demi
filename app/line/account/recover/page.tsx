@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 
-import { Panel } from "@/components/ui/panel";
+import { PublicFormShell, PublicFormStatus } from "@/components/public-form/public-form-shell";
+import { buttonClassName } from "@/components/ui/button";
 import { getLineLiffId } from "@/lib/env/server";
 import { isLinePasswordRecoveryCompletionConfigured } from "@/modules/line/services/line-password-recovery-configuration";
 import { LinePasswordRecoveryClient } from "./line-password-recovery-client";
@@ -17,14 +18,17 @@ export default async function LinePasswordRecoveryPage(): Promise<React.JSX.Elem
   await connection();
   if (!isLinePasswordRecoveryCompletionConfigured()) {
     return (
-      <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
-        <Panel>
-          <h1 className="text-2xl font-semibold text-text">กู้คืนรหัสผ่านผ่าน LINE ยังไม่พร้อมให้บริการ</h1>
-          <p className="mt-3 text-sm leading-6 text-text-muted">กรุณาติดต่อโรงพยาบาลที่ดูแลเพื่อขอรีเซ็ตรหัสผ่าน</p>
-          <Link className="mt-4 inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4" href="/recover#recover-hospital">ดูวิธีติดต่อโรงพยาบาล</Link>
-          <Link className="mt-2 inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4" href="/login">ไปหน้าเข้าสู่ระบบ</Link>
-        </Panel>
-      </main>
+      <PublicFormShell artwork="account-linking" title="กู้คืนรหัสผ่าน">
+        <div className="space-y-6">
+          <PublicFormStatus idPrefix="line-recovery-unavailable" title="กู้คืนรหัสผ่านผ่าน LINE ยังไม่พร้อมให้บริการ" tone="warning">
+            <p>กรุณาติดต่อโรงพยาบาลที่ดูแลเพื่อขอรีเซ็ตรหัสผ่าน</p>
+          </PublicFormStatus>
+          <div className="space-y-3">
+            <Link className={buttonClassName({ className: "w-full" })} href="/recover#recover-hospital">ดูวิธีติดต่อโรงพยาบาล</Link>
+            <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">ไปหน้าเข้าสู่ระบบ</Link>
+          </div>
+        </div>
+      </PublicFormShell>
     );
   }
   return <LinePasswordRecoveryClient liffId={getLineLiffId()} />;

@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import Link from "next/link";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -27,7 +28,7 @@ describe("StickyActionBar", () => {
   it("renders only the actions, in order, without a summary", () => {
     const document = parse(renderToStaticMarkup(
       <StickyActionBar>
-        <a href="/app/appointments">ยกเลิก</a>
+        <Link href="/app/appointments">ยกเลิก</Link>
         <button type="submit">บันทึก</button>
       </StickyActionBar>,
     ));

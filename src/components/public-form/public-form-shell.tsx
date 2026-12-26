@@ -149,11 +149,12 @@ export function PublicFormStatus({
   idPrefix: string;
   role?: "status" | "alert";
   statusRef?: Ref<HTMLDivElement>;
-  children: ReactNode;
+  /** What to do next; leave it out when the title and the button say everything. */
+  children?: ReactNode;
 }): React.JSX.Element {
   return (
     <div
-      aria-describedby={`${idPrefix}-description`}
+      aria-describedby={children ? `${idPrefix}-description` : undefined}
       aria-labelledby={`${idPrefix}-title`}
       aria-live={statusRef ? "off" : undefined}
       className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-4"
@@ -165,7 +166,9 @@ export function PublicFormStatus({
         {tone === "success" ? <CheckGlyph className="size-6" /> : <AttentionGlyph className="size-6" />}
       </span>
       <PublicFormTitle className="mt-4" id={`${idPrefix}-title`}>{title}</PublicFormTitle>
-      <div className="mt-2 space-y-2 break-words text-base leading-7 text-text-muted" id={`${idPrefix}-description`}>{children}</div>
+      {children ? (
+        <div className="mt-2 space-y-2 break-words text-base leading-7 text-text-muted" id={`${idPrefix}-description`}>{children}</div>
+      ) : null}
     </div>
   );
 }

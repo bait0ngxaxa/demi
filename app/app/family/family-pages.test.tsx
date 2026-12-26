@@ -5,8 +5,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { FamilyManagementOverview } from "@/modules/family/services/caregiver-relationship-query-service";
 
 import { FamilyManagementWorkspace } from "./family-management-workspace";
-import { FamilyInvitationPreview } from "./invitations/family-invitation-preview";
+import { FamilyInvitationPreview } from "../../(invitation)/app/family/invitations/family-invitation-preview";
 
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
 const confirmation = vi.hoisted(() => ({ open: false }));
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -129,7 +133,7 @@ describe("Family relationship management pages", () => {
     const markup = renderToStaticMarkup(<FamilyInvitationPreview legal={null} />);
 
     expect(markup).toContain("กำลังตรวจสอบคำเชิญ");
-    expect(markup).toContain("ครอบครัวและผู้ดูแล");
+    expect(markup).toContain("คำเชิญผู้ดูแล");
     expect(markup).not.toContain("ยอมรับการเชื่อมความสัมพันธ์เป็นผู้ดูแล");
     expect(markup).not.toContain("ปฏิเสธคำเชิญ");
   });

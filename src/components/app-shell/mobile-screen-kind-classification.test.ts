@@ -17,6 +17,8 @@ import { getWorkspaceContextForPathname } from "./navigation-state";
  */
 const EXPECTED_KINDS: Readonly<Record<string, MobileScreenKind>> = {
   "/app": "root",
+  // Any other address under /app: app/app/not-found.tsx inside the shell.
+  "/app/[...missing]": "stack",
   "/app/admin/hospital-onboarding": "root",
   "/app/admin/hospital-onboarding/[id]": "stack",
   "/app/admin/hospitals": "root",
@@ -33,7 +35,6 @@ const EXPECTED_KINDS: Readonly<Record<string, MobileScreenKind>> = {
   "/app/family": "stack",
   "/app/family/grants/[grantId]/appointments": "stack",
   "/app/family/grants/[grantId]/appointments/[appointmentId]": "stack",
-  "/app/family/invitations": "stack",
   "/app/family/members/[relationshipId]": "stack",
   "/app/hospitals/areas": "stack",
   "/app/hospitals/contact": "stack",

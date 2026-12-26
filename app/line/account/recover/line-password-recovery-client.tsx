@@ -2,10 +2,12 @@
 
 import liff from "@line/liff";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 
-import { Panel } from "@/components/ui/panel";
+import { PublicFormShell, PublicFormStatus, PublicFormTitle, publicFormLabelClassName } from "@/components/public-form/public-form-shell";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { inputClassName } from "@/components/ui/input";
 import { isPasswordPolicyIssueCode, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
 import { PASSWORD_POLICY_HINT, PASSWORD_PROVIDER_POLICY_MESSAGE, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { accountRecoveryTokenSchema } from "@/modules/account-security/schemas/account-security-schemas";
@@ -181,94 +183,95 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
     }
   }
 
-  if (status === "LOADING") {
-    return <RecoveryShell><p className="text-sm text-text-muted" role="status" aria-live="polite">กำลังยืนยันบัญชี LINE…</p></RecoveryShell>;
+  // One shell for every state, so it stays mounted when only the state changes.
+  return <PublicFormShell artwork="account-linking" title="กู้คืนรหัสผ่าน">{recoveryState()}</PublicFormShell>;
+
+  function recoveryState(): ReactNode {
+    switch (status) {
+      case "LOADING":
+        return <div aria-live="polite" role="status"><PublicFormTitle>กำลังยืนยันบัญชี LINE…</PublicFormTitle></div>;
+      case "LINE_UNAVAILABLE":
+        return (
+          <RecoveryResult
+            action={liffId && locator ? (
+              <a className={buttonClassName({ className: "w-full" })} href={
+                "token" in locator
+                  ? `https://liff.line.me/${liffId}/recover#${encodeURIComponent(locator.token)}`
+                  : `https://liff.line.me/${liffId}/recover?capability=${encodeURIComponent(locator.capabilityId)}`
+              }>เปิดลิงก์ใน LINE</a>
+            ) : null}
+            title="เปิดลิงก์ใน LINE"
+            tone="info"
+          >กรุณาเปิดลิงก์นี้จาก LINE ที่ได้รับข้อความ</RecoveryResult>
+        );
+      case "EXPIRED":
+        return <RecoveryResult action={<RecoveryLinks />} title="ลิงก์นี้ใช้ไม่ได้แล้ว" tone="warning">ลิงก์อาจหมดอายุ ถูกยกเลิก หรือใช้ไปแล้ว กรุณาเริ่มขอลิงก์ใหม่หรือติดต่อโรงพยาบาล</RecoveryResult>;
+      case "OTHER_LINE":
+        return <RecoveryResult action={<RecoveryLinks />} title="บัญชี LINE นี้ใช้ยืนยันลิงก์ไม่ได้" tone="warning">กรุณาเปิดลิงก์จาก LINE ที่ได้รับข้อความตั้งรหัสผ่านใหม่</RecoveryResult>;
+      case "INELIGIBLE":
+        return <RecoveryResult action={<RecoveryLinks />} title="ใช้การตั้งรหัสผ่านทาง LINE ไม่ได้" tone="warning">กรุณาติดต่อโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและขอรีเซ็ตรหัสผ่าน</RecoveryResult>;
+      case "COMPLETED":
+        return (
+          <RecoveryResult action={<Link className={buttonClassName({ className: "w-full" })} href="/login">ไปหน้าเข้าสู่ระบบ</Link>} title="ตั้งรหัสผ่านใหม่แล้ว" tone="success">
+            เข้าสู่ระบบ DEMI ด้วยเลขบัตรประชาชนและรหัสผ่านใหม่ได้
+          </RecoveryResult>
+        );
+      case "UNCERTAIN":
+        return <RecoveryResult action={<RecoveryLinks />} title="ยังยืนยันผลการตั้งรหัสผ่านไม่ได้" tone="warning">กรุณาอย่าลองใช้ลิงก์นี้ซ้ำ ติดต่อโรงพยาบาลเพื่อให้ตรวจสอบสถานะบัญชี</RecoveryResult>;
+      case "READY":
+        return (
+          <>
+            <PublicFormTitle>ตั้งรหัสผ่านใหม่</PublicFormTitle>
+            <form action={complete} className="mt-6 space-y-5" aria-busy={busy}>
+              <div className="space-y-2">
+                <label className={publicFormLabelClassName} htmlFor="line-recovery-new-password">รหัสผ่านใหม่</label>
+                <PasswordInput
+                  autoComplete="new-password"
+                  aria-describedby={newPasswordError ? "line-recovery-password-error" : "line-recovery-password-hint"}
+                  aria-invalid={newPasswordError ? true : undefined}
+                  className={inputClassName}
+                  id="line-recovery-new-password"
+                  maxLength={PASSWORD_MAX_LENGTH}
+                  minLength={PASSWORD_MIN_LENGTH}
+                  name="newPassword"
+                  required
+                />
+                {newPasswordError
+                  ? <p id="line-recovery-password-error" className="text-sm leading-6 text-danger">{newPasswordError}</p>
+                  : <p id="line-recovery-password-hint" className="text-sm leading-6 text-text-muted">{PASSWORD_POLICY_HINT}</p>}
+              </div>
+              <div className="space-y-2">
+                <label className={publicFormLabelClassName} htmlFor="line-recovery-password-confirmation">ยืนยันรหัสผ่านใหม่</label>
+                <PasswordInput autoComplete="new-password" className={inputClassName} id="line-recovery-password-confirmation" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="passwordConfirmation" required />
+              </div>
+              {message ? <p className="text-sm leading-6 text-danger" role="alert">{message}</p> : null}
+              <Button className="w-full" loading={busy} type="submit">{busy ? "กำลังตั้งรหัสผ่าน…" : "ยืนยันและตั้งรหัสผ่าน"}</Button>
+            </form>
+          </>
+        );
+    }
   }
-  if (status === "LINE_UNAVAILABLE") {
-    return <RecoveryShell>
-      <h1 className="text-2xl font-semibold text-text">เปิดลิงก์ใน LINE</h1>
-      <p className="mt-3 text-sm leading-6 text-text-muted">กรุณาเปิดลิงก์นี้จาก LINE ที่ได้รับข้อความ</p>
-      {liffId && locator ? <a className="mt-4 inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4" href={
-        "token" in locator
-          ? `https://liff.line.me/${liffId}/recover#${encodeURIComponent(locator.token)}`
-          : `https://liff.line.me/${liffId}/recover?capability=${encodeURIComponent(locator.capabilityId)}`
-      }>เปิดลิงก์ใน LINE</a> : null}
-    </RecoveryShell>;
-  }
-  if (status === "EXPIRED") {
-    return <RecoveryShell>
-      <h1 className="text-2xl font-semibold text-text">ลิงก์นี้ใช้ไม่ได้แล้ว</h1>
-      <p className="mt-3 text-sm leading-6 text-text-muted">ลิงก์อาจหมดอายุ ถูกยกเลิก หรือใช้ไปแล้ว กรุณาเริ่มขอลิงก์ใหม่หรือติดต่อโรงพยาบาล</p>
-      <RecoveryLinks />
-    </RecoveryShell>;
-  }
-  if (status === "OTHER_LINE") {
-    return <RecoveryShell>
-      <h1 className="text-2xl font-semibold text-text">บัญชี LINE นี้ใช้ยืนยันลิงก์ไม่ได้</h1>
-      <p className="mt-3 text-sm leading-6 text-text-muted">กรุณาเปิดลิงก์จาก LINE ที่ได้รับข้อความตั้งรหัสผ่านใหม่</p>
-      <RecoveryLinks />
-    </RecoveryShell>;
-  }
-  if (status === "INELIGIBLE") {
-    return <RecoveryShell>
-      <h1 className="text-2xl font-semibold text-text">ใช้การตั้งรหัสผ่านทาง LINE ไม่ได้</h1>
-      <p className="mt-3 text-sm leading-6 text-text-muted">กรุณาติดต่อโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและขอรีเซ็ตรหัสผ่าน</p>
-      <RecoveryLinks />
-    </RecoveryShell>;
-  }
-  if (status === "COMPLETED") {
-    return <RecoveryShell>
-      <h1 className="text-2xl font-semibold text-text">ตั้งรหัสผ่านใหม่แล้ว</h1>
-      <p className="mt-3 text-sm leading-6 text-text-muted">เข้าสู่ระบบ DEMI ด้วยเลขบัตรประชาชนและรหัสผ่านใหม่ได้</p>
-      <Link className="mt-4 inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4" href="/login">ไปหน้าเข้าสู่ระบบ</Link>
-    </RecoveryShell>;
-  }
-  if (status === "UNCERTAIN") {
-    return <RecoveryShell>
-      <h1 className="text-2xl font-semibold text-text">ยังยืนยันผลการตั้งรหัสผ่านไม่ได้</h1>
-      <p className="mt-3 text-sm leading-6 text-text-muted">กรุณาอย่าลองใช้ลิงก์นี้ซ้ำ ติดต่อโรงพยาบาลเพื่อให้ตรวจสอบสถานะบัญชี</p>
-      <RecoveryLinks />
-    </RecoveryShell>;
-  }
-  return <RecoveryShell>
-    <h1 className="text-2xl font-semibold text-text">ตั้งรหัสผ่านใหม่</h1>
-    <form action={complete} className="mt-5 space-y-4" aria-busy={busy}>
-      <label className="grid gap-1 text-sm font-medium text-text" htmlFor="line-recovery-new-password">
-        รหัสผ่านใหม่
-        <PasswordInput
-          autoComplete="new-password"
-          aria-describedby={newPasswordError ? "line-recovery-password-error" : "line-recovery-password-hint"}
-          aria-invalid={newPasswordError ? true : undefined}
-          className="min-h-12 rounded-control border border-border bg-surface px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
-          id="line-recovery-new-password"
-          maxLength={PASSWORD_MAX_LENGTH}
-          minLength={PASSWORD_MIN_LENGTH}
-          name="newPassword"
-          required
-        />
-        {newPasswordError
-          ? <span id="line-recovery-password-error" className="text-sm font-normal text-danger">{newPasswordError}</span>
-          : <span id="line-recovery-password-hint" className="text-sm font-normal text-text-muted">{PASSWORD_POLICY_HINT}</span>}
-      </label>
-      <label className="grid gap-1 text-sm font-medium text-text" htmlFor="line-recovery-password-confirmation">
-        ยืนยันรหัสผ่านใหม่
-        <PasswordInput autoComplete="new-password" className="min-h-12 rounded-control border border-border bg-surface px-3 text-base text-text focus-visible:outline-2 focus-visible:outline-focus-ring" id="line-recovery-password-confirmation" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="passwordConfirmation" required />
-      </label>
-      {message ? <p className="text-sm text-danger" role="alert">{message}</p> : null}
-      <button className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring" disabled={busy} type="submit">
-        {busy ? "กำลังตั้งรหัสผ่าน…" : "ยืนยันและตั้งรหัสผ่าน"}
-      </button>
-    </form>
-  </RecoveryShell>;
 }
 
-function RecoveryShell({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-12"><Panel>{children}</Panel></main>;
+function RecoveryResult({ title, tone, children, action }: {
+  title: string;
+  tone: "success" | "warning" | "info";
+  children: string;
+  action: ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className="space-y-6">
+      <PublicFormStatus idPrefix="line-recovery-result" title={title} tone={tone}><p>{children}</p></PublicFormStatus>
+      {action}
+    </div>
+  );
 }
 
 function RecoveryLinks(): React.JSX.Element {
-  return <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
-    <Link className="inline-flex min-h-11 items-center text-brand-strong underline underline-offset-4" href="/recover">ดูวิธีกู้คืนบัญชี</Link>
-    <Link className="inline-flex min-h-11 items-center text-brand-strong underline underline-offset-4" href="/login">ไปหน้าเข้าสู่ระบบ</Link>
-  </div>;
+  return (
+    <div className="space-y-3">
+      <Link className={buttonClassName({ className: "w-full" })} href="/recover">ดูวิธีกู้คืนบัญชี</Link>
+      <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">ไปหน้าเข้าสู่ระบบ</Link>
+    </div>
+  );
 }

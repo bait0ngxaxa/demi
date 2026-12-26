@@ -79,4 +79,16 @@ describe("protected application login redirect", () => {
 
     await expect(renderProtectedShell()).rejects.toThrow("NEXT_REDIRECT:/login");
   });
+
+  // Every page under app/app has this layout above it, so one gate covers them all: no request header opens it.
+  it.each([
+    ["x-demi-public-caregiver-invitation", "1"],
+    ["next-url", "/app/family/invitations"],
+    ["x-invoke-path", "/app/family/invitations"],
+  ])("never renders its children without an actor, whatever %s says", async (name, value) => {
+    mocks.headers.mockResolvedValue(new Headers({ [name]: value }));
+
+    await expect(renderProtectedShell()).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(mocks.getProtectedApplicationActor).toHaveBeenCalledOnce();
+  });
 });

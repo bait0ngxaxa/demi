@@ -92,7 +92,7 @@ describe("layout contract — DESIGN.md PublicFormShell", () => {
 });
 
 describe("layout contract — no dark panel on public forms (2026-11-29, 2026-12-26)", () => {
-  it.each(["app/login", "app/register", "app/activate", "app/hospital/onboarding", "app/recover", "src/components/public-form", "src/components/activation"])("%s", (directory) => {
+  it.each(["app/login", "app/register", "app/activate", "app/hospital/onboarding", "app/recover", "app/(invitation)", "app/line/account/recover", "src/components/public-form", "src/components/activation"])("%s", (directory) => {
     const files = listRepoSourceFiles(directory).filter(({ name }) => !/\.test\./u.test(name)).map((entry) => join(entry.parentPath, entry.name));
     expect(files.length).toBeGreaterThan(0);
     expect(files.filter((file) => readRepoSource(file).includes("bg-brand-deep"))).toEqual([]);
@@ -110,6 +110,10 @@ describe("PublicFormStatus", () => {
     expect(region?.getAttribute("aria-live")).toBe("off");
     expect(region?.getAttribute("tabindex")).toBe("-1");
     expect(focused.querySelector(`#${region?.getAttribute("aria-labelledby")}`)?.tagName).toBe("H1");
+
+    const titleOnly = render(<PublicFormStatus idPrefix="done" title="ปฏิเสธคำเชิญแล้ว" tone="success" />);
+    expect(titleOnly.querySelector("[aria-describedby]")).toBeNull();
+    expect(titleOnly.querySelector("#done-description")).toBeNull();
 
     const announced = render(<PublicFormStatus idPrefix="done" role="alert" title="ยังยืนยันผลไม่ได้" tone="warning"><p>รายละเอียด</p></PublicFormStatus>);
     expect(announced.querySelector('[role="alert"]')?.hasAttribute("aria-live")).toBe(false);
