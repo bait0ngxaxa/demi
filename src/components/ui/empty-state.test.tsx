@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import Link from "next/link";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -22,13 +23,13 @@ describe("EmptyState", () => {
   });
 
   it("puts the description, which may hold a link, under the title", () => {
-    const box = renderBox({ title: "ยังไม่มีผู้ป่วย", children: <>ลอง<a href="/app">เลือกโรงพยาบาลอื่น</a></> });
+    const box = renderBox({ title: "ยังไม่มีผู้ป่วย", children: <>ลอง<Link href="/app">เลือกโรงพยาบาลอื่น</Link></> });
     expect([...box.children].map(({ textContent }) => textContent)).toEqual(["ยังไม่มีผู้ป่วย", "ลองเลือกโรงพยาบาลอื่น"]);
     expect(box.querySelector("a")?.getAttribute("href")).toBe("/app");
   });
 
   it("puts the action last, with or without a description", () => {
-    const action = <a href="/app/services">ล้างตัวกรอง</a>;
+    const action = <Link href="/app/services">ล้างตัวกรอง</Link>;
     expect([...renderBox({ title: "ไม่พบผู้ป่วย", children: "ลองเปลี่ยนคำค้นหา", action }).children].map(({ textContent }) => textContent))
       .toEqual(["ไม่พบผู้ป่วย", "ลองเปลี่ยนคำค้นหา", "ล้างตัวกรอง"]);
     expect([...renderBox({ title: "ไม่พบผู้ป่วย", action }).children].map(({ textContent }) => textContent)).toEqual(["ไม่พบผู้ป่วย", "ล้างตัวกรอง"]);
@@ -43,7 +44,7 @@ describe("EmptyState", () => {
 
 describe("layout contract — DESIGN.md EMPTY-STATE", () => {
   it("has one calm, left-aligned look and takes only spacing from its parent", () => {
-    const box = renderBox({ className: "mt-4", title: "ยังไม่มีนัดหมาย", children: "รายการจะแสดงที่นี่", action: <a href="/app">เพิ่ม</a> });
+    const box = renderBox({ className: "mt-4", title: "ยังไม่มีนัดหมาย", children: "รายการจะแสดงที่นี่", action: <Link href="/app">เพิ่ม</Link> });
     const [title, description, action] = box.children;
     expect(box.className).toBe("rounded-panel border border-dashed border-border bg-surface px-5 py-6 sm:px-7 mt-4");
     expect(title?.className).toBe("font-semibold text-text");

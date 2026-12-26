@@ -12,6 +12,8 @@ import { getWorkspaceContextForPathname } from "./navigation-state";
  * for personal/work, to getWorkspaceContextForPathname.
  */
 const ROUTE_FOLDER_WORKSPACES: Readonly<Record<string, "personal" | "work" | "shared">> = {
+  // Any other address: the not-found page keeps the workspace the person was in.
+  "[...missing]": "shared",
   admin: "work",
   appointments: "work",
   family: "shared",

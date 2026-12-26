@@ -57,6 +57,8 @@ export const ROUTES = [
   { role: "PATIENT", page: "/app/support/reports", path: "/app/support/reports" },
   { role: "PATIENT", page: "/app/support/reports/[reportId]", path: "/app/support/reports/[report]" },
   { role: "PATIENT", page: "/app/more", path: "/app/more" },
+  // No page answers this address: the not-found page inside the shell.
+  { role: "PATIENT", page: "/app/[...missing]", path: "/app/no-such-page" },
 
   // OSM
   { role: "OSM", page: "/app", path: "/app" },
