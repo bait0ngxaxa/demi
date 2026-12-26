@@ -62,3 +62,20 @@ export function CloseGlyph({ className = "size-5" }: { className?: string }): Re
     </svg>
   );
 }
+
+export function CheckGlyph({ className = "size-5" }: { className?: string }): React.JSX.Element {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+    >
+      <path d="m5.5 12.5 4.25 4.25L18.5 8" />
+    </svg>
+  );
+}
