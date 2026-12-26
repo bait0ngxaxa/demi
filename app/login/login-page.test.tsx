@@ -50,18 +50,16 @@ describe("Login page entry points and recovery guidance", () => {
     mocks.resolveCurrentActorAccess.mockResolvedValue({ status: "UNAUTHENTICATED" });
   });
 
-  it("shows registration and hospital onboarding as secondary action cards", async () => {
+  it("shows registration and hospital onboarding as secondary links under the form", async () => {
     const markup = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }));
 
-    expect(markup).toContain("ลืมรหัสผ่าน?");
-    expect(markup.indexOf("ลืมรหัสผ่าน?")).toBeLessThan(markup.indexOf("ยังไม่มีบัญชีหรือเริ่มใช้งานครั้งแรก?"));
+    expect(markup).toContain("ลืมรหัสผ่าน");
+    expect(markup.indexOf("ลืมรหัสผ่าน")).toBeLessThan(markup.indexOf("ยังไม่มีบัญชี"));
     expect(markup).not.toContain("ติดต่อโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและขอรีเซ็ตรหัสผ่าน");
-    expect(markup).toContain("ยังไม่มีบัญชีหรือเริ่มใช้งานครั้งแรก?");
+    expect(markup).toContain("ยังไม่มีบัญชี");
     expect(markup).toContain("ลงทะเบียนครั้งแรก");
     expect(markup).toContain("สำหรับเจ้าหน้าที่โรงพยาบาล อสม. และผู้ป่วยที่โรงพยาบาลเพิ่มข้อมูลไว้แล้ว");
-    expect(markup).toContain("เริ่มลงทะเบียน");
     expect(markup).toContain("สำหรับผู้แทนโรงพยาบาลแม่ข่ายที่ต้องการส่งคำขอใช้งานระบบ");
-    expect(markup).toContain("ส่งคำขอโรงพยาบาล");
     expect(markup).toContain('href="/register"');
     expect(markup).toContain('href="/hospital/onboarding"');
     expect(markup).not.toContain('href="/patient/access-request"');

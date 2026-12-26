@@ -2,7 +2,10 @@
 
 import { useActionState, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { LoadingSpinner } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input, inputClassName } from "@/components/ui/input";
+import { publicFormLabelClassName } from "@/components/public-form/public-form-shell";
 import {
   connectionFailureMessage,
   submitPreservingInput,
@@ -91,35 +94,30 @@ export function LoginForm({ applicationAccessDenied, safeReturnTo }: LoginFormPr
   }, [invitationReturnToStore]);
 
   return (
-    <form action={formAction} className="mt-8 space-y-5" onSubmit={submitPreservingInput(formAction)}>
+    <form action={formAction} className="mt-6 space-y-5" onSubmit={submitPreservingInput(formAction)}>
       {returnTo ? (
         <input name="returnTo" type="hidden" value={returnTo} />
       ) : null}
       {applicationAccessDenied ? (
-        <div
-          className="rounded-[14px] bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"
-          role="status"
-        >
+        <Alert variant="warning">
           บัญชีนี้ยังเข้าใช้งาน DEMI ไม่ได้
           กรุณาใช้บัญชีที่เปิดใช้งานแล้ว หรือติดต่อผู้ดูแลระบบ DEMI
-        </div>
+        </Alert>
       ) : null}
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="nationalId">
+        <label className={publicFormLabelClassName} htmlFor="nationalId">
           เลขบัตรประชาชน หรือรหัสผู้ดูแลระบบ DEMI
         </label>
-        <input
+        <Input
           aria-describedby={errorMessage ? "login-error" : undefined}
           autoCapitalize="none"
           autoComplete="username"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand-soft"
           disabled={pending}
           id="nationalId"
           inputMode="text"
           maxLength={32}
           name="nationalId"
-          placeholder="กรอกเลขบัตรประชาชนหรือรหัสผู้ดูแลระบบ DEMI"
           required
           spellCheck={false}
           type="text"
@@ -127,13 +125,13 @@ export function LoginForm({ applicationAccessDenied, safeReturnTo }: LoginFormPr
       </div>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="password">
+        <label className={publicFormLabelClassName} htmlFor="password">
           รหัสผ่าน
         </label>
         <PasswordInput
           aria-describedby={errorMessage ? "login-error" : undefined}
           autoComplete="current-password"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
+          className={inputClassName}
           disabled={pending}
           id="password"
           maxLength={128}
@@ -150,15 +148,9 @@ export function LoginForm({ applicationAccessDenied, safeReturnTo }: LoginFormPr
         ) : null}
       </div>
 
-      <button
-        aria-busy={pending || undefined}
-        className="flex h-12 w-full items-center justify-center rounded-[12px] bg-brand px-5 text-base font-semibold text-white shadow-[0_8px_22px_rgba(18,103,89,0.22)] transition-[background-color,box-shadow,transform] hover:bg-brand-strong hover:shadow-[0_10px_26px_rgba(18,103,89,0.28)] active:translate-y-px disabled:cursor-not-allowed disabled:bg-brand-muted disabled:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft focus-visible:ring-offset-2"
-        disabled={pending}
-        type="submit"
-      >
-        {pending ? <LoadingSpinner className="mr-2" /> : null}
+      <Button className="w-full" loading={pending} type="submit">
         {pending ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
-      </button>
+      </Button>
     </form>
   );
 }

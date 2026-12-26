@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { ActivationIntroduction, ActivationSuccess } from "@/components/activation/activation-onboarding";
+import { ActivationChecking, ActivationDetails, ActivationShell, ActivationSuccess } from "@/components/activation/activation-onboarding";
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonClassName, LoadingSpinner } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
-import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { inputClassName } from "@/components/ui/input";
+import { PublicFormStatus, PublicFormTitle, publicFormLabelClassName, publicFormLinkClassName } from "@/components/public-form/public-form-shell";
 import {
   getPatientActivationDetailsAction,
   completePatientActivationAction,
@@ -170,142 +171,108 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
   const fieldErrors = state.status === "ERROR" ? state.fieldErrors : undefined;
   const errorMessage = state.status === "ERROR" ? state.message : undefined;
 
+  const shell = (content: ReactNode, currentStep?: 1 | 2): React.JSX.Element => (
+    <ActivationShell artwork="patient-workspace" currentStep={currentStep}>{content}</ActivationShell>
+  );
+
   if (state.status === "SUCCESS") {
-    return <ActivationSuccess lineAccountUrl={lineAccountUrl} statusRef={terminalStatusRef} />;
+    return shell(<ActivationSuccess lineAccountUrl={lineAccountUrl} statusRef={terminalStatusRef} />, 2);
   }
 
   if (outcomeUnconfirmed) {
-    return (
-      <section className="mt-8 space-y-4">
-        <UnknownOutcomeAlert
-          active
-          recovery={{
-            kind: "note",
-            message: "ยังยืนยันผลการเปิดใช้งานไม่ได้",
-            note:
-              "ลองเข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่",
-          }}
-        />
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="patient-activation-unconfirmed" role="alert" title="ยังยืนยันผลการเปิดใช้งานไม่ได้" tone="warning">
+          <p>ลองเข้าสู่ระบบด้วยรหัสผ่านที่ตั้งไว้ หากเข้าไม่ได้ กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่</p>
+        </PublicFormStatus>
         <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-      </section>
+      </div>,
     );
   }
 
   if (state.status === "ERROR" && state.code === "CONFLICT") {
-    return (
-      <section className="mt-8 space-y-4">
-        <div
-          aria-describedby="patient-activation-terminal-description"
-          aria-live="off"
-          aria-labelledby="patient-activation-terminal-title"
-          className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          ref={terminalStatusRef}
-          role="status"
-          tabIndex={-1}
-        >
-          <Alert role="none" variant="warning">
-            <p className="font-semibold" id="patient-activation-terminal-title">ลิงก์นี้ใช้ไม่ได้แล้ว</p>
-            <p className="mt-1" id="patient-activation-terminal-description">
-              ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่
-            </p>
-          </Alert>
-        </div>
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="patient-activation-terminal" role="status" statusRef={terminalStatusRef} title="ลิงก์นี้ใช้ไม่ได้แล้ว" tone="warning">
+          <p>ลิงก์อาจหมดอายุหรือถูกใช้ไปแล้ว กรุณาติดต่อโรงพยาบาลเพื่อขอลิงก์ใหม่</p>
+        </PublicFormStatus>
         <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-      </section>
+      </div>,
     );
   }
 
   if (!token) {
-    return (
-      <div className="mt-8 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-950">
-        <p className="font-semibold">ไม่พบลิงก์เปิดใช้งาน</p>
-        <p className="mt-1">ขอลิงก์ใหม่จากโรงพยาบาล แล้วเปิดลิงก์อีกครั้ง</p>
-      </div>
+    return shell(
+      <PublicFormStatus idPrefix="patient-link-missing" title="ไม่พบลิงก์เปิดใช้งาน" tone="warning">
+        <p>ขอลิงก์ใหม่จากโรงพยาบาล แล้วเปิดลิงก์อีกครั้ง</p>
+      </PublicFormStatus>,
     );
   }
 
   const visibleDetails = detailsToken === token ? details : null;
 
   if (!visibleDetails && detailsFailedToken === token) {
-    return (
-      <div className="mt-8 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-950" role="alert">
-        <p className="font-semibold">ตรวจสอบลิงก์เปิดใช้งานไม่สำเร็จ</p>
-        <p className="mt-1">เชื่อมต่อระบบไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</p>
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="patient-link-unchecked" role="alert" title="ตรวจสอบลิงก์เปิดใช้งานไม่สำเร็จ" tone="warning">
+          <p>เชื่อมต่อระบบไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</p>
+        </PublicFormStatus>
         <Button
-          className="mt-3"
+          className="w-full"
           onClick={() => {
             setDetailsFailedToken(null);
             setDetailsAttempt((attempt) => attempt + 1);
           }}
-          size="compact"
           variant="secondary"
         >
           ลองอีกครั้ง
         </Button>
-      </div>
+      </div>,
     );
   }
 
   if (!visibleDetails) {
-    return (
-      <div className="mt-8 rounded-[14px] border border-line bg-white px-4 py-4 text-sm leading-6 text-muted" role="status">
-        กำลังตรวจสอบลิงก์เปิดใช้งาน...
-      </div>
-    );
+    return shell(<ActivationChecking>กำลังตรวจสอบลิงก์เปิดใช้งาน...</ActivationChecking>);
   }
 
   if (visibleDetails.status === "INVALID") {
-    return (
-      <div
-        aria-describedby="patient-link-error-description"
-        aria-live="off"
-        aria-labelledby="patient-link-error-title"
-        className="mt-8 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-        ref={terminalStatusRef}
-        role="alert"
-        tabIndex={-1}
-      >
-        <p className="font-semibold" id="patient-link-error-title">{visibleDetails.message}</p>
-        <p className="mt-1" id="patient-link-error-description">ขอลิงก์ใหม่จากโรงพยาบาล แล้วเปิดลิงก์อีกครั้ง</p>
-        <Link
-          className="mt-3 inline-flex font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
-          href="/login"
-        >
+    return shell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="patient-link-error" role="alert" statusRef={terminalStatusRef} title={visibleDetails.message} tone="warning">
+          <p>ขอลิงก์ใหม่จากโรงพยาบาล แล้วเปิดลิงก์อีกครั้ง</p>
+        </PublicFormStatus>
+        <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-      </div>
+      </div>,
     );
   }
 
-  return (
-    <form action={formAction} className="mt-8 space-y-5" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
-      <h2 className="text-2xl font-semibold">ตั้งรหัสผ่านของคุณ</h2>
-      <ActivationIntroduction />
-      <div className="rounded-[14px] border border-line bg-white px-4 py-4 text-sm leading-6 text-ink">
-        <p className="font-semibold">บัญชีสำหรับ {visibleDetails.displayName}</p>
-        <p className="mt-1 text-muted">โรงพยาบาล: {visibleDetails.hospitalName}</p>
-        <p className="mt-1 text-xs leading-5 text-muted">
-          ลิงก์หมดอายุ: {formatDate(visibleDetails.activationExpiresAt)}
-        </p>
-      </div>
-
-      <div className="rounded-[14px] bg-brand-soft px-4 py-3 text-sm leading-6 text-brand-deep">
-        ลิงก์นี้ใช้ได้ครั้งเดียว กรุณาตั้งรหัสผ่านด้วยตนเองและอย่าบอกให้ผู้อื่นทราบ
-      </div>
+  return shell(
+    <form action={formAction} className="space-y-5" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
+      <PublicFormTitle>ตั้งรหัสผ่านของคุณ</PublicFormTitle>
+      <ActivationDetails
+        rows={[
+          ["ชื่อ", visibleDetails.displayName],
+          ["โรงพยาบาล", visibleDetails.hospitalName],
+          ["ลิงก์หมดอายุ", formatDate(visibleDetails.activationExpiresAt)],
+        ]}
+      />
+      <p className="text-sm leading-6 text-text-muted">ลิงก์นี้ใช้ได้ครั้งเดียว กรุณาตั้งรหัสผ่านด้วยตนเองและอย่าบอกให้ผู้อื่นทราบ</p>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="patient-password">
+        <label className={publicFormLabelClassName} htmlFor="patient-password">
           รหัสผ่านใหม่
         </label>
         <PasswordInput
           aria-describedby={fieldErrors?.password ? "patient-password-error" : "patient-password-hint"}
           aria-invalid={fieldErrors?.password ? true : undefined}
           autoComplete="new-password"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
+          className={inputClassName}
           disabled={pending}
           id="patient-password"
           maxLength={PASSWORD_MAX_LENGTH}
@@ -318,14 +285,14 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
             {fieldErrors.password}
           </p>
         ) : (
-          <p className="text-sm leading-6 text-muted" id="patient-password-hint">
+          <p className="text-sm leading-6 text-text-muted" id="patient-password-hint">
             {PASSWORD_POLICY_HINT}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="patient-password-confirmation">
+        <label className={publicFormLabelClassName} htmlFor="patient-password-confirmation">
           ยืนยันรหัสผ่านใหม่
         </label>
         <PasswordInput
@@ -336,7 +303,7 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
           }
           aria-invalid={fieldErrors?.passwordConfirmation ? true : undefined}
           autoComplete="new-password"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
+          className={inputClassName}
           disabled={pending}
           id="patient-password-confirmation"
           maxLength={PASSWORD_MAX_LENGTH}
@@ -364,25 +331,15 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
 
       {errorMessage && !fieldErrors ? <Alert variant={legalVersionChanged ? "warning" : "danger"}>{errorMessage}</Alert> : null}
 
-      <button
-        aria-busy={pending || undefined}
-        className="flex h-12 w-full items-center justify-center rounded-[12px] bg-brand px-5 text-base font-semibold text-white shadow-[0_8px_22px_rgba(18,103,89,0.22)] transition-[background-color,box-shadow,transform] hover:bg-brand-strong hover:shadow-[0_10px_26px_rgba(18,103,89,0.28)] active:translate-y-px disabled:cursor-not-allowed disabled:bg-brand-muted disabled:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft focus-visible:ring-offset-2"
-        disabled={pending}
-        type="submit"
-      >
-        {pending ? <LoadingSpinner className="mr-2" /> : null}
+      <Button className="w-full" loading={pending} type="submit">
         {pending ? "กำลังเปิดใช้งาน..." : "เปิดใช้งานบัญชี"}
-      </button>
+      </Button>
 
-      <p className="text-center text-sm leading-6 text-muted">
+      <p className="text-center text-sm text-text-muted">
         มีบัญชีที่เปิดใช้งานแล้ว?{" "}
-        <Link
-          className="font-semibold text-brand-strong underline decoration-brand-soft underline-offset-4 hover:text-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
-          href="/login"
-        >
-          เข้าสู่ระบบ
-        </Link>
+        <Link className={publicFormLinkClassName} href="/login">เข้าสู่ระบบ</Link>
       </p>
-    </form>
+    </form>,
+    1,
   );
 }

@@ -40,7 +40,7 @@ describe("public account recovery", () => {
 
     await act(async () => root.render(createElement(PublicAccountRecoveryForm, { lineRecoveryAvailable: true })));
     expect(container.textContent).toContain("ติดต่อโรงพยาบาลเพื่อยืนยันตัวตน");
-    expect(container.textContent).toContain("ลืมรหัสผ่าน · รับลิงก์ทาง LINE");
+    expect(container.textContent).toContain("รับลิงก์ทาง LINE");
     expect(container.textContent).toContain("ผูกบัญชี LINE และผ่านเงื่อนไข");
     expect(container.textContent).toContain("แอดมินโรงพยาบาลเพียงคนเดียว");
     expect(container.textContent).toContain("ผู้ดูแลระบบ DEMI อีกคน");

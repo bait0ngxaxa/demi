@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 
 import { Alert } from "@/components/ui/alert";
-import { buttonClassName } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { Input, inputClassName } from "@/components/ui/input";
+import {
+  PublicFormShell, PublicFormStatus, PublicFormTitle, publicFormLabelClassName, publicFormLinkClassName, type PublicFormStep,
+} from "@/components/public-form/public-form-shell";
 import { thaiNationalIdFormatSchema } from "@/modules/identity/schemas/identity-schemas";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
@@ -42,6 +46,21 @@ const retryLookupOutcome: LookupOutcome = {
   message: "ระบบยังไม่พร้อมตรวจสอบข้อมูลในขณะนี้ กรุณารอสักครู่แล้วลองอีกครั้ง",
 };
 
+const REGISTRATION_STEPS: readonly PublicFormStep[] = [
+  { label: "ตรวจสอบข้อมูล" },
+  { label: "ตั้งรหัสผ่าน" },
+  { label: "เข้าสู่ระบบ" },
+];
+
+/** `currentStep` is left out where the account's real step is not known (unconfirmed, rejected, already active). */
+function registrationShell(content: ReactNode, currentStep?: 1 | 2 | 3): React.JSX.Element {
+  return (
+    <PublicFormShell artwork="account-linking" currentStep={currentStep} steps={currentStep ? REGISTRATION_STEPS : undefined} title="ลงทะเบียนครั้งแรก">
+      {content}
+    </PublicFormShell>
+  );
+}
+
 function responseMessage(outcome: LookupOutcome): string | null {
   switch (outcome.outcome) {
     case "NOT_FOUND":
@@ -71,6 +90,15 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
   const terminalStatusRef = useRef<HTMLDivElement>(null);
   const completionErrorRef = useRef<HTMLDivElement>(null);
   const focusErrorsRef = useRef(false);
+  const stepTitleRef = useRef<HTMLHeadingElement>(null);
+  const focusStepTitleRef = useRef(false);
+
+  // The button that changed the step is gone, so focus continues at the new step's title.
+  useEffect(() => {
+    if (!focusStepTitleRef.current) return;
+    focusStepTitleRef.current = false;
+    stepTitleRef.current?.focus();
+  }, [capability, completionStatus, outcome]);
 
   useEffect(() => {
     if (!focusErrorsRef.current) {
@@ -169,6 +197,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
 
       setOutcome(parsed.data);
       if (parsed.data.outcome === "FOUND") {
+        focusStepTitleRef.current = true;
         setCapability(parsed.data.capability);
         setMaskedName(parsed.data.maskedName);
       }
@@ -296,136 +325,94 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
   }
 
   function startOver(): void {
+    focusStepTitleRef.current = true;
     clearCompletionData();
     setCompletionStatus("IDLE");
     setCompletionMessage(null);
   }
 
   if (completionStatus === "SUCCESS") {
-    return (
-      <section className="mt-7 space-y-4">
-        <div
-          aria-describedby="registration-success-description"
-          aria-live="off"
-          aria-labelledby="registration-success-title"
-          className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          ref={terminalStatusRef}
-          role="status"
-          tabIndex={-1}
-        >
-          <Alert role="none" variant="success">
-            <h3 className="font-semibold" id="registration-success-title">ตั้งรหัสผ่านสำเร็จแล้ว</h3>
-            <p className="mt-1" id="registration-success-description">
-              บัญชีของคุณพร้อมใช้งานแล้ว สามารถเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้
-            </p>
-          </Alert>
-        </div>
+    return registrationShell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="registration-success" role="status" statusRef={terminalStatusRef} title="ตั้งรหัสผ่านสำเร็จแล้ว" tone="success">
+          <p>บัญชีของคุณพร้อมใช้งานแล้ว สามารถเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้</p>
+        </PublicFormStatus>
         <Link className={buttonClassName({ className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-      </section>
+      </div>,
+      3,
     );
   }
 
   if (completionStatus === "UNCONFIRMED") {
-    return (
-      <section className="mt-7 space-y-4">
-        <Alert role="alert" variant="warning">
-          <h3 className="font-semibold">ยังยืนยันผลการลงทะเบียนไม่ได้</h3>
-          <p className="mt-1">
+    return registrationShell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="registration-unconfirmed" role="alert" title="ยังยืนยันผลการลงทะเบียนไม่ได้" tone="warning">
+          <p>
             กรุณาอย่าส่งข้อมูลซ้ำ หากตั้งรหัสผ่านแล้วให้ลองเข้าสู่ระบบ หากเข้าไม่ได้ให้ติดต่อโรงพยาบาลที่ดูแล
           </p>
-        </Alert>
+        </PublicFormStatus>
         <Link className={buttonClassName({ className: "w-full" })} href="/login">
           ไปหน้าเข้าสู่ระบบ
         </Link>
-        <p className="text-center text-sm leading-6 text-muted">
-          <Link className="font-semibold text-brand-strong underline underline-offset-4" href="/recover">
-            ดูแนวทางกู้คืนบัญชี
-          </Link>
+        <p className="text-center text-sm">
+          <Link className={publicFormLinkClassName} href="/recover">ดูแนวทางกู้คืนบัญชี</Link>
         </p>
-      </section>
+      </div>,
     );
   }
 
   if (completionStatus === "REJECTED") {
-    return (
-      <section className="mt-7 space-y-4">
-        <div
-          aria-describedby="registration-rejected-description"
-          aria-live="off"
-          aria-labelledby="registration-rejected-title"
-          className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          ref={terminalStatusRef}
-          role="alert"
-          tabIndex={-1}
-        >
-          <Alert role="none" variant="danger">
-            <h3 className="font-semibold" id="registration-rejected-title">ไม่สามารถลงทะเบียนได้</h3>
-            <p className="mt-1" id="registration-rejected-description">{completionMessage}</p>
-          </Alert>
-        </div>
-        <button
-          className={buttonClassName({ variant: "secondary", className: "w-full" })}
-          onClick={startOver}
-          type="button"
-        >
+    return registrationShell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="registration-rejected" role="alert" statusRef={terminalStatusRef} title="ไม่สามารถลงทะเบียนได้" tone="danger">
+          <p>{completionMessage}</p>
+        </PublicFormStatus>
+        <Button className="w-full" onClick={startOver} variant="secondary">
           เริ่มตรวจสอบใหม่
-        </button>
-        <Link className="block text-center text-sm font-semibold text-brand-strong underline underline-offset-4" href="/login">
-          ไปหน้าเข้าสู่ระบบ
-        </Link>
-      </section>
+        </Button>
+        <p className="text-center text-sm">
+          <Link className={publicFormLinkClassName} href="/login">ไปหน้าเข้าสู่ระบบ</Link>
+        </p>
+      </div>,
     );
   }
 
   if (outcome?.outcome === "ALREADY_ACTIVE") {
-    return (
-      <section aria-labelledby="already-active-heading" className="mt-7 space-y-4">
-        <div
-          aria-describedby="already-active-description"
-          aria-live="off"
-          aria-labelledby="already-active-heading"
-          className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          ref={terminalStatusRef}
-          role="status"
-          tabIndex={-1}
-        >
-          <Alert role="none" variant="info">
-            <h3 className="font-semibold" id="already-active-heading">บัญชีนี้เปิดใช้งานแล้ว</h3>
-            <p className="mt-1" id="already-active-description">
-              กรุณาเข้าสู่ระบบ หากลืมรหัสผ่านหรือต้องการตรวจสอบบัญชี ให้ติดต่อโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและขอรีเซ็ตรหัสผ่าน
-            </p>
-          </Alert>
+    return registrationShell(
+      <div className="space-y-6">
+        <PublicFormStatus idPrefix="already-active" role="status" statusRef={terminalStatusRef} title="บัญชีนี้เปิดใช้งานแล้ว" tone="info">
+          <p>
+            กรุณาเข้าสู่ระบบ หากลืมรหัสผ่านหรือต้องการตรวจสอบบัญชี ให้ติดต่อโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตนและขอรีเซ็ตรหัสผ่าน
+          </p>
+        </PublicFormStatus>
+        <Link className={buttonClassName({ className: "w-full" })} href="/login">
+          เข้าสู่ระบบ
+        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-x-6 text-sm">
+          <Link className={publicFormLinkClassName} href="/recover">ดูแนวทางกู้คืนบัญชี</Link>
+          <button className={publicFormLinkClassName} onClick={startOver} type="button">
+            ตรวจสอบเลขบัตรอื่น
+          </button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold">
-          <Link className="min-h-11 inline-flex items-center text-brand-strong underline underline-offset-4" href="/login">
-            เข้าสู่ระบบ
-          </Link>
-          <Link className="min-h-11 inline-flex items-center text-brand-strong underline underline-offset-4" href="/recover">
-            ดูแนวทางกู้คืนบัญชี
-          </Link>
-        </div>
-        <button className="min-h-11 text-sm font-semibold text-muted underline underline-offset-4" onClick={startOver} type="button">
-          ตรวจสอบเลขบัตรอื่น
-        </button>
-      </section>
+      </div>,
     );
   }
 
   if (!capability || !maskedName) {
-    return (
-      <form className="mt-7 space-y-5" noValidate onSubmit={checkNationalId}>
+    return registrationShell(
+      <form className="space-y-5" key="lookup" noValidate onSubmit={checkNationalId}>
+        <PublicFormTitle ref={stepTitleRef} tabIndex={-1}>ตรวจสอบข้อมูล</PublicFormTitle>
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-ink" htmlFor="registration-national-id">
+          <label className={publicFormLabelClassName} htmlFor="registration-national-id">
             เลขบัตรประชาชน 13 หลัก
           </label>
-          <input
+          <Input
             aria-describedby={fieldErrors.nationalId ? "registration-national-id-error" : "registration-national-id-hint"}
             aria-invalid={fieldErrors.nationalId ? true : undefined}
             autoComplete="off"
             autoCapitalize="off"
-            className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand-soft aria-invalid:border-danger aria-invalid:ring-danger"
             disabled={busy}
             id="registration-national-id"
             inputMode="numeric"
@@ -437,7 +424,6 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
               setCompletionMessage(null);
             }}
             pattern="[0-9]{13}"
-            placeholder="กรอกเลขบัตรประชาชน"
             ref={lookupInputRef}
             required
             value={nationalId}
@@ -447,7 +433,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
               {fieldErrors.nationalId}
             </p>
           ) : (
-            <p className="text-sm leading-6 text-muted" id="registration-national-id-hint">
+            <p className="text-sm leading-6 text-text-muted" id="registration-national-id-hint">
               กรอกตัวเลข 13 หลักที่โรงพยาบาลใช้จัดเตรียมบัญชีของคุณ
             </p>
           )}
@@ -463,45 +449,40 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
         {outcome?.outcome === "RETRY" ? (
           <Alert variant="warning">
             <p>{responseMessage(outcome)}</p>
-            <button
-              className={buttonClassName({ variant: "secondary", size: "compact", className: "mt-3" })}
-              disabled={busy}
-              onClick={() => void lookupNationalId()}
-              type="button"
-            >
+            <Button className="mt-3" disabled={busy} onClick={() => void lookupNationalId()} size="compact" variant="secondary">
               ลองตรวจสอบอีกครั้ง
-            </button>
+            </Button>
           </Alert>
         ) : null}
 
-        <button
-          aria-busy={busy || undefined}
-          className={buttonClassName({ className: "w-full" })}
-          disabled={busy}
-          type="submit"
-        >
+        <Button className="w-full" loading={busy} type="submit">
           {busy ? "กำลังตรวจสอบข้อมูล..." : "ตรวจสอบข้อมูล"}
-        </button>
-      </form>
+        </Button>
+        <p className="text-center text-sm text-text-muted">
+          มีบัญชีแล้ว?{" "}
+          <Link className={publicFormLinkClassName} href="/login">เข้าสู่ระบบ</Link>
+        </p>
+      </form>,
+      1,
     );
   }
 
-  return (
-    <form className="mt-7 space-y-5" noValidate onSubmit={completeRegistration} ref={completionFormRef}>
-      <Alert variant="info">
-        <p>
-          ชื่อที่พบ: <span className="font-semibold">{maskedName}</span>
-        </p>
+  return registrationShell(
+    <form className="space-y-5" key="password" noValidate onSubmit={completeRegistration} ref={completionFormRef}>
+      <PublicFormTitle ref={stepTitleRef} tabIndex={-1}>ตั้งรหัสผ่าน</PublicFormTitle>
+      <Alert>
+        <p>ชื่อที่พบ</p>
+        <p className="break-words text-lg font-semibold leading-7">{maskedName}</p>
         <p className="mt-1">ถ้าไม่ใช่ชื่อของคุณ อย่าตั้งรหัสผ่าน และติดต่อโรงพยาบาลที่ดูแลคุณ</p>
       </Alert>
 
       <div className="space-y-2">
-        <label className="flex min-h-11 items-start gap-3 text-sm leading-6 text-ink" htmlFor="registration-name-confirmed">
+        <label className="flex min-h-11 items-start gap-3 py-2.5 text-sm leading-6 text-text" htmlFor="registration-name-confirmed">
           <input
             aria-describedby={fieldErrors.nameConfirmed ? "registration-name-confirmed-error" : undefined}
             aria-invalid={fieldErrors.nameConfirmed ? true : undefined}
             checked={nameConfirmed}
-            className="mt-1 h-4 w-4 accent-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
+            className="mt-0.5 size-5 shrink-0 accent-action-primary"
             disabled={busy}
             id="registration-name-confirmed"
             onChange={(event) => {
@@ -522,12 +503,12 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
       </div>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="registration-password">ตั้งรหัสผ่าน</label>
+        <label className={publicFormLabelClassName} htmlFor="registration-password">ตั้งรหัสผ่าน</label>
         <PasswordInput
           aria-describedby={fieldErrors.password ? "registration-password-error" : "registration-password-hint"}
           aria-invalid={fieldErrors.password ? true : undefined}
           autoComplete="new-password"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft aria-invalid:border-danger aria-invalid:ring-danger"
+          className={inputClassName}
           disabled={busy}
           id="registration-password"
           maxLength={PASSWORD_MAX_LENGTH}
@@ -545,19 +526,19 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
             {fieldErrors.password}
           </p>
         ) : (
-          <p className="text-sm leading-6 text-muted" id="registration-password-hint">
+          <p className="text-sm leading-6 text-text-muted" id="registration-password-hint">
             {PASSWORD_POLICY_HINT}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-ink" htmlFor="registration-password-confirmation">ยืนยันรหัสผ่าน</label>
+        <label className={publicFormLabelClassName} htmlFor="registration-password-confirmation">ยืนยันรหัสผ่าน</label>
         <PasswordInput
           aria-describedby={fieldErrors.passwordConfirmation ? "registration-password-confirmation-error" : undefined}
           aria-invalid={fieldErrors.passwordConfirmation ? true : undefined}
           autoComplete="new-password"
-          className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft aria-invalid:border-danger aria-invalid:ring-danger"
+          className={inputClassName}
           disabled={busy}
           id="registration-password-confirmation"
           maxLength={PASSWORD_MAX_LENGTH}
@@ -596,9 +577,9 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
           tabIndex={-1}
         >
           <Alert role="none" variant="danger">
-            <h3 className="font-semibold" id="registration-completion-error-title">
+            <h2 className="font-semibold" id="registration-completion-error-title">
               ตรวจสอบข้อมูลก่อนส่งอีกครั้ง
-            </h3>
+            </h2>
             <p className="mt-1" id="registration-completion-error-description">
               {completionMessage}
             </p>
@@ -606,22 +587,15 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
         </div>
       ) : null}
 
-      <button
-        aria-busy={busy || undefined}
-        className={buttonClassName({ className: "w-full" })}
-        disabled={busy}
-        type="submit"
-      >
+      <Button className="w-full" loading={busy} type="submit">
         {busy ? "กำลังลงทะเบียน..." : "ตั้งรหัสผ่านและลงทะเบียน"}
-      </button>
-      <button
-        className="min-h-11 w-full text-sm font-semibold text-muted underline underline-offset-4"
-        disabled={busy}
-        onClick={startOver}
-        type="button"
-      >
-        เริ่มตรวจสอบใหม่
-      </button>
-    </form>
+      </Button>
+      <p className="text-center text-sm">
+        <button className={publicFormLinkClassName} disabled={busy} onClick={startOver} type="button">
+          เริ่มตรวจสอบใหม่
+        </button>
+      </p>
+    </form>,
+    2,
   );
 }

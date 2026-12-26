@@ -174,7 +174,7 @@ describe("Patient activation form", () => {
     });
 
     expect(mocks.details).toHaveBeenCalledTimes(2);
-    expect(container.textContent).toContain("บัญชีสำหรับ สมหญิง ใจดี");
+    expect(container.querySelector("dl")?.textContent).toContain("ชื่อสมหญิง ใจดี");
   });
 
   it("keeps an unconfirmed activation from being submitted again", async () => {
@@ -292,7 +292,6 @@ describe("Patient activation form", () => {
       expect(window.location.pathname).toBe("/activate/patient");
       expect(window.location.hash).toBe("");
       expect(container.textContent).toContain("เปิดใช้งานบัญชีสำเร็จ!");
-      expect(container.textContent).toContain("บัญชี DEMI ของคุณพร้อมใช้งานแล้ว");
       expect(container.querySelector('a[href="/login"]')?.textContent).toContain("เข้าสู่ระบบผ่านเว็บก่อน");
       expect(container.querySelector("form")).toBeNull();
       expect(status?.getAttribute("aria-live")).toBe("off");
@@ -354,7 +353,7 @@ describe("Patient activation form", () => {
       root.render(createElement(WorkforceActivationForm, { legal: accountCreationLegalViewFixture(), lineAccountUrl: "https://liff.line.me/1234567890-Test" }));
       await Promise.resolve();
     });
-    expect(Boolean(container.querySelector('ol[aria-label="ขั้นตอนเริ่มใช้งาน DEMI"]'))).toBe(purpose !== "RESET");
+    expect(Boolean(container.querySelector('ol[aria-label="ขั้นตอน"]'))).toBe(purpose !== "RESET");
     container.querySelector<HTMLInputElement>("#nationalId")!.value = "1000000000009";
     container.querySelector<HTMLInputElement>("#password")!.value = "a-strong-password";
     container.querySelector<HTMLInputElement>("#passwordConfirmation")!.value = "a-strong-password";
@@ -375,7 +374,7 @@ describe("Patient activation form", () => {
     expect(container.textContent).toContain(successTitle);
     expect(container.querySelector('a[href="/login"]')?.textContent).toContain(purpose === "RESET" ? "ไปหน้าเข้าสู่ระบบ" : "เข้าสู่ระบบผ่านเว็บก่อน");
     expect(Boolean(container.querySelector('a[href^="https://liff.line.me/"]'))).toBe(purpose !== "RESET");
-    expect(container.textContent?.includes("ขั้นตอนถัดไป: เชื่อม LINE")).toBe(purpose !== "RESET");
+    expect(container.querySelector('li[aria-current="step"]')?.textContent?.includes("เชื่อมบัญชี LINE") ?? false).toBe(purpose !== "RESET");
     expect(container.querySelector("form")).toBeNull();
     const status = container.querySelector('[role="status"]');
     expect(status?.getAttribute("aria-live")).toBe("off");
@@ -397,8 +396,12 @@ describe("Patient activation form", () => {
       await Promise.resolve();
     });
 
-    expect(container.textContent).toContain("เปิดใช้งานบัญชีแอดมินโรงพยาบาลของ ส*** ใจ***");
-    expect(container.textContent).toContain("คำเชิญจากผู้ดูแลระบบ DEMI ให้เป็นแอดมินโรงพยาบาล โรงพยาบาลชุมชนใหม่");
+    const account = container.querySelector("dl")?.textContent;
+    expect(account).toContain("ชื่อส*** ใจ***");
+    expect(account).toContain("บทบาทแอดมินโรงพยาบาล");
+    expect(account).toContain("โรงพยาบาลโรงพยาบาลชุมชนใหม่");
+    expect(container.textContent).toContain("คำเชิญจากผู้ดูแลระบบ DEMI เมื่อเปิดใช้งาน");
+    expect(container.textContent).toContain("โรงพยาบาลจะเริ่มใช้งานได้ทันที");
     expect(container.querySelector("#nationalId")).not.toBeNull();
   });
 

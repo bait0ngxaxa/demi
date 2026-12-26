@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
-import { buttonClassName, LoadingSpinner } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { Input, inputClassName } from "@/components/ui/input";
+import {
+  PublicFormShell, PublicFormStatus, PublicFormTitle, publicFormLabelClassName, publicFormLinkClassName, type PublicFormStep,
+} from "@/components/public-form/public-form-shell";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import {
@@ -42,7 +46,22 @@ type HospitalOnboardingFormProps = {
 
 const HOSPITAL_SEARCH_ERROR = "ไม่สามารถค้นหาโรงพยาบาลได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง";
 
-export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
+const ONBOARDING_STEPS: readonly PublicFormStep[] = [
+  { label: "ส่งคำขอ" },
+  { label: "รอการอนุมัติ", note: "โดยผู้ดูแลระบบ DEMI" },
+  { label: "เข้าสู่ระบบ" },
+];
+
+/** The applicant has only one thing to do, so phones show no counter; the line under the `h1` tells the rest. */
+function onboardingShell(content: ReactNode, currentStep: 1 | 2): React.JSX.Element {
+  return (
+    <PublicFormShell artwork="hospital-operations" currentStep={currentStep} showMobileProgress={false} steps={ONBOARDING_STEPS} title="ขอใช้งานสำหรับโรงพยาบาล" width="wide">
+      {content}
+    </PublicFormShell>
+  );
+}
+
+export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): React.JSX.Element {
   const router = useRouter();
   const [state, formAction, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<
     HospitalOnboardingSubmitActionState,
@@ -116,40 +135,24 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
   }, [state.status]);
 
   if (state.status === "SUCCESS") {
-    return (
+    return onboardingShell(
       <div className="space-y-6">
-        <div
-          aria-describedby="hospital-onboarding-success-description"
-          aria-live="off"
-          aria-labelledby="hospital-onboarding-success-title"
-          className="rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          ref={successStatusRef}
-          role="status"
-          tabIndex={-1}
-        >
-          <Alert role="none" variant="success">
-            <h3 className="font-semibold" id="hospital-onboarding-success-title">
-              ส่งคำขอเรียบร้อยแล้ว
-            </h3>
-            <p className="mt-2" id="hospital-onboarding-success-description">
-              ระบบได้รับคำขอของคุณแล้ว กรุณารอผู้ดูแลระบบ DEMI ตรวจสอบและอนุมัติก่อนเข้าสู่ระบบ
-            </p>
-          </Alert>
-        </div>
-        <Link
-          className={buttonClassName({ variant: "secondary", className: "w-full sm:w-auto" })}
-          href="/login"
-        >
+        <PublicFormStatus idPrefix="hospital-onboarding-success" role="status" statusRef={successStatusRef} title="ส่งคำขอเรียบร้อยแล้ว" tone="success">
+          <p>ระบบได้รับคำขอของคุณแล้ว กรุณารอผู้ดูแลระบบ DEMI ตรวจสอบและอนุมัติก่อนเข้าสู่ระบบ</p>
+        </PublicFormStatus>
+        <Link className={buttonClassName({ variant: "secondary", className: "w-full" })} href="/login">
           กลับไปหน้าเข้าสู่ระบบ
         </Link>
-      </div>
+      </div>,
+      2,
     );
   }
 
-  return (
+  return onboardingShell(
     <form action={formAction} className="space-y-7" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
-      <div className="rounded-[12px] bg-brand-soft px-4 py-3 text-sm leading-6 text-brand-deep">
-        ผู้ดูแลระบบ DEMI จะตรวจสอบและอนุมัติคำขอ
+      <div>
+        <PublicFormTitle>ส่งคำขอ</PublicFormTitle>
+        <p className="mt-2 text-base leading-7 text-text-muted">บัญชีจะเข้าใช้งานได้เมื่อคำขอได้รับอนุมัติ</p>
       </div>
 
       <fieldset
@@ -157,36 +160,37 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
         aria-describedby={fieldErrors.hospitalCode ? "hospitalCode-error" : undefined}
         className="space-y-4"
       >
-        <legend className="text-lg font-semibold tracking-[-0.02em]">เลือกโรงพยาบาล</legend>
+        <legend className="text-lg font-semibold text-text">เลือกโรงพยาบาล</legend>
         {selectedHospital ? (
-          <div className="flex items-start justify-between gap-4 rounded-[12px] border border-brand bg-brand-soft p-4">
+          <div className="flex items-start justify-between gap-4 rounded-panel border border-brand bg-brand-soft p-4">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-brand-strong">เลือกแล้ว</p>
-              <p className="mt-1 break-words font-semibold text-ink">{selectedLabel ?? selectedHospital.name}</p>
+              <p className="text-sm font-semibold leading-6 text-brand-strong">เลือกแล้ว</p>
+              <p className="mt-1 break-words font-semibold text-text">{selectedLabel ?? selectedHospital.name}</p>
               {selectedHospitalContext ? (
-                <p className="mt-1 break-words text-sm leading-6 text-muted">
+                <p className="mt-1 break-words text-sm leading-6 text-text-muted">
                   {selectedHospitalContext}
                 </p>
               ) : null}
             </div>
-            <button
-              className="min-h-11 shrink-0 rounded-[12px] border border-line bg-white px-3 text-sm font-semibold text-ink transition-[border-color,color,background-color] hover:border-brand hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
+            <Button
+              className="shrink-0"
               disabled={pending}
               ref={changeHospitalButtonRef}
+              size="compact"
+              variant="secondary"
               onClick={() => {
                 focusAfterSelectionRef.current = "search";
                 setSelectedHospital(null);
                 hospitalSearch.setQuery("");
               }}
-              type="button"
             >
               เปลี่ยนโรงพยาบาล
-            </button>
+            </Button>
           </div>
         ) : (
           <>
             <div className="space-y-2">
-              <label className="block text-sm font-semibold text-ink" htmlFor="hospitalSearch">
+              <label className={publicFormLabelClassName} htmlFor="hospitalSearch">
                 ค้นหาชื่อโรงพยาบาลแม่ข่าย
               </label>
               <SearchInput
@@ -199,38 +203,39 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
                 ref={searchInputRef}
                 value={hospitalSearch.query}
               />
-              <p className="text-xs leading-5 text-muted">พิมพ์อย่างน้อย {ONBOARDING_HOSPITAL_SEARCH_MIN_LENGTH} ตัวอักษร ระบบแสดงไม่เกิน {HOSPITAL_SEARCH_RESULT_LIMIT} แห่งที่ตรงกัน</p>
+              <p className="text-sm leading-6 text-text-muted">พิมพ์อย่างน้อย {ONBOARDING_HOSPITAL_SEARCH_MIN_LENGTH} ตัวอักษร ระบบแสดงไม่เกิน {HOSPITAL_SEARCH_RESULT_LIMIT} แห่งที่ตรงกัน</p>
             </div>
 
             <div
               aria-label="รายการโรงพยาบาลที่เลือกได้"
               aria-describedby={fieldErrors.hospitalCode ? "hospitalCode-error" : undefined}
-              className="max-h-80 min-w-0 space-y-3 overflow-y-auto rounded-[12px] border border-line bg-canvas p-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
+              className="max-h-80 min-w-0 space-y-3 overflow-y-auto rounded-panel border border-border bg-canvas p-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
               role="region"
               tabIndex={0}
             >
               {hospitalSearch.belowMinimum ? (
-                <p className="px-3 py-4 text-sm leading-6 text-muted">
+                <p className="px-3 py-4 text-sm leading-6 text-text-muted">
                   พิมพ์ชื่อโรงพยาบาลเพื่อค้นหา
                 </p>
               ) : !hospitalSearch.shown ? (
-                <p className="px-3 py-4 text-sm leading-6 text-muted" role="status">
+                <p className="px-3 py-4 text-sm leading-6 text-text-muted" role="status">
                   กำลังค้นหาโรงพยาบาล...
                 </p>
               ) : hospitalSearch.shown.error && !hasVisibleHospitals ? (
-                <div className="px-3 py-4 text-sm leading-6 text-muted" role="alert">
+                <div className="px-3 py-4 text-sm leading-6 text-text-muted" role="alert">
                   <p>{hospitalSearch.shown.error}</p>
-                  <button
-                    className="mt-2 min-h-11 rounded-[12px] border border-line bg-white px-3 text-sm font-semibold text-ink transition-[border-color] hover:border-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft disabled:opacity-50"
+                  <Button
+                    className="mt-2"
                     disabled={pending || !hospitalSearch.answered}
                     onClick={hospitalSearch.retry}
-                    type="button"
+                    size="compact"
+                    variant="secondary"
                   >
                     ลองอีกครั้ง
-                  </button>
+                  </Button>
                 </div>
               ) : !hasVisibleHospitals ? (
-                <p className="px-3 py-4 text-sm leading-6 text-muted">
+                <p className="px-3 py-4 text-sm leading-6 text-text-muted">
                   ไม่พบโรงพยาบาลที่เปิดรับคำขอที่ตรงกับคำค้นหา
                 </p>
               ) : (
@@ -241,7 +246,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
                     return (
                       <section aria-labelledby={headingId} className="min-w-0" key={group.key}>
                         <h3
-                          className="break-words px-3 py-2 text-sm font-semibold text-ink"
+                          className="break-words px-3 py-2 text-sm font-semibold text-text"
                           id={headingId}
                         >
                           {group.title}
@@ -251,12 +256,12 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
                             <li key={hospital.id}>
                               <button
                                 aria-label={`เลือกโรงพยาบาล ${optionNames.get(hospital.id) ?? hospital.name}`}
-                                className="w-full rounded-[10px] border border-transparent bg-white/70 px-3 py-3 text-left transition-[border-color,background-color] hover:border-line hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft"
+                                className="w-full rounded-control border border-transparent bg-surface px-3 py-3 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
                                 disabled={pending}
                                 onClick={() => selectHospital(hospital)}
                                 type="button"
                               >
-                                <span className="block break-words font-semibold text-ink">
+                                <span className="block break-words font-semibold text-text">
                                   {optionNames.get(hospital.id) ?? hospital.name}
                                 </span>
                               </button>
@@ -273,7 +278,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
         )}
 
         <input name="hospitalCode" type="hidden" value={selectedHospital?.hospitalCode ?? ""} />
-        <p className="min-h-6 text-sm leading-6 text-muted" aria-live="polite" role="status">
+        <p className="min-h-6 text-sm leading-6 text-text-muted" aria-live="polite" role="status">
           {selectedHospitalStatus}
         </p>
         {fieldErrors.hospitalCode ? (
@@ -283,19 +288,18 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
         ) : null}
       </fieldset>
 
-      <fieldset className="space-y-5 border-t border-line pt-7">
-        <legend className="text-lg font-semibold tracking-[-0.02em]">ข้อมูลผู้สมัคร</legend>
+      <fieldset className="space-y-5 border-t border-border pt-7">
+        <legend className="text-lg font-semibold text-text">ข้อมูลผู้สมัคร</legend>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-ink" htmlFor="givenName">
+            <label className={publicFormLabelClassName} htmlFor="givenName">
               ชื่อ
             </label>
-            <input
+            <Input
               aria-describedby={fieldErrors.givenName ? "givenName-error" : undefined}
               aria-invalid={fieldErrors.givenName ? true : undefined}
               autoComplete="given-name"
-              className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand-soft"
               disabled={pending}
               id="givenName"
               maxLength={120}
@@ -310,14 +314,13 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
             ) : null}
           </div>
           <div className="space-y-2">
-            <label className="block text-sm font-semibold text-ink" htmlFor="familyName">
+            <label className={publicFormLabelClassName} htmlFor="familyName">
               นามสกุล
             </label>
-            <input
+            <Input
               aria-describedby={fieldErrors.familyName ? "familyName-error" : undefined}
               aria-invalid={fieldErrors.familyName ? true : undefined}
               autoComplete="family-name"
-              className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand-soft"
               disabled={pending}
               id="familyName"
               maxLength={120}
@@ -334,15 +337,14 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
         </div>
 
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-ink" htmlFor="nationalId">
+          <label className={publicFormLabelClassName} htmlFor="nationalId">
             เลขบัตรประชาชน
           </label>
-          <input
+          <Input
             aria-describedby={fieldErrors.nationalId ? "nationalId-error" : undefined}
             aria-invalid={fieldErrors.nationalId ? true : undefined}
             autoCapitalize="none"
             autoComplete="username"
-            className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand-soft"
             disabled={pending}
             id="nationalId"
             inputMode="numeric"
@@ -362,21 +364,17 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
         </div>
       </fieldset>
 
-      <fieldset className="space-y-5 border-t border-line pt-7">
-        <legend className="text-lg font-semibold tracking-[-0.02em]">สร้างรหัสผ่านของคุณ</legend>
-        <p className="text-sm leading-6 text-muted">
-          {PASSWORD_POLICY_HINT}
-        </p>
-
+      <fieldset className="space-y-5 border-t border-border pt-7">
+        <legend className="text-lg font-semibold text-text">สร้างรหัสผ่านของคุณ</legend>
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-ink" htmlFor="password">
+          <label className={publicFormLabelClassName} htmlFor="password">
             รหัสผ่าน
           </label>
           <PasswordInput
-            aria-describedby={fieldErrors.password ? "password-error" : undefined}
+            aria-describedby={fieldErrors.password ? "password-error" : "password-hint"}
             aria-invalid={fieldErrors.password ? true : undefined}
             autoComplete="new-password"
-            className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
+            className={inputClassName}
             disabled={pending}
             id="password"
             minLength={PASSWORD_MIN_LENGTH}
@@ -388,11 +386,15 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
             <p className="text-sm leading-6 text-danger" id="password-error">
               {fieldErrors.password}
             </p>
-          ) : null}
+          ) : (
+            <p className="text-sm leading-6 text-text-muted" id="password-hint">
+              {PASSWORD_POLICY_HINT}
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-ink" htmlFor="passwordConfirmation">
+          <label className={publicFormLabelClassName} htmlFor="passwordConfirmation">
             ยืนยันรหัสผ่าน
           </label>
           <PasswordInput
@@ -401,7 +403,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
             }
             aria-invalid={fieldErrors.passwordConfirmation ? true : undefined}
             autoComplete="new-password"
-            className="h-12 w-full rounded-[12px] border border-line bg-white px-4 text-base text-ink outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-4 focus:ring-brand-soft"
+            className={inputClassName}
             disabled={pending}
             id="passwordConfirmation"
             minLength={PASSWORD_MIN_LENGTH}
@@ -436,15 +438,16 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps) {
 
       <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
 
-      <button
-        aria-busy={pending || undefined}
-        className="flex h-12 w-full items-center justify-center rounded-[12px] bg-brand px-5 text-base font-semibold text-white shadow-[0_8px_22px_rgba(18,103,89,0.22)] transition-[background-color,box-shadow,transform] hover:bg-brand-strong hover:shadow-[0_10px_26px_rgba(18,103,89,0.28)] active:translate-y-px disabled:cursor-not-allowed disabled:bg-brand-muted disabled:shadow-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-soft focus-visible:ring-offset-2"
-        disabled={pending || unknownOutcome || !selectedHospital}
-        type="submit"
-      >
-        {pending ? <LoadingSpinner className="mr-2" /> : null}
-        {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอใช้งาน DEMI"}
-      </button>
-    </form>
+      <div className="space-y-2">
+        <Button className="w-full" disabled={unknownOutcome || !selectedHospital} loading={pending} type="submit">
+          {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอใช้งาน DEMI"}
+        </Button>
+        <p className="text-center text-sm text-text-muted">
+          มีบัญชีแล้ว?{" "}
+          <Link className={publicFormLinkClassName} href="/login">เข้าสู่ระบบ</Link>
+        </p>
+      </div>
+    </form>,
+    1,
   );
 }

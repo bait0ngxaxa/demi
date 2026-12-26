@@ -136,6 +136,13 @@ async function fillValidOnboardingForm(): Promise<void> {
 }
 
 describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
+  it("says before the request is sent that sign-in waits for approval", () => {
+    renderForm(hospitalOptions());
+    expect(container.querySelector("h1")?.textContent).toBe("ส่งคำขอ");
+    expect(container.textContent).toContain("บัญชีจะเข้าใช้งานได้เมื่อคำขอได้รับอนุมัติ");
+    expect(container.textContent).not.toContain("DEMI รับรอง");
+  });
+
   it("LG-D4/LG-D6: requires the Terms + Privacy box and offers no consents to an OWNER applicant", () => {
     renderForm(hospitalOptions());
     expect(container.querySelector<HTMLInputElement>('input[name="acceptLegal"]')?.required).toBe(true);
