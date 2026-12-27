@@ -8,8 +8,9 @@ import { fileURLToPath } from "node:url";
 // is a real directory symlink to one of them. Commands run in a real child process of the current Node.js.
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const SCRIPTS = ["account-session-cleanup.mjs", "account-session-cleanup-command.mjs", "identity-hash-rotate.mjs", "identity-hash-rotate-command.mjs", "scheduler-tick.mjs", "scheduler-tick-command.mjs"];
-const ENV_FILE = "/etc/demi/demi.env";
+const SCRIPTS = ["account-session-cleanup.mjs", "account-session-cleanup-command.mjs", "identity-hash-rotate.mjs", "identity-hash-rotate-command.mjs", "ops-alert.mjs", "ops-alert-command.mjs", "scheduler-tick.mjs", "scheduler-tick-command.mjs"];
+/** The layout has one environment file, which takes the place of each of these. */
+const ENV_FILES = ["/etc/demi/demi.env", "/etc/demi/ops-alert.env"];
 
 /** Environment that a process needs to start at all; everything else has to come from --env-file, as on the VPS. */
 const BASE_ENVIRONMENT = Object.fromEntries(
@@ -69,7 +70,7 @@ export function createReleaseLayout() {
 
 /** Arguments of a deployed `node` command, with the VPS paths replaced by those of the layout. */
 export function inLayout(args, layout) {
-  return args.map((argument) => argument.replace(ENV_FILE, layout.envFile).replace("/srv/demi/current", layout.current));
+  return args.map((argument) => ENV_FILES.reduce((text, file) => text.replace(file, layout.envFile), argument).replace("/srv/demi/current", layout.current));
 }
 
 /** Arguments after /usr/bin/node in the ExecStart line of a unit in deploy/systemd. */
@@ -102,6 +103,7 @@ export function runNode(args, { cwd, env = {} } = {}) {
 
 export const cleanupUnitArguments = () => unitArguments("demi-account-session-cleanup.service.example");
 export const schedulerUnitArguments = () => unitArguments("demi-scheduler.service");
+export const opsAlertUnitArguments = () => unitArguments("demi-ops-alert.service");
 
 /** The report of a finished run. Exit code 0 alone is no evidence that anything ran. */
 export function reportOf({ stdout, stderr }) {

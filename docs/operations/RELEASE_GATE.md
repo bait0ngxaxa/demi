@@ -40,7 +40,7 @@
 
 ## A. Product / technical — เจ้าของ: ทีม product
 
-### A.1 Operational gates (T-01..T-31)
+### A.1 Operational gates (T-01..T-32)
 
 
 | ID | รายการ | Owner | หลักฐานที่ต้องมี | สถานะ |
@@ -49,7 +49,7 @@
 | T-02 | nginx ตาม `deploy/nginx/demi.conf.example`: `sudo nginx -t` ผ่าน; Cloudflare SSL **Full (strict)** + Authenticated Origin Pulls; request ที่ต่อ IP ของ VPS ตรงได้ 400 (`curl -sk -o /dev/null -w '%{http_code}' --resolve <PROD_HOST>:443:<VPS_PUBLIC_IP> https://<PROD_HOST>/`) | ผู้ดูแลระบบ | output ของ `nginx -t` และ curl | เปิด |
 | T-03 | Cloudflare: WAF skip rule สำหรับ `POST /api/line/webhook`, ไม่มี Cache Everything กับ HTML/API, Rocket Loader ปิด, Always Use HTTPS เปิด | ผู้ดูแลระบบ | screenshot การตั้งค่า | เปิด |
 | T-04 | PM2: `pm2 describe demi` เป็น fork, 1 instance; **ทดสอบ drain**: ส่ง “ตรวจสอบนัดหมาย” ใน OA (ใช้ “นัด” ได้เช่นกัน) แล้วรัน `sudo -u demi -H pm2 reload demi` ทันที ต้องได้รับคำตอบ | ผู้ดูแลระบบ | เวลาที่ส่ง/ได้รับ + log `line_reactive_reply_summary` | เปิด |
-| T-05 | `https://<PROD_HOST>/api/health` ได้ 200 และ checks เป็น true ทั้งหมด; `https://<PROD_HOST>/api/internal/scheduler/readiness` ได้ 404 จากภายนอก; ตั้ง uptime monitor ที่ `/api/health` | ผู้ดูแลระบบ | output curl + ชื่อ monitor | เปิด |
+| T-05 | `https://<PROD_HOST>/api/health` ได้ 200 และ checks เป็น true ทั้งหมด; `https://<PROD_HOST>/api/internal/scheduler/readiness` ได้ 404 จากภายนอก; ตั้ง uptime monitor ภายนอก VPS ที่ `/api/health` และให้แจ้งเตือน**ทางอีเมล** เพราะเมื่อ VPS หรือเครือข่ายล่มทั้งหมด อีเมลจาก VPS ตาม T-32 ส่งไม่ได้ | ผู้ดูแลระบบ | output curl + ชื่อ monitor และช่องทางแจ้งเตือน (ไม่ใส่ที่อยู่อีเมล) | เปิด |
 | T-06 | Migration ครบ (รวม `20261029120000_notification_scheduler_tick_status`): `prisma migrate status` = up to date และ SQL ใน `SUPABASE_PRODUCTION.md` §6 ได้ `failed = 0` | ผู้ดูแลระบบ | output | เปิด |
 | T-07 | Supabase Security Advisor และ Performance Advisor: **0 ERROR, 0 WARN** (INFO บันทึกเหตุผล) | ผู้ดูแลระบบ | export หรือ screenshot พร้อมวันที่ | เปิด |
 | T-08 | Restore drill เข้า scratch project สำเร็จตาม `SUPABASE_PRODUCTION.md` §7.2: เลือก restore tool ตาม format, ไม่มี restore/SQL errors ที่ยังไม่อธิบายและตรวจยืนยัน, migration history และ schema diff ตรง, critical table counts ตรงกับ backup-time reference; validation ล้มเหลวข้อใดให้ drill ไม่ผ่าน | ผู้ดูแลระบบ | ตารางหลักฐาน §7.2 รวม backup-time reference, restore exit status, count comparison, migration/schema checks และ RTO/RPO ที่วัดได้ | เปิด |
@@ -76,6 +76,7 @@
 | T-29 | Device UAT คำเชิญผู้ดูแลและการแชร์ข้อมูลตาม [ขั้นตอน T-29](#t-29-ขั้นตอนทดสอบคำเชิญผู้ดูแล) บน iPhone, Android และเบราว์เซอร์ใน LINE | owner / ผู้ทดสอบ | ผลรายข้อ + commit ที่ deploy + รุ่นเครื่อง/เวอร์ชัน โดยไม่แนบลิงก์หรือ QR ที่ยังใช้ได้ | เปิด |
 | T-30 | ปลดการเปิดใช้บัญชีครั้งแรกที่ค้าง ([ADR-0044](../adr/0044-first-activation-reconciliation.md)) กับ Supabase จริงที่ไม่ใช่ production: ทำให้ค้างหนึ่งบัญชีเจ้าหน้าที่และหนึ่งบัญชีผู้ป่วย ปลดทั้งสองที่ `/app/admin/recovery` ตรวจใน Supabase Auth ว่า identity เดิมหายไป แล้วออกลิงก์ใหม่และเข้าสู่ระบบ | ผู้ดูแลระบบ | ผลของทั้งสองบัญชีพร้อมวันที่ commit และผู้ตรวจ โดยไม่บันทึก token หรือเลขบัตรประชาชน | เปิด |
 | T-31 | ซ้อมหมุน key ของ hash ตัวตนหนึ่งรอบ ([ADR-0046](../adr/0046-identity-hash-key-rotation.md)) บนสำเนาที่ไม่ใช่ production ตาม [`DEPLOY_VPS.md` §5.1](./DEPLOY_VPS.md#51-หมุน-key-ของ-hash-ตัวตน): dry run, `--apply`, `/api/health` และเข้าสู่ระบบด้วยบัญชีเดิม | ผู้ดูแลระบบ | วันที่ commit จำนวนแถวจากรายงานของคำสั่ง และผล `/api/health` โดยไม่บันทึก key | เปิด |
+| T-32 | อีเมลแจ้งเตือนผู้ดูแลตาม [`DEPLOY_VPS.md` §1.12](DEPLOY_VPS.md#112-แจ้งเตือนผู้ดูแลทางอีเมล-ต้องติดตั้ง): อีเมลจาก `--test` มาถึง; หยุด `demi-scheduler.timer` ในช่วงทดสอบจนได้ `ALERT scheduler` (ประมาณ 10–17 นาที เพราะ readiness ยอมให้ tick ล่าสุดเก่าได้ 10 นาที) แล้วเปิดใหม่จนได้ `RECOVERED scheduler`; ข้อความทดสอบของ uptime monitor ภายนอก (T-05) มาถึง | ผู้ดูแลระบบ | เวลาและผลของแต่ละข้อ โดยไม่บันทึกที่อยู่อีเมล | เปิด |
 
 #### T-10 ขั้นตอนทดสอบบนอุปกรณ์จริง
 
@@ -147,9 +148,9 @@
 | สถานะ | ความหมาย / หลักฐาน |
 | --- | --- |
 | CODE VERIFIED | commit SHA, focused regression tests, lint/typecheck และ integration checks ที่รันจริง; ถ้าไม่รันให้ระบุเหตุผลและห้ามอ้างว่าผ่าน |
-| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-31 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
+| OPERATIONALLY VERIFIED | ต้องมีหลักฐานจาก target environment สำหรับ T-01–T-32 ที่เกี่ยวข้อง; repository artifacts ไม่เพียงพอ |
 | BUSINESS APPROVED | คำตัดสินของหน่วยงานพันธมิตรตาม G-01–G-06 และเนื้อหาจากลูกค้าตาม C-01–C-04; ยังเป็น `เปิด` จนมีหลักฐาน |
 
-- `deploy/pm2/ecosystem.config.cjs`, `deploy/nginx/demi.conf.example`, `deploy/systemd/demi-scheduler.{service,timer}`, `scripts/scheduler-tick.mjs`, `.env.production.example`, `npm run env:check`, `/api/health` + `/api/health/live`
-- การทดสอบอัตโนมัติ: `deploy/deploy-artifacts.test.mjs` (PM2 1 instance/`kill_timeout` ≥ 30000, ขนาด body ตรงกับ validator, header ของ proxy, Cloudflare mTLS, timeout < 100 s, timer), `scripts/env-check.test.mjs`, `scripts/scheduler-tick.test.mjs`, unit/integration ของ readiness
+- `deploy/pm2/ecosystem.config.cjs`, `deploy/nginx/demi.conf.example`, `deploy/systemd/demi-scheduler.{service,timer}`, `scripts/scheduler-tick.mjs`, `deploy/systemd/demi-ops-alert.{service,timer}`, `scripts/ops-alert.mjs`, `.env.production.example`, `npm run env:check`, `/api/health` + `/api/health/live`
+- การทดสอบอัตโนมัติ: `deploy/deploy-artifacts.test.mjs` (PM2 1 instance/`kill_timeout` ≥ 30000, ขนาด body ตรงกับ validator, header ของ proxy, Cloudflare mTLS, timeout < 100 s, timer), `scripts/env-check.test.mjs`, `scripts/scheduler-tick.test.mjs`, `scripts/ops-alert.test.mjs`, unit/integration ของ readiness
 - `nginx -t` ผ่านบน `nginx:1.27-alpine` ใน container ด้วย certificate ทดสอบ และทดสอบ routing แล้ว (ไม่มี client cert ได้ 400, `/api/internal/*` ได้ 404, body เกินได้ 413) แต่ไม่ได้ทดสอบกับ Cloudflare จริง

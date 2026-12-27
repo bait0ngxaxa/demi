@@ -378,7 +378,7 @@ Supabase Auth sees the VPS as one IP, so all users share its limit. A provider 4
 - `GET /api/internal/scheduler/tick` sends due medication and appointment messages and purges finished rows. The timer runs every minute, and a completed tick blocks the next for 60 seconds.
 - One tick handles at most 400 claims for each queue inside a 180-second launch window, one LINE request at a time.
 - When the monthly LINE quota is used up, both queues stop. Appointment messages wait; medication reminders expire.
-- `GET /api/internal/scheduler/readiness` reports backlog, last success and quota. Capacity and alarms are in [DEPLOY_VPS](./operations/DEPLOY_VPS.md).
+- `GET /api/internal/scheduler/readiness` reports backlog, last success and quota. `scripts/ops-alert.mjs` emails the operator when it or the app is unhealthy, or when the app logs an event that needs attention. Capacity and alerts are in [DEPLOY_VPS](./operations/DEPLOY_VPS.md).
 - Session maintenance is a separate daily job ([ACCOUNT_SESSION_MAINTENANCE](./operations/ACCOUNT_SESSION_MAINTENANCE.md)).
 
 ## Known limits
