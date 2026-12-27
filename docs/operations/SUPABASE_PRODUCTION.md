@@ -174,3 +174,98 @@ select (select count(*) from _prisma_migrations where finished_at is not null an
 | ลบ scratch project แล้ว (เวลา) | |
 
 ห้ามใส่ข้อมูลผู้ป่วย, connection string, token หรือรหัสผ่านลงในหลักฐาน
+
+## 8. ล้างข้อมูลทดสอบก่อนโรงพยาบาลจริงแห่งแรก (ทำครั้งเดียว)
+
+> **ลบข้อมูลทั้งหมดและย้อนกลับไม่ได้** ทำได้ครั้งเดียว และเฉพาะก่อนลงทะเบียนโรงพยาบาลจริงแห่งแรก **หลังจากนั้นห้ามทำอีกไม่ว่ากรณีใด**
+
+ก่อนเริ่มต้องครบทุกข้อ ถ้าขาดข้อใดให้หยุด
+
+- ซ้อมทั้งขั้นตอนนี้บน Supabase project ที่ไม่ใช่ production แล้วหนึ่งรอบ และผลตรวจในขั้นที่ 6 ผ่านทุกข้อ การทดสอบใน repository ใช้ PostgreSQL ธรรมดา ไม่ได้ยืนยันพฤติกรรมของ Supabase
+- ผู้ดูแลเปิดรายชื่อโรงพยาบาลและบัญชีทั้งหมดบน production และยืนยันเป็นลายลักษณ์อักษรว่าเป็นข้อมูลทดสอบทุกรายการ
+- สำรองฐานข้อมูลแล้ว และรู้วิธี restore ตาม §7
+- เตรียม `<PROJECT_REF>` ของ production ไว้เทียบทุกครั้งก่อนรัน SQL หรือกดลบใน Dashboard
+
+ห้ามเปลี่ยน secret ใด ๆ ระหว่างทำ โดยเฉพาะ `IDENTITY_HASH_SECRET`, `DEMI_IDENTITY_HASH_WRAP_KEYS` และ `DEMI_NATIONAL_ID_KEYS` ให้ใช้ค่าเดิมทั้งหมดต่อไป
+
+1. **ให้ผู้ทดสอบทุกคนยกเลิกการเชื่อมต่อ LINE ใน DEMI** ตาม `LINE_PRODUCTION_SETUP.md` §5.2 เพื่อไม่ให้ Rich Menu หรือการอนุญาตค้างอยู่ใน LINE รอ 1–2 นาทีแล้วตรวจใน SQL Editor ต้องได้ 0 ทั้งสองค่า ถ้าไม่ใช่ ให้แก้ให้เสร็จก่อน เพราะหลังล้างแล้วระบบจะไม่รู้จักบัญชีเหล่านั้นอีก
+
+   ```sql
+   select count(*) filter (where "unlinkedAt" is null) as still_linked,
+          count(*) filter (where "unlinkedAt" is not null and "providerCleanupState" is distinct from 'CONFIRMED_CLEAN') as menu_not_confirmed_clean
+   from "LineAccountBinding";
+   ```
+
+2. **หยุด timer รอ service ที่กำลังทำงาน แล้วหยุดแอป** บน VPS
+
+   ```sh
+   sudo systemctl stop demi-ops-alert.timer demi-scheduler.timer
+   if systemctl cat demi-account-session-cleanup.timer >/dev/null 2>&1; then sudo systemctl stop demi-account-session-cleanup.timer; fi
+   while systemctl is-active --quiet demi-ops-alert.service || systemctl is-active --quiet demi-scheduler.service || systemctl is-active --quiet demi-account-session-cleanup.service; do sleep 5; done
+   sudo -u demi -H pm2 stop demi
+   ```
+
+3. **สร้าง schema `public` ใหม่** ห้ามใช้ `TRUNCATE` เพราะจะลบแถวที่ migration ใส่ไว้และแอปต้องใช้ (`NotificationSchedulerState`, `AppointmentLineNotificationWorkerState`, `MedicationLineReminderWorkerState` และเอกสารฉบับชั่วคราวใน `LegalDocumentVersion`)
+
+   ตรวจใน SQL Editor ของ production ก่อนว่าไม่มี extension อยู่ใน `public` ต้องไม่ได้แถวใด ถ้ามีให้หยุด เพราะคำสั่งถัดไปจะลบ extension นั้นด้วย
+
+   ```sql
+   select e.extname from pg_extension e join pg_namespace n on n.oid = e.extnamespace where n.nspname = 'public';
+   ```
+
+   แล้วรันด้วย role `postgres` ซึ่งเป็น role เดียวกับที่แอปและ migration ใช้
+
+   ```sql
+   BEGIN;
+   DROP SCHEMA public CASCADE;
+   CREATE SCHEMA public;
+   COMMIT;
+   ```
+
+   ไม่ต้อง `GRANT` ให้ `anon`, `authenticated` หรือ `service_role`: DEMI ไม่ใช้ Data API (§3) และ schema ใหม่ที่ไม่มี grant เริ่มต้นเข้มกว่าเดิม จากนั้นรัน migration ของ release ปัจจุบันบน VPS
+
+   ```sh
+   sudo -u demi -H sh -c 'cd /srv/demi/current && node --env-file=/etc/demi/demi.env node_modules/prisma/build/index.js migrate deploy'
+   ```
+
+   migration จะเปิด RLS และถอนสิทธิ์ของ role ใน Data API ให้เหมือนเดิม
+
+4. **ลบผู้ใช้ Supabase Auth ทั้งหมด** ที่ Authentication → Users ([Supabase: Deleting users](https://supabase.com/docs/guides/auth/managing-user-data#deleting-users)) token ที่ออกไปแล้วใช้กับ DEMI ไม่ได้ เพราะไม่มีบัญชีใน DEMI แล้ว
+
+5. **ล้างไฟล์ใน bucket `patient-evidence`** ที่ Storage ใน Dashboard (Empty bucket) หรือผ่าน Storage API และ**คง bucket กับการตั้งค่าไว้** ห้ามลบแถวใน `storage.objects` ด้วย SQL เพราะไฟล์จริงจะค้างอยู่ ([Supabase: Delete Objects](https://supabase.com/docs/guides/storage/management/delete-objects))
+
+6. **เปิดแอปและ scheduler แล้วตรวจซ้ำ**
+
+   ```sh
+   sudo -u demi -H pm2 startOrReload /srv/demi/current/deploy/pm2/ecosystem.config.cjs
+   curl -fsS http://127.0.0.1:3000/api/health
+   sudo -u demi -H sh -c 'cd /srv/demi/current && node --env-file=/etc/demi/demi.env node_modules/prisma/build/index.js migrate status'
+   sudo systemctl start demi-scheduler.timer
+   ```
+
+   - `/api/health` ได้ 200 และทุก check เป็น `true`; `migrate status` ได้ `Database schema is up to date!`
+   - จำนวนตารางที่ไม่ได้เปิด RLS ตาม §6 เป็น 0; Security Advisor และ Performance Advisor ผ่านเกณฑ์ใน §6
+   - หลัง tick แรก readiness ของ scheduler ได้ 200 และ `healthy: true` ตาม `DEPLOY_VPS.md` §1.11
+   - SQL นี้ต้องได้ 0 ทุกค่าใน 5 คอลัมน์แรก, `seeded_states` เป็น 3 และ `legal_placeholders` เป็น 4
+
+   ```sql
+   select (select count(*) from "Hospital") as hospitals,
+          (select count(*) from "User") as users,
+          (select count(*) from "Person") as persons,
+          (select count(*) from auth.users) as auth_users,
+          (select count(*) from storage.objects where bucket_id = 'patient-evidence') as evidence_files,
+          (select count(*) from "NotificationSchedulerState") + (select count(*) from "AppointmentLineNotificationWorkerState")
+            + (select count(*) from "MedicationLineReminderWorkerState") as seeded_states,
+          (select count(*) from "LegalDocumentVersion" where "isPlaceholder") as legal_placeholders;
+   ```
+
+   ผ่านทุกข้อแล้วจึงเปิด timer ที่เหลือ: `sudo systemctl start demi-ops-alert.timer` และ `demi-account-session-cleanup.timer` ถ้าติดตั้งไว้
+
+7. **ตั้งต้นข้อมูลจริงตามลำดับ**
+   1. สร้าง Platform ADMIN ตัวจริงด้วย `admin-bootstrap.mjs` (T-19 ข้อ 1) แล้วเข้าสู่ระบบหนึ่งครั้งทันที เพราะบันทึก key ของ hash ตัวตนเริ่มใหม่และจะเชื่อ key ที่พบในการเขียนครั้งแรก (T-18) ถ้าเข้าไม่ได้ทั้งที่รหัสผ่านถูก ให้หยุดและตรวจ `IDENTITY_HASH_SECRET`
+   2. ประกาศเอกสารกฎหมายฉบับจริงที่ `/app/admin/legal` แทนฉบับชั่วคราว
+   3. ลงทะเบียนโรงพยาบาลจริงแห่งแรก (T-19) นับจากจุดนี้ห้ามใช้ขั้นตอนนี้อีก
+
+backup ที่ทำก่อนล้างยังมีข้อมูลทดสอบอยู่จนกว่าจะหมดอายุ (backup รายวันเก็บ 7 วัน ส่วนสำเนาที่ดาวน์โหลดเองต้องลบเอง) และ**ห้ามนำกลับมา restore บน production หลังเปิดใช้**
+
+บันทึกผลใน `RELEASE_GATE.md` T-33 เฉพาะวันที่ ผู้ทำ และจำนวน ห้ามใส่รายชื่อหรือ connection string

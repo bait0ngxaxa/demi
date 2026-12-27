@@ -25,7 +25,7 @@
 
 ## หลักฐานการปฏิบัติงาน
 
-T-01 ถึง T-31 ใน [RELEASE_GATE](../operations/RELEASE_GATE.md) ต้องตรวจทีละข้อ ได้แก่ configuration, scheduler, backup และ restore, rollback, monitoring, ความปลอดภัย, LINE, การทดสอบบนอุปกรณ์จริง การเพิกถอน session การปลดการเปิดใช้บัญชีที่ค้างกับผู้ให้บริการจริง และการซ้อมหมุน key ของ hash ตัวตน
+T-01 ถึง T-33 ใน [RELEASE_GATE](../operations/RELEASE_GATE.md) ต้องตรวจทีละข้อ ได้แก่ configuration, scheduler, backup และ restore, rollback, monitoring, ความปลอดภัย, LINE, การทดสอบบนอุปกรณ์จริง การเพิกถอน session การปลดการเปิดใช้บัญชีที่ค้างกับผู้ให้บริการจริง การซ้อมหมุน key ของ hash ตัวตน อีเมลแจ้งเตือนผู้ดูแล และการล้างข้อมูลทดสอบก่อนเปิดใช้
 
 ## การตัดสินใจของหน่วยงาน
 
