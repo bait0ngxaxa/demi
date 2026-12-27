@@ -1,7 +1,11 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
+import type { AppointmentLineNotificationDrainResult } from "@/modules/appointments/services/appointment-line-notification-delivery-service";
+import type { MedicationLineReminderDrainResult } from "@/modules/medications/services/medication-line-reminder-delivery-service";
 import { UNEXPECTED_ERROR_EVENT } from "@/shared/errors/unexpected-error-report";
+
+import { runSchedulerTick } from "../../../../scripts/scheduler-tick-command.mjs";
 
 import {
   LINE_QUOTA_SNAPSHOT_MIN_INTERVAL_MS,
@@ -57,6 +61,14 @@ function steps(overrides: Partial<NotificationSchedulerTickDependencies> = {}): 
     reportError: vi.fn(),
     ...overrides,
   };
+}
+
+/** What the systemd timer's command logs for this result: it accepts only the summary shape it knows. */
+async function loggedByTheTimer(result: unknown): Promise<{ exitCode: number; details: unknown }> {
+  const log = vi.fn();
+  const fetchImpl = async (): Promise<Response> => new Response(JSON.stringify(result), { status: 200 });
+  const exitCode = await runSchedulerTick({ secret: "s".repeat(40), fetchImpl, log });
+  return { exitCode, details: log.mock.calls[0]?.[1] };
 }
 
 describe("notification scheduler tick", () => {
@@ -119,6 +131,21 @@ describe("notification scheduler tick", () => {
     expect(repeatedStatus).toBe("COMPLETED");
     expect(completedAt).toEqual(now);
     expect(dependencies.logSummary).toHaveBeenCalledWith(result);
+    await expect(loggedByTheTimer(result)).resolves.toEqual({ exitCode: 0, details: { outcome: "OK", summary: result } });
+  });
+
+  it("returns only counters that the timer's command accepts", async () => {
+    // The types make this list complete: a new counter must be added here and in scheduler-tick-command.mjs.
+    const medication: MedicationLineReminderDrainResult = {
+      materialized: 0, claimed: 0, providerAccepted: 0, retryScheduled: 0, suppressed: 0, deliveryWindowExpired: 0, remainingDue: 0,
+      permanentFailure: 0, quotaExhausted: 0, itemsIncluded: 0, itemsExcluded: 0, unknownOutcome: 0,
+    };
+    const appointment: AppointmentLineNotificationDrainResult = {
+      remainingDue: 0, claimed: 0, providerAccepted: 0, retryScheduled: 0, suppressed: 0, permanentFailure: 0, quotaExhausted: 0, unknownOutcome: 0,
+    };
+    const dependencies = steps({ drainMedication: async () => medication, drainAppointment: async () => appointment });
+    const result = await runNotificationSchedulerTick({ ...dependencies, database: fakeDatabase().database });
+    await expect(loggedByTheTimer(result)).resolves.toEqual({ exitCode: 0, details: { outcome: "OK", summary: result } });
   });
 
   it.each([0, 3])("completes empty and partial queue batches with %i claimed records", async (claimed) => {
@@ -229,6 +256,7 @@ describe("notification scheduler tick", () => {
     });
     // A quota 429 in the tick wins over an accepted Push in the same tick.
     expect(harness.executeRaw.mock.calls[0]?.[4]).toBe("SET");
+    await expect(loggedByTheTimer(result)).resolves.toEqual({ exitCode: 1, details: { outcome: "DEFERRED", summary: result } });
   });
 
   it.each([

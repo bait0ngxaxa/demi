@@ -17,6 +17,7 @@ function completedSummary() {
       batches: 1,
       counts: name.endsWith("Purge") ? { deleted: 0 } : { claimed: 0 },
     }])),
+    lineQuotaSnapshot: "SKIPPED_FRESH",
   };
 }
 
@@ -98,7 +99,7 @@ describe("scheduler tick script", () => {
 
   it("rejects malformed and unexpected responses without echoing response content", async () => {
     const privateValue = "U12345 private patient or line detail";
-    const invalidBodies = ["<html>", JSON.stringify({ status: "COMPLETED", patientId: privateValue }), JSON.stringify({ status: "COMPLETED" })];
+    const invalidBodies = ["<html>", JSON.stringify({ ...completedSummary(), lineQuotaSnapshot: privateValue }), JSON.stringify({ status: "COMPLETED", patientId: privateValue }), JSON.stringify({ status: "COMPLETED" })];
     for (const body of invalidBodies) {
       const { log, run } = harness(new Response(body, { status: 200 }));
       await expect(run()).resolves.toBe(1);
