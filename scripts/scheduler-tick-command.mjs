@@ -9,11 +9,13 @@ export const SCHEDULER_TICK_TIMEOUT_MS = 320_000;
 
 const STEP_NAMES = ["medicationDrain", "appointmentDrain", "appointmentPurge", "medicationPurge"];
 const STEP_COUNT_FIELDS = {
-  medicationDrain: ["remainingDue", "deliveryWindowExpired", "materialized", "claimed", "providerAccepted", "retryScheduled", "suppressed", "permanentFailure", "unknownOutcome"],
-  appointmentDrain: ["remainingDue", "claimed", "providerAccepted", "retryScheduled", "suppressed", "permanentFailure", "unknownOutcome"],
+  medicationDrain: ["remainingDue", "deliveryWindowExpired", "materialized", "claimed", "providerAccepted", "retryScheduled", "suppressed", "permanentFailure", "quotaExhausted", "unknownOutcome", "itemsIncluded", "itemsExcluded"],
+  appointmentDrain: ["remainingDue", "claimed", "providerAccepted", "retryScheduled", "suppressed", "permanentFailure", "quotaExhausted", "unknownOutcome"],
   appointmentPurge: ["deleted"],
   medicationPurge: ["deleted"],
 };
+const DEFERRED_REASONS = ["EXECUTION_BUDGET", "BATCH_LIMIT", "LINE_QUOTA_EXHAUSTED"];
+const LINE_QUOTA_SNAPSHOT_OUTCOMES = ["REFRESHED", "SKIPPED_FRESH", "SKIPPED_BUDGET", "UNAVAILABLE"];
 
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -46,7 +48,7 @@ function validateStep(value, name) {
   if (!hasExactKeys(value, expectedKeys)) return null;
   const counts = validateCounts(value.counts, STEP_COUNT_FIELDS[name]);
   if (!counts) return null;
-  if (isDeferred && !["EXECUTION_BUDGET", "BATCH_LIMIT"].includes(value.deferredReason)) return null;
+  if (isDeferred && !DEFERRED_REASONS.includes(value.deferredReason)) return null;
   return isDeferred
     ? { status: value.status, deferredReason: value.deferredReason, batches: value.batches, counts }
     : { status: value.status, batches: value.batches, counts };
@@ -59,7 +61,8 @@ function validateSummary(value) {
       ? { kind: "SKIPPED", reason: value.reason }
       : null;
   }
-  if (!["COMPLETED", "FAILED", "DEFERRED"].includes(value.status) || !hasExactKeys(value, ["status", "durationMs", "steps"]) || !isCount(value.durationMs)) return null;
+  if (!["COMPLETED", "FAILED", "DEFERRED"].includes(value.status) || !hasExactKeys(value, ["status", "durationMs", "steps", "lineQuotaSnapshot"]) || !isCount(value.durationMs)) return null;
+  if (!LINE_QUOTA_SNAPSHOT_OUTCOMES.includes(value.lineQuotaSnapshot)) return null;
   if (!isRecord(value.steps) || !hasExactKeys(value.steps, STEP_NAMES)) return null;
 
   const steps = {};
@@ -69,15 +72,16 @@ function validateSummary(value) {
     steps[name] = step;
   }
 
+  const summary = { status: value.status, durationMs: value.durationMs, steps, lineQuotaSnapshot: value.lineQuotaSnapshot };
   const failed = Object.values(steps).some(({ status }) => status === "FAILED" || status === "NOT_STARTED");
   const deferred = Object.values(steps).some(({ status }) => status === "DEFERRED");
   if (value.status === "FAILED" && !failed) return null;
   if (value.status === "DEFERRED" && !deferred) return null;
   if (value.status === "COMPLETED" && !failed && !deferred) {
-    return { kind: "COMPLETED", summary: { status: value.status, durationMs: value.durationMs, steps } };
+    return { kind: "COMPLETED", summary };
   }
-  if (failed) return { kind: "FAILED", summary: { status: value.status, durationMs: value.durationMs, steps } };
-  if (deferred) return { kind: "DEFERRED", summary: { status: value.status, durationMs: value.durationMs, steps } };
+  if (failed) return { kind: "FAILED", summary };
+  if (deferred) return { kind: "DEFERRED", summary };
   return null;
 }
 

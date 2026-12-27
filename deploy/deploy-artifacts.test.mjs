@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { APP_ERROR_LOG, APP_HEALTH_URL, CHECK_TIMEOUT_MS, CURL_ARGUMENTS, MAIL_TIMEOUT_MS, MAX_MAILS_PER_RUN, RETRY_DELAY_MS, SCHEDULER_READINESS_URL } from "../scripts/ops-alert-command.mjs";
 import { SCHEDULER_TICK_TIMEOUT_MS, SCHEDULER_TICK_URL } from "../scripts/scheduler-tick-command.mjs";
 import { createReleaseLayout, inLayout, runNode } from "../tests/support/release-layout.mjs";
 
@@ -84,6 +85,45 @@ describe("systemd scheduler units", () => {
     expect(timer).toMatch(/^AccuracySec=1s$/mu);
     expect(timer).toMatch(/^Persistent=true$/mu);
     expect(timer).toMatch(/^Unit=demi-scheduler\.service$/mu);
+  });
+});
+
+describe("systemd operations alert units", () => {
+  const service = read("systemd/demi-ops-alert.service");
+  const timer = read("systemd/demi-ops-alert.timer");
+
+  it("runs the alert script as demi, with one writable directory and the hardening of the scheduler unit", () => {
+    expect(service).toMatch(/^Type=oneshot$/mu);
+    expect(service).toMatch(/^ExecStart=\/usr\/bin\/node --env-file=\/etc\/demi\/demi\.env --env-file=\/etc\/demi\/ops-alert\.env \/srv\/demi\/current\/scripts\/ops-alert\.mjs$/mu);
+    expect(service).toMatch(/^StateDirectory=demi-ops-alert$/mu);
+    const hardening = (unit) => unit.match(/^(?:User|Group|NoNewPrivileges|PrivateTmp|ProtectSystem|ProtectHome)=.+$/gmu);
+    expect(hardening(service)).toEqual(hardening(read("systemd/demi-scheduler.service")));
+    expect(service).not.toMatch(/^(?:InaccessiblePaths|TemporaryFileSystem|OnFailure)=/mu);
+  });
+
+  it("allows both checks with their retry and every email before the timeout", () => {
+    const timeout = Number(service.match(/^TimeoutStartSec=(\d+)$/mu)?.[1]);
+    expect(MAIL_TIMEOUT_MS).toBe(Number(CURL_ARGUMENTS[CURL_ARGUMENTS.indexOf("--max-time") + 1]) * 1000);
+    expect(timeout * 1000).toBeGreaterThan(2 * (2 * CHECK_TIMEOUT_MS + RETRY_DELAY_MS) + MAX_MAILS_PER_RUN * MAIL_TIMEOUT_MS);
+  });
+
+  it("checks the port and the log file that PM2 uses", () => {
+    expect(new URL(APP_HEALTH_URL).host).toBe(new URL(SCHEDULER_TICK_URL).host);
+    expect(new URL(SCHEDULER_READINESS_URL).host).toBe(new URL(SCHEDULER_TICK_URL).host);
+    expect(APP_ERROR_LOG).toBe(apps[0].error_file);
+  });
+
+  it("fires every 5 minutes away from the tick and does not catch up", () => {
+    expect(timer).toMatch(/^OnCalendar=\*-\*-\* \*:0\/5:30$/mu);
+    expect(timer).toMatch(/^Persistent=false$/mu);
+    expect(timer).toMatch(/^Unit=demi-ops-alert\.service$/mu);
+  });
+
+  it("is the only alert setup, and is documented", () => {
+    expect(readdirSync(join(deployDirectory, "systemd")).filter((name) => name.includes("readiness"))).toEqual([]);
+    const runbook = read("../docs/operations/DEPLOY_VPS.md");
+    for (const text of ["demi-ops-alert.service", "demi-ops-alert.timer", "/etc/demi/ops-alert.curlrc", "/etc/demi/ops-alert.env", "ops-alert.mjs --test"]) expect(runbook).toContain(text);
+    expect(runbook).not.toContain("--insecure");
   });
 });
 

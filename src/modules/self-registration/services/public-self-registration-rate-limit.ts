@@ -6,6 +6,7 @@ import type { PrismaClient } from "@prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
 import { getServerEnv } from "@/lib/env/server";
 import { InfrastructureError } from "@/shared/errors/application-error";
+import { reportGlobalRateLimitExhausted } from "@/shared/errors/global-rate-limit-report";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 const CLEANUP_BATCH_SIZE = 100;
@@ -92,7 +93,9 @@ export function createPublicSelfRegistrationRateLimiter(
         if (typeof hitCount !== "number" || !Number.isSafeInteger(hitCount)) {
           throw new InfrastructureError("Self-registration rate limit is unavailable");
         }
-        return hitCount <= limit;
+        const allowed = hitCount <= limit;
+        if (!allowed) reportGlobalRateLimitExhausted(category, startsAt);
+        return allowed;
       } catch (error: unknown) {
         if (error instanceof InfrastructureError) throw error;
         throw toInfrastructureError("self-registration.consume", error, "Self-registration rate limit is unavailable");

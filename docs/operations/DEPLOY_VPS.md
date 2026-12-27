@@ -142,7 +142,7 @@ sudo ufw status
 sudo -u demi -H ln -sfn "$REL" /srv/demi/current
 ```
 
-จากนั้นทำ §1.9–§1.11 ต่อ
+จากนั้นทำ §1.9–§1.12 ต่อ
 
 ### 1.9 nginx
 
@@ -225,35 +225,114 @@ readiness อาจยัง healthy ในช่วง defer สั้น ๆ �
 | 100 + 100 | 30 วินาที | 80 วินาที | 2 / 358.8 วินาที |
 | 200 + 200 | 60 วินาที | 160 วินาที | 3 / 658.8 วินาที |
 
-- **ขอบเขตที่รองรับ:** เตือนยา 200 รายการและนัดหมาย 200 รายการที่ถึงเวลาพร้อมกัน, L ไม่เกิน 1.2 วินาที, ไม่มีงานใหม่เข้าต่อเนื่อง, LINE ไม่ล้มเหลวต่อเนื่อง, scheduler ไม่หยุดนาน และ timer ทำงานทุกนาที เตือนยาครั้งแรกรายการสุดท้ายเริ่มที่ 658.8 วินาที ซึ่งยังไม่เกิน 15 นาที
+- **ขอบเขตที่รองรับตามแบบจำลอง:** เตือนยา 200 รายการและนัดหมาย 200 รายการที่ถึงเวลาพร้อมกัน, L ไม่เกิน 1.2 วินาที, ไม่มีงานใหม่เข้าต่อเนื่อง, LINE ไม่ล้มเหลวต่อเนื่อง, scheduler ไม่หยุดนาน และ timer ทำงานทุกนาที เตือนยาครั้งแรกรายการสุดท้ายเริ่มที่ 658.8 วินาที ซึ่งยังไม่เกิน 15 นาที
 - **กรณีเลวร้าย:** ถ้า LINE ใช้ 8 วินาทีต่อรายการ เตือนยาส่งครั้งแรกทันเพียง 49 จาก 200 รายการ ที่เหลือหมดเวลา นัดหมายทั้ง 200 รายการยังส่งได้ในที่สุด tick นานสุด 187.45 วินาที
-- **เมื่อค่าจริงเกินขอบเขต:** ลดจำนวนผู้รับที่ถึงเวลาพร้อมกันให้อยู่ในค่าที่วัดได้ ตรวจที่ตั้งและ query ของฐานข้อมูล LINE และ quota แล้วทดสอบ T-16 ซ้ำ ห้ามเพิ่มจำนวน request พร้อมกันโดยไม่ทบทวน connection pool และ lease ห้ามขยายเวลา 15 นาที และห้ามส่งเตือนยาที่หมดเวลาแล้วซ้ำ
+- **เมื่อค่าจริงเกินขอบเขต:** ลดจำนวนผู้รับที่ถึงเวลาพร้อมกันให้อยู่ในค่าที่วัดได้ ตรวจที่ตั้งและ query ของฐานข้อมูล LINE และ quota แล้ววัด L ซ้ำตามขั้นตอนด้านล่าง ห้ามเพิ่มจำนวน request พร้อมกันโดยไม่ทบทวน connection pool และ lease ห้ามขยายเวลา 15 นาที และห้ามส่งเตือนยาที่หมดเวลาแล้วซ้ำ
 
-คำนวณซ้ำได้ด้วยคำสั่งนี้บนเครื่องพัฒนา:
+คำนวณแบบจำลองซ้ำได้ด้วยคำสั่งนี้บนเครื่องพัฒนา:
 
 ```sh
 npm run test -- src/modules/notification-scheduler/services/notification-scheduler-capacity.test.ts
 ```
 
+#### วัด L จริง (T-16)
+
+ไม่ทดสอบด้วยการส่ง 200 + 200 รายการพร้อมกัน เพราะเตือนยาของคนเดียวกันในนาทีเดียวกันรวมเป็นข้อความเดียว ([ADR-0038](../adr/0038-grouped-medication-reminders.md)) และ LINE หนึ่งบัญชีเชื่อมกับบัญชี DEMI ได้บัญชีเดียว จึงต้องใช้ผู้ทดสอบ 200 คน ให้วัดเวลาต่อข้อความจากการส่งจริงแล้วเทียบกับแบบจำลองแทน จำนวน 200 + 200 ยังเป็นค่าจากการจำลอง ไม่ใช่ค่าที่วัดได้
+
+1. ใช้บัญชีทดสอบที่เชื่อม LINE แล้วและเปิดรับการแจ้งเตือนไม่กี่บัญชี ตั้งเตือนยาของทุกบัญชีเป็นเวลาเดียวกัน และสร้างนัดหมายหลายรายการในนาทีก่อนหน้านั้น เพื่อให้หนึ่ง tick มี**อย่างน้อย 10 ข้อความ** เช่น 5 บัญชี ได้เตือนยา 5 ข้อความและนัดหมายอีก 5 ข้อความ
+2. อ่าน log ของ tick นั้น
+
+   ```sh
+   journalctl -u demi-scheduler.service -o cat --since '-15 min' | grep 'scheduler_tick {"outcome":"OK"'
+   ```
+
+3. จำนวนข้อความที่ส่ง N = `steps.medicationDrain.counts.providerAccepted` + `steps.appointmentDrain.counts.providerAccepted` ใช้เฉพาะ tick ที่ `claimed` รวมเท่ากับ N, ที่ `suppressed`, `retryScheduled`, `permanentFailure`, `unknownOutcome` และ `quotaExhausted` เป็น 0 ทั้งสอง queue และที่ `lineQuotaSnapshot` เป็น `SKIPPED_FRESH` เพราะ `REFRESHED` มีการเรียก LINE เพิ่มอีกสองครั้ง
+4. L (วินาที) = `durationMs` ÷ 1000 ÷ N วัดอย่างน้อย 3 tick และใช้ค่าที่สูงที่สุด **ผ่านเมื่อ L ไม่เกิน 1.2 วินาที**
+
+`durationMs` รวมเวลาคงที่ของ tick เช่น การเตรียมงานและการลบข้อมูลเก่า tick ที่มีเพียง 1–2 ข้อความจึงได้ L สูงเกินจริงและใช้ตัดสินว่าไม่ผ่านไม่ได้ ที่ 10 ข้อความ เวลาคงที่เหลือหนึ่งในสิบต่อข้อความ ดูขนาดของเวลาคงที่ได้จาก `durationMs` ของ tick ที่ไม่มีงาน
+
+หลังเปิดใช้ ให้ติดตาม `deliveryWindowExpired`, `oldestDueAgeSeconds` และ readiness ทุกวันในช่วงสัปดาห์แรก ๆ เพราะจำนวนผู้รับจริงเพิ่มขึ้นทีละน้อย ความผิดปกติระหว่างนั้นแจ้งทางอีเมลตาม §1.12 (T-32)
+
 release นี้เปลี่ยน timer artifact: ขณะ timer หยุดและ service เดิมจบแล้ว ต้องติดตั้งไฟล์ `.service`/`.timer` จาก release ใหม่ตาม §1.11 แล้ว `daemon-reload` ก่อนเปิด timer; rollback ต้องใช้ unit ของ release ที่ย้อนกลับด้วย การสลับ symlink อย่างเดียวไม่อัปเดต `/etc/systemd/system`
 
-### 1.12 แจ้งเตือนเมื่อ scheduler ไม่ healthy (ตัวอย่าง)
+### 1.12 แจ้งเตือนผู้ดูแลทางอีเมล (ต้องติดตั้ง)
 
-ผลตรวจ readiness ข้างบนเป็นการตรวจด้วยมือ ถ้าต้องการให้ระบบแจ้งเตือนเอง ให้ตั้ง systemd timer ตัวที่สองที่เรียก `/api/internal/scheduler/readiness` แล้วทำให้ unit ล้มเหลวเมื่อไม่ได้ HTTP `200` + `healthy: true` (รวมกรณีเรียกไม่ถึง) และใช้ `OnFailure=` ชี้ไปที่ unit แจ้งเตือนของ operator เอง (อีเมล, chat webhook ฯลฯ) repository มีเพียงไฟล์ตัวอย่าง ไม่มีขั้นตอน deploy ใดติดตั้งให้ และไม่มี unit แจ้งเตือนให้
+timer `demi-ops-alert.timer` ตรวจทุก 5 นาที (วินาทีที่ 30 เพื่อไม่ชนรอบ tick) แล้วส่งอีเมลเมื่อมีเรื่องต้องแก้ ไม่ส่งผ่าน LINE เพราะถ้า LINE ขัดข้องหรือ quota หมด การแจ้งเตือนจะเงียบไปด้วย เตือนยาที่ช้าเกิน 15 นาทีจะไม่ถูกส่งอีก จึงต้องรู้ทันทีเมื่อ scheduler หยุด
 
-- [`deploy/systemd/demi-scheduler-readiness.service.example`](../../deploy/systemd/demi-scheduler-readiness.service.example): `Type=oneshot` เรียกผ่าน `127.0.0.1:3000` ด้วย `DEMI_SCHEDULER_SECRET` จาก `/etc/demi/demi.env` เหมือนการตรวจด้วยมือ พิมพ์ status และ JSON (aggregate counts เท่านั้น) ลง journald และ `exit 1` เมื่อไม่ healthy ให้แทน `<OPERATOR_NOTIFY_UNIT>` ด้วยชื่อ template unit แจ้งเตือนของ operator (`%n` ส่งชื่อ unit ที่ล้มเหลวเป็น instance)
-- [`deploy/systemd/demi-scheduler-readiness.timer.example`](../../deploy/systemd/demi-scheduler-readiness.timer.example): ทุก 5 นาที (วินาทีที่ 30 เพื่อไม่ชนรอบ tick) ไม่ใช้ `Persistent=true` เพราะการตรวจย้อนหลังไม่มีประโยชน์
+> **ข้อจำกัด:** ถ้า VPS หรือเครือข่ายของ VPS ล่มทั้งหมด อีเมลนี้ส่งไม่ได้ กรณีนั้นใช้ uptime monitor ภายนอกตาม [T-05](RELEASE_GATE.md) ซึ่งต้องแจ้งเตือนทางอีเมลด้วย
+
+| หัวข้อ | ผิดปกติเมื่อ | ส่งเมื่อ |
+| --- | --- | --- |
+| `app` | `/api/health` ไม่ได้ HTTP 200 หรือเรียกไม่ถึง | ครั้งแรกที่ผิดปกติ (`ALERT`) ทุก 6 ชั่วโมงที่ยังผิดปกติ (`REMINDER`) และเมื่อกลับมาปกติ (`RECOVERED`) |
+| `scheduler` | `/api/internal/scheduler/readiness` ไม่ได้ HTTP 200 พร้อม `healthy: true` หรือเรียกไม่ถึง | เหมือน `app` |
+| `events` | `app-error.log` มี `demi.unexpected_error`, `demi.global_rate_limit_exhausted` หรือ `supabase_auth_rate_limited` ใหม่ | ทันทีเมื่อพบครั้งแรก จากนั้นสรุปจำนวนไม่เกินชั่วโมงละหนึ่งฉบับ |
+
+- `app` และ `scheduler` ตรวจซ้ำอีกครั้งหลัง 60 วินาทีก่อนแจ้ง `pm2 reload` ตามปกติจึงไม่ทำให้มีอีเมล ถ้าเรียกแอปไม่ถึง จะส่งเฉพาะอีเมลของ `app`
+- รอบแรกหลังติดตั้งเริ่มอ่าน log จากท้ายไฟล์ บรรทัดที่เขียนหลังรอบตรวจล่าสุดแล้วถูกหมุนไปก่อนรอบถัดไปจะไม่ถูกนับ
+- ถ้าส่งไม่สำเร็จ unit จะล้มเหลว (exit 1) และรอบถัดไปจะลองส่งใหม่ ถ้าส่งสำเร็จ unit จะ exit 0 แม้ระบบยังผิดปกติ
+- อีเมลและ journal มีเฉพาะชื่อหัวข้อ เวลา HTTP status และจำนวน ไม่มีข้อความใน log, secret หรือข้อมูลที่ระบุตัวบุคคล
+
+**1. บัญชี SMTP** ใช้บัญชีที่ส่งอีเมลได้อย่างเดียวและไม่ใช้ร่วมกับงานอื่น
 
 ```sh
-sudo install -m 0644 /srv/demi/current/deploy/systemd/demi-scheduler-readiness.service.example /etc/systemd/system/demi-scheduler-readiness.service
-sudo install -m 0644 /srv/demi/current/deploy/systemd/demi-scheduler-readiness.timer.example /etc/systemd/system/demi-scheduler-readiness.timer
-sudoedit /etc/systemd/system/demi-scheduler-readiness.service   # แทน <OPERATOR_NOTIFY_UNIT>
-sudo systemctl daemon-reload
-sudo systemctl enable --now demi-scheduler-readiness.timer
-sudo systemctl start demi-scheduler-readiness.service && journalctl -u demi-scheduler-readiness.service -n 5 --no-pager
+sudo install -m 0640 -o root -g demi /dev/null /etc/demi/ops-alert.curlrc
+sudoedit /etc/demi/ops-alert.curlrc
 ```
 
-เมื่อได้รับแจ้งเตือน ให้ดู `journalctl -u demi-scheduler.service` และหา event `demi.unexpected_error` ใน log ของ app (`/var/log/demi/app-error.log`): ทุก step ที่ `FAILED` (`notification-scheduler.medicationDrain`, `.appointmentDrain`, `.appointmentPurge`, `.medicationPurge`) และความล้มเหลวก่อนเริ่ม step (`notification-scheduler.tick`) จะบันทึก scope, error class, Prisma code, SQLSTATE, ชื่อ constraint และ stack frames เท่านั้น ไม่มีข้อความ error, ค่า query หรือ identifier ของผู้ใช้/binding/นัดหมาย/ยา ความล้มเหลวที่เป็น `ApplicationError` (เช่น `InfrastructureError` เมื่อไม่มีแถว `NotificationSchedulerState`) ไม่ถูกบันทึกโดย reporter นี้ตามการออกแบบ `outboxes.*.lineIneligibleSuppressedLast24Hours` เป็นข้อมูลประกอบเท่านั้นและไม่ทำให้ unhealthy (ดู [LINE_PRODUCTION_SETUP](./LINE_PRODUCTION_SETUP.md) §7.1)
+```text
+url = "smtp://<SMTP_HOST>:587"
+ssl-reqd
+user = "<SMTP_USER>:<SMTP_PASSWORD>"
+mail-from = "<ALERT_FROM>"
+mail-rcpt = "<ALERT_TO>"
+```
+
+ผู้รับหลายคนให้เพิ่มบรรทัด `mail-rcpt` คนละบรรทัด ถ้าผู้ให้บริการใช้พอร์ต 465 ให้ใช้ `smtps://<SMTP_HOST>:465` ห้ามปิดการตรวจ certificate
+
+**2. ที่อยู่ผู้ส่งในหัวอีเมล** ค่านี้ไม่ใช่ secret และต้องตรงกับ `mail-from` เก็บแยกจาก `demi.env` เพราะแอปไม่ได้ใช้
+
+```sh
+sudo install -m 0640 -o root -g demi /dev/null /etc/demi/ops-alert.env
+sudoedit /etc/demi/ops-alert.env   # DEMI_OPS_ALERT_FROM=<ALERT_FROM>
+```
+
+**3. ส่งข้อความทดสอบ** ต้องได้ `"outcome":"SENT"` และผู้รับทุกคนได้อีเมล `[DEMI] TEST`
+
+```sh
+sudo -u demi -H /usr/bin/node --env-file=/etc/demi/demi.env --env-file=/etc/demi/ops-alert.env /srv/demi/current/scripts/ops-alert.mjs --test
+```
+
+ถ้าได้ `SEND_FAILED` ให้ดู `curlExitCode` ใน [รายการ exit code ของ curl](https://curl.se/libcurl/c/libcurl-errors.html) เช่น 6 หรือ 7 คือต่อเซิร์ฟเวอร์ไม่ได้, 26 คืออ่านไฟล์ตั้งค่าไม่ได้, 60 คือ certificate ไม่น่าเชื่อถือ และ 67 คือชื่อผู้ใช้หรือรหัสผ่านผิด
+
+**4. เปิด timer**
+
+```sh
+sudo install -m 0644 /srv/demi/current/deploy/systemd/demi-ops-alert.service /srv/demi/current/deploy/systemd/demi-ops-alert.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now demi-ops-alert.timer
+sudo systemctl start demi-ops-alert.service && journalctl -u demi-ops-alert.service -n 5 --no-pager
+```
+
+**ระหว่างปิดปรับปรุงที่วางแผนไว้** ให้หยุด timer ก่อนหยุดแอปหรือ scheduler และเปิดใหม่หลังตรวจว่าระบบปกติแล้ว
+
+```sh
+sudo systemctl stop demi-ops-alert.timer
+while systemctl is-active --quiet demi-ops-alert.service; do sleep 5; done
+# ... ทำงานปิดปรับปรุง ...
+sudo systemctl start demi-ops-alert.timer
+```
+
+**เมื่อได้รับอีเมล**
+
+| หัวเรื่อง | ตรวจอะไร |
+| --- | --- |
+| `ALERT app`, `REMINDER app` | `sudo -u demi -H pm2 status` และ `curl -sS http://127.0.0.1:3000/api/health` ถ้าเรียกไม่ถึงให้ดูว่า process หยุดหรือไม่ ถ้าได้ 503 ให้ดู check ที่เป็น `false` ตาม §2.6 ถ้าเพิ่ง deploy ให้ rollback ตาม §3 |
+| `ALERT scheduler`, `REMINDER scheduler` | `systemctl list-timers demi-scheduler.timer`, `journalctl -u demi-scheduler.service -n 50 --no-pager` และผล readiness ตาม §1.11 ถ้า `lineQuota.exhaustedSince` ไม่เป็น null ให้ทำตาม [LINE_PRODUCTION_SETUP](./LINE_PRODUCTION_SETUP.md) §8.1 |
+| `ALERT events` ที่มี `demi.unexpected_error` | หา event นี้ใน `/var/log/demi/app-error.log` แล้วดู scope ตามคำอธิบายด้านล่าง |
+| `ALERT events` ที่มี `demi.global_rate_limit_exhausted` หรือ `supabase_auth_rate_limited` | ผู้ใช้ทุกคนอาจถูกปฏิเสธ ให้ทำตาม [RATE_LIMIT_OPERATIONS](./RATE_LIMIT_OPERATIONS.md) §1.5 |
+| `RECOVERED …` | ไม่ต้องแก้ไข ให้บันทึกช่วงเวลาและหาสาเหตุ ถ้าเป็น `scheduler` ให้ตรวจ `deliveryWindowExpired` ใน journal ว่ามีเตือนยาที่ไม่ได้ส่งหรือไม่ |
+
+`demi.unexpected_error` ของ scheduler: ทุก step ที่ `FAILED` (`notification-scheduler.medicationDrain`, `.appointmentDrain`, `.appointmentPurge`, `.medicationPurge`) และความล้มเหลวก่อนเริ่ม step (`notification-scheduler.tick`) จะบันทึก scope, error class, Prisma code, SQLSTATE, ชื่อ constraint และ stack frames เท่านั้น ไม่มีข้อความ error, ค่า query หรือ identifier ของผู้ใช้/binding/นัดหมาย/ยา ความล้มเหลวที่เป็น `ApplicationError` (เช่น `InfrastructureError` เมื่อไม่มีแถว `NotificationSchedulerState`) ไม่ถูกบันทึกโดย reporter นี้ตามการออกแบบ `outboxes.*.lineIneligibleSuppressedLast24Hours` เป็นข้อมูลประกอบเท่านั้นและไม่ทำให้ unhealthy (ดู [LINE_PRODUCTION_SETUP](./LINE_PRODUCTION_SETUP.md) §7.1)
 
 ### 1.13 ดูแลข้อมูล session ของบัญชี (ตัวอย่าง)
 
@@ -309,7 +388,7 @@ sudo -u demi -H sh -c 'readlink -f /srv/demi/current > /srv/demi/previous-releas
 sudo -u demi -H sh -c 'ln -sfn "$1" /srv/demi/current.next && mv -Tf /srv/demi/current.next /srv/demi/current' sh "$REL"
 sudo -u demi -H pm2 startOrReload /srv/demi/current/deploy/pm2/ecosystem.config.cjs
 sudo -u demi -H pm2 save
-sudo install -m 0644 /srv/demi/current/deploy/systemd/demi-scheduler.service /srv/demi/current/deploy/systemd/demi-scheduler.timer /etc/systemd/system/
+sudo install -m 0644 /srv/demi/current/deploy/systemd/demi-scheduler.service /srv/demi/current/deploy/systemd/demi-scheduler.timer /srv/demi/current/deploy/systemd/demi-ops-alert.service /srv/demi/current/deploy/systemd/demi-ops-alert.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start demi-scheduler.timer
 ```
@@ -351,7 +430,7 @@ while systemctl is-active --quiet demi-scheduler.service; do sleep 5; done
 sudo -u demi -H sh -c 'ln -sfn "$(cat /srv/demi/previous-release)" /srv/demi/current.next && mv -Tf /srv/demi/current.next /srv/demi/current'
 sudo -u demi -H pm2 startOrReload /srv/demi/current/deploy/pm2/ecosystem.config.cjs
 sudo -u demi -H pm2 save
-sudo install -m 0644 /srv/demi/current/deploy/systemd/demi-scheduler.service /srv/demi/current/deploy/systemd/demi-scheduler.timer /etc/systemd/system/
+sudo install -m 0644 /srv/demi/current/deploy/systemd/demi-scheduler.service /srv/demi/current/deploy/systemd/demi-scheduler.timer /srv/demi/current/deploy/systemd/demi-ops-alert.service /srv/demi/current/deploy/systemd/demi-ops-alert.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start demi-scheduler.timer
 curl -fsS http://127.0.0.1:3000/api/health
@@ -360,7 +439,8 @@ curl -fsS http://127.0.0.1:3000/api/health
 - ไม่มีการ "migrate down" ถ้า schema ใหม่ใช้กับ release เก่าไม่ได้ ทางเดียวคือแก้ไปข้างหน้า (release ใหม่) หรือ restore database (`SUPABASE_PRODUCTION.md` §7) ซึ่งข้อมูลหลังเวลา backup จะหาย ต้องให้ owner ตัดสินใจ
 - **หลังหมุน key ของ hash ตัวตนแล้ว (§5.1) ห้าม rollback ไป release ที่เก่ากว่า ADR-0046** เพราะ release เก่าไม่รู้จักตัวแปรใหม่และไม่มีการป้องกัน จะหาบัญชีเดิมไม่พบ สร้างบุคคลซ้ำ และรับ session ที่ถูกยกเลิกกลับเข้ามา
 - ถ้า release ที่ rollback มีชุด Rich Menu ต่างกัน ให้ทำ rollback Rich Menu ตาม `LINE_PRODUCTION_SETUP.md` §6.4
-- ถ้าตัว nginx หรือ systemd unit เปลี่ยนใน release ให้ติดตั้งไฟล์ของ release ที่ rollback กลับไปด้วย (§1.9, §1.11)
+- ถ้าตัว nginx หรือ systemd unit เปลี่ยนใน release ให้ติดตั้งไฟล์ของ release ที่ rollback กลับไปด้วย (§1.9, §1.11, §1.12)
+- ถ้า release ที่ rollback ไม่มี `scripts/ops-alert.mjs` คำสั่งติดตั้ง unit ข้างต้นจะล้มเหลว ให้ติดตั้งเฉพาะ unit ของ scheduler และรัน `sudo systemctl disable --now demi-ops-alert.timer` ระหว่างนั้นไม่มีอีเมลแจ้งเตือนจาก VPS
 
 ## 4. เปลี่ยนค่า env โดยไม่ deploy โค้ด
 
@@ -388,6 +468,7 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
 | `DEMI_LINE_MESSAGING_CHANNEL_SECRET` | Reissue ใน LINE Developers → §4 **ทันที** | webhook ที่เข้ามาก่อน reload จะไม่ผ่านการตรวจลายเซ็น (401) |
 | `DEMI_LINE_LOGIN_CHANNEL_SECRET` | Reissue → §4 | remote deauthorization ช่วงนั้นเป็น "unconfirmed" |
 | `DEMI_LINE_MINI_APP_*` | ยกเลิกแล้วตาม [ADR-0035](../adr/0035-retire-line-mini-app.md): ลบออกจาก `/etc/demi/demi.env` แล้วรัน `env:check` | — |
+| รหัสผ่าน SMTP (`/etc/demi/ops-alert.curlrc`) | สร้างรหัสใหม่ที่ผู้ให้บริการอีเมล → `sudoedit /etc/demi/ops-alert.curlrc` → ส่งข้อความทดสอบด้วย `--test` ตาม §1.12 → ยกเลิกรหัสเก่า; ไม่ต้อง reload แอป | ถ้ารหัสในไฟล์ใช้ไม่ได้ จะไม่มีอีเมลแจ้งเตือนจนกว่าจะแก้ |
 | HMAC worker secrets | VPS ไม่ใช้ เพราะ timer เรียก tick ซึ่งทำงานของทั้งสอง queue เอง ถ้าตั้งค่าไว้ ให้เปลี่ยนพร้อมกันกับผู้เรียก drain route แล้วทำ §4 | — |
 | Cloudflare Origin certificate | ออกใบใหม่ใน Cloudflare → แทนไฟล์ §1.6 → `sudo nginx -t && sudo systemctl reload nginx` ก่อนใบเดิมหมดอายุ | ไม่มี |
 
@@ -414,8 +495,8 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
 3. หยุด timer และแอป ถ้าติดตั้ง timer ดูแล session ตาม §1.13 ไว้ ให้หยุดด้วย
 
    ```sh
-   sudo systemctl stop demi-scheduler.timer
-   while systemctl is-active --quiet demi-scheduler.service; do sleep 5; done
+   sudo systemctl stop demi-ops-alert.timer demi-scheduler.timer
+   while systemctl is-active --quiet demi-ops-alert.service || systemctl is-active --quiet demi-scheduler.service; do sleep 5; done
    sudo -u demi -H pm2 stop demi
    ```
 
@@ -443,7 +524,7 @@ process อ่าน env file ตอน start เท่านั้น ส่ว
    ```sh
    sudo -u demi -H pm2 startOrReload /srv/demi/current/deploy/pm2/ecosystem.config.cjs
    curl -fsS http://127.0.0.1:3000/api/health
-   sudo systemctl start demi-scheduler.timer
+   sudo systemctl start demi-scheduler.timer demi-ops-alert.timer
    ```
 
    `identityHashKeys` ต้องเป็น `true` จากนั้นเข้าสู่ระบบด้วยบัญชีเดิมหนึ่งครั้ง

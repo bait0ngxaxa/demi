@@ -1,0 +1,23 @@
+# Emails the operator when the app or the scheduler needs attention (docs/operations/DEPLOY_VPS.md section 1.12).
+# Install: /etc/systemd/system/demi-ops-alert.service, started by demi-ops-alert.timer.
+# Reads /etc/demi/ops-alert.curlrc (SMTP account) and /var/log/demi/app-error.log.
+
+[Unit]
+Description=DEMI operations email alert
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=demi
+Group=demi
+ExecStart=/usr/bin/node --env-file=/etc/demi/demi.env --env-file=/etc/demi/ops-alert.env /srv/demi/current/scripts/ops-alert.mjs
+# /var/lib/demi-ops-alert, the only place that this unit may write to.
+StateDirectory=demi-ops-alert
+StateDirectoryMode=0700
+# Two checks with one retry each (200 s) and three emails (90 s), with room to spare.
+TimeoutStartSec=320
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

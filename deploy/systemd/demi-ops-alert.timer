@@ -1,0 +1,14 @@
+# Every 5 minutes, 30 seconds after the scheduler tick (docs/operations/DEPLOY_VPS.md section 1.12).
+# Install: /etc/systemd/system/demi-ops-alert.timer, then: sudo systemctl enable --now demi-ops-alert.timer
+
+[Unit]
+Description=DEMI operations email alert every 5 minutes
+
+[Timer]
+OnCalendar=*-*-* *:0/5:30
+Persistent=false
+AccuracySec=10s
+Unit=demi-ops-alert.service
+
+[Install]
+WantedBy=timers.target

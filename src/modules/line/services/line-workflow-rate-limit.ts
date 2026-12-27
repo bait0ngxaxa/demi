@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 
 import { getPrisma } from "@/lib/db/prisma";
+import { reportGlobalRateLimitExhausted } from "@/shared/errors/global-rate-limit-report";
 
 import { LineWorkflowFailure } from "../domain/line-workflow-errors";
 
@@ -83,7 +84,9 @@ export function createLineWorkflowRateLimiter(
         if (typeof hitCount !== "number" || !Number.isSafeInteger(hitCount)) {
           throw new LineWorkflowFailure("INFRASTRUCTURE_UNAVAILABLE");
         }
-        return hitCount <= limit;
+        const allowed = hitCount <= limit;
+        if (!allowed) reportGlobalRateLimitExhausted(category, startsAt);
+        return allowed;
       } catch (error: unknown) {
         if (error instanceof LineWorkflowFailure) throw error;
         throw new LineWorkflowFailure("INFRASTRUCTURE_UNAVAILABLE");
