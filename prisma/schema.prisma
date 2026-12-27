@@ -871,14 +871,14 @@ model HospitalContentImage {
   id               String   @id @default(uuid()) @db.Uuid
   contentId        String   @db.Uuid
   uploadNonce      String   @db.Uuid
-  storageObjectKey String   @unique @db.VarChar(512)
+  storageObjectKey String   @unique(map: "HospitalContentImage_storage_object_key_key") @db.VarChar(512)
   mediaType        String   @db.VarChar(32)
   byteSize         Int
   contentSha256    String?  @db.Char(64)
   sortOrder        Int
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
 
-  content HospitalContent @relation(fields: [contentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  content HospitalContent @relation(fields: [contentId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "HospitalContentImage_content_fkey")
 
   @@unique([contentId, uploadNonce], map: "HospitalContentImage_content_nonce_key")
   @@unique([contentId, sortOrder], map: "HospitalContentImage_content_order_key")
@@ -892,7 +892,7 @@ model UserContactSetting {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "UserContactSetting_user_fkey")
 }
 
 model SupportReport {
@@ -908,9 +908,9 @@ model SupportReport {
   updatedAt             DateTime              @updatedAt @db.Timestamptz(3)
   resolvedAt            DateTime?             @db.Timestamptz(3)
 
-  hospital          Hospital? @relation(fields: [hospitalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reporter          User     @relation("SupportReportReporter", fields: [reporterUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  statusUpdater     User?    @relation("SupportReportStatusUpdater", fields: [statusUpdaterUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  hospital          Hospital? @relation(fields: [hospitalId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SupportReport_hospital_fkey")
+  reporter          User     @relation("SupportReportReporter", fields: [reporterUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SupportReport_reporter_fkey")
+  statusUpdater     User?    @relation("SupportReportStatusUpdater", fields: [statusUpdaterUserId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SupportReport_status_updater_fkey")
 
   @@index([status, createdAt(sort: Desc), id(sort: Desc)], map: "SupportReport_admin_inbox_order_idx")
   @@index([hospitalId, createdAt(sort: Desc), id(sort: Desc)], map: "SupportReport_hospital_order_idx")
@@ -1303,12 +1303,13 @@ model CaregiverInvitation {
   issuedByUser User @relation("CaregiverInvitationIssuer", fields: [issuedByUserId], references: [id], onDelete: Restrict)
   revokedByUser User? @relation("CaregiverInvitationRevoker", fields: [revokedByUserId], references: [id], onDelete: Restrict)
   revokedByUserId String? @db.Uuid
-  relationship CaregiverRelationship?
+  relationship CaregiverRelationship? @relation("CaregiverRelationshipSource")
+  // Back side of the source-pair FK. Read `relationship` instead: this list never has more than that one row.
+  sourcePairRelationships CaregiverRelationship[] @relation("CaregiverRelationshipSourcePair")
 
   @@index([patientProfileId, createdAt])
   @@index([caregiverUserId, createdAt])
-  @@index([patientProfileId, recipientIdentityKeyHash, status])
-  // Additional source-pair FK is enforced by the corrective SQL migration.
+  @@index([patientProfileId, recipientIdentityKeyHash, status], map: "CaregiverInvitation_patientProfileId_recipientIdentityKeyHash_s")
   @@unique([id, patientProfileId, caregiverUserId], map: "CaregiverInvitation_source_pair_key")
   @@index([status, expiresAt])
 }
@@ -1332,7 +1333,9 @@ model CaregiverRelationship {
 
   patientProfile PatientProfile @relation(fields: [patientProfileId], references: [id], onDelete: Restrict)
   caregiverUser User @relation("CaregiverRelationshipCaregiver", fields: [caregiverUserId], references: [id], onDelete: Restrict)
-  sourceInvitation CaregiverInvitation @relation(fields: [sourceInvitationId], references: [id], onDelete: Restrict)
+  sourceInvitation CaregiverInvitation @relation("CaregiverRelationshipSource", fields: [sourceInvitationId], references: [id], onDelete: Restrict)
+  // Second FK on the same invitation: it must be for this exact Patient and caregiver.
+  sourcePairInvitation CaregiverInvitation @relation("CaregiverRelationshipSourcePair", fields: [sourceInvitationId, patientProfileId, caregiverUserId], references: [id, patientProfileId, caregiverUserId], onDelete: Restrict, onUpdate: Restrict, map: "CaregiverRelationship_source_pair_fkey")
   revokedByUser User? @relation("CaregiverRelationshipRevoker", fields: [revokedByUserId], references: [id], onDelete: Restrict)
 
   appointmentGrants CaregiverAppointmentGrant[]
@@ -1467,11 +1470,11 @@ model LinePasswordRecoveryCapability {
   updatedAt                DateTime                          @updatedAt @db.Timestamptz(3)
 
   targetUser User               @relation(fields: [targetUserId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  binding    LineAccountBinding @relation(fields: [lineAccountBindingId, targetUserId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  binding    LineAccountBinding @relation(fields: [lineAccountBindingId, targetUserId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict, map: "LinePasswordRecoveryCapability_binding_user_fkey")
 
   @@index([targetUserId, createdAt])
   @@index([expiresAt])
-  @@index([lineAccountBindingId, createdAt])
+  @@index([lineAccountBindingId, createdAt], map: "LinePasswordRecoveryCapability_lineAccountBindingId_createdAt_i")
 }
 
 model PatientOsmAssignment {
@@ -1491,7 +1494,7 @@ model PatientOsmAssignment {
   lineNotificationIntents     AppointmentLineNotification[]
 
   @@unique([id, patientHospitalRelationshipId])
-  @@index([patientHospitalRelationshipId, createdAt])
+  @@index([patientHospitalRelationshipId, createdAt], map: "PatientOsmAssignment_patientHospitalRelationshipId_createdAt_id")
   @@index([osmUserId, endedAt])
 }
 
@@ -1518,7 +1521,7 @@ model ScreeningAssessment {
 
   // R2-C: one PAM and one PROMs per Program; a legacy COMBINED row answers both (enforced in the service).
   @@unique([patientProgramId, instrument])
-  @@index([patientHospitalRelationshipId, submittedAt])
+  @@index([patientHospitalRelationshipId, submittedAt], map: "ScreeningAssessment_patientHospitalRelationshipId_submittedAt_i")
   @@index([conductedByUserId, submittedAt])
 }
 
@@ -1561,17 +1564,17 @@ model PatientGoalPlan {
   createdAt                     DateTime @default(now())
 
   patientHospitalRelationship PatientHospitalRelationship @relation(fields: [patientHospitalRelationshipId], references: [id], onDelete: Restrict)
-  patientProgram              PatientProgram?             @relation("PatientProgramGoalPlans", fields: [patientProgramId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict)
+  patientProgram              PatientProgram?             @relation("PatientProgramGoalPlans", fields: [patientProgramId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, map: "PatientGoalPlan_patientProgramId_patientHospitalRelationshipId_")
   createdByUser               User                       @relation("PatientGoalPlanCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   sourceScreeningAssessment   ScreeningAssessment?       @relation("GoalPlanSourceScreening", fields: [sourceScreeningAssessmentId], references: [id], onDelete: Restrict)
-  sourceFollowup              PatientFollowup?           @relation("PatientGoalPlanSourceFollowup", fields: [sourceFollowupId, patientProgramId, patientHospitalRelationshipId], references: [id, patientProgramId, patientHospitalRelationshipId], onDelete: Restrict)
+  sourceFollowup              PatientFollowup?           @relation("PatientGoalPlanSourceFollowup", fields: [sourceFollowupId, patientProgramId, patientHospitalRelationshipId], references: [id, patientProgramId, patientHospitalRelationshipId], onDelete: Restrict, map: "PatientGoalPlan_sourceFollowupId_patientProgramId_patientHospit")
   items                       PatientGoalItem[]
   followupsSourced             PatientFollowup[]          @relation("PatientFollowupSourceGoalPlan")
   followupsSourcedProgramScoped PatientFollowup[]          @relation("PatientFollowupSourceGoalPlanProgramScoped")
   serviceOneArtifactAssociation PatientProgramServiceOneArtifactAssociation? @relation("PatientGoalPlanSignedPageArtifact")
 
   // This composite identity is the target of the linked Follow-up -> Goal Plan FK.
-  @@unique([id, patientProgramId, patientHospitalRelationshipId])
+  @@unique([id, patientProgramId, patientHospitalRelationshipId], map: "PatientGoalPlan_id_patientProgramId_patientHospitalRelationship")
   // The nullable historical namespace is guarded by a partial SQL index in the migration.
   @@unique([patientProgramId, roundNumber])
   @@index([patientHospitalRelationshipId, createdAt])
@@ -1621,7 +1624,7 @@ model PatientAppointment {
   createdByUser               User                       @relation("PatientAppointmentCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   osmAssignmentAtCreation     PatientOsmAssignment?      @relation("AppointmentOsmAssignmentAtCreation", fields: [osmAssignmentIdAtCreation], references: [id], onDelete: Restrict)
   assignedOsmUser             User?                      @relation("AppointmentAssignedOsm", fields: [assignedOsmUserId], references: [id], onDelete: Restrict)
-  sourceServiceRequest        PatientServiceRequest?     @relation(fields: [sourceServiceRequestId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict)
+  sourceServiceRequest        PatientServiceRequest?     @relation(fields: [sourceServiceRequestId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, map: "PatientAppointment_sourceServiceRequestId_patientHospitalRelati")
   acknowledgements            PatientAppointmentAcknowledgement[]
   assigneeAcceptances         PatientAppointmentAssigneeAcceptance[]
   rescheduleRequests          PatientAppointmentRescheduleRequest[]
@@ -1630,7 +1633,7 @@ model PatientAppointment {
   lineNotificationIntents     AppointmentLineNotification[]
   followups                   PatientFollowup[]
 
-  @@index([patientHospitalRelationshipId, scheduledAt])
+  @@index([patientHospitalRelationshipId, scheduledAt], map: "PatientAppointment_patientHospitalRelationshipId_scheduledAt_id")
   @@index([responsibleUserId])
   @@index([status])
   @@unique([id, patientHospitalRelationshipId])
@@ -1649,12 +1652,12 @@ model PatientAppointmentAcknowledgement {
   appointment    PatientAppointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
   recordedByUser User               @relation("AppointmentAcknowledgementRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
 
-  @@unique([appointmentId, sourceAppointmentUpdatedAt])
-  @@index([recordedByUserId, acknowledgedAt])
+  @@unique([appointmentId, sourceAppointmentUpdatedAt], map: "PatientAppointmentAcknowledgement_appointmentId_sourceAppointme")
+  @@index([recordedByUserId, acknowledgedAt], map: "PatientAppointmentAcknowledgement_recordedByUserId_acknowledged")
 }
 
 model PatientAppointmentAssigneeAcceptance {
-  id                         String   @id @default(uuid()) @db.Uuid
+  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   appointmentId              String   @db.Uuid
   sourceAppointmentUpdatedAt  DateTime @db.Timestamptz(3)
   acceptedByUserId            String   @db.Uuid
@@ -1664,8 +1667,8 @@ model PatientAppointmentAssigneeAcceptance {
   appointment PatientAppointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
   acceptedBy  User               @relation("AppointmentAssigneeAcceptanceRecordedBy", fields: [acceptedByUserId], references: [id], onDelete: Restrict)
 
-  @@unique([appointmentId, sourceAppointmentUpdatedAt])
-  @@index([acceptedByUserId, acceptedAt])
+  @@unique([appointmentId, sourceAppointmentUpdatedAt], map: "PatientAppointmentAssigneeAcceptance_appointmentId_sourceAppoin")
+  @@index([acceptedByUserId, acceptedAt], map: "PatientAppointmentAssigneeAcceptance_acceptedByUserId_acceptedA")
 }
 
 model PatientAppointmentCancellationRequest {
@@ -1684,9 +1687,9 @@ model PatientAppointmentCancellationRequest {
   submittedByUser User               @relation("AppointmentCancellationRequestSubmittedBy", fields: [submittedByUserId], references: [id], onDelete: Restrict)
   resolvedByUser  User?              @relation("AppointmentCancellationRequestResolvedBy", fields: [resolvedByUserId], references: [id], onDelete: Restrict)
 
-  @@index([appointmentId, submittedAt])
+  @@index([appointmentId, submittedAt], map: "PatientAppointmentCancellationRequest_appointmentId_submittedAt")
   @@index([status, submittedAt])
-  @@index([submittedByUserId, submittedAt])
+  @@index([submittedByUserId, submittedAt], map: "PatientAppointmentCancellationRequest_submittedByUserId_submitt")
 }
 
 model PatientAppointmentRescheduleRequest {
@@ -1725,8 +1728,8 @@ model PatientAppointmentCoordinationEvent {
   appointment    PatientAppointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
   recordedByUser User               @relation("AppointmentCoordinationEventRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
 
-  @@index([appointmentId, recordedAt, id])
-  @@index([recordedByUserId, recordedAt])
+  @@index([appointmentId, recordedAt, id], map: "PatientAppointmentCoordinationEvent_appointmentId_recordedAt_id")
+  @@index([recordedByUserId, recordedAt], map: "PatientAppointmentCoordinationEvent_recordedByUserId_recordedAt")
 }
 
 model PatientFollowup {
@@ -1763,16 +1766,16 @@ model PatientFollowup {
   createdAt                    DateTime @default(now()) @db.Timestamptz(3)
 
   patientHospitalRelationship PatientHospitalRelationship @relation(fields: [patientHospitalRelationshipId], references: [id], onDelete: Restrict)
-  patientProgram              PatientProgram?             @relation("PatientProgramFollowups", fields: [patientProgramId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict)
+  patientProgram              PatientProgram?             @relation("PatientProgramFollowups", fields: [patientProgramId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, map: "PatientFollowup_patientProgramId_patientHospitalRelationshipId_")
   appointment                 PatientAppointment?         @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
   sourceGoalPlan              PatientGoalPlan?            @relation("PatientFollowupSourceGoalPlan", fields: [sourceGoalPlanId], references: [id], onDelete: Restrict)
-  sourceGoalPlanProgramScoped PatientGoalPlan?            @relation("PatientFollowupSourceGoalPlanProgramScoped", fields: [sourceGoalPlanId, patientProgramId, patientHospitalRelationshipId], references: [id, patientProgramId, patientHospitalRelationshipId], onDelete: Restrict)
+  sourceGoalPlanProgramScoped PatientGoalPlan?            @relation("PatientFollowupSourceGoalPlanProgramScoped", fields: [sourceGoalPlanId, patientProgramId, patientHospitalRelationshipId], references: [id, patientProgramId, patientHospitalRelationshipId], onDelete: Restrict, map: "PatientFollowup_sourceGoalPlanId_patientProgramId_patientHospit")
   createdByUser               User                       @relation("PatientFollowupCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   activityProgress            PatientFollowupActivityProgress[]
   adjustedGoalPlans           PatientGoalPlan[]          @relation("PatientGoalPlanSourceFollowup")
 
   // This composite identity is the target of the adjusted Goal Plan -> Follow-up FK.
-  @@unique([id, patientProgramId, patientHospitalRelationshipId])
+  @@unique([id, patientProgramId, patientHospitalRelationshipId], map: "PatientFollowup_id_patientProgramId_patientHospitalRelationship")
   // The nullable historical namespace is guarded by a partial SQL index in the migration.
   @@unique([patientProgramId, roundNumber])
   @@index([patientHospitalRelationshipId, recordedAt])
@@ -1825,7 +1828,7 @@ model PatientProgram {
   createdAt                     DateTime             @default(now()) @db.Timestamptz(3)
 
   patientHospitalRelationship PatientHospitalRelationship @relation(fields: [patientHospitalRelationshipId], references: [id], onDelete: Restrict)
-  initialBaseline             PatientBaseline?            @relation("PatientProgramInitialBaseline", fields: [initialBaselineId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict)
+  initialBaseline             PatientBaseline?            @relation("PatientProgramInitialBaseline", fields: [initialBaselineId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, map: "PatientProgram_initialBaselineId_patientHospitalRelationshipId_")
   createdByUser               User                        @relation("PatientProgramCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   goalPlans                    PatientGoalPlan[]           @relation("PatientProgramGoalPlans")
   followups                    PatientFollowup[]           @relation("PatientProgramFollowups")
@@ -1876,7 +1879,7 @@ model PatientFinalAssessment {
 
   // Prisma requires the exact composite relation fields to be unique; the
   // single-column unique field above is the Program cardinality backstop.
-  @@unique([patientProgramId, patientHospitalRelationshipId])
+  @@unique([patientProgramId, patientHospitalRelationshipId], map: "PatientFinalAssessment_patientProgramId_patientHospitalRelation")
   @@index([recordedByUserId, recordedAt])
 }
 
@@ -2106,7 +2109,7 @@ model PatientProgramServiceOneFloatingChart {
   recordedByUser  User           @relation("PatientProgramServiceOneFloatingChartRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
   serviceOneArtifactAssociation PatientProgramServiceOneArtifactAssociation? @relation("PatientProgramServiceOneFloatingChartArtifact")
 
-  @@index([recordedByUserId, recordedAt])
+  @@index([recordedByUserId, recordedAt], map: "PatientProgramServiceOneFloatingChart_recordedByUserId_recorded")
   @@unique([id, patientProgramId])
   @@unique([patientProgramId, roundNumber])
 }
@@ -2128,7 +2131,7 @@ model PatientProgramServiceOneDreamCard {
   recordedByUser  User           @relation("PatientProgramServiceOneDreamCardRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
   serviceOneArtifactAssociation PatientProgramServiceOneArtifactAssociation? @relation("PatientProgramServiceOneDreamCardArtifact")
 
-  @@index([recordedByUserId, recordedAt])
+  @@index([recordedByUserId, recordedAt], map: "PatientProgramServiceOneDreamCard_recordedByUserId_recordedAt_i")
   @@unique([id, patientProgramId])
   @@unique([patientProgramId, roundNumber])
 }
@@ -2146,7 +2149,7 @@ model PatientProgramServiceOneConfidence {
   patientProgram PatientProgram @relation(fields: [patientProgramId], references: [id], onDelete: Restrict)
   recordedByUser  User           @relation("PatientProgramServiceOneConfidenceRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
 
-  @@index([recordedByUserId, recordedAt])
+  @@index([recordedByUserId, recordedAt], map: "PatientProgramServiceOneConfidence_recordedByUserId_recordedAt_")
   @@unique([patientProgramId, roundNumber])
 }
 
@@ -2271,7 +2274,7 @@ model PatientEvidenceArtifact {
   removedByUser               User?                       @relation("PatientEvidenceArtifactRemovedBy", fields: [removedByUserId], references: [id], onDelete: Restrict)
   serviceOneArtifactAssociation PatientProgramServiceOneArtifactAssociation?
 
-  @@index([patientHospitalRelationshipId, createdAt])
+  @@index([patientHospitalRelationshipId, createdAt], map: "PatientEvidenceArtifact_patientHospitalRelationshipId_createdAt")
   @@index([removedByUserId])
   @@unique([id, patientHospitalRelationshipId])
 }
@@ -2294,7 +2297,7 @@ model PatientProgramServiceOneArtifactAssociation {
   myChangeId                    String?  @db.Uuid
   createdAt                     DateTime @default(now()) @db.Timestamptz(3)
 
-  patientProgram         PatientProgram                         @relation(fields: [patientProgramId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict)
+  patientProgram         PatientProgram                         @relation(fields: [patientProgramId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, map: "PatientProgramServiceOneArtifactAssociation_patientProgramId_pa")
   patientEvidenceArtifact PatientEvidenceArtifact                 @relation(fields: [patientEvidenceArtifactId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict)
   routine                PatientProgramServiceOneRoutine?        @relation("PatientProgramServiceOneRoutineArtifact", fields: [routineId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
   floatingChart          PatientProgramServiceOneFloatingChart?  @relation("PatientProgramServiceOneFloatingChartArtifact", fields: [floatingChartId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
@@ -2305,17 +2308,17 @@ model PatientProgramServiceOneArtifactAssociation {
   planReview            PatientProgramServiceOnePlanReview?      @relation("PatientProgramServiceOnePlanReviewArtifact", fields: [planReviewId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
   myChange              PatientProgramServiceOneMyChange?        @relation("PatientProgramServiceOneMyChangeArtifact", fields: [myChangeId, patientProgramId], references: [id, patientProgramId], onDelete: Restrict)
 
-  @@unique([routineId, patientProgramId])
-  @@unique([floatingChartId, patientProgramId])
-  @@unique([dreamCardId, patientProgramId])
+  @@unique([routineId, patientProgramId], map: "PatientProgramServiceOneArtifactAssociation_routineId_patientPr")
+  @@unique([floatingChartId, patientProgramId], map: "PatientProgramServiceOneArtifactAssociation_floatingChartId_pat")
+  @@unique([dreamCardId, patientProgramId], map: "PatientProgramServiceOneArtifactAssociation_dreamCardId_patient")
   @@unique([goalPlanId, patientProgramId, patientHospitalRelationshipId])
   @@unique([healthChoiceId, patientProgramId])
   @@unique([microHabitId, patientProgramId])
   @@unique([planReviewId, patientProgramId])
   @@unique([myChangeId, patientProgramId])
-  @@unique([patientEvidenceArtifactId, patientHospitalRelationshipId])
-  @@index([patientProgramId, createdAt])
-  @@index([patientHospitalRelationshipId, createdAt])
+  @@unique([patientEvidenceArtifactId, patientHospitalRelationshipId], map: "PatientProgramServiceOneArtifactAssociation_patientEvidenceArti")
+  @@index([patientProgramId, createdAt], map: "PatientProgramServiceOneArtifactAssociation_patientProgramId_cr")
+  @@index([patientHospitalRelationshipId, createdAt], map: "PatientProgramServiceOneArtifactAssociation_patientHospitalRela")
 }
 
 model PatientFollowupActivityProgress {
@@ -2359,7 +2362,7 @@ model PatientServiceRequest {
   createdAt                      DateTime                   @default(now())
   updatedAt                      DateTime                   @updatedAt
 
-  relationship PatientHospitalRelationship @relation(fields: [patientHospitalRelationshipId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+  relationship PatientHospitalRelationship @relation(fields: [patientHospitalRelationshipId, hospitalId], references: [id, hospitalId], onDelete: Cascade, map: "PatientServiceRequest_patientHospitalRelationshipId_hospitalId_")
   requestedBy  User                         @relation("PatientServiceRequestRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
   preferredOsm User?                        @relation("PatientServiceRequestPreferredOsm", fields: [preferredOsmUserId], references: [id], onDelete: SetNull)
   reviewedBy   User?                        @relation("PatientServiceRequestReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
@@ -2617,8 +2620,8 @@ model LineMedicationReminderPreference {
   createdAt               DateTime @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime @updatedAt @db.Timestamptz(3)
 
-  user    User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  binding LineAccountBinding @relation(fields: [bindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "LineMedicationReminderPreference_user_fkey")
+  binding LineAccountBinding @relation(fields: [bindingId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "LineMedicationReminderPreference_binding_fkey")
 }
 
 /// ADR-0038: one LINE Push per recipient, Bangkok date and exact minute; one retry key for its frozen items.
@@ -2633,7 +2636,7 @@ model MedicationLineReminderDispatch {
   preferenceVersion       Int?
   state                   MedicationLineReminderState    @default(PENDING)
   attemptCount            Int                            @default(0)
-  retryKey                String                         @unique @default(uuid()) @db.Uuid
+  retryKey                String                         @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   leaseToken              String?                        @unique @db.Uuid
   leaseExpiresAt          DateTime?                      @db.Timestamptz(3)
   /// Set together with firstAttemptAt; every later attempt renders exactly the INCLUDED items.
@@ -2714,9 +2717,9 @@ model AppointmentLineNotification {
   updatedAt                    DateTime                              @updatedAt @db.Timestamptz(3)
 
   appointment               PatientAppointment?        @relation(fields: [appointmentId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, onUpdate: Restrict)
-  patientOsmAssignment      PatientOsmAssignment?       @relation(fields: [patientOsmAssignmentId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, onUpdate: Restrict)
+  patientOsmAssignment      PatientOsmAssignment?       @relation(fields: [patientOsmAssignmentId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, onUpdate: Restrict, map: "AppointmentLineNotification_patientOsmAssignmentId_patientHospi")
   rescheduleRequest         PatientAppointmentRescheduleRequest? @relation(fields: [rescheduleRequestId], references: [id], onDelete: Restrict)
-  patientServiceRequest     PatientServiceRequest?     @relation(fields: [patientServiceRequestId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, onUpdate: Restrict)
+  patientServiceRequest     PatientServiceRequest?     @relation(fields: [patientServiceRequestId, patientHospitalRelationshipId], references: [id, patientHospitalRelationshipId], onDelete: Restrict, onUpdate: Restrict, map: "AppointmentLineNotification_patientServiceRequestId_patientHosp")
   patientHospitalRelationship PatientHospitalRelationship @relation(fields: [patientHospitalRelationshipId], references: [id], onDelete: Restrict)
   recipient                 User?                      @relation("AppointmentLineNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
   binding                   LineAccountBinding?        @relation(fields: [bindingId], references: [id], onDelete: Restrict)
@@ -2724,6 +2727,8 @@ model AppointmentLineNotification {
 
   @@unique([eventKey, recipientUserId])
   @@index([recipientGrantId])
+  @@index([patientOsmAssignmentId])
+  @@index([rescheduleRequestId])
   @@index([patientServiceRequestId])
   @@index([state, dueAt])
   @@index([state, leaseExpiresAt])

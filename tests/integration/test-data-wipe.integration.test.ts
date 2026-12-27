@@ -49,13 +49,6 @@ async function migrate(): Promise<void> {
   expect(result.code, result.output).toBe(0);
 }
 
-/** Differences from schema.prisma. The migrations themselves leave some, mostly names, so only a new one is a problem. */
-async function drift(): Promise<{ code: number | null; output: string }> {
-  const result = await prisma(["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--exit-code"]);
-  expect([0, 2], result.output).toContain(result.code);
-  return result;
-}
-
 /** Everything in `public` that the migrations own, with the privileges that the Data API roles and PUBLIC really have. */
 async function schemaSnapshot(): Promise<string[]> {
   const rows = await database.$queryRaw<Array<{ line: string }>>`
@@ -131,7 +124,6 @@ describe("wipe of the test data before the first real Hospital", () => {
     const before = await schemaSnapshot();
     expect(before.length).toBeGreaterThan(1_000);
     expect(before.filter((line) => /^(?:table|function) grant /u.test(line))).toEqual([]);
-    const driftBefore = await drift();
     const legalBefore = await database.legalDocumentVersion.findMany({ orderBy: { kind: "asc" }, select: { kind: true, versionLabel: true, status: true, isPlaceholder: true } });
 
     const person = await database.person.create({ data: { identityKeyHash: "wipe-rehearsal" }, select: { id: true } });
@@ -166,6 +158,7 @@ describe("wipe of the test data before the first real Hospital", () => {
 
     const status = await prisma(["migrate", "status"]);
     expect(status.code, status.output).toBe(0);
-    expect(await drift()).toEqual(driftBefore);
+    const drift = await prisma(["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--exit-code"]);
+    expect(drift.code, drift.output).toBe(0);
   }, TIMEOUT_MS);
 });
