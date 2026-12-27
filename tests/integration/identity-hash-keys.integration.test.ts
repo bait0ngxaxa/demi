@@ -159,10 +159,11 @@ describe.each([
     const token = "t".repeat(43);
     const { hashCaregiverInvitationToken } = await import("@/modules/family/services/caregiver-invitation-token-service");
     const { id: patientProfileId } = await db.patientProfile.findUniqueOrThrow({ where: { personId: patient.actor.personId } });
+    const issuedAt = new Date();
     await db.caregiverInvitation.create({ data: {
       patientProfileId, issuedByUserId: patient.actor.userId, tokenHash: hashCaregiverInvitationToken(token),
       recipientIdentityKeyHash: wrong.identity.hashIdentityReference({ namespace: "thai-national-id", value: nationalId }),
-      issuedAt: new Date(), expiresAt: new Date(Date.now() + 24 * 60 * 60_000), requestedScopes: { appointmentRelationshipIds: [], resources: [] },
+      issuedAt, expiresAt: new Date(issuedAt.getTime() + 24 * 60 * 60_000), requestedScopes: { appointmentRelationshipIds: [], resources: [] },
     } });
     before = await counts();
     const deleteProviderIdentity = vi.fn(async () => undefined);
