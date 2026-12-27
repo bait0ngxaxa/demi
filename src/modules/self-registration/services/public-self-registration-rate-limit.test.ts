@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { InfrastructureError } from "@/shared/errors/application-error";
 
@@ -111,5 +111,37 @@ describe("persisted public self-registration rate limits", () => {
   it("limits caregiver invitation creation to ten attempts per day by patient and recipient hash", () => {
     expect(PUBLIC_SELF_REGISTRATION_RATE_LIMITS.CG_PATIENT).toEqual({ limit: 10, windowMs: 24 * 60 * 60 * 1000 });
     expect(PUBLIC_SELF_REGISTRATION_RATE_LIMITS.CG_IDENTITY).toEqual({ limit: 10, windowMs: 24 * 60 * 60 * 1000 });
+  });
+});
+
+describe("system-wide limit log", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("logs the first refusal of each window once, with the category only", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const start = Date.parse("2027-03-01T00:00:00.000Z");
+    const consume = (hitCount: number, at: number) => createPublicSelfRegistrationRateLimiter(database(hitCount) as never, "a-test-only-secret-with-at-least-32-chars").consume("GLOBAL", "GLOBAL", new Date(at));
+
+    await expect(consume(1000, start)).resolves.toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    await expect(consume(1001, start + 1_000)).resolves.toBe(false);
+    expect(warn.mock.calls).toEqual([["demi.global_rate_limit_exhausted", { category: "GLOBAL" }]]);
+    await expect(consume(1001, start + 2_000)).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    await expect(consume(1001, start + 60 * 60 * 1000)).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs the other system-wide category separately and never a per-principal one", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const at = new Date("2027-04-01T00:00:00.000Z");
+    for (const category of ["IP", "IP_MISS", "IDENTITY", "HOSPITAL_SEARCH", "ONBOARD_IP"] as const) {
+      const limiter = createPublicSelfRegistrationRateLimiter(database(PUBLIC_SELF_REGISTRATION_RATE_LIMITS[category].limit + 1) as never, "a-test-only-secret-with-at-least-32-chars");
+      await expect(limiter.consume(category, "203.0.113.9", at)).resolves.toBe(false);
+    }
+    expect(warn).not.toHaveBeenCalled();
+    await expect(createPublicSelfRegistrationRateLimiter(database(201) as never, "a-test-only-secret-with-at-least-32-chars").consume("ONBOARD_GLOBAL", "GLOBAL", at)).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledWith("demi.global_rate_limit_exhausted", { category: "ONBOARD_GLOBAL" });
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LineWorkflowFailure } from "../domain/line-workflow-errors";
 import { createLineWorkflowRateLimiter, getLineWorkflowRateLimitRetryAfter, LINE_WORKFLOW_RATE_LIMITS, lineWorkflowRateLimitInternals } from "./line-workflow-rate-limit";
@@ -60,5 +60,36 @@ describe("PostgreSQL shared LINE rate limiter", () => {
     const db = database(); db.$queryRaw.mockRejectedValue(new Error("private counter failure"));
     await expect(createLineWorkflowRateLimiter(db as never).consume("ACCOUNT_STATUS_USER", USER_ID, NOW))
       .rejects.toMatchObject({ code: "INFRASTRUCTURE_UNAVAILABLE" });
+  });
+});
+
+describe("system-wide limit log", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("logs the first refusal of each window once, with the category only", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const start = Date.parse("2027-03-01T00:00:00.000Z");
+    const consume = (hitCount: number, at: number) => createLineWorkflowRateLimiter(database(hitCount) as never).consume("ACCOUNT_STATUS_GLOBAL", "GLOBAL", new Date(at));
+
+    await expect(consume(600, start)).resolves.toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    await expect(consume(601, start + 1_000)).resolves.toBe(false);
+    expect(warn.mock.calls).toEqual([["demi.global_rate_limit_exhausted", { category: "ACCOUNT_STATUS_GLOBAL" }]]);
+    await expect(consume(601, start + 2_000)).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    await expect(consume(601, start + 5 * 60 * 1000)).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs the other system-wide category separately and never a per-principal one", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const at = new Date("2027-04-01T00:00:00.000Z");
+    for (const category of ["ACCOUNT_STATUS_USER", "REACHABILITY_REFRESH_USER"] as const) {
+      await expect(createLineWorkflowRateLimiter(database(LINE_WORKFLOW_RATE_LIMITS[category] + 1) as never).consume(category, USER_ID, at)).resolves.toBe(false);
+    }
+    expect(warn).not.toHaveBeenCalled();
+    await expect(createLineWorkflowRateLimiter(database(601) as never).consume("REACHABILITY_REFRESH_GLOBAL", "GLOBAL", at)).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledWith("demi.global_rate_limit_exhausted", { category: "REACHABILITY_REFRESH_GLOBAL" });
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
