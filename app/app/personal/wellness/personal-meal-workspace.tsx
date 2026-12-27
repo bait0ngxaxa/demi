@@ -155,7 +155,7 @@ export function PersonalMealWorkspace({ initialPage, today, maxDate, initialNonc
   return <div className="max-w-4xl space-y-6">
     <header className="space-y-1.5">
       <h2 className="text-2xl font-semibold">อาหาร</h2>
-      {date ? <p className="text-sm font-medium text-brand-strong">บันทึกประจำวันที่ <time dateTime={date}>{formatPatientIsoDate(date)}</time></p> : null}
+      {date ? <p className="text-sm font-medium text-brand-strong">บันทึกประจำวันที่ <time dateTime={date}>{formatPatientIsoDate(date)}</time></p> : null}
     </header>
     {selected ? null : <UnknownOutcomeAlert active={reviewRequired} recovery={{ kind: "review", label: "โหลดรายการล่าสุด", onReview: () => refresh(), reviewing: pending, disabled: saving }} />}
     {readError ? <Alert variant="warning">{readError}</Alert> : null}

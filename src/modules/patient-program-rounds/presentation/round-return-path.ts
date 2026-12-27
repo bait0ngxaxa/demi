@@ -12,7 +12,7 @@ const ROUND_RETURN_PATH = new RegExp(
 /** R1-D: `returnTo` of the Goal Plan and Follow-up pages; anything else is ignored. */
 export function parseRoundReturnPath(value: unknown): string | null {
   const candidate = Array.isArray(value) ? value[0] : value;
-  if (typeof candidate !== "string") return null;
+  if (typeof candidate !== "string") return null;
 
   const round = ROUND_RETURN_PATH.exec(candidate)?.groups?.round;
   return isValidRoundNumber(Number(round)) ? candidate : null;
