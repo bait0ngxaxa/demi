@@ -87,7 +87,7 @@
     "jsdom": "^26.1.0",
     "jsqr": "^1.4.0",
     "prisma": "^6.19.2",
-    "sharp": "0.35.6",
+    "sharp": "0.35.3",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.10"
