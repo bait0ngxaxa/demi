@@ -464,6 +464,10 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
         ),
       };
     }
+    // After a lost answer, or an old link opened again. The patient may have ended the sharing since, so it is not claimed.
+    if (preview.invitation.invitationStatus === "ACCEPTED") {
+      return { content: <InvitationResult action={<PrimaryLink href="/app/family">ไปหน้าครอบครัวและผู้ดูแล</PrimaryLink>} role="status" title="ตอบรับคำเชิญนี้แล้ว" tone="success" /> };
+    }
     if (preview.invitation.invitationStatus !== "PENDING") {
       return {
         content: (

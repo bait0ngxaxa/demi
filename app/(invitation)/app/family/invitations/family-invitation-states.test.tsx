@@ -140,12 +140,17 @@ describe("one state at a time, each with one h1", () => {
     expect(links()).toEqual([["เข้าสู่ระบบ", loginHref]]);
   });
 
-  it.each(["ACCEPTED", "REJECTED", "REVOKED", "EXPIRED"])("an invitation that is already %s", async (status) => {
+  it.each([
+    ["ACCEPTED", "ตอบรับคำเชิญนี้แล้ว", ["ไปหน้าครอบครัวและผู้ดูแล", "/app/family"]],
+    ["REJECTED", "คำเชิญนี้ใช้ไม่ได้แล้ว", ["ไปหน้าแรก", "/app"]],
+    ["REVOKED", "คำเชิญนี้ใช้ไม่ได้แล้ว", ["ไปหน้าแรก", "/app"]],
+    ["EXPIRED", "คำเชิญนี้ใช้ไม่ได้แล้ว", ["ไปหน้าแรก", "/app"]],
+  ])("an invitation that is already %s", async (status, h1, link) => {
     mocks.preview.mockResolvedValue(ready(status));
     await open();
-    expect(state()).toEqual({ h1: "คำเชิญนี้ใช้ไม่ได้แล้ว", step: null });
+    expect(state()).toEqual({ h1, step: null });
     expect(container.querySelector("form")).toBeNull();
-    expect(links()).toEqual([["ไปหน้าแรก", "/app"]]);
+    expect(links()).toEqual([link]);
   });
 
   it.each([["malformed", "malformed"], ["unknown", token]])("a %s token gives the same page", async (_kind, fragment) => {
