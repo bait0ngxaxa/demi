@@ -1,17 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
-import {
-  initialPatientProgramRoundActionState,
-  type PatientProgramRoundActionState,
-} from "@/modules/patient-program-rounds/transport/action-state";
 import { recordPatientProgramRoundReviewAction } from "@/modules/patient-program-rounds/transport/server-actions";
+
+import { useRoundWriteState } from "./round-writes";
 
 export function RoundReviewButton({
   label,
@@ -31,22 +25,7 @@ export function RoundReviewButton({
   submissionNonce: string;
   toolCode: string;
 }): React.JSX.Element {
-  const router = useRouter();
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundActionState, FormData>(
-    recordPatientProgramRoundReviewAction,
-    initialPatientProgramRoundActionState,
-  );
-
-  useEffect(() => {
-    if (state.status === "SUCCESS" && nextHref) {
-      router.push(nextHref);
-      return;
-    }
-
-    if (state.status === "SUCCESS" || (state.status === "ERROR" && state.code === "CONFLICT")) {
-      router.refresh();
-    }
-  }, [nextHref, router, state]);
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundWriteState(recordPatientProgramRoundReviewAction, nextHref);
 
   return (
     <form action={action} className="space-y-2">

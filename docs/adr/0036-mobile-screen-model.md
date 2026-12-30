@@ -60,6 +60,8 @@ Instead `up-navigation.ts` keeps one per-document record of the last in-app link
 
 The openers are in memory only, at most 50, and are cleared when the shell unmounts. They are never put in a URL, `sessionStorage`, `localStorage` or `history.state`, because the list's address can hold a patient's name or HN. Losing them on reload is accepted.
 
+**A form that its own page stops rendering after a save must not navigate from its own effect.** The Server Action revalidates the current page, and the new page can arrive without the form before that effect runs, so the save succeeds and the person stays where they are. The result is handled above the form, in a component that stays mounted (`RoundWritesProvider` on the round page: once per result, and not when the person has already opened another step), or the page itself redirects when there is nothing left to do (the reschedule page once its request is answered, the patient's recording page for a recorded step).
+
 Up goes through `useMobileNavigationGuard` (`onNavigateAction`), so it confirms first while an action is pending or its outcome is unknown, and it lets a page's `onBreadcrumbClick` exit guard (unsaved content) handle the click first. The control is a link, so the guard receives an anchor and Up works without JavaScript.
 
 Device back and iOS swipe-back stay browser history.

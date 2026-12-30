@@ -1,24 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
-import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput } from "@/components/ui/mutation-action-state";
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
 import { SaveWarningDialog } from "@/components/ui/save-warning-dialog";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/body-mass-index";
 import type { VitalsMeasurement } from "@/modules/patient-program-rounds/domain/round-steps";
-import {
-  initialPatientProgramRoundActionState,
-  type PatientProgramRoundActionState,
-} from "@/modules/patient-program-rounds/transport/action-state";
 import { recordPatientProgramRoundVitalsAction } from "@/modules/patient-program-rounds/transport/server-actions";
 import type { ClinicalMeasurementKind } from "@/shared/clinical/clinical-value-limits";
+
+import { useRoundWriteState } from "./round-writes";
 
 type FieldDefinition = {
   name: VitalsMeasurement;
@@ -98,11 +95,7 @@ export function RoundVitalsForm({
   supplement?: RoundVitalsSupplement | null;
   todayServiceDate: string;
 }): React.JSX.Element {
-  const router = useRouter();
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundActionState, FormData>(
-    recordPatientProgramRoundVitalsAction,
-    initialPatientProgramRoundActionState,
-  );
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundWriteState(recordPatientProgramRoundVitalsAction, nextHref);
   const [weight, setWeight] = useState(initialValues?.weight == null ? "" : String(initialValues.weight));
   const [height, setHeight] = useState(initialValues?.heightCm != null ? String(initialValues.heightCm) : latestHeightCm === null ? "" : String(latestHeightCm));
   const bmi = calculateBodyMassIndex(parseOptionalNumber(weight), parseOptionalNumber(height));
@@ -114,16 +107,8 @@ export function RoundVitalsForm({
     : fieldDefinitions;
 
   useEffect(() => {
-    if (state.status === "SUCCESS") {
-      formRef.current?.reset();
-      router.push(nextHref);
-      return;
-    }
-
-    if (state.status === "ERROR" && state.code === "CONFLICT") {
-      router.refresh();
-    }
-  }, [nextHref, router, state]);
+    if (state.status === "SUCCESS") formRef.current?.reset();
+  }, [state]);
 
   const submit = (
     <Button disabled={pending || unknownOutcome} loading={pending} type="submit">

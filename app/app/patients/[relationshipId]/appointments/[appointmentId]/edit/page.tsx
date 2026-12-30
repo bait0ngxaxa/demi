@@ -42,6 +42,7 @@ export default async function RescheduleAppointmentPage({
   const { relationshipId, appointmentId } = await params;
   let context: AppointmentRescheduleContext;
   let request;
+  let requestAnswered = false;
   const requestId = (await searchParams).requestId;
 
   try {
@@ -49,8 +50,11 @@ export default async function RescheduleAppointmentPage({
     if (requestId) {
       const history = await getAppointmentRescheduleHistory(actor, relationshipId, appointmentId);
       if (!history.canReview) throw new ForbiddenError();
-      request = history.requests.find((row) => row.id === requestId && row.status === "PENDING" && row.sourceAppointmentUpdatedAt.getTime() === context.appointment.updatedAt.getTime());
-      if (!request) throw new NotFoundError();
+      const requested = history.requests.find((row) => row.id === requestId);
+      // Approving revalidates this page before the form can navigate, so an answered request opens its appointment.
+      requestAnswered = requested !== undefined && requested.status !== "PENDING";
+      request = requested?.sourceAppointmentUpdatedAt.getTime() === context.appointment.updatedAt.getTime() ? requested : undefined;
+      if (!request && !requestAnswered) throw new NotFoundError();
     }
   } catch (error: unknown) {
     if (error instanceof NotFoundError) {
@@ -64,7 +68,7 @@ export default async function RescheduleAppointmentPage({
     throw error;
   }
 
-  if (context.appointment.status !== "SCHEDULED") {
+  if (requestAnswered || context.appointment.status !== "SCHEDULED") {
     redirect(
       `/app/patients/${encodeURIComponent(relationshipId)}/appointments/${encodeURIComponent(appointmentId)}`,
     );

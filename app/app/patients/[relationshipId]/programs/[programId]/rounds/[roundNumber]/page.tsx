@@ -12,8 +12,8 @@ import { ForbiddenError, NotFoundError, UnauthenticatedError } from "@/shared/er
 import { toServiceDateOnly } from "@/shared/time/service-date";
 
 import { PatientHealthHistorySection } from "../../../../patient-health-history-section";
-import { RoundCompletionProvider } from "./round-completion";
 import { ProgramRoundDetailView, type RoundCurrentStep } from "./program-round-detail-view";
+import { RoundWritesProvider } from "./round-writes";
 
 export const metadata: Metadata = {
   title: "การจัดบริการรายครั้ง",
@@ -90,7 +90,7 @@ export default async function ProgramRoundPage({
 
   // One submission token per rendered form; the services treat a replay of the same token as a no-op.
   return (
-    <RoundCompletionProvider relationshipId={detail.patientHospitalRelationshipId} roundNumber={detail.roundNumber}>
+    <RoundWritesProvider currentStep={currentStep} relationshipId={detail.patientHospitalRelationshipId} roundNumber={detail.roundNumber}>
       <ProgramRoundDetailView
         currentStep={currentStep}
         detail={detail}
@@ -103,6 +103,6 @@ export default async function ProgramRoundPage({
         }}
         todayServiceDate={toServiceDateOnly(new Date())}
       />
-    </RoundCompletionProvider>
+    </RoundWritesProvider>
   );
 }

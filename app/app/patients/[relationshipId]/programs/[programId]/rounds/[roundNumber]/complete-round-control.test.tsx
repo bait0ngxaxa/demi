@@ -18,7 +18,7 @@ vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
   unskipPatientProgramRoundStepAction: vi.fn(),
 }));
 
-import { RoundCompletionProvider } from "./round-completion";
+import { RoundWritesProvider } from "./round-writes";
 import { CompleteRoundControl, type RoundServiceDateReview } from "./round-step-controls";
 
 const previous = { serviceDate: "2026-12-10", roundNumber: 2 };
@@ -27,13 +27,13 @@ async function confirmationText(serviceDates: readonly RoundServiceDateReview[])
   let text = "";
   await interactWithForm({
     render: () => (
-      <RoundCompletionProvider relationshipId="relationship" roundNumber={3}>
+      <RoundWritesProvider currentStep="SUMMARY" relationshipId="relationship" roundNumber={3}>
         <CompleteRoundControl
           serviceDates={serviceDates}
           submissionNonce="33333333-3333-4333-8333-333333333333"
           target={{ patientHospitalRelationshipId: "relationship", patientProgramId: "program", roundNumber: 3 }}
         />
-      </RoundCompletionProvider>
+      </RoundWritesProvider>
     ),
     interact: (container) => {
       submitForm(container.querySelector("form"));

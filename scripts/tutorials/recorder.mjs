@@ -79,7 +79,7 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
         pageError = true;
     });
     const find = ({ role, name, mobile: phone, scope: landmark, question, group, level }) => {
-      const scope = !mobile && landmark === "reviewedPath"
+      const scope = landmark === "reviewedPath"
         ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
           .getByRole("link").filter({ hasText: "ทบทวนเส้นทางสุขภาพ" })
         : group ? page.getByRole("group", { name: group, exact: true })

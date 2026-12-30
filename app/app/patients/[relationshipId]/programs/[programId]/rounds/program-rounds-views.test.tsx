@@ -40,7 +40,7 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
 }));
 
 import { ProgramRoundsOverviewView } from "./program-rounds-overview-view";
-import { RoundCompletionProvider } from "./[roundNumber]/round-completion";
+import { RoundWritesProvider } from "./[roundNumber]/round-writes";
 import { ProgramRoundDetailView, type RoundCurrentStep } from "./[roundNumber]/program-round-detail-view";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
@@ -116,9 +116,9 @@ function renderDetail(
   const detail = buildProgramRoundDetail(record(overrides), roundNumber, { displayName: "สมชาย ผู้ป่วย" }, { canManage });
 
   return renderToStaticMarkup(
-    <RoundCompletionProvider relationshipId={relationshipId} roundNumber={roundNumber}>
+    <RoundWritesProvider currentStep="SUMMARY" relationshipId={relationshipId} roundNumber={roundNumber}>
       <ProgramRoundDetailView currentStep={currentStep} detail={detail} nonces={nonces} todayServiceDate="2026-10-14" />
-    </RoundCompletionProvider>,
+    </RoundWritesProvider>,
   );
 }
 
