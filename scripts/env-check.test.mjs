@@ -31,7 +31,7 @@ const realLike = (text) => text
   .replaceAll("&sslcert=/etc/demi/supabase-ca.crt", "")
   .replace(/placeholder-project-ref/gu, "abcdefghijklmnopqrst")
   .replace(/placeholder-db-password/gu, "Sup3rSecretDbPass")
-  .replace(/placeholder-region/gu, "ap-southeast-1")
+  .replace(/placeholder-copied-host/gu, "aws-1-ap-southeast-1")
   .replace(/=placeholder-[^\n]*/gu, (match) => `=real-${"x".repeat(40)}-${match.length}`)
   .replace("https://prod-origin.placeholder.invalid", "https://demi.example.org")
   .replace("DEMI_LINE_LOGIN_CHANNEL_ID=0000000000", "DEMI_LINE_LOGIN_CHANNEL_ID=1234567890")

@@ -4,15 +4,17 @@
 
 | Placeholder | ความหมาย |
 | --- | --- |
-| `<SUPABASE_REGION>` | region ของ project **รอคำตอบด้านกฎหมาย** (การส่งข้อมูลข้ามประเทศ ก-25) ห้ามสร้าง project ก่อนได้คำตอบ เพราะเปลี่ยน region ภายหลังไม่ได้ |
+| `<SUPABASE_REGION>` | `ap-southeast-1` คือ Southeast Asia (Singapore) (Product Owner เลือก 2026-12-30) |
 | `<PROJECT_REF>` | project ref ของ production |
-| `<PROD_ORIGIN>` | origin ของ DEMI production |
+| `<PROD_ORIGIN>` | `https://demiplus.app` (โดเมนยังไม่ได้จดทะเบียน ดู [DEPLOY_VPS.md](DEPLOY_VPS.md) §0) |
 | `<VPS_PUBLIC_IP>` | IP ขาออกของ VPS |
+
+สร้าง project และทดสอบด้วยข้อมูลสังเคราะห์ได้เลย แต่**ห้าม**ใส่ข้อมูลผู้ป่วยจริงจนกว่า G-01 และ G-02 ใน [RELEASE_GATE.md](RELEASE_GATE.md) จะปิด หน่วยงานพันธมิตรหรือ DPO ยังไม่ได้ยืนยันการเก็บข้อมูลที่สิงคโปร์ ถ้าหน่วยงานกำหนด region อื่น ต้องสร้าง project ใหม่ เพราะเปลี่ยน region ของ project เดิมไม่ได้
 
 ## 1. สร้าง project
 
 1. Organization ที่เป็น **Pro plan** → New project
-2. Name: `demi-production`; Region: `<SUPABASE_REGION>`; Database password: สุ่มยาว ≥ 32 ตัว เก็บใน password manager ของทีม (ไม่ส่งในแชต)
+2. Name: `demi-production`; Region: เลือก region เฉพาะ **Southeast Asia (Singapore)** (`<SUPABASE_REGION>`) ไม่ใช่ตัวเลือกรวม APAC; Database password: สุ่มยาว ≥ 32 ตัว เก็บใน password manager ของทีม (ไม่ส่งในแชต)
 3. Compute: เริ่มที่ค่า default ของ Pro แล้วดูการใช้งานจริงก่อนปรับ
 4. บันทึก `<PROJECT_REF>` ลงหลักฐานใน `RELEASE_GATE.md`
 
@@ -22,8 +24,9 @@
 
 - Project Settings → Database → **SSL enforcement**: On
 - **Network restrictions**: อนุญาตเฉพาะ `<VPS_PUBLIC_IP>/32` (และ IP ของผู้ดูแลชั่วคราวเฉพาะตอนทำ restore drill)
+- **Host ของ Session pooler:** กด **Connect** ใน dashboard เลือก Session pooler แล้วคัดลอก host ทั้งค่า ห้ามประกอบเองจาก region เพราะเลขใน `aws-<เลข>-…` เป็นลำดับของ pooler cluster ไม่ใช่ส่วนหนึ่งของชื่อ region ถ้า host หรือ username ผิดจะได้ error `Tenant or user not found` ([เอกสาร Supabase](https://supabase.com/docs/guides/troubleshooting/tenant-or-user-not-found))
 - connection string ที่ใช้ใน `/etc/demi/demi.env`:
-  - `DATABASE_URL`: **Session pooler** (port 5432, host `aws-0-<SUPABASE_REGION>.pooler.supabase.com`, user `postgres.<PROJECT_REF>`) ต่อท้าย `?connection_limit=5&sslmode=require&sslaccept=strict&sslcert=/etc/demi/supabase-ca.crt` server เป็น process เดียวที่รันยาว ไม่ต้องใช้ transaction pooler (6543) ต้องให้ pool ≥ 2 เพราะ scheduler tick ถือ connection หนึ่งไว้สำหรับ lock (E1 §2)
+  - `DATABASE_URL`: **Session pooler** (port 5432, host ที่คัดลอกจาก **Connect**, user `postgres.<PROJECT_REF>`) ต่อท้าย `?connection_limit=5&sslmode=require&sslaccept=strict&sslcert=/etc/demi/supabase-ca.crt` server เป็น process เดียวที่รันยาว ไม่ต้องใช้ transaction pooler (6543) ต้องให้ pool ≥ 2 เพราะ scheduler tick ถือ connection หนึ่งไว้สำหรับ lock (E1 §2)
   - `DIRECT_URL`: Session pooler ตัวเดียวกัน (ไม่ต้องมี `connection_limit`) หรือ Direct connection ถ้า VPS มี IPv6 ต่อท้าย `?sslmode=require&sslaccept=strict&sslcert=/etc/demi/supabase-ca.crt`
 - app ต่อด้วย role `postgres` ผ่าน Prisma ต้องอ่าน `_prisma_migrations` ได้ (readiness และ LINE disconnection readiness ใช้ตารางนี้)
 - **JIT ต้องปิด** (`jit = off` เป็นค่าเริ่มต้นของ Supabase ห้ามเปิด) ถ้าเปิด JIT statement ของหน้าจัดบริการ (care tracking) จะเสียเวลา compile ราว 2 วินาทีทุก request เมื่อโรงพยาบาลมีผู้ป่วยตั้งแต่หลักพันคนขึ้นไป (ดู [CARE_TRACKING_PERF.md](../engineering/CARE_TRACKING_PERF.md)) ตรวจด้วย role ที่ app ใช้: `select current_setting('jit');` ต้องได้ `off` และ `select setconfig from pg_db_role_setting where array_to_string(setconfig, ',') ilike '%jit%';` ต้องไม่มีแถวที่ตั้ง `jit=on` หลัง deploy ค่า `checks.jitOff` ของ `/api/health` ต้องเป็น `true` (ตรวจด้วย role ที่แอปใช้จริง)
