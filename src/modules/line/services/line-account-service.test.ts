@@ -8,7 +8,7 @@ import {
 } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ForbiddenError } from "@/shared/errors/application-error";
+import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
 import { CurrentPasswordRejectedError } from "@/modules/account-security/adapters/supabase-account-security-provider";
 
 import type { LineChannelInventory } from "../domain/line-authorization-lifecycle";
@@ -16,6 +16,8 @@ import { LineFailure } from "../domain/line-errors";
 import { createLineSubjectFingerprint } from "./line-identity-fingerprint";
 import {
   createLineAccountIntent,
+  LineCurrentPasswordAttemptThrottledError,
+  LineCurrentPasswordRequiredError,
   getLineAccountSummary,
   lineAccountInternals,
   linkLineAccount as linkLineAccountCore,
@@ -165,7 +167,7 @@ describe("LINE account lifecycle service", () => {
   it("creates a cryptographically random 256-bit challenge with a five-minute bound intent", async () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountBinding: { findFirst: vi.fn() },
       lineAccountActionIntent: {
         deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -265,6 +267,97 @@ describe("LINE account lifecycle service", () => {
     expect(deps.attemptThrottle.recordFailure).toHaveBeenCalledOnce();
     expect(deps.verifyIdentity).not.toHaveBeenCalled();
     expect(harness.tx.lineAccountBinding.create).not.toHaveBeenCalled();
+  });
+
+  describe("step-up after a recent sign-in", () => {
+    const minutesBefore = (minutes: number): Date => new Date(now.getTime() - minutes * 60_000);
+    const request = { intentId, challenge, idToken: "raw-id-token" };
+    function recent(harness: ReturnType<typeof createLinkHarness>, passwordAuthenticatedAt: Date | null | undefined = minutesBefore(5)) {
+      return { ...dependencies(harness.database), currentSession: async (): Promise<CurrentLineSession> => ({ ...session, passwordAuthenticatedAt }) };
+    }
+    const linkedAudit = (harness: ReturnType<typeof createLinkHarness>): unknown => harness.tx.auditEvent.create.mock.calls
+      .map(([input]) => (input as { data: { action: string; metadata?: unknown } }).data)
+      .find(({ action }) => action === "line.account.linked")?.metadata;
+
+    it("links without a password, never calls the verifier and audits only the method", async () => {
+      const harness = createLinkHarness();
+      const deps = recent(harness);
+      await expect(linkLineAccountCore(request, deps)).resolves.toMatchObject({ status: "LINKED" });
+      expect(deps.verifyCurrentPassword).not.toHaveBeenCalled();
+      expect(deps.attemptThrottle.isBlocked).not.toHaveBeenCalled();
+      expect(linkedAudit(harness)).toEqual({ stepUp: "RECENT_SIGN_IN" });
+    });
+
+    it.each([["old", minutesBefore(11)], ["unknown", null], ["absent", undefined]])("refuses an %s sign-in, then accepts the same intent with the password", async (_label, passwordAuthenticatedAt) => {
+      const harness = createLinkHarness();
+      const deps = { ...recent(harness), currentSession: async (): Promise<CurrentLineSession> => ({ ...session, passwordAuthenticatedAt }) };
+      await expect(linkLineAccountCore(request, deps)).rejects.toBeInstanceOf(LineCurrentPasswordRequiredError);
+      expect(deps.attemptThrottle.recordFailure).not.toHaveBeenCalled();
+      expect(deps.verifyIdentity).not.toHaveBeenCalled();
+      expect(harness.database.$transaction).not.toHaveBeenCalled();
+      expect(harness.tx.lineAccountActionIntent.update).not.toHaveBeenCalled();
+
+      await expect(linkLineAccountCore({ ...request, currentPassword: "right-password" }, deps)).resolves.toMatchObject({ status: "LINKED" });
+      expect(deps.verifyCurrentPassword).toHaveBeenCalledWith({ userId, currentPassword: "right-password" });
+      expect(linkedAudit(harness)).toEqual({ stepUp: "PASSWORD" });
+    });
+
+    it("still refuses and throttles a wrong password", async () => {
+      const harness = createLinkHarness();
+      const deps = { ...recent(harness), verifyCurrentPassword: vi.fn(async () => { throw new CurrentPasswordRejectedError(); }) };
+      await expect(linkLineAccountCore({ ...request, currentPassword: "wrong-password" }, deps)).rejects.toBeInstanceOf(CurrentPasswordRejectedError);
+      expect(deps.attemptThrottle.recordFailure).toHaveBeenCalledOnce();
+      deps.attemptThrottle.isBlocked.mockResolvedValue(true);
+      await expect(linkLineAccountCore({ ...request, currentPassword: "wrong-password" }, deps)).rejects.toBeInstanceOf(LineCurrentPasswordAttemptThrottledError);
+      expect(harness.database.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["from another session", { ...activeIntent(), sessionHash: "b".repeat(64) }],
+      ["that expired", { ...activeIntent(), expiresAt: now }],
+      ["that was used", { ...activeIntent(), consumedAt: now }],
+    ])("still refuses an intent %s", async (_label, intent) => {
+      const harness = createLinkHarness({ intent });
+      await expect(linkLineAccountCore(request, recent(harness))).rejects.toMatchObject({ code: "LINK_INTENT_INVALID_EXPIRED_OR_REPLAYED" });
+      expect(harness.database.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("still refuses a revoked session", async () => {
+      const harness = createLinkHarness();
+      const deps = { ...recent(harness), currentSession: async (): Promise<CurrentLineSession> => { throw new UnauthenticatedError(); } };
+      await expect(linkLineAccountCore(request, deps)).rejects.toBeInstanceOf(UnauthenticatedError);
+      expect(harness.database.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("keeps the answer of an intent created at 9 minutes when it is confirmed at 13 minutes", async () => {
+      const harness = createLinkHarness({ intent: { ...activeIntent(), createdAt: minutesBefore(4) } });
+      const deps = recent(harness, minutesBefore(13));
+      await expect(linkLineAccountCore(request, deps)).resolves.toMatchObject({ status: "LINKED" });
+      expect(deps.verifyCurrentPassword).not.toHaveBeenCalled();
+    });
+
+    it("tells the client about a LINK intent only", async () => {
+      const create = async (action: LineAccountAction, passwordAuthenticatedAt: Date | null) => {
+        const harness = createLinkHarness({ binding: { id: bindingId, unlinkedAt: null } });
+        return createLineAccountIntent(action, recent(harness, passwordAuthenticatedAt));
+      };
+      expect(await create(LineAccountAction.LINK, minutesBefore(10))).toMatchObject({ passwordRequired: false });
+      expect(await create(LineAccountAction.LINK, minutesBefore(11))).toMatchObject({ passwordRequired: true });
+      expect(await create(LineAccountAction.LINK, null)).toMatchObject({ passwordRequired: true });
+      const unlink = await create(LineAccountAction.UNLINK, minutesBefore(1));
+      expect(Object.keys(unlink).sort()).toEqual(["challenge", "expiresAt", "intentId"]);
+    });
+
+    it.each([
+      ["the stored name", { givenName: " สมหญิง ", familyName: "ทดสอบ" }, "สมหญิง ทดสอบ"],
+      ["null without a stored name", { givenName: null, familyName: " " }, null],
+    ])("returns %s of the session's own User with a LINK intent, and keeps it out of the audit", async (_label, person, expected) => {
+      const harness = createLinkHarness();
+      harness.tx.user.findUnique.mockResolvedValue({ status: UserStatus.ACTIVE, person });
+      expect(await createLineAccountIntent(LineAccountAction.LINK, recent(harness))).toMatchObject({ demiAccountName: expected });
+      expect(harness.tx.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: userId } }));
+      expect(harness.tx.auditEvent.create).not.toHaveBeenCalled();
+    });
   });
 
   it("returns an idempotent same-user binding without incrementing its lifecycle", async () => {
@@ -453,7 +546,7 @@ describe("LINE account lifecycle service", () => {
     const activeBinding = { id: bindingId, lineUserId: lineSubject, lifecycleVersion: 8 };
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountActionIntent: { findUnique: vi.fn().mockResolvedValue(intent), update: vi.fn().mockResolvedValue({}) },
       lineAccountBinding: {
         findFirst: vi.fn().mockResolvedValue(activeBinding),
@@ -462,7 +555,7 @@ describe("LINE account lifecycle service", () => {
       auditEvent: { create: vi.fn().mockResolvedValue({}) },
     };
     const database = {
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountActionIntent: { findUnique: vi.fn().mockResolvedValue(intent) },
       $transaction: vi.fn(async (operation) => operation(tx)),
     };
@@ -505,7 +598,7 @@ describe("LINE account lifecycle service", () => {
   it("bounds how often an authenticated user can create short-lived action intents", async () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountBinding: { findFirst: vi.fn() },
       lineAccountActionIntent: {
         deleteMany: vi.fn().mockResolvedValue({ count: 0 }),

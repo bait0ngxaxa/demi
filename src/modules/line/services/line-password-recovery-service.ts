@@ -64,7 +64,7 @@ export class LinePasswordRecoveryCompletionError extends Error {
 
 export type LinePasswordRecoveryDependencies = Pick<
   MediatedPasswordResetDependencies,
-  "database" | "now" | "createToken" | "createReplacementIdentity" | "deleteProviderIdentity" | "sendLineMessage"
+  "database" | "now" | "createToken" | "createReplacementIdentity" | "deleteProviderIdentity" | "sendLineMessage" | "clearLoginBlock"
 > & {
   lineLiffId?: string | null;
   attemptThrottle?: AuthAttemptThrottle;

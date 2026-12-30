@@ -150,6 +150,15 @@ describe("authentication Server Actions", () => {
     expect(mockedRedirect).toHaveBeenCalledWith("/app");
   });
 
+  it("tells a blocked person to wait, without the key, the count or the exact time", async () => {
+    mockedAuthenticateWithPassword.mockResolvedValue({ status: "THROTTLED" });
+    await expect(loginAction(initialLoginActionState, createLoginFormData("1000000000009", "right-password"))).resolves.toEqual({
+      status: "ERROR",
+      code: "ATTEMPT_LIMIT",
+      message: "เข้าสู่ระบบไม่สำเร็จหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่ หากจำรหัสผ่านไม่ได้ ให้กด “ลืมรหัสผ่าน”",
+    });
+  });
+
   it("maps invalid credentials to a generic Thai response", async () => {
     mockedAuthenticateWithPassword.mockResolvedValue({ status: "INVALID_CREDENTIALS" });
 

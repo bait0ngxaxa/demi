@@ -53,7 +53,7 @@ const cleanupStates = new Set<CleanupPresentation>(["PENDING", "CONFIRMED_CLEAN"
 const primaryButtonClass = "inline-flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 py-3 text-center font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring";
 const secondaryButtonClass = "inline-flex min-h-12 w-full items-center justify-center rounded-control border border-line-strong bg-surface px-5 py-3 text-center font-semibold text-ink hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-ring";
 
-type LineRequestErrorCode = "LINE_BINDING_CONFLICT";
+type LineRequestErrorCode = "LINE_BINDING_CONFLICT" | "CURRENT_PASSWORD_REQUIRED";
 
 class LineRequestError extends Error {
   constructor(message: string, readonly currentPasswordError?: string, readonly retryAfter = 0, readonly code?: LineRequestErrorCode) {
@@ -75,6 +75,23 @@ function parseIntent(value: unknown): Intent {
   const record = responseRecord(value);
   if (typeof record.intentId !== "string" || typeof record.challenge !== "string") throw new Error(safeFailure);
   return { intentId: record.intentId, challenge: record.challenge };
+}
+
+/** Fails safe: the password is left out only on an explicit `false` together with a name to show. */
+function parseLinkIntent(value: unknown): { intent: Intent; passwordRequired: boolean; demiAccountName: string | null } {
+  const record = responseRecord(value);
+  const demiAccountName = typeof record.demiAccountName === "string" ? record.demiAccountName.trim() || null : null;
+  return { intent: parseIntent(value), passwordRequired: record.passwordRequired !== false || !demiAccountName, demiAccountName };
+}
+
+/** Display only: the server verifies the raw ID token itself and never receives this name. */
+function readLineDisplayName(): string | null {
+  try {
+    const name: unknown = liff.getDecodedIDToken()?.name;
+    return typeof name === "string" && name.trim() ? name.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseMenuResult(value: unknown): { presentation: MenuPresentation } {
@@ -198,6 +215,10 @@ type LineAccountScreenProps = {
   recoveryContent?: React.ReactNode;
   currentPassword: string;
   currentPasswordError: string;
+  /** False only when the server accepted the recent sign-in and the DEMI account name is shown. */
+  passwordRequired?: boolean;
+  demiAccountName?: string | null;
+  lineDisplayName?: string | null;
   initial: InitialStatus;
   accountStatus: InitialStatus["status"];
   canUnlink: boolean;
@@ -258,6 +279,9 @@ export function LineAccountScreen({
   recoveryContent,
   currentPassword,
   currentPasswordError,
+  passwordRequired = true,
+  demiAccountName = null,
+  lineDisplayName = null,
   initial,
   accountStatus,
   canUnlink,
@@ -308,6 +332,7 @@ export function LineAccountScreen({
     (initial.reachability === "UNKNOWN" || initial.reachability === "NOT_FRIEND" || initial.reachability === null);
 
   const menuPending = accountStatus === "LINKED" && initial.reachability === "FRIEND" && !menuReady;
+  const linkedNames = [["บัญชี DEMI", demiAccountName], ["บัญชี LINE", lineDisplayName]].filter(([, name]) => name);
   const readinessMessage = selectLineReadinessMessage({ friendshipWarning, notFriend, menuReady, menuPending, menuState: initial.menuState, menuCheckPending });
 
   return (
@@ -533,26 +558,43 @@ export function LineAccountScreen({
               {view === "LINK_CONFIRM" ? (
                 <div className="mt-6 rounded-control border border-line bg-surface-muted p-4" aria-labelledby="link-confirm-title">
                   <h3 id="link-confirm-title" tabIndex={-1} className="text-lg">ยืนยันการเชื่อมบัญชี</h3>
-                  <p className="mt-2 text-sm text-muted">กรุณายืนยันรหัสผ่าน DEMI เพื่อเชื่อมกับบัญชี LINE นี้</p>
-                  <label htmlFor="line-link-current-password" className="mt-4 grid gap-1 text-sm font-medium text-ink">
-                    รหัสผ่านบัญชี DEMI ปัจจุบัน
-                    <PasswordInput
-                      autoComplete="current-password"
-                      aria-describedby={currentPasswordError ? "line-link-current-password-error" : undefined}
-                      aria-invalid={currentPasswordError ? true : undefined}
-                      className="min-h-12 rounded-control border border-line-strong bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
-                      disabled={busy}
-                      id="line-link-current-password"
-                      name="currentPassword"
-                      onChange={(event) => onCurrentPasswordChange(event.target.value)}
-                      required
-                      value={currentPassword}
-                    />
-                    {currentPasswordError ? <span id="line-link-current-password-error" className="font-normal text-danger">{currentPasswordError}</span> : null}
-                  </label>
+                  {linkedNames.length > 0 ? (
+                    <>
+                      <p className="mt-2 text-sm text-muted">ตรวจสอบว่าเป็นบัญชีของผู้ใช้คนเดียวกัน</p>
+                      <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-base leading-6">
+                        {linkedNames.map(([label, name]) => (
+                          <div className="contents" key={label}>
+                            <dt className="text-muted">{label}</dt>
+                            <dd className="break-words font-semibold text-ink">{name}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </>
+                  ) : null}
+                  {passwordRequired ? (
+                    <>
+                      <p className="mt-4 text-sm text-muted">กรุณายืนยันรหัสผ่าน DEMI เพื่อเชื่อมกับบัญชี LINE นี้</p>
+                      <label htmlFor="line-link-current-password" className="mt-4 grid gap-1 text-sm font-medium text-ink">
+                        รหัสผ่านบัญชี DEMI ปัจจุบัน
+                        <PasswordInput
+                          autoComplete="current-password"
+                          aria-describedby={currentPasswordError ? "line-link-current-password-error" : undefined}
+                          aria-invalid={currentPasswordError ? true : undefined}
+                          className="min-h-12 rounded-control border border-line-strong bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
+                          disabled={busy}
+                          id="line-link-current-password"
+                          name="currentPassword"
+                          onChange={(event) => onCurrentPasswordChange(event.target.value)}
+                          required
+                          value={currentPassword}
+                        />
+                        {currentPasswordError ? <span id="line-link-current-password-error" className="font-normal text-danger">{currentPasswordError}</span> : null}
+                      </label>
+                    </>
+                  ) : null}
                   {message ? <p className="mt-2 text-sm text-danger" role="alert">{message}</p> : null}
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <button ref={confirmationRef} type="button" disabled={busy || !currentPassword} onClick={onConfirmLink} className={primaryButtonClass}>ยืนยันเชื่อมบัญชี</button>
+                    <button ref={confirmationRef} type="button" disabled={busy || (passwordRequired && !currentPassword)} onClick={onConfirmLink} className={primaryButtonClass}>ยืนยันเชื่อมบัญชี</button>
                     <button type="button" disabled={busy} onClick={onCancel} className={secondaryButtonClass}>กลับ</button>
                   </div>
                   <div className="mt-3">
@@ -685,6 +727,11 @@ export function LineAccountClient({
   const lastAction = useRef<"LINK" | "UNLINK" | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [currentPasswordError, setCurrentPasswordError] = useState("");
+  const [passwordRequired, setPasswordRequired] = useState(true);
+  /** Of the session that created the intent, not of the session that rendered this page. */
+  const [demiAccountName, setDemiAccountName] = useState<string | null>(null);
+  const [lineDisplayName, setLineDisplayName] = useState<string | null>(null);
+  const focusPasswordField = useRef(false);
   const [appointmentPreference, setAppointmentPreference] = useState(notificationPreference);
   const [preferenceUiGeneration, setPreferenceUiGeneration] = useState(0);
   const refreshAttempted = useRef(false);
@@ -758,7 +805,10 @@ export function LineAccountClient({
   }, []);
 
   useEffect(() => {
-    if (view === "LINK_CONFIRM") privateRoot.current?.querySelector<HTMLElement>("#link-confirm-title")?.focus();
+    if (view === "LINK_CONFIRM") {
+      privateRoot.current?.querySelector<HTMLElement>(focusPasswordField.current ? "#line-link-current-password" : "#link-confirm-title")?.focus();
+      focusPasswordField.current = false;
+    }
     if (view === "UNLINK_CONFIRM") confirmationRef.current?.focus();
     if (view === "READY" && (previousView.current === "LINK_CONFIRM" || previousView.current === "UNLINK_CONFIRM")) {
       const heading = privateRoot.current?.querySelector<HTMLElement>("#line-account-status");
@@ -805,7 +855,7 @@ export function LineAccountClient({
       const currentPasswordError = record && isRecord(record.fieldErrors) && typeof record.fieldErrors.currentPassword === "string"
         ? record.fieldErrors.currentPassword
         : undefined;
-      const code = record?.code === "LINE_BINDING_CONFLICT" ? record.code : undefined;
+      const code = record?.code === "LINE_BINDING_CONFLICT" || record?.code === "CURRENT_PASSWORD_REQUIRED" ? record.code : undefined;
       throw new LineRequestError(error, currentPasswordError, 0, code);
     }
     return parse(value);
@@ -818,8 +868,15 @@ export function LineAccountClient({
     setView("BUSY");
     setMessage("");
     try {
-      const created = await postJson("/api/line/account/intents", { action }, parseIntent);
-      setIntent(created);
+      if (action === "LINK") {
+        const created = await postJson("/api/line/account/intents", { action }, parseLinkIntent);
+        setIntent(created.intent);
+        setPasswordRequired(created.passwordRequired);
+        setDemiAccountName(created.demiAccountName);
+        setLineDisplayName(readLineDisplayName());
+      } else {
+        setIntent(await postJson("/api/line/account/intents", { action }, parseIntent));
+      }
       setView(action === "LINK" ? "LINK_CONFIRM" : "UNLINK_CONFIRM");
     } catch (error: unknown) {
       setMessage(error instanceof Error ? error.message : safeFailure);
@@ -840,7 +897,7 @@ export function LineAccountClient({
       const result = await postJson("/api/line/account/link", {
         ...intent,
         idToken,
-        currentPassword,
+        ...(passwordRequired ? { currentPassword } : {}),
         ...(accessToken ? { accessToken } : {}),
       }, parseMenuResult);
       setProviderWarning(result.presentation !== "APPLIED");
@@ -876,6 +933,14 @@ export function LineAccountClient({
         });
       }
     } catch (error: unknown) {
+      if (error instanceof LineRequestError && error.code === "CURRENT_PASSWORD_REQUIRED") {
+        // The server did not consume the intent; the same one continues with the password.
+        setPasswordRequired(true);
+        setCurrentPasswordError(error.currentPasswordError ?? error.message);
+        focusPasswordField.current = true;
+        setView("LINK_CONFIRM");
+        return;
+      }
       if (error instanceof LineRequestError && error.currentPasswordError) {
         setCurrentPasswordError(error.currentPasswordError);
         setMessage("ยืนยันรหัสผ่านปัจจุบันไม่สำเร็จ");
@@ -1094,6 +1159,9 @@ export function LineAccountClient({
       confirmationRef={confirmationRef}
       currentPassword={currentPassword}
       currentPasswordError={currentPasswordError}
+      passwordRequired={passwordRequired}
+      demiAccountName={demiAccountName}
+      lineDisplayName={lineDisplayName}
       onStartLineLogin={() => void startLineLogin()}
       onBeginLink={() => void begin("LINK")}
       onBeginUnlink={() => void begin("UNLINK")}

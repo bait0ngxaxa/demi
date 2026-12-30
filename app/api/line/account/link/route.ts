@@ -1,7 +1,7 @@
 import { LineMenuSyncState } from "@prisma/client";
 
 import { lineLinkRequestSchema } from "@/modules/line/schemas/line-schemas";
-import { LineCurrentPasswordAttemptThrottledError, linkLineAccount } from "@/modules/line/services/line-account-service";
+import { LineCurrentPasswordAttemptThrottledError, LineCurrentPasswordRequiredError, linkLineAccount } from "@/modules/line/services/line-account-service";
 import { requireLineDisconnectionReadiness } from "@/modules/line/services/line-disconnection-configuration";
 import { scheduleLineBindingReconciliation } from "@/modules/line/transport/line-reconciliation-scheduler";
 import { lineErrorResponse, readAccountJson, requireSameOrigin } from "@/modules/line/transport/account-http";
@@ -30,6 +30,10 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error: unknown) {
     if (error instanceof CurrentPasswordRejectedError) {
       return Response.json({ error: "การยืนยันรหัสผ่านไม่สำเร็จ", fieldErrors: { currentPassword: "รหัสผ่านปัจจุบันไม่ถูกต้อง" } }, { status: 401, headers: { "cache-control": "private, no-store" } });
+    }
+    if (error instanceof LineCurrentPasswordRequiredError) {
+      const message = "กรุณากรอกรหัสผ่านบัญชี DEMI";
+      return Response.json({ error: message, code: "CURRENT_PASSWORD_REQUIRED", fieldErrors: { currentPassword: message } }, { status: 401, headers: { "cache-control": "private, no-store" } });
     }
     if (error instanceof LineCurrentPasswordAttemptThrottledError) {
       return Response.json({ error: "การยืนยันรหัสผ่านไม่สำเร็จ", fieldErrors: { currentPassword: "พยายามตรวจสอบหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่" } }, { status: 429, headers: { "cache-control": "private, no-store" } });

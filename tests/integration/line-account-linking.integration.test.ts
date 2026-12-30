@@ -22,7 +22,7 @@ import { getPrisma } from "@/lib/db/prisma";
 import { LineFailure } from "@/modules/line/domain/line-errors";
 import { applyLineReachabilityObservation, isLinePushReachabilityEligible } from "@/modules/line/services/line-reachability-service";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
-import { createLineAccountIntent, getLineAccountSummary, refreshLineAccountReachability, linkLineAccount as linkLineAccountCore, unlinkLineAccount } from "@/modules/line/services/line-account-service";
+import { createLineAccountIntent, getLineAccountSummary, LineCurrentPasswordRequiredError, refreshLineAccountReachability, linkLineAccount as linkLineAccountCore, unlinkLineAccount } from "@/modules/line/services/line-account-service";
 import { lineWebhookInternals } from "@/modules/line/services/line-webhook-service";
 import { LINE_RICH_MENU_BY_KEY } from "@/modules/line/rich-menu/catalog";
 import { lineMenuReconcilerInternals, reconcileLineBinding, type LinePresentationProvider } from "@/modules/line/services/line-menu-reconciler";
@@ -479,6 +479,41 @@ describe("Phase 17J.1 LINE PostgreSQL invariants", () => {
     expect(authoritative.presentationRole).toBeNull();
     expect(authoritative.lifecycleVersion).toBe(2);
     expect(await database.lineAccountBinding.count({ where: { userId, unlinkedAt: null } })).toBe(0);
+  });
+
+  it("links on a recent sign-in without a password, and keeps the intent usable after refusing an old one", async () => {
+    const now = new Date();
+    const signedInMinutesAgo = (userId: string, minutes: number) => ({
+      ...lineAccountDependencies(userId, now),
+      currentSession: async () => ({ userId, sessionHash, passwordAuthenticatedAt: new Date(now.getTime() - minutes * 60_000) }),
+      attemptThrottle: { isBlocked: async () => false, recordFailure: vi.fn(async () => undefined) },
+      verifyCurrentPassword: vi.fn(async () => undefined),
+      verifyIdentity: async () => ({ subject: subject(`step-up:${userId}`) }),
+    });
+    const stepUps = async (actorUserId: string) => (await database.auditEvent.findMany({
+      where: { actorUserId, action: "line.account.linked" }, select: { metadata: true },
+    })).map(({ metadata }) => metadata);
+
+    const recentUser = await createUser();
+    const recent = signedInMinutesAgo(recentUser, 9);
+    const { passwordRequired, demiAccountName, ...recentIntent } = await createLineAccountIntent(LineAccountAction.LINK, recent);
+    expect(passwordRequired).toBe(false);
+    expect(demiAccountName).toBe("ทดสอบ LINE");
+    await expect(linkLineAccountCore({ ...recentIntent, idToken: "opaque" }, recent)).resolves.toMatchObject({ status: "LINKED" });
+    expect(recent.verifyCurrentPassword).not.toHaveBeenCalled();
+    expect(await stepUps(recentUser)).toEqual([{ stepUp: "RECENT_SIGN_IN" }]);
+
+    const oldUser = await createUser();
+    const old = signedInMinutesAgo(oldUser, 11);
+    const oldIntent = await createLineAccountIntent(LineAccountAction.LINK, old);
+    expect(oldIntent.passwordRequired).toBe(true);
+    await expect(linkLineAccountCore({ ...oldIntent, idToken: "opaque" }, old)).rejects.toBeInstanceOf(LineCurrentPasswordRequiredError);
+    expect(old.attemptThrottle.recordFailure).not.toHaveBeenCalled();
+    expect(await database.lineAccountBinding.count({ where: { userId: oldUser } })).toBe(0);
+    expect(await database.lineAccountActionIntent.findUniqueOrThrow({ where: { id: oldIntent.intentId } })).toMatchObject({ consumedAt: null, outcome: null });
+
+    await expect(linkLineAccountCore({ ...oldIntent, idToken: "opaque", currentPassword: "integration-current-password" }, old)).resolves.toMatchObject({ status: "LINKED" });
+    expect(await stepUps(oldUser)).toEqual([{ stepUp: "PASSWORD" }]);
   });
 
   it("transfers a LINE identity to another User only after the owner unlinked, and back the same way", async () => {

@@ -25,6 +25,13 @@ describe("LINE input schemas", () => {
       currentPassword: "Existing-password-for-link-test",
     };
     expect(lineLinkRequestSchema.parse(trustedShape)).toEqual(trustedShape);
+    const { currentPassword, ...withoutPassword } = trustedShape;
+    expect(currentPassword).toBeTruthy();
+    expect(lineLinkRequestSchema.parse(withoutPassword)).toEqual(withoutPassword);
+    for (const invalid of ["", "x".repeat(129), null]) {
+      expect(lineLinkRequestSchema.safeParse({ ...withoutPassword, currentPassword: invalid }).success).toBe(false);
+    }
+    expect(lineLinkRequestSchema.safeParse({ ...withoutPassword, passwordRequired: false }).success).toBe(false);
     const unlink = lineIntentUseSchema.parse({
       intentId: trustedShape.intentId,
       challenge: trustedShape.challenge,

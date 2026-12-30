@@ -48,6 +48,8 @@ export type PasswordAuthenticationProvider = ActorAuthenticationProvider & {
 export type AuthenticationResult =
   | { status: "AUTHORIZED"; actor: ActorContext }
   | { status: "INVALID_CREDENTIALS" }
+  /** Too many failures for this identity or network; the same with and without an account. */
+  | { status: "THROTTLED" }
   | {
       status: "APPLICATION_ACCESS_DENIED";
       reason: "UNMAPPED" | "ACCOUNT_NOT_ACTIVE" | "SUBJECT_MISMATCH";
@@ -175,7 +177,7 @@ export async function authenticateWithPassword(
     clientIp: dependencies.clientIpAddress ?? null,
     now: dependencies.now?.() ?? new Date(),
   };
-  if (await attemptThrottle.isBlocked(throttleInput)) return { status: "INVALID_CREDENTIALS" };
+  if (await attemptThrottle.isBlocked(throttleInput)) return { status: "THROTTLED" };
   const resolveLoginIdentity =
     dependencies.resolveLoginIdentity ?? resolvePasswordLoginIdentity;
   const loginIdentity = await resolveLoginIdentity(parsed.data.nationalId);

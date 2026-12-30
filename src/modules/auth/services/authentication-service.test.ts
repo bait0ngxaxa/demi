@@ -158,7 +158,7 @@ describe("password authentication service", () => {
       actorStore: createStore(),
       resolveLoginIdentity,
       clientIpAddress: "192.0.2.1",
-    })).resolves.toEqual({ status: "INVALID_CREDENTIALS" });
+    })).resolves.toEqual({ status: "THROTTLED" });
 
     expect(resolveLoginIdentity).not.toHaveBeenCalled();
     expect(provider.signInWithPassword).not.toHaveBeenCalled();
@@ -286,6 +286,20 @@ describe("password authentication service", () => {
     expect(knownResult).toEqual(unknownResult);
     expect(knownResult).toEqual({ status: "INVALID_CREDENTIALS" });
     expect(mockedThrottle.recordFailure).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers a blocked sign-in the same for existing and unknown identities, before any lookup or provider call", async () => {
+    mockedThrottle.isBlocked.mockResolvedValue(true);
+    for (const identity of [resolvedLoginIdentity, null]) {
+      const provider = createProvider();
+      const resolveLoginIdentity = createLoginIdentityResolver(identity);
+      await expect(authenticateWithPassword(loginInput, { provider, actorStore: createStore(), resolveLoginIdentity }))
+        .resolves.toEqual({ status: "THROTTLED" });
+      expect(resolveLoginIdentity).not.toHaveBeenCalled();
+      expect(provider.signInWithPassword).not.toHaveBeenCalled();
+    }
+    expect(mockedCapture).not.toHaveBeenCalled();
+    expect(mockedThrottle.recordFailure).not.toHaveBeenCalled();
   });
 
   it("fails closed when provider authentication returns an unexpected subject", async () => {

@@ -10,7 +10,8 @@ export const lineIntentUseSchema = z.object({
 
 export const lineLinkRequestSchema = lineIntentUseSchema.extend({
   idToken: z.string().min(20).max(16_384),
-  currentPassword: z.string().min(1).max(128),
+  // Optional: the server decides whether a recent sign-in replaces it (ADR-0012, REC-2B).
+  currentPassword: z.string().min(1).max(128).optional(),
   accessToken: z.string().min(20).max(16_384).optional(),
 }).strict();
 

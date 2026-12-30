@@ -268,6 +268,7 @@ Only the OWNER ends care. Ending cancels every open appointment, overdue ones in
 - **Forgot it, has LINE:** `/recover` or the LINE account page sends a 15-minute link to the bound LINE.
 - **Forgot it, no LINE:** an OWNER (single-Hospital targets without higher authority) or ADMIN issues a reset: 15 minutes in person, 24 hours online. The issuer verifies the person outside the system, and the person confirms the national ID ([ADR-0012](./adr/0012-global-credential-recovery-proof.md)).
 - **Last ADMIN locked out:** break-glass CLI ([ADMIN_RECOVERY](./operations/ADMIN_RECOVERY.md)).
+- After a completed reset the person can sign in at once with the new password, unless the network (IP) itself is blocked.
 - An interrupted reset or password change quarantines the account until it is reconciled. A quarantined account cannot sign in.
 - **First activation is stuck:** an ADMIN releases it at `/app/admin/recovery`; the old link is closed and the person needs a new one ([ADR-0044](./adr/0044-first-activation-reconciliation.md)).
 - **Suspected takeover:** the OWNER suspends the account; only a verified reset releases it.

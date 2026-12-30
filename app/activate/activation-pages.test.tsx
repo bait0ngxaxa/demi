@@ -30,6 +30,12 @@ describe("server-configured activation entry", () => {
     expect(renderToStaticMarkup(await page())).not.toContain("data-entry");
   });
 
+  it("says that one more sign-in follows when the LINE button is shown", () => {
+    const markup = renderToStaticMarkup(<ActivationSuccess statusRef={null} lineAccountUrl="https://liff.line.me/1234567890-Test" />);
+    expect(markup).toContain("กด “เชื่อมบัญชี LINE” แล้วเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่เพิ่งตั้งอีกหนึ่งครั้ง หรือเข้าสู่ระบบผ่านเว็บไซต์");
+    expect(markup).toContain('href="https://liff.line.me/1234567890-Test"');
+  });
+
   it("offers actionable web access instead of an empty LINE button when configuration is missing", () => {
     const markup = renderToStaticMarkup(<ActivationSuccess statusRef={null} lineAccountUrl={null} />);
     expect(markup).toContain("ขณะนี้ยังเชื่อมบัญชี LINE ไม่ได้");

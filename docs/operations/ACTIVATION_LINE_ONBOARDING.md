@@ -36,7 +36,7 @@ UAT บนอุปกรณ์จริงของ flow นี้**ยัง�
 
 1. A เชื่อม LINE แล้วกด “ยกเลิกการเชื่อมต่อ LINE” → ยืนยัน → หน้าจอแสดงยกเลิกแล้ว สถานะ LINE Login ตามจริง และไปหน้าเข้าสู่ระบบ
 2. เข้าสู่ระบบเป็น B ใน LINE เดิม → เห็นปุ่ม “เชื่อมบัญชี LINE นี้” ตามปกติ ไม่มีส่วน “ตรวจสอบสิทธิ์ LINE” หรือ dropdown
-3. B เชื่อมสำเร็จด้วยรหัสผ่านของ B → Rich Menu เป็นของ B และ A ยังเข้าเว็บ DEMI ได้ตามปกติ
+3. B เชื่อมสำเร็จหลังยืนยัน (ใช้รหัสผ่านของ B ถ้าเข้าสู่ระบบมาเกิน 10 นาที) → Rich Menu เป็นของ B และ A ยังเข้าเว็บ DEMI ได้ตามปกติ
 4. ขณะ A ยังเชื่อมอยู่ B เชื่อม LINE เดียวกันไม่ได้
 5. A เข้าสู่ระบบอีกครั้งแล้วจะเชื่อมกลับ → ต้องผ่าน Recovery เฉพาะรายการของ A ครั้งเดียวต่อการยกเลิกหนึ่งครั้ง
 6. เริ่ม Recovery ของ A ค้างไว้ แล้วออกจากระบบ และเข้าสู่ระบบเป็นบัญชีอื่นที่มี Recovery ของตัวเอง → ไม่เห็นรายการของ A ที่ค้างไว้
@@ -46,7 +46,7 @@ UAT บนอุปกรณ์จริงของ flow นี้**ยัง�
 
 ## UX-C.1 — ความต่อเนื่องบนมือถือ (2026-10-26)
 
-เส้นทาง activation → เลือก LINE/เว็บ → login เมื่อจำเป็น → ยืนยัน password → binding → friendship → menu → optional opt-in ยังคงเดิม ดูรายการทดสอบบนอุปกรณ์จริงใน [Manual UAT](#manual-uat--ต้องทดสอบกับอุปกรณ์จริง)
+เส้นทาง activation → เลือก LINE/เว็บ → login เมื่อจำเป็น → ยืนยันการเชื่อม (ขอ password เมื่อเข้าสู่ระบบมาเกิน 10 นาที) → binding → friendship → menu → optional opt-in ยังคงเดิม ดูรายการทดสอบบนอุปกรณ์จริงใน [Manual UAT](#manual-uat--ต้องทดสอบกับอุปกรณ์จริง)
 
 - ปุ่มตรวจเมนูไม่ reload หน้าแล้ว แต่ส่ง POST `/api/line/account/status` พร้อม LINE proof ใน body เท่านั้น ใช้ exact same-origin, bounded JSON, strict schema และ `refreshLineAccountReachability()` เดิมเพื่อยืนยัน session/LINE subject/ownership ก่อนเรียก reconciler กับ binding ที่ server resolve
 - Endpoint รอ `reconcileLineBinding()` เดิมหนึ่งครั้ง แล้วอ่าน summary ที่ persisted ใหม่ `CHECKED` หมายถึงการเรียกจบ ไม่ได้รับรองว่า menu พร้อม; ต้องตรวจ `LINKED + FRIEND + APPLIED` อีกชั้น `BUSY`/`MISSING` ส่ง `PENDING` และ UI ไม่ใช้ APPLIED เก่ามาประกาศพร้อมในครั้งนั้น ไม่วนตรวจเอง
@@ -75,7 +75,8 @@ Invitation Link (token ใน fragment ตามเดิม)
             → Configured LIFF Entry
             → DEMI Login หากยังไม่มี session → /line/account
             → LINE Login หาก LIFF ต้องการ
-            → Existing Secure Link Confirmation + รหัสผ่านปัจจุบัน
+            → Existing Secure Link Confirmation แสดงชื่อบัญชี DEMI และ LINE
+              + รหัสผ่านปัจจุบัน เมื่อเข้าสู่ระบบด้วยรหัสผ่านเกิน 10 นาทีก่อนเริ่มเชื่อม
             → Binding Success
             → Friendship / Rich Menu Readiness
             → Optional Appointment Notification Opt-in
@@ -86,7 +87,9 @@ Invitation Link (token ใน fragment ตามเดิม)
 
 Patient ใช้ flow เดิมของตนเอง ส่วน OSM, Hospital MEMBER/OWNER และ Child OWNER ใช้ workforce form ร่วมกัน ข้อความ onboarding ของ workforce แสดงหลัง preview purpose สำเร็จและเฉพาะ `ACTIVATION` / `CHILD_OWNER_ONBOARDING` / `PARENT_OWNER_ONBOARDING` ส่วน `RESET` ยังคงข้อความตั้งรหัสผ่านใหม่และปุ่ม login โดยไม่มีคำชวนเชื่อม LINE ซ้ำ ไม่มีการแก้ binding หรือ notification preference จาก activation
 
-Public Hospital application/approval, `/register`, การรับคำเชิญของ OWNER ที่มีบัญชี ACTIVE แล้ว และ caregiver invitation claim เป็นคนละ contract ไม่ได้เปลี่ยนในงานนี้ โดยเฉพาะ caregiver-only ไม่มีสิทธิ์ LINE binding จากการเพิ่ม UI นี้
+หน้าลงทะเบียนสำเร็จของ `/register` ใช้ปุ่ม “เชื่อมบัญชี LINE” และ “เข้าสู่ระบบ” ชุดเดียวกัน หาก LINE ไม่ได้ตั้งค่าไว้จะมีเฉพาะปุ่มเข้าสู่ระบบ
+
+Public Hospital application/approval, การรับคำเชิญของ OWNER ที่มีบัญชี ACTIVE แล้ว และ caregiver invitation claim เป็นคนละ contract ไม่ได้เปลี่ยนในงานนี้ โดยเฉพาะ caregiver-only ไม่มีสิทธิ์ LINE binding จากการเพิ่ม UI นี้
 
 ## Configuration และขอบเขต session
 
@@ -94,7 +97,7 @@ Public Hospital application/approval, `/register`, การรับคำเ�
 - LIFF root ชี้ไป endpoint `/line/account` ตาม configuration เดิม ไม่ต่อ path ซ้ำ ไม่ใส่ activation token ลง URL ภายนอก และไม่ redirect อัตโนมัติ
 - หาก config ขาดหรือไม่ผ่าน validation ไม่แสดงปุ่ม LINE ที่ใช้ไม่ได้ และให้เข้าสู่เว็บพร้อมคำแนะนำเชื่อมภายหลัง
 - Chrome/Safari, LINE in-app browser และ LIFF browser อาจใช้ cookie storage คนละชุด ผู้ใช้จึงอาจต้อง login DEMI ใหม่ ไม่มี cookie/session/token/password handoff (UX-C)
-- Login แสดงคำอธิบายเฉพาะ `returnTo` ที่ผ่าน allowlist และเท่ากับ `/line/account` การยืนยันบัญชีและรหัสผ่านบนหน้าเชื่อมยังจำเป็น
+- Login แสดงคำอธิบายเฉพาะ `returnTo` ที่ผ่าน allowlist และเท่ากับ `/line/account` การกดยืนยันบนหน้าเชื่อมยังจำเป็นเสมอ ส่วนรหัสผ่านใช้กติกา [ADR-0012, REC-2B](../adr/0012-global-credential-recovery-proof.md)
 - ใช้การ init, `isInClient()`, `isLoggedIn()` และ `liff.login()` เดิม ไม่รับประกันว่า LIFF URL จะเปิดแอป LINE ทุกอุปกรณ์ หากไม่มี LINE ให้ใช้เว็บ หรือเปิดแชต OA และเมนูบัญชีด้วยตนเอง
 - ปุ่มกลับ LINE ใช้ `closeWindow()` เฉพาะใน LIFF client; external browser มีคำแนะนำและลิงก์เว็บ ปุ่มเพิ่มเพื่อนใช้กลไกเดิมเฉพาะ LIFF Full ที่รองรับ
 
@@ -108,7 +111,7 @@ Public Hospital application/approval, `/register`, การรับคำเ�
 | --- | --- |
 | ไม่มี DEMI session | เหตุผลที่ต้อง login + ปุ่มกลับ `/line/account` หลัง login |
 | LINE ต้อง login | อธิบายว่าต้องระบุ LINE ที่จะผูก ไม่ใช่การผูกอัตโนมัติ |
-| ยังไม่เชื่อม | สร้าง intent เดิมหลังผู้ใช้กด แล้วแสดง confirmation และรหัสผ่านปัจจุบัน; มีทางสลับบัญชี DEMI |
+| ยังไม่เชื่อม | สร้าง intent เดิมหลังผู้ใช้กด แล้วแสดง confirmation พร้อมชื่อบัญชี DEMI และ LINE; ขอรหัสผ่านปัจจุบันเมื่อเข้าสู่ระบบด้วยรหัสผ่านเกิน 10 นาทีก่อนเริ่มเชื่อม ไม่ทราบเวลา หรือไม่มีชื่อบัญชี DEMI; มีทางสลับบัญชี DEMI |
 | เชื่อมแล้ว | แสดงว่าเชื่อมแล้ว ไม่ขอสร้าง binding ซ้ำ |
 | NOT_FRIEND | แจ้งว่าต้องเพิ่ม DEMI เป็นเพื่อน; เพิ่มเพื่อนใน LIFF ที่รองรับ หรือทำจากแชตแล้วตรวจอีกครั้ง |
 | UNKNOWN/null friendship | บอกว่ายังตรวจสถานะเพื่อนและเมนู ไม่กล่าวว่าพร้อม; ตรวจอีกครั้งเมื่อมี LINE proof |
@@ -129,7 +132,14 @@ Public Hospital application/approval, `/register`, การรับคำเ�
 | Android Chrome: เปิด invitation ตั้งรหัสผ่าน | เห็น success, LINE CTA และเว็บ fallback; ไม่มี auto redirect |
 | iPhone Safari: ทำแบบเดียวกัน | ข้อความ/ปุ่มอ่านได้ ไม่มี overflow และเลือกเว็บได้ |
 | เปิด activation ภายใน LINE | ล้าง fragment ตามเดิม ต้องกด CTA เอง; ไม่ auto-link |
-| LINE browser ไม่มี DEMI session | อธิบาย login; login แล้วกลับ `/line/account`; ยืนยัน password ก่อนผูก |
+| LINE browser ไม่มี DEMI session | อธิบาย login; login แล้วกลับ `/line/account`; ต้องกดยืนยันก่อนผูก |
+| iPhone และ Android: เปิด invitation ตั้งรหัสผ่าน กด “เชื่อมบัญชี LINE” login หนึ่งครั้ง แล้วยืนยัน | เชื่อมสำเร็จโดยไม่ถูกขอรหัสผ่านซ้ำ |
+| Login แล้วรอเกิน 10 นาทีก่อนกด “เชื่อมบัญชี LINE นี้” | หน้ายืนยันขอรหัสผ่านบัญชี DEMI |
+| มีบัญชี DEMI ของคนอื่น login ค้างใน LINE | หน้ายืนยันแสดงชื่อคนนั้น และ “ใช้บัญชี DEMI อื่น” ใช้งานได้ |
+| เปิดหน้าบัญชี LINE ไว้ แล้วเปลี่ยนไปเข้าสู่ระบบอีกบัญชีในแท็บที่สอง กลับมากด “เชื่อมบัญชี LINE นี้” ในแท็บแรก | หน้ายืนยันแสดงชื่อบัญชีที่จะถูกเชื่อมจริง (บัญชีในแท็บที่สอง) |
+| ใส่รหัสผ่านผิด 5 ครั้งที่หน้าเข้าสู่ระบบ แล้วลองอีกครั้ง | แจ้งให้รอ 15 นาทีและแนะนำ “ลืมรหัสผ่าน” ไม่แจ้งว่ารหัสผ่านผิด |
+| จากสถานะที่ถูกพักนั้น ตั้งรหัสผ่านใหม่ผ่าน LINE หรือโรงพยาบาล แล้วเข้าสู่ระบบทันที | เข้าได้ด้วยรหัสผ่านใหม่โดยไม่ต้องรอ |
+| Supabase project ทดสอบ: เทียบ `amr` ก่อนและหลัง token refresh (ห้าม log token) | เวลา `password` ไม่เปลี่ยน |
 | มี DEMI session แล้ว | เห็นขั้นตอน LINE login หรือ confirmation ตามสภาพจริง |
 | DEMI เป็นบัญชีที่ไม่ต้องการผูก | กดกลับ/ใช้บัญชีอื่นแล้ว login ใหม่; ไม่มีการผูกเงียบ |
 | LINE ต้อง login / ยกเลิก consent | ไม่มี success หลอก มีทางลองใหม่หรือใช้เว็บ |

@@ -44,7 +44,7 @@ import {
   unreconciledWorkforceResetWhere,
 } from "@/modules/auth/services/credential-recovery-state";
 import { createProviderResetLoginAlias } from "@/modules/auth/services/provider-login-alias";
-import { createAuthAttemptThrottle, type AuthAttemptThrottle } from "@/modules/auth/services/auth-attempt-throttle-service";
+import { clearIdentityAttemptThrottle, createAuthAttemptThrottle, type AuthAttemptThrottle } from "@/modules/auth/services/auth-attempt-throttle-service";
 import { passwordLoginIdentifierSchema } from "@/modules/auth/schemas/login-schema";
 import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema";
 import { PasswordPolicyRejectedError, throwIfPasswordPolicyIssue } from "@/modules/auth/domain/password-policy";
@@ -77,7 +77,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "@/shared/errors/application-error";
-import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
+import { reportUnexpectedError, toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 /** One unfinished reset per account: the loser runs again, sees the committed one, and revokes or refuses it. */
 export const RESET_ISSUE_UNIQUE_RACES: readonly UniqueConstraint[] = [
@@ -115,6 +115,7 @@ export type MediatedPasswordResetDependencies = {
   sendLineMessage?: (lineUserId: string, message: string, retryKey: string) => Promise<{ kind: string }>;
   attemptThrottle?: AuthAttemptThrottle;
   clientIpAddress?: string | null;
+  clearLoginBlock?: typeof clearIdentityAttemptThrottle;
 };
 
 export type MediatedPasswordResetReconcileDependencies = Pick<MediatedPasswordResetDependencies, "database" | "now" | "deleteProviderIdentity"> & {
@@ -1597,6 +1598,29 @@ async function notifyLineBinding(
   });
 }
 
+/**
+ * Failures counted against the replaced password must not keep its owner out. Best effort: the credential is already
+ * switched, so a failure only leaves the person waiting for the block to end.
+ */
+async function clearOwnLoginBlock(
+  database: MediatedPasswordResetDatabase,
+  userId: string,
+  dependencies: MediatedPasswordResetDependencies,
+): Promise<void> {
+  try {
+    const user = await database.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { person: { select: { identityKeyHash: true } } },
+    });
+    await (dependencies.clearLoginBlock ?? clearIdentityAttemptThrottle)(
+      { scope: "PASSWORD_LOGIN", identityHash: user.person.identityKeyHash },
+      { database },
+    );
+  } catch {
+    reportUnexpectedError("account-security.clearOwnLoginBlock", new Error("The login block could not be cleared after a password reset"));
+  }
+}
+
 async function replaceClaimedPasswordAndFinalize(
   database: MediatedPasswordResetDatabase,
   claimed: { record: ResetRecord; previousAuthSubject: string },
@@ -1663,6 +1687,7 @@ async function replaceClaimedPasswordAndFinalize(
     return asApplicationError(error);
   }
 
+  await clearOwnLoginBlock(database, claimed.record.userId, dependencies);
   const cleaned = await attemptProviderIdentityCleanup(database, cleanupId, dependencies, currentTime(dependencies)).catch(() => false);
   if (!cleaned) {
     try {

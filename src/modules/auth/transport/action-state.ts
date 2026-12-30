@@ -3,6 +3,7 @@ export type LoginActionState = {
   code?:
     | "INVALID_INPUT"
     | "INVALID_CREDENTIALS"
+    | "ATTEMPT_LIMIT"
     | "APPLICATION_ACCESS_DENIED"
     | "AUTH_INFRASTRUCTURE_FAILURE"
     | "RATE_LIMIT";

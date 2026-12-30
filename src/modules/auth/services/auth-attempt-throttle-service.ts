@@ -39,7 +39,7 @@ export type AuthAttemptThrottle = {
 type ThrottleDimension = keyof typeof AUTH_ATTEMPT_THROTTLE.maxFailures;
 type ThrottleKey = { keyHash: string; dimension: ThrottleDimension };
 
-function createThrottleKeys(input: AuthAttemptInput, secret: string): ThrottleKey[] {
+function createThrottleKeys(input: Omit<AuthAttemptInput, "now">, secret: string): ThrottleKey[] {
   if (!/^[a-f0-9]{64}$/iu.test(input.identityHash)) {
     throw new InfrastructureError("Authentication attempt throttle identity is invalid");
   }
@@ -154,6 +154,24 @@ export function createAuthAttemptThrottle(
       }
     },
   };
+}
+
+/**
+ * Forgets one identity's failures in one scope, for a caller that has just replaced the credential they were counted
+ * against. The IP key and the other scopes stay: they do not belong to this person's old password.
+ */
+export async function clearIdentityAttemptThrottle(
+  input: Pick<AuthAttemptInput, "scope" | "identityHash">,
+  dependencies: { database?: PrismaClient; secret?: string } = {},
+): Promise<void> {
+  const keys = createThrottleKeys({ ...input, clientIp: null }, dependencies.secret ?? getServerEnv().DEMI_APP_SIGNING_SECRET);
+  try {
+    await (dependencies.database ?? getPrisma()).authenticationAttemptThrottleBucket.deleteMany({
+      where: { keyHash: { in: keys.map(({ keyHash }) => keyHash) } },
+    });
+  } catch (error: unknown) {
+    throw toInfrastructureError("auth.clearIdentityAttemptThrottle", error, "Authentication attempt throttle is unavailable");
+  }
 }
 
 export const authAttemptThrottleInternals = {
