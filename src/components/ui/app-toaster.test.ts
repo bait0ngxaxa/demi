@@ -18,6 +18,7 @@ const sonnerMock = vi.hoisted(() => ({
     containerAriaLabel: string | undefined;
     mobileOffset: unknown;
     style: unknown;
+    toastFontFamily: unknown;
   }>,
 }));
 
@@ -34,6 +35,7 @@ vi.mock("sonner", async () => {
         containerAriaLabel: props.containerAriaLabel,
         mobileOffset: props.mobileOffset,
         style: props.style,
+        toastFontFamily: props.toastOptions?.style?.fontFamily,
       });
       return createElement("div", {
         "data-sonner-toaster": "",
@@ -119,6 +121,16 @@ describe("application toast foundation", () => {
 
     act(() => root?.render(createElement(AppToaster)));
     expect(container.querySelectorAll("[data-sonner-toaster]")).toHaveLength(1);
+  });
+
+  it("keeps a usable font where the root layout did not set the font variable (global-error)", () => {
+    act(() => root?.render(createElement(AppToaster)));
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    const bodyFont = /^body \{[^}]*?font-family:\s*([^;]+);/mu.exec(css)?.[1];
+
+    for (const fontFamily of [bodyFont, latestRenderedProps().toastFontFamily]) {
+      expect(fontFamily).toMatch(/^var\(--font-noto-sans-thai,\s*"Leelawadee UI"\),.*sans-serif$/u);
+    }
   });
 
   it("uses the desktop position, DEMI tokens, and accessible bounded defaults", () => {

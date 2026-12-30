@@ -133,8 +133,9 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-size: 1rem;
+  /* global-error has no root layout, so no font variable: without its own fallback the whole declaration is invalid. */
   font-family:
-    var(--font-noto-sans-thai), "Leelawadee UI", "Segoe UI", sans-serif;
+    var(--font-noto-sans-thai, "Leelawadee UI"), "Leelawadee UI", "Segoe UI", sans-serif;
   font-weight: var(--font-weight-body);
   line-height: 1.65;
 }
