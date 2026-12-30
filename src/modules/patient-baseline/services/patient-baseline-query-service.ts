@@ -339,13 +339,3 @@ export async function canRecordPatientBaseline(
     throw toInfrastructureError("patient-baseline.canRecordPatientBaseline", error, "Baseline access could not be loaded");
   }
 }
-
-export const patientBaselineQueryInternals = {
-  isLinkedToProgram,
-  patientBaselineNavigationSelect,
-  patientBaselineSelect,
-  resolveCanCreate,
-  toDisplayName,
-  toNavigationState,
-  toProjection,
-};

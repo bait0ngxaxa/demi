@@ -12,18 +12,15 @@ import type { ProviderSessionRevocationOutcome } from "@/modules/account-securit
 import { ForbiddenError } from "@/shared/errors/application-error";
 
 import {
-  hasDirectHospitalProvisioningScope,
   patientProvisioningPolicyInternals,
 } from "../policies/patient-provisioning-policy";
 import type { ProvisionPatientInput } from "../schemas/patient-provisioning-schemas";
 import {
   PatientProvisioningConflictError,
-  patientProvisioningTransactionInternals,
   type PatientProvisioningResult,
 } from "./patient-provisioning-transaction";
 import {
   importPatientRoster,
-  patientRosterImportInternals,
   previewPatientRosterImport,
 } from "./patient-roster-import-service";
 import type {
@@ -173,12 +170,3 @@ export async function importPatientProvisioning(
 ): Promise<PatientImportResultSummary> {
   return importPatientRoster(actor, targetHospitalId, candidates, dependencies, options);
 }
-
-export const patientProvisioningInternals = {
-  assertReusableUser: patientProvisioningTransactionInternals.assertReusableUser,
-  classifyExistingPatient: patientRosterImportInternals.classifyExistingPatient,
-  hasDirectHospitalProvisioningScope,
-  classificationImportReason: patientRosterImportInternals.classificationImportReason,
-  readPatientClassificationImportState:
-    patientRosterImportInternals.readPatientClassificationImportState,
-};

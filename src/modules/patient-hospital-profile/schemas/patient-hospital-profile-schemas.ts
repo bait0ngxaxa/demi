@@ -54,10 +54,6 @@ export const patientHospitalProfileUpdateSchema = z
 
 export const patientHospitalProfileRelationshipIdSchema = z.uuid();
 
-export type PatientHospitalProfileUpdateInput = z.infer<
-  typeof patientHospitalProfileUpdateSchema
->;
-
 // Hospital staff own only the hospital-local contact fields, never Person identity.
 export const staffPatientHospitalProfileUpdateSchema = z.object({
   expectedVersion: expectedVersionSchema,

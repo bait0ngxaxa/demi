@@ -47,17 +47,6 @@ export type ProgramReportQueryDependencies = {
   database?: ProgramReportQueryDatabase;
 };
 
-export type ProgramReportingProjectionOptions = {
-  goalPlans?: {
-    pageSize?: number;
-    cursor?: string | null;
-  };
-  followups?: {
-    pageSize?: number;
-    cursor?: string | null;
-  };
-};
-
 type PageCursor = {
   roundNumber: number;
   id: string;
@@ -507,22 +496,3 @@ export async function getProgramReportingProjection(
     throw toInfrastructureError("reporting.getProgramReportingProjection", error, "Program reporting projection could not be loaded");
   }
 }
-
-export const programReportQueryInternals = {
-  decodeCursor,
-  encodeCursor,
-  getAfterCursorWhere,
-  loadFinalAssessment,
-  loadFollowups,
-  loadGoalPlans,
-  loadLinkedBaseline,
-  loadProgramScreenings,
-  normalizePageOptions,
-  parseProjectionOptions,
-  programReportBaselineSelect,
-  programReportCoreSelect,
-  programReportFinalAssessmentSelect,
-  programReportFollowupSelect,
-  programReportGoalPlanSelect,
-  toPage,
-};

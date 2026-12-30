@@ -1038,10 +1038,3 @@ export async function searchOwnServiceRequestOsmChoices(
     throw normalizeDatabaseError(error);
   }
 }
-
-export const patientServiceRequestInternals = {
-  assertPersistedPatient,
-  assertPersistedHospitalReviewer,
-  normalizeDatabaseError,
-  fullName,
-};

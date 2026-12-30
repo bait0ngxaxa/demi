@@ -470,7 +470,3 @@ export function normalizeDateCell(
     ? { value: dmyDate, diagnostics: [] }
     : { value: null, diagnostics: ["INVALID_VALUE"] };
 }
-
-export function isMissingCell(cell: Cell): boolean {
-  return readCellState(cell).kind === "missing";
-}

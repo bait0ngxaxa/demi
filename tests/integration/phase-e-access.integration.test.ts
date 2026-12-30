@@ -43,7 +43,7 @@ import {
 } from "@/modules/patient-self-measurements/services/patient-self-measurement-service";
 import { getHospitalReportingDatasetForExport } from "@/modules/reporting/services/hospital-report-query-service";
 import { exportHospitalReportingWorkbook } from "@/modules/reporting/services/hospital-report-workbook-service";
-import { promoteHospitalOwner, setHospitalMembershipReportExportGrant } from "@/modules/workforce/services/workforce-service";
+import { promoteHospitalOwner } from "@/modules/workforce/services/workforce-service";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/shared/errors/application-error";
 import { signedInActor } from "../support/signed-in-actor";
 
@@ -185,7 +185,6 @@ describe("Phase E access decisions (PostgreSQL)", () => {
     await expect(getHospitalReportingDatasetForExport(f.member, { hospitalId: f.hospitalId }, { database: db })).resolves.toMatchObject({ cohort: "ACTIVE" });
     // ADR-0026: the INCLUDE_ENDED cohort is open to the MEMBER too.
     expect((await exportHospitalReportingWorkbook(f.member, { hospitalId: f.hospitalId, cohort: "INCLUDE_ENDED" })).buffer.byteLength).toBeGreaterThan(0);
-    await expect(setHospitalMembershipReportExportGrant(f.owner, { relationshipId: membership.id, targetHospitalId: f.hospitalId, expectedUpdatedAt: membership.updatedAt.toISOString(), granted: true })).rejects.toBeInstanceOf(ForbiddenError);
     expect(await db.hospitalMembership.findUniqueOrThrow({ where: { id: membership.id } })).toMatchObject({ reportExportGrantedAt: now });
     expect((await db.auditEvent.findFirstOrThrow({ where: { action: "hospital_reporting.export.prepared", actorUserId: f.member.userId }, orderBy: { createdAt: "asc" } })).metadata)
       .toMatchObject({ accessBasis: "MEMBER", cohort: "ACTIVE" });

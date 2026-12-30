@@ -128,7 +128,4 @@ export function parseNetworkReportExportQuery(searchParams: URLSearchParams): Ne
   return parsed.success ? parsed.data : null;
 }
 
-export type HospitalReportPageRequest = z.infer<typeof hospitalReportPageRequestSchema>;
 export type NetworkReportExportRequest = z.infer<typeof networkReportExportRequestSchema>;
-export type NetworkReportExportPreviewRequest = z.infer<typeof networkReportExportPreviewRequestSchema>;
-export type HospitalReportExportRequest = z.infer<typeof hospitalReportExportRequestSchema>;

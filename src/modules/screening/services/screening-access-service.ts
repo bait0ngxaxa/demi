@@ -220,9 +220,3 @@ export async function resolveScreeningAccessContext(
     target,
   };
 }
-
-export const screeningAccessInternals = {
-  hasPatientRole,
-  loadAuthoritativeActor,
-  toDisplayName,
-};

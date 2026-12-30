@@ -30,8 +30,6 @@ export function getQuestionSet(
   return questionSets.find((questionSet) => questionSet.key === key && questionSet.version === version) ?? null;
 }
 
-export const questionSetRegistry = questionSets;
-
 const instrumentQuestionSets: readonly InstrumentQuestionSet[] = [
   pamBookletV1QuestionSet,
   promsBookletV1QuestionSet,

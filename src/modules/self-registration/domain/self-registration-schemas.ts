@@ -37,7 +37,6 @@ export const selfRegistrationCompletionSchema = z.object({
 });
 
 export type SelfRegistrationRelationship = z.infer<typeof selfRegistrationRelationshipSchema>;
-export type SelfRegistrationListFilter = z.infer<typeof selfRegistrationListFilterSchema>;
 export type SelfRegistrationOutcome =
   | { outcome: "FOUND"; capability: string; maskedName: string }
   | { outcome: "NOT_FOUND"; message: string }

@@ -16,10 +16,6 @@ export type AccountRecoveryIssueActionState = {
   expiresAt?: string;
 };
 
-export const initialAccountRecoveryIssueActionState: AccountRecoveryIssueActionState = {
-  status: "IDLE",
-};
-
 export type AccountRecoveryAvailabilityActionState = {
   status: "READY" | "INVALID";
 };

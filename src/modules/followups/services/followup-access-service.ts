@@ -220,9 +220,3 @@ export async function resolveFollowupAccessContext(
     target,
   };
 }
-
-export const followupAccessInternals = {
-  hasPatientRole,
-  loadAuthoritativeActor,
-  toDisplayName,
-};

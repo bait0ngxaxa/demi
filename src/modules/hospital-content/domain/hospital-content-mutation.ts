@@ -52,5 +52,3 @@ export function decideHospitalContentMutation(input: {
 
   return input.current.status === HospitalContentStatus.ARCHIVED ? "CONFLICT" : "ARCHIVED";
 }
-
-export const hospitalContentMutationInternals = { fieldsEqual };

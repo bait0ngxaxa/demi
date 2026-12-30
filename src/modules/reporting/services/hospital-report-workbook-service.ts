@@ -1051,13 +1051,3 @@ export async function exportGlobalAdminHospitalReportingWorkbook(
 
   return { buffer, generatedAt, hospitalCode: dataset.hospital.hospitalCode };
 }
-
-export const hospitalReportWorkbookInternals = {
-  assignmentCell,
-  factCell,
-  reportableFollowups,
-  serviceUnitColumn,
-  setHeaderFacts,
-  writeDashboardRows,
-  writeServiceRows,
-};

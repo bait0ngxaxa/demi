@@ -125,7 +125,8 @@ it("checks invitation status after a lost accept response without replaying the 
   expect(mocks.preview).toHaveBeenLastCalledWith(token);
   expect(reload).not.toHaveBeenCalled();
   expect(mocks.accept).toHaveBeenCalledOnce();
-  expect(container.textContent).toContain("คำเชิญนี้ใช้ไม่ได้แล้ว");
+  expect(container.querySelector("h1")?.textContent).toBe("ตอบรับคำเชิญนี้แล้ว");
+  expect(container.querySelector('a[href="/app/family"]')?.textContent).toBe("ไปหน้าครอบครัวและผู้ดูแล");
   expect(container.querySelector('[role="alert"] button')).toBeNull();
   const unloadAfterVerification = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(unloadAfterVerification);

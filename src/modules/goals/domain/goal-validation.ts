@@ -274,12 +274,3 @@ export function validateGoalPlanInput(
     booklet: template.booklet && data.booklet ? validateBooklet(data.booklet, categories, horizon) : null,
   };
 }
-
-export const goalValidationInternals = {
-  isStepAligned,
-  normalizeOptionalText,
-  validateActivityCode,
-  validateBooklet,
-  validatePrimaryGoal,
-  validateTarget,
-};

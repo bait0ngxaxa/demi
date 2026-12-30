@@ -118,8 +118,3 @@ export function assertFollowupPolicy(input: {
     throw new ForbiddenError();
   }
 }
-
-export const followupPolicyInternals = {
-  hasActiveDirectHospitalScope,
-  hasExactActiveOsmAssignment,
-};

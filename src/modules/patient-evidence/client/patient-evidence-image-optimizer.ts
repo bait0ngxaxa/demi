@@ -291,8 +291,3 @@ export function getEvidenceImageOptimizationErrorMessage(error: unknown): string
       return "ไม่สามารถเตรียมรูปนี้สำหรับอัปโหลดได้ กรุณาเลือกรูปอื่น";
   }
 }
-
-export const patientEvidenceImageOptimizerInternals = {
-  OPTIMIZATION_ATTEMPTS,
-  scaleDimensions,
-};

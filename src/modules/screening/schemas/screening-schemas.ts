@@ -39,16 +39,12 @@ export const screeningResultSchema = z
   })
   .strict();
 
-export type ScreeningResult = z.infer<typeof screeningResultSchema>;
-
 /** R2-C: one instrument's answers, keyed by question key. */
 export const instrumentResponsesSchema = z
   .object({
     answers: z.record(z.string().trim().min(1), z.number().int()),
   })
   .strict();
-
-export type InstrumentResponses = z.infer<typeof instrumentResponsesSchema>;
 
 export const pamResultSchema = z
   .object({

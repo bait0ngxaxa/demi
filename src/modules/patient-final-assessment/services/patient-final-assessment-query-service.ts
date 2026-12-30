@@ -175,11 +175,3 @@ export async function getPatientFinalAssessmentForProgram(
   }
 }
 
-export const getPatientFinalAssessment = getPatientFinalAssessmentForProgram;
-
-export const patientFinalAssessmentQueryInternals = {
-  patientFinalAssessmentProgramSelect,
-  patientFinalAssessmentSelect,
-  toDisplayName,
-  toProjection,
-};

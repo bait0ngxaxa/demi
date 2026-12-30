@@ -5,7 +5,6 @@ import { InfrastructureError, ValidationError } from "@/shared/errors/applicatio
 import { MEDICATION_LOCAL_TIME_PATTERN, MEDICATION_SCHEDULE_MAX_TIMES } from "./personal-medication-definitions";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
-export const MAX_WINDOW_DAYS = 7;
 export const MAX_WINDOW_MS = 604_800_000;
 export const PAGE_SIZE = 100;
 export const LOOKAHEAD = 101;

@@ -1145,19 +1145,3 @@ export async function getAccessibleGoalPlanActivityContextForProgram(
     throw toInfrastructureError("goals.getAccessibleGoalPlanActivityContextForProgram", error, "Program Goal Plan context could not be loaded");
   }
 }
-
-export const goalQueryInternals = {
-  assertHistoricalItems,
-  getHistoricalTemplate,
-  getHistoricalScreeningMap,
-  getLatestScreening,
-  resolveGoalProgramAccess,
-  getPrimaryGoalLabel,
-  toDisplayName,
-  toHistoryItem,
-  toDetail,
-  toGoalPlanReference,
-  goalHistorySelect,
-  goalDetailSelect,
-  goalPlanReferenceSelect,
-};

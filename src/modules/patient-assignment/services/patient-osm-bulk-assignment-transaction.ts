@@ -218,5 +218,3 @@ export async function assignOsmToPatientsInTransaction(
     assignedCount: created.length,
   };
 }
-
-export const patientOsmBulkAssignmentInternals = { fingerprintPatientSelection, readReplayMetadata };

@@ -109,9 +109,4 @@ export async function setPatientClassification(
   }
 }
 
-export const patientClassificationServiceInternals = {
-  getMutationTime,
-  normalizeDatabaseError,
-};
-
 export type { SetPatientClassificationRequest };

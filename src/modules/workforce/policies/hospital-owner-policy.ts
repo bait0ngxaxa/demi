@@ -94,5 +94,3 @@ export function assertHospitalOwnerPolicy(input: {
     throw new ForbiddenError();
   }
 }
-
-export const hospitalOwnerPolicyInternals = { capabilityValues };

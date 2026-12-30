@@ -73,7 +73,4 @@ export const patientOsmBulkCandidateQuerySchema = patientOsmBulkAssignmentQueryS
 
 export type PatientOsmAssignmentRequest = z.infer<typeof patientOsmAssignmentRequestSchema>;
 export type PatientOsmUnassignmentRequest = z.infer<typeof patientOsmUnassignmentRequestSchema>;
-export type PatientOsmCandidateQuery = z.infer<typeof patientOsmCandidateQuerySchema>;
 export type PatientOsmBulkAssignmentRequest = z.infer<typeof patientOsmBulkAssignmentRequestSchema>;
-export type PatientOsmBulkCandidateQuery = z.infer<typeof patientOsmBulkCandidateQuerySchema>;
-export type PatientOsmBulkAssignmentQuery = z.infer<typeof patientOsmBulkAssignmentQuerySchema>;

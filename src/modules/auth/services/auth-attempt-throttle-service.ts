@@ -173,8 +173,3 @@ export async function clearIdentityAttemptThrottle(
     throw toInfrastructureError("auth.clearIdentityAttemptThrottle", error, "Authentication attempt throttle is unavailable");
   }
 }
-
-export const authAttemptThrottleInternals = {
-  createThrottleKeys,
-  isValidClock,
-};

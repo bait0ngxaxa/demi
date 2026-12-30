@@ -22,5 +22,3 @@ export const patientHospitalRelationshipReopenSchema = patientHospitalRelationsh
   })
   .strict();
 
-export type PatientHospitalRelationshipReopenLookupInput = z.infer<typeof patientHospitalRelationshipReopenLookupSchema>;
-export type PatientHospitalRelationshipReopenInput = z.infer<typeof patientHospitalRelationshipReopenSchema>;

@@ -54,5 +54,3 @@ export function getGoalSuggestion(
 ): GoalActivitySuggestion | null {
   return template.activitySuggestions.find((suggestion) => suggestion.level === level) ?? null;
 }
-
-export const goalTemplateRegistry = goalTemplates;

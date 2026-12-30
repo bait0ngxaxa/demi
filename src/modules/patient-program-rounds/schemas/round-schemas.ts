@@ -182,5 +182,3 @@ export const roundAchieveScoreRequestSchema = roundCompletionRequestSchema
   .strict();
 
 export type RoundAchieveScoreRequest = z.output<typeof roundAchieveScoreRequestSchema>;
-
-export const roundSchemaInternals = { vitalsMeasurementFieldNames };

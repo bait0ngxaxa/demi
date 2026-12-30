@@ -368,10 +368,3 @@ export function PatientProgramFinalAssessmentWorkspace({
     </section>
   );
 }
-
-export const patientFinalAssessmentWorkspaceInternals = {
-  formatDateTime,
-  formatServiceDate,
-  measurementValueLabel,
-  statusLabel,
-};

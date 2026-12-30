@@ -17,13 +17,6 @@ export function formatCaregiverRelationshipLabel(kind: CaregiverRelationshipLabe
   return kind === "OTHER" && other ? other : CAREGIVER_RELATIONSHIP_LABELS[kind];
 }
 
-/** Health plans and medications require a separate resource grant accepted by the caregiver. */
-export const PLAN_MEDICATION_RESOURCES: readonly CaregiverResource[] = ["HEALTH_PLAN", "MEDICATION"];
-
-export function isPlanMedicationResource(resource: CaregiverResource): boolean {
-  return PLAN_MEDICATION_RESOURCES.includes(resource);
-}
-
 export const CAREGIVER_RESOURCE_CONTRACTS: Readonly<Record<CaregiverResource, string>> = {
   PROFILE_SUMMARY: "family-profile-summary-v1",
   HEALTH_PLAN: "family-health-plan-v1",

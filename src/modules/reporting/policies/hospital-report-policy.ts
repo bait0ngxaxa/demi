@@ -84,5 +84,3 @@ export function assertHospitalReportPolicy(input: {
     throw new ForbiddenError();
   }
 }
-
-export const hospitalReportPolicyInternals = { allowedCapabilities };

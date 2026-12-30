@@ -16,8 +16,6 @@ const scopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("DENIED") }),
 ]);
 
-export type ScopeRequirement = z.infer<typeof scopeSchema>;
-
 export type AuthorizationInput = {
   actor: ActorContext | null | undefined;
   requiredRole: unknown;
@@ -114,8 +112,3 @@ export function assertPolicy(input: AuthorizationInput): void {
     throw new ForbiddenError();
   }
 }
-
-export const authorizationInternals = {
-  roleSchema,
-  scopeSchema,
-};

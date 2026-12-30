@@ -64,7 +64,3 @@ export const patientFinalAssessmentCreateRequestSchema = z
 export type PatientFinalAssessmentCreateRequest = z.output<
   typeof patientFinalAssessmentCreateRequestSchema
 >;
-
-export const patientFinalAssessmentSchemaInternals = {
-  measurementFieldNames,
-};

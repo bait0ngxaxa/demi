@@ -570,14 +570,3 @@ export async function createGoalPlanForProgram(
   }
 }
 
-export const goalServiceInternals = {
-  assertSourceScreeningIsAccessible,
-  canonicalizeItems,
-  createInTransaction,
-  hasSamePlanPayload,
-  normalizeDatabaseError,
-  runSerializable,
-  toGoalAccessContext,
-  toRelationshipGoalPlanInput,
-};
-

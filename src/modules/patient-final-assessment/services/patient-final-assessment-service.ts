@@ -10,7 +10,6 @@ import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { assertServiceDateConfirmed } from "@/modules/patient-program-rounds/services/round-service-date-confirmation";
 import { assertRoundsFinished } from "@/modules/patient-program-rounds/services/round-sequencing";
 import { lockActivePatientProgram } from "@/modules/patient-program/services/patient-program-lifecycle-service";
-import { PATIENT_PROGRAM_MANAGE_CAPABILITY } from "@/modules/patient-program/policies/patient-program-policy";
 import {
   ApplicationError,
   ConflictError,
@@ -254,12 +253,3 @@ export async function createPatientFinalAssessment(
     throw normalizeDatabaseError(error);
   }
 }
-
-export const patientFinalAssessmentServiceInternals = {
-  createInTransaction,
-  isKnownRequestError,
-  normalizeDatabaseError,
-  normalizeInput,
-  toCreateResult,
-  PATIENT_PROGRAM_MANAGE_CAPABILITY,
-};

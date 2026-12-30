@@ -8,7 +8,6 @@ import { activePatientHospitalRelationshipWhere } from "@/modules/patient-hospit
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { getPatientEvidenceStorage } from "@/modules/patient-evidence/storage/supabase-patient-evidence-storage";
 import type { PatientEvidenceStorage } from "@/modules/patient-evidence/storage/patient-evidence-storage";
-import { NORMALIZED_UPLOAD_MAX_BYTES } from "@/modules/patient-evidence/policies/patient-evidence-image-policy";
 import { validatePatientEvidenceFile, type ValidatedPatientEvidenceFile } from "@/modules/patient-evidence/schemas/patient-evidence-schemas";
 import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
 import { hospitalContentLocatorSchema } from "../schemas/hospital-content-schemas";
@@ -192,5 +191,3 @@ export async function getHospitalContentImageSignedUrl(actor: ActorContext | nul
   const storage = dependencies.storage ?? getPatientEvidenceStorage();
   return storage.createTemporaryAccessUrl({ objectKey: image.storageObjectKey, expiresInSeconds: HOSPITAL_CONTENT_IMAGE_URL_TTL_SECONDS });
 }
-
-export const hospitalContentImageInternals = { NORMALIZED_UPLOAD_MAX_BYTES };

@@ -48,6 +48,3 @@ export const hospitalOnboardingRejectionSchema = z
 export type HospitalOnboardingSubmissionInput = z.infer<
   typeof hospitalOnboardingSubmissionSchema
 >;
-export type HospitalOnboardingApplicationId = z.infer<
-  typeof hospitalOnboardingApplicationIdSchema
->;

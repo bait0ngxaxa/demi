@@ -13,8 +13,6 @@ import {
   signOutCurrentDevice,
 } from "../services/authentication-service";
 import { AuthProviderRateLimitedError } from "../services/supabase-auth-rate-limit";
-import { resolveCurrentActorContext } from "../services/actor-context-service";
-import type { ActorContext } from "../types/actor-context";
 import type { LoginActionState, LogoutActionState } from "./action-state";
 import { buildLoginReturnHref } from "./login-return";
 import { trustedClientIpAddress } from "@/shared/http/trusted-client-ip";
@@ -117,8 +115,4 @@ export async function switchDemiAccountForLineAction(
   void _previousState;
   void _formData;
   return signOutAndRedirect(buildLoginReturnHref("/line/account"));
-}
-
-export async function getActorContextAction(): Promise<ActorContext | null> {
-  return resolveCurrentActorContext();
 }

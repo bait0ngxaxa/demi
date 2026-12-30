@@ -227,12 +227,3 @@ export const hospitalContactMutationSchema = rawMutationSchema.transform((input,
 export const hospitalContactHospitalIdSchema = z.string().uuid().transform((value) => value.toLowerCase());
 
 export type HospitalContactMutationInput = z.infer<typeof hospitalContactMutationSchema>;
-
-export const hospitalContactSchemaInternals = {
-  MAX_CONTACT_PAYLOAD_BYTES,
-  MAX_ADDRESS_CODE_UNITS,
-  MAX_PHONE_CODE_UNITS,
-  hasUnpairedSurrogate,
-  hasForbiddenCharacter,
-  expectedUpdatedAtSchema,
-};

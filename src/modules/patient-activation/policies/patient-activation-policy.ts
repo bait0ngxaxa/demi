@@ -100,8 +100,3 @@ export function decidePatientActivationIssuePolicy(input: {
 
   return { allowed: true, reason: "active_direct_hospital_scope" };
 }
-
-export const patientActivationPolicyInternals = {
-  hasActiveDirectHospitalScope,
-  hasPatientActivationHospitalScope,
-};

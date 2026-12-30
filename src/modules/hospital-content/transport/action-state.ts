@@ -39,6 +39,3 @@ export type HospitalContentReadActionState =
 export type HospitalContentReconciliationActionState =
   | { status: "SUCCESS"; result: HospitalContentReconciliationResult }
   | HospitalContentActionError;
-
-export const initialHospitalContentCreateActionState: HospitalContentCreateActionState = { status: "IDLE" };
-export const initialHospitalContentMutationActionState: HospitalContentMutationActionState = { status: "IDLE" };

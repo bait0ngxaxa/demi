@@ -1,9 +1,9 @@
 import { WorkforceContactPhoneControl } from "./workforce-contact-phone-control";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { BackButton } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
@@ -138,6 +138,7 @@ function WorkforceDetailView({
         OTHER: "อื่น ๆ",
       }[detail.profession]
     : "ยังไม่ระบุวิชาชีพ";
+  const directoryHref = `/app/workforce?hospitalId=${encodeURIComponent(detail.hospital.id)}`;
 
   return (
     <div className="max-w-5xl">
@@ -148,7 +149,7 @@ function WorkforceDetailView({
           </StatusBadge>
         }
         breadcrumbs={[
-          { href: `/app/workforce?hospitalId=${encodeURIComponent(detail.hospital.id)}`, label: "จัดการเจ้าหน้าที่" },
+          { href: directoryHref, label: "จัดการเจ้าหน้าที่" },
           { label: "รายละเอียดการทำงาน" },
         ]}
         title={detail.displayName}
@@ -212,12 +213,7 @@ function WorkforceDetailView({
         {detail.viewerScope === "OWNER" ? <WorkforceContactPhoneControl kind={detail.kind} relationshipId={detail.relationshipId} targetHospitalId={detail.hospital.id} expectedUpdatedAt={detail.relationshipUpdatedAt.toISOString()} contactPhone={detail.contactPhone} ended={detail.relationshipStatus === "ENDED"} /> : null}
 
         <WorkforceManagementControls detail={detail} />
-        <Link
-          className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          href={`/app/workforce?hospitalId=${encodeURIComponent(detail.hospital.id)}`}
-        >
-          กลับไปจัดการเจ้าหน้าที่
-        </Link>
+        <BackButton fallbackHref={directoryHref} fallbackLabel="กลับไปจัดการเจ้าหน้าที่" />
       </div>
     </div>
   );

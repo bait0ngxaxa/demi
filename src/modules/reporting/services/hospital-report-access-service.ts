@@ -136,8 +136,3 @@ export async function resolveHospitalReportingAccessContext(
     throw toInfrastructureError("reporting.resolveHospitalReportingAccessContext", error, "Hospital reporting access could not be verified");
   }
 }
-
-export const hospitalReportAccessInternals = {
-  validateActor,
-  getDatabase,
-};

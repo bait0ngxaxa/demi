@@ -86,13 +86,6 @@ export const hospitalMembershipTransitionSchema = z
   .object(hospitalMembershipLifecycleFields)
   .strict();
 
-export const hospitalMembershipReportExportGrantSchema = z
-  .object({
-    ...hospitalMembershipLifecycleFields,
-    granted: z.boolean(),
-  })
-  .strict();
-
 export const hospitalOwnerGovernanceMutationSchema = z
   .object({
     relationshipId: workforceRelationshipIdSchema,
@@ -198,15 +191,11 @@ export const workforceActivationSlipRequestSchema = z
 export type HospitalMemberProvisionInput = z.infer<typeof hospitalMemberProvisionSchema>;
 export type OsmProvisionInput = z.infer<typeof osmProvisionSchema>;
 export type WorkforceListInput = z.infer<typeof workforceListSchema>;
-export type WorkforceDetailRequest = z.infer<typeof workforceDetailRequestSchema>;
 export type HospitalMembershipProfessionUpdateInput = z.infer<
   typeof hospitalMembershipProfessionUpdateSchema
 >;
 export type HospitalMembershipTransitionInput = z.infer<
   typeof hospitalMembershipTransitionSchema
->;
-export type HospitalMembershipReportExportGrantInput = z.infer<
-  typeof hospitalMembershipReportExportGrantSchema
 >;
 export type HospitalOwnerGovernanceMutationInput = z.infer<
   typeof hospitalOwnerGovernanceMutationSchema
@@ -221,7 +210,6 @@ export type WorkforceActivationCompletionInput = z.infer<
   typeof workforceActivationCompletionSchema
 >;
 export type WorkforceCredentialCompletionInput = z.infer<typeof workforceCredentialCompletionSchema>;
-export type WorkforcePasswordResetRequestInput = z.infer<typeof workforcePasswordResetRequestSchema>;
 export type WorkforceBulkProvisionInput = z.infer<typeof workforceBulkProvisionSchema>;
 export type WorkforceActivationSlipRequestInput = z.infer<
   typeof workforceActivationSlipRequestSchema

@@ -267,11 +267,3 @@ export async function getPatientProgramDetail(
     throw toInfrastructureError("patient-program.getPatientProgramDetail", error, "Program detail could not be loaded");
   }
 }
-
-export const patientProgramQueryInternals = {
-  getCanManage,
-  patientProgramDetailSelect,
-  patientProgramSelect,
-  toDisplayName,
-  toProjection,
-};

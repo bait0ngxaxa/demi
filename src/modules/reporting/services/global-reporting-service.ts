@@ -132,5 +132,3 @@ export async function searchGlobalReportingHospitals(
     throw toInfrastructureError("reporting.searchGlobalReportingHospitals", error, "Global reporting Hospital search failed");
   }
 }
-
-export const globalReportingServiceInternals = { getStatusCounts, getUnits };

@@ -85,8 +85,3 @@ export async function verifyAndConsumeAppointmentLineNotificationInvocation(
     });
   });
 }
-
-export const appointmentLineNotificationInvocationInternals = {
-  digestInvocation,
-  maxClockSkewMs: MAX_CLOCK_SKEW_MS,
-};

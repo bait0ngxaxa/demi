@@ -17,11 +17,3 @@ export const FOLLOWUP_PROGRESS_STATUS_LABELS: Record<FollowupProgressStatus, str
   NOT_DONE: "ยังไม่ได้ทำ",
   NOT_APPLICABLE: "ไม่เกี่ยวข้องในรอบนี้",
 };
-
-export const FOLLOWUP_MEASUREMENT_DEFINITIONS = [
-  { key: "weight", label: "น้ำหนัก", unit: "kg" },
-  { key: "waistCircumference", label: "รอบเอว", unit: "cm" },
-  { key: "systolicBloodPressure", label: "ความดันตัวบน", unit: "mmHg" },
-  { key: "diastolicBloodPressure", label: "ความดันตัวล่าง", unit: "mmHg" },
-  { key: "bloodSugar", label: "น้ำตาลในเลือด / DTX", unit: "DTX / mg%" },
-] as const;

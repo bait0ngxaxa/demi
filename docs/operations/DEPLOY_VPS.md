@@ -11,14 +11,18 @@
                         nginx :443 (Cloudflare Origin CA cert) ──▶ next start 127.0.0.1:3000 (PM2, fork, 1 instance)
                                                                        ▲
                         systemd timer ทุก 1 นาที ── scripts/scheduler-tick.mjs ┘ (เรียก 127.0.0.1 ตรง ไม่ผ่าน nginx)
-                        Supabase Pro (project production ใหม่; region รอคำตอบด้านกฎหมาย)
+                        Supabase Pro (project production ใหม่; region ap-southeast-1 สิงคโปร์ ส่วน VPS อยู่ในประเทศไทย)
 ```
 
 | Placeholder | ความหมาย |
 | --- | --- |
-| `<PROD_ORIGIN>` | origin จริง เช่น `https://...` ไม่มี `/` ท้าย (ยังไม่กำหนด) ต้องตรงกับ `DEMI_LINE_PUBLIC_ORIGIN` |
-| `<PROD_HOST>` | host ของ `<PROD_ORIGIN>` (ไม่มี `https://`) |
+| `<PROD_ORIGIN>` | `https://demiplus.app` ไม่มี `/` ท้าย ต้องตรงกับ `DEMI_LINE_PUBLIC_ORIGIN` |
+| `<PROD_HOST>` | `demiplus.app` (host ของ `<PROD_ORIGIN>` ไม่มี `https://`) |
 | `<GIT_SHA>` | commit ที่อนุมัติให้ขึ้น production |
+
+**โดเมน:** ใช้ `demiplus.app` เป็น host เดียว ไม่มี `www` โดเมนนี้**ยังไม่ได้จดทะเบียน** ต้องจดทะเบียนและย้าย nameserver มาที่ Cloudflare ให้เสร็จก่อน §1.5 และก่อนตั้งค่าใด ๆ ใน LINE
+
+`.app` อยู่ใน HSTS preload list ของเบราว์เซอร์ เบราว์เซอร์จึงไม่เปิดโดเมนนี้และ subdomain ทั้งหมดผ่าน `http://` เลย ต้องมี HTTPS ที่ใช้งานได้ก่อนทดสอบด้วยเบราว์เซอร์
 
 `DEMI_LINE_PUBLIC_ORIGIN` ต้องเป็น origin สาธารณะจริงแบบตรงตัว (`https://` + host, ไม่มี path และไม่มี `/` ปิดท้าย) และต้องตรงกับ origin ที่ตั้งไว้ใน LINE Login, LIFF และ webhook ทุก endpoint ใน production Proxy จะตอบ 308 ไปยัง origin นี้โดยคง path และ query เมื่อ `Host` ไม่ตรง ค่า `Host` ของ request จะไม่ถูกนำไปใช้สร้าง URL ปลายทาง
 
@@ -30,7 +34,7 @@
 export PROD_HOST='<PROD_HOST>'
 ```
 
-เครื่องที่สมมติไว้: Ubuntu 24.04 LTS, ผู้ดูแลมี `sudo`, DNS ของ `<PROD_HOST>` อยู่บน Cloudflare แบบ Proxied
+เครื่อง: Ubuntu 24.04 LTS, 3 vCPU, RAM 8 GB, SSD 250 GB, IPv4 แบบคงที่ ใน data center ในประเทศไทย ผู้ดูแลมี `sudo`, DNS ของ `<PROD_HOST>` อยู่บน Cloudflare แบบ Proxied
 
 ## 1. ติดตั้งครั้งแรก
 
@@ -46,6 +50,21 @@ sudo npm install -g pm2@6
 ```
 
 `node --version` ต้องเป็น v24.x ซึ่งเป็น major เดียวกับที่ CI ใช้ทดสอบ (`.node-version`) เลข patch ที่ติดตั้งอาจใหม่กว่าใน CI ได้ จึงต้องบันทึก `node --version` ทุกครั้งที่ deploy ตาม §6 และ systemd unit ใช้ `/usr/bin/node`
+
+เพิ่ม swap ขนาด 4 GB เพราะ `next build` (§2.3) ทำงานบนเครื่องเดียวกับที่ให้บริการแอป คำสั่งนี้ไม่ทำอะไรถ้าเครื่องมี swap ที่ใช้งานอยู่แล้ว และ `/etc/fstab` ทำให้ swap กลับมาหลัง reboot:
+
+```sh
+if [ -n "$(swapon --show --noheadings)" ]; then
+  echo "มี swap อยู่แล้ว"
+else
+  sudo install -m 0600 -o root -g root /dev/null /swapfile &&
+    sudo fallocate -l 4G /swapfile &&
+    sudo mkswap /swapfile &&
+    sudo swapon /swapfile &&
+    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+fi
+swapon --show
+```
 
 ### 1.2 ผู้ใช้ระบบและโฟลเดอร์
 
@@ -413,6 +432,8 @@ curl -fsS "https://$PROD_HOST/api/health"
 **ครั้งแรกที่ deploy release ที่มี [ADR-0046](../adr/0046-identity-hash-key-rotation.md)** ฐานข้อมูลยังไม่มีบันทึกนี้ และจะเชื่อ key ที่พบในการเขียนครั้งแรก ให้เข้าสู่ระบบด้วยบัญชีเดิมหนึ่งครั้งทันทีหลัง deploy ถ้าเข้าไม่ได้ทั้งที่รหัสผ่านถูก ให้หยุดแอปและตรวจ `IDENTITY_HASH_SECRET` ก่อนเปิดให้ใช้
 
 หลัง tick รอบถัดไป (timer ทุกนาที; `TOO_SOON` อาจทำให้รออีกหนึ่งรอบหลัง completed) ให้ตรวจ readiness ของ scheduler ตาม §1.11
+
+**หลัง deploy ครั้งแรก** ให้นำเข้าผู้ป่วยสังเคราะห์ 50 คนในไฟล์เดียวที่ `/app/patients/provision` หนึ่งครั้งแล้วจับเวลา ต้องเสร็จภายใน 90 วินาที ซึ่งเป็น `proxy_read_timeout` ของ nginx สำหรับหน้านี้ บันทึกเวลาที่ได้ตาม §6
 
 ### 2.7 ล้าง release เก่า (เก็บ 3 ล่าสุด)
 

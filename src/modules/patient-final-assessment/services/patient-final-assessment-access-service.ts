@@ -4,8 +4,6 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import {
-  PATIENT_PROGRAM_MANAGE_CAPABILITY,
-  PATIENT_PROGRAM_READ_CAPABILITY,
   type PatientProgramCapability,
 } from "@/modules/patient-program/policies/patient-program-policy";
 import {
@@ -62,9 +60,3 @@ export async function resolvePatientFinalAssessmentAccessContext(
     patientProgramId: normalizedProgramId,
   };
 }
-
-export const patientFinalAssessmentAccessInternals = {
-  getNormalizedUuid,
-  PATIENT_PROGRAM_MANAGE_CAPABILITY,
-  PATIENT_PROGRAM_READ_CAPABILITY,
-};

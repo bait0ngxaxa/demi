@@ -81,5 +81,3 @@ export async function setOwnMedicationLineReminderPreference(actor: ActorContext
     throw toInfrastructureError("medications.setOwnMedicationLineReminderPreference", error, "Medication reminder preference could not be saved");
   }
 }
-
-export const medicationLineReminderPreferenceInternals = { enabledForBinding, eligiblePatient };

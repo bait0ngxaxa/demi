@@ -135,8 +135,3 @@ export function hasDirectHospitalProgramManageScope(input: {
     "active_direct_hospital_scope"
   );
 }
-
-export const patientProgramPolicyInternals = {
-  hasActiveDirectHospitalScope,
-  hasExactActiveOsmAssignment,
-};

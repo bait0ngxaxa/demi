@@ -137,11 +137,4 @@ export async function listWorkHospitalContacts(
   }
 }
 
-export const hospitalContactWorkQueryInternals = {
-  activeWorkHospitalWhere,
-  assertWorkActor,
-  hospitalWorkContactSelect,
-  toWorkContactProjection,
-};
-
 export type { HospitalWorkContactProjection } from "../types/hospital-contact-projections";

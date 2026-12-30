@@ -141,7 +141,3 @@ export function assertOsmAssignedPatientReadPolicy(input: {
     throw new ForbiddenError();
   }
 }
-
-export const patientDirectoryPolicyInternals = {
-  isActiveDirectHospitalScope,
-};

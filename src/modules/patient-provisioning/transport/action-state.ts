@@ -49,10 +49,6 @@ export type PatientImportActionState =
       message: string;
     };
 
-export const initialPatientProvisionActionState: PatientProvisionActionState = {
-  status: "IDLE",
-};
-
 export const initialPatientImportPreviewActionState: PatientImportPreviewActionState = {
   status: "IDLE",
 };

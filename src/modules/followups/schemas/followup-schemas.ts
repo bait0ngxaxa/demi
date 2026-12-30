@@ -12,7 +12,6 @@ import { serviceDateSchema } from "@/shared/time/service-date";
 import { FOLLOWUP_ACHIEVED_DAYS_MAX } from "../domain/followup-achievement";
 import {
   FOLLOWUP_PROGRESS_STATUS_VALUES,
-  type FollowupProgressStatus,
 } from "../domain/followup-definitions";
 
 export const FOLLOWUP_NOTE_MAX_LENGTH = 2_000;
@@ -148,9 +147,3 @@ export const followupProgramCreateRequestSchema = followupPayloadSchema
 
 export type FollowupCreateRequest = z.output<typeof followupCreateRequestSchema>;
 export type FollowupProgramCreateRequest = z.output<typeof followupProgramCreateRequestSchema>;
-
-export type FollowupActivityProgressInput = z.output<
-  typeof followupActivityProgressInputSchema
-> & {
-  status: FollowupProgressStatus;
-};

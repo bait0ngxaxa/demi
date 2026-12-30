@@ -20,7 +20,3 @@ export type HospitalContactMutationActionState =
       message: string;
       fieldErrors?: Partial<Record<HospitalContactField, string>>;
     };
-
-export const initialHospitalContactMutationActionState: HospitalContactMutationActionState = {
-  status: "IDLE",
-};

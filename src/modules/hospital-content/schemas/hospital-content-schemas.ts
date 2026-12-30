@@ -234,10 +234,6 @@ export const hospitalContentReconcileSchema = withRequestBudget(z.object({
 }).strict(), "RECONCILE");
 export const hospitalContentLocatorSchema = uuidSchema;
 
-export type HospitalContentCreateInput = z.output<typeof hospitalContentCreateSchema>;
-export type HospitalContentEditInput = z.output<typeof hospitalContentEditSchema>;
-export type HospitalContentLifecycleInput = z.output<typeof hospitalContentPublishSchema>;
-
 export function hospitalContentFormEntriesToObject(
   entries: Iterable<readonly [string, FormDataEntryValue]>,
   command: HospitalContentCommand,
