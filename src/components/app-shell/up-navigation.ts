@@ -1,11 +1,13 @@
 import { pathnameOf, type MobileScreenKind } from "./mobile-screen-kind";
 import type { ApplicationWorkspaceContext } from "./navigation-types";
+import { clearOpeners, recordOpener } from "./page-opener";
 
 /*
  * ADR-0036 Up navigation. Next 16 drops custom `history.state` on its own push/replace, so history depth cannot be
  * tracked. Instead this module remembers, per document, the last in-app link click and whether it produced the
  * current URL. Up goes back in history only when that click came from the Up target itself; otherwise it pushes the
- * target. It therefore never leaves the app, for example after a deep link opened from LINE.
+ * target. It therefore never leaves the app, for example after a deep link opened from LINE. Each confirmed click also
+ * feeds page-opener.ts, which remembers where a patient page was opened from.
  */
 
 export type LinkArrival = { fromHref: string; toHref: string };
@@ -64,6 +66,7 @@ export function noteRouteChange(href: string): void {
   const currentHref = normalizeRoute(href);
   if (lastLinkArrival && !lastLinkArrival.confirmed && lastLinkArrival.toHref === currentHref) {
     lastLinkArrival = { ...lastLinkArrival, confirmed: true };
+    recordOpener(lastLinkArrival.fromHref, lastLinkArrival.toHref);
     return;
   }
   if (lastLinkArrival?.confirmed && lastLinkArrival.toHref === currentHref) return;
@@ -95,6 +98,7 @@ export function installUpNavigationTracking(target: Document): () => void {
       removeListeners();
       removeListeners = null;
       lastLinkArrival = null;
+      clearOpeners();
     }
   };
 }
@@ -116,6 +120,7 @@ export function navigateUp(parentHref: string, router: UpRouter, href: string): 
 
 type UpTargetInput = {
   kind: MobileScreenKind;
+  /** The page's back target (its opener or fallback), or else PageHeader's last linked breadcrumb. */
   breadcrumbHref: string | null;
   activeTabHref: string | null;
   pathname: string;

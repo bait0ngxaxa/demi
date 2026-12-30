@@ -89,9 +89,9 @@ export function careNextStepAction(relationshipId: string, nextStep: PatientCare
     case "AFTER":
       return { label: "บันทึกการประเมินสุดท้าย", href: `${programPath}#program-final` };
     case "PROGRAM":
-      return { label: "ดูภาพรวมบริการ", href: programPath };
+      return { label: "ไปจบโปรแกรม", href: `${programPath}#program-final` };
     case "ROUNDS_OVERVIEW":
-      return { label: "ดูภาพรวมบริการ", href: `${programPath}/rounds` };
+      return { label: "ดูการจัดบริการรายครั้ง", href: `${programPath}/rounds` };
   }
 }
 

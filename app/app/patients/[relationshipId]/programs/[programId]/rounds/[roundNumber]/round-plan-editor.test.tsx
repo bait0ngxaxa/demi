@@ -2,13 +2,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { RoundCompletionProvider } from "./round-completion";
 import { RoundPlanEditor, PlanItemControl } from "./round-plan-editor";
 import { CompleteRoundControl, SkipStepControl, UnskipStepControl } from "./round-step-controls";
 import { ROUND_ITEM_CATALOG, type RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
 
 const actions = vi.hoisted(() => ({ addRoundPlanItemAction: vi.fn(), removeRoundPlanItemAction: vi.fn(), markCustomItemDoneAction: vi.fn(), unmarkCustomItemDoneAction: vi.fn(), addProgramRoundAction: vi.fn(), completePatientProgramRoundAction: vi.fn(), recordPatientProgramRoundProfileAction: vi.fn(), skipPatientProgramRoundStepAction: vi.fn(), unskipPatientProgramRoundStepAction: vi.fn(), router: { refresh: vi.fn(), push: vi.fn() } }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => actions);
-vi.mock("next/navigation", () => ({ useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
 const target = { patientHospitalRelationshipId: "relationship", patientProgramId: "program", roundNumber: 7 };
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -23,6 +24,7 @@ beforeAll(() => {
 });
 afterEach(() => { act(() => root?.unmount()); container?.remove(); vi.clearAllMocks(); });
 function mount(element: React.ReactNode): void { container = document.createElement("div"); document.body.append(container); root = createRoot(container); act(() => root?.render(element)); }
+function mountCompletion(control: React.ReactNode): void { mount(<RoundCompletionProvider relationshipId="relationship" roundNumber={7}>{control}</RoundCompletionProvider>); }
 function click(label: string): void { const button = [...container.querySelectorAll("button")].find((node) => node.textContent === label); expect(button).toBeDefined(); act(() => button?.click()); }
 function clickIn(selector: string, label: string): void { const button = [...container.querySelectorAll<HTMLButtonElement>(`${selector} button`)].find((node) => node.textContent === label); expect(button).toBeDefined(); act(() => button?.click()); }
 async function submit(form: HTMLFormElement): Promise<void> { const submitter = form.querySelector<HTMLButtonElement>('button[type="submit"]'); await act(async () => { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }
@@ -172,7 +174,7 @@ describe("staff round plan controls", () => {
     expect(Object.fromEntries(payload.entries())).toEqual({ patientProgramId: "program", roundNumber: "7", submissionNonce: "undo-nonce", planItemId: "custom-undo" });
   });
   it("reviews done, skipped and both unfinished CUSTOM items before ending", () => {
-    mount(<CompleteRoundControl target={target} roundsHref="/rounds" submissionNonce="nonce" steps={[item("done", "DONE"), item("skipped", "SKIPPED"), item("custom-a"), item("custom-b")]} />);
+    mountCompletion(<CompleteRoundControl target={target} submissionNonce="nonce" steps={[item("done", "DONE"), item("skipped", "SKIPPED"), item("custom-a"), item("custom-b")]} />);
     click("จบบริการครั้งที่ 7");
     const dialog = container.querySelector("dialog");
     expect(dialog?.textContent).toContain("ทำแล้ว (1)");
@@ -187,7 +189,7 @@ describe("staff round plan controls", () => {
   it("allows canceling round completion, then submits the exact round and nonce once after review", async () => {
     let resolveAction: ((state: typeof success) => void) | undefined;
     actions.completePatientProgramRoundAction.mockReturnValueOnce(new Promise((resolve) => { resolveAction = resolve; }));
-    mount(<CompleteRoundControl target={target} roundsHref="/rounds" submissionNonce="completion-nonce" steps={[item("done", "DONE"), item("todo")] } />);
+    mountCompletion(<CompleteRoundControl target={target} submissionNonce="completion-nonce" steps={[item("done", "DONE"), item("todo")] } />);
     click("จบบริการครั้งที่ 7");
     clickIn("dialog", "ยกเลิก");
     expect(actions.completePatientProgramRoundAction).not.toHaveBeenCalled();
@@ -200,11 +202,11 @@ describe("staff round plan controls", () => {
     if (!(payload instanceof FormData)) throw new Error("Round completion payload was not FormData");
     expect(Object.fromEntries(payload.entries())).toEqual({ patientHospitalRelationshipId: "relationship", patientProgramId: "program", roundNumber: "7", submissionNonce: "completion-nonce" });
     await act(async () => { resolveAction?.(success); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(actions.router.push).toHaveBeenCalledWith("/rounds");
+    expect(actions.router.push).toHaveBeenCalledExactlyOnceWith("/app/patients/relationship");
   });
   it("recovers an unknown completion with the original nonce and FormData", async () => {
     actions.completePatientProgramRoundAction.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(success);
-    mount(<CompleteRoundControl target={target} roundsHref="/rounds" submissionNonce="completion-nonce" steps={[item("done", "DONE")]} />);
+    mountCompletion(<CompleteRoundControl target={target} submissionNonce="completion-nonce" steps={[item("done", "DONE")]} />);
     click("จบบริการครั้งที่ 7");
     clickIn("dialog", "จบบริการครั้งที่ 7");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -221,7 +223,7 @@ describe("staff round plan controls", () => {
     expect(secondPayload).toBeInstanceOf(FormData);
     if (!(secondPayload instanceof FormData)) throw new Error("Resent round completion payload was not FormData");
     expect(Object.fromEntries(secondPayload.entries())).toEqual(Object.fromEntries(firstPayload.entries()));
-    expect(actions.router.push).toHaveBeenCalledWith("/rounds");
+    expect(actions.router.push).toHaveBeenCalledExactlyOnceWith("/app/patients/relationship");
   });
   it("requires an OTHER skip note and keeps the dialog and original payload available after an unknown outcome", async () => {
     actions.skipPatientProgramRoundStepAction.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(success);

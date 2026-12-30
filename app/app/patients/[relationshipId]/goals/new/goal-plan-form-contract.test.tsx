@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Form ↔ server contract: the goal plan form posts exactly what GOAL_PLAN_FORM_FIELDS /
 // GOAL_PLAN_PROGRAM_FORM_FIELDS, the build*Input parsers and the request schemas accept.
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { BOOKLET_ONE_MONTH_PLAN_TEXT, BOOKLET_PLAN_TEXT, bookletV1GoalTemplate } from "@/modules/goals/domain/goal-templates/booklet-v1";
@@ -184,5 +185,24 @@ describe("Goal plan form ↔ goal plan server actions", () => {
         problemsAfterOneMonth: null,
       },
     });
+  });
+});
+
+describe("leaving the Goal Plan form without saving", () => {
+  const round = `/app/patients/${ids.relationship}/programs/${ids.program}/rounds/2`;
+  const program = `/app/patients/${ids.relationship}/programs/${ids.program}`;
+  const programScope = { kind: "program", relationshipId: ids.relationship, patientProgramId: ids.program, sourceFollowupId: null } as const;
+
+  it.each<[string, GoalPlanFormScope, string, string]>([
+    ["the same step of the round", { ...programScope, returnTo: `${round}?after=HEALTHY_PLAN` }, `${round}?step=HEALTHY_PLAN`, "ครั้งที่ 2"],
+    ["the summary", { ...programScope, returnTo: `${round}?step=SUMMARY` }, `${round}?step=SUMMARY`, "ครั้งที่ 2"],
+    ["the Program page without a round", { ...programScope, returnTo: null }, program, "รายละเอียดโปรแกรม"],
+    ["the history outside a Program", { kind: "relationship", relationshipId: ids.relationship }, `/app/patients/${ids.relationship}/goals`, "ประวัติแผนสุขภาพ"],
+  ])("returns Cancel and Close to %s", (_name, scope, href, label) => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(renderForm(scope));
+    expect([...host.querySelectorAll("a")].find((link) => link.textContent === "ยกเลิก")?.getAttribute("href")).toBe(href);
+    const crumb = [...host.querySelectorAll('nav[aria-label="ลำดับหน้า"] a')].at(-1);
+    expect([crumb?.getAttribute("href"), crumb?.textContent]).toEqual([href, label]);
   });
 });

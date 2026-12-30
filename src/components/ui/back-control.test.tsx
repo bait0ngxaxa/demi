@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+
+import { HospitalStatus, MembershipStatus, MembershipType, Profession, Role } from "@prisma/client";
+import { act } from "react";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AppShell } from "@/components/app-shell/app-shell";
+import { projectApplicationNavigation } from "@/components/app-shell/application-navigation";
+import { patientBackFallback, patientListBackFallback, resolveBackTarget, type BackFallback } from "@/components/app-shell/back-target";
+import { openerOf } from "@/components/app-shell/page-opener";
+import { installFormContractEnvironment } from "../../../tests/support/form-contract";
+
+import { BackButton } from "./back-control";
+import { PageHeader } from "./page-header";
+
+const navigation = vi.hoisted(() => ({ pathname: "/app", search: "", push: vi.fn<(href: string) => void>(), back: vi.fn<() => void>() }));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams(navigation.search),
+  useRouter: () => ({ push: navigation.push, back: navigation.back, refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+}));
+vi.mock("@/components/app-shell/logout-button", () => ({ LogoutButton: () => null }));
+
+const patientId = "11111111-1111-4111-8111-111111111111";
+const patient = `/app/patients/${patientId}`;
+const rounds = `${patient}/programs/22222222-2222-4222-8222-222222222222/rounds`;
+const round = `${rounds}/3`;
+const services = "/app/services?hospitalId=H&stage=IN_PROGRAM&page=2";
+const list = "/app/patients?hospitalId=H";
+
+const shellNavigation = projectApplicationNavigation({
+  userId: "u", personId: "p", roles: [Role.HOSPITAL], osmHospitalRelationships: [],
+  hospitalMemberships: [{ hospitalId: "H", membershipType: MembershipType.OWNER, profession: Profession.NURSE, status: MembershipStatus.ACTIVE, hospitalStatus: HospitalStatus.ACTIVE }],
+}, []);
+
+/** Two pages of the real shape: a round (or any patient subpage) and the patient page, plus one page without `back`. */
+function Page({ onBreadcrumbClick, pending = false }: { onBreadcrumbClick?: React.MouseEventHandler<HTMLAnchorElement>; pending?: boolean }): React.JSX.Element {
+  const isPatient = navigation.pathname === patient;
+  const back: BackFallback | undefined = isPatient ? patientListBackFallback(list, false)
+    : navigation.pathname.startsWith(`${patient}/`) ? patientBackFallback(patientId) : undefined;
+  return (
+    <>
+      <PageHeader
+        back={back}
+        breadcrumbs={isPatient
+          ? [{ href: list, label: "รายชื่อผู้ป่วยของโรงพยาบาล" }, { label: "รายละเอียดผู้ป่วย" }]
+          : [{ href: patient, label: "รายละเอียดผู้ป่วย" }, { href: rounds, label: "การจัดบริการรายครั้ง" }, { label: "ครั้งที่ 3" }]}
+        onBreadcrumbClick={onBreadcrumbClick}
+        title="หน้า"
+      />
+      {back ? <BackButton {...back} /> : null}
+      {pending ? <button aria-busy="true" disabled type="button">กำลังบันทึก</button> : null}
+    </>
+  );
+}
+
+let container: HTMLDivElement;
+let root: Root | undefined;
+/** Called for every render: the mocked router hooks do not re-render an element that stayed the same. */
+let page: () => React.ReactNode;
+
+const shell = (): React.JSX.Element => <AppShell displayName="ผู้ดูแล" navigation={shellNavigation} roleLabels={[]}>{page()}</AppShell>;
+
+/** The router lands on `href`. */
+function land(href: string): void {
+  const url = new URL(href, "http://app.invalid");
+  navigation.pathname = url.pathname;
+  navigation.search = url.searchParams.toString();
+  window.history.pushState(null, "", href);
+  act(() => root?.render(shell()));
+}
+
+function click(element: Element | null | undefined): void {
+  if (!element) throw new Error("Missing element");
+  act(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
+}
+
+/** Clicks an in-page link, without its route change. */
+function clickLink(href: string): void {
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  anchor.addEventListener("click", (event) => event.preventDefault());
+  container.append(anchor);
+  click(anchor);
+  anchor.remove();
+}
+
+function follow(href: string): void {
+  clickLink(href);
+  land(href);
+}
+
+function open(href: string): void {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  land(href);
+}
+
+const bar = () => container.querySelector<HTMLAnchorElement>("[data-mobile-top-bar] a[data-up-navigation]");
+const headerBack = () => container.querySelector<HTMLAnchorElement>("[data-header-back]");
+const button = () => container.querySelector<HTMLAnchorElement>("[data-back-button]");
+const targets = () => [bar(), headerBack(), button()].map((link) => link?.getAttribute("href"));
+const crumbs = () => [...container.querySelectorAll('nav[aria-label="ลำดับหน้า"] li')].map((item) => item.textContent?.replace(/^\//u, ""));
+
+installFormContractEnvironment();
+
+beforeEach(() => {
+  navigation.push.mockReset();
+  navigation.back.mockReset();
+  page = () => <Page />;
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  root = undefined;
+  container.remove();
+});
+
+describe("back control", () => {
+  it("offers the opener in the top bar, the header and the page's button", () => {
+    open(services);
+    follow(round);
+    expect(targets()).toEqual([services, services, services]);
+    expect([headerBack()?.textContent, button()?.textContent]).toEqual(["กลับไปรายการจัดบริการ", "กลับไปรายการจัดบริการ"]);
+    expect(bar()?.getAttribute("aria-label")).toBe("ปิด");
+    expect(crumbs()).toEqual(["รายละเอียดผู้ป่วย", "การจัดบริการรายครั้ง", "ครั้งที่ 3"]);
+  });
+
+  it("falls back to the patient page on a direct arrival, and offers that page once", () => {
+    open(round);
+    expect(targets()).toEqual([patient, patient, patient]);
+    expect(headerBack()?.textContent).toBe("กลับไปรายละเอียดผู้ป่วย");
+    expect(crumbs()).toEqual(["การจัดบริการรายครั้ง", "ครั้งที่ 3"]);
+    click(bar());
+    expect(navigation.push).toHaveBeenCalledExactlyOnceWith(patient);
+    expect(navigation.back).not.toHaveBeenCalled();
+  });
+
+  it("changes from the fallback once the route change confirms the opener", () => {
+    open(services);
+    clickLink(round);
+    expect(openerOf(round)).toBeNull();
+    land(round);
+    expect(openerOf(round)).toBe(services);
+    expect(headerBack()?.getAttribute("href")).toBe(services);
+  });
+
+  it("goes back in history only straight from the opener", () => {
+    open(services);
+    follow(round);
+    click(button());
+    expect(navigation.back).toHaveBeenCalledOnce();
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it("asks first while an action is pending", () => {
+    page = () => <Page pending />;
+    open(round);
+    for (const control of [bar, headerBack, button]) {
+      navigation.push.mockReset();
+      click(control());
+      expect(navigation.push).not.toHaveBeenCalled();
+      click([...container.querySelectorAll("dialog[open] button")].find(({ textContent }) => textContent === "เปลี่ยนหน้า"));
+      expect(navigation.push).toHaveBeenCalledExactlyOnceWith(patient);
+    }
+  });
+
+  it("lets the page's exit guard handle the header's control", () => {
+    const guard = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    page = () => <Page onBreadcrumbClick={guard} />;
+    open(round);
+    click(headerBack());
+    click(bar());
+    expect(guard).toHaveBeenCalledTimes(2);
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it("renders the fallback on the server and hydrates without a mismatch", () => {
+    open(services);
+    follow(round);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(<BackButton {...patientBackFallback(patientId)} />);
+    expect(host.querySelector("a")?.getAttribute("href")).toBe(patient);
+    let hydrated: Root | undefined;
+    act(() => { hydrated = hydrateRoot(host, <BackButton {...patientBackFallback(patientId)} />); });
+    expect(host.querySelector("a")?.getAttribute("href")).toBe(services);
+    expect(errors).not.toHaveBeenCalled();
+    act(() => hydrated?.unmount());
+    errors.mockRestore();
+  });
+
+  it("forgets every opener when the shell unmounts", () => {
+    open(services);
+    follow(round);
+    act(() => root?.unmount());
+    root = undefined;
+    expect(openerOf(round)).toBeNull();
+  });
+});
+
+describe("chains", () => {
+  it("returns to the same page and filter of จัดบริการ after two steps", () => {
+    open(services);
+    follow(round);
+    follow(`${round}?step=PAM`);
+    follow(`${round}?step=PROMS`);
+    click(bar());
+    expect(navigation.push).toHaveBeenCalledExactlyOnceWith(services);
+  });
+
+  it("goes round, patient page, จัดบริการ when the patient page was between them", () => {
+    open(services);
+    follow(patient);
+    follow(round);
+    click(bar());
+    expect(navigation.back).toHaveBeenCalledOnce();
+    // Browser history, not a link: the map stays as it was.
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    land(patient);
+    expect(headerBack()?.textContent).toBe("กลับไปรายการจัดบริการ");
+    click(bar());
+    expect(navigation.push).toHaveBeenCalledExactlyOnceWith(services);
+  });
+
+  it("never records the back control itself", () => {
+    open(round);
+    click(bar());
+    land(patient);
+    expect(openerOf(patient)).toBeNull();
+    expect(bar()?.getAttribute("href")).toBe(list);
+  });
+});
+
+describe("labels", () => {
+  it.each([
+    [services, "กลับไปรายการจัดบริการ"],
+    ["/app/patients?page=2", "กลับไปรายชื่อผู้ป่วย"],
+    ["/app/patients/assigned", "กลับไปผู้ป่วยที่ดูแล"],
+    [`${patient}?tab=history`, "กลับไปรายละเอียดผู้ป่วย"],
+    [rounds, "กลับไปการจัดบริการรายครั้ง"],
+    [rounds.replace(/\/rounds$/u, ""), "กลับไปรายละเอียดโปรแกรม"],
+  ])("names %s", (opener, label) => {
+    expect(resolveBackTarget(opener, { fallbackHref: "/app", fallbackLabel: "?" })).toEqual({ href: opener, label });
+  });
+
+  it("keeps the network list's meaning for a network read, opened from it or not", () => {
+    const fallback = patientListBackFallback(list, true);
+    expect(fallback.fallbackLabel).toBe("กลับไปรายชื่อผู้ป่วยของลูกข่าย");
+    expect(resolveBackTarget("/app/patients?page=2", fallback)).toEqual({ href: "/app/patients?page=2", label: fallback.fallbackLabel });
+    expect(patientListBackFallback(list, false).fallbackLabel).toBe("กลับไปรายชื่อผู้ป่วย");
+    expect(patientListBackFallback("/app/patients/assigned", false).fallbackLabel).toBe("กลับไปผู้ป่วยที่ดูแล");
+  });
+});

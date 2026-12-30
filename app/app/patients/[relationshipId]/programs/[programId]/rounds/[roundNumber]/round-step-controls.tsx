@@ -18,12 +18,13 @@ import {
   type PatientProgramRoundActionState,
 } from "@/modules/patient-program-rounds/transport/action-state";
 import {
-  completePatientProgramRoundAction,
   recordPatientProgramRoundProfileAction,
   skipPatientProgramRoundStepAction,
   unskipPatientProgramRoundStepAction,
 } from "@/modules/patient-program-rounds/transport/server-actions";
 import { formatThaiServiceDate, type ServiceDateWarning } from "@/shared/save-warnings/save-warning";
+
+import { useRoundCompletion } from "./round-completion";
 
 type RoundTarget = {
   patientHospitalRelationshipId: string;
@@ -292,26 +293,20 @@ function toOutcome(state: PatientProgramRoundActionState): ConfirmableActionOutc
 /** A service date the round keeps once it ends, with the warnings the same date gives when it is saved. */
 export type RoundServiceDateReview = { serviceDate: string; warnings: readonly ServiceDateWarning[] };
 
-/** SR-D4: "จบบริการครั้งที่ n" after confirming that the round becomes read-only. */
+/** SR-D4: "จบบริการครั้งที่ n" after confirming that the round becomes read-only; RoundCompletionProvider handles the result. */
 export function CompleteRoundControl({
-  roundsHref,
   serviceDates = [],
   steps = [],
   submissionNonce,
   target,
 }: {
-  roundsHref: string;
   /** Information only: ending the round needs no confirmation of its own. */
   serviceDates?: readonly RoundServiceDateReview[];
   steps?: readonly RoundStepState[];
   submissionNonce: string;
   target: RoundTarget;
 }): React.JSX.Element {
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundActionState, FormData>(
-    completePatientProgramRoundAction,
-    initialPatientProgramRoundActionState,
-  );
-  useAfterWrite(state, roundsHref);
+  const { state, action, pending, unknownOutcome, resendUnconfirmed } = useRoundCompletion();
 
   return (
     <ConfirmableActionForm

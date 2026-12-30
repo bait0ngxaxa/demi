@@ -32,7 +32,7 @@ Nothing.
 | --- | --- | --- | --- |
 | H-25 | Count successful LINE password-recovery requests per IP. | `requestLinePasswordRecovery` records only failures; the per-account cap is 3 per hour. | Engineering |
 | H-26 | Remove code with no caller. | `src/modules/family/transport/family-management-page-context.ts`; the Server Actions `getActorContextAction` and `setHospitalMembershipReportExportGrantAction`; unreferenced exports, many named `*Internals`. | Engineering |
-| H-27 | Regenerate the tutorial videos after the sidebar and sign-in redesign (#148, #149). | `scripts/tutorials` last changed in #113. | Engineering |
+| H-27 | Regenerate the tutorial videos after the sidebar and sign-in redesign (#148, #149) and the return to the page a round was opened from (ADR-0036). | The scenarios follow the current screens; the published videos do not. | Engineering |
 | H-28 | Script CSP with nonces, tested in LIFF. | `next.config.ts` sets only `frame-ancestors`, `base-uri` and `object-src`. | Engineering |
 | H-29 | Forward the user's IP to Supabase Auth (`Sb-Forwarded-For`). | All users share the VPS address in Supabase's per-IP limits; [RATE_LIMIT_OPERATIONS](./operations/RATE_LIMIT_OPERATIONS.md) raises the limit as the interim step. | Engineering |
 | H-30 | Run the app with a DML-only database role instead of `postgres`. | The app connects as the table owner, so RLS does not apply to it. | Engineering, Operator |

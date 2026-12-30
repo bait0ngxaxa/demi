@@ -253,8 +253,8 @@ describe("CT-2 จัดบริการ workspace view", () => {
     [{ type: "ROUND", programId, roundNumber: 3, state: "NOT_STARTED" }, "เริ่มครั้งที่ 3", `${programPath}/rounds/3`],
     [{ type: "ROUND", programId, roundNumber: 2, state: "IN_PROGRESS" }, "ทำต่อครั้งที่ 2", `${programPath}/rounds/2`],
     [{ type: "AFTER", programId }, "บันทึกการประเมินสุดท้าย", `${programPath}#program-final`],
-    [{ type: "PROGRAM", programId }, "ดูภาพรวมบริการ", programPath],
-    [{ type: "ROUNDS_OVERVIEW", programId }, "ดูภาพรวมบริการ", `${programPath}/rounds`],
+    [{ type: "PROGRAM", programId }, "ไปจบโปรแกรม", `${programPath}#program-final`],
+    [{ type: "ROUNDS_OVERVIEW", programId }, "ดูการจัดบริการรายครั้ง", `${programPath}/rounds`],
   ])("links next step %j as the primary action", (nextStep, label, href) => {
     expect(careNextStepAction(relationshipId, nextStep)).toEqual({ label, href });
     const row = render({ result: page({ items: [item({ nextStep })] }) });

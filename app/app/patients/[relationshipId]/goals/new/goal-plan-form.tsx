@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
+import { roundNumberOfReturnPath, sameRoundStepPath } from "@/modules/patient-program-rounds/presentation/round-return-path";
 import type {
   GoalActivityDefinition,
   GoalTemplate,
@@ -220,6 +221,8 @@ export function GoalPlanForm({
   const relationshipId = scope.relationshipId;
   const programId = scope.kind === "program" ? scope.patientProgramId : null;
   const returnTo = scope.kind === "program" ? (scope.returnTo ?? null) : null;
+  // Leaving without saving goes back to the step the form was opened from, not to the next unresolved one.
+  const cancelHref = returnTo ? sameRoundStepPath(returnTo) : null;
   const submitAction =
     scope.kind === "program" ? submitGoalPlanForProgramAction : submitGoalPlanAction;
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<GoalPlanActionState, FormData>(
@@ -363,6 +366,7 @@ export function GoalPlanForm({
                   href: `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(scope.patientProgramId)}`,
                   label: "รายละเอียดโปรแกรม",
                 },
+                ...(returnTo && cancelHref ? [{ href: cancelHref, label: `ครั้งที่ ${roundNumberOfReturnPath(returnTo)}` }] : []),
                 { label: "สร้างแผนสุขภาพ" },
               ]
             : [
@@ -683,9 +687,9 @@ export function GoalPlanForm({
             <Link
               className="inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
               href={
-                scope.kind === "program"
+                cancelHref ?? (scope.kind === "program"
                   ? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(scope.patientProgramId)}`
-                  : `/app/patients/${encodeURIComponent(relationshipId)}/goals`
+                  : `/app/patients/${encodeURIComponent(relationshipId)}/goals`)
               }
             >
               ยกเลิก

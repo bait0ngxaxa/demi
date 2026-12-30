@@ -107,6 +107,13 @@ describe("new screening: OSM-SCREENING-IN-ROUND1 round-1 hint", () => {
     expect(mocks.report).toHaveBeenCalledTimes(reported ? 2 : 0);
   });
 
+  it("closes the chooser to the open round with a programId, and to the history without one", async () => {
+    mocks.getOverview.mockResolvedValue({ rounds: [{ roundNumber: 1, state: "COMPLETED" }, { roundNumber: 2, state: "IN_PROGRESS" }] });
+    const closeTarget = (root: HTMLElement) => [...root.querySelectorAll('nav[aria-label="ลำดับหน้า"] a')].at(-1)?.getAttribute("href");
+    expect(closeTarget(await render({ programId }))).toBe(`/app/patients/${relationshipId}/programs/${programId}/rounds/2`);
+    expect(closeTarget(await render({}))).toBe(`/app/patients/${relationshipId}/screenings`);
+  });
+
   it("does not swallow a lost session", async () => {
     mocks.getGap.mockRejectedValue(new UnauthenticatedError());
     await expect(render({ instrument: "PAM" })).rejects.toBeInstanceOf(UnauthenticatedError);

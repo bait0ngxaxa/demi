@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { patientBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { buttonClassName } from "@/components/ui/button";
@@ -84,6 +86,7 @@ export function PatientProgramDetailView({
             <StatusBadge variant={statusVariant(detail.status)}>{statusLabel(detail.status)}</StatusBadge>
           </div>
         }
+        back={patientBackFallback(relationshipId)}
         breadcrumbs={[
           { href: `/app/patients/${encodeURIComponent(relationshipId)}`, label: "รายละเอียดผู้ป่วย" },
           { label: "รายละเอียดโปรแกรม" },
@@ -218,12 +221,7 @@ export function PatientProgramDetailView({
           </p>
         </details>
 
-        <Link
-          className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          href={`/app/patients/${encodeURIComponent(relationshipId)}`}
-        >
-          กลับไปยังรายละเอียดผู้ป่วย
-        </Link>
+        <BackButton {...patientBackFallback(relationshipId)} size="compact" />
       </div>
     </div>
   );

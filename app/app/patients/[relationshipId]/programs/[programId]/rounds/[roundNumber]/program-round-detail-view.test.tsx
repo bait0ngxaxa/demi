@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 // Client children with Server Actions are out of this view test's scope.
 vi.mock("./round-plan-editor", () => ({ RoundPlanEditor: () => null, PlanItemControl: () => null }));
 vi.mock("./round-step-controls", () => ({
@@ -17,21 +18,21 @@ vi.mock("./round-vitals-form", () => ({ RoundVitalsForm: () => null }));
 vi.mock("./round-review-button", () => ({ RoundReviewButton: () => null }));
 vi.mock("./round-achieve-score-form", () => ({ RoundAchieveScoreForm: () => null }));
 vi.mock("../../service-one-workspace", () => ({ ServiceOneToolStep: ({ surface }: { surface?: string }) => <div data-tool-surface={surface} /> }));
-// The bar needs the shell's screen context; exposing the href PageHeader hands it is enough to check Close.
+// The bar needs the shell's screen context; exposing the fallback PageHeader hands it is enough to check Close.
 vi.mock("@/components/ui/mobile-top-bar", () => ({
-  MobileTopBar: ({ breadcrumbHref }: { breadcrumbHref: string | null }) => <span data-close-target={breadcrumbHref ?? ""} />,
+  MobileTopBar: ({ back }: { back?: { fallbackHref: string } }) => <span data-close-target={back?.fallbackHref ?? ""} />,
 }));
 
 import { resolveMobileScreenKind } from "@/components/app-shell/mobile-screen-kind";
-import { resolveUpTarget } from "@/components/app-shell/up-navigation";
 import { toFollowupRoundNumber } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { roundGuideline, roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
+import { parseRoundReturnPath, sameRoundStepPath } from "@/modules/patient-program-rounds/presentation/round-return-path";
 import {
   buildProgramRoundDetail,
   type ProgramRoundRecord,
 } from "@/modules/patient-program-rounds/services/round-query-service";
 
-import { ProgramRoundDetailView } from "./program-round-detail-view";
+import { ProgramRoundDetailView, type RoundCurrentStep } from "./program-round-detail-view";
 
 const relationshipId = "22222222-2222-4222-8222-222222222222";
 const programId = "33333333-3333-4333-8333-333333333333";
@@ -140,7 +141,7 @@ describe("round page follow-up card (rounds 3+)", () => {
     expect(html).toContain("ครั้งนี้บันทึกการติดตามการฝึกซ้อมพฤติกรรม");
     expect(html).toContain(START_LABEL);
     expect(html).toContain(
-      `/app/patients/${relationshipId}/programs/${programId}/followups/new?sourceGoalPlanId=${planId}&amp;returnTo=${encodeURIComponent(`/app/patients/${relationshipId}/programs/${programId}/rounds/3`)}`,
+      `/app/patients/${relationshipId}/programs/${programId}/followups/new?sourceGoalPlanId=${planId}&amp;returnTo=${encodeURIComponent(`/app/patients/${relationshipId}/programs/${programId}/rounds/3?step=SUMMARY`)}`,
     );
   });
 
@@ -190,18 +191,42 @@ function renderStep(record: ProgramRoundRecord, roundNumber: number, stepIndex: 
 }
 
 describe("M5-3 round step page as a mobile flow (R2)", () => {
-  const roundsPath = `/app/patients/${relationshipId}/programs/${programId}/rounds`;
+  const patientPath = `/app/patients/${relationshipId}`;
+  const roundsPath = `${patientPath}/programs/${programId}/rounds`;
 
-  it("is a flow whose Close returns to the rounds list; the rounds list stays a stack", () => {
+  it("is a flow whose Close falls back to the patient page; the rounds list stays a stack", () => {
     const host = document.createElement("div");
     host.innerHTML = render(program([]), 1);
-    const breadcrumbHref = host.querySelector("[data-close-target]")?.getAttribute("data-close-target") ?? null;
     const kind = resolveMobileScreenKind(`${roundsPath}/1`, []);
 
     expect(kind).toBe("flow");
     expect(resolveMobileScreenKind(roundsPath, [])).toBe("stack");
-    expect(breadcrumbHref).toBe(roundsPath);
-    expect(resolveUpTarget({ kind, breadcrumbHref, activeTabHref: "/app/patients/assigned", pathname: `${roundsPath}/1`, workspace: null })).toBe(roundsPath);
+    expect(host.querySelector("[data-close-target]")?.getAttribute("data-close-target")).toBe(patientPath);
+    expect(host.querySelector("[data-back-button]")?.getAttribute("href")).toBe(patientPath);
+    expect(host.querySelector("[data-back-button]")?.textContent).toBe("กลับไปรายละเอียดผู้ป่วย");
+  });
+
+  it("opens the Follow-up from the card with a returnTo for the current step, a CUSTOM one included", () => {
+    const record = program([1, 2]);
+    const customId = "44444444-4444-4444-8444-444444444444";
+    record.rounds.find(({ roundNumber }) => roundNumber === 3)?.planItems.push({
+      id: customId, stepCode: "CUSTOM", customTitle: "ยืดเหยียด", origin: "STAFF", doneNote: null, position: 99, removedAt: null, doneAt: null, doneByUser: null,
+    } as unknown as ProgramRoundRecord["rounds"][number]["planItems"][number]);
+    const cardReturnPath = (stepKey: string): string | null => {
+      const detail = buildProgramRoundDetail(record, 3, { displayName: "สมชาย ผู้ป่วย" }, { canManage: true });
+      const host = document.createElement("div");
+      host.innerHTML = renderToStaticMarkup(
+        <ProgramRoundDetailView currentStep={stepKey as RoundCurrentStep} detail={detail} nonces={nonces} todayServiceDate="2026-10-21" />,
+      );
+      const card = [...host.querySelectorAll("a")].find((link) => link.textContent === START_LABEL);
+      return parseRoundReturnPath(new URL(card?.getAttribute("href") ?? "", "http://app.invalid").searchParams.get("returnTo"));
+    };
+
+    expect(cardReturnPath("VITALS")).toBe(`${roundsPath}/3?after=VITALS`);
+    expect(cardReturnPath("SUMMARY")).toBe(`${roundsPath}/3?step=SUMMARY`);
+    const custom = cardReturnPath(customId);
+    expect(custom).toBe(`${roundsPath}/3?after=${customId}`);
+    expect(sameRoundStepPath(custom ?? "")).toBe(`${roundsPath}/3?step=${customId}`);
   });
 
   it("keeps the footer's next-step link and href", () => {

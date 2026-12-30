@@ -13,7 +13,7 @@ vi.mock("react", async (importOriginal) => ({
   ...await importOriginal<typeof import("react")>(),
   useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false],
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/modules/patient-program/transport/server-actions", () => ({
   openPatientProgramAction: vi.fn(), completePatientProgramAction: vi.fn(),
 }));
@@ -113,11 +113,12 @@ describe("Patient care journey and Program workspace", () => {
     }
     const patientHref = `href="/app/patients/${relationshipId}"`;
     const breadcrumbs = html.match(/<nav aria-label="ลำดับหน้า"[^>]*>[\s\S]*?<\/nav>/u)?.[0] ?? "";
-    // ADR-0036: below lg the mobile top bar carries Up to this same breadcrumb; PageHeader has no back link.
-    expect(breadcrumbs).not.toMatch(/<nav[^>]*><a/u);
-    expect(breadcrumbs).toMatch(new RegExp(`<ol[^>]*lg:flex[^>]*>[\\s\\S]*?<a[^>]*${patientHref}`, "u"));
-    expect(html.replace(breadcrumbs, "").match(new RegExp(patientHref, "gu"))).toHaveLength(1);
-    expect(html.match(/กลับไปยังรายละเอียดผู้ป่วย/gu)).toHaveLength(1);
+    // ADR-0036: the patient page is the back target, so the breadcrumbs do not offer it a second time.
+    expect(breadcrumbs).not.toContain(patientHref);
+    expect(breadcrumbs).toContain("รายละเอียดโปรแกรม");
+    expect(html.match(new RegExp(patientHref, "gu"))).toHaveLength(2);
+    // The back control at the top (from lg) and at the bottom of the page.
+    expect(html.match(/กลับไปรายละเอียดผู้ป่วย/gu)).toHaveLength(2);
     expect(html).toContain("ไม่ต้องทำตามลำดับ");
     expect(html).toContain("ยังไม่มีบันทึกกิจกรรม");
     expect(html).toContain("ยังไม่มีแผนสุขภาพ");

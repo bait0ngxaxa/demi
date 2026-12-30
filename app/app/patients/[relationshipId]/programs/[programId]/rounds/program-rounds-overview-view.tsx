@@ -2,6 +2,7 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { AddProgramRoundControl } from "./[roundNumber]/round-plan-editor";
 
+import { patientBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
 import { buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -32,6 +33,7 @@ export function ProgramRoundsOverviewView({
             {overview.programStatus === "ACTIVE" ? "กำลังดำเนินการ" : "เสร็จสิ้นแล้ว"}
           </StatusBadge>
         }
+        back={patientBackFallback(relationshipId)}
         breadcrumbs={[
           { href: `/app/patients/${encodeURIComponent(relationshipId)}`, label: "รายละเอียดผู้ป่วย" },
           { href: programPath, label: "รายละเอียดโปรแกรม" },

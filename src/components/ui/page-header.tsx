@@ -1,26 +1,28 @@
-import Link from "next/link";
 import type { MouseEventHandler, ReactNode } from "react";
 
 import { CanonicalArtwork } from "@/components/artwork/canonical-artwork";
+import type { BackFallback } from "@/components/app-shell/back-target";
 import type { MobileNavigationIcon } from "@/components/app-shell/mobile-tab-projection";
 import { PAGE_HEADER_ARTWORK, PAGE_HEADER_GLYPH_TILE } from "@/components/artwork/header-artwork-size";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
+import { BackBreadcrumbRow } from "./back-control";
+import { BreadcrumbTrail, type PageHeaderBreadcrumb } from "./breadcrumb-trail";
 import { classNames } from "./class-names";
 import { HeaderBackdrop, HeaderTile } from "./header-depth";
 import { MobileTopBar } from "./mobile-top-bar";
 import { PageHeaderGlyphTile } from "./page-header-glyph-tile";
 import { PersonNameText } from "./person-name-text";
 
-type PageHeaderBreadcrumb = {
-  label: string;
-  href?: string;
-};
-
 type PageHeaderProps = {
   title: string;
   description?: string;
   breadcrumbs?: readonly PageHeaderBreadcrumb[];
+  /**
+   * Opts in to going back to the page this one was opened from, or to this fallback when that is unknown (ADR-0036):
+   * the Up/Close target below lg and "‹ กลับไป…" before the breadcrumbs from lg.
+   */
+  back?: BackFallback;
   actions?: ReactNode;
   /** Hides `actions` below lg, for a badge that only repeats what the mobile tab already says. */
   hideActionsBelowLg?: boolean;
@@ -47,6 +49,7 @@ export function PageHeader({
   title,
   description,
   breadcrumbs,
+  back,
   actions,
   hideActionsBelowLg = false,
   context,
@@ -56,7 +59,6 @@ export function PageHeader({
   titleIsPersonName = false,
 }: PageHeaderProps): React.JSX.Element {
   const upHref = breadcrumbs?.findLast(({ href }) => Boolean(href))?.href ?? null;
-  const breadcrumbFocus = "focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-header-surface";
   const heading = (
     <h1 className={classNames(titleIsPersonName ? undefined : "text-balance", "min-w-0 flex-1 break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl", (artwork ? PAGE_HEADER_ARTWORK : PAGE_HEADER_GLYPH_TILE).titleClassName)}>
       {titleIsPersonName ? <PersonNameText name={title} /> : title}
@@ -65,29 +67,14 @@ export function PageHeader({
 
   return (
     <>
-      <MobileTopBar breadcrumbHref={upHref} onBreadcrumbClick={onBreadcrumbClick} title={title} />
+      <MobileTopBar back={back} breadcrumbHref={upHref} onBreadcrumbClick={onBreadcrumbClick} title={title} />
       <header className="relative rounded-[16px] border border-header-border bg-header-surface px-5 pb-5 pt-5 sm:px-6 lg:px-7 lg:pb-6 lg:pt-5">
         <HeaderBackdrop />
-        {breadcrumbs?.length ? (
+        {back ? (
+          <BackBreadcrumbRow back={back} breadcrumbs={breadcrumbs ?? []} onBreadcrumbClick={onBreadcrumbClick} />
+        ) : breadcrumbs?.length ? (
           <nav aria-label="ลำดับหน้า" className="relative mb-4 hidden lg:block">
-            <ol className="hidden flex-wrap items-center gap-2 text-sm leading-6 text-header-muted lg:flex">
-              {breadcrumbs.map((breadcrumb, index) => (
-                <li className="flex min-w-0 max-w-full items-start gap-2" key={`${breadcrumb.label}-${index}`}>
-                  {index > 0 ? <span aria-hidden="true" className="inline-flex min-h-11 shrink-0 items-center">/</span> : null}
-                  {breadcrumb.href ? (
-                    <Link
-                      className={classNames("inline-flex min-h-11 min-w-0 items-center break-words font-semibold text-brand-strong underline decoration-brand-pale underline-offset-4 hover:text-brand", breadcrumbFocus)}
-                      href={breadcrumb.href}
-                      onClick={onBreadcrumbClick}
-                    >
-                      {breadcrumb.label}
-                    </Link>
-                  ) : (
-                    <span aria-current={index === breadcrumbs.length - 1 ? "page" : undefined} className="inline-flex min-h-11 min-w-0 items-center break-words">{breadcrumb.label}</span>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <BreadcrumbTrail breadcrumbs={breadcrumbs} onBreadcrumbClick={onBreadcrumbClick} />
           </nav>
         ) : null}
         <div className="relative flex min-w-0 flex-wrap items-end justify-between gap-5">

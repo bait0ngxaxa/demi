@@ -46,6 +46,7 @@ const goalPlans = [{
 }];
 const success = { status: "SUCCESS", result: { followupId: "followup", patientHospitalRelationshipId: "relationship", roundNumber: 3 } } as const;
 const returnTo = "/app/patients/11111111-1111-4111-8111-111111111111/programs/22222222-2222-4222-8222-222222222222/rounds/3?after=VITALS";
+const sameStep = returnTo.replace("?after=", "?step=");
 
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -247,8 +248,35 @@ describe("Program follow-up progress and success rate (D1/D2)", () => {
     expect(container.textContent).toContain("ต้องมีแผนสุขภาพก่อนบันทึกการติดตามผล");
     expect(container.textContent).toContain("สร้างแผนสุขภาพในครั้งที่ 2 ก่อน");
     const back = [...container.querySelectorAll("a")].find((link) => link.textContent === "กลับไปหน้าครั้งบริการ");
-    expect(back?.getAttribute("href")).toBe(returnTo);
+    expect(back?.getAttribute("href")).toBe(sameStep);
     expect([...container.querySelectorAll("button")].some((button) => button.textContent === "บันทึกการติดตามผล")).toBe(false);
+  });
+});
+
+describe("leaving the Follow-up form without saving", () => {
+  const cancelHref = () => [...container.querySelectorAll("a")].find((link) => link.textContent === "ยกเลิก")?.getAttribute("href");
+  const lastBreadcrumb = () => [...container.querySelectorAll('nav[aria-label="ลำดับหน้า"] a')].at(-1);
+
+  it.each([
+    ["the step it was opened from", returnTo, sameStep],
+    ["the summary", returnTo.replace("?after=VITALS", "?step=SUMMARY"), returnTo.replace("?after=VITALS", "?step=SUMMARY")],
+    ["a CUSTOM step", returnTo.replace("VITALS", "33333333-3333-4333-8333-333333333333"), sameStep.replace("VITALS", "33333333-3333-4333-8333-333333333333")],
+  ])("returns Cancel and Close to %s", (_name, planReturnTo, expected) => {
+    mountProgram({ planReturnTo });
+    expect(cancelHref()).toBe(expected);
+    expect(lastBreadcrumb()?.getAttribute("href")).toBe(expected);
+    expect(lastBreadcrumb()?.textContent).toBe("ครั้งที่ 3");
+  });
+
+  it("keeps the Program page, or the history outside a Program, without a round", () => {
+    mountProgram();
+    expect(cancelHref()).toBe("/app/patients/relationship/programs/program");
+    expect(lastBreadcrumb()?.getAttribute("href")).toBe(cancelHref());
+    act(() => root?.unmount());
+    container.remove();
+    mountRelationship();
+    expect(cancelHref()).toBe("/app/patients/relationship/followups");
+    expect(lastBreadcrumb()?.getAttribute("href")).toBe(cancelHref());
   });
 });
 

@@ -90,9 +90,11 @@ export async function record({ browser, base, storageState, resolveRoute }, scen
         : landmark === "timeline" ? page.getByRole("list", { name: "ขั้นตอนของครั้งนี้", exact: true })
         : landmark === "main" ? page.getByRole("main") : page;
       const label = mobile && phone ? phone : name;
-      // Two links share the same name. Only the summary returns to the unfiltered round.
-      if (landmark === "followupSummary") return scope.getByRole("link", { name: label, exact: true })
-        .and(page.locator('a[href$="%2Frounds%2F3"]'));
+      // Two links share the same name and destination. The summary card comes before the step's own link.
+      if (landmark === "followupSummary") return scope.getByRole("link", { name: label, exact: true }).first();
+      // From lg the page header names the same destination as the page's own back button.
+      if (landmark === "backButton") return scope.getByRole("link", { name: label, exact: true })
+        .and(page.locator("[data-back-button]"));
       if (role === "label") return scope.getByLabel(label, { exact: true });
       if (role === "status") return scope.getByRole("status").filter({ hasText: label });
       if (role === "text") return scope.getByText(label, { exact: true });

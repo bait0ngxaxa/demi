@@ -104,7 +104,7 @@ describe("M5-2 rounds (P3: one list, vertical below lg)", () => {
     const nav = host.querySelector('nav[aria-label="หน้าที่เกี่ยวกับโปรแกรมปัจจุบัน"]');
 
     expect([...(nav?.querySelectorAll("a") ?? [])].map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["ดูการจัดบริการทั้งหมด", `${programPath}/rounds`],
+      ["ดูการจัดบริการรายครั้ง", `${programPath}/rounds`],
       ["รายละเอียดโปรแกรม", programPath],
       ["รายงานโปรแกรม", `${programPath}/report`],
     ]);

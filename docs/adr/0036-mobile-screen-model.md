@@ -16,7 +16,7 @@ Below `lg`, every app page showed the same chrome: a 72px header with "DEMI" and
 `resolveMobileScreenKind(pathname, tabs)` (`src/components/app-shell/mobile-screen-kind.ts`) classifies the current page:
 
 - **root**: `/app`, `/app/personal`, `/app/more`, or a page whose pathname equals the pathname of one of the current workspace's tab hrefs (query ignored).
-- **flow**: a pathname whose last segment is `new` or `edit`, or one of `MOBILE_FLOW_ROUTE_PATTERNS` (`/app/personal/password`, `/app/personal/profile/[relationshipId]`, `/app/patients/[relationshipId]/baseline`, and since M5-3 one round's step page `/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]`, whose Close returns to the rounds list through its last linked breadcrumb, and since M6 the patient's recording page for one step `/app/personal/care/[relationshipId]/programs/[programId]/rounds/[roundNumber]/steps/[stepKey]`, whose Close returns to the services hub or to the patient's rounds page, whichever opened it). Matching is per segment.
+- **flow**: a pathname whose last segment is `new` or `edit`, or one of `MOBILE_FLOW_ROUTE_PATTERNS` (`/app/personal/password`, `/app/personal/profile/[relationshipId]`, `/app/patients/[relationshipId]/baseline`, and since M5-3 one round's step page `/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]`, whose Close returns to the page that opened it, or else to the patient page (“Up is not system back”), and since M6 the patient's recording page for one step `/app/personal/care/[relationshipId]/programs/[programId]/rounds/[roundNumber]/steps/[stepKey]`, whose Close returns to the services hub or to the patient's rounds page, whichever opened it). Matching is per segment.
 - **stack**: every other page.
 
 The flow list has one owner, that constant. `mobile-screen-kind-classification.test.ts` lists every `page.tsx` under `app/app` with its expected kind, resolving roots with the tabs that representative actors really get, so a new page fails until it is classified on purpose; it also fails on a flow pattern that no longer matches a page.
@@ -48,6 +48,17 @@ The Up target is `PageHeader`'s last linked breadcrumb; otherwise the screen's t
 Up must never leave the app, for example after a deep link opened from LINE, and should return to a list with its query, page and scroll. History depth would answer "is there an in-app page behind me", but Next 16 drops custom `history.state` on its own push and replace (it keeps it only when `pushRef.preserveCustomHistoryState` is set), so it cannot be tracked reliably, and this ADR neither reads nor writes `history.state`.
 
 Instead `up-navigation.ts` keeps one per-document record of the last in-app link click (`fromHref`, `toHref`), filled by a capture-phase `click` listener for same-origin `<a href>` under `/app` (primary button, no modifier, no `target`, no `download`). It is confirmed when the route becomes `toHref` and forgotten on `popstate` or any other route change. `navigateUp` calls `router.back()` only when the confirmed click produced the current URL and came from the Up target's pathname; in every other case it calls `router.push(target)`.
+
+**The page that opened this one (Product Owner, 2026-12-30; replaces R2 of MOB-M5-3, where Close on a round returned to the rounds list).** Staff reach a round from "จัดบริการ" in one click, so one breadcrumb at a time is not the way back. A page that passes `back={{ fallbackHref, fallbackLabel }}` to `PageHeader` (the patient page, the rounds page, the Program page, a round and the Baseline) uses its opener as the target instead of the breadcrumb, with its filters and page number, at every width. When the opener is unknown (direct link, LINE, reload, new tab) the target is the fallback: the patient page, and from there the patient list. Finishing a round goes to the same target.
+
+`page-opener.ts` keeps the openers, page pathname → href, fed by the same confirmed link clicks:
+
+- Pages have a rank: 0 the lists (`/app/services`, `/app/patients`, `/app/patients/assigned`), 1 the patient page, 2 the rounds page, 3 the Program page, 4 one round and the Baseline.
+- A click from a lower to a higher rank sets the opener (below the patient page, for the same patient only). Between two rounds of one Program the opener is copied. From any other page of the same patient the stored opener stays, and so it does on the same pathname (steps, tabs, filters). From anywhere else it is deleted.
+- Back controls, `popstate` and a `router.push` after a save change nothing.
+- An opener always ranks below its page, so going back always ends at a list and cannot loop.
+
+The openers are in memory only, at most 50, and are cleared when the shell unmounts. They are never put in a URL, `sessionStorage`, `localStorage` or `history.state`, because the list's address can hold a patient's name or HN. Losing them on reload is accepted.
 
 Up goes through `useMobileNavigationGuard` (`onNavigateAction`), so it confirms first while an action is pending or its outcome is unknown, and it lets a page's `onBreadcrumbClick` exit guard (unsaved content) handle the click first. The control is a link, so the guard receives an anchor and Up works without JavaScript.
 

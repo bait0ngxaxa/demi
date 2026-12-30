@@ -10,7 +10,7 @@ import {
   submitForm,
 } from "../../../../../../../../tests/support/form-contract";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
   completePatientProgramRoundAction: vi.fn(),
   recordPatientProgramRoundProfileAction: vi.fn(),
@@ -18,6 +18,7 @@ vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
   unskipPatientProgramRoundStepAction: vi.fn(),
 }));
 
+import { RoundCompletionProvider } from "./round-completion";
 import { CompleteRoundControl, type RoundServiceDateReview } from "./round-step-controls";
 
 const previous = { serviceDate: "2026-12-10", roundNumber: 2 };
@@ -26,12 +27,13 @@ async function confirmationText(serviceDates: readonly RoundServiceDateReview[])
   let text = "";
   await interactWithForm({
     render: () => (
-      <CompleteRoundControl
-        roundsHref="/rounds"
-        serviceDates={serviceDates}
-        submissionNonce="33333333-3333-4333-8333-333333333333"
-        target={{ patientHospitalRelationshipId: "relationship", patientProgramId: "program", roundNumber: 3 }}
-      />
+      <RoundCompletionProvider relationshipId="relationship" roundNumber={3}>
+        <CompleteRoundControl
+          serviceDates={serviceDates}
+          submissionNonce="33333333-3333-4333-8333-333333333333"
+          target={{ patientHospitalRelationshipId: "relationship", patientProgramId: "program", roundNumber: 3 }}
+        />
+      </RoundCompletionProvider>
     ),
     interact: (container) => {
       submitForm(container.querySelector("form"));

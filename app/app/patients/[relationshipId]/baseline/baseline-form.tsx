@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { patientBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton } from "@/components/ui/back-control";
 import { Button } from "@/components/ui/button";
 import { Input, inputClassName } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
@@ -326,6 +327,7 @@ export function PatientBaselineForm({
     <div className="max-w-5xl">
       <PageHeader
         actions={<StatusBadge variant="info">ข้อมูลตั้งต้น</StatusBadge>}
+        back={patientBackFallback(relationshipId)}
         breadcrumbs={[
           {
             href: `/app/patients/${encodeURIComponent(relationshipId)}`,
@@ -665,12 +667,7 @@ export function PatientBaselineForm({
                 ยกเลิกการแก้ไข
               </Button>
             ) : (
-              <Link
-                className="inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-                href={`/app/patients/${encodeURIComponent(relationshipId)}`}
-              >
-                ยกเลิก
-              </Link>
+              <BackButton {...patientBackFallback(relationshipId)} label="ยกเลิก" />
             )}
           </div>
         </Panel>

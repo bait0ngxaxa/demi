@@ -43,6 +43,8 @@ const reviewedReferences = [
   /^assignmentToasts\[result\.result\.operation\]$/,
   /^(conflictToastMessage|notFoundToastMessage)$/,
   /^notice\.message$/,
+  // Product Owner, 2026-12-30: the round's own number (1-12), which names no patient and no result.
+  /^`จบบริการครั้งที่ \$\{roundNumber\} แล้ว`$/,
 ];
 
 type Found = { file: string; expression: string };
