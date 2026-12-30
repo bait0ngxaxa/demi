@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { computeFollowupAchievement } from "@/modules/followups/domain/followup-achievement";
 import type {
@@ -12,6 +12,8 @@ import type {
   PatientSelfFollowupSummary,
   PatientSelfGoalPlanDetail,
 } from "@/modules/patient-self/services/patient-self-care-query-service";
+
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { PatientSelfFollowupDetailView } from "../patient-self-record-detail-views";
 import { PatientFollowupSummaries } from "./patient-followup-summaries";
@@ -92,7 +94,7 @@ describe("patient Follow-up detail", () => {
     expect(root.textContent).toContain("ปรับแผนไม่ปรับ");
     expect(root.textContent).toContain("อุปสรรคมี");
     expect(root.textContent).not.toContain("ทำได้ null");
-    expect(root.querySelector(`a[href="/app/personal/care?tab=followups&relationshipId=${relationshipId}"]`)?.textContent).toBe("บริการ");
+    expect(root.querySelector(`a[href="/app/personal/care?tab=followups&relationshipId=${relationshipId}"]`)?.textContent).toBe("กลับไปบริการ");
   });
 
   it("titles a relationship-only Follow-up and shows no rate when it cannot be scored", () => {

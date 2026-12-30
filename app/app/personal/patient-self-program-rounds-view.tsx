@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { pageBackFallback } from "@/components/app-shell/back-target";
+import { BackButton, OtherPageLink } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import {
@@ -14,6 +16,7 @@ import {
   FloatingChartVisualization,
 } from "@/modules/patient-program/presentation/floating-chart-display";
 import { patientRoundHref } from "@/modules/patient-self/presentation/patient-recording-path";
+import { serviceProgressHref } from "@/modules/patient-self/presentation/service-progress-card";
 import type { PatientSelfProgramRounds } from "@/modules/patient-self/services/patient-self-care-query-service";
 
 import { PatientRoundRecordLink } from "./patient-round-record-link";
@@ -37,10 +40,12 @@ export function PatientSelfProgramRoundsView({
 }): React.JSX.Element {
   const careHref = `/app/personal/care/${encodeURIComponent(relationshipId)}`;
   const programHref = `${careHref}/programs/${encodeURIComponent(programId)}`;
+  const back = pageBackFallback(serviceProgressHref(relationshipId, "rounds"));
 
   return (
     <div className="max-w-5xl">
       <PageHeader
+        back={back}
         breadcrumbs={[
           { href: "/app/personal", label: "พื้นที่ส่วนตัว" },
           { href: "/app/personal/care", label: "บริการ" },
@@ -137,9 +142,10 @@ export function PatientSelfProgramRoundsView({
           </p>
         </Panel>
 
-        <Link className={linkClassName} href={programHref}>
-          กลับไปหน้าโปรแกรม
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <BackButton {...back} />
+          <OtherPageLink back={back} href={programHref}>ดูโปรแกรม</OtherPageLink>
+        </div>
       </div>
     </div>
   );

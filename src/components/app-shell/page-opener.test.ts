@@ -185,6 +185,136 @@ describe("recordOpener", () => {
   });
 });
 
+describe("the patient's and family's own pages", () => {
+  const care = `/app/personal/care/${uuid(1)}`;
+  const otherCare = `/app/personal/care/${uuid(2)}`;
+  const ownProgram = `${care}/programs/${uuid(10)}`;
+  const ownRounds = `${ownProgram}/rounds`;
+  const step = `${ownRounds}/3/steps/PAM`;
+  const ownAppointments = `/app/personal/appointments/${uuid(1)}`;
+  const ownPlan = `${care}/goal-plans/${uuid(41)}`;
+  const ownFollowup = `${care}/followups/${uuid(42)}`;
+  const ownAppointment = `${ownAppointments}/${uuid(40)}`;
+  const familyAppointment = `/app/family/grants/${uuid(50)}/appointments/${uuid(40)}`;
+  const ownRecords = [ownPlan, ownFollowup, ownAppointment];
+  const hub = `/app/personal/care?tab=rounds&relationshipId=${uuid(1)}`;
+  const entries = [
+    "/app/personal", hub, `/app/personal/care?tab=followups&relationshipId=${uuid(1)}`, `/app/personal/health?relationshipId=${uuid(1)}`,
+    "/app/personal/appointments?subject=me&tab=history&cursor=c", "/app/personal/services", `/app/family/members/${uuid(60)}`,
+  ];
+  const trailOf = (page: string): string[] => {
+    const trail: string[] = [];
+    for (let next = openerOf(page); next; next = openerOf(next)) trail.push(next);
+    return trail;
+  };
+
+  it.each(entries)("remembers %s with its tab for every page with a rank", (from) => {
+    for (const page of [care, ownProgram, ownRounds, ownAppointments, ...ownRecords, familyAppointment]) {
+      recordOpener(from, page);
+      expect(openerOf(page)).toBe(from);
+    }
+  });
+
+  it("sets the opener from any lower rank of the same relationship", () => {
+    for (const [from, to] of [
+      [care, ownProgram], [care, ownRounds], [care, ownAppointments], [ownProgram, ownRounds],
+      ...[care, ownProgram, ownRounds, ownAppointments].flatMap((page) => ownRecords.map((record) => [page, record] as const)),
+    ] as const) {
+      recordOpener(`${from}?page=2`, to);
+      expect(openerOf(to)).toBe(`${from}?page=2`);
+    }
+  });
+
+  it("does not mix two relationships, or a relationship and a family grant", () => {
+    for (const to of [ownProgram, ownRounds, ...ownRecords]) {
+      recordOpener(hub, to);
+      recordOpener(otherCare, to);
+      expect(openerOf(to)).toBeNull();
+    }
+    recordOpener(entries[4]!, familyAppointment);
+    recordOpener(care, familyAppointment);
+    expect(openerOf(familyAppointment)).toBeNull();
+  });
+
+  it("never makes a staff page the opener of a patient page, or the reverse, for the same relationship too", () => {
+    for (const from of ["/app", services, "/app/appointments", patient, rounds, `${rounds}/1`]) {
+      for (const to of [care, ownRounds, ...ownRecords, familyAppointment]) {
+        recordOpener(hub, to);
+        recordOpener(from, to);
+        expect(openerOf(to)).toBeNull();
+      }
+    }
+    for (const from of [...entries, care, ownRounds, ownPlan]) {
+      for (const to of [patient, rounds, appointment]) {
+        recordOpener(services, to);
+        recordOpener(from, to);
+        expect(openerOf(to)).toBeNull();
+      }
+    }
+  });
+
+  it("uses the fallback for a record opened from another record", () => {
+    recordOpener(hub, ownFollowup);
+    recordOpener(ownPlan, ownFollowup);
+    expect(openerOf(ownFollowup)).toBeNull();
+  });
+
+  it("returns from a round to บริการ in one step", () => {
+    recordOpener(hub, ownRounds);
+    expect(trailOf(ownRounds)).toEqual([hub]);
+  });
+
+  it("still ends at บริการ after a step was recorded through its own page", () => {
+    recordOpener(hub, ownRounds);
+    recordOpener(ownRounds, step);
+    recordOpener(`${step}?returnTo=x`, ownRounds);
+    expect(openerOf(step)).toBeNull();
+    expect(trailOf(ownRounds)).toEqual([hub]);
+  });
+
+  it("goes back from a Follow-up to the rounds, then to บริการ", () => {
+    recordOpener(hub, ownRounds);
+    recordOpener(ownRounds, ownFollowup);
+    expect(trailOf(ownFollowup)).toEqual([ownRounds, hub]);
+  });
+
+  it("goes back from a Goal Plan to ข้อมูลสุขภาพ", () => {
+    recordOpener(entries[3]!, ownPlan);
+    expect(trailOf(ownPlan)).toEqual([entries[3]]);
+  });
+
+  it("stores nothing for the tabs, the step page and the menus of their own", () => {
+    for (const to of ["/app/personal", "/app/personal/care", step, "/app/personal/measurements", "/app/personal/medications", "/app/personal/wellness"]) {
+      recordOpener("/app/personal/health", to);
+      expect(openerOf(to)).toBeNull();
+      recordOpener(to === step ? "/app/personal/medications" : to, ownPlan);
+    }
+    recordOpener("/app/personal/medications", ownPlan);
+    expect(openerOf(ownPlan)).toBeNull();
+  });
+
+  it("ends every chain at a rank-0 page of its own group or at a fallback, whatever was clicked", () => {
+    const own = [...entries, care, otherCare, ownProgram, ownRounds, step, ownAppointments, ...ownRecords, familyAppointment, "/app/personal/medications"];
+    const staff = [services, "/app", patient, rounds, program, `${rounds}/1`, ...records];
+    const pages = [...own, ...staff];
+    // A fixed pseudo-random walk (LCG), so a failure repeats. The high bits choose: the low ones have a short period.
+    let seed = 11;
+    let current = hub;
+    let longest = 0;
+    for (let count = 0; count < 5_000; count += 1) {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      const next = pages[Math.floor(seed / 65_536) % pages.length] ?? hub;
+      recordOpener(current, next);
+      current = next;
+      const trail = trailOf(current);
+      longest = Math.max(longest, trail.length);
+      expect(new Set([current, ...trail]).size).toBe(trail.length + 1);
+      expect(trail.every((page) => own.includes(page) === own.includes(current))).toBe(true);
+    }
+    expect(longest).toBeGreaterThan(1);
+  });
+});
+
 describe("the store", () => {
   it("holds 50 pages and drops the oldest first", () => {
     for (let n = 1; n <= 51; n += 1) recordOpener(services, `/app/patients/${uuid(n)}`);

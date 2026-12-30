@@ -51,9 +51,11 @@ Instead `up-navigation.ts` keeps one per-document record of the last in-app link
 
 **The page that opened this one (Product Owner, 2026-12-30; replaces R2 of MOB-M5-3, where Close on a round returned to the rounds list).** Staff reach a round from "จัดบริการ" in one click, so one breadcrumb at a time is not the way back. A page that passes `back={{ fallbackHref, fallbackLabel }}` to `PageHeader` (the patient page and its profile, the rounds page, the Program page and its report, a round, the Baseline, and the details of an appointment, a Goal Plan, a Follow-up and a screening) uses its opener as the target instead of the breadcrumb, with its filters and page number, at every width. When the opener is unknown (direct link, LINE, reload, new tab) the target is the fallback: the patient page, and from there the patient list; the history list of a record; the Program page of its report; `/app/appointments` for a person who may see only that appointment. Finishing a round goes to the same target.
 
+The patient's and family's own pages follow the same rule since phase 3: the rounds page, the Program page, "ประวัติการรับบริการ", and the details of a Goal Plan, a Follow-up and an appointment, the family's appointment included. Their fallbacks are "บริการ" for the same relationship (rounds tab for the rounds page and the history, follow-ups tab for a Goal Plan and a Follow-up), the history for the Program page, and the appointment hub, for the same family member on the family's page. The recording page of one step keeps its own `returnTo`. Measurements, medications and wellness are menus of their own and keep their breadcrumb.
+
 `page-opener.ts` keeps the openers, page pathname → href, fed by the same confirmed link clicks:
 
-- Pages have a rank:
+- Pages have a rank. The staff pages:
 
   | Rank | Pages |
   | --- | --- |
@@ -65,13 +67,25 @@ Instead `up-navigation.ts` keeps one per-document record of the last in-app link
   | 5 | one appointment, Goal Plan, Follow-up or screening, and the Program report |
 
   History lists have a rank only to be an opener; they keep their breadcrumbs. `new` and `edit` pages have no rank and are never an opener.
-- A click from a lower to a higher rank sets the opener (below the patient page, for the same patient only). Between two rounds of one Program the opener is copied. From one rank-5 page to another of the same patient it is deleted, so the target uses its fallback. From any other page of the same patient the stored opener stays, and so it does on the same pathname (steps, tabs, filters). From anywhere else it is deleted.
+
+  The patient's and family's own pages are a second group. A page of one group is never the opener of a page of the other, for a person who is both staff and patient too:
+
+  | Rank | Pages |
+  | --- | --- |
+  | 0 | `/app/personal`, `/app/personal/care`, `/app/personal/health`, `/app/personal/appointments`, `/app/personal/services`, `/app/family/members/[id]` |
+  | 1 | `/app/personal/care/[id]` ("ประวัติการรับบริการ") |
+  | 2 | the Program page |
+  | 3 | the rounds page, and one Hospital's appointment history (`/app/personal/appointments/[id]`), which keeps its breadcrumb |
+  | 4 | one Goal Plan, Follow-up or appointment, and the family's appointment |
+
+  The recording page of one step has no rank, so leaving it keeps what is stored.
+- A click from a lower to a higher rank sets the opener (from rank 1 up, for the same patient or relationship only). Between two rounds of one Program the opener is copied. From one record to another of the same patient (staff rank 5, personal rank 4) it is deleted, so the target uses its fallback. From any other page of the same patient the stored opener stays, and so it does on the same pathname (steps, tabs, filters). From anywhere else it is deleted.
 - Back controls, `popstate` and a `router.push` after a save change nothing.
 - An opener always ranks below its page, so going back always ends at a rank-0 page or a fallback and cannot loop.
 
 The openers are in memory only, at most 50, and are cleared when the shell unmounts. They are never put in a URL, `sessionStorage`, `localStorage` or `history.state`, because the list's address can hold a patient's name or HN. Losing them on reload is accepted.
 
-**A form that its own page stops rendering after a save must not navigate from its own effect.** The Server Action revalidates the current page, and the new page can arrive without the form before that effect runs, so the save succeeds and the person stays where they are. The result is handled above the form, in a component that stays mounted (`RoundWritesProvider` on the round page: once per result, and not when the person has already opened another step), or the page itself redirects when there is nothing left to do (the reschedule page once its request is answered, the patient's recording page for a recorded step).
+**A form that its own page stops rendering after a save must not navigate from its own effect.** The Server Action revalidates the current page, and the new page can arrive without the form before that effect runs, so the save succeeds and the person stays where they are. The result is handled above the form, in a component that stays mounted (`RoundWritesProvider` on the round page: once per result, and not when the person has already opened another step), or the page itself redirects when there is nothing left to do (the reschedule page once its request is answered, the patient's recording page for a recorded step), or the action itself redirects when the page is gone (ending a patient's care, deleting a user).
 
 Up goes through `useMobileNavigationGuard` (`onNavigateAction`), so it confirms first while an action is pending or its outcome is unknown, and it lets a page's `onBreadcrumbClick` exit guard (unsaved content) handle the click first. The control is a link, so the guard receives an anchor and Up works without JavaScript.
 

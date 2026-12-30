@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useId, useRef, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { dispatchFormDataPreservingInput } from "@/components/ui/mutation-action-state";
+import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { useDialogFormDraft } from "@/components/ui/use-dialog-form-draft";
 import type { UserKind } from "@/modules/user-management/domain/user-management-values";
@@ -25,15 +26,12 @@ import {
 } from "../../../workforce/scoped-mutation";
 
 const deleteNotice = standardNotice({
-  success: "ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งานแล้ว",
   conflict: "ลบข้อมูลผู้ใช้นี้ไม่ได้ กรุณาตรวจสอบเหตุผลที่แสดง",
   forbidden: "ไม่มีสิทธิ์ลบข้อมูลผู้ใช้นี้",
 });
 
 function classifyDelete(state: UserRecordDeletionActionState): MutationVerdict {
   switch (state.outcome) {
-    case "DELETED":
-      return state.success ? "SUCCESS" : "UNCONFIRMED";
     case "NOT_DELETABLE":
     case "CONFLICT":
     case "NOT_FOUND":
@@ -47,48 +45,57 @@ function classifyDelete(state: UserRecordDeletionActionState): MutationVerdict {
   }
 }
 
+/**
+ * A confirmed deletion arrives as the action's only navigation signal. This page is then replaced, so the Toast is sent
+ * here, to the shell's Toaster, and the signal goes on unchanged.
+ */
+async function deleteAndAnnounce(
+  previous: UserRecordDeletionActionState,
+  formData: FormData,
+): Promise<UserRecordDeletionActionState> {
+  try {
+    return await deleteUserRecordAction(previous, formData);
+  } catch (error: unknown) {
+    try {
+      unstable_rethrow(error);
+    } catch (redirectSignal: unknown) {
+      notify.success("ลบข้อมูลผู้ใช้แล้ว");
+      throw redirectSignal;
+    }
+    throw error;
+  }
+}
+
 type DeletePayload = { kind: UserKind; relationshipId: string; hospitalId: string; updatedAt: string };
 
 /** UM-D2a: shown only when the server found the record unused; the action re-checks everything. */
-export function UserRecordDeleteControl({ kind, relationshipId, hospitalId, updatedAt, directoryHref, resourceName }: {
+export function UserRecordDeleteControl({ kind, relationshipId, hospitalId, updatedAt, resourceName }: {
   kind: UserKind;
   relationshipId: string;
   hospitalId: string;
   updatedAt: string;
-  directoryHref: string;
   resourceName: string;
 }): React.JSX.Element {
-  const session = useScopedMutationSession<UserRecordDeletionActionState>({ scope: relationshipId, lockOnSuccess: true });
+  const session = useScopedMutationSession<UserRecordDeletionActionState>({ scope: relationshipId });
   const { action, pending } = useScopedMutation(session, {
     kind: "delete-record",
-    action: deleteUserRecordAction,
+    action: deleteAndAnnounce,
     initialState: initialUserRecordDeletionActionState,
     classify: classifyDelete,
     notice: deleteNotice,
     message: (state) => state.message,
   });
   const latest = session.latest?.scope === relationshipId ? session.latest : null;
-  const deleted = latest?.status === "SUCCESS";
-  const refusal = latest && latest.status !== "SUCCESS" && latest.status !== "PENDING" && latest.status !== "UNCONFIRMED" ? latest : null;
+  const refusal = latest && latest.status !== "PENDING" && latest.status !== "UNCONFIRMED" ? latest : null;
   const locked = pending || session.locked;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogPayload, setDialogPayload] = useState<DeletePayload | null>(null);
   const formId = useId();
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const directoryLinkRef = useRef<HTMLAnchorElement>(null);
-  const [submissionBaselineId, setSubmissionBaselineId] = useState(0);
-  const currentSubmission = latest && latest.id > submissionBaselineId ? latest : null;
-  const confirmedDeletion = currentSubmission?.status === "SUCCESS";
-  const visibleDialogOpen = dialogOpen && !confirmedDeletion;
-  const { formRef, preserveDraft, clearDraft } = useDialogFormDraft(visibleDialogOpen);
-
-  useEffect(() => {
-    if (confirmedDeletion) clearDraft();
-  }, [clearDraft, confirmedDeletion]);
+  const { formRef, preserveDraft } = useDialogFormDraft(dialogOpen);
 
   function openDialog(): void {
-    setSubmissionBaselineId(session.latest?.id ?? 0);
     if (dialogPayload === null) setDialogPayload({ kind, relationshipId, hospitalId, updatedAt });
     setDialogOpen(true);
   }
@@ -105,25 +112,15 @@ export function UserRecordDeleteControl({ kind, relationshipId, hospitalId, upda
       event.preventDefault();
       return;
     }
-    setSubmissionBaselineId(session.latest?.id ?? 0);
     dispatchFormDataPreservingInput(event, action);
   }
 
   return (
     <div className="rounded-panel border border-border bg-surface p-5">
-      {deleted ? (
-        <div className="space-y-3" role="status">
-          <p>{latest.state?.message}</p>
-          <Link className={buttonClassName({ variant: "secondary", size: "compact" })} href={directoryHref} ref={directoryLinkRef}>
-            กลับไปรายชื่อ
-          </Link>
-        </div>
-      ) : (
-        <Button disabled={locked} onClick={openDialog} ref={triggerRef} type="button" variant="danger">
-          ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน
-        </Button>
-      )}
-      {visibleDialogOpen ? (
+      <Button disabled={locked} onClick={openDialog} ref={triggerRef} type="button" variant="danger">
+        ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน
+      </Button>
+      {dialogOpen ? (
         <ModalDialog
           description={
             <>
@@ -145,9 +142,7 @@ export function UserRecordDeleteControl({ kind, relationshipId, hospitalId, upda
           }
           initialFocusRef={cancelButtonRef}
           onRequestClose={closeDialog}
-          returnFocusTarget={() => deleted
-            ? directoryLinkRef.current ?? Array.from(document.querySelectorAll<HTMLAnchorElement>("main a")).find((link) => link.getAttribute("href") === directoryHref) ?? document.querySelector<HTMLElement>("main h1")
-            : triggerRef.current ?? document.getElementById("user-delete-heading") ?? document.querySelector<HTMLElement>("main h1")}
+          returnFocusTarget={() => triggerRef.current ?? document.getElementById("user-delete-heading") ?? document.querySelector<HTMLElement>("main h1")}
           size="default"
           title={`ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งานของ ${resourceName} หรือไม่`}
         >
@@ -181,7 +176,7 @@ export function UserRecordDeleteControl({ kind, relationshipId, hospitalId, upda
           <UnknownOutcomeAlert active={session.unconfirmed} className="mt-3" recovery={{ kind: "reload" }} />
         </ModalDialog>
       ) : null}
-      {!visibleDialogOpen && refusal ? (
+      {!dialogOpen && refusal ? (
         <Alert className="mt-3" role="alert" variant={refusal.status === "CONFLICT" ? "warning" : "danger"}>
           <p>{refusal.message}</p>
           {refusal.state?.blockers.length ? (
@@ -191,7 +186,7 @@ export function UserRecordDeleteControl({ kind, relationshipId, hospitalId, upda
           ) : null}
         </Alert>
       ) : null}
-      <UnknownOutcomeAlert active={session.unconfirmed && !visibleDialogOpen} className="mt-3" recovery={{ kind: "reload" }} />
+      <UnknownOutcomeAlert active={session.unconfirmed && !dialogOpen} className="mt-3" recovery={{ kind: "reload" }} />
     </div>
   );
 }

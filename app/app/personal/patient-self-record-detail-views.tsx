@@ -1,5 +1,5 @@
-import Link from "next/link";
-
+import { pageBackFallback } from "@/components/app-shell/back-target";
+import { BackButton } from "@/components/ui/back-control";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -14,6 +14,7 @@ import {
   followupAchievementLine,
   followupAchievementThresholdLabel,
 } from "@/modules/followups/presentation/followup-achievement-summary";
+import { serviceProgressHref } from "@/modules/patient-self/presentation/service-progress-card";
 import type {
   PatientSelfAppointmentDetail,
   PatientSelfAppointmentHistory,
@@ -42,9 +43,6 @@ import { PatientAppointmentRequests, patientAppointmentRequestCards } from "./ap
 
 type PatientAppointmentRescheduleHistory = Awaited<ReturnType<typeof getAppointmentRescheduleHistory>>;
 
-const linkClassName =
-  "inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2";
-
 function programContextText(
   program: PatientSelfGoalPlanDetail["program"] | PatientSelfFollowupDetail["program"],
 ): string {
@@ -65,11 +63,12 @@ export function PatientSelfGoalPlanDetailView({
 }): React.JSX.Element {
   const relationship = detail.relationship;
   const careHref = `/app/personal/care/${encodeURIComponent(relationship.relationshipId)}`;
+  const back = pageBackFallback(serviceProgressHref(relationship.relationshipId, "followups"));
 
   return (
     <div className="max-w-5xl">
       <PageHeader
-        actions={<Link className={linkClassName} href={careHref}>กลับประวัติการรับบริการ</Link>}
+        back={back}
         breadcrumbs={[
           { href: "/app/personal", label: "พื้นที่ส่วนตัว" },
           { href: "/app/personal/care", label: "บริการ" },
@@ -150,6 +149,8 @@ export function PatientSelfGoalPlanDetailView({
             <EmptyState className="mt-4" title="ยังไม่มีรายการกิจกรรมในแผนนี้" />
           )}
         </section>
+
+        <BackButton {...back} />
       </div>
     </div>
   );
@@ -161,13 +162,15 @@ export function PatientSelfFollowupDetailView({
   detail: PatientSelfFollowupDetail;
 }): React.JSX.Element {
   const relationship = detail.relationship;
-  const hubHref = `/app/personal/care?tab=followups&relationshipId=${encodeURIComponent(relationship.relationshipId)}`;
+  const hubHref = serviceProgressHref(relationship.relationshipId, "followups");
+  const back = pageBackFallback(hubHref);
   const title = `${patientFollowupRoundLabel(patientFollowupServiceRound(detail.roundNumber, detail.program !== null))} · การติดตาม`;
   const achievement = detail.achievement;
 
   return (
     <div className="max-w-5xl">
       <PageHeader
+        back={back}
         breadcrumbs={[
           { href: hubHref, label: "บริการ" },
           { label: title },
@@ -265,6 +268,8 @@ export function PatientSelfFollowupDetailView({
             </div>
           </dl>
         </Panel>
+
+        <BackButton {...back} />
       </div>
     </div>
   );
@@ -306,6 +311,7 @@ export function PatientSelfAppointmentDetailView({
   const relationshipId = detail.relationship.relationshipId;
   const careEnded = detail.relationship.careEndedAt !== null;
   const hospitalActive = detail.relationship.hospitalStatus === "ACTIVE";
+  const back = pageBackFallback("/app/personal/appointments");
   const canAct = detail.status === "SCHEDULED" && hospitalActive && !careEnded;
   const notice = careEnded
     ? "โรงพยาบาลนี้สิ้นสุดการดูแลแล้ว ดูนัดหมายเดิมได้อย่างเดียว"
@@ -326,6 +332,7 @@ export function PatientSelfAppointmentDetailView({
     <div className="max-w-5xl">
       <PageHeader
         actions={<AppointmentStatusBadge status={detail.status as AppointmentStatusValue} />}
+        back={back}
         breadcrumbs={[
           { href: "/app/personal/appointments", label: "นัดหมาย" },
           { label: "รายละเอียด" },
@@ -346,6 +353,7 @@ export function PatientSelfAppointmentDetailView({
           />
         ) : null}
         <PatientAppointmentRequests cards={requestCards} />
+        <BackButton {...back} />
       </div>
     </div>
   );

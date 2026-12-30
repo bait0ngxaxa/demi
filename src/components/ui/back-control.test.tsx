@@ -29,6 +29,9 @@ const patient = `/app/patients/${patientId}`;
 const rounds = `${patient}/programs/22222222-2222-4222-8222-222222222222/rounds`;
 const round = `${rounds}/3`;
 const program = rounds.replace(/\/rounds$/u, "");
+const ownCare = `/app/personal/care/${patientId}`;
+const ownProgram = `${ownCare}/programs/22222222-2222-4222-8222-222222222222`;
+const ownRounds = `${ownProgram}/rounds`;
 const services = "/app/services?hospitalId=H&stage=IN_PROGRAM&page=2";
 const list = "/app/patients?hospitalId=H";
 
@@ -228,6 +231,19 @@ describe("chains", () => {
     expect(navigation.push).toHaveBeenCalledExactlyOnceWith(services);
   });
 
+  it("returns a patient from a Follow-up to the rounds, and from there to the same tab of บริการ", () => {
+    const hub = `/app/personal/care?tab=rounds&relationshipId=${patientId}`;
+    page = () => <BackButton {...pageBackFallback(navigation.pathname === ownRounds ? "/app/personal/care" : "/app/personal/care?tab=followups")} />;
+    open(hub);
+    follow(ownRounds);
+    follow(`${ownCare}/followups/${patientId}`);
+    expect([button()?.textContent, button()?.getAttribute("href")]).toEqual(["กลับไปการรับบริการรายครั้ง", ownRounds]);
+    click(button());
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    land(ownRounds);
+    expect([button()?.textContent, button()?.getAttribute("href")]).toEqual(["กลับไปบริการ", hub]);
+  });
+
   it("never records the back control itself", () => {
     open(round);
     click(bar());
@@ -290,6 +306,16 @@ describe("labels", () => {
     [`${patient}/screenings`, "กลับไปประวัติการประเมิน"],
     [`${program}/goals`, "กลับไปประวัติแผนสุขภาพ"],
     [`${program}/followups?cursor=c`, "กลับไปประวัติการติดตามผล"],
+    ["/app/personal", "กลับไปหน้าหลัก"],
+    ["/app/personal/care?tab=followups", "กลับไปบริการ"],
+    ["/app/personal/health", "กลับไปข้อมูลสุขภาพ"],
+    ["/app/personal/appointments?subject=me&tab=history", "กลับไปนัดหมาย"],
+    [`/app/personal/appointments/${patientId}?page=2`, "กลับไปนัดหมาย"],
+    ["/app/personal/services", "กลับไปขอรับบริการ"],
+    [`${ownCare}?programPage=2`, "กลับไปประวัติการรับบริการ"],
+    [ownProgram, "กลับไปโปรแกรม"],
+    [ownRounds, "กลับไปการรับบริการรายครั้ง"],
+    [`/app/family/members/${patientId}`, "กลับไปสรุปสุขภาพ"],
   ])("names %s", (opener, label) => {
     expect(resolveBackTarget(opener, { fallbackHref: "/app/more", fallbackLabel: "?" })).toEqual({ href: opener, label });
   });

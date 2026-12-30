@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { pageBackFallback } from "@/components/app-shell/back-target";
+import { BackButton } from "@/components/ui/back-control";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -38,6 +40,7 @@ export function PatientSelfProgramDetailView({
     : detail.status === "CARE_ENDED" && relationship.careEndedAt
       ? formatPatientCareEndedDate(relationship.careEndedAt)
       : "ยังไม่มีวันที่สิ้นสุด";
+  const back = pageBackFallback(`/app/personal/care/${encodeURIComponent(relationshipId)}`);
   const programHref =
     "/app/personal/care/" +
     encodeURIComponent(relationshipId) +
@@ -51,6 +54,7 @@ export function PatientSelfProgramDetailView({
   return (
     <div className="max-w-5xl">
       <PageHeader
+        back={back}
         breadcrumbs={[
           { href: "/app/personal", label: "พื้นที่ส่วนตัว" },
           { href: "/app/personal/care", label: "บริการ" },
@@ -241,6 +245,8 @@ export function PatientSelfProgramDetailView({
             <EmptyState className="mt-4" title="ยังไม่มีการประเมินสิ้นสุด" />
           )}
         </section>
+
+        <BackButton {...back} />
       </div>
     </div>
   );

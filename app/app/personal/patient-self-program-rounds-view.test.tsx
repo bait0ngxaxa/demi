@@ -13,7 +13,7 @@ import { ROUND_ITEM_CATALOG, roundGuideline } from "@/modules/patient-program-ro
 import type { PatientSelfProgramRounds } from "@/modules/patient-self/services/patient-self-care-query-service";
 
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(), useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false] }));
-vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({ completePatientProgramRoundAction: vi.fn(), recordPatientProgramRoundProfileAction: vi.fn(), recordPatientProgramRoundReviewAction: vi.fn(), recordPatientProgramRoundVitalsAction: vi.fn(), skipPatientProgramRoundStepAction: vi.fn(), unskipPatientProgramRoundStepAction: vi.fn(), addRoundPlanItemAction: vi.fn(), removeRoundPlanItemAction: vi.fn(), markCustomItemDoneAction: vi.fn(), unmarkCustomItemDoneAction: vi.fn(), addProgramRoundAction: vi.fn() }));
 vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({ associatePatientProgramServiceOneArtifactAction: vi.fn(), recordPatientProgramServiceOneConfidenceAction: vi.fn(), recordPatientProgramServiceOneDreamCardAction: vi.fn(),
  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
@@ -153,6 +153,11 @@ describe("Patient SELF round history", () => {
     expect(timelines[2].querySelectorAll("li")[1].textContent).toContain("ทบทวนแผนสุขภาพยังไม่ได้บันทึก");
     expect(markup).not.toContain("สมศรี");
     expect(markup).not.toContain("<form");
+
+    // One back button, to "บริการ"; the Program is named by what the link opens.
+    expect([...document.querySelectorAll<HTMLAnchorElement>("a")].filter((link) => /^กลับ/u.test(link.textContent ?? "") && !link.closest("header")).map((link) => [link.textContent, link.getAttribute("href")]))
+      .toEqual([["กลับไปบริการ", `/app/personal/care?tab=rounds&relationshipId=${relationshipId}`]]);
+    expect([...document.querySelectorAll("a")].find((link) => link.textContent === "ดูโปรแกรม")?.getAttribute("href")).toBe(`/app/personal/care/${relationshipId}/programs/${programId}`);
   });
 });
 

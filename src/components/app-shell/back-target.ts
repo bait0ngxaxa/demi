@@ -31,6 +31,16 @@ const BACK_LABELS: readonly (readonly [pattern: string, label: string])[] = [
   ["/app/patients/[relationshipId]/screenings", "กลับไปประวัติการประเมิน"],
   ["/app/patients/[relationshipId]/programs/[programId]/goals", "กลับไปประวัติแผนสุขภาพ"],
   ["/app/patients/[relationshipId]/programs/[programId]/followups", "กลับไปประวัติการติดตามผล"],
+  ["/app/personal", "กลับไปหน้าหลัก"],
+  ["/app/personal/care", "กลับไปบริการ"],
+  ["/app/personal/health", "กลับไปข้อมูลสุขภาพ"],
+  ["/app/personal/appointments", "กลับไปนัดหมาย"],
+  ["/app/personal/appointments/[relationshipId]", "กลับไปนัดหมาย"],
+  ["/app/personal/services", "กลับไปขอรับบริการ"],
+  ["/app/personal/care/[relationshipId]", "กลับไปประวัติการรับบริการ"],
+  ["/app/personal/care/[relationshipId]/programs/[programId]", "กลับไปโปรแกรม"],
+  ["/app/personal/care/[relationshipId]/programs/[programId]/rounds", "กลับไปการรับบริการรายครั้ง"],
+  ["/app/family/members/[relationshipId]", "กลับไปสรุปสุขภาพ"],
 ];
 
 function backLabelOf(href: string): string | null {

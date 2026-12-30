@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import { UserTakeoverProviderState } from "@prisma/client";
-import { act, createElement } from "react";
+import { act, Component, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ delete: vi.fn(), takeover: vi.fn(), refresh: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ unstable_rethrow: vi.fn(), useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock("next/navigation", async (original) => ({ unstable_rethrow: (await original<typeof import("next/navigation")>()).unstable_rethrow, useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("@/components/ui/notify", () => ({ notify: { success: mocks.success, warning: mocks.warning, error: mocks.error, info: mocks.info } }));
 vi.mock("@/modules/user-management/transport/server-actions", () => ({
   deleteUserRecordAction: mocks.delete,
@@ -29,7 +29,15 @@ import type { UserTakeoverActionState } from "@/modules/user-management/transpor
 const RELATIONSHIP_ID = "relationship-private-1";
 const HOSPITAL_ID = "hospital-private-1";
 const V1 = "2026-10-01T00:00:00.000Z";
-const DIRECTORY_HREF = "/app/users?hospitalId=hospital-private-1&tab=staff";
+
+/** What the App Router's own boundary receives: each navigation signal ends the page once. */
+const signals: unknown[] = [];
+class RedirectBoundary extends Component<{ children: ReactNode }, { left: boolean }> {
+  override state = { left: false };
+  static getDerivedStateFromError(): { left: boolean } { return { left: true }; }
+  override componentDidCatch(error: unknown): void { signals.push(error); }
+  override render(): ReactNode { return this.state.left ? null : this.props.children; }
+}
 
 let container: HTMLDivElement;
 let root: Root;
@@ -43,6 +51,7 @@ afterAll(() => restoreDialogSupport());
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  signals.length = 0;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -54,14 +63,13 @@ afterEach(() => {
 });
 
 function renderDelete(): void {
-  act(() => root.render(createElement(UserRecordDeleteControl, {
+  act(() => root.render(createElement(RedirectBoundary, null, createElement(UserRecordDeleteControl, {
     kind: "staff",
     relationshipId: RELATIONSHIP_ID,
     hospitalId: HOSPITAL_ID,
     updatedAt: V1,
-    directoryHref: DIRECTORY_HREF,
     resourceName: "สมชาย ใจดี",
-  })));
+  }))));
 }
 
 function renderTakeover(retry = false, kind: "staff" | "osm" | "patient" = "staff"): void {
@@ -108,7 +116,6 @@ describe("UserRecordDeleteControl destructive dialog", () => {
 
   it("retains the typed phrase, reports deletion blockers, and stays open after rejection", async () => {
     mocks.delete.mockResolvedValueOnce({
-      success: false,
       outcome: "NOT_DELETABLE",
       blockers: ["HAS_DATA"],
       message: "ลบข้อมูลผู้ใช้นี้ไม่ได้ โปรดดูเหตุผลด้านบน",
@@ -133,9 +140,10 @@ describe("UserRecordDeleteControl destructive dialog", () => {
     expect(dialog.textContent).toContain("ลบข้อมูลผู้ใช้นี้ไม่ได้ โปรดดูเหตุผลด้านบน");
   });
 
-  it("closes only after confirmed deletion and keeps the directory link available", async () => {
-    const successMessage = "ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งานแล้ว หากเลขบัตรประชาชนผิด เพิ่มข้อมูลใหม่ด้วยเลขที่ถูกต้องได้";
-    mocks.delete.mockResolvedValueOnce({ success: true, outcome: "DELETED", blockers: [], message: successMessage });
+  it("passes the redirect of a confirmed deletion on once and says so without personal data", async () => {
+    const { redirect } = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.delete.mockImplementationOnce(async () => redirect("/app/users?hospitalId=hospital-private-1&tab=staff"));
     renderDelete();
     const dialog = openDialog("ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน");
     confirmInput(dialog, "confirmation").value = "ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน";
@@ -143,14 +151,35 @@ describe("UserRecordDeleteControl destructive dialog", () => {
     await act(async () => submitForm(dialog, "ยืนยันลบข้อมูลผู้ใช้ถาวร"));
     await settle();
 
-    expect(container.querySelector("dialog")).toBeNull();
-    expect(container.textContent).toContain(successMessage);
-    expect(container.querySelector("button")).toBeNull();
-    expect(container.querySelector(`a[href='${DIRECTORY_HREF}']`)?.textContent).toContain("กลับไปรายชื่อ");
+    expect(mocks.delete).toHaveBeenCalledOnce();
+    expect(signals.map((signal) => (signal as { digest?: string }).digest)).toEqual([expect.stringContaining("/app/users?hospitalId=hospital-private-1&tab=staff")]);
+    expect(mocks.success.mock.calls).toEqual([["ลบข้อมูลผู้ใช้แล้ว"]]);
+    expect(mocks.warning).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["a conflict", { outcome: "CONFLICT", blockers: [], message: "ข้อมูลเปลี่ยนแปลงแล้ว กรุณาโหลดหน้าใหม่ก่อนลบ" }, "ข้อมูลเปลี่ยนแปลงแล้ว"],
+    ["a refusal", { outcome: "FORBIDDEN", blockers: [], message: "ลบข้อมูลผู้ใช้ไม่ได้" }, "ลบข้อมูลผู้ใช้ไม่ได้"],
+    ["a lost request", new Error("network"), "ดูข้อมูลล่าสุด"],
+  ])("stays on the page after %s and never reports a success", async (_name, result, text) => {
+    if (result instanceof Error) mocks.delete.mockRejectedValueOnce(result);
+    else mocks.delete.mockResolvedValueOnce(result);
+    renderDelete();
+    const dialog = openDialog("ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน");
+    confirmInput(dialog, "confirmation").value = "ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน";
+
+    await act(async () => submitForm(dialog, "ยืนยันลบข้อมูลผู้ใช้ถาวร"));
+    await settle();
+
+    expect(container.querySelector("dialog")?.textContent).toContain(text);
+    expect(signals).toEqual([]);
+    expect(mocks.success).not.toHaveBeenCalled();
   });
 
   it("keeps an unknown deletion outcome locked with reload recovery", async () => {
-    mocks.delete.mockResolvedValueOnce({ success: false, outcome: "UNAVAILABLE", blockers: [], message: "private error" });
+    mocks.delete.mockResolvedValueOnce({ outcome: "UNAVAILABLE", blockers: [], message: "private error" });
     renderDelete();
     const dialog = openDialog("ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน");
     confirmInput(dialog, "confirmation").value = "ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน";
