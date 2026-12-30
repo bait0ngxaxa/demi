@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 
+import { NewAccountActions } from "@/components/activation/activation-onboarding";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input, inputClassName } from "@/components/ui/input";
@@ -72,7 +73,7 @@ function responseMessage(outcome: LookupOutcome): string | null {
   }
 }
 
-export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalView }): React.JSX.Element {
+export function SelfRegistrationForm({ legal, lineAccountUrl }: { legal: AccountCreationLegalView; lineAccountUrl: string | null }): React.JSX.Element {
   const router = useRouter();
   const [nationalId, setNationalId] = useState("");
   const [capability, setCapability] = useState<string | null>(null);
@@ -337,9 +338,7 @@ export function SelfRegistrationForm({ legal }: { legal: AccountCreationLegalVie
         <PublicFormStatus idPrefix="registration-success" role="status" statusRef={terminalStatusRef} title="ลงทะเบียนแล้ว" tone="success">
           <p>เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้</p>
         </PublicFormStatus>
-        <Link className={buttonClassName({ className: "w-full" })} href="/login">
-          เข้าสู่ระบบ
-        </Link>
+        <NewAccountActions lineAccountUrl={lineAccountUrl} />
       </div>,
       3,
     );

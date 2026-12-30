@@ -102,7 +102,7 @@ describe("Login page entry points and recovery guidance", () => {
   it("explains the separate DEMI session only for the validated LINE account return", async () => {
     const markup = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({ returnTo: "/line/account" }) }));
     expect(markup).toContain("เข้าสู่ระบบเพื่อเชื่อมบัญชี LINE");
-    expect(markup).toContain("ระบบจะกลับไปหน้าเชื่อมบัญชี LINE");
+    expect(markup).toContain("ใช้เลขบัตรประชาชนและรหัสผ่าน DEMI ที่ตั้งไว้ ไม่ใช่รหัสผ่านของ LINE");
   });
 
   it.each([undefined, "https://evil.example/line/account", "//evil.example/line/account", "/line/account?returnTo=https://evil.example", ["/line/account", "/line/account"]])("does not trust an arbitrary or duplicated return destination %s", async (returnTo) => {

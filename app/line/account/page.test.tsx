@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   loginEnv: vi.fn(),
   actor: vi.fn(),
   notificationPreference: vi.fn(),
+  displayName: vi.fn(),
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
@@ -30,6 +31,10 @@ vi.mock("@/lib/env/server", () => ({
 vi.mock("@/modules/auth/services/application-access-service", () => ({ getProtectedApplicationActor: mocks.actor }));
 vi.mock("@/modules/appointments/services/appointment-line-notification-preference-service", () => ({
   getOwnAppointmentLineNotificationPreference: mocks.notificationPreference,
+}));
+vi.mock("@/modules/auth/services/actor-display-name-service", () => ({
+  UNNAMED_ACTOR_DISPLAY_NAME: "ผู้ใช้งาน DEMI",
+  getActorDisplayName: mocks.displayName,
 }));
 vi.mock("./line-account-client", () => ({ LineAccountClient: () => null }));
 
@@ -94,6 +99,26 @@ describe("Account page readiness composition", () => {
     mocks.loginEnv.mockReturnValue({ DEMI_LINE_PUBLIC_ORIGIN: "https://demi.example.org" });
     mocks.actor.mockRejectedValue(new Error("no Patient session"));
     mocks.notificationPreference.mockResolvedValue(null);
+    mocks.displayName.mockResolvedValue("สมหญิง ทดสอบ");
+  });
+
+  it("passes the signed-in person's own name to an account that can be linked, or null when there is none", async () => {
+    const actor = { userId: "synthetic-user", roles: ["PATIENT"] };
+    const name = async (): Promise<unknown> => (await LineAccountPage()).props.demiAccountName;
+    mocks.actor.mockResolvedValue(actor);
+    expect(await name()).toBeNull();
+    expect(mocks.displayName).not.toHaveBeenCalled();
+
+    mocks.summary.mockResolvedValue(unlinkedSummary);
+    mocks.notificationPreference.mockRejectedValue(new Error("preference unavailable"));
+    expect(await name()).toBe("สมหญิง ทดสอบ");
+    expect(mocks.displayName).toHaveBeenCalledWith(actor);
+    mocks.displayName.mockResolvedValue("ผู้ใช้งาน DEMI");
+    expect(await name()).toBeNull();
+    mocks.displayName.mockRejectedValue(new Error("database unavailable"));
+    expect(await name()).toBeNull();
+    mocks.actor.mockRejectedValue(new Error("no session"));
+    expect(await name()).toBeNull();
   });
 
   it("preserves an authorized binding and local unlink when readiness and reconciliation fail", async () => {

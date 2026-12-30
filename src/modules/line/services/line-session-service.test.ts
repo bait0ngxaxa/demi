@@ -121,6 +121,15 @@ describe("exact Supabase session binding", () => {
     });
   });
 
+  it("takes the password sign-in time only from the claims verified for the captured bearer", async () => {
+    const signedInAt = Math.floor(Date.now() / 1000) - 120;
+    const amr = [{ method: "password", timestamp: signedInAt }];
+    setAuth(claimsFor(sessionId, { amr }), authSubject, claimsFor(sessionId, { amr: [{ method: "password", timestamp: signedInAt + 100 }] }));
+    expect((await getCurrentLineSession()).passwordAuthenticatedAt).toEqual(new Date(signedInAt * 1000));
+    setAuth(claimsFor(sessionId, { amr: ["password"], iat: signedInAt }));
+    expect((await getCurrentLineSession()).passwordAuthenticatedAt).toBeNull();
+  });
+
   it.each(["REVOKED", "CONFLICT"])("rejects a %s DEMI account session and propagates registry outages", async (decision) => {
     setAuth(claimsFor(sessionId));
     authorize.mockResolvedValueOnce(decision);

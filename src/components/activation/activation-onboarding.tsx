@@ -50,6 +50,22 @@ export function ActivationDetails({ rows, children }: { rows: readonly (readonly
   );
 }
 
+/** What a person does after setting the first password, on activation and on /register. */
+export function NewAccountActions({ lineAccountUrl }: { lineAccountUrl: string | null }): React.JSX.Element {
+  return (
+    <div className="space-y-3">
+      {lineAccountUrl ? (
+        <a className={buttonClassName({ className: "w-full" })} href={lineAccountUrl} rel="noreferrer" referrerPolicy="no-referrer">
+          เชื่อมบัญชี LINE
+        </a>
+      ) : null}
+      <Link className={buttonClassName({ variant: lineAccountUrl ? "secondary" : "primary", className: "w-full" })} href="/login">
+        เข้าสู่ระบบ
+      </Link>
+    </div>
+  );
+}
+
 export function ActivationSuccess({
   lineAccountUrl,
   statusRef,
@@ -62,20 +78,11 @@ export function ActivationSuccess({
       <PublicFormStatus idPrefix="activation-success" role="status" statusRef={statusRef} title="เปิดใช้งานบัญชีแล้ว" tone="success">
         <p>
           {lineAccountUrl
-            ? "เชื่อมบัญชี LINE เพื่อใช้งานผ่านแชต DEMI หรือเข้าสู่ระบบผ่านเว็บไซต์"
+            ? "กด “เชื่อมบัญชี LINE” แล้วเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่เพิ่งตั้งอีกหนึ่งครั้ง หรือเข้าสู่ระบบผ่านเว็บไซต์"
             : "ขณะนี้ยังเชื่อมบัญชี LINE ไม่ได้ สามารถเชื่อมภายหลังจากเมนูบัญชีในแชต DEMI"}
         </p>
       </PublicFormStatus>
-      <div className="space-y-3">
-        {lineAccountUrl ? (
-          <a className={buttonClassName({ className: "w-full" })} href={lineAccountUrl} rel="noreferrer" referrerPolicy="no-referrer">
-            เชื่อมบัญชี LINE
-          </a>
-        ) : null}
-        <Link className={buttonClassName({ variant: lineAccountUrl ? "secondary" : "primary", className: "w-full" })} href="/login">
-          เข้าสู่ระบบ
-        </Link>
-      </div>
+      <NewAccountActions lineAccountUrl={lineAccountUrl} />
     </div>
   );
 }

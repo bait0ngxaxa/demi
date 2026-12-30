@@ -20,3 +20,22 @@ export function parseSessionClaims(value: unknown): z.infer<typeof claimsSchema>
       claims.data.exp * 1000 <= Date.now()) throw new UnauthenticatedError();
   return claims.data;
 }
+
+const AMR_CLOCK_SKEW_MS = 60 * 1000;
+// Supabase Auth writes objects with Unix seconds; the RFC 8176 string form carries no time.
+const amrClaimsSchema = z.object({
+  amr: z.array(z.object({ method: z.string(), timestamp: z.number().int().positive() })),
+});
+
+/**
+ * When the session last authenticated with a password, or null when the claims do not prove it. Pass only claims that
+ * the provider has already verified. A token refresh does not change this time, unlike `iat`.
+ */
+export function passwordAuthenticatedAtFromClaims(value: unknown, now: Date = new Date()): Date | null {
+  const claims = amrClaimsSchema.safeParse(value);
+  if (!claims.success) return null;
+  const latest = now.getTime() + AMR_CLOCK_SKEW_MS;
+  if (claims.data.amr.some(({ timestamp }) => timestamp * 1000 > latest)) return null;
+  const times = claims.data.amr.filter(({ method }) => method === "password").map(({ timestamp }) => timestamp * 1000);
+  return times.length > 0 ? new Date(Math.max(...times)) : null;
+}

@@ -54,7 +54,7 @@ export default async function LoginPage({
       {safeReturnTo === "/line/account" ? (
         <Alert className="mt-5" variant="info">
           <p className="font-semibold">เข้าสู่ระบบเพื่อเชื่อมบัญชี LINE</p>
-          <p className="mt-1">หลังเข้าสู่ระบบ ระบบจะกลับไปหน้าเชื่อมบัญชี LINE</p>
+          <p className="mt-1">ใช้เลขบัตรประชาชนและรหัสผ่าน DEMI ที่ตั้งไว้ ไม่ใช่รหัสผ่านของ LINE</p>
         </Alert>
       ) : null}
 

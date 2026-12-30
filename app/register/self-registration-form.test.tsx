@@ -51,9 +51,9 @@ function setInput(element: HTMLInputElement, value: string): void {
   });
 }
 
-async function render(): Promise<void> {
+async function render(lineAccountUrl: string | null = null): Promise<void> {
   await act(async () => {
-    root.render(<SelfRegistrationForm legal={accountCreationLegalViewFixture()} />);
+    root.render(<SelfRegistrationForm legal={accountCreationLegalViewFixture()} lineAccountUrl={lineAccountUrl} />);
     await Promise.resolve();
   });
 }
@@ -92,6 +92,11 @@ function heading(): HTMLHeadingElement {
   const headings = container.querySelectorAll("h1");
   expect(headings).toHaveLength(1);
   return headings[0]!;
+}
+
+/** The full-width actions, without the legal links of the shell. */
+function actionLinks(): (string | null)[][] {
+  return [...container.querySelectorAll("a.w-full")].map((link) => [link.textContent, link.getAttribute("href")]);
 }
 
 async function lookup(...replies: ReturnType<typeof response>[]): Promise<void> {
@@ -144,6 +149,17 @@ describe("steps and focus on /register", () => {
     await completePasswordStep();
     expect(heading().textContent).toBe("ลงทะเบียนแล้ว");
     expect(currentStep()).toBe("3/3");
+    expect(actionLinks()).toEqual([["เข้าสู่ระบบ", "/login"]]);
+  });
+
+  it("offers the LINE account entry first on success when it is configured, and nowhere before", async () => {
+    const lineAccountUrl = "https://liff.line.me/1234567890-Test";
+    await lookup(found(), response({ status: "SUCCESS" }));
+    await render(lineAccountUrl);
+    expect(actionLinks()).not.toContainEqual(["เชื่อมบัญชี LINE", lineAccountUrl]);
+    await completePasswordStep();
+    expect(heading().textContent).toBe("ลงทะเบียนแล้ว");
+    expect(actionLinks()).toEqual([["เชื่อมบัญชี LINE", lineAccountUrl], ["เข้าสู่ระบบ", "/login"]]);
   });
 
   it.each([
@@ -181,7 +197,7 @@ describe("steps and focus on /register", () => {
     // The refreshed page passes the new versions: only the acceptance is asked again.
     const next = accountCreationLegalViewFixture();
     next.terms.id = "a0000000-0000-4000-8000-0000000000ff";
-    await act(async () => root.render(<SelfRegistrationForm legal={next} />));
+    await act(async () => root.render(<SelfRegistrationForm legal={next} lineAccountUrl={null} />));
     expect(container.querySelector<HTMLInputElement>('input[name="acceptLegal"]')?.checked).toBe(false);
     expect(container.querySelector<HTMLInputElement>("#registration-name-confirmed")?.checked).toBe(true);
     expect(values()).toEqual(["a-valid-password", "a-valid-password"]);

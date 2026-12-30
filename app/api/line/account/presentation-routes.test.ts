@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/modules/line/services/line-account-service", () => ({
+  LineCurrentPasswordAttemptThrottledError: class extends Error {},
+  LineCurrentPasswordRequiredError: class extends Error {},
   linkLineAccount: mocks.link,
   unlinkLineAccount: mocks.unlink,
   refreshLineAccountReachability: mocks.refresh,
@@ -30,6 +32,7 @@ vi.mock("@/modules/line/transport/account-http", () => ({
   lineErrorResponse: mocks.lineErrorResponse,
 }));
 
+import { LineCurrentPasswordRequiredError } from "@/modules/line/services/line-account-service";
 import { POST as linkPOST } from "./link/route";
 import { POST as unlinkPOST } from "./unlink/route";
 import { POST as reachabilityPOST } from "./reachability/route";
@@ -97,6 +100,23 @@ describe("LINE account mutation response boundary", () => {
     expect(await response.json()).toEqual({ status: "LINKED", presentation: "UNKNOWN" });
     expect(mocks.link.mock.invocationCallOrder[0]).toBeLessThan(mocks.schedule.mock.invocationCallOrder[0]);
     expect(mocks.schedule).toHaveBeenCalledWith(["binding-id"]);
+  });
+
+  it("asks for the password with a code and a field error when the sign-in is not recent", async () => {
+    mocks.readAccountJson.mockResolvedValue({ ...intent, idToken: "verified-token-value-with-sufficient-length" });
+    mocks.link.mockRejectedValue(new LineCurrentPasswordRequiredError());
+
+    const response = await linkPOST(new Request("https://demi.example.org/api/line/account/link", { method: "POST" }));
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toEqual({
+      error: "กรุณากรอกรหัสผ่านบัญชี DEMI",
+      code: "CURRENT_PASSWORD_REQUIRED",
+      fieldErrors: { currentPassword: "กรุณากรอกรหัสผ่านบัญชี DEMI" },
+    });
+    expect(mocks.link.mock.calls[0]?.[0]).not.toHaveProperty("currentPassword");
+    expect(mocks.schedule).not.toHaveBeenCalled();
   });
 
   it("returns authoritative unlink with pending cleanup after scheduling reconcile", async () => {

@@ -7,7 +7,7 @@ import { getServerSupabaseClient } from "@/lib/auth/supabase-server";
 import { hashAccountSessionId, type AccountSessionHash } from "@/modules/auth/services/account-session-identity";
 import { authorizeAccountSession } from "@/modules/auth/services/account-session-registry";
 import { settledPasswordChangeWhere } from "@/modules/auth/services/credential-recovery-state";
-import { parseSessionClaims } from "@/modules/auth/services/session-claims";
+import { parseSessionClaims, passwordAuthenticatedAtFromClaims } from "@/modules/auth/services/session-claims";
 import { getLineLoginEnv } from "@/lib/env/server";
 import { getPrisma } from "@/lib/db/prisma";
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
@@ -17,6 +17,8 @@ export type CurrentLineSession = {
   sessionHash: string;
   /** DEMI account-session digest (ADR-0040) for in-transaction revocation rechecks. Never leaves the server. */
   accountSessionHash?: AccountSessionHash;
+  /** Time of the session's password sign-in from the verified JWT; null or absent when unknown. */
+  passwordAuthenticatedAt?: Date | null;
 };
 
 export function hashLineSessionId(sessionId: string): string {
@@ -69,7 +71,12 @@ export async function getCurrentLineSession(): Promise<CurrentLineSession> {
     { userId: demiUser.id }, accountSessionHash, "REQUEST", (await headers()).get("user-agent"),
   );
   if (decision !== "ALLOWED") throw new UnauthenticatedError();
-  return { userId: demiUser.id, sessionHash: hashLineSessionId(claims.session_id), accountSessionHash };
+  return {
+    userId: demiUser.id,
+    sessionHash: hashLineSessionId(claims.session_id),
+    accountSessionHash,
+    passwordAuthenticatedAt: passwordAuthenticatedAtFromClaims(claimsResult.data.claims),
+  };
 }
 
 export function lineSessionHashMatches(expectedHash: string, currentHash: string): boolean {

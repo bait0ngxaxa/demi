@@ -22,6 +22,7 @@ import { createAuthAttemptThrottle, type AuthAttemptThrottle } from "@/modules/a
 import { assertIdentityHashKeysMatch } from "@/modules/identity/services/identity-hash-key-state";
 
 import { LineFailure } from "../domain/line-errors";
+import { isRecentSignInForLineLink, type LineLinkStepUp } from "../domain/line-link-step-up";
 import { verifyLineFriendship, verifyLineIdToken, verifyFreshLineIdToken } from "../adapters/line-login-client";
 import { createLineSubjectFingerprint } from "./line-identity-fingerprint";
 import { assertAccountSessionAllowedInTransaction } from "@/modules/auth/services/account-session-registry";
@@ -63,6 +64,14 @@ export class LineCurrentPasswordAttemptThrottledError extends Error {
   constructor() {
     super("LINE linking current-password attempts are temporarily blocked");
     this.name = "LineCurrentPasswordAttemptThrottledError";
+  }
+}
+
+/** No password was sent and the session has no recent password sign-in. The intent stays usable. */
+export class LineCurrentPasswordRequiredError extends Error {
+  constructor() {
+    super("LINE linking requires the current DEMI password");
+    this.name = "LineCurrentPasswordRequiredError";
   }
 }
 
@@ -125,7 +134,7 @@ function secureDigestMatch(saved: string, submitted: string): boolean {
 export async function createLineAccountIntent(
   action: LineAccountAction,
   dependencies: LineAccountDependencies = {},
-): Promise<{ intentId: string; challenge: string; expiresAt: string }> {
+): Promise<{ intentId: string; challenge: string; expiresAt: string; passwordRequired?: boolean }> {
   // Recovery requires a separate live exact-session/proof orchestration, not this legacy session check.
   if (action === LineAccountAction.RECOVERY) throw new ForbiddenError();
   const session = await (dependencies.currentSession ?? getCurrentLineSession)();
@@ -162,7 +171,15 @@ export async function createLineAccountIntent(
       select: { id: true, expiresAt: true },
     });
   });
-  return { intentId: intent.id, challenge, expiresAt: intent.expiresAt.toISOString() };
+  return {
+    intentId: intent.id,
+    challenge,
+    expiresAt: intent.expiresAt.toISOString(),
+    // Presentation only: linkLineAccount decides again from its own session and the stored intent.
+    ...(action === LineAccountAction.LINK
+      ? { passwordRequired: !isRecentSignInForLineLink(now, session.passwordAuthenticatedAt) }
+      : {}),
+  };
 }
 
 async function validateIntentBeforeProvider(
@@ -170,7 +187,7 @@ async function validateIntentBeforeProvider(
   session: CurrentLineSession,
   database: PrismaClient,
   now: Date,
-): Promise<void> {
+): Promise<{ createdAt: Date }> {
   const intent = await database.lineAccountActionIntent.findUnique({ where: { id: input.intentId } });
   const user = await database.user.findUnique({ where: { id: session.userId }, select: { status: true } });
   if (
@@ -181,6 +198,7 @@ async function validateIntentBeforeProvider(
   ) {
     throw new LineFailure("LINK_INTENT_INVALID_EXPIRED_OR_REPLAYED");
   }
+  return { createdAt: intent.createdAt };
 }
 
 function isUniqueError(error: unknown): boolean {
@@ -222,14 +240,20 @@ function checkIntentInTransaction(
 }
 
 export async function linkLineAccount(
-  input: { intentId: string; challenge: string; idToken: string; currentPassword: string; accessToken?: string },
+  input: { intentId: string; challenge: string; idToken: string; currentPassword?: string; accessToken?: string },
   dependencies: LineAccountDependencies = {},
 ): Promise<{ status: "LINKED" | "ALREADY_LINKED"; bindingId: string; lifecycleVersion: number }> {
   const session = await (dependencies.currentSession ?? getCurrentLineSession)();
   const now = nowOf(dependencies);
   const database = databaseOf(dependencies);
-  await validateIntentBeforeProvider({ ...input, action: LineAccountAction.LINK }, session, database, now);
-  await verifyCurrentDemiPassword(session.userId, input.currentPassword, dependencies, database, now);
+  const { createdAt } = await validateIntentBeforeProvider({ ...input, action: LineAccountAction.LINK }, session, database, now);
+  let stepUp: LineLinkStepUp = "RECENT_SIGN_IN";
+  if (input.currentPassword !== undefined) {
+    await verifyCurrentDemiPassword(session.userId, input.currentPassword, dependencies, database, now);
+    stepUp = "PASSWORD";
+  } else if (!isRecentSignInForLineLink(createdAt, session.passwordAuthenticatedAt)) {
+    throw new LineCurrentPasswordRequiredError();
+  }
 
   const verified = await (dependencies.verifyIdentity ?? (dependencies.enforceRelinkPolicy ? verifyFreshLineIdToken : verifyLineIdToken))(input.idToken);
   const identity = createLineSubjectFingerprint(verified.subject);
@@ -353,7 +377,7 @@ export async function linkLineAccount(
           });
       await consumeIntent(transaction, intent.id, nowOf(dependencies), LineAccountActionOutcome.SUCCEEDED);
       await observeAccountBinding(transaction, binding, dependencies, nowOf(dependencies));
-      await recordAuditEvent({ actorUserId: session.userId, action: "line.account.linked", resourceType: "LineAccountBinding", resourceId: binding.id }, transaction);
+      await recordAuditEvent({ actorUserId: session.userId, action: "line.account.linked", resourceType: "LineAccountBinding", resourceId: binding.id, metadata: { stepUp } }, transaction);
       return {
         status: userBinding ? "ALREADY_LINKED" as const : "LINKED" as const,
         bindingId: binding.id,
