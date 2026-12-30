@@ -12,7 +12,7 @@ vi.mock("react", async (importOriginal) => ({
   ...await importOriginal<typeof import("react")>(),
   useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false],
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
   addRoundPlanItemAction: vi.fn(),
   recordRoundAchieveScoreAction: vi.fn(),
@@ -40,6 +40,7 @@ vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-
 }));
 
 import { ProgramRoundsOverviewView } from "./program-rounds-overview-view";
+import { RoundCompletionProvider } from "./[roundNumber]/round-completion";
 import { ProgramRoundDetailView, type RoundCurrentStep } from "./[roundNumber]/program-round-detail-view";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
@@ -115,7 +116,9 @@ function renderDetail(
   const detail = buildProgramRoundDetail(record(overrides), roundNumber, { displayName: "สมชาย ผู้ป่วย" }, { canManage });
 
   return renderToStaticMarkup(
-    createElement(ProgramRoundDetailView, { currentStep, detail, nonces, todayServiceDate: "2026-10-14" }),
+    <RoundCompletionProvider relationshipId={relationshipId} roundNumber={roundNumber}>
+      <ProgramRoundDetailView currentStep={currentStep} detail={detail} nonces={nonces} todayServiceDate="2026-10-14" />
+    </RoundCompletionProvider>,
   );
 }
 

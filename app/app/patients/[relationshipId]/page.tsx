@@ -8,6 +8,7 @@ import { decideAccountRecoveryIssuePolicy } from "@/modules/account-security/pol
 import { hasPatientActivationHospitalScope } from "@/modules/patient-activation/policies/patient-activation-policy";
 import { getPatientActivationCandidateForRelationship } from "@/modules/patient-activation/services/patient-activation-query-service";
 import type { PatientActivationCandidate } from "@/modules/patient-activation/services/patient-activation-query-service";
+import { patientListBackFallback } from "@/components/app-shell/back-target";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
 import { Alert } from "@/components/ui/alert";
@@ -373,7 +374,7 @@ function PatientNextStepPanel({
           ) : null}
           {nextStep.type === "ROUNDS_OVERVIEW" ? (
             <Link className={buttonClassName({ variant: "primary" })} href={`${programPath}/rounds`} prefetch={false}>
-              ดูการจัดบริการทั้งหมด
+              ดูการจัดบริการรายครั้ง
             </Link>
           ) : null}
         </div>
@@ -609,6 +610,7 @@ export default async function PatientDetailPage({
   return (
     <div className="content-detail">
       <PageHeader
+        back={patientListBackFallback(backHref, isNetworkRead && !hasHospitalDirectoryAccess)}
         breadcrumbs={[
           { href: backHref, label: backLabel },
           { label: "รายละเอียดผู้ป่วย" },

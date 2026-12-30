@@ -8,7 +8,9 @@ import { GOAL_PLAN_ROUND, isFollowupRound } from "@/modules/patient-program-roun
 import { roundStepKey } from "@/modules/patient-program-rounds/domain/round-steps";
 import { RoundPlanEditor, PlanItemControl } from "./round-plan-editor";
 
+import { patientBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton } from "@/components/ui/back-control";
 import { buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel, PANEL_COMPACT_BELOW_LG_CLASS_NAME } from "@/components/ui/panel";
@@ -25,6 +27,7 @@ import {
   roundLockedLabel,
   roundSkipDescription,
   roundStepStatusLabel,
+  ROUND_SUMMARY_STEP,
   ROUND_STATE_LABELS,
 } from "@/modules/patient-program-rounds/presentation/round-labels";
 import { RoundStepTimeline } from "@/modules/patient-program-rounds/presentation/round-step-timeline";
@@ -136,10 +139,10 @@ function PlanReviewAnswers({ review }: { review: NonNullable<ProgramRoundDetail[
 type StepContext = {
   detail: ProgramRoundDetail;
   editable: boolean;
+  /** After this step: the next unresolved one. On the summary, which has no step after it: the summary itself. */
   nextHref: string;
   nonces: ProgramRoundNonces;
   programPath: string;
-  roundPath: string;
   todayServiceDate: string;
 };
 
@@ -167,18 +170,18 @@ function FollowupEntry({ context }: { context: StepContext }): React.JSX.Element
       <p className="text-sm leading-6 text-text-muted">
         สัญญาณชีพ ความคืบหน้าตามแผน และคำตอบ “ปรับแผนหรือไม่” ของครั้งนี้บันทึกในแบบบันทึกการติดตามผลชุดเดียว
       </p>
-      <Link className={stepCtaClassName} href={newFollowupHref(context, context.nextHref)}>
+      <Link className={stepCtaClassName} href={newFollowupHref(context)}>
         บันทึกการติดตามผลของครั้งนี้
       </Link>
     </div>
   );
 }
 
-function newFollowupHref(context: StepContext, returnTo: string): string {
-  const { detail, programPath } = context;
+function newFollowupHref(context: StepContext): string {
+  const { detail, nextHref, programPath } = context;
   const query = [
     detail.goalPlan.currentGoalPlanId ? `sourceGoalPlanId=${encodeURIComponent(detail.goalPlan.currentGoalPlanId)}` : null,
-    buildRoundReturnQuery(returnTo),
+    buildRoundReturnQuery(nextHref),
   ].filter(Boolean).join("&");
 
   return `${programPath}/followups/new${query ? `?${query}` : ""}`;
@@ -201,7 +204,7 @@ function SummaryValue({ label, children }: { label: string; children: React.Reac
 
 /** Rounds 3+: the round's Follow-up is its main record (workbook "ติดตามการฝึกซ้อมพฤติกรรม"); the steps keep their own actions. */
 function FollowupSummaryCard({ context }: { context: StepContext }): React.JSX.Element {
-  const { detail, editable, programPath, roundPath } = context;
+  const { detail, editable, programPath } = context;
   const summary = detail.followupSummary;
 
   return (
@@ -246,7 +249,7 @@ function FollowupSummaryCard({ context }: { context: StepContext }): React.JSX.E
           {!editable ? (
             <p className="text-sm text-text-muted">ยังไม่มีการบันทึกการติดตามผลของครั้งนี้</p>
           ) : detail.canStartFollowup ? (
-            <Link className={buttonClassName({ variant: "primary" })} href={newFollowupHref(context, roundPath)}>
+            <Link className={buttonClassName({ variant: "primary" })} href={newFollowupHref(context)}>
               บันทึกการติดตามผลของครั้งนี้
             </Link>
           ) : (
@@ -576,7 +579,6 @@ function RoundSummary({ context }: { context: StepContext }): React.JSX.Element 
             warnings: serviceDateWarnings(serviceDate, context.todayServiceDate, detail.serviceDates.previous),
           }))}
           steps={status.steps}
-          roundsHref={buildPatientRoundsPath(detail.patientHospitalRelationshipId, detail.patientProgramId)}
           submissionNonce={context.nonces.completion}
           target={{
             patientHospitalRelationshipId: detail.patientHospitalRelationshipId,
@@ -593,7 +595,7 @@ function RoundSummary({ context }: { context: StepContext }): React.JSX.Element 
             href={
               status.steps.some((step) => step.code === "HEALTHY_PLAN")
                 ? buildRoundStepPath(detail.patientHospitalRelationshipId, detail.patientProgramId, detail.roundNumber, "HEALTHY_PLAN")
-                : `${context.programPath}/goals/new?${buildRoundReturnQuery(context.roundPath)}`
+                : `${context.programPath}/goals/new?${buildRoundReturnQuery(context.nextHref)}`
             }
           >
             สร้างแผนสุขภาพ
@@ -667,8 +669,8 @@ export function ProgramRoundDetailView({
   const relationshipId = detail.patientHospitalRelationshipId;
   const programId = detail.patientProgramId;
   const { status } = detail;
+  const back = patientBackFallback(relationshipId);
   const roundsPath = buildPatientRoundsPath(relationshipId, programId);
-  const roundPath = `${roundsPath}/${detail.roundNumber}`;
   const programPath = `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId)}`;
   const age = detail.patient.dateOfBirth ? ageInFullYears(detail.patient.dateOfBirth, new Date()) : null;
   // SR-D4/SR-D5: completed and locked rounds are read-only; the server re-checks every write.
@@ -681,8 +683,8 @@ export function ProgramRoundDetailView({
   const percent = total === 0 ? 0 : Math.round((resolved / total) * 100);
   const nextHref = step
     ? buildRoundAfterStepPath(relationshipId, programId, detail.roundNumber, roundStepKey(step))
-    : roundsPath;
-  const context: StepContext = { detail, editable, nextHref, nonces, programPath, roundPath, todayServiceDate };
+    : buildRoundStepPath(relationshipId, programId, detail.roundNumber, ROUND_SUMMARY_STEP);
+  const context: StepContext = { detail, editable, nextHref, nonces, programPath, todayServiceDate };
   const target = { patientHospitalRelationshipId: relationshipId, patientProgramId: programId, roundNumber: detail.roundNumber };
   const timeline = (
     <RoundStepTimeline
@@ -703,6 +705,7 @@ export function ProgramRoundDetailView({
             {status.state === "LOCKED" ? roundLockedLabel(detail.roundNumber) : ROUND_STATE_LABELS[status.state]}
           </StatusBadge>
         }
+        back={back}
         breadcrumbs={[
           { href: `/app/patients/${encodeURIComponent(relationshipId)}`, label: "รายละเอียดผู้ป่วย" },
           { href: roundsPath, label: "การจัดบริการรายครั้ง" },
@@ -813,9 +816,7 @@ export function ProgramRoundDetailView({
           </div>
         </div>
 
-        <Link className={buttonClassName({ variant: "secondary" })} href={roundsPath}>
-          กลับไปภาพรวมบริการ
-        </Link>
+        <BackButton {...back} />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { patientBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -78,6 +79,7 @@ export default async function PatientBaselinePage({
   return (
     <div className="max-w-5xl">
       <PageHeader
+        back={patientBackFallback(relationshipId)}
         breadcrumbs={[
           {
             href: `/app/patients/${encodeURIComponent(relationshipId)}`,

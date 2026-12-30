@@ -257,7 +257,7 @@ export function PatientProgramView({
             <ul className="flex flex-wrap gap-x-6 gap-y-3 max-lg:flex-col max-lg:gap-0 max-lg:divide-y max-lg:divide-border">
               <li>
                 <Link className={`inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 focus-visible:rounded-control focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring ${LINK_ROW_BELOW_LG_CLASS_NAME}`} href={roundsPath} prefetch={false}>
-                  ดูการจัดบริการทั้งหมด
+                  ดูการจัดบริการรายครั้ง
                   <RowChevron />
                 </Link>
               </li>

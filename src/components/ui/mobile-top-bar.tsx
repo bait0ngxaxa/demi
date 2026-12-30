@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type MouseEventHandler } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type MouseEventHandler } from "react";
+import { usePathname } from "next/navigation";
 
-import { useMobileNavigationGuard } from "@/components/app-shell/mobile-navigation-guard";
+import type { BackFallback } from "@/components/app-shell/back-target";
 import { useMobileScreen, type MobileScreen } from "@/components/app-shell/mobile-screen-provider";
-import { navigateUp, resolveUpTarget } from "@/components/app-shell/up-navigation";
+import { resolveUpTarget } from "@/components/app-shell/up-navigation";
+import { useBackTarget, useUpNavigation } from "@/components/app-shell/use-back-navigation";
 
 import { classNames } from "./class-names";
 import { ChevronGlyph, CloseGlyph } from "./glyphs";
 
 type MobileTopBarProps = {
   title: string;
+  /** Opts in to the page's opener, or this fallback, as the Up target instead of the breadcrumb. */
+  back?: BackFallback;
   /** PageHeader's last breadcrumb with an href: the preferred Up target. */
   breadcrumbHref: string | null;
   /** A page-level exit guard (e.g. unsaved content) that already protects the breadcrumb links. */
@@ -59,7 +62,20 @@ export function MobileTopBar(props: MobileTopBarProps): React.JSX.Element | null
   const { kind, activeTabHref, selectedWorkspace } = useMobileScreen();
   // Root screens (and renders outside the shell) have no bar, and need no router.
   if (kind === "root") return null;
-  return <MobileTopBarContent {...props} screen={{ kind, activeTabHref, selectedWorkspace }} />;
+  const { back, ...bar } = props;
+  const screen = { kind, activeTabHref, selectedWorkspace };
+  return back
+    ? <BackMobileTopBar {...bar} back={back} screen={screen} />
+    : <MobileTopBarContent {...bar} screen={screen} />;
+}
+
+type MobileTopBarContentProps = Omit<MobileTopBarProps, "back"> & {
+  screen: Omit<MobileScreen, "kind"> & { kind: "stack" | "flow" };
+};
+
+function BackMobileTopBar({ back, ...props }: MobileTopBarContentProps & { back: BackFallback }): React.JSX.Element {
+  const { href } = useBackTarget(back);
+  return <MobileTopBarContent {...props} breadcrumbHref={href} />;
 }
 
 function MobileTopBarContent({
@@ -67,26 +83,15 @@ function MobileTopBarContent({
   breadcrumbHref,
   onBreadcrumbClick,
   screen,
-}: MobileTopBarProps & { screen: Omit<MobileScreen, "kind"> & { kind: "stack" | "flow" } }): React.JSX.Element {
+}: MobileTopBarContentProps): React.JSX.Element {
   const { kind, activeTabHref, selectedWorkspace } = screen;
   const pathname = usePathname() ?? "";
-  const search = useSearchParams().toString();
-  const router = useRouter();
-  const navigationGuard = useMobileNavigationGuard();
   const bar = useRef<HTMLDivElement>(null);
   const headingCovered = useHeadingCovered(bar, kind === "stack");
 
   const target = resolveUpTarget({ kind, breadcrumbHref, activeTabHref, pathname, workspace: selectedWorkspace });
+  const { onClick, dialog } = useUpNavigation(target, onBreadcrumbClick);
   const titleVisible = kind === "flow" || headingCovered;
-
-  function goUp(event: MouseEvent<HTMLAnchorElement>): void {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    onBreadcrumbClick?.(event);
-    if (event.defaultPrevented || !target) return;
-    event.preventDefault();
-    const current = search ? `${pathname}?${search}` : pathname;
-    navigationGuard.onNavigateAction(() => navigateUp(target, router, current));
-  }
 
   return (
     <div
@@ -100,7 +105,7 @@ function MobileTopBarContent({
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-text transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-focus-ring motion-reduce:transition-none"
           data-up-navigation=""
           href={target}
-          onClick={goUp}
+          onClick={onClick}
         >
           {kind === "flow" ? <CloseGlyph className="size-6" /> : <ChevronGlyph className="size-6" direction="left" />}
         </a>
@@ -116,7 +121,7 @@ function MobileTopBarContent({
       >
         {title}
       </p>
-      {navigationGuard.dialog}
+      {dialog}
     </div>
   );
 }

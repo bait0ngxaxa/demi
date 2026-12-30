@@ -9,6 +9,7 @@ import { Panel } from "@/components/ui/panel";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import { CURRENT_INSTRUMENT_QUESTION_SETS } from "@/modules/screening/domain/question-sets";
 import { screeningInstrumentSchema } from "@/modules/screening/schemas/screening-schemas";
+import { buildPatientRoundPath } from "@/modules/patient-program-rounds/presentation/round-labels";
 import {
   getProgramRoundsOverview,
   getRoundOneScreeningGap,
@@ -46,10 +47,12 @@ function newScreeningHref(relationshipId: string, instrument: "PAM" | "PROMS" | 
 function InstrumentChooser({
   relationshipId,
   programId,
+  programRoundNumber,
   roundOneHref,
 }: {
   relationshipId: string;
   programId: string | undefined;
+  programRoundNumber: number;
   roundOneHref: string | null;
 }): React.JSX.Element {
   const href = (instrument: "PAM" | "PROMS") => newScreeningHref(relationshipId, instrument, programId);
@@ -59,6 +62,9 @@ function InstrumentChooser({
       <PageHeader
         breadcrumbs={[
           { href: `/app/patients/${encodeURIComponent(relationshipId)}/screenings`, label: "ประวัติการประเมิน" },
+          ...(programId
+            ? [{ href: buildPatientRoundPath(relationshipId, programId, programRoundNumber), label: `ครั้งที่ ${programRoundNumber}` }]
+            : []),
           { label: "แบบประเมินใหม่" },
         ]}
         description="เลือกแบบประเมินที่จะบันทึก แต่ละแบบบันทึกแยกกัน"
@@ -166,7 +172,7 @@ export default async function NewScreeningPage({
     : null;
 
   if (!instrument.success) {
-    return <InstrumentChooser programId={programId} relationshipId={relationshipId} roundOneHref={roundOneHref} />;
+    return <InstrumentChooser programId={programId} programRoundNumber={programRoundNumber} relationshipId={relationshipId} roundOneHref={roundOneHref} />;
   }
 
   return (

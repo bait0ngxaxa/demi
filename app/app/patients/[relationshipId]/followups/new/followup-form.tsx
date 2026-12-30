@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { VITALS_MEASUREMENT_LABELS } from "@/modules/patient-program-rounds/domain/round-steps";
-import { buildRoundReturnQuery } from "@/modules/patient-program-rounds/presentation/round-return-path";
+import { buildRoundReturnQuery, roundNumberOfReturnPath, sameRoundStepPath } from "@/modules/patient-program-rounds/presentation/round-return-path";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -395,6 +395,8 @@ export function FollowupForm({
   const relationshipId = scope.relationshipId;
   const programId = scope.kind === "program" ? scope.patientProgramId : null;
   const returnTo = scope.kind === "program" ? (scope.returnTo ?? null) : null;
+  // Leaving without saving goes back to the step the form was opened from, not to the next unresolved one.
+  const cancelHref = returnTo ? sameRoundStepPath(returnTo) : null;
   const createAction =
     scope.kind === "program" ? createFollowupForProgramAction : createFollowupAction;
   const submissionLockRef = useRef(false);
@@ -695,6 +697,7 @@ export function FollowupForm({
                   href: `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(scope.patientProgramId)}`,
                   label: "รายละเอียดโปรแกรม",
                 },
+                ...(returnTo && cancelHref ? [{ href: cancelHref, label: `ครั้งที่ ${roundNumberOfReturnPath(returnTo)}` }] : []),
                 { label: "บันทึกการติดตามผล" },
               ]
             : [
@@ -722,7 +725,7 @@ export function FollowupForm({
             </p>
             <Link
               className="mt-5 inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={returnTo ?? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId ?? "")}`}
+              href={cancelHref ?? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId ?? "")}`}
             >
               {returnTo ? "กลับไปหน้าครั้งบริการ" : "กลับไปรายละเอียดโปรแกรม"}
             </Link>
@@ -1211,9 +1214,9 @@ export function FollowupForm({
                   aria-disabled={busy || state.status === "SUCCESS"}
                   className={`inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${busy || state.status === "SUCCESS" ? "pointer-events-none cursor-not-allowed text-text-subtle" : ""}`}
                   href={
-                    scope.kind === "program"
+                    cancelHref ?? (scope.kind === "program"
                       ? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(scope.patientProgramId)}`
-                      : `/app/patients/${encodeURIComponent(relationshipId)}/followups`
+                      : `/app/patients/${encodeURIComponent(relationshipId)}/followups`)
                   }
                   onClick={(event) => {
                     if (busy || state.status === "SUCCESS") {

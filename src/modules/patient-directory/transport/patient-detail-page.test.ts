@@ -531,7 +531,7 @@ describe("Patient detail page", () => {
     const page = await renderPage();
 
     expect(primaryActionCount(page)).toBe(1);
-    expect(containsString(page, "ดูการจัดบริการทั้งหมด")).toBe(true);
+    expect(containsString(page, "ดูการจัดบริการรายครั้ง")).toBe(true);
     expect(containsString(page, "เปิดภาพรวมการจัดบริการเพื่อดูขั้นตอนถัดไป")).toBe(true);
     expect(containsString(page, "/programs/current-program/rounds")).toBe(true);
     expect(mockedNotFound).not.toHaveBeenCalled();

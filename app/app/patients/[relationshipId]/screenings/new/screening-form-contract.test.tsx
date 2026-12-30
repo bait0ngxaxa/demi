@@ -100,6 +100,30 @@ describe("Screening form ↔ submitScreeningAction", () => {
   }
 });
 
+describe("leaving the screening form without saving", () => {
+  const history = `/app/patients/${ids.relationship}/screenings`;
+
+  function exits(props: Partial<React.ComponentProps<typeof ScreeningForm>>): Array<string | null | undefined> {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <ScreeningForm patient={patient} questionSet={CURRENT_INSTRUMENT_QUESTION_SETS.PAM} relationshipId={ids.relationship} submissionNonce={ids.nonce} {...props} />,
+    );
+    const cancel = [...host.querySelectorAll("a")].find((link) => link.textContent === "ยกเลิก");
+    const crumb = [...host.querySelectorAll('nav[aria-label="ลำดับหน้า"] a')].at(-1);
+    return [cancel?.getAttribute("href"), crumb?.getAttribute("href"), crumb?.textContent];
+  }
+
+  it.each(["PAM", "PROMS"] as const)("returns Cancel and Close to the %s step of the round the save uses", (instrument) => {
+    const step = `/app/patients/${ids.relationship}/programs/${ids.program}/rounds/4?step=${instrument}`;
+    expect(exits({ programId: ids.program, programRoundNumber: 4, questionSet: CURRENT_INSTRUMENT_QUESTION_SETS[instrument] })).toEqual([step, step, "ครั้งที่ 4"]);
+  });
+
+  it("keeps the screening history without a Program, and the patient's own return", () => {
+    expect(exits({})).toEqual([history, history, "ประวัติการประเมิน"]);
+    expect(exits({ programId: ids.program, patientMode: true, embedded: true, nextHref: "/app/personal/care" })[0]).toBe("/app/personal/care");
+  });
+});
+
 describe("layout contract — embedded screening form", () => {
   it("leaves the space above the form to the page that embeds it", () => {
     const formClass = (embedded?: boolean): string | undefined => {

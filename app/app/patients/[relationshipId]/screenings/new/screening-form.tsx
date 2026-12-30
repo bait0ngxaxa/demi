@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
+import { buildRoundStepPath } from "@/modules/patient-program-rounds/presentation/round-labels";
 import type { InstrumentQuestion, InstrumentQuestionSet } from "@/modules/screening/domain/question-sets";
 import {
   initialScreeningActionState,
@@ -160,6 +161,11 @@ export function ScreeningForm({
   roundOneHref = null,
 }: ScreeningFormProps): React.JSX.Element {
   const router = useRouter();
+  const historyHref = `/app/patients/${encodeURIComponent(relationshipId)}/screenings`;
+  // Staff recording from a round go back to the same step of the round the save uses.
+  const roundStepHref = programId && !nextHref
+    ? buildRoundStepPath(relationshipId, programId, programRoundNumber, questionSet.instrument)
+    : null;
   const scaleDescriptionId = useId();
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<ScreeningActionState, FormData>(
     submitScreeningAction,
@@ -189,9 +195,10 @@ export function ScreeningForm({
         actions={<StatusBadge variant="info">แบบประเมิน {instrumentLabel}</StatusBadge>}
         breadcrumbs={[
           {
-            href: `/app/patients/${encodeURIComponent(relationshipId)}/screenings`,
+            href: historyHref,
             label: "ประวัติการประเมิน",
           },
+          ...(roundStepHref ? [{ href: roundStepHref, label: `ครั้งที่ ${programRoundNumber}` }] : []),
           { label: "แบบประเมินใหม่" },
         ]}
         description={patientMode ? "ตอบแบบประเมินของคุณในครั้งบริการที่เปิดอยู่" : "บันทึกคำตอบและผลการประเมินของผู้ป่วยในโรงพยาบาลนี้"}
@@ -280,7 +287,7 @@ export function ScreeningForm({
             </Button>
             <Link
               className="inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={nextHref ?? `/app/patients/${encodeURIComponent(relationshipId)}/screenings`}
+              href={nextHref ?? roundStepHref ?? historyHref}
             >
               ยกเลิก
             </Link>

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: mocks.replace }),
 }));
 vi.mock("@/modules/patient-baseline/transport/server-actions", () => ({

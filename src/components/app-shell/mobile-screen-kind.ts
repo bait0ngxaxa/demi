@@ -18,7 +18,7 @@ export const MOBILE_FLOW_ROUTE_PATTERNS: readonly string[] = [
   "/app/personal/password",
   "/app/personal/profile/[relationshipId]",
   "/app/patients/[relationshipId]/baseline",
-  // M5-3 (R2): one round's step page is a flow; Close returns to the rounds list (its last linked breadcrumb).
+  // M5-3: one round's step page is a flow; Close returns to the page that opened it, or else to the patient page.
   "/app/patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]",
   // M6: the patient records one step of their own round; Close returns to the services hub or their rounds page.
   "/app/personal/care/[relationshipId]/programs/[programId]/rounds/[roundNumber]/steps/[stepKey]",

@@ -12,6 +12,7 @@ import { ForbiddenError, NotFoundError, UnauthenticatedError } from "@/shared/er
 import { toServiceDateOnly } from "@/shared/time/service-date";
 
 import { PatientHealthHistorySection } from "../../../../patient-health-history-section";
+import { RoundCompletionProvider } from "./round-completion";
 import { ProgramRoundDetailView, type RoundCurrentStep } from "./program-round-detail-view";
 
 export const metadata: Metadata = {
@@ -89,17 +90,19 @@ export default async function ProgramRoundPage({
 
   // One submission token per rendered form; the services treat a replay of the same token as a no-op.
   return (
-    <ProgramRoundDetailView
-      currentStep={currentStep}
-      detail={detail}
-      healthHistory={<PatientHealthHistorySection actor={actor} relationshipId={relationshipId} showAge={false} />}
-      nonces={{
-        vitals: randomUUID(),
-        completion: randomUUID(),
-        achieveScore: randomUUID(),
-        review: { PAM: randomUUID(), PROMS: randomUUID(), HEALTH_PATH: randomUUID() },
-      }}
-      todayServiceDate={toServiceDateOnly(new Date())}
-    />
+    <RoundCompletionProvider relationshipId={detail.patientHospitalRelationshipId} roundNumber={detail.roundNumber}>
+      <ProgramRoundDetailView
+        currentStep={currentStep}
+        detail={detail}
+        healthHistory={<PatientHealthHistorySection actor={actor} relationshipId={relationshipId} showAge={false} />}
+        nonces={{
+          vitals: randomUUID(),
+          completion: randomUUID(),
+          achieveScore: randomUUID(),
+          review: { PAM: randomUUID(), PROMS: randomUUID(), HEALTH_PATH: randomUUID() },
+        }}
+        todayServiceDate={toServiceDateOnly(new Date())}
+      />
+    </RoundCompletionProvider>
   );
 }
