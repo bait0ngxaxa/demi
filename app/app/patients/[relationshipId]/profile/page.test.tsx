@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("next/navigation", () => ({ usePathname: () => null, notFound: mocks.notFound, redirect: mocks.redirect }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({}), notFound: mocks.notFound, redirect: mocks.redirect }));
 vi.mock("next/link", () => ({
   default: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
     <a className={className} href={href}>{children}</a>
@@ -77,6 +77,9 @@ describe("Hospital Patient profile page (ADR-0026)", () => {
     expect(html).toContain('data-testid="name-correction-form"');
     expect(html).not.toContain('data-testid="care-end-form"');
     expect(html).not.toContain("สิ้นสุดการดูแลผู้ป่วย");
+    expect(html.match(/data-back-button=""[^>]*>[^<]*/gu)).toEqual([
+      `data-back-button="" data-up-navigation="" href="/app/patients/${relationshipId}">กลับไปรายละเอียดผู้ป่วย`,
+    ]);
   });
 
   it("gives the OWNER both", async () => {

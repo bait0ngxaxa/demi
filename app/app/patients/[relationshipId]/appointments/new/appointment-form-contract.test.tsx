@@ -236,6 +236,19 @@ describe("Appointment form actions (StickyActionBar)", () => {
     expect([...(bar?.querySelectorAll("a") ?? [])].map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["ยกเลิก", cancelHref]]);
     expect(bar?.previousElementSibling?.textContent).toContain("ตรวจสอบก่อนบันทึก");
   });
+
+  it.each([
+    ["a new appointment from the picker", <AppointmentForm {...common} key="picker" mode="create" returnTo="/app/appointments" submissionNonce={ids.nonce} />, `/app/appointments?hospitalId=${common.patient.hospital.id}`],
+    ["a new appointment from the history", <AppointmentForm {...common} key="history" mode="create" submissionNonce={ids.nonce} />, `/app/patients/${ids.relationship}/appointments`],
+    ["a reschedule", <AppointmentForm {...common} appointment={existing} key="reschedule" mode="reschedule" />, `/app/patients/${ids.relationship}/appointments/${ids.appointment}`],
+    ["a reschedule for a request", <AppointmentForm {...common} appointment={existing} key="request" mode="reschedule" rescheduleRequestId={ids.rescheduleRequest} />, `/app/patients/${ids.relationship}/appointments/${ids.appointment}`],
+  ])("Cancel and Close of %s open the same page", (_name, element, expected) => {
+    const document = renderForm(element);
+    const cancel = [...document.querySelectorAll("a")].find((link) => link.textContent === "ยกเลิก");
+    // Close is the last linked breadcrumb (PageHeader).
+    const close = [...document.querySelectorAll('nav[aria-label="ลำดับหน้า"] a')].at(-1);
+    expect([cancel?.getAttribute("href"), close?.getAttribute("href")]).toEqual([expected, expected]);
+  });
 });
 
 describe("Overlapping appointments: warn, then confirm", () => {

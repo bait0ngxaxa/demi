@@ -3,7 +3,9 @@ import Link from "next/link";
 import type { FollowupActivityProgressStatus } from "@prisma/client";
 import type { ReactNode } from "react";
 
+import { pageBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
@@ -845,30 +847,25 @@ export function ProgramReportView({
     goalCursor: currentGoalCursor,
     followupCursor: currentFollowupCursor,
   };
+  const programHref = `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId)}`;
+  const back = pageBackFallback(programHref);
 
   return (
     <div>
       <PageHeader
         actions={
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <Link
-              className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={`/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId)}`}
-            >
-              กลับรายละเอียดโปรแกรม
-            </Link>
-            <StatusBadge variant={statusVariant(report.lifecycle.status)}>
-              {statusLabel(report.lifecycle.status)}
-            </StatusBadge>
-          </div>
+          <StatusBadge variant={statusVariant(report.lifecycle.status)}>
+            {statusLabel(report.lifecycle.status)}
+          </StatusBadge>
         }
+        back={back}
         breadcrumbs={[
           {
             href: `/app/patients/${encodeURIComponent(relationshipId)}`,
             label: "รายละเอียดผู้ป่วย",
           },
           {
-            href: `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId)}`,
+            href: programHref,
             label: "รายละเอียดโปรแกรม",
           },
           { label: "รายงานข้อมูลโปรแกรม" },
@@ -934,12 +931,7 @@ export function ProgramReportView({
         />
         <FinalAssessmentSection report={report} />
 
-        <Link
-          className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          href={`/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId)}`}
-        >
-          กลับไปยังรายละเอียดโปรแกรม
-        </Link>
+        <BackButton {...back} />
       </div>
     </div>
   );

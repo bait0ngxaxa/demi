@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/server", () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("next/navigation", () => ({
   usePathname: () => null,
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({}),
   notFound: vi.fn(() => { throw new Error("NOT_FOUND"); }),
   redirect: vi.fn((path: string) => { throw new Error(`REDIRECT:${path}`); }),
 }));
@@ -103,14 +105,17 @@ describe("Screening detail fieldwork continuation", () => {
     mocks.getProgramContext.mockResolvedValue({ active: null, canManage: false });
   });
 
-  it("returns a round-1 screening to its round and has no next-patient picker (OSM-SCREENING-IN-ROUND1)", async () => {
+  it("links a round-1 screening to its round and has no next-patient picker (OSM-SCREENING-IN-ROUND1)", async () => {
     const programId = "66666666-6666-4666-8666-666666666666";
     mocks.getActor.mockResolvedValue(osmActor);
     mocks.getScreeningDetail.mockResolvedValue({ ...detail, patientProgramId: programId });
     const html = await render();
 
     expect(html).toContain(`href="/app/patients/${relationshipId}/programs/${programId}/rounds/1"`);
-    expect(html).toContain("กลับไปครั้งที่ 1");
+    expect(html).toContain(">ไปครั้งที่ 1</a>");
+    // Header (from lg) and the page's one back button; the history is the target, so it has no second link.
+    expect(html.match(/กลับไป[^<]*/gu)).toEqual(["กลับไปประวัติการประเมิน", "กลับไปประวัติการประเมิน"]);
+    expect(html).not.toContain("ดูประวัติการประเมิน");
     expect(html).not.toContain("/app/patients/assigned");
     expect(html).not.toContain("เลือกผู้ป่วยรายถัดไปเพื่อคัดกรอง");
     expect(html).toContain(`href="/app/patients/${relationshipId}/screenings"`);
@@ -134,7 +139,7 @@ describe("Screening detail fieldwork continuation", () => {
     mocks.getScreeningDetail.mockResolvedValue({ ...detail, patientProgramId: null });
     const html = await render();
 
-    expect(html).not.toContain("กลับไปครั้งที่ 1");
+    expect(html).not.toContain("ไปครั้งที่ 1");
     expect(html).not.toContain("/rounds/");
     expect(html).not.toContain("/app/patients/assigned");
   });

@@ -128,6 +128,9 @@ describe("Baseline page: edit until a Program links the Baseline", () => {
     await render({ canEdit: false, lockedByProgram: false });
     expect(findButton("แก้ไขข้อมูลตั้งต้น")).toBeUndefined();
     expect(container.textContent).toContain("ข้อมูลอ้างอิงเริ่มต้น");
+    // The one back button is below the header, which has its own from lg.
+    expect(container.querySelectorAll("[data-back-button]")).toHaveLength(1);
+    expect(container.querySelector("header [data-back-button]")).toBeNull();
   });
 
   it("opens the same form prefilled, with Thai range errors, and cancels back to the view", async () => {

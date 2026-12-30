@@ -49,14 +49,25 @@ Up must never leave the app, for example after a deep link opened from LINE, and
 
 Instead `up-navigation.ts` keeps one per-document record of the last in-app link click (`fromHref`, `toHref`), filled by a capture-phase `click` listener for same-origin `<a href>` under `/app` (primary button, no modifier, no `target`, no `download`). It is confirmed when the route becomes `toHref` and forgotten on `popstate` or any other route change. `navigateUp` calls `router.back()` only when the confirmed click produced the current URL and came from the Up target's pathname; in every other case it calls `router.push(target)`.
 
-**The page that opened this one (Product Owner, 2026-12-30; replaces R2 of MOB-M5-3, where Close on a round returned to the rounds list).** Staff reach a round from "จัดบริการ" in one click, so one breadcrumb at a time is not the way back. A page that passes `back={{ fallbackHref, fallbackLabel }}` to `PageHeader` (the patient page, the rounds page, the Program page, a round and the Baseline) uses its opener as the target instead of the breadcrumb, with its filters and page number, at every width. When the opener is unknown (direct link, LINE, reload, new tab) the target is the fallback: the patient page, and from there the patient list. Finishing a round goes to the same target.
+**The page that opened this one (Product Owner, 2026-12-30; replaces R2 of MOB-M5-3, where Close on a round returned to the rounds list).** Staff reach a round from "จัดบริการ" in one click, so one breadcrumb at a time is not the way back. A page that passes `back={{ fallbackHref, fallbackLabel }}` to `PageHeader` (the patient page and its profile, the rounds page, the Program page and its report, a round, the Baseline, and the details of an appointment, a Goal Plan, a Follow-up and a screening) uses its opener as the target instead of the breadcrumb, with its filters and page number, at every width. When the opener is unknown (direct link, LINE, reload, new tab) the target is the fallback: the patient page, and from there the patient list; the history list of a record; the Program page of its report; `/app/appointments` for a person who may see only that appointment. Finishing a round goes to the same target.
 
 `page-opener.ts` keeps the openers, page pathname → href, fed by the same confirmed link clicks:
 
-- Pages have a rank: 0 the lists (`/app/services`, `/app/patients`, `/app/patients/assigned`), 1 the patient page, 2 the rounds page, 3 the Program page, 4 one round and the Baseline.
-- A click from a lower to a higher rank sets the opener (below the patient page, for the same patient only). Between two rounds of one Program the opener is copied. From any other page of the same patient the stored opener stays, and so it does on the same pathname (steps, tabs, filters). From anywhere else it is deleted.
+- Pages have a rank:
+
+  | Rank | Pages |
+  | --- | --- |
+  | 0 | the pages that lead into a patient: `/app`, `/app/services`, `/app/patients`, `/app/patients/assigned`, `/app/patients/service-requests`, `/app/appointments`, `/app/hospitals/reporting`, `/app/workforce/osm/[id]`, `/app/users/patient/[id]` |
+  | 1 | the patient page |
+  | 2 | the rounds page |
+  | 3 | the Program page |
+  | 4 | one round, the Baseline, the patient's profile and the history lists (appointments, goals, follow-ups, screenings, and the Program's goals and follow-ups) |
+  | 5 | one appointment, Goal Plan, Follow-up or screening, and the Program report |
+
+  History lists have a rank only to be an opener; they keep their breadcrumbs. `new` and `edit` pages have no rank and are never an opener.
+- A click from a lower to a higher rank sets the opener (below the patient page, for the same patient only). Between two rounds of one Program the opener is copied. From one rank-5 page to another of the same patient it is deleted, so the target uses its fallback. From any other page of the same patient the stored opener stays, and so it does on the same pathname (steps, tabs, filters). From anywhere else it is deleted.
 - Back controls, `popstate` and a `router.push` after a save change nothing.
-- An opener always ranks below its page, so going back always ends at a list and cannot loop.
+- An opener always ranks below its page, so going back always ends at a rank-0 page or a fallback and cannot loop.
 
 The openers are in memory only, at most 50, and are cleared when the shell unmounts. They are never put in a URL, `sessionStorage`, `localStorage` or `history.state`, because the list's address can hold a patient's name or HN. Losing them on reload is accepted.
 

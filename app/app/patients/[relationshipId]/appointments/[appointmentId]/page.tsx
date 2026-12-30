@@ -8,7 +8,9 @@ import { connection } from "next/server";
 import { randomUUID } from "node:crypto";
 
 import { APPOINTMENT_OSM_AT_CREATION_LABEL, appointerLabel, appointmentAssigneePresentation } from "@/modules/appointments/domain/appointment-people";
+import { pageBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton, OtherPageLink } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { PANEL_COMPACT_BELOW_LG_CLASS_NAME, Panel } from "@/components/ui/panel";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
@@ -92,6 +94,8 @@ function AppointmentDetailView({
   rescheduleRequests?: React.ReactNode;
 }): React.JSX.Element {
   const relationshipId = detail.patient.patientHospitalRelationshipId;
+  const historyHref = `/app/patients/${encodeURIComponent(relationshipId)}/appointments`;
+  const back = pageBackFallback(detail.isAppointmentOnlyViewer ? "/app/appointments" : historyHref);
   const locationLabel = detail.locationType
     ? APPOINTMENT_LOCATION_LABELS[detail.locationType]
     : "ไม่ระบุสถานที่";
@@ -105,6 +109,7 @@ function AppointmentDetailView({
   return (
     <div className="max-w-5xl">
       <PageHeader
+        back={back}
         breadcrumbs={detail.isAppointmentOnlyViewer ? [
           { href: "/app/appointments", label: "รายการนัดหมาย" },
           { label: "รายละเอียดนัดหมาย" },
@@ -114,7 +119,7 @@ function AppointmentDetailView({
             label: "รายละเอียดผู้ป่วย",
           },
           {
-            href: `/app/patients/${encodeURIComponent(relationshipId)}/appointments`,
+            href: historyHref,
             label: "นัดหมาย",
           },
           { label: "รายละเอียดนัดหมาย" },
@@ -286,22 +291,13 @@ function AppointmentDetailView({
           </Panel>
         ) : null}
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Link
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={detail.isAppointmentOnlyViewer ? "/app/appointments" : `/app/patients/${encodeURIComponent(relationshipId)}/appointments`}
-            prefetch={false}
-          >
-            {detail.isAppointmentOnlyViewer ? "กลับไปรายการนัดหมาย" : "กลับไปประวัตินัดหมาย"}
-          </Link>
-          {!detail.isAppointmentOnlyViewer && (
-            <Link
-              className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={`/app/patients/${encodeURIComponent(relationshipId)}#patient-care`}
-              prefetch={false}
-            >
-              กลับไปดูแลผู้ป่วยต่อ
-            </Link>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <BackButton {...back} />
+          {detail.isAppointmentOnlyViewer ? null : (
+            <>
+              <OtherPageLink back={back} href={historyHref}>ดูประวัตินัดหมาย</OtherPageLink>
+              <OtherPageLink back={back} href={`/app/patients/${encodeURIComponent(relationshipId)}#patient-care`}>ไปรายละเอียดผู้ป่วย</OtherPageLink>
+            </>
           )}
         </div>
       </div>

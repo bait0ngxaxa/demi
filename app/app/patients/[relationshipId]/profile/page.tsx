@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 
+import { patientBackFallback } from "@/components/app-shell/back-target";
+import { BackButton } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
@@ -34,8 +36,10 @@ export default async function HospitalPatientProfilePage({ params }: { params: P
   // name (single-hospital rule on the server); ending care stays with the OWNER.
   const canCorrectName = isActiveHospitalOperator(actor, record.hospital.id);
   const canEndCare = isActiveHospitalAdministrator(actor, record.hospital.id);
+  const back = patientBackFallback(relationshipId);
   return <div className="max-w-3xl space-y-6">
       <PageHeader
+        back={back}
         breadcrumbs={[
           { href: `/app/patients/${relationshipId}`, label: "ข้อมูลผู้ป่วย" },
           { label: "ข้อมูลสำหรับโรงพยาบาล" },
@@ -55,5 +59,6 @@ export default async function HospitalPatientProfilePage({ params }: { params: P
       {canEndCare ? <Panel><h2 className="text-lg font-semibold text-text">สิ้นสุดการดูแลผู้ป่วย</h2>
         <div className="mt-4"><PatientCareEndForm hospitalId={record.hospital.id} hospitalName={record.hospital.name} relationshipId={relationshipId} /></div>
       </Panel> : null}
+      <BackButton {...back} />
     </div>;
 }

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 vi.mock("next/navigation", () => ({
   usePathname: () => null,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ refresh: mocks.refresh }),
   redirect: (path: string) => { throw new Error(`REDIRECT:${path}`); },
   notFound: () => { throw new Error("NOT_FOUND"); },
@@ -58,6 +59,11 @@ beforeEach(() => {
   mocks.detail.mockResolvedValue(detail); mocks.program.mockResolvedValue({ active: null });
 });
 
+/** The "กลับ…" controls below the page header. */
+function backLabels(markup: string): string[] {
+  return [...markup.slice(markup.indexOf("</header>")).matchAll(/>(กลับ[^<]*)<\/a>/gu)].map(([, label]) => label ?? "");
+}
+
 describe("Work appointment journey", () => {
   it("renders the visiting OSM appointment without entering patient care", async () => {
     mocks.detail.mockResolvedValue({
@@ -75,7 +81,8 @@ describe("Work appointment journey", () => {
     for (const label of ["ห้องตรวจ ก", "ตอบรับนัดหมาย", "บันทึกว่าผู้ป่วยรับทราบนัดหมายแล้ว", "ขอเลื่อนนัด", "บันทึกว่าประสานงานแล้ว"]) {
       expect(markup).toContain(label);
     }
-    expect(markup).toMatch(/href="\/app\/appointments"[^>]*>กลับไปรายการนัดหมาย/);
+    expect(backLabels(markup)).toEqual(["กลับไปรายการนัดหมาย"]);
+    expect(markup).toMatch(/data-back-button=""[^>]*href="\/app\/appointments"/);
     expect(markup).not.toContain('href="/app/patients/');
   });
 
@@ -189,7 +196,8 @@ describe("Work appointment journey", () => {
     mocks.detail.mockResolvedValue({ ...detail, isOneOffVisit: true, canManage: false, canHospitalManage: false });
     mocks.rescheduleHistory.mockResolvedValue({ requests: [], canRequest: false, canReview: false, updatedAt: detail.updatedAt, scheduled: true });
     const markup = await render();
-    expect(markup).toContain("กลับไปประวัตินัดหมาย");
+    expect(backLabels(markup)).toEqual(["กลับไปประวัตินัดหมาย"]);
+    expect(markup).not.toContain("ดูประวัตินัดหมาย");
     expect(markup).not.toMatch(/<button|\/edit"|การส่งคำขอไม่ได้ยกเลิกนัดทันที/);
   });
 
@@ -261,7 +269,8 @@ it.each([true, false])("SR-C renders service/source and the server one-off visib
   mocks.detail.mockResolvedValue({ ...detail, serviceCode: "EMPOWERMENT", source: "PATIENT_REQUEST", isOneOffVisit });
   const markup = await render();
   expect(mocks.program).toHaveBeenCalledOnce();
-  expect(markup).toContain("กลับไปดูแลผู้ป่วยต่อ");
+  expect(backLabels(markup)).toEqual(["กลับไปประวัตินัดหมาย"]);
+  expect(markup).toContain("ไปรายละเอียดผู้ป่วย");
   expect(markup).toContain("เสริมพลังใจ");
   expect(markup).toContain("ขอรับบริการ");
   expect(markup.includes("เยี่ยมครั้งนี้เท่านั้น (ไม่ใช่ อสม. ผู้ดูแล)")).toBe(isOneOffVisit);

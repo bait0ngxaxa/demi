@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { pageBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton, OtherPageLink } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -65,6 +67,7 @@ export function GoalPlanDetailView({
   const historyHref = linkedProgramId
     ? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(linkedProgramId)}/goals`
     : `/app/patients/${encodeURIComponent(relationshipId)}/goals`;
+  const back = pageBackFallback(historyHref);
   const followupHref = linkedProgramId
     ? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(linkedProgramId)}/followups/new?sourceGoalPlanId=${encodeURIComponent(detail.goalPlanId)}`
     : `/app/patients/${encodeURIComponent(relationshipId)}/followups/new?sourceGoalPlanId=${encodeURIComponent(detail.goalPlanId)}`;
@@ -80,6 +83,7 @@ export function GoalPlanDetailView({
             {isProgramRoute ? "Service 2 — แผนสุขภาพและเป้าหมาย" : "แผนสุขภาพ"}
           </StatusBadge>
         }
+        back={back}
         breadcrumbs={
           isProgramRoute
             ? [
@@ -264,19 +268,10 @@ export function GoalPlanDetailView({
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Link
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={historyHref}
-          >
-            กลับไปประวัติแผน{isProgramRoute ? "สุขภาพ" : "เป้าหมาย"}
-          </Link>
-          <Link
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={`/app/patients/${encodeURIComponent(relationshipId)}`}
-          >
-            กลับไปยังรายละเอียดผู้ป่วย
-          </Link>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <BackButton {...back} />
+          <OtherPageLink back={back} href={historyHref}>ดูประวัติแผนสุขภาพ</OtherPageLink>
+          <OtherPageLink back={back} href={`/app/patients/${encodeURIComponent(relationshipId)}`}>ไปรายละเอียดผู้ป่วย</OtherPageLink>
         </div>
       </div>
     </div>

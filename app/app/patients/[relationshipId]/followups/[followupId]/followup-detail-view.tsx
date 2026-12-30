@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { pageBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton, OtherPageLink } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
@@ -91,6 +93,7 @@ export function FollowupDetailView({
   const historyHref = linkedProgramId
     ? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(linkedProgramId)}/followups`
     : `/app/patients/${encodeURIComponent(relationshipId)}/followups`;
+  const back = pageBackFallback(historyHref);
   const activityLabels = new Map(
     detail.sourceGoalPlan?.items.map((item) => [item.activityCode, item.activityLabel]) ?? [],
   );
@@ -104,6 +107,7 @@ export function FollowupDetailView({
     <div className="max-w-5xl">
       <PageHeader
         actions={<StatusBadge variant="info">บันทึกแล้ว</StatusBadge>}
+        back={back}
         breadcrumbs={
           isProgramRoute
             ? [
@@ -405,18 +409,9 @@ export function FollowupDetailView({
         </Panel>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <Link
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={historyHref}
-          >
-            กลับไปประวัติการติดตามผล
-          </Link>
-          <Link
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={`/app/patients/${encodeURIComponent(relationshipId)}`}
-          >
-            กลับไปยังรายละเอียดผู้ป่วย
-          </Link>
+          <BackButton {...back} />
+          <OtherPageLink back={back} href={historyHref}>ดูประวัติการติดตามผล</OtherPageLink>
+          <OtherPageLink back={back} href={`/app/patients/${encodeURIComponent(relationshipId)}`}>ไปรายละเอียดผู้ป่วย</OtherPageLink>
           {canContinueAssignedFollowup ? (
             <Link
               className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"

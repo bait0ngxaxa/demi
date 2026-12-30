@@ -1,6 +1,7 @@
 "use client";
 
-import type { MouseEventHandler } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
+import Link from "next/link";
 
 import type { BackFallback } from "@/components/app-shell/back-target";
 import { pathnameOf } from "@/components/app-shell/mobile-screen-kind";
@@ -36,6 +37,25 @@ export function BackButton({ fallbackHref, fallbackLabel, className, size, label
       </a>
       {dialog}
     </>
+  );
+}
+
+type OtherPageLinkProps = {
+  /** The page's own `back`. */
+  back: BackFallback;
+  children: ReactNode;
+  href: string;
+};
+
+/** A link next to `BackButton` that says what it opens. It is left out when the back button already goes there. */
+export function OtherPageLink({ back, children, href }: OtherPageLinkProps): React.JSX.Element | null {
+  const target = useBackTarget(back);
+  if (pathnameOf(href) === pathnameOf(target.href)) return null;
+
+  return (
+    <Link className={buttonClassName({ variant: "secondary" })} href={href} prefetch={false}>
+      {children}
+    </Link>
   );
 }
 
