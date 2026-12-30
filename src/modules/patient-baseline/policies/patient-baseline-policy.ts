@@ -119,8 +119,3 @@ export function assertPatientBaselinePolicy(input: {
     throw new ForbiddenError();
   }
 }
-
-export const patientBaselinePolicyInternals = {
-  hasActiveDirectHospitalScope,
-  hasExactActiveOsmAssignment,
-};

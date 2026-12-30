@@ -538,18 +538,3 @@ export function toPatientProgramServiceOneReportProjection(
     planReview: toPatientProgramServiceOneProjection(record, PLAN_REVIEW_RECORD_ROUND).planReview,
   };
 }
-
-export const patientProgramServiceOneQueryInternals = {
-  earliestConfidenceRound,
-  toRoundOnePlan,
-  patientProgramServiceOneSelect,
-  toActivityProjection,
-  toDisplayName,
-  toEvidenceProjection,
-  toFloatingChartScores,
-  toPatientProgramServiceOneProjection,
-  toPatientProgramServiceOneReportProjection,
-  toPatientProgramServiceOneRounds,
-  toRecordedBy,
-  withoutPatientProgramServiceOneRecorders,
-};

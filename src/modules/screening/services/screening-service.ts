@@ -335,12 +335,3 @@ export async function submitScreening(
     throw normalizeDatabaseError(error);
   }
 }
-
-export const screeningServiceInternals = {
-  canonicalizeJson,
-  hasSameJson,
-  normalizeDatabaseError,
-  runSerializable,
-  submitInTransaction,
-  toJsonObject,
-};

@@ -10,7 +10,6 @@ import { cvdRiskScoreSchema } from "@/shared/clinical/cvd-risk-score";
 export const PATIENT_BASELINE_TEXT_MAX_LENGTH = 2_000;
 
 export const patientBaselineRelationshipIdSchema = z.string().uuid();
-export const patientBaselineIdSchema = z.string().uuid();
 
 function isValidDateOnly(value: string): boolean {
   const parsed = new Date(`${value}T00:00:00.000Z`);

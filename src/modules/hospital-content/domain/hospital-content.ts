@@ -91,12 +91,6 @@ export function hospitalContentPublicationTimes(
   };
 }
 
-export const hospitalContentDomainInternals = {
-  HOSPITAL_CONTENT_PAGE_SIZE,
-  HOSPITAL_CONTENT_CURSOR_LOOKAHEAD,
-  HOSPITAL_CONTENT_REQUEST_MAX_BYTES,
-};
-
 export type HospitalContentImageMove = { imageId: string; sortOrder: number };
 
 /**

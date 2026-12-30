@@ -355,11 +355,3 @@ export async function completePatientProgram(
     throw normalizeDatabaseError(error);
   }
 }
-
-export const patientProgramServiceInternals = {
-  assertValidLifecycle,
-  completeInTransaction,
-  normalizeDatabaseError,
-  openInTransaction,
-  toMutationResult,
-};

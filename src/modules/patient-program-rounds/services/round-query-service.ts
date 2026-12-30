@@ -1185,11 +1185,3 @@ export async function getProgramRoundDetail(
     throw toInfrastructureError("patient-program-rounds.getProgramRoundDetail", error, "Program round could not be loaded");
   }
 }
-
-export const patientProgramRoundQueryInternals = {
-  buildExtras,
-  buildHealthPath,
-  buildPlanFollowUp,
-  latestHeightCm,
-  parseRoundNumber,
-};

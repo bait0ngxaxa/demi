@@ -34,8 +34,6 @@ export const patientHealthHistorySchema = z.object({
   diagnosisYear: z.number().int().min(2400).refine((value) => value <= currentBuddhistYear()).nullable(),
 }).strict();
 
-export type PatientHealthHistoryInput = z.output<typeof patientHealthHistorySchema>;
-
 /** Initial history from a roster import: no version (create-only) and no diagnosis year column. */
 export const importedPatientHealthHistorySchema = patientHealthHistorySchema
   .omit({ expectedVersion: true, diagnosisYear: true })

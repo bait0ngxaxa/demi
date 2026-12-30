@@ -52,11 +52,6 @@ export function hospitalOperatedByWhere(userId: string): Prisma.HospitalWhereInp
   return { status: HospitalStatus.ACTIVE, memberships: { some: hospitalOperatorMembershipWhere(userId) } };
 }
 
-/** Hospitals the actor administers; for `Hospital` relation filters. */
-export function hospitalAdministeredByWhere(userId: string): Prisma.HospitalWhereInput {
-  return { status: HospitalStatus.ACTIVE, memberships: { some: hospitalAdministratorMembershipWhere(userId) } };
-}
-
 export function accessBasisForMembershipType(membershipType: MembershipType): HospitalAccessBasis | null {
   if (membershipType === MembershipType.OWNER) return "OWNER";
   if (membershipType === MembershipType.MEMBER) return "MEMBER";

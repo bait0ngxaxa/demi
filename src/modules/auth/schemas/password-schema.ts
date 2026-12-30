@@ -15,5 +15,3 @@ export const userOwnedPasswordSchema = z.string().superRefine((value, context) =
   }
   if (isBlocklistedPassword(value)) context.addIssue({ code: "custom", message: "PASSWORD_BLOCKLISTED" });
 });
-
-export type UserOwnedPassword = z.infer<typeof userOwnedPasswordSchema>;

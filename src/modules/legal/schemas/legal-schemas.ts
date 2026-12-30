@@ -72,5 +72,3 @@ export const userLegalHistoryLookupSchema = z.object({
 
 export type LegalAcceptanceInput = z.infer<typeof legalAcceptanceInputSchema>;
 export type AccountCreationConsentsInput = z.infer<typeof accountCreationConsentsSchema>;
-export type AcceptCurrentLegalTermsInput = z.infer<typeof acceptCurrentLegalTermsSchema>;
-export type RecordConsentDecisionInput = z.infer<typeof recordConsentDecisionSchema>;

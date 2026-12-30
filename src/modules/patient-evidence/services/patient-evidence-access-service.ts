@@ -286,10 +286,3 @@ export async function resolvePatientEvidenceAccessContext(
     throw toInfrastructureError("patient-evidence.resolvePatientEvidenceAccessContext", error, "Patient evidence access could not be resolved");
   }
 }
-
-export const patientEvidenceAccessInternals = {
-  buildAuthorizedPatientEvidenceRelationshipWhere,
-  hasPatientRole,
-  loadAuthoritativeActor,
-  toDisplayName,
-};

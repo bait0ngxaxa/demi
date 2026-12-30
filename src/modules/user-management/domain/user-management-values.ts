@@ -22,7 +22,6 @@ export type ActivationMethodFilter = z.infer<typeof activationMethodFilterSchema
 export type ActivationMethod = ActivationMethodFilter | "OTHER";
 
 export const userRecordTargetSchema = z.object({ kind: userKindSchema, relationshipId: z.uuid() }).strict();
-export type UserRecordTarget = z.infer<typeof userRecordTargetSchema>;
 
 export const userDirectoryInputSchema = z.object({
   targetHospitalId: z.uuid(),

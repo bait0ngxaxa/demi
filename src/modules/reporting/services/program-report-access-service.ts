@@ -74,7 +74,3 @@ export async function resolveProgramReportAccessContext(
     patientProgramId: normalizedProgramId,
   };
 }
-
-export const programReportAccessInternals = {
-  normalizeUuid,
-};

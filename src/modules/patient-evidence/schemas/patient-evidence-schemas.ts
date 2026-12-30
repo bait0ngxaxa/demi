@@ -48,7 +48,6 @@ export const patientEvidenceCreateInputSchema = z
   })
   .strict();
 
-export type PatientEvidenceCreateInput = z.input<typeof patientEvidenceCreateInputSchema>;
 export type NormalizedPatientEvidenceCreateInput = z.output<
   typeof patientEvidenceCreateInputSchema
 > & {
@@ -168,10 +167,3 @@ export function validatePatientEvidenceFile(input: {
     contentSha256: createHash("sha256").update(bytes).digest("hex"),
   };
 }
-
-export const patientEvidenceSchemaInternals = {
-  captionSchema,
-  detectPatientEvidenceMediaType,
-  getInputErrorReason,
-  hasPrefix,
-};

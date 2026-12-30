@@ -18,7 +18,7 @@ const detail: WorkforceDetail = {
   activationRequired: true, activationInProgress: false, activationReconciliationRequired: false, activationLinkUsable: false,
   activationExpiresAt: null, activationMode: null, currentAssignmentCount: 0, lifecycleBlockReason: null,
   relationshipUpdatedAt: new Date("2026-12-24T03:00:00.000Z"), ownerGovernance: { canPromote: false, canDemote: false },
-  reportExportGrant: null, viewerScope: "OWNER", actions: { updateProfession: false, suspend: false, restore: false, resetPassword: false },
+  viewerScope: "OWNER", actions: { updateProfession: false, suspend: false, restore: false, resetPassword: false },
 };
 const STUCK = "ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ";
 const render = (state: Partial<WorkforceDetail>): string => renderToStaticMarkup(<WorkforceManagementControls detail={{ ...detail, ...state }} />);

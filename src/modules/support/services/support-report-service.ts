@@ -254,5 +254,3 @@ export async function updateAdminSupportReportStatus(actor: ActorContext | null 
     throw toInfrastructureError("support.updateAdminSupportReportStatus", error, "Support report status could not be updated");
   }
 }
-
-export const supportReportInternals = { activeRoleScope, bangkokDayStart };

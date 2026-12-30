@@ -61,7 +61,6 @@ import { assertRoundWritable } from "@/modules/patient-program-rounds/services/r
 
 import {
   lockActivePatientProgram,
-  patientProgramLifecycleSelect,
   type ActivePatientProgramMutationContext,
 } from "./patient-program-lifecycle-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
@@ -1623,33 +1622,3 @@ export async function associatePatientProgramServiceOneArtifact(
     throw normalizeDatabaseError(error);
   }
 }
-
-export const patientProgramServiceOneInternals = {
-  artifactAssociationSelect,
-  assertToolRound,
-  associateArtifactInTransaction,
-  confidenceMutationSelect,
-  findActivityRecord,
-  getActivityAssociationWhere,
-  getArtifactAssociationActivity,
-  dreamCardMutationSelect,
-  floatingChartMutationSelect,
-  healthChoiceMutationSelect,
-  lockActiveProgram: lockActivePatientProgram,
-  microHabitMutationSelect,
-  myChangeMutationSelect,
-  normalizeDatabaseError,
-  patientProgramLifecycleSelect,
-  planReviewMutationSelect,
-  recordConfidenceInTransaction,
-  recordDreamCardInTransaction,
-  recordFloatingChartInTransaction,
-  recordHealthChoiceInTransaction,
-  recordMicroHabitInTransaction,
-  recordMyChangeInTransaction,
-  recordPlanReviewInTransaction,
-  recordRoutineInTransaction,
-  routineMutationSelect,
-  runSerializable,
-  toMutationResult,
-};

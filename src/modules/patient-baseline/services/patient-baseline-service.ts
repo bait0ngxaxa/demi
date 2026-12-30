@@ -23,7 +23,6 @@ import {
 } from "../schemas/patient-baseline-schemas";
 import {
   createPatientBaselineInTransaction,
-  patientBaselineTransactionInternals,
   updatePatientBaselineInTransaction,
   type PatientBaselineCreateResult,
   type PatientBaselineUpdateResult,
@@ -144,12 +143,3 @@ export async function updatePatientBaseline(
     throw normalizeDatabaseError(error);
   }
 }
-
-export const patientBaselineServiceInternals = {
-  createInTransaction: createPatientBaselineInTransaction,
-  isKnownRequestError,
-  normalizeDatabaseError,
-  normalizeInput: patientBaselineTransactionInternals.normalizeInput,
-  nullableText: patientBaselineTransactionInternals.nullableText,
-  toCreateResult: patientBaselineTransactionInternals.toCreateResult,
-};

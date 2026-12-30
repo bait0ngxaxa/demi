@@ -221,9 +221,3 @@ export async function resolveGoalAccessContext(
   };
 }
 
-export const goalAccessInternals = {
-  hasPatientRole,
-  loadAuthoritativeActor,
-  toDisplayName,
-};
-

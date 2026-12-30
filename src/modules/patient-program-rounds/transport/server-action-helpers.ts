@@ -282,17 +282,3 @@ export function mapPatientProgramRoundError(error: unknown): {
     message: "ระบบไม่พร้อมบันทึกข้อมูลในขณะนี้ กรุณาลองใหม่อีกครั้ง",
   };
 }
-
-export const patientProgramRoundTransportInternals = {
-  buildAchieveScoreInput,
-  buildCompletionInput,
-  buildProfileInput,
-  buildReviewInput,
-  buildStepSkipInput,
-  buildStepUnskipInput,
-  buildVitalsInput,
-  hasUnexpectedOrDuplicateFields,
-  mapPatientProgramRoundError,
-  REVIEW_FORM_FIELDS,
-  VITALS_FORM_FIELDS,
-};

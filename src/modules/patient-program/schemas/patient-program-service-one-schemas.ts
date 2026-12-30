@@ -244,8 +244,6 @@ export const patientProgramServiceOneArtifactAssociationRequestSchema = z
   })
   .strict();
 
-export type RoutineEntryInput = z.output<typeof routineEntrySchema>;
-
 export type PatientProgramServiceOneRoutineRequest = z.output<
   typeof patientProgramServiceOneRoutineRequestSchema
 >;
@@ -273,9 +271,3 @@ export type PatientProgramServiceOnePlanReviewRequest = z.output<
 export type PatientProgramServiceOneArtifactAssociationRequest = z.output<
   typeof patientProgramServiceOneArtifactAssociationRequestSchema
 >;
-
-export const patientProgramServiceOneSchemaInternals = {
-  confidenceScoreSchema,
-  optionalTextSchema,
-  serviceOneRoundNumberSchema,
-};

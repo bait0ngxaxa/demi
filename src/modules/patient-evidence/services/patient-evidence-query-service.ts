@@ -259,9 +259,3 @@ export async function getPatientEvidenceArtifactAccess(
     temporaryAccessUrl,
   };
 }
-
-export const patientEvidenceQueryInternals = {
-  listArtifactsForRelationship,
-  toArtifactProjection,
-  toDisplayName,
-};

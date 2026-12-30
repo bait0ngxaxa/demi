@@ -100,5 +100,3 @@ export function lineErrorResponse(error: unknown): Response {
   response.headers.set("cache-control", "private, no-store");
   return response;
 }
-
-export const lineAccountHttpInternals = { MAX_ACCOUNT_REQUEST_BYTES };

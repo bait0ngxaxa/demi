@@ -57,6 +57,3 @@ export const personalWeightGoalRemoveSchema = z.object({
   expectedUpdatedAt: weightGoalVersionSchema,
 }).strict();
 
-export type PersonalWeightGoalCreateInput = z.infer<typeof personalWeightGoalCreateSchema>;
-export type PersonalWeightGoalUpdateInput = z.infer<typeof personalWeightGoalUpdateSchema>;
-export type PersonalWeightGoalRemoveInput = z.infer<typeof personalWeightGoalRemoveSchema>;

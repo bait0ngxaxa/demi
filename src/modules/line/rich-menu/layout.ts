@@ -112,8 +112,3 @@ export function getLineMenuLayout(menu: LineMenuDefinition): LineMenuLayout {
     statusRegion: primaryCount === 0 ? STATUS_REGION : null,
   };
 }
-
-/** Returns tappable bounds in catalog order for callers that only need the LINE areas. */
-export function getLineMenuAreaBounds(menu: LineMenuDefinition): readonly LineMenuBounds[] {
-  return getLineMenuLayout(menu).actionAreas.map(({ bounds }) => bounds);
-}

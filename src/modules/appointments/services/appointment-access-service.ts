@@ -300,10 +300,3 @@ async function resolveVisitOsmScope(
   );
 }
 
-export const appointmentAccessInternals = {
-  hasPatientRole,
-  loadAuthoritativeActor,
-  resolveVisitOsmScope,
-  toDisplayName,
-};
-

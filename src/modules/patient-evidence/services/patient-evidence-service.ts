@@ -105,10 +105,6 @@ function getNow(dependencies: PatientEvidenceServiceDependencies): Date {
   return copy;
 }
 
-function isKnownRequestError(error: unknown, code: string): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
-}
-
 function normalizeDatabaseError(error: unknown): ApplicationError {
   if (error instanceof ApplicationError) {
     return error;
@@ -431,14 +427,3 @@ export async function removePatientEvidenceArtifact(
     removedAt: removed.removedAt,
   };
 }
-
-export const patientEvidenceServiceInternals = {
-  createInTransaction,
-  defaultOperationalErrorLogger,
-  getObjectKey,
-  isKnownRequestError,
-  normalizeDatabaseError,
-  normalizeRemovalError,
-  removeInTransaction,
-  toCreateResult,
-};

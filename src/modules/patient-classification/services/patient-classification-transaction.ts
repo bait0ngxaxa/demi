@@ -209,10 +209,3 @@ export async function setPatientClassificationInTransaction(
     historyId: history.id,
   };
 }
-
-export const patientClassificationTransactionInternals = {
-  assertMutationTime,
-  hasExpectedCurrentValue,
-  toPrismaClassification,
-  toPrismaSource,
-};

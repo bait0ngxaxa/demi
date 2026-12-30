@@ -38,10 +38,6 @@ async function verifyLineUserAccessToken(
   }
 }
 
-export async function verifyLineTerminationToken(accessToken: string, fetcher: typeof fetch = fetch, signal = AbortSignal.timeout(10_000)): Promise<string> {
-  return verifyLineUserAccessToken(accessToken, getLineLoginEnv().DEMI_LINE_LOGIN_CHANNEL_ID, fetcher, signal);
-}
-
 /** One bounded channel operation, no retries/caching/persistence. The provider
  * token is minted from the exact audience channel's own credentials. The
  * callback fences the durable reservation immediately before the send.

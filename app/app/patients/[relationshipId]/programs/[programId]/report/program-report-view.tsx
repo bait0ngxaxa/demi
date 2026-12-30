@@ -936,12 +936,3 @@ export function ProgramReportView({
     </div>
   );
 }
-
-export const programReportViewInternals = {
-  bloodPressureValue,
-  factValue,
-  formatDate,
-  formatDateTime,
-  reportPath,
-  statusLabel,
-};

@@ -55,5 +55,4 @@ export const patientSelfMeasurementCursorSchema = z.object({
   measuredAt: z.string().datetime({ offset: true }),
 }).strict();
 
-export type PatientSelfMeasurementCreateInput = z.infer<typeof patientSelfMeasurementCreateSchema>;
 export type PatientSelfMeasurementCursor = z.infer<typeof patientSelfMeasurementCursorSchema>;

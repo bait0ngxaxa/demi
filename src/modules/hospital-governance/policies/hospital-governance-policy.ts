@@ -66,5 +66,3 @@ export function assertHospitalGovernanceCapability(
     throw new ForbiddenError();
   }
 }
-
-export const hospitalGovernancePolicyInternals = { capabilityValues };

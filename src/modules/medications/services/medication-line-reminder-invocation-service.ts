@@ -59,5 +59,3 @@ export async function verifyAndConsumeMedicationLineReminderInvocation(headers: 
     await transaction.medicationLineReminderWorkerState.update({ where: { id: 1 }, data: { lastInvocationAt: issuedAt } });
   });
 }
-
-export const medicationLineReminderInvocationInternals = { digest, path: PATH, maxClockSkewMs: MAX_CLOCK_SKEW_MS };

@@ -84,7 +84,6 @@ export const ROUND_TOOLS: Readonly<Record<PatientProgramRoundToolCode, RoundTool
  * round 6+ "ทบทวนเส้นทางสุขภาพ" confirmation (SR-D9), stored as HEALTH_PATH in the target round.
  */
 export const REVIEWABLE_TOOL_CODES = ["PAM", "PROMS", "HEALTH_PATH"] as const;
-export type ReviewableToolCode = (typeof REVIEWABLE_TOOL_CODES)[number];
 
 export const MIN_HEALTH_PATH_REVIEW_ROUND = GUIDELINE_ROUND_COUNT;
 

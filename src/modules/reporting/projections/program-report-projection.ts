@@ -613,15 +613,3 @@ export function toProgramReportingProjection(input: {
     finalAssessment: toFinalAssessment(input.program, input.finalAssessment),
   };
 }
-
-export const programReportProjectionInternals = {
-  assertExactOwnership,
-  toBaselineMeasurements,
-  toDisplayName,
-  toFinalAssessment,
-  toLinkedBaseline,
-  toMeasurements,
-  toReportFact,
-  toServiceOneActivity,
-  toServiceOneProjection,
-};

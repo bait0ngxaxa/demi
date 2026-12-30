@@ -27,7 +27,6 @@ import {
   patientOsmCandidateQuerySchema,
   PATIENT_OSM_BULK_ASSIGNMENT_PAGE_SIZE,
   PATIENT_OSM_BULK_CANDIDATE_PAGE_SIZE,
-  PATIENT_OSM_CANDIDATE_SEARCH_MAX_LENGTH,
 } from "@/modules/patient-assignment/schemas/patient-osm-assignment-schemas";
 import {
   patientDirectoryRelationshipIdSchema,
@@ -547,13 +546,3 @@ export async function listPatientOsmBulkCandidates(
     throw toInfrastructureError("patient-assignment.listPatientOsmBulkCandidates", error, "OSM candidates could not be loaded");
   }
 }
-
-export const patientOsmAssignmentQueryInternals = {
-  assignmentManagementSelect,
-  buildNameWhere,
-  buildOperatorHospitalWhere,
-  buildPatientRelationshipForOperator,
-  toAssignmentManagementView,
-  toDisplayName,
-  candidateSearchMaxLength: PATIENT_OSM_CANDIDATE_SEARCH_MAX_LENGTH,
-};

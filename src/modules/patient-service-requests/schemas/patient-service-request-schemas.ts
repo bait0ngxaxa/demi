@@ -72,11 +72,6 @@ export const patientServiceRequestRejectSchema = z
   })
   .strict();
 
-export type PatientServiceRequestCreateInput = z.infer<
-  typeof patientServiceRequestCreateSchema
->;
-export type PatientServiceRequestIdInput = z.infer<typeof patientServiceRequestIdSchema>;
-export type PatientServiceRequestConfirmInput = z.infer<typeof patientServiceRequestConfirmSchema>;
 
 export const hospitalServiceRequestListSchema = z.object({
   group: z.enum(["PENDING", "APPROVED", "HISTORY"]).default("PENDING"),

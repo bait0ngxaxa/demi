@@ -288,8 +288,6 @@ export type WorkforceDetail = {
     canPromote: boolean;
     canDemote: boolean;
   };
-  /** E1: staff MEMBER only; null for OWNER and OSM relationships. */
-  reportExportGrant: { granted: boolean; canGrant: boolean; canRevoke: boolean } | null;
   viewerScope: WorkforceViewerScope;
   actions: {
     updateProfession: boolean;
@@ -311,13 +309,6 @@ export type WorkforceOsmRelationshipMutationResult = {
   relationshipId: string;
   hospitalId: string;
   relationshipStatus: MembershipStatus;
-  updatedAt: Date;
-};
-
-export type WorkforceReportExportGrantMutationResult = {
-  relationshipId: string;
-  hospitalId: string;
-  granted: boolean;
   updatedAt: Date;
 };
 
@@ -1674,7 +1665,6 @@ function toWorkforceDetail(
       currentAssignmentCount,
     }),
     relationshipUpdatedAt: record.updatedAt,
-    reportExportGrant: null,
     viewerScope: viewer.scope,
     ownerGovernance: {
       canPromote:
@@ -2330,18 +2320,6 @@ export async function demoteHospitalOwner(
     demoteHospitalOwnerInTransaction,
     dependencies,
   );
-}
-
-/** Customer decision E1 (ก-15): the Hospital OWNER grants or revokes report export for a MEMBER. */
-export async function setHospitalMembershipReportExportGrant(
-  actor: ActorContext | null | undefined,
-  input: unknown,
-  dependencies: WorkforceServiceDependencies = {},
-): Promise<WorkforceReportExportGrantMutationResult> {
-  void actor;
-  void input;
-  void dependencies;
-  throw new ForbiddenError("Member report export delegation is no longer supported");
 }
 
 type StaffMembershipMutationTarget = {

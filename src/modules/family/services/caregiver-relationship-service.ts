@@ -1255,11 +1255,3 @@ export async function updateCaregiverRelationshipLabel(
     rethrowServiceError(error, "Caregiver relationship label could not be updated");
   }
 }
-
-export const caregiverRelationshipServiceInternals = {
-  assertActiveUser,
-  assertPatientSelf,
-  expireInvitationIfDue,
-  expirePairInvitations,
-  formatPersonDisplayName,
-};

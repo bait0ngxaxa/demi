@@ -129,17 +129,9 @@ export const linePasswordRecoveryRequestSchema = z.object({ nationalId: thaiNati
 
 export const patientHospitalRelationshipIdSchema = z.uuid();
 
-export type AuthenticatedPasswordChangeInput = z.infer<
-  typeof authenticatedPasswordChangeSchema
->;
-export type AccountRecoveryIssueInput = z.infer<typeof accountRecoveryIssueSchema>;
-export type AccountRecoveryCompletionInput = z.infer<
-  typeof accountRecoveryCompletionSchema
->;
 export type MediatedPasswordResetIssueInput = z.infer<typeof mediatedPasswordResetIssueSchema>;
 type WithoutResetDelivery<T> = T extends unknown ? Omit<T, "mode"> : never;
 export type MediatedPasswordResetTargetContext = WithoutResetDelivery<MediatedPasswordResetIssueInput>;
 export type MediatedPasswordResetMode = z.infer<typeof mediatedPasswordResetModeSchema>;
 export type StoredCredentialRecoveryVerificationMethod = z.infer<typeof storedCredentialRecoveryVerificationMethodSchema>;
 export type MediatedPasswordResetTargetKind = z.infer<typeof mediatedPasswordResetTargetKindSchema>;
-export type MediatedPasswordResetCompletionInput = z.infer<typeof mediatedPasswordResetCompletionSchema>;

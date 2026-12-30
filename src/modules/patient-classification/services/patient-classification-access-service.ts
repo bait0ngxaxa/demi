@@ -223,9 +223,3 @@ export async function resolvePatientClassificationAccessContext(
     target,
   };
 }
-
-export const patientClassificationAccessInternals = {
-  hasPatientRole,
-  loadAuthoritativeActor,
-  toDisplayName,
-};

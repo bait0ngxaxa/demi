@@ -84,7 +84,4 @@ export const patientImportFailedRowsSchema = patientImportConfirmSchema
   .strict();
 
 export type ProvisionPatientInput = z.infer<typeof patientProvisionInputSchema>;
-export type PatientProvisionFormInput = z.infer<typeof patientProvisionFormSchema>;
-export type PatientProvisionScopeInput = z.infer<typeof patientProvisionScopeSchema>;
-export type PatientImportConfirmInput = z.infer<typeof patientImportConfirmSchema>;
 export type PatientImportFailedRowsInput = z.infer<typeof patientImportFailedRowsSchema>;

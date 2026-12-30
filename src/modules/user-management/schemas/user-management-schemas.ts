@@ -21,5 +21,3 @@ export const suspectedTakeoverLockSchema = z.object({
   confirmation: z.literal("สงสัยว่ามีผู้อื่นใช้บัญชีนี้"),
 }).strict();
 
-export type UserRecordDeletionInput = z.infer<typeof userRecordDeletionSchema>;
-export type SuspectedTakeoverLockInput = z.infer<typeof suspectedTakeoverLockSchema>;

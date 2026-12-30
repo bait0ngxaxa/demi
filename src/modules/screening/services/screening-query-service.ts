@@ -458,14 +458,3 @@ export async function getScreeningDetail(
     throw toInfrastructureError("screening.getScreeningDetail", error, "Screening detail could not be loaded");
   }
 }
-
-export const screeningQueryInternals = {
-  parsePersistedResponses,
-  parsePersistedOutcome,
-  toSummary,
-  toDisplayName,
-  toHistoryItem,
-  screeningHistorySelect,
-  screeningDetailSelect,
-  screeningSummarySelect,
-};

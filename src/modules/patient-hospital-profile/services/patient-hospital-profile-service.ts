@@ -353,14 +353,6 @@ export async function updateOwnPatientHospitalProfile(
   }
 }
 
-export const patientHospitalProfileInternals = {
-  ownRelationshipWhere,
-  toDetail,
-  toPatch,
-  toProfileValues,
-  toUpdateManyData,
-};
-
 export async function getStaffPatientHospitalProfile(
   actor: ActorContext, relationshipId: string, database: PatientHospitalProfileDatabase = getPrisma(),
 ): Promise<PatientHospitalProfileRecord> {

@@ -119,8 +119,4 @@ export const familyManagementCursorSchema = z
   })
   .strict();
 
-export type CreateCaregiverInvitationInput = z.infer<
-  typeof createCaregiverInvitationInputSchema
->;
 export type CaregiverInvitationRequestedScopes = z.infer<typeof caregiverInvitationRequestedScopesSchema>;
-export type FamilyManagementCursor = z.infer<typeof familyManagementCursorSchema>;

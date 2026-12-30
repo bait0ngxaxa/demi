@@ -93,5 +93,3 @@ export function assertWorkforcePolicy(input: {
     throw new ForbiddenError();
   }
 }
-
-export const workforcePolicyInternals = { capabilityValues };

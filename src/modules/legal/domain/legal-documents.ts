@@ -63,10 +63,6 @@ export function legalDocumentHref(kind: LegalDocumentKind, versionLabel?: string
   return versionLabel ? `${base}/${encodeURIComponent(versionLabel)}` : base;
 }
 
-export function isConsentDocumentKind(kind: LegalDocumentKind): kind is ConsentDocumentKind {
-  return (CONSENT_DOCUMENT_KINDS as readonly LegalDocumentKind[]).includes(kind);
-}
-
 /**
  * The request channel of a legal decision. Informational only (no business authority): the LINE in-app browser,
  * which hosts LIFF, identifies itself with a "Line/<version>" User-Agent token.

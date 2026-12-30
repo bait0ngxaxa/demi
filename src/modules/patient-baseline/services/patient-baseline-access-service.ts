@@ -270,10 +270,3 @@ export async function resolvePatientBaselineAccessContext(
     target,
   };
 }
-
-export const patientBaselineAccessInternals = {
-  buildAuthorizedPatientBaselineRelationshipWhere,
-  hasPatientRole,
-  loadAuthoritativeActor,
-  toDisplayName,
-};

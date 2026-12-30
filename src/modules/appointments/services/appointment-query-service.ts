@@ -31,7 +31,6 @@ import {
   assertAppointmentPolicy,
   decideAppointmentPolicy,
   APPOINTMENT_HOME_VISIT_MANAGE_CAPABILITY,
-  APPOINTMENT_MANAGE_CAPABILITY,
   APPOINTMENT_READ_CAPABILITY,
 } from "../policies/appointment-policy";
 import { appointmentAssigneeSearchSchema, appointmentIdSchema, appointmentRelationshipIdSchema } from "../schemas/appointment-schemas";
@@ -510,28 +509,6 @@ function toDetail(
   };
 }
 
-async function resolveManageProjection(
-  actor: ActorContext | null | undefined,
-  relationshipId: string,
-  database: AppointmentAccessDatabase,
-): Promise<boolean> {
-  try {
-    await resolveAppointmentAccessContext(
-      actor,
-      relationshipId,
-      APPOINTMENT_MANAGE_CAPABILITY,
-      database,
-    );
-    return true;
-  } catch (error: unknown) {
-    if (error instanceof ForbiddenError) {
-      return false;
-    }
-
-    throw error;
-  }
-}
-
 function responsibleMemberWhere(hospitalId: string, value: string | undefined): Prisma.HospitalMembershipWhereInput {
   // ADR-0027 (AP-1): every operator of the Hospital, whatever the profession.
   const roster = hospitalOperatorRosterWhere(hospitalId);
@@ -918,16 +895,3 @@ export async function searchAppointmentOsmCandidates(
     throw toInfrastructureError("appointments.searchAppointmentOsmCandidates", error, "OSM candidates could not be loaded");
   }
 }
-
-export const appointmentQueryInternals = {
-  appointmentDetailSelect,
-  appointmentHistorySelect,
-  responsibleUserSelect,
-  searchOsmCandidates,
-  searchResponsibleMembers,
-  resolveManageProjection,
-  nullableDisplayName,
-  toDetail,
-  toDisplayName,
-  toHistoryItem,
-};

@@ -42,7 +42,3 @@ export type PatientProgramServiceOneEvidenceActionState =
         associatedAt: string;
       };
     };
-
-export const initialPatientProgramServiceOneEvidenceActionState: PatientProgramServiceOneEvidenceActionState = {
-  status: "IDLE",
-};

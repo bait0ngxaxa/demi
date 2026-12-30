@@ -35,8 +35,6 @@ export const hospitalGovernanceRetirementSchema = hospitalGovernanceMutationSche
   reason: hospitalRetirementReasonSchema,
 });
 
-export type HospitalGovernanceRetirementInput = z.infer<typeof hospitalGovernanceRetirementSchema>;
-
 export const HOSPITAL_BULK_RETIRE_LIMIT = 100;
 
 // N1-D4: one shared reason, all-or-nothing.

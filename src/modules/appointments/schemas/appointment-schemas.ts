@@ -138,11 +138,6 @@ export const appointmentCancellationReviewRequestSchema = z
 export type AppointmentCreateRequest = z.output<typeof appointmentCreateRequestSchema>;
 export type AppointmentRescheduleRequest = z.output<typeof appointmentRescheduleRequestSchema>;
 export type AppointmentTransitionRequest = z.output<typeof appointmentTransitionRequestSchema>;
-export type AppointmentAcknowledgementRequest = z.output<typeof appointmentAcknowledgementRequestSchema>;
-export type AppointmentAssignmentAcceptanceRequest = z.output<typeof appointmentAssignmentAcceptanceRequestSchema>;
-export type AppointmentCancellationRequest = z.output<typeof appointmentCancellationRequestSchema>;
-export type AppointmentCoordinationRequest = z.output<typeof appointmentCoordinationRequestSchema>;
-export type AppointmentCancellationReviewRequest = z.output<typeof appointmentCancellationReviewRequestSchema>;
 
 export const appointmentPatientRescheduleRequestSchema = z.object({
   patientHospitalRelationshipId: appointmentRelationshipIdSchema,

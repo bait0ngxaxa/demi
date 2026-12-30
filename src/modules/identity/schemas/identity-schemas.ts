@@ -84,4 +84,3 @@ export const createPersonInputSchema = z
 
 export type IdentityReference = z.infer<typeof identityReferenceSchema>;
 export type CreatePersonInput = z.infer<typeof createPersonInputSchema>;
-export type ThaiNationalId = z.infer<typeof thaiNationalIdSchema>;

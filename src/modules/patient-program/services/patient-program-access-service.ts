@@ -318,10 +318,3 @@ export async function resolvePatientProgramByIdAccessContext(
     db,
   );
 }
-
-export const patientProgramAccessInternals = {
-  buildAuthorizedPatientProgramRelationshipWhere,
-  hasPatientRole,
-  loadAuthoritativeActor,
-  toDisplayName,
-};

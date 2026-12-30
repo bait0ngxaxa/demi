@@ -5,8 +5,6 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { assertIndependentCredentialRecoverySupported } from "@/modules/auth/services/credential-recovery-state";
 
 export const ACCOUNT_RECOVERY_TTL_MS = 15 * 60 * 1000;
-export const ACCOUNT_RECOVERY_ISSUANCE_WINDOW_MS = 60 * 60 * 1000;
-export const ACCOUNT_RECOVERY_MAX_ISSUANCES_PER_WINDOW = 5;
 
 export type AccountRecoveryDatabase = PrismaClient;
 

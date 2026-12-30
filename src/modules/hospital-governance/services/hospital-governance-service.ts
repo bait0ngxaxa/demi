@@ -1245,8 +1245,3 @@ export async function applyHospitalBulkRegistration(
 }
 
 export { HOSPITAL_BULK_REGISTRATION_LIMIT };
-
-export const hospitalGovernanceServiceInternals = {
-  DEFAULT_DIRECTORY_LIMIT,
-  hospitalGovernanceSelect,
-};

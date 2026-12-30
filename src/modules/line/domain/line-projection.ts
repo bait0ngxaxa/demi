@@ -1,4 +1,3 @@
-import type { LineWorkspaceRole } from "@prisma/client";
 
 import {
   OPERATIONAL_LINE_ROLES,
@@ -49,16 +48,6 @@ export function projectLineMenu(input: LineBindingProjectionInput): LineMenuProj
   }
 
   return { menuKey: chooserKey(eligibleRoles), workspaceRole: null, eligibleRoles };
-}
-
-export function isLineRoleEligibleNow(
-  role: LineWorkspaceRole | string,
-  eligibleRoles: readonly OperationalLineRole[],
-): role is OperationalLineRole {
-  return (
-    (role === "PATIENT" || role === "OSM" || role === "HOSPITAL") &&
-    eligibleRoles.includes(role)
-  );
 }
 
 export function nextReachabilityObservation(

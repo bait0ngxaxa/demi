@@ -11,5 +11,3 @@ export const patientHospitalRelationshipEndSchema = z
     confirmRetention: z.literal(true),
   })
   .strict();
-
-export type PatientHospitalRelationshipEndInput = z.infer<typeof patientHospitalRelationshipEndSchema>;

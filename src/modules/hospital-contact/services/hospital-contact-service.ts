@@ -803,15 +803,3 @@ export async function listOwnPatientHospitalContacts(
     throw toInfrastructureError("hospital-contact.listOwnPatientHospitalContacts", error, "Hospital Contact could not be loaded");
   }
 }
-
-export const hospitalContactServiceInternals = {
-  MAX_TRANSACTION_ATTEMPTS,
-  RETRY_DELAYS_MS,
-  getActiveOwnerHospitalWhere,
-  isKnownPrismaError,
-  lockAndRevalidateEditorAuthority,
-  toEditorProjection,
-  toPatientContactRead,
-  patientHospitalContactReadQuery,
-  hasPersistedPatientSelf,
-};
