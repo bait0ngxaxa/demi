@@ -150,6 +150,7 @@ describe("steps and focus on /register", () => {
     expect(heading().textContent).toBe("ลงทะเบียนแล้ว");
     expect(currentStep()).toBe("3/3");
     expect(actionLinks()).toEqual([["เข้าสู่ระบบ", "/login"]]);
+    expect(container.querySelector("#registration-success-description")?.textContent).toBe("เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้");
   });
 
   it("offers the LINE account entry first on success when it is configured, and nowhere before", async () => {
@@ -160,6 +161,7 @@ describe("steps and focus on /register", () => {
     await completePasswordStep();
     expect(heading().textContent).toBe("ลงทะเบียนแล้ว");
     expect(actionLinks()).toEqual([["เชื่อมบัญชี LINE", lineAccountUrl], ["เข้าสู่ระบบ", "/login"]]);
+    expect(container.querySelector("#registration-success-description")?.textContent).toBe("กด “เชื่อมบัญชี LINE” แล้วเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่เพิ่งตั้งอีกหนึ่งครั้ง หรือเข้าสู่ระบบผ่านเว็บไซต์");
   });
 
   it.each([

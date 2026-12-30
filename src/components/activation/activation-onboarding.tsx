@@ -50,6 +50,10 @@ export function ActivationDetails({ rows, children }: { rows: readonly (readonly
   );
 }
 
+/** Shown with the LINE button: linking asks for one more sign-in, which people otherwise take for a fault. */
+export const NEW_ACCOUNT_LINE_NEXT_STEP =
+  "กด “เชื่อมบัญชี LINE” แล้วเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่เพิ่งตั้งอีกหนึ่งครั้ง หรือเข้าสู่ระบบผ่านเว็บไซต์";
+
 /** What a person does after setting the first password, on activation and on /register. */
 export function NewAccountActions({ lineAccountUrl }: { lineAccountUrl: string | null }): React.JSX.Element {
   return (
@@ -78,7 +82,7 @@ export function ActivationSuccess({
       <PublicFormStatus idPrefix="activation-success" role="status" statusRef={statusRef} title="เปิดใช้งานบัญชีแล้ว" tone="success">
         <p>
           {lineAccountUrl
-            ? "กด “เชื่อมบัญชี LINE” แล้วเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่เพิ่งตั้งอีกหนึ่งครั้ง หรือเข้าสู่ระบบผ่านเว็บไซต์"
+            ? NEW_ACCOUNT_LINE_NEXT_STEP
             : "ขณะนี้ยังเชื่อมบัญชี LINE ไม่ได้ สามารถเชื่อมภายหลังจากเมนูบัญชีในแชต DEMI"}
         </p>
       </PublicFormStatus>

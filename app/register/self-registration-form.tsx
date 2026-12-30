@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 
-import { NewAccountActions } from "@/components/activation/activation-onboarding";
+import { NEW_ACCOUNT_LINE_NEXT_STEP, NewAccountActions } from "@/components/activation/activation-onboarding";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input, inputClassName } from "@/components/ui/input";
@@ -336,7 +336,7 @@ export function SelfRegistrationForm({ legal, lineAccountUrl }: { legal: Account
     return registrationShell(
       <div className="space-y-6">
         <PublicFormStatus idPrefix="registration-success" role="status" statusRef={terminalStatusRef} title="ลงทะเบียนแล้ว" tone="success">
-          <p>เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้</p>
+          <p>{lineAccountUrl ? NEW_ACCOUNT_LINE_NEXT_STEP : "เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้"}</p>
         </PublicFormStatus>
         <NewAccountActions lineAccountUrl={lineAccountUrl} />
       </div>,
