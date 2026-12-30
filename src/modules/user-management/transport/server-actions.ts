@@ -2,6 +2,7 @@
 
 import { UserTakeoverProviderState } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import {
@@ -33,36 +34,40 @@ function revalidateUserViews(): void {
 
 const isRefusal = (error: unknown): boolean => error instanceof ForbiddenError || error instanceof UnauthenticatedError;
 
-/** UM-D2a. Only an explicit server outcome is reported as confirmed. */
+/**
+ * UM-D2a. Success never returns: the record's own page is gone, so it redirects to the same Hospital's directory on the
+ * same tab. Every returned state is a refusal or an unknown result.
+ */
 export async function deleteUserRecordAction(
   _state: UserRecordDeletionActionState,
   form: FormData,
 ): Promise<UserRecordDeletionActionState> {
+  let deleted: Awaited<ReturnType<typeof deleteUnusedUserRecord>>;
   try {
     const actor = await getProtectedApplicationActor();
-    await deleteUnusedUserRecord(actor, Object.fromEntries(form.entries()));
-    revalidateUserViews();
-    return { success: true, outcome: "DELETED", blockers: [], message: "ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งานแล้ว หากเลขบัตรประชาชนผิด เพิ่มข้อมูลใหม่ด้วยเลขที่ถูกต้องได้" };
+    deleted = await deleteUnusedUserRecord(actor, Object.fromEntries(form.entries()));
   } catch (error: unknown) {
     if (error instanceof UserRecordNotDeletableError) {
-      return { success: false, outcome: "NOT_DELETABLE", blockers: [...error.blockers], message: "ลบข้อมูลผู้ใช้นี้ไม่ได้ โปรดดูเหตุผลด้านบน" };
+      return { outcome: "NOT_DELETABLE", blockers: [...error.blockers], message: "ลบข้อมูลผู้ใช้นี้ไม่ได้ โปรดดูเหตุผลด้านบน" };
     }
     if (error instanceof ConflictError) {
-      return { success: false, outcome: "CONFLICT", blockers: [], message: "ข้อมูลเปลี่ยนแปลงแล้ว กรุณาโหลดหน้าใหม่ก่อนลบ" };
+      return { outcome: "CONFLICT", blockers: [], message: "ข้อมูลเปลี่ยนแปลงแล้ว กรุณาโหลดหน้าใหม่ก่อนลบ" };
     }
     if (error instanceof NotFoundError) {
-      return { success: false, outcome: "NOT_FOUND", blockers: [], message: "ไม่พบข้อมูลผู้ใช้นี้แล้ว อาจถูกลบไปก่อนหน้า" };
+      return { outcome: "NOT_FOUND", blockers: [], message: "ไม่พบข้อมูลผู้ใช้นี้แล้ว อาจถูกลบไปก่อนหน้า" };
     }
     if (error instanceof ValidationError) {
-      return { success: false, outcome: "INVALID_CONFIRMATION", blockers: [], message: "กรุณาพิมพ์ ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน เพื่อยืนยัน" };
+      return { outcome: "INVALID_CONFIRMATION", blockers: [], message: "กรุณาพิมพ์ ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน เพื่อยืนยัน" };
     }
     return {
-      success: false,
       outcome: isRefusal(error) ? "FORBIDDEN" : "UNAVAILABLE",
       blockers: [],
       message: "ลบข้อมูลผู้ใช้ไม่ได้ กรุณาตรวจสอบสิทธิ์หรือลองใหม่อีกครั้ง",
     };
   }
+
+  revalidateUserViews();
+  redirect(`/app/users?hospitalId=${encodeURIComponent(deleted.hospitalId)}&tab=${deleted.kind}`);
 }
 
 /** UM-D5 suspected account misuse. A repeat only retries provider-session revocation. */

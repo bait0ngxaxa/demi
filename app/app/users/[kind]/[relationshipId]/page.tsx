@@ -240,7 +240,6 @@ function UserDetailView({ detail, workforce, recoveryEligibility }: { detail: Us
           <ActionSection id="user-delete-heading" title="ลบข้อมูลผู้ใช้ที่ยังไม่เปิดใช้งาน">
             {detail.deletionBlockers.length === 0 ? (
               <UserRecordDeleteControl
-                directoryHref={directoryHref}
                 hospitalId={detail.hospital.id}
                 kind={detail.kind}
                 resourceName={detail.displayName}

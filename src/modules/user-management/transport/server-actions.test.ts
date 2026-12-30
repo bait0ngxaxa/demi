@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
+  redirect: vi.fn(),
   revalidatePath: vi.fn(),
   deleteRecord: vi.fn(),
   lock: vi.fn(),
   correctName: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/modules/auth/services/application-access-service", () => ({ getProtectedApplicationActor: mocks.actor }));
 vi.mock("../services/user-record-deletion-service", async (importOriginal) => ({
@@ -38,9 +40,16 @@ beforeEach(() => {
 });
 
 describe("deleteUserRecordAction", () => {
-  it("confirms a deletion only on the service result", async () => {
-    mocks.deleteRecord.mockResolvedValue({ kind: "staff", hospitalId: "h" });
-    await expect(deleteUserRecordAction(initialUserRecordDeletionActionState, new FormData())).resolves.toMatchObject({ success: true, outcome: "DELETED" });
+  it.each(["staff", "osm", "patient"] as const)("opens the same Hospital's directory on the %s tab after a deletion, from the service result", async (kind) => {
+    const redirectSignal = new Error("redirected");
+    mocks.redirect.mockImplementation(() => { throw redirectSignal; });
+    mocks.deleteRecord.mockResolvedValue({ kind, hospitalId: "h/1" });
+    const form = new FormData();
+    form.set("targetHospitalId", "forged");
+
+    await expect(deleteUserRecordAction(initialUserRecordDeletionActionState, form)).rejects.toBe(redirectSignal);
+    expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith(`/app/users?hospitalId=h%2F1&tab=${kind}`);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/users", "layout");
   });
 
   it.each([
@@ -52,7 +61,9 @@ describe("deleteUserRecordAction", () => {
     [new Error("lost"), "UNAVAILABLE", []],
   ])("maps %s", async (error, outcome, blockers) => {
     mocks.deleteRecord.mockRejectedValue(error);
-    await expect(deleteUserRecordAction(initialUserRecordDeletionActionState, new FormData())).resolves.toMatchObject({ success: false, outcome, blockers });
+    await expect(deleteUserRecordAction(initialUserRecordDeletionActionState, new FormData())).resolves.toMatchObject({ outcome, blockers });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });
 

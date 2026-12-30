@@ -2,8 +2,8 @@ import type { UserTakeoverProviderState } from "@prisma/client";
 
 import type { UserRecordDeletionBlocker } from "../services/user-record-deletion-service";
 
+/** Only refusals and unknown results: a confirmed deletion never returns, it redirects to the directory. */
 export type UserRecordDeletionOutcome =
-  | "DELETED"
   | "NOT_DELETABLE"
   | "CONFLICT"
   | "NOT_FOUND"
@@ -12,14 +12,12 @@ export type UserRecordDeletionOutcome =
   | "UNAVAILABLE";
 
 export type UserRecordDeletionActionState = {
-  success: boolean;
   outcome: UserRecordDeletionOutcome | null;
   message: string;
   blockers: UserRecordDeletionBlocker[];
 };
 
 export const initialUserRecordDeletionActionState: UserRecordDeletionActionState = {
-  success: false,
   outcome: null,
   message: "",
   blockers: [],
