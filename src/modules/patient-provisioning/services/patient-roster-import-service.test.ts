@@ -19,7 +19,10 @@ import {
   type PatientImportFieldAssessmentMap,
   type PatientProvisioningImportCandidate,
 } from "../import/patient-import-contract";
-import { getPatientImportAttentionReason } from "../presentation/patient-import-presentation";
+import {
+  getPatientImportAttentionReason,
+  getPatientImportClassificationReason,
+} from "../presentation/patient-import-presentation";
 import type { ProvisionPatientInput } from "../schemas/patient-provisioning-schemas";
 
 const provisionPatientInTransaction = vi.hoisted(() => vi.fn());
@@ -340,7 +343,9 @@ describe("Patient roster import: new patients only", () => {
     expect(invalidClassification).toMatchObject({
       classification: "INVALID",
       patientClassification: { status: "CLASSIFICATION_DATA_INVALID" },
+      reason: "ประเภทเบาหวานไม่ถูกต้อง กรุณาพิมพ์ กลุ่มเสี่ยง หรือ เบาหวาน",
     });
+    expect(getPatientImportClassificationReason(invalidClassification)).toBe(invalidClassification.reason);
   });
 
   it("rejects a baseline value outside its clinical limits and names the row and field (N3)", () => {
@@ -392,8 +397,9 @@ describe("Patient roster import: new patients only", () => {
 
     expect(ready).toMatchObject({ classification: "READY" });
     expect(invalid.classification).toBe("INVALID");
-    expect(invalid.reason).toContain("ญาติสายตรง: โรคหัวใจ");
-    expect(invalid.reason).toContain("มี ไม่มี หรือ ไม่ทราบ");
+    expect(invalid.reason).toBe(
+      "ประวัติโรคหรือประวัติครอบครัวไม่ถูกต้อง (คอลัมน์ ญาติสายตรง: โรคหัวใจ) กรุณาพิมพ์ มี ไม่มี หรือ ไม่ทราบ และระบุโรคอื่นไม่เกิน 1,000 ตัวอักษร",
+    );
   });
 
   it("keeps invalid and duplicate precedence before anything else", () => {

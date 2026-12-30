@@ -1,3 +1,4 @@
+import { PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE } from "../import/patient-import-template-contract";
 import type {
   PatientImportPreview,
   PatientImportPreviewRow,
@@ -200,7 +201,7 @@ export function getPatientImportClassificationReason(
   row: PatientImportPreviewRow,
 ): string | null {
   return row.patientClassification.status === "CLASSIFICATION_DATA_INVALID"
-    ? "สถานะผู้ป่วยจากไฟล์ไม่ใช่ค่าที่รองรับ"
+    ? PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE
     : null;
 }
 

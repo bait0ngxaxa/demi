@@ -38,6 +38,10 @@ import {
 } from "@/shared/errors/application-error";
 
 import { validatePatientImportProfile } from "../import/patient-import-profile";
+import {
+  PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE,
+  PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_WORDS,
+} from "../import/patient-import-template-contract";
 import { PATIENT_IMPORT_COLUMN_BINDINGS } from "../import/patient-import-template-validation";
 
 import {
@@ -380,7 +384,7 @@ export function classificationImportReason(
     case "CLASSIFICATION_ALREADY_EXISTS":
       return "ผู้ป่วยมีสถานะอยู่แล้ว ระบบจะไม่เปลี่ยนสถานะเดิม";
     case "CLASSIFICATION_DATA_INVALID":
-      return "สถานะผู้ป่วยจากไฟล์ไม่ใช่ค่าที่รองรับ";
+      return PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE;
     default:
       return null;
   }
@@ -428,7 +432,7 @@ export function healthHistoryImportReason(state: HealthHistoryImportState): stri
   }
 
   const columns = state.invalidHeaders.length > 0 ? ` (คอลัมน์ ${state.invalidHeaders.join(", ")})` : "";
-  return `ประวัติโรคหรือประวัติครอบครัวไม่ถูกต้อง${columns} กรุณาเลือก มี ไม่มี หรือ ไม่ทราบ และระบุโรคอื่นไม่เกิน 1,000 ตัวอักษร`;
+  return `ประวัติโรคหรือประวัติครอบครัวไม่ถูกต้อง${columns} กรุณาพิมพ์ ${PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_WORDS} และระบุโรคอื่นไม่เกิน 1,000 ตัวอักษร`;
 }
 
 export function buildBaselineCreateInput(
