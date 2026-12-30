@@ -74,7 +74,7 @@ export function PageHeader({
           <BackBreadcrumbRow back={back} breadcrumbs={breadcrumbs ?? []} onBreadcrumbClick={onBreadcrumbClick} />
         ) : breadcrumbs?.length ? (
           <nav aria-label="ลำดับหน้า" className="relative mb-4 hidden lg:block">
-            <BreadcrumbTrail breadcrumbs={breadcrumbs} onBreadcrumbClick={onBreadcrumbClick} />
+            <BreadcrumbTrail breadcrumbs={breadcrumbs} lastLinkIsUp onBreadcrumbClick={onBreadcrumbClick} />
           </nav>
         ) : null}
         <div className="relative flex min-w-0 flex-wrap items-end justify-between gap-5">

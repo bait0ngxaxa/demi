@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { Alert } from "@/components/ui/alert";
+import { BackButton } from "@/components/ui/back-control";
 import { buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -261,7 +262,7 @@ function UserDetailView({ detail, workforce, recoveryEligibility }: { detail: Us
           <Link className={buttonClassName({ variant: "secondary", size: "compact" })} href={detail.legacyHref}>
             เปิดหน้ารายละเอียดเดิม
           </Link>
-          <Link className={buttonClassName({ variant: "secondary", size: "compact" })} href={directoryHref}>กลับไปรายชื่อ</Link>
+          <BackButton fallbackHref={directoryHref} fallbackLabel="กลับไปรายชื่อ" size="compact" />
         </div>
       </div>
     </div>

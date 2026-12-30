@@ -43,15 +43,15 @@ Known limitations:
 
 ### Up is not system back
 
-The Up target is `PageHeader`'s last linked breadcrumb; otherwise the screen's tab when that is not the current page; otherwise, for a flow, `/app/personal` or `/app` by workspace; otherwise there is no button.
+The Up target is `PageHeader`'s last linked breadcrumb; otherwise the screen's tab when that is not the current page; otherwise, for a flow, `/app/personal` or `/app` by workspace; otherwise there is no button. From `lg` there is no bar, so on a page without `back` the last linked breadcrumb itself is the Up control and navigates the same way; the other breadcrumbs, and every breadcrumb on a root screen, stay plain links.
 
 Up must never leave the app, for example after a deep link opened from LINE, and should return to a list with its query, page and scroll. History depth would answer "is there an in-app page behind me", but Next 16 drops custom `history.state` on its own push and replace (it keeps it only when `pushRef.preserveCustomHistoryState` is set), so it cannot be tracked reliably, and this ADR neither reads nor writes `history.state`.
 
-Instead `up-navigation.ts` keeps one per-document record of the last in-app link click (`fromHref`, `toHref`), filled by a capture-phase `click` listener for same-origin `<a href>` under `/app` (primary button, no modifier, no `target`, no `download`). It is confirmed when the route becomes `toHref` and forgotten on `popstate` or any other route change. `navigateUp` calls `router.back()` only when the confirmed click produced the current URL and came from the Up target's pathname; in every other case it calls `router.push(target)`.
+Instead `up-navigation.ts` keeps one per-document record of the last in-app link click (`fromHref`, `toHref`), filled by a capture-phase `click` listener for same-origin `<a href>` under `/app` (primary button, no modifier, no `target`, no `download`). It is confirmed when the route becomes `toHref` and forgotten on `popstate` or any other route change. `navigateUp` calls `router.back()` only when the confirmed click produced the current URL and came from the Up target's pathname; in every other case it calls `router.push(target)`. So after a reload, a direct link or a tab change inside the page, the plain list opens. This is accepted: list addresses are not stored, because they can hold a name.
 
 **The page that opened this one (Product Owner, 2026-12-30; replaces R2 of MOB-M5-3, where Close on a round returned to the rounds list).** Staff reach a round from "จัดบริการ" in one click, so one breadcrumb at a time is not the way back. A page that passes `back={{ fallbackHref, fallbackLabel }}` to `PageHeader` (the patient page and its profile, the rounds page, the Program page and its report, a round, the Baseline, and the details of an appointment, a Goal Plan, a Follow-up and a screening) uses its opener as the target instead of the breadcrumb, with its filters and page number, at every width. When the opener is unknown (direct link, LINE, reload, new tab) the target is the fallback: the patient page, and from there the patient list; the history list of a record; the Program page of its report; `/app/appointments` for a person who may see only that appointment. Finishing a round goes to the same target.
 
-The patient's and family's own pages follow the same rule since phase 3: the rounds page, the Program page, "ประวัติการรับบริการ", and the details of a Goal Plan, a Follow-up and an appointment, the family's appointment included. Their fallbacks are "บริการ" for the same relationship (rounds tab for the rounds page and the history, follow-ups tab for a Goal Plan and a Follow-up), the history for the Program page, and the appointment hub, for the same family member on the family's page. The recording page of one step keeps its own `returnTo`. Measurements, medications and wellness are menus of their own and keep their breadcrumb.
+The patient's and family's own pages follow the same rule since phase 3: the rounds page, the Program page, "ประวัติการรับบริการ", one Hospital's appointment history, and the details of a Goal Plan, a Follow-up and an appointment, the family's appointment included. Their fallbacks are "บริการ" for the same relationship (rounds tab for the rounds page and the history, follow-ups tab for a Goal Plan and a Follow-up), the history for the Program page, and the appointment hub for an appointment and for one Hospital's history, for the same family member on the family's page. The recording page of one step keeps its own `returnTo`. Measurements, medications and wellness are menus of their own and keep their breadcrumb.
 
 `page-opener.ts` keeps the openers, page pathname → href, fed by the same confirmed link clicks:
 
@@ -75,7 +75,7 @@ The patient's and family's own pages follow the same rule since phase 3: the rou
   | 0 | `/app/personal`, `/app/personal/care`, `/app/personal/health`, `/app/personal/appointments`, `/app/personal/services`, `/app/family/members/[id]` |
   | 1 | `/app/personal/care/[id]` ("ประวัติการรับบริการ") |
   | 2 | the Program page |
-  | 3 | the rounds page, and one Hospital's appointment history (`/app/personal/appointments/[id]`), which keeps its breadcrumb |
+  | 3 | the rounds page, and one Hospital's appointment history (`/app/personal/appointments/[id]`) |
   | 4 | one Goal Plan, Follow-up or appointment, and the family's appointment |
 
   The recording page of one step has no rank, so leaving it keeps what is stored.

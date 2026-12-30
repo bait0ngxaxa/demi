@@ -12,6 +12,7 @@ import { pageBackFallback, patientBackFallback, patientListBackFallback, resolve
 import { openerOf } from "@/components/app-shell/page-opener";
 import { installFormContractEnvironment } from "../../../tests/support/form-contract";
 
+import { PatientSelfAppointmentHistoryView } from "../../../app/app/personal/patient-self-record-detail-views";
 import { BackButton, OtherPageLink } from "./back-control";
 import { PageHeader } from "./page-header";
 
@@ -204,6 +205,121 @@ describe("back control", () => {
     act(() => root?.unmount());
     root = undefined;
     expect(openerOf(round)).toBeNull();
+  });
+});
+
+describe("the last linked breadcrumb of a page without back", () => {
+  const plainList = "/app/users?hospitalId=H&tab=patient";
+  const filteredList = `${plainList}&status=SUSPENDED&q=${encodeURIComponent("สมพร")}`;
+  const detail = `/app/users/patient/${patientId}`;
+  const links = () => [...container.querySelectorAll<HTMLAnchorElement>('nav[aria-label="ลำดับหน้า"] a')];
+
+  function showDetail(onBreadcrumbClick?: React.MouseEventHandler<HTMLAnchorElement>, pending = false): void {
+    page = () => (
+      <>
+        <PageHeader
+          breadcrumbs={[{ href: "/app", label: "หน้าหลัก" }, { href: plainList, label: "จัดการผู้ใช้งาน" }, { label: "รายละเอียด" }]}
+          onBreadcrumbClick={onBreadcrumbClick}
+          title="หน้า"
+        />
+        <BackButton fallbackHref={plainList} fallbackLabel="กลับไปรายชื่อ" />
+        {pending ? <button aria-busy="true" disabled type="button">กำลังบันทึก</button> : null}
+      </>
+    );
+  }
+
+  it("is the only breadcrumb that is an Up control", () => {
+    showDetail();
+    open(detail);
+    expect(links().map((link) => [link.getAttribute("href"), link.hasAttribute("data-up-navigation")])).toEqual([["/app", false], [plainList, true]]);
+  });
+
+  it("goes back in history to the filtered list, and so does the page's button", () => {
+    showDetail();
+    open(filteredList);
+    for (const control of [() => links()[1], button]) {
+      navigation.back.mockReset();
+      follow(detail);
+      click(control());
+      expect(navigation.back).toHaveBeenCalledOnce();
+      expect(navigation.push).not.toHaveBeenCalled();
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      land(filteredList);
+    }
+  });
+
+  it("opens the plain list on a direct arrival", () => {
+    showDetail();
+    open(detail);
+    click(links()[1]);
+    click(button());
+    expect(navigation.push.mock.calls).toEqual([[plainList], [plainList]]);
+    expect(navigation.back).not.toHaveBeenCalled();
+    expect(button()?.textContent).toBe("กลับไปรายชื่อ");
+  });
+
+  it("leaves a modified click to the browser", () => {
+    showDetail();
+    open(filteredList);
+    follow(detail);
+    let prevented: boolean | undefined;
+    const observe = (event: MouseEvent): void => {
+      prevented = event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener("click", observe);
+    act(() => links()[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ctrlKey: true })));
+    window.removeEventListener("click", observe);
+    expect(prevented).toBe(false);
+    expect(navigation.back).not.toHaveBeenCalled();
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it("lets the page's exit guard stop it, and asks first while an action is pending", () => {
+    const guard = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    showDetail(guard);
+    open(detail);
+    click(links()[1]);
+    expect(guard).toHaveBeenCalledOnce();
+    expect(navigation.push).not.toHaveBeenCalled();
+
+    showDetail(undefined, true);
+    land(detail);
+    click(links()[1]);
+    expect(navigation.push).not.toHaveBeenCalled();
+    click([...container.querySelectorAll("dialog[open] button")].find(({ textContent }) => textContent === "เปลี่ยนหน้า"));
+    expect(navigation.push).toHaveBeenCalledExactlyOnceWith(plainList);
+  });
+
+  it("stays a plain link on a root screen", () => {
+    showDetail();
+    open("/app/patients?hospitalId=H");
+    expect(links().map((link) => link.hasAttribute("data-up-navigation"))).toEqual([false, false]);
+  });
+});
+
+describe("one Hospital's appointments", () => {
+  const history = `/app/personal/appointments/${patientId}`;
+
+  it.each([
+    ["the care history that opened it", `${ownCare}?programPage=2`, `${ownCare}?programPage=2`, "กลับไปประวัติการรับบริการ"],
+    ["the appointment hub when opened from elsewhere", "/app/more", "/app/personal/appointments", "กลับไปนัดหมาย"],
+  ])("returns to %s", (_name, from, href, label) => {
+    page = () => (
+      <PatientSelfAppointmentHistoryView
+        history={{
+          relationship: { relationshipId: patientId, hospitalCode: "H-1", hospitalName: "โรงพยาบาล ก", hospitalNumber: null, hospitalStatus: HospitalStatus.ACTIVE, careEndedAt: new Date("2026-12-01T00:00:00.000Z") },
+          appointments: [],
+          historyPage: { page: 1, hasMore: false },
+        }}
+      />
+    );
+    open(from);
+    follow(history);
+    expect([headerBack()?.getAttribute("href"), headerBack()?.textContent]).toEqual([href, label]);
+    expect(bar()?.getAttribute("href")).toBe(href);
+    follow(`${history}?page=2`);
+    expect(headerBack()?.getAttribute("href")).toBe(href);
   });
 });
 

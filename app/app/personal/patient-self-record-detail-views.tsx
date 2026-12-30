@@ -284,6 +284,7 @@ export function PatientSelfAppointmentHistoryView({
   return (
     <div className="max-w-5xl">
       <PageHeader
+        back={pageBackFallback("/app/personal/appointments")}
         breadcrumbs={[
           { href: "/app/personal", label: "พื้นที่ส่วนตัว" },
           { href: "/app/personal/appointments", label: "นัดหมาย" },
