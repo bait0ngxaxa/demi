@@ -125,12 +125,7 @@ export function PatientBaselineView({
   return (
     <div className="max-w-5xl">
       <PageHeader
-        actions={
-          <div className="flex flex-wrap items-center justify-end gap-3">
-          {editAction}
-          <BackButton {...back} size="compact" />
-          </div>
-        }
+        actions={editAction}
         back={back}
         breadcrumbs={[
           {
@@ -244,6 +239,8 @@ export function PatientBaselineView({
             title="สรุป"
           />
         </Panel>
+
+        <BackButton {...back} />
       </div>
     </div>
   );

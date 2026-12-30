@@ -88,10 +88,8 @@ export const confidence = choiceActivity(review, second, showPlan(second, 6, "�
 const sixth = { ...first, path: "/app/patients/[rel]/programs/[pid]/rounds/6" };
 const pathMenu = showPlan(sixth, 5, "ทบทวนเส้นทางสุขภาพ");
 const confirmPath = { role: "button", name: "ยืนยันว่าได้ทบทวนเส้นทางสุขภาพแล้ว" };
-const reviewedPath = { ...sixth, visible: {
-  role: "text", name: "บันทึกแล้ว", scope: "reviewedPath",
-  mobile: "ขั้นตอนที่ 2/5 · ทบทวนเส้นทางสุขภาพ · บันทึกแล้ว",
-} };
+const afterPath = { ...sixth, visible: { ...heading("ทบทวนแผนสุขภาพ"), level: 2 } };
+const reviewedPath = { ...sixth, visible: { role: "text", name: "บันทึกแล้ว", scope: "reviewedPath" } };
 export const pathReview = {
   ...navigation, id: "hospital-staff-health-path-review", fixture: "staff-path",
   title: "การทบทวนเส้นทางสุขภาพ", purpose: "ตรวจข้อมูลร่วมกับผู้ป่วยและยืนยันการทบทวน",
@@ -106,7 +104,9 @@ export const pathReview = {
     click(pathMenu.expected.visible, "เปิดเส้นทางสุขภาพ", "เลือกทบทวนเส้นทางสุขภาพเพื่อตรวจข้อมูลแต่ละครั้ง", { ...sixth, visible: confirmPath }),
     explain({ ...sixth, visible: { ...heading("ทบทวนเส้นทางสุขภาพ"), level: 2 } }, "ทบทวนกับผู้ป่วย",
       "ทบทวนข้อมูลตั้งแต่ครั้งแรก ค่าที่เห็นเป็นตัวอย่างสมมติ ช่องว่างหมายถึงไม่มีข้อมูล"),
-    click(confirmPath, "ยืนยันหลังทบทวน", "เมื่อทบทวนร่วมกันแล้วจึงเลือกยืนยัน", reviewedPath),
+    click(confirmPath, "ยืนยันหลังทบทวน", "เมื่อทบทวนร่วมกันแล้วจึงเลือกยืนยัน ระบบจะเปิดขั้นถัดไปให้", afterPath),
+    { ...click({ role: "text", name: "ขั้นตอนที่ 3/5 · ทบทวนแผนสุขภาพ · ยังไม่ได้บันทึก" },
+      "เปิดแผนครั้งนี้อีกครั้ง", "บนมือถือ แตะหัวข้อขั้นตอนเพื่อดูสถานะของรายการที่ยืนยัน", reviewedPath), mobileOnly: true },
     explain(reviewedPath, "ตรวจผลการทบทวน", "ตรวจสถานะบันทึกแล้วของรายการทบทวนเส้นทางสุขภาพในครั้งนี้"),
   ],
 };

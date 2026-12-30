@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }));
 
 import { computeFollowupAchievement } from "@/modules/followups/domain/followup-achievement";
 import type { FollowupProgramDetail } from "@/modules/followups/services/followup-query-service";

@@ -97,7 +97,7 @@ function mountProgram(overrides: { selectedAppointmentId?: string | null; select
   ));
 }
 
-function mountRelationship(): void {
+function mountRelationship(selectedAppointmentId: string | null = null): void {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -107,7 +107,7 @@ function mountRelationship(): void {
       goalPlans={goalPlans}
       patient={patient}
       scope={{ kind: "relationship", relationshipId: "relationship" }}
-      selectedAppointmentId={null}
+      selectedAppointmentId={selectedAppointmentId}
       selectedGoalPlanId={null}
       submissionNonce="direct-followup-nonce"
       todayServiceDate="2026-11-02"
@@ -268,8 +268,33 @@ describe("leaving the Follow-up form without saving", () => {
     expect(lastBreadcrumb()?.textContent).toBe("ครั้งที่ 3");
   });
 
-  it("keeps the Program page, or the history outside a Program, without a round", () => {
-    mountProgram();
+  const appointment = "/app/patients/relationship/appointments/appointment";
+
+  it.each([
+    ["in a Program", () => mountProgram({ selectedAppointmentId: "appointment" })],
+    ["outside a Program", () => mountRelationship("appointment")],
+  ])("returns Cancel and Close to the appointment in the URL %s, whatever is chosen in the form", (_name, mount) => {
+    mount();
+    expect(cancelHref()).toBe(appointment);
+    expect(lastBreadcrumb()?.getAttribute("href")).toBe(appointment);
+    expect(lastBreadcrumb()?.textContent).toBe("รายละเอียดนัดหมาย");
+    const select = [...container.querySelectorAll("select")].find((node) => [...node.options].some(({ value }) => value === "appointment"));
+    if (!select) throw new Error("Missing appointment select");
+    act(() => {
+      select.value = "";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelector<HTMLInputElement>('input[name="appointmentId"]')?.value).toBe("");
+    expect([cancelHref(), lastBreadcrumb()?.getAttribute("href")]).toEqual([appointment, appointment]);
+  });
+
+  it("prefers the round over the appointment", () => {
+    mountProgram({ selectedAppointmentId: "appointment", planReturnTo: returnTo });
+    expect([cancelHref(), lastBreadcrumb()?.getAttribute("href")]).toEqual([sameStep, sameStep]);
+  });
+
+  it("keeps the Program page, or the history outside a Program, without a round or an appointment", () => {
+    mountProgram({ selectedAppointmentId: null });
     expect(cancelHref()).toBe("/app/patients/relationship/programs/program");
     expect(lastBreadcrumb()?.getAttribute("href")).toBe(cancelHref());
     act(() => root?.unmount());

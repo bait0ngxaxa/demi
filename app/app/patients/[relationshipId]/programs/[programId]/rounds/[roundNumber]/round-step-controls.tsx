@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,7 +23,7 @@ import {
 } from "@/modules/patient-program-rounds/transport/server-actions";
 import { formatThaiServiceDate, type ServiceDateWarning } from "@/shared/save-warnings/save-warning";
 
-import { useRoundCompletion } from "./round-completion";
+import { useAfterWrite, useRoundCompletion, useRoundWriteState } from "./round-writes";
 
 type RoundTarget = {
   patientHospitalRelationshipId: string;
@@ -46,26 +45,6 @@ function ActionError({ state }: { state: PatientProgramRoundActionState }): Reac
   return state.status === "ERROR" ? (
     <Alert variant={state.code === "CONFLICT" ? "warning" : "danger"}>{state.message}</Alert>
   ) : null;
-}
-
-/** Moves to `nextHref` after a confirmed write, or refreshes on a conflict so the latest state shows. */
-function useAfterWrite(state: PatientProgramRoundActionState, nextHref: string | null): void {
-  const router = useRouter();
-
-  useEffect(() => {
-    if (state.status === "SUCCESS") {
-      if (nextHref) {
-        router.push(nextHref);
-      } else {
-        router.refresh();
-      }
-      return;
-    }
-
-    if (state.status === "ERROR" && state.code === "CONFLICT") {
-      router.refresh();
-    }
-  }, [nextHref, router, state]);
 }
 
 /** SR-D12: "รู้จักตัวฉันเอง" = the preferred name; an empty occupation can be filled at the same time. */
@@ -154,16 +133,15 @@ export function SkipStepControl({
   const [reason, setReason] = useState("");
   const submissionLockRef = useRef(false);
   const [submissionLocked, setSubmissionLocked] = useState(false);
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundActionState, FormData>(
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundWriteState(
     async (previous, formData) => {
       const result = await skipPatientProgramRoundStepAction(previous, formData);
       submissionLockRef.current = false;
       setSubmissionLocked(false);
       return result;
     },
-    initialPatientProgramRoundActionState,
+    nextHref,
   );
-  useAfterWrite(state, nextHref);
   const busy = pending || unknownOutcome || submissionLocked;
   const returnFocusTarget = () =>
     typeof document === "undefined" ? null : document.getElementById("program-round-current-step-heading");
@@ -293,7 +271,7 @@ function toOutcome(state: PatientProgramRoundActionState): ConfirmableActionOutc
 /** A service date the round keeps once it ends, with the warnings the same date gives when it is saved. */
 export type RoundServiceDateReview = { serviceDate: string; warnings: readonly ServiceDateWarning[] };
 
-/** SR-D4: "จบบริการครั้งที่ n" after confirming that the round becomes read-only; RoundCompletionProvider handles the result. */
+/** SR-D4: "จบบริการครั้งที่ n" after confirming that the round becomes read-only; RoundWritesProvider handles the result. */
 export function CompleteRoundControl({
   serviceDates = [],
   steps = [],

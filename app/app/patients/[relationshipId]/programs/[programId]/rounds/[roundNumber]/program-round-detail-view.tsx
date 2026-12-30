@@ -791,6 +791,7 @@ export function ProgramRoundDetailView({
                     {/* A preview step (planItemId null) belongs to an unopened round and is never writable. */}
                     {editable && step.planItemId && step.skippable && step.status === "TODO" ? (
                       <SkipStepControl
+                        key={step.planItemId}
                         nextHref={nextHref}
                         planItemId={step.planItemId}
                         stepLabel={step.label}

@@ -64,7 +64,7 @@ vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
 }));
 
 import { RoundAchieveScoreForm } from "./round-achieve-score-form";
-import { RoundCompletionProvider } from "./round-completion";
+import { RoundWritesProvider } from "./round-writes";
 import { RoundReviewButton } from "./round-review-button";
 import { CompleteRoundControl, RoundProfileForm, SkipStepControl, UnskipStepControl } from "./round-step-controls";
 import { RoundVitalsForm } from "./round-vitals-form";
@@ -299,7 +299,7 @@ describe("Round step controls ↔ round server actions", () => {
 
   it("completion posts the round target and nonce after confirmation", async () => {
     const payload = await captureSubmittedFormData({
-      render: () => <RoundCompletionProvider relationshipId={ids.relationship} roundNumber={2}><CompleteRoundControl submissionNonce={ids.nonce} target={target} /></RoundCompletionProvider>,
+      render: () => <RoundWritesProvider currentStep="SUMMARY" relationshipId={ids.relationship} roundNumber={2}><CompleteRoundControl submissionNonce={ids.nonce} target={target} /></RoundWritesProvider>,
       action: actions.complete,
       interact: async (container) => {
         submitFirstForm(container);

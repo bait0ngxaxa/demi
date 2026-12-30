@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { pageBackFallback } from "@/components/app-shell/back-target";
 import { Alert } from "@/components/ui/alert";
+import { BackButton, OtherPageLink } from "@/components/ui/back-control";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -218,23 +220,26 @@ function ScreeningDetailView({
       ? `${programHref ?? `/app/patients/${encodeURIComponent(relationshipId)}`}/goals/new${screeningQuery}`
       : programHref ?? `/app/patients/${encodeURIComponent(relationshipId)}`
     : `/app/patients/${encodeURIComponent(relationshipId)}/goals/new${screeningQuery}`;
-  // OSM-SCREENING-IN-ROUND1: a round-1 screening returns to its round. The page already required Program read.
+  // OSM-SCREENING-IN-ROUND1: a round-1 screening links to its round. The page already required Program read.
   const roundOneHref = detail.patientProgramId
     ? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(detail.patientProgramId)}/rounds/1`
     : null;
+  const historyHref = `/app/patients/${encodeURIComponent(relationshipId)}/screenings`;
+  const back = pageBackFallback(historyHref);
   const legacy = detail.outcome.kind === "LEGACY" ? detail.outcome : null;
   const legacyResponses = detail.responses.kind === "LEGACY" ? detail.responses : null;
   return (
     <div className="max-w-5xl">
       <PageHeader
         actions={<OutcomeBadges outcome={detail.outcome} />}
+        back={back}
         breadcrumbs={[
           {
             href: `/app/patients/${encodeURIComponent(detail.patient.patientHospitalRelationshipId)}`,
             label: "รายละเอียดผู้ป่วย",
           },
           {
-            href: `/app/patients/${encodeURIComponent(detail.patient.patientHospitalRelationshipId)}/screenings`,
+            href: historyHref,
             label: "ประวัติการประเมิน",
           },
           { label: "รายละเอียดการประเมิน" },
@@ -346,20 +351,9 @@ function ScreeningDetailView({
                 : "ดูโปรแกรมปัจจุบัน"
               : "ไปยังแผนสุขภาพ"}
           </Link>
-          <Link
-            className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-            href={`/app/patients/${encodeURIComponent(detail.patient.patientHospitalRelationshipId)}/screenings`}
-          >
-            กลับไปประวัติการประเมิน
-          </Link>
-          {roundOneHref ? (
-            <Link
-              className="inline-flex min-h-11 items-center justify-center rounded-control border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={roundOneHref}
-            >
-              กลับไปครั้งที่ 1
-            </Link>
-          ) : null}
+          <BackButton {...back} />
+          <OtherPageLink back={back} href={historyHref}>ดูประวัติการประเมิน</OtherPageLink>
+          {roundOneHref ? <OtherPageLink back={back} href={roundOneHref}>ไปครั้งที่ 1</OtherPageLink> : null}
         </div>
       </div>
     </div>

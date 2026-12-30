@@ -36,6 +36,8 @@ const {
 vi.mock("next/server", () => ({ connection: mockedConnection }));
 vi.mock("next/navigation", () => ({
   usePathname: () => null,
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({}),
   notFound: mockedNotFound,
   redirect: mockedRedirect,
 }));
@@ -339,6 +341,9 @@ describe("Program factual report presentation", () => {
     expect(markup).toContain("เสร็จสิ้นแล้ว");
     expect(markup).toContain("เริ่มโปรแกรมเมื่อ");
     expect(markup).toContain("จบโปรแกรมเมื่อ");
+    // The header names the target from lg; the page itself has one back button and the header actions none.
+    expect(markup.match(/กลับ[^<]*/gu)).toEqual(["กลับไปรายละเอียดโปรแกรม", "กลับไปรายละเอียดโปรแกรม"]);
+    expect(markup.slice(markup.indexOf("</header>")).match(/data-back-button/gu)).toHaveLength(1);
     expect(markup).not.toContain("HN");
     expect(markup).not.toContain("hospitalNumber");
     expect(markup).not.toContain("วัดเมื่อ");

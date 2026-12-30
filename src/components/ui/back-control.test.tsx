@@ -8,11 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "@/components/app-shell/app-shell";
 import { projectApplicationNavigation } from "@/components/app-shell/application-navigation";
-import { patientBackFallback, patientListBackFallback, resolveBackTarget, type BackFallback } from "@/components/app-shell/back-target";
+import { pageBackFallback, patientBackFallback, patientListBackFallback, resolveBackTarget, type BackFallback } from "@/components/app-shell/back-target";
 import { openerOf } from "@/components/app-shell/page-opener";
 import { installFormContractEnvironment } from "../../../tests/support/form-contract";
 
-import { BackButton } from "./back-control";
+import { BackButton, OtherPageLink } from "./back-control";
 import { PageHeader } from "./page-header";
 
 const navigation = vi.hoisted(() => ({ pathname: "/app", search: "", push: vi.fn<(href: string) => void>(), back: vi.fn<() => void>() }));
@@ -28,6 +28,7 @@ const patientId = "11111111-1111-4111-8111-111111111111";
 const patient = `/app/patients/${patientId}`;
 const rounds = `${patient}/programs/22222222-2222-4222-8222-222222222222/rounds`;
 const round = `${rounds}/3`;
+const program = rounds.replace(/\/rounds$/u, "");
 const services = "/app/services?hospitalId=H&stage=IN_PROGRAM&page=2";
 const list = "/app/patients?hospitalId=H";
 
@@ -236,6 +237,36 @@ describe("chains", () => {
   });
 });
 
+describe("the other links of a page", () => {
+  const history = `${patient}/screenings`;
+  const back = pageBackFallback(history);
+  const record = `${history}/33333333-3333-4333-8333-333333333333`;
+  const links = (): string[] => [...container.querySelectorAll("main a")].map((link) => link.textContent);
+
+  function openRecordFrom(from: string): void {
+    page = () => (
+      <>
+        <BackButton {...back} />
+        <OtherPageLink back={back} href={history}>ดูประวัติการประเมิน</OtherPageLink>
+        <OtherPageLink back={back} href={round}>ไปครั้งที่ 3</OtherPageLink>
+        <OtherPageLink back={back} href={`${patient}#patient-care`}>ไปรายละเอียดผู้ป่วย</OtherPageLink>
+      </>
+    );
+    open(from);
+    follow(record);
+  }
+
+  it.each([
+    ["the round", `${round}?step=PAM`, ["กลับไปครั้งที่ 3", "ดูประวัติการประเมิน", "ไปรายละเอียดผู้ป่วย"]],
+    ["the history", history, ["กลับไปประวัติการประเมิน", "ไปครั้งที่ 3", "ไปรายละเอียดผู้ป่วย"]],
+    ["the patient page", `${patient}?tab=history`, ["กลับไปรายละเอียดผู้ป่วย", "ดูประวัติการประเมิน", "ไปครั้งที่ 3"]],
+    ["an unknown page", "/app/more", ["กลับไปประวัติการประเมิน", "ไปครั้งที่ 3", "ไปรายละเอียดผู้ป่วย"]],
+  ])("leave out the one the back button opens, from %s", (_name, from, expected) => {
+    openRecordFrom(from);
+    expect(links()).toEqual(expected);
+  });
+});
+
 describe("labels", () => {
   it.each([
     [services, "กลับไปรายการจัดบริการ"],
@@ -243,9 +274,24 @@ describe("labels", () => {
     ["/app/patients/assigned", "กลับไปผู้ป่วยที่ดูแล"],
     [`${patient}?tab=history`, "กลับไปรายละเอียดผู้ป่วย"],
     [rounds, "กลับไปการจัดบริการรายครั้ง"],
-    [rounds.replace(/\/rounds$/u, ""), "กลับไปรายละเอียดโปรแกรม"],
+    [program, "กลับไปรายละเอียดโปรแกรม"],
+    ["/app?hospitalId=H", "กลับไปหน้าหลัก"],
+    ["/app/appointments?tab=past", "กลับไปรายการนัดหมาย"],
+    ["/app/patients/service-requests", "กลับไปคำขอรับบริการ"],
+    ["/app/hospitals/reporting?view=programs", "กลับไปรายงานโรงพยาบาล"],
+    [`/app/workforce/osm/${patientId}?page=2`, "กลับไปข้อมูล อสม."],
+    [`/app/users/patient/${patientId}`, "กลับไปรายละเอียดผู้ใช้"],
+    [`${rounds}/12?step=PAM`, "กลับไปครั้งที่ 12"],
+    [`${patient}/baseline`, "กลับไปข้อมูลตั้งต้น"],
+    [`${patient}/profile`, "กลับไปข้อมูลสำหรับโรงพยาบาล"],
+    [`${patient}/appointments`, "กลับไปประวัตินัดหมาย"],
+    [`${patient}/goals`, "กลับไปประวัติแผนสุขภาพ"],
+    [`${patient}/followups`, "กลับไปประวัติการติดตามผล"],
+    [`${patient}/screenings`, "กลับไปประวัติการประเมิน"],
+    [`${program}/goals`, "กลับไปประวัติแผนสุขภาพ"],
+    [`${program}/followups?cursor=c`, "กลับไปประวัติการติดตามผล"],
   ])("names %s", (opener, label) => {
-    expect(resolveBackTarget(opener, { fallbackHref: "/app", fallbackLabel: "?" })).toEqual({ href: opener, label });
+    expect(resolveBackTarget(opener, { fallbackHref: "/app/more", fallbackLabel: "?" })).toEqual({ href: opener, label });
   });
 
   it("keeps the network list's meaning for a network read, opened from it or not", () => {

@@ -262,14 +262,12 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
       <PageHeader
         actions={<StatusBadge variant="info">นัดหมาย</StatusBadge>}
         breadcrumbs={[
-          {
-            href: appointmentHubHref ?? `/app/patients/${encodeURIComponent(props.relationshipId)}`,
-            label: appointmentHubHref ? "รายการนัดหมาย" : "รายละเอียดผู้ป่วย",
-          },
-          {
-            href: `/app/patients/${encodeURIComponent(props.relationshipId)}/appointments`,
-            label: "นัดหมาย",
-          },
+          // The last link is also Close, which has to go where Cancel goes.
+          ...(appointmentHubHref ? [{ href: appointmentHubHref, label: "รายการนัดหมาย" }] : [
+            { href: `/app/patients/${encodeURIComponent(props.relationshipId)}`, label: "รายละเอียดผู้ป่วย" },
+            { href: `/app/patients/${encodeURIComponent(props.relationshipId)}/appointments`, label: "นัดหมาย" },
+          ]),
+          ...(detailHref ? [{ href: detailHref, label: "รายละเอียดนัดหมาย" }] : []),
           { label: title },
         ]}
         description={description}

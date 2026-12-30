@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { RoundCompletionProvider } from "./round-completion";
+import { RoundWritesProvider } from "./round-writes";
 import { RoundPlanEditor, PlanItemControl } from "./round-plan-editor";
 import { CompleteRoundControl, SkipStepControl, UnskipStepControl } from "./round-step-controls";
 import { ROUND_ITEM_CATALOG, type RoundStepState } from "@/modules/patient-program-rounds/domain/round-steps";
@@ -24,7 +24,7 @@ beforeAll(() => {
 });
 afterEach(() => { act(() => root?.unmount()); container?.remove(); vi.clearAllMocks(); });
 function mount(element: React.ReactNode): void { container = document.createElement("div"); document.body.append(container); root = createRoot(container); act(() => root?.render(element)); }
-function mountCompletion(control: React.ReactNode): void { mount(<RoundCompletionProvider relationshipId="relationship" roundNumber={7}>{control}</RoundCompletionProvider>); }
+function mountCompletion(control: React.ReactNode): void { mount(<RoundWritesProvider currentStep="SUMMARY" relationshipId="relationship" roundNumber={7}>{control}</RoundWritesProvider>); }
 function click(label: string): void { const button = [...container.querySelectorAll("button")].find((node) => node.textContent === label); expect(button).toBeDefined(); act(() => button?.click()); }
 function clickIn(selector: string, label: string): void { const button = [...container.querySelectorAll<HTMLButtonElement>(`${selector} button`)].find((node) => node.textContent === label); expect(button).toBeDefined(); act(() => button?.click()); }
 async function submit(form: HTMLFormElement): Promise<void> { const submitter = form.querySelector<HTMLButtonElement>('button[type="submit"]'); await act(async () => { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }

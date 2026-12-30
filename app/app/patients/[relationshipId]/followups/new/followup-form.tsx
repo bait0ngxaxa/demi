@@ -395,8 +395,17 @@ export function FollowupForm({
   const relationshipId = scope.relationshipId;
   const programId = scope.kind === "program" ? scope.patientProgramId : null;
   const returnTo = scope.kind === "program" ? (scope.returnTo ?? null) : null;
-  // Leaving without saving goes back to the step the form was opened from, not to the next unresolved one.
-  const cancelHref = returnTo ? sameRoundStepPath(returnTo) : null;
+  // Leaving without saving goes back to the page the form was opened from: the round's same step (not the next
+  // unresolved one), or the appointment in the URL (not the one chosen in the form).
+  const openedFrom = returnTo
+    ? { href: sameRoundStepPath(returnTo), label: `ครั้งที่ ${roundNumberOfReturnPath(returnTo)}`, backLabel: "กลับไปหน้าครั้งบริการ" }
+    : selectedAppointmentId
+      ? {
+          href: `/app/patients/${encodeURIComponent(relationshipId)}/appointments/${encodeURIComponent(selectedAppointmentId)}`,
+          label: "รายละเอียดนัดหมาย",
+          backLabel: "กลับไปรายละเอียดนัดหมาย",
+        }
+      : null;
   const createAction =
     scope.kind === "program" ? createFollowupForProgramAction : createFollowupAction;
   const submissionLockRef = useRef(false);
@@ -697,7 +706,7 @@ export function FollowupForm({
                   href: `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(scope.patientProgramId)}`,
                   label: "รายละเอียดโปรแกรม",
                 },
-                ...(returnTo && cancelHref ? [{ href: cancelHref, label: `ครั้งที่ ${roundNumberOfReturnPath(returnTo)}` }] : []),
+                ...(openedFrom ? [{ href: openedFrom.href, label: openedFrom.label }] : []),
                 { label: "บันทึกการติดตามผล" },
               ]
             : [
@@ -705,6 +714,7 @@ export function FollowupForm({
                   href: `/app/patients/${encodeURIComponent(relationshipId)}/followups`,
                   label: "ประวัติการติดตามผล",
                 },
+                ...(openedFrom ? [{ href: openedFrom.href, label: openedFrom.label }] : []),
                 { label: "บันทึกการติดตามผล" },
               ]),
         ]}
@@ -725,9 +735,9 @@ export function FollowupForm({
             </p>
             <Link
               className="mt-5 inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-              href={cancelHref ?? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId ?? "")}`}
+              href={openedFrom?.href ?? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(programId ?? "")}`}
             >
-              {returnTo ? "กลับไปหน้าครั้งบริการ" : "กลับไปรายละเอียดโปรแกรม"}
+              {openedFrom?.backLabel ?? "กลับไปรายละเอียดโปรแกรม"}
             </Link>
           </Panel>
         </div>
@@ -1214,7 +1224,7 @@ export function FollowupForm({
                   aria-disabled={busy || state.status === "SUCCESS"}
                   className={`inline-flex min-h-12 items-center justify-center rounded-control border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${busy || state.status === "SUCCESS" ? "pointer-events-none cursor-not-allowed text-text-subtle" : ""}`}
                   href={
-                    cancelHref ?? (scope.kind === "program"
+                    openedFrom?.href ?? (scope.kind === "program"
                       ? `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(scope.patientProgramId)}`
                       : `/app/patients/${encodeURIComponent(relationshipId)}/followups`)
                   }
