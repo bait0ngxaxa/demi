@@ -1,10 +1,13 @@
 import Link from "next/link";
 
+import { pageBackFallback } from "@/components/app-shell/back-target";
+import { BackButton } from "@/components/ui/back-control";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SavedRecordCard } from "./saved-record-card";
+import { serviceProgressHref } from "@/modules/patient-self/presentation/service-progress-card";
 import type {
   PatientSelfCareJourney,
   PatientSelfFollowupHistoryItem,
@@ -142,6 +145,7 @@ export function PatientSelfCareJourneyView({
     goalPlanPage: journey.historyPages.goalPlans.page,
     followupPage: journey.historyPages.followups.page,
   };
+  const back = pageBackFallback(serviceProgressHref(relationshipId));
   const appointmentsHref = `/app/personal/appointments/${encodeURIComponent(relationshipId)}`;
 
   return (
@@ -155,6 +159,7 @@ export function PatientSelfCareJourneyView({
             นัดหมายของโรงพยาบาลนี้
           </Link>
         }
+        back={back}
         breadcrumbs={[
           { href: "/app/personal", label: "พื้นที่ส่วนตัว" },
           { href: "/app/personal/care", label: "บริการ" },
@@ -326,6 +331,7 @@ export function PatientSelfCareJourneyView({
           ) : null}
         </section>
 
+        <BackButton {...back} />
       </div>
     </div>
   );

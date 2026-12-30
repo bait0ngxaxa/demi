@@ -10,7 +10,7 @@ import type { ResourceGrantManagementItem } from "@/modules/family/services/care
 import type { FamilyManagementOverview } from "@/modules/family/services/caregiver-relationship-query-service";
 const mocks = vi.hoisted(() => ({ detail: vi.fn(), connection: vi.fn(), redirect: vi.fn(), pageAccess: vi.fn() }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
-vi.mock("next/navigation", () => ({ usePathname: () => null, useRouter: () => ({ refresh: vi.fn() }), redirect: mocks.redirect }));
+vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ refresh: vi.fn() }), redirect: mocks.redirect }));
 vi.mock("@/modules/family/transport/appointment-grant-page-context", () => ({ getDelegatedAppointmentPageContext: mocks.detail, assertFamilyWorkspacePageAccess: mocks.pageAccess }));
 import ListPage from "./grants/[grantId]/appointments/page";
 import DetailPage from "./grants/[grantId]/appointments/[appointmentId]/page";
@@ -199,6 +199,7 @@ describe("bounded appointment sharing UI", () => {
     const detail = renderToStaticMarkup(await DetailPage({ params: Promise.resolve({ grantId: "grant", appointmentId: "appointment" }) }));
     expect(mocks.detail).toHaveBeenCalledWith("grant", "appointment"); expect(detail).toContain("ยกเลิกแล้ว");
     expect(detail).toContain('href="/app/personal/appointments?subject=grant&amp;tab=upcoming"');
+    expect(detail.slice(detail.indexOf("</header>")).match(/>กลับ[^<]*</gu)).toEqual([">กลับไปนัดหมาย<"]);
     expect(detail).not.toMatch(/<form|<button|การรับทราบนัดหมาย|คำขอยกเลิก|ผู้รับผิดชอบ|OSM|อสม\.|ยังไม่ระบุ|ไม่มีข้อมูล|ข้อมูลนัดหมายที่ผู้ป่วยอนุญาตให้ดูเท่านั้น|\/app\/personal\/appointments\/|\/app\/patients/);
     mocks.detail.mockRejectedValue(new Error("denied"));
     await expect(DetailPage({ params: Promise.resolve({ grantId: "grant", appointmentId: "foreign" }) })).rejects.toThrow("denied");

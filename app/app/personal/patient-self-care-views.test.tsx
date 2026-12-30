@@ -31,7 +31,7 @@ import { PatientSelfProgramDetailView } from "./patient-self-program-detail-view
 import { PatientSelfRelationshipNavigation } from "./patient-self-relationship-navigation";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => null,
+  usePathname: () => null, useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/modules/appointments/transport/reschedule-request-actions", () => ({
@@ -196,6 +196,30 @@ const appointment: PatientSelfAppointmentHistory["appointments"][number] = {
   pendingReschedule: false,
 };
 const rescheduleHistory = { requests: [], canRequest: true, canReview: false, updatedAt: recordedAt, scheduled: true };
+
+describe("return targets (ADR-0036)", () => {
+  const id = ownRelationship.relationshipId;
+  const appointmentProps = { detail: { ...appointment, parentHospitalName: null, contactPhones, relationship: ownRelationship }, cancellationRequestNonce: "n", rescheduleHistory, rescheduleNonce: "r" };
+
+  it.each([
+    ["ประวัติการรับบริการ", <PatientSelfCareJourneyView journey={journey} key="j" />, `/app/personal/care?tab=rounds&relationshipId=${id}`, "กลับไปบริการ"],
+    ["โปรแกรม", <PatientSelfProgramDetailView detail={programDetail} key="p" relationshipId={id} />, `/app/personal/care/${id}`, "กลับไปประวัติการรับบริการ"],
+    ["แผนสุขภาพ", <PatientSelfGoalPlanDetailView detail={goalPlanDetail} key="g" />, `/app/personal/care?tab=followups&relationshipId=${id}`, "กลับไปบริการ"],
+    ["การติดตาม", <PatientSelfFollowupDetailView detail={followupDetail} key="f" />, `/app/personal/care?tab=followups&relationshipId=${id}`, "กลับไปบริการ"],
+    ["นัดหมาย", <PatientSelfAppointmentDetailView {...appointmentProps} key="a" />, "/app/personal/appointments", "กลับไปนัดหมาย"],
+  ])("%s has one back button in its body, with the fallback of an unknown origin", (_name, view, href, label) => {
+    const markup = renderToStaticMarkup(view);
+    const body = markup.slice(markup.indexOf("</header>"));
+    const links = [...body.matchAll(/<a\b[^>]*>(กลับ[^<]*)<\/a>/gu)];
+
+    expect(links.map((link) => link[1])).toEqual([label]);
+    expect(links[0]?.[0]).toContain(`href="${href.replaceAll("&", "&amp;")}"`);
+    // The header's own control is the same target, and nothing else there starts with "กลับ".
+    const header = markup.slice(0, markup.indexOf("</header>"));
+    expect(header.match(/data-header-back=/gu)).toHaveLength(1);
+    expect(header).not.toContain("กลับประวัติการรับบริการ");
+  });
+});
 
 describe("Patient Personal care read views", () => {
   it("keeps each Hospital relationship as a separate navigation choice", () => {
