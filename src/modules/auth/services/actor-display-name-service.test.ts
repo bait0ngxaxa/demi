@@ -6,7 +6,16 @@ vi.mock("@/lib/db/prisma", () => ({
   getPrisma: () => ({ person: personStore }),
 }));
 
-import { getActorDisplayName } from "./actor-display-name-service";
+import { formatPersonName, getActorDisplayName } from "./actor-display-name-service";
+
+describe("formatPersonName", () => {
+  it.each([
+    [{ givenName: "  สมชาย ", familyName: " ใจดี " }, "สมชาย ใจดี"],
+    [{ givenName: "สมชาย", familyName: null }, "สมชาย"],
+    [{ givenName: null, familyName: "  " }, null],
+    [null, null],
+  ])("formats %j", (person, expected) => expect(formatPersonName(person)).toBe(expected));
+});
 
 describe("getActorDisplayName", () => {
   beforeEach(() => {

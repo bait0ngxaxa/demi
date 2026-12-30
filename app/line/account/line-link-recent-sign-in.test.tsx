@@ -33,15 +33,14 @@ function linkBodies(): unknown[] {
 }
 function reply(intentFields: Record<string, unknown>, ...links: Response[]): void {
   fetcher.mockImplementation(async (url) => {
-    if (url === "/api/line/account/intents") return Response.json({ ...intent, ...intentFields }, { status: 201 });
+    if (url === "/api/line/account/intents") return Response.json({ ...intent, demiAccountName: demiName, ...intentFields }, { status: 201 });
     if (url === "/api/line/account/link") return links.shift() ?? Response.json({ error: "unexpected" }, { status: 503 });
     return Response.json({ error: "unavailable" }, { status: 503 });
   });
 }
 const linked = (): Response => Response.json({ status: "LINKED", presentation: "UNKNOWN" });
-async function openConfirmation(demiAccountName: string | null = demiName): Promise<void> {
-  await act(async () => root.render(<LineAccountClient demiAccountName={demiAccountName}
-    initial={{ status: "UNLINKED", canUnlink: false, reachability: null, menuState: null, cleanupState: null }}
+async function openConfirmation(): Promise<void> {
+  await act(async () => root.render(<LineAccountClient initial={{ status: "UNLINKED", canUnlink: false, reachability: null, menuState: null, cleanupState: null }}
     liffId="123-app" publicOrigin="https://demi.example.org" linePasswordRecoveryAvailable={false}
     lifecycleReadiness={{ state: "READY" }} disconnection={{ state: "NONE", canRelink: true, obligations: [] }} />));
   await click("เชื่อมบัญชี LINE นี้");
@@ -105,9 +104,14 @@ describe("LINE link confirmation after a recent sign-in", () => {
     expect(linkBodies()).toEqual([{ ...intent, idToken: "id-proof", currentPassword: "synthetic-password" }]);
   });
 
-  it("asks for the password when the DEMI name could not be loaded", async () => {
-    reply({ passwordRequired: false });
-    await openConfirmation(null);
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+    ["blank", "  "],
+    ["not text", { name: demiName }],
+  ])("asks for the password when the DEMI name in the intent is %s", async (_label, demiAccountName) => {
+    reply({ passwordRequired: false, demiAccountName });
+    await openConfirmation();
     expect(password()).not.toBeNull();
     expect(rows()).toEqual([["บัญชี LINE", lineName]]);
   });

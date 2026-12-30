@@ -496,8 +496,9 @@ describe("Phase 17J.1 LINE PostgreSQL invariants", () => {
 
     const recentUser = await createUser();
     const recent = signedInMinutesAgo(recentUser, 9);
-    const { passwordRequired, ...recentIntent } = await createLineAccountIntent(LineAccountAction.LINK, recent);
+    const { passwordRequired, demiAccountName, ...recentIntent } = await createLineAccountIntent(LineAccountAction.LINK, recent);
     expect(passwordRequired).toBe(false);
+    expect(demiAccountName).toBe("ทดสอบ LINE");
     await expect(linkLineAccountCore({ ...recentIntent, idToken: "opaque" }, recent)).resolves.toMatchObject({ status: "LINKED" });
     expect(recent.verifyCurrentPassword).not.toHaveBeenCalled();
     expect(await stepUps(recentUser)).toEqual([{ stepUp: "RECENT_SIGN_IN" }]);

@@ -77,9 +77,11 @@ function parseIntent(value: unknown): Intent {
   return { intentId: record.intentId, challenge: record.challenge };
 }
 
-/** Fails safe: only an explicit `false` from the server leaves the password out. */
-function parseLinkIntent(value: unknown): { intent: Intent; passwordRequired: boolean } {
-  return { intent: parseIntent(value), passwordRequired: responseRecord(value).passwordRequired !== false };
+/** Fails safe: the password is left out only on an explicit `false` together with a name to show. */
+function parseLinkIntent(value: unknown): { intent: Intent; passwordRequired: boolean; demiAccountName: string | null } {
+  const record = responseRecord(value);
+  const demiAccountName = typeof record.demiAccountName === "string" ? record.demiAccountName.trim() || null : null;
+  return { intent: parseIntent(value), passwordRequired: record.passwordRequired !== false || !demiAccountName, demiAccountName };
 }
 
 /** Display only: the server verifies the raw ID token itself and never receives this name. */
@@ -674,7 +676,6 @@ export function LineAccountScreen({
 
 export function LineAccountClient({
   initial,
-  demiAccountName = null,
   liffId,
   publicOrigin,
   linePasswordRecoveryAvailable,
@@ -685,8 +686,6 @@ export function LineAccountClient({
   workspaceLiffUrl = null,
 }: {
   initial: InitialStatus;
-  /** The signed-in person's own name; null when it could not be loaded, which keeps the password required. */
-  demiAccountName?: string | null;
   liffId: string | null;
   publicOrigin: string;
   linePasswordRecoveryAvailable: boolean;
@@ -729,6 +728,8 @@ export function LineAccountClient({
   const [currentPassword, setCurrentPassword] = useState("");
   const [currentPasswordError, setCurrentPasswordError] = useState("");
   const [passwordRequired, setPasswordRequired] = useState(true);
+  /** Of the session that created the intent, not of the session that rendered this page. */
+  const [demiAccountName, setDemiAccountName] = useState<string | null>(null);
   const [lineDisplayName, setLineDisplayName] = useState<string | null>(null);
   const focusPasswordField = useRef(false);
   const [appointmentPreference, setAppointmentPreference] = useState(notificationPreference);
@@ -870,7 +871,8 @@ export function LineAccountClient({
       if (action === "LINK") {
         const created = await postJson("/api/line/account/intents", { action }, parseLinkIntent);
         setIntent(created.intent);
-        setPasswordRequired(created.passwordRequired || !demiAccountName);
+        setPasswordRequired(created.passwordRequired);
+        setDemiAccountName(created.demiAccountName);
         setLineDisplayName(readLineDisplayName());
       } else {
         setIntent(await postJson("/api/line/account/intents", { action }, parseIntent));

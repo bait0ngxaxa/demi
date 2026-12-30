@@ -167,7 +167,7 @@ describe("LINE account lifecycle service", () => {
   it("creates a cryptographically random 256-bit challenge with a five-minute bound intent", async () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountBinding: { findFirst: vi.fn() },
       lineAccountActionIntent: {
         deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -344,7 +344,19 @@ describe("LINE account lifecycle service", () => {
       expect(await create(LineAccountAction.LINK, minutesBefore(10))).toMatchObject({ passwordRequired: false });
       expect(await create(LineAccountAction.LINK, minutesBefore(11))).toMatchObject({ passwordRequired: true });
       expect(await create(LineAccountAction.LINK, null)).toMatchObject({ passwordRequired: true });
-      expect(await create(LineAccountAction.UNLINK, minutesBefore(1))).not.toHaveProperty("passwordRequired");
+      const unlink = await create(LineAccountAction.UNLINK, minutesBefore(1));
+      expect(Object.keys(unlink).sort()).toEqual(["challenge", "expiresAt", "intentId"]);
+    });
+
+    it.each([
+      ["the stored name", { givenName: " สมหญิง ", familyName: "ทดสอบ" }, "สมหญิง ทดสอบ"],
+      ["null without a stored name", { givenName: null, familyName: " " }, null],
+    ])("returns %s of the session's own User with a LINK intent, and keeps it out of the audit", async (_label, person, expected) => {
+      const harness = createLinkHarness();
+      harness.tx.user.findUnique.mockResolvedValue({ status: UserStatus.ACTIVE, person });
+      expect(await createLineAccountIntent(LineAccountAction.LINK, recent(harness))).toMatchObject({ demiAccountName: expected });
+      expect(harness.tx.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: userId } }));
+      expect(harness.tx.auditEvent.create).not.toHaveBeenCalled();
     });
   });
 
@@ -534,7 +546,7 @@ describe("LINE account lifecycle service", () => {
     const activeBinding = { id: bindingId, lineUserId: lineSubject, lifecycleVersion: 8 };
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountActionIntent: { findUnique: vi.fn().mockResolvedValue(intent), update: vi.fn().mockResolvedValue({}) },
       lineAccountBinding: {
         findFirst: vi.fn().mockResolvedValue(activeBinding),
@@ -543,7 +555,7 @@ describe("LINE account lifecycle service", () => {
       auditEvent: { create: vi.fn().mockResolvedValue({}) },
     };
     const database = {
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountActionIntent: { findUnique: vi.fn().mockResolvedValue(intent) },
       $transaction: vi.fn(async (operation) => operation(tx)),
     };
@@ -586,7 +598,7 @@ describe("LINE account lifecycle service", () => {
   it("bounds how often an authenticated user can create short-lived action intents", async () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
-      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE }) },
+      user: { findUnique: vi.fn().mockResolvedValue({ status: UserStatus.ACTIVE, person: { givenName: null, familyName: null } }) },
       lineAccountBinding: { findFirst: vi.fn() },
       lineAccountActionIntent: {
         deleteMany: vi.fn().mockResolvedValue({ count: 0 }),

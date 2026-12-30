@@ -2,7 +2,6 @@ import { connection } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getLineLiffId, getLineLoginEnv } from "@/lib/env/server";
 import { isLinePasswordRecoveryRequestConfigured } from "@/modules/line/services/line-password-recovery-configuration";
-import { getActorDisplayName, UNNAMED_ACTOR_DISPLAY_NAME } from "@/modules/auth/services/actor-display-name-service";
 import { getRequestApplicationActor } from "@/modules/auth/services/request-application-actor";
 import { getOwnAppointmentLineNotificationPreference } from "@/modules/appointments/services/appointment-line-notification-preference-service";
 import { getLineAccountSummary } from "@/modules/line/services/line-account-service";
@@ -30,7 +29,6 @@ export default async function LineAccountPage(): Promise<React.JSX.Element> {
   };
   let lifecycleReadiness: LineAccountLifecycleReadiness = { state: "NOT_CHECKED" };
   let notificationPreference: AppointmentNotificationPreferenceView | null = null;
-  let demiAccountName: string | null = null;
   try {
     initial = await getLineAccountSummary();
   } catch (error: unknown) {
@@ -47,14 +45,6 @@ export default async function LineAccountPage(): Promise<React.JSX.Element> {
       notificationPreference = await getOwnAppointmentLineNotificationPreference(actor);
     } catch {
       // The LINE Account screen remains available if preference lookup cannot be completed.
-    }
-  }
-  if (initial.status === "UNLINKED") {
-    try {
-      const displayName = await getActorDisplayName(await getRequestApplicationActor());
-      demiAccountName = displayName === UNNAMED_ACTOR_DISPLAY_NAME ? null : displayName;
-    } catch {
-      // Without a name the confirmation cannot show who is linked, so the client asks for the password.
     }
   }
   if (accountManagementAvailable) {
@@ -97,5 +87,5 @@ export default async function LineAccountPage(): Promise<React.JSX.Element> {
   } catch {
     // The client displays a safe configuration state when the dedicated LINE configuration is missing.
   }
-  return <LineAccountClient key={randomUUID()} initial={initial} demiAccountName={demiAccountName} liffId={getLineLiffId()} publicOrigin={publicOrigin} linePasswordRecoveryAvailable={isLinePasswordRecoveryRequestConfigured()} disconnection={disconnection} recoveryHandoffScope={recoveryHandoffScope} lifecycleReadiness={lifecycleReadiness} notificationPreference={notificationPreference} workspaceLiffUrl={getPublicLineWorkspaceEntryUrl()} />;
+  return <LineAccountClient key={randomUUID()} initial={initial} liffId={getLineLiffId()} publicOrigin={publicOrigin} linePasswordRecoveryAvailable={isLinePasswordRecoveryRequestConfigured()} disconnection={disconnection} recoveryHandoffScope={recoveryHandoffScope} lifecycleReadiness={lifecycleReadiness} notificationPreference={notificationPreference} workspaceLiffUrl={getPublicLineWorkspaceEntryUrl()} />;
 }
