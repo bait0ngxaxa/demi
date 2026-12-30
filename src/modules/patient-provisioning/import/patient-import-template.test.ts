@@ -12,11 +12,9 @@ import {
   createPatientImportTemplateFilename,
   PATIENT_IMPORT_FAILED_ROWS_REASON_COLUMN,
   PATIENT_IMPORT_FAILED_ROWS_REASON_HEADER,
-  PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_VALUES,
   PATIENT_IMPORT_TEMPLATE_COLUMNS,
   PATIENT_IMPORT_TEMPLATE_DATA_END_ROW,
   PATIENT_IMPORT_TEMPLATE_DATA_START_ROW,
-  PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_VALUES,
   PATIENT_IMPORT_TEMPLATE_INFO_SHEET_NAME,
   PATIENT_IMPORT_TEMPLATE_MERGES,
   PATIENT_IMPORT_TEMPLATE_METADATA_SHEET_NAME,
@@ -64,6 +62,20 @@ function dataAreaValues(worksheet: ExcelJS.Worksheet): unknown[] {
       (_, index) => worksheet.getCell(`${column}${PATIENT_IMPORT_TEMPLATE_DATA_START_ROW + index}`).value,
     ),
   );
+}
+
+function cellsWithDataValidation(worksheet: ExcelJS.Worksheet): string[] {
+  const addresses: string[] = [];
+
+  for (let row = PATIENT_IMPORT_TEMPLATE_DATA_START_ROW; row <= PATIENT_IMPORT_TEMPLATE_DATA_END_ROW; row += 1) {
+    for (const { column } of PATIENT_IMPORT_TEMPLATE_COLUMNS) {
+      if (worksheet.getCell(`${column}${row}`).dataValidation) {
+        addresses.push(`${column}${row}`);
+      }
+    }
+  }
+
+  return addresses;
 }
 
 describe("Hospital-bound patient import template v4", () => {
@@ -161,6 +173,46 @@ describe("Hospital-bound patient import template v4", () => {
     expect(rows.get("ข้อมูลที่ไม่นำเข้าจากไฟล์")).toContain("การปรับตัว ความมั่นใจ สรุป และคำแนะนำ");
   });
 
+  it("tells staff which words to type and how to stop Excel completing them", async () => {
+    const workbook = await roundTrip(await createPatientImportTemplateWorkbook(hospital));
+    const rows: [string, string][] = [];
+    workbook.getWorksheet(PATIENT_IMPORT_TEMPLATE_INFO_SHEET_NAME)?.eachRow((row) => {
+      rows.push([row.getCell(1).text, row.getCell(2).text]);
+    });
+    const classificationIndex = rows.findIndex(([label]) => label === "ประเภทเบาหวาน");
+
+    expect(rows.slice(classificationIndex, classificationIndex + 2)).toEqual([
+      ["ประเภทเบาหวาน", "พิมพ์ กลุ่มเสี่ยง หรือ เบาหวาน ไม่ต้องระบุ Type เว้นว่างได้"],
+      ["ประวัติโรคและประวัติครอบครัว", "พิมพ์ มี / ไม่มี / ไม่ทราบ ช่องที่เว้นว่างถือว่า ไม่ทราบ (ไม่ใช่ ไม่มี)"],
+    ]);
+    expect(rows.at(-1)).toEqual([
+      "Excel เติมคำให้เอง",
+      "ปิดได้ที่ File > Options > Advanced แล้วเอาเครื่องหมายหน้า Enable AutoComplete for cell values ออก",
+    ]);
+  });
+
+  it("still accepts a v4 file downloaded while the template had dropdowns", async () => {
+    const workbook = await createPatientImportTemplateWorkbook(hospital);
+    const worksheet = workbook.getWorksheet(PATIENT_IMPORT_TEMPLATE_SHEET_NAME) as ExcelJS.Worksheet;
+    for (const [column, list] of [["L", "กลุ่มเสี่ยง,เบาหวาน"], ["AD", "มี,ไม่มี,ไม่ทราบ"]] as const) {
+      worksheet.getCell(`${column}3`).dataValidation = {
+        type: "list",
+        allowBlank: true,
+        formulae: [`"${list}"`],
+        showErrorMessage: true,
+        errorStyle: "stop",
+      };
+    }
+    const loaded = await roundTrip(workbook);
+
+    expect(cellsWithDataValidation(loaded.getWorksheet(PATIENT_IMPORT_TEMPLATE_SHEET_NAME) as ExcelJS.Worksheet))
+      .toEqual(["L3", "AD3"]);
+    expect(validatePatientImportTemplateWorkbook(loaded, hospital)).toMatchObject({
+      hospitalCode: hospital.hospitalCode,
+      templateVersion: PATIENT_IMPORT_TEMPLATE_VERSION,
+    });
+  });
+
   it("builds the data sheet from the shared contract and survives a write/read round trip", async () => {
     const workbook = await roundTrip(await createPatientImportTemplateWorkbook(hospital));
     const worksheet = workbook.getWorksheet(PATIENT_IMPORT_TEMPLATE_SHEET_NAME);
@@ -192,24 +244,7 @@ describe("Hospital-bound patient import template v4", () => {
       expect(worksheet.getCell(`${column?.column}502`).numFmt).toBe("@");
     }
 
-    const classificationColumn = PATIENT_IMPORT_TEMPLATE_COLUMNS.find(
-      ({ field }) => field === "diabetesClassification",
-    );
-    expect(worksheet.getCell(`${classificationColumn?.column}3`).dataValidation).toMatchObject({
-      type: "list",
-      allowBlank: true,
-      formulae: [`"${PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_VALUES.join(",")}"`],
-    });
-    for (const column of ["AD", "AE", "AG", "AH", "AI", "AJ"]) {
-      expect(worksheet.getCell(`${column}3`).dataValidation).toMatchObject({
-        type: "list",
-        allowBlank: true,
-        formulae: [`"${PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_VALUES.join(",")}"`],
-      });
-      expect(worksheet.getCell(`${column}502`).dataValidation).toMatchObject({ type: "list" });
-    }
-    expect(PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_VALUES).toEqual(["มี", "ไม่มี", "ไม่ทราบ"]);
-    expect(worksheet.getCell("AF3").dataValidation).toBeFalsy();
+    expect(cellsWithDataValidation(worksheet)).toEqual([]);
     expect(worksheet.getCell("AF3").numFmt).toBe("@");
     expect(dataAreaValues(worksheet)).toEqual(
       Array.from({ length: PATIENT_IMPORT_TEMPLATE_COLUMNS.length * 500 }, () => null),
@@ -300,6 +335,7 @@ describe("Hospital-bound patient import template v4", () => {
     );
     const worksheet = workbook.getWorksheet(PATIENT_IMPORT_TEMPLATE_SHEET_NAME);
 
+    expect(cellsWithDataValidation(worksheet as ExcelJS.Worksheet)).toEqual([]);
     expect(worksheet?.getCell("AK1").text).toBe(PATIENT_IMPORT_FAILED_ROWS_REASON_HEADER);
     expect(worksheet?.getCell("B3").text).toBe("123");
     expect(worksheet?.getCell("AJ3").text).toBe("ไม่ทราบ");

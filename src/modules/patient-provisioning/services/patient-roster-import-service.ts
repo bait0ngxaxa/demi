@@ -26,6 +26,7 @@ import {
 
 import type { PatientProvisioningImportCandidate } from "../import/patient-import-contract";
 import { readPatientImportProfile } from "../import/patient-import-profile";
+import { PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE } from "../import/patient-import-template-contract";
 import type { ProvisionPatientInput } from "../schemas/patient-provisioning-schemas";
 import {
   assertPatientProvisioningActorInDatabase,
@@ -216,7 +217,7 @@ async function importPatientRosterRow(
         const classificationSource = readPatientClassificationImportState(candidate, null);
 
         if (classificationSource.status === "CLASSIFICATION_DATA_INVALID") {
-          throw new ValidationError("สถานะผู้ป่วยจากไฟล์ไม่ใช่ค่าที่รองรับ");
+          throw new ValidationError(PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE);
         }
 
         const healthHistoryState = readHealthHistoryImportState(candidate);

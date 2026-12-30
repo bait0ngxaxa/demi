@@ -67,7 +67,17 @@ export function createPatientImportFailedRowsFilename(hospitalName: string): str
   return `DEMI_${safeHospitalFilenameSegment(hospitalName)}_patient_import_v4_${PATIENT_IMPORT_FAILED_ROWS_FILENAME_SUFFIX}.xlsx`;
 }
 
+/** Joins accepted cell words for operator copy: "ก ข หรือ ค". */
+function joinAcceptedWords(words: readonly string[]): string {
+  return [words.slice(0, -1).join(" "), ...words.slice(-1)].join(" หรือ ");
+}
+
 export const PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_VALUES = ["กลุ่มเสี่ยง", "เบาหวาน"] as const;
+export const PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_WORDS = joinAcceptedWords(
+  PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_VALUES,
+);
+export const PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE =
+  `ประเภทเบาหวานไม่ถูกต้อง กรุณาพิมพ์ ${PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_WORDS}`;
 
 /** The only accepted medical/family history answers; a blank (or "-") cell means ไม่ทราบ. */
 export const PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWERS = {
@@ -75,9 +85,9 @@ export const PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWERS = {
   "ไม่มี": "NO",
   "ไม่ทราบ": "UNKNOWN",
 } as const;
-export const PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_VALUES = Object.keys(
-  PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWERS,
-) as readonly (keyof typeof PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWERS)[];
+export const PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_WORDS = joinAcceptedWords(
+  Object.keys(PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWERS),
+);
 
 export type PatientImportTemplateColumnFormat = "text" | "date" | "integer" | "numeric";
 

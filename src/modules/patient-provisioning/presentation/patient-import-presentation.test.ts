@@ -174,7 +174,7 @@ describe("patient import presentation helpers", () => {
             sourceClassification: null,
           },
         }),
-        "สถานะผู้ป่วยจากไฟล์ไม่ใช่ค่าที่รองรับ",
+        "ประเภทเบาหวานไม่ถูกต้อง กรุณาพิมพ์ กลุ่มเสี่ยง หรือ เบาหวาน",
       ],
       [
         createRow({ classification: "CONFLICT", reason: "HN ของความสัมพันธ์กับโรงพยาบาลนี้ไม่ตรงกัน" }),

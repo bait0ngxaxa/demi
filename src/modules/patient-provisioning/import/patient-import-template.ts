@@ -5,11 +5,10 @@ import {
   PATIENT_IMPORT_FAILED_ROWS_MERGE,
   PATIENT_IMPORT_FAILED_ROWS_REASON_COLUMN,
   PATIENT_IMPORT_FAILED_ROWS_REASON_HEADER,
-  PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_VALUES,
+  PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_WORDS,
   PATIENT_IMPORT_TEMPLATE_COLUMNS,
   PATIENT_IMPORT_TEMPLATE_DATA_END_ROW,
   PATIENT_IMPORT_TEMPLATE_DATA_START_ROW,
-  PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_VALUES,
   PATIENT_IMPORT_TEMPLATE_INFO_SHEET_NAME,
   PATIENT_IMPORT_TEMPLATE_MAX_DATA_ROWS,
   PATIENT_IMPORT_TEMPLATE_MERGES,
@@ -20,7 +19,6 @@ import {
   PATIENT_IMPORT_TEMPLATE_SHEET_NAME,
   PATIENT_IMPORT_TEMPLATE_VERSION,
 } from "./patient-import-template-contract";
-import { isPatientImportHealthHistoryField } from "./patient-import-contract";
 import { clinicalValueRangeMessage } from "@/shared/clinical/clinical-value-limits";
 import { CVD_RISK_SCORE_RANGE_MESSAGE } from "@/shared/clinical/cvd-risk-score";
 
@@ -99,30 +97,6 @@ function applyDataFormat(
   cell.numFmt = "0.##";
 }
 
-function applyClassificationValidation(cell: Cell): void {
-  cell.dataValidation = {
-    type: "list",
-    allowBlank: true,
-    formulae: [`"${PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_VALUES.join(",")}"`],
-    showErrorMessage: true,
-    errorStyle: "stop",
-    errorTitle: "ค่ากลุ่มสถานะไม่ถูกต้อง",
-    error: "กรุณาเลือก กลุ่มเสี่ยง หรือ เบาหวาน",
-  };
-}
-
-function applyHealthHistoryAnswerValidation(cell: Cell): void {
-  cell.dataValidation = {
-    type: "list",
-    allowBlank: true,
-    formulae: [`"${PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_VALUES.join(",")}"`],
-    showErrorMessage: true,
-    errorStyle: "stop",
-    errorTitle: "ค่าประวัติสุขภาพไม่ถูกต้อง",
-    error: "กรุณาเลือก มี ไม่มี หรือ ไม่ทราบ",
-  };
-}
-
 function buildDataSheet(
   workbook: ExcelJS.Workbook,
   hospital: PatientImportTemplateHospital,
@@ -182,12 +156,6 @@ function buildDataSheet(
       const cell = worksheet.getCell(`${column.column}${rowNumber}`);
       cell.value = failedRow?.values[index] ?? null;
       applyDataFormat(cell, column.format);
-
-      if (column.field === "diabetesClassification") {
-        applyClassificationValidation(cell);
-      } else if (column.field !== "otherConditions" && isPatientImportHealthHistoryField(column.field)) {
-        applyHealthHistoryAnswerValidation(cell);
-      }
     }
 
     if (failedRow) {
@@ -218,7 +186,8 @@ async function buildInfoSheet(
     ["เวอร์ชัน Template", PATIENT_IMPORT_TEMPLATE_VERSION],
     ["การใช้งาน", "ไฟล์นี้ใช้นำเข้าผู้ป่วยของโรงพยาบาลนี้เท่านั้น ห้ามแก้ไขหัวตาราง"],
     ["การนำเข้าซ้ำ", "เพิ่มผู้ป่วยใหม่ต่อท้ายไฟล์เดิมได้ ระบบนำเข้าเฉพาะผู้ป่วยใหม่"],
-    ["ประวัติโรคและประวัติครอบครัว", "เลือก มี / ไม่มี / ไม่ทราบ ช่องที่เว้นว่างถือว่า ไม่ทราบ (ไม่ใช่ ไม่มี)"],
+    ["ประเภทเบาหวาน", `พิมพ์ ${PATIENT_IMPORT_TEMPLATE_CLASSIFICATION_WORDS} ไม่ต้องระบุ Type เว้นว่างได้`],
+    ["ประวัติโรคและประวัติครอบครัว", "พิมพ์ มี / ไม่มี / ไม่ทราบ ช่องที่เว้นว่างถือว่า ไม่ทราบ (ไม่ใช่ ไม่มี)"],
     [
       "ข้อมูลตั้งต้น",
       "น้ำหนัก ส่วนสูง รอบเอว ค่าน้ำตาลในเลือด HbA1c ความดันตัวบน ความดันตัวล่าง และ CVD risk score คือข้อมูลตั้งต้นของผู้ป่วย กรอกเฉพาะค่าที่มี แถวที่มีค่าใดค่าหนึ่งจะสร้างข้อมูลตั้งต้นตามวันที่ที่เลือกตอนนำเข้า",
@@ -232,6 +201,10 @@ async function buildInfoSheet(
     [
       "ข้อมูลที่ไม่นำเข้าจากไฟล์",
       "การปรับตัว ความมั่นใจ สรุป และคำแนะนำ ไม่นำเข้าจากไฟล์ เจ้าหน้าที่กรอกเพิ่มได้ที่หน้าข้อมูลตั้งต้นของผู้ป่วย และแก้ไขข้อมูลตั้งต้นได้จนกว่าจะเปิดโปรแกรม",
+    ],
+    [
+      "Excel เติมคำให้เอง",
+      "ปิดได้ที่ File > Options > Advanced แล้วเอาเครื่องหมายหน้า Enable AutoComplete for cell values ออก",
     ],
   ];
 

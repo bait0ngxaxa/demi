@@ -654,6 +654,7 @@ describe("Phase 16D.3 Patient classification PostgreSQL workflow", () => {
     expect(preview.rows[0]).toMatchObject({
       classification: "INVALID",
       patientClassification: { status: "CLASSIFICATION_DATA_INVALID" },
+      reason: "ประเภทเบาหวานไม่ถูกต้อง กรุณาพิมพ์ กลุ่มเสี่ยง หรือ เบาหวาน",
     });
     expect(summary).toMatchObject({ invalid: 1, imported: 0 });
     expect(await prisma.patientProfile.count()).toBe(0);
