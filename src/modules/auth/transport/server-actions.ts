@@ -58,6 +58,14 @@ export async function loginAction(
     };
   }
 
+  if (result.status === "THROTTLED") {
+    return {
+      status: "ERROR",
+      code: "ATTEMPT_LIMIT",
+      message: "เข้าสู่ระบบไม่สำเร็จหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่ หากจำรหัสผ่านไม่ได้ ให้กด “ลืมรหัสผ่าน”",
+    };
+  }
+
   if (result.status !== "AUTHORIZED") {
     return {
       status: "ERROR",

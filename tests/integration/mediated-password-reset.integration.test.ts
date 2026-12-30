@@ -1877,11 +1877,11 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
     await expect(authenticateWithPassword({ nationalId: target, password: "correct-password" }, dependencies(sharedIp)))
       .resolves.toMatchObject({ status: "AUTHORIZED" });
 
-    // The 30th failure from the shared IP blocks it; a throttled sign-in still answers INVALID_CREDENTIALS.
+    // The 30th failure from the shared IP blocks it.
     await authenticateWithPassword({ nationalId: nationalIdFor(++sequence), password: "wrong-password" }, dependencies(sharedIp));
     provider.signInWithPassword.mockClear();
     await expect(authenticateWithPassword({ nationalId: target, password: "correct-password" }, dependencies(sharedIp)))
-      .resolves.toEqual({ status: "INVALID_CREDENTIALS" });
+      .resolves.toEqual({ status: "THROTTLED" });
     expect(provider.signInWithPassword).not.toHaveBeenCalled();
 
     // One identity still locks after its 5th failure, from any IP.
@@ -1890,8 +1890,190 @@ describe("REC-1 owner/admin-mediated password reset PostgreSQL workflows", () =>
     }
     provider.signInWithPassword.mockClear();
     await expect(authenticateWithPassword({ nationalId: target, password: "correct-password" }, dependencies("198.51.100.99")))
-      .resolves.toEqual({ status: "INVALID_CREDENTIALS" });
+      .resolves.toEqual({ status: "THROTTLED" });
     expect(provider.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  describe("login block after a password reset", () => {
+    const newPassword = "password-after-the-reset-2026";
+    const personalIp = "198.51.100.21";
+    beforeEach(() => {
+      vi.stubEnv("IDENTITY_HASH_SECRET", "login-block-test-identity-hash-secret-32");
+      vi.stubEnv("DEMI_APP_SIGNING_SECRET", "login-block-test-app-signing-secret-32c");
+      vi.stubEnv("DEMI_LINE_LOGIN_CHANNEL_ID", "1234567890");
+      vi.stubEnv("DEMI_LINE_PUBLIC_ORIGIN", "https://demi.example.org");
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    type ClearLoginBlock = NonNullable<Parameters<typeof completeMediatedPasswordReset>[1]>["clearLoginBlock"];
+    type Reset = {
+      target: { userId: string; authSubject: string; nationalId: string };
+      provider: ReturnType<typeof fakeProvider>;
+      complete: (password?: string, clearLoginBlock?: ClearLoginBlock) => Promise<void>;
+      reconciliationRequiredAt: () => Promise<Date | null | undefined>;
+    };
+
+    async function lineReset(): Promise<Reset> {
+      const target = await createLineRecoveryTarget(Role.PATIENT);
+      const provider = lineRecoveryDependencies(target.lineUserId);
+      await requestLinePasswordRecovery({ nationalId: target.nationalId }, provider);
+      const capabilityId = latestLineCapabilityId(provider);
+      return {
+        target, provider,
+        complete: (password = newPassword, clearLoginBlock) => completeLinePasswordRecoveryWithIdentityToken({
+          capabilityId, idToken: "fresh-line-id-token-for-recovery", newPassword: password, passwordConfirmation: password,
+        }, { ...provider, clearLoginBlock }),
+        reconciliationRequiredAt: async () => (await db.linePasswordRecoveryCapability.findUnique({ where: { id: capabilityId } }))?.reconciliationRequiredAt,
+      };
+    }
+
+    async function hospitalReset(): Promise<Reset> {
+      const hospital = await createHospital();
+      const owner = await createOwner(hospital.id);
+      const target = await createTarget("staff", hospital.id);
+      const issued = await issueMediatedPasswordReset(owner, issueInput("staff", hospital.id, target.relationshipId, "ONLINE"), { database: db, now: () => now });
+      const provider = fakeProvider();
+      return {
+        target, provider,
+        complete: (password = newPassword, clearLoginBlock) => completeMediatedPasswordReset({
+          token: issued.token, nationalId: target.nationalId, newPassword: password, passwordConfirmation: password,
+        }, { database: db, now: () => now, ...provider, clearLoginBlock }),
+        reconciliationRequiredAt: async () => (await db.workforceActivation.findUnique({ where: { id: issued.resetId } }))?.reconciliationRequiredAt,
+      };
+    }
+
+    async function breakGlassReset(): Promise<Reset> {
+      const target = await createIdentity({ role: Role.ADMIN });
+      const provider = fakeProvider();
+      return {
+        target, provider,
+        complete: (password = newPassword, clearLoginBlock) => recoverPlatformAdminPassword({
+          loginIdentifier: target.nationalId, newPassword: password, passwordConfirmation: password,
+          operatorNote: "INC-LOGIN-BLOCK-2026: synthetic break-glass test", allowActivePeer: true,
+        }, { database: db, now: () => now, ...provider, clearLoginBlock }),
+        reconciliationRequiredAt: async () => (await db.workforceActivation.findFirst({ where: { userId: target.userId } }))?.reconciliationRequiredAt,
+      };
+    }
+
+    const resets = [["LINE self-service", lineReset], ["Hospital", hospitalReset], ["break-glass", breakGlassReset]] as const;
+    const identityHash = (nationalId: string): string => hashIdentityReference({ namespace: THAI_NATIONAL_IDENTITY_NAMESPACE, value: nationalId });
+
+    function signIn(nationalId: string, password: string, subject: string = randomUUID(), clientIpAddress = personalIp) {
+      const signInWithPassword = vi.fn(async (credentials: { email: string; password: string }) => credentials.password === newPassword
+        ? { data: { user: { id: subject } }, error: null }
+        : { data: { user: null }, error: new AuthApiError("Invalid login credentials", 400, "invalid_credentials") });
+      const result = authenticateWithPassword({ nationalId, password }, {
+        provider: {
+          signInWithPassword,
+          getUser: async () => ({ data: { user: { id: subject } }, error: null, authorizeSession: async () => "ALLOWED" as const }),
+          signOut: async () => ({ error: null }),
+        },
+        actorStore: createActorContextStore(db),
+        attemptThrottle: createAuthAttemptThrottle({ database: db }),
+        clientIpAddress,
+        now: () => now,
+      });
+      return { result, signInWithPassword };
+    }
+
+    async function block(nationalId: string): Promise<void> {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        await expect(signIn(nationalId, "wrong-password").result).resolves.toEqual({ status: "INVALID_CREDENTIALS" });
+      }
+      const blocked = signIn(nationalId, newPassword);
+      await expect(blocked.result).resolves.toEqual({ status: "THROTTLED" });
+      expect(blocked.signInWithPassword).not.toHaveBeenCalled();
+    }
+
+    it("blocks a national ID with and without an account after the same failures and with the same answer", async () => {
+      const known = await createTarget("staff", (await createHospital()).id);
+      await block(known.nationalId);
+      await block(nationalIdFor(++sequence));
+    });
+
+    it.each(resets)("lets the person sign in at once after a %s reset, and nobody else", async (_label, prepare) => {
+      const { target, provider, complete } = await prepare();
+      const other = nationalIdFor(++sequence);
+      await block(target.nationalId);
+      await block(other);
+      const throttle = createAuthAttemptThrottle({ database: db });
+      const otherScope = { scope: "PASSWORD_CHANGE" as const, identityHash: identityHash(target.nationalId), clientIp: null, now };
+      for (let attempt = 0; attempt < 5; attempt += 1) await throttle.recordFailure(otherScope);
+
+      await complete();
+
+      await expect(signIn(target.nationalId, newPassword, provider.replacementSubject).result)
+        .resolves.toMatchObject({ status: "AUTHORIZED", actor: { userId: target.userId } });
+      await expect(signIn(other, newPassword).result).resolves.toEqual({ status: "THROTTLED" });
+      await expect(throttle.isBlocked(otherScope)).resolves.toBe(true);
+    });
+
+    it("keeps a blocked network blocked after the reset", async () => {
+      const { target, provider, complete } = await lineReset();
+      const sharedIp = "192.0.2.77";
+      const throttle = createAuthAttemptThrottle({ database: db });
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        await throttle.recordFailure({ scope: "PASSWORD_LOGIN", identityHash: identityHash(nationalIdFor(++sequence)), clientIp: sharedIp, now });
+      }
+      await complete();
+      await expect(signIn(target.nationalId, newPassword, provider.replacementSubject, sharedIp).result).resolves.toEqual({ status: "THROTTLED" });
+      await expect(signIn(target.nationalId, newPassword, provider.replacementSubject).result).resolves.toMatchObject({ status: "AUTHORIZED" });
+    });
+
+    it.each(resets)("clears once after the %s switch, before the provider clean-up", async (_label, prepare) => {
+      const { target, provider, complete } = await prepare();
+      const clear = vi.fn(async () => {
+        expect((await db.user.findUniqueOrThrow({ where: { id: target.userId } })).authSubject).toBe(provider.replacementSubject);
+        expect(provider.deleteProviderIdentity).not.toHaveBeenCalled();
+        expect(provider.sendLineMessage).not.toHaveBeenCalled();
+      });
+      await complete(newPassword, clear);
+      expect(clear.mock.calls).toEqual([[{ scope: "PASSWORD_LOGIN", identityHash: identityHash(target.nationalId) }, { database: db }]]);
+      await expect(clear.mock.results[0]?.value).resolves.toBeUndefined();
+      expect(provider.deleteProviderIdentity).toHaveBeenCalledWith(target.authSubject);
+    });
+
+    it.each(resets)("completes the %s reset when clearing fails, and reports it without personal data", async (_label, prepare) => {
+      const { target, provider, complete, reconciliationRequiredAt } = await prepare();
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        await complete(newPassword, async () => { throw new Error(`throttle unavailable for ${target.nationalId}`); });
+        const logged = JSON.stringify(log.mock.calls);
+        expect(logged).toContain("account-security.clearOwnLoginBlock");
+        expect(logged).not.toContain(target.nationalId);
+        expect(logged).not.toContain(identityHash(target.nationalId));
+      } finally {
+        log.mockRestore();
+      }
+      expect((await db.user.findUniqueOrThrow({ where: { id: target.userId } })).authSubject).toBe(provider.replacementSubject);
+      await expect(reconciliationRequiredAt()).resolves.toBeNull();
+      expect(provider.deleteProviderIdentity).toHaveBeenCalledWith(target.authSubject);
+    });
+
+    it.each([
+      ["a password with personal information", (reset: Reset, clear: ClearLoginBlock) => reset.complete(`id${reset.target.nationalId}`, clear)],
+      ["a provider rejection", (reset: Reset, clear: ClearLoginBlock) => {
+        reset.provider.createReplacementIdentity.mockRejectedValueOnce(new ProviderIdentityRejectedError("PASSWORD_POLICY"));
+        return reset.complete(newPassword, clear);
+      }],
+      ["lost authorization", (reset: Reset, clear: ClearLoginBlock) => {
+        reset.provider.createReplacementIdentity.mockImplementationOnce(async ({ userId, resetId }) => {
+          await db.hospitalMembership.updateMany({ where: { membershipType: MembershipType.OWNER }, data: { status: MembershipStatus.SUSPENDED } });
+          return { authSubject: reset.provider.replacementSubject, providerLoginAlias: createProviderResetLoginAlias(userId, resetId) };
+        });
+        return reset.complete(newPassword, clear);
+      }],
+      ["quarantine", (reset: Reset, clear: ClearLoginBlock) => {
+        reset.provider.createReplacementIdentity.mockRejectedValueOnce(new Error("provider outcome unknown"));
+        return reset.complete(newPassword, clear);
+      }],
+    ])("never clears after %s", async (_label, attempt) => {
+      const reset = await hospitalReset();
+      const clear = vi.fn(async () => undefined);
+      await expect(attempt(reset, clear)).rejects.toBeInstanceOf(Error);
+      expect(clear).not.toHaveBeenCalled();
+      expect((await db.user.findUniqueOrThrow({ where: { id: reset.target.userId } })).authSubject).toBe(reset.target.authSubject);
+    });
   });
 
   describe("REC-2B LINE password recovery", () => {

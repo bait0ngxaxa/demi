@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AUTH_ATTEMPT_THROTTLE, createAuthAttemptThrottle, type AuthAttemptInput } from "./auth-attempt-throttle-service";
+import { AUTH_ATTEMPT_THROTTLE, clearIdentityAttemptThrottle, createAuthAttemptThrottle, type AuthAttemptInput } from "./auth-attempt-throttle-service";
 
 const mocks = vi.hoisted(() => ({ recordAuditEvent: vi.fn() }));
 
@@ -45,6 +45,19 @@ describe("authentication attempt throttle thresholds", () => {
     expect(keys[0]).toHaveLength(2);
     expect(keys[1]).toEqual(keys[0]);
     expect(keys[2]).toEqual(keys[0].slice(0, 1));
+  });
+
+  it("clears only the IDENTITY key of one scope and one identity", async () => {
+    const findMany = vi.fn<(query: { where: { keyHash: { in: string[] } } }) => Promise<never[]>>().mockResolvedValue([]);
+    const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
+    const client = { authenticationAttemptThrottleBucket: { findMany, deleteMany } } as never;
+    await createAuthAttemptThrottle({ database: client, secret: SECRET }).isBlocked(input);
+    const [identityKey, ipKey] = findMany.mock.calls[0]?.[0].where.keyHash.in ?? [];
+
+    await clearIdentityAttemptThrottle({ scope: input.scope, identityHash: input.identityHash }, { database: client, secret: SECRET });
+
+    expect(ipKey).toBeTruthy();
+    expect(deleteMany.mock.calls).toEqual([[{ where: { keyHash: { in: [identityKey] } } }]]);
   });
 
   it("caps, blocks and expires each key at its own dimension threshold: five per identity, thirty per IP", async () => {
