@@ -32,6 +32,7 @@ import {
 } from "@/modules/goals/transport/server-actions";
 import type { ScreeningOutcome } from "@/modules/screening/domain/screening-outcome";
 import { screeningOutcomeBadges } from "@/modules/screening/presentation/screening-labels";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 type GoalScreeningContextForForm = {
   screeningAssessmentId: string;
@@ -294,7 +295,9 @@ export function GoalPlanForm({
 
     if (
       state.status === "ERROR" &&
-      (state.code === "CONFLICT" || state.code === "FORBIDDEN")
+      (state.code === "CONFLICT" || state.code === "FORBIDDEN") &&
+      // A refresh would redirect to the login page and lose the form.
+      !isSessionExpired(state)
     ) {
       router.refresh();
     }
@@ -375,6 +378,10 @@ export function GoalPlanForm({
         ? current.filter((item) => item.activityCode !== activity.code)
         : [...current, createFormItem(activity)],
     );
+  }
+
+  function markDateReadable(key: string): void {
+    setUnreadable((current) => new Set([...current].filter((unreadableKey) => unreadableKey !== key)));
   }
 
   function updateSection(key: SectionKey, next: Partial<SectionState>): void {
@@ -617,7 +624,10 @@ export function GoalPlanForm({
                             <input
                               {...problemProps(startKey, problems[startKey])}
                               className={fieldClassName}
-                              onChange={(event) => updateSection(key, { startDate: event.target.value })}
+                              onChange={(event) => {
+                                updateSection(key, { startDate: event.target.value });
+                                markDateReadable(startKey);
+                              }}
                               type="date"
                               value={section.startDate}
                             />
@@ -701,7 +711,10 @@ export function GoalPlanForm({
                       {...problemProps("other-start", problems["other-start"], "goal-plan-other-start-help")}
                       className={fieldClassName}
                       disabled={!otherChosen}
-                      onChange={(event) => setOther((current) => ({ ...current, startDate: event.target.value }))}
+                      onChange={(event) => {
+                        setOther((current) => ({ ...current, startDate: event.target.value }));
+                        markDateReadable("other-start");
+                      }}
                       type="date"
                       value={other.startDate}
                     />

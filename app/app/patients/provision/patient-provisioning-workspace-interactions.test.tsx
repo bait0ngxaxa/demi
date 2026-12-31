@@ -46,6 +46,8 @@ import type {
   PatientImportPreviewRow,
   PatientImportResultSummary,
 } from "@/modules/patient-provisioning/services/patient-roster-import-types";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+
 import { PatientProvisioningWorkspace } from "./patient-provisioning-workspace";
 
 const hospitalId = "33333333-3333-4333-8333-333333333333";
@@ -805,6 +807,19 @@ describe("Excel Patient import confirmation Toast feedback", () => {
       confirmButton(mounted).click();
     });
     expect(mocks.confirmImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("an expired session at the confirm step is named in the dialog, without a permission Toast", async () => {
+    mocks.confirmImport.mockResolvedValue({ status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE });
+    const mounted = await openReviewDialog();
+
+    await confirmImport(mounted);
+
+    expect(allNotifications()).toBe(0);
+    const dialog = currentDialog(mounted);
+    expect(dialog.textContent).toContain("หมดเวลาเข้าสู่ระบบ");
+    expect(dialog.textContent).toContain("บางรายการอาจถูกบันทึกไปแล้ว");
+    expect(dialog.textContent).not.toContain(importForbiddenToast);
   });
 
   it("keeps a confirmation INVALID_INPUT inline with the file and preview retained", async () => {

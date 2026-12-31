@@ -1233,7 +1233,7 @@ export function PatientProvisioningWorkspace({
         notify.warning("นำเข้าได้บางรายการ กรุณาตรวจสอบผลรายแถว");
       } else if (verdict === "NOT_IMPORTED") {
         notify.warning("ยังไม่มีผู้ป่วยใหม่ที่นำเข้าได้ กรุณาตรวจสอบผลรายแถว");
-      } else if (verdict === "FORBIDDEN") {
+      } else if (verdict === "FORBIDDEN" && !(result.status === "ERROR" && isSessionExpired(result))) {
         notify.error("ไม่มีสิทธิ์นำเข้าผู้ป่วยของโรงพยาบาลนี้");
       }
     });

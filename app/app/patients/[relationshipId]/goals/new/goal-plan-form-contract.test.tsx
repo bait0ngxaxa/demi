@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 // Form ↔ server contract: the goal plan form posts exactly what GOAL_PLAN_FORM_FIELDS /
 // GOAL_PLAN_PROGRAM_FORM_FIELDS, the build*Input parsers and the request schemas accept.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BOOKLET_ONE_MONTH_PLAN_TEXT, BOOKLET_PLAN_TEXT, bookletV1GoalTemplate } from "@/modules/goals/domain/goal-templates/booklet-v1";
 import { goalPlanProgramSubmitRequestSchema, goalPlanSubmitRequestSchema } from "@/modules/goals/schemas/goal-schemas";
@@ -12,6 +14,7 @@ import {
   GOAL_PLAN_FORM_FIELDS,
   GOAL_PLAN_PROGRAM_FORM_FIELDS,
 } from "@/modules/goals/transport/goal-plan-form-input";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import {
   captureSubmittedFormData,
@@ -21,6 +24,7 @@ import {
   installFormContractEnvironment,
   interactWithForm,
   setFieldValue,
+  settleForm,
   submitForm,
 } from "../../../../../../tests/support/form-contract";
 
@@ -291,5 +295,67 @@ describe("Goal plan form says why it cannot be saved (V9)", () => {
       expect(described(container, notSet[0] ?? null)).toContain("กรุณาวางแผนอย่างน้อย 1 หมวด");
     } });
     expect(actions.relationship).not.toHaveBeenCalled();
+  });
+
+  it("an unreadable date is named, and a corrected date clears the message without another submit", async () => {
+    actions.relationship.mockReset();
+    await interactWithForm({ render: () => renderForm(scope, "ONE_MONTH"), interact: (container) => {
+      for (const key of ["food-start", "exercise-start", "other-start"]) {
+        const date = container.querySelector<HTMLInputElement>(`input[data-problem-key="${key}"]`);
+        if (!date) throw new Error(`Missing ${key}`);
+        Object.defineProperty(date, "validity", { configurable: true, value: { badInput: true } });
+        save(container);
+        expect(described(container, date)).toContain("กรุณาเลือกวันที่ให้ครบ หรือล้างช่องนี้");
+
+        Reflect.deleteProperty(date, "validity");
+        setFieldValue(date, "2026-12-20");
+        expect(described(container, date)).not.toContain("กรุณาเลือกวันที่ให้ครบ");
+        expect(date.getAttribute("aria-invalid")).toBeNull();
+      }
+    } });
+    expect(actions.relationship).not.toHaveBeenCalled();
+  });
+});
+
+describe("Goal plan after an answer that refused it", () => {
+  const scope: GoalPlanFormScope = { kind: "relationship", relationshipId: ids.relationship };
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    actions.relationship.mockReset();
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    act(() => root.render(renderForm(scope)));
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("an expired session keeps the form, does not refresh, and the second submit sends the same payload", async () => {
+    actions.relationship.mockResolvedValue({ status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE });
+    fillBookletPlan(container);
+    await settleForm();
+    expect(container.textContent).toContain(SESSION_EXPIRED_MESSAGE);
+    expect(container.querySelector<HTMLInputElement>('input[aria-label^="ฉันจะลดน้ำหนัก"]')?.value).toBe("3");
+    expect(section(container, BOOKLET_PLAN_TEXT.food).querySelector("textarea")?.value).toBe("ลดน้ำหวานและข้าวเย็น");
+
+    submitForm(container.querySelector("form"), findButton(container, /บันทึก/u));
+    await settleForm();
+    const sent = actions.relationship.mock.calls.map(([, formData]) => Object.fromEntries((formData as FormData).entries()));
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[1]).toMatchObject({ submissionNonce: ids.nonce });
+    expect(actions.router.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each(["CONFLICT", "FORBIDDEN"] as const)("a confirmed %s still refreshes", async (code) => {
+    actions.relationship.mockResolvedValue({ status: "ERROR", code, message: "ข้อมูลหรือสิทธิ์เปลี่ยนแปลงแล้ว" });
+    fillBookletPlan(container);
+    await settleForm();
+    expect(actions.router.refresh).toHaveBeenCalledOnce();
   });
 });

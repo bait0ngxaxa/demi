@@ -19,6 +19,7 @@ import { dispatchFormDataPreservingInput, useMutationActionState } from "@/compo
 import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 import { CONFIRM_WARNINGS_FIELD, type SaveWarning } from "@/shared/save-warnings/save-warning";
 import {
   APPOINTMENT_TYPE_LABELS,
@@ -528,7 +529,9 @@ export function FollowupForm({
 
     if (
       state.status === "ERROR" &&
-      (state.code === "CONFLICT" || state.code === "FORBIDDEN")
+      (state.code === "CONFLICT" || state.code === "FORBIDDEN") &&
+      // A refresh would redirect to the login page and lose the form.
+      !isSessionExpired(state)
     ) {
       router.refresh();
     }
