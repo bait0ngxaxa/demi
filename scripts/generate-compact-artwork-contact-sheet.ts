@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 import { renderCompactArtworkContactSheet } from "./compact-artwork-contact-sheet";
 
-// Current variant sheet. Phase VI.8 keeps its original copy.
+// Current variant sheet.
 const directory = new URL("../docs/verification/visual-identity-consolidation/", import.meta.url);
 
 async function main(): Promise<void> {

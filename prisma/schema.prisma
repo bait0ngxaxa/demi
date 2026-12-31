@@ -124,7 +124,7 @@ enum HospitalStatus {
   PENDING_VERIFICATION
   ACTIVE
   SUSPENDED
-  // Phase N1: an unclaimed Hospital withdrawn from the onboarding list; never deleted, restorable to PENDING.
+  // An unclaimed Hospital withdrawn from the onboarding list; never deleted, restorable to PENDING.
   RETIRED
 }
 
@@ -1167,7 +1167,7 @@ model PatientHospitalRelationship {
   patientProfileId String   @db.Uuid
   hospitalId       String   @db.Uuid
   hospitalNumber   String?  @db.VarChar(64)
-  /// Phase F (ก-18): care with this Hospital ended, history retained. See activePatientHospitalRelationshipWhere.
+  /// ก-18: care with this Hospital ended, history retained. See activePatientHospitalRelationshipWhere.
   /// ADR-0032: only a platform ADMIN reopens it; each reopen keeps the cleared end in PatientHospitalRelationshipReopening.
   endedAt          DateTime?
   selfRegisteredAt DateTime? @db.Timestamptz(3)
@@ -1883,7 +1883,7 @@ model PatientFinalAssessment {
   @@index([recordedByUserId, recordedAt])
 }
 
-// Phase A (WB-DF-01..03): ledger of whiteboard activities per numbered round of a Program.
+// WB-DF-01..03: ledger of whiteboard activities per numbered round of a Program.
 model PatientProgramRoundActivity {
   id                            String                              @id @default(uuid()) @db.Uuid
   patientProgramId              String                              @db.Uuid
@@ -1907,7 +1907,7 @@ model PatientProgramRoundActivity {
   @@index([recordedByUserId, performedAt])
 }
 
-// Phase A: round vitals; ADR-0022 allows any opened round 1-12, and the service accepts all of them.
+// Round vitals; ADR-0022 allows any opened round 1-12, and the service accepts all of them.
 model PatientProgramRoundVitals {
   id                            String   @id @default(uuid()) @db.Uuid
   patientProgramId              String   @db.Uuid
@@ -2536,7 +2536,7 @@ model HospitalOnboardingApplication {
 
 // UM-1 (UM-D5): an OWNER reported that an account is not used by its real owner. The User is SUSPENDED in the same
 // transaction (every access path requires ACTIVE); this row records the provider session revocation outcome. Terminal:
-// only a platform ADMIN or a future Phase I recovery path resolves it.
+// only a platform ADMIN or a future recovery path resolves it.
 model UserTakeoverLock {
   id                String                    @id @default(uuid()) @db.Uuid
   userId            String                    @unique @db.Uuid

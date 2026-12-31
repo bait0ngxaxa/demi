@@ -5,7 +5,7 @@ import type {
 
 /**
  * Round numbering and ledger tool codes (docs/requirements/WB_ALIGNMENT_DECISIONS.md: WB-DF-01 round
- * mapping; Phase R1 SR-D1..D13; ADR-0022). The guideline and plan rules live in ./round-steps.ts.
+ * mapping; §R1 SR-D1..D13; ADR-0022). The guideline and plan rules live in ./round-steps.ts.
  */
 /** ADR-0022 (FR-D3): rounds 1-6 follow the guideline; staff may add rounds up to 12. */
 export const GUIDELINE_ROUND_COUNT = 6;

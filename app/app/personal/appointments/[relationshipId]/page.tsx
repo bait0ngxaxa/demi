@@ -29,7 +29,7 @@ export default async function PatientSelfAppointmentHistoryPage({
     requestedPage,
   );
 
-  // AF-4: ongoing care lives in the hub; a Hospital whose care ended keeps this read-only list (Phase F).
+  // AF-4: ongoing care lives in the hub; a Hospital whose care ended keeps this read-only list.
   if (history.relationship.careEndedAt === null) {
     redirect(personalAppointmentHubHref({ subject: "me", hospital: history.relationship.relationshipId }));
   }

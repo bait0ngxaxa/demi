@@ -599,7 +599,7 @@ describe("Flexible service round writes (FR-2)", () => {
   });
 });
 
-describe("Program service rounds: must-complete flow (Phase R1)", () => {
+describe("Program service rounds: must-complete flow", () => {
   beforeAll(async () => {
     process.env.DEMI_HOSPITAL_REPORTING_CURSOR_SECRET = "synthetic-round-navigator-integration-secret";
     await prisma.$connect();

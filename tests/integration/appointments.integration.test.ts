@@ -404,7 +404,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe("Phase 9B.0 Appointment PostgreSQL workflow", () => {
+describe("Appointment workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

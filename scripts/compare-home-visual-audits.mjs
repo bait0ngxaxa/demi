@@ -94,7 +94,7 @@ function assertSameCases(before, after) {
 }
 
 /**
- * `original` (VI.5): `before` is the pre-artwork Home and `after` adds artwork to every approved link.
+ * `original`: `before` is the pre-artwork Home and `after` adds artwork to every approved link.
  * `same`: both audits must present identical artwork and touch targets, for example an ordinary browser and
  * Workspace LIFF capture of the same build.
  */

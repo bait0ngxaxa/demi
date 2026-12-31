@@ -26,7 +26,7 @@ export type PatientHospitalRelationshipEndActionState = {
 };
 export type PatientHospitalRelationshipEndVerification = PatientHospitalRelationshipEndStatus | "UNRESOLVED";
 
-/** Phase F recovery: read the relationship lifecycle without replaying the end operation or exposing patient data. */
+/** Recovery after an unknown outcome of ending care: read the relationship lifecycle without replaying the end operation or exposing patient data. */
 export async function verifyPatientHospitalRelationshipEndAction(
   relationshipId: string,
 ): Promise<PatientHospitalRelationshipEndVerification> {
@@ -38,7 +38,7 @@ export async function verifyPatientHospitalRelationshipEndAction(
   }
 }
 
-/** Phase F (ก-18): OWNER ends this Patient's care with the Hospital; on success the Patient leaves the work lists. */
+/** ก-18: OWNER ends this Patient's care with the Hospital; on success the Patient leaves the work lists. */
 export async function endPatientHospitalRelationshipAction(
   relationshipId: string,
   _state: PatientHospitalRelationshipEndActionState,

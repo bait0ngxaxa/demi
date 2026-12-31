@@ -21,7 +21,7 @@ export function hospitalContentPatientWhere(actor: ActorContext, patientProfileI
     latestPublishedAt: { not: null },
     hospital: { is: {
       status: HospitalStatus.ACTIVE,
-      // Phase F: content of a Hospital whose care has ended is not shown (history only).
+      // Content of a Hospital whose care has ended is not shown (history only).
       patientRelationships: { some: {
         ...activePatientHospitalRelationshipWhere,
         patientProfile: { is: {

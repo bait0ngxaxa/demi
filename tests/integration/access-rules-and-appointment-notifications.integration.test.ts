@@ -171,7 +171,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe("Phase E access decisions (PostgreSQL)", () => {
+describe("Access rules and appointment notifications (PostgreSQL)", () => {
   beforeAll(async () => { await db.$connect(); });
   afterEach(async () => { vi.unstubAllEnvs(); await cleanup(); });
   afterAll(async () => { await db.$disconnect(); });

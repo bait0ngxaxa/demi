@@ -200,7 +200,7 @@ const cursorPayloadSchema = z
   .strict();
 
 /**
- * Phase F: the ACTIVE cohort (default) excludes relationships whose care ended; INCLUDE_ENDED keeps their history.
+ * The ACTIVE cohort (default) excludes relationships whose care ended; INCLUDE_ENDED keeps their history.
  * A list of Hospitals (ADR-0025 network export bounds) applies the same predicate to each of them.
  */
 const reportRelationshipWhere = (

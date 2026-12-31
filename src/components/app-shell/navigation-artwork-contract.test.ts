@@ -8,7 +8,7 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { projectApplicationNavigation } from "./application-navigation";
 import { projectMobileNavigation } from "./mobile-tab-projection";
 
-// Phase VI.8: compact artwork is applied after projection. These cases run the real navigation and mobile tab
+// Compact artwork is applied after projection. These cases run the real navigation and mobile tab
 // projections for representative actors and pin which projected destinations carry an identity. Every expected value
 // is declared here from the approved mapping; none is read back from the resolver.
 const hospitalId = "11111111-1111-4111-8111-111111111111";
@@ -78,7 +78,7 @@ const cases: readonly {
   { label: "Platform Admin", subject: actor([Role.ADMIN]), artwork: {}, tabs: { work: ADMIN_TABS } },
 ];
 
-describe("Phase VI.8 artwork over the real navigation projection", () => {
+describe("compact artwork over the real navigation projection", () => {
   it.each(cases)("$label: exactly the declared destinations carry compact artwork", ({ subject, workspaces = [], artwork }) => {
     const navigation = projectApplicationNavigation(subject, workspaces);
     const actual = Object.fromEntries(navigation.flatMap(({ items }) => items)

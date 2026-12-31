@@ -181,7 +181,7 @@ function goalInput(relationshipId: string, overrides: Record<string, unknown> = 
   };
 }
 
-describe("Phase 8B.0 Goals and Activity Plan PostgreSQL workflow", () => {
+describe("Goals and Activity Plan workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

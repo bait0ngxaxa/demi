@@ -189,7 +189,7 @@ function jpegBytes(): Uint8Array {
   return new Uint8Array([0xff, 0xd8, 0xff, 0x00]);
 }
 
-describe("Phase 10D.0 Patient Evidence PostgreSQL workflow", () => {
+describe("Patient Evidence workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

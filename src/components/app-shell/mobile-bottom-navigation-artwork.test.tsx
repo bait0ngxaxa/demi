@@ -61,7 +61,7 @@ const tabImages = (root: HTMLElement): string[] =>
   Array.from(root.querySelectorAll("nav[aria-label='เมนูหลักบนมือถือ'] img"), (image) => image.getAttribute("src") ?? "");
 const current = (root: HTMLElement): Element | null => root.querySelector('a[aria-current="page"]');
 
-describe("Phase VI.8 Hybrid Navigation in the mobile bottom navigation", () => {
+describe("Hybrid Navigation in the mobile bottom navigation", () => {
   it("keeps the five Patient customer tabs, their order, wording and links (More carries the workspace for a multi-workspace actor)", () => {
     const root = render("/app/personal/care");
     expect(Array.from(root.querySelectorAll("nav a"), (link) => [link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([

@@ -53,7 +53,7 @@ const brandRow = (root: HTMLElement): Element | null => root.querySelector("asid
 const navImages = (root: HTMLElement): string[] =>
   Array.from(root.querySelectorAll("#desktop-application-navigation img"), (image) => image.getAttribute("src") ?? "");
 
-describe("Phase VI.8 desktop sidebar identity", () => {
+describe("desktop sidebar identity", () => {
   it("adds the neutral workspace-entry mark beside the wordmark in the Personal workspace only", () => {
     const personal = render("/app/personal", patientAndOwner, ["personal", "work"]);
     const mark = brandRow(personal)?.querySelector("img");

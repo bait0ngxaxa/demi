@@ -202,7 +202,7 @@ function baselineInput(relationshipId: string, overrides: Record<string, unknown
   };
 }
 
-describe("Phase 10C.0 Patient Baseline PostgreSQL workflow", () => {
+describe("Patient Baseline workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

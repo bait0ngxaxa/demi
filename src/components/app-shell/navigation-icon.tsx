@@ -5,7 +5,7 @@ import { MobileNavigationGlyph } from "./mobile-navigation-glyph";
 import type { MobileNavigationIcon } from "./mobile-tab-projection";
 
 /**
- * Phase VI.8 Hybrid Navigation icon slot. The active destination shows its compact artwork when it has one; inactive,
+ * Hybrid Navigation icon slot. The active destination shows its compact artwork when it has one; inactive,
  * utility, governance and unmapped destinations keep their line glyph. `active` comes from the existing resolvers and
  * `href` is the projected destination (never a pending-action override), so the artwork decides nothing itself.
  */

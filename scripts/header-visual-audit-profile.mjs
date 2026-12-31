@@ -1,4 +1,4 @@
-// The Phase VI.7 workspace header audit matrix. Used by scripts/mobile-layout-audit.mjs --header (what is captured)
+// The workspace header audit matrix. Used by scripts/mobile-layout-audit.mjs --header (what is captured)
 // and scripts/compare-header-visual-audits.mjs (what must be present). It is separate from the Home profile
 // (scripts/home-visual-audit-profile.mjs), which stays unchanged: this one adds the 768 px tablet width, module
 // headers, a stack detail screen and flow screens, and records header geometry rather than Home links.
@@ -59,7 +59,7 @@ export function headerExpectation({ role, route, viewport }) {
 
 /**
  * Narrow phone, common phone, the 768 px tablet (mobile screen model below lg) and desktop. A reduced set agreed with
- * the owner for VI.7; the Home profile keeps its own seven widths.
+ * the owner for the header audit; the Home profile keeps its own seven widths.
  */
 export const HEADER_AUDIT_WIDTHS = Object.freeze([320, 390, 768, 1440]);
 

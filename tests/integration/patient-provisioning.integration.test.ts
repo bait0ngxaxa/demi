@@ -291,7 +291,7 @@ function createDatabaseThatRevokesHospitalBulkScope(
   }) as unknown as PrismaClient;
 }
 
-describe("Phase 5B.1 patient provisioning PostgreSQL workflow", () => {
+describe("Patient provisioning workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

@@ -309,7 +309,7 @@ async function createTestAppointment(
   return { appointmentId: appointment.appointmentId };
 }
 
-describe("Phase 12B.0 Hospital governance PostgreSQL workflow", () => {
+describe("Hospital governance workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

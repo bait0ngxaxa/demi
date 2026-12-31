@@ -21,7 +21,7 @@ function ReasonField({ id }: { id: string }): React.JSX.Element {
 }
 
 /**
- * Phase N1: an unclaimed (PENDING_VERIFICATION) Hospital can be withdrawn from the public onboarding list and put
+ * An unclaimed (PENDING_VERIFICATION) Hospital can be withdrawn from the public onboarding list and put
  * back later. ACTIVE and SUSPENDED Hospitals use suspend/restore instead, so this section shows nothing for them.
  */
 export function HospitalRetirementSection({

@@ -204,7 +204,7 @@ export async function resolveAppointmentAccessContext(
 
   const db = getDatabase(database);
   const record = await db.patientHospitalRelationship.findUnique({
-    // Phase F: an ended relationship fails closed for every caller here (staff, OSM and Patient interactions);
+    // Care with this Hospital has ended: an ended relationship fails closed for every caller here (staff, OSM and Patient interactions);
     // the Patient's read-only history is served by the patient-self services.
     where: { id: parsedRelationshipId.data, ...activePatientHospitalRelationshipWhere },
     select: appointmentRelationshipAccessSelect,

@@ -86,7 +86,7 @@ export type PatientServiceRelationshipView = {
   relationshipId: string;
   hospitalName: string;
   hospitalActive: boolean;
-  /** Phase F: care with this Hospital ended; request history only, no new requests. */
+  /** Care with this Hospital has ended; request history only, no new requests. */
   careEnded: boolean;
   /** ADR-0029: the native services the patient may request now; empty once care ended or the Hospital is inactive. */
   services: readonly PatientServiceCode[];

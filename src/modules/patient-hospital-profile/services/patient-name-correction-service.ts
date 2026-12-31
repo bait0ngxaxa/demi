@@ -154,7 +154,7 @@ export async function correctPatientName(
           actor.roles.includes(Role.HOSPITAL) &&
           persistedActor.roles.some(({ role }) => role === Role.HOSPITAL) &&
           relationship.hospital.status === HospitalStatus.ACTIVE &&
-          // Phase F: Hospital staff do no work through an ended relationship; the ADMIN path remains.
+          // Care with this Hospital has ended: its staff do no work through an ended relationship; the ADMIN path remains.
           !isPatientHospitalRelationshipEnded(relationship)
             ? hospitalAccessBasis(persistedActor, relationship.hospitalId)
             : null,

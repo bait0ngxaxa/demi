@@ -129,7 +129,7 @@ async function expectSupersededByAssigneeTransfer(requestId: string, appointment
   expect(audits[0]).toMatchObject({ actorUserId, resourceType: "PatientAppointment", metadata: { appointmentId, count: 1, cause: "assignee_transfer" } });
 }
 
-describe("Phase B hospital operations", () => {
+describe("Hospital history, reschedule requests and workforce release (PostgreSQL)", () => {
   beforeAll(async () => { await db.$connect(); });
   afterEach(cleanup);
   afterAll(async () => { await db.$disconnect(); });

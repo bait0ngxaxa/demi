@@ -60,7 +60,7 @@ function luminance(r: number, g: number, b: number): number {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
-describe("compact navigation artwork (Phase VI.8)", () => {
+describe("compact navigation artwork", () => {
   it("registers each variant under an existing canonical identity, with the canonical file name", async () => {
     expect(COMPACT_ARTWORK_KEYS).toEqual([
       "patient-workspace", "patient-appointment-history", "patient-care-guidance", "patient-wellness-recording",

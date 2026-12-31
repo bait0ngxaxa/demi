@@ -262,7 +262,7 @@ function dashboardRoundColumns(): ColumnContract[] {
     const round = Math.floor(index / 3) + 1;
     const field = index % 3;
     if (round <= 2) {
-      // Phase A: rounds 1-2 DTX/BW come from PatientProgramRoundVitals; AS-D2: the score is staff-entered only.
+      // Rounds 1-2 DTX/BW come from PatientProgramRoundVitals; AS-D2: the score is staff-entered only.
       if (field === 2) return [column, null, "SOURCE_READY"];
       const vitals = round === 1 ? [118, 74] : [112, 73];
       return [column, vitals[field] ?? null, "SOURCE_READY"];

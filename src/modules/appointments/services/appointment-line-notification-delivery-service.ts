@@ -351,7 +351,7 @@ async function currentEligibility(
     if (relationship.hospital.status !== HospitalStatus.ACTIVE) {
       return { eligible: false, outcome: AppointmentLineNotificationOutcome.AUTHORITY_CHANGED };
     }
-    // Phase F: nothing is sent for a relationship whose care has ended, except that the visit's own อสม. hears that it
+    // Nothing is sent for a relationship whose care has ended, except that the visit's own อสม. hears that it
     // is cancelled (ADR-0023). They no longer read the Patient, so the card has no name.
     if (isPatientHospitalRelationshipEnded(relationship)) {
       if (

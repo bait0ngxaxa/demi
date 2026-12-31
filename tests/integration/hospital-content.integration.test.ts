@@ -372,7 +372,7 @@ function withMembershipLockBarrier(onLocked: () => Promise<void>): PrismaClient 
   return wrapped;
 }
 
-describe("Phase 17I.2 Hospital Content PostgreSQL behavior", () => {
+describe("Hospital Content (PostgreSQL)", () => {
   beforeAll(async () => {
     requireDisposableDatabase();
     await database.$connect();

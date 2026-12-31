@@ -38,7 +38,7 @@ async function createPersonRecord(identityValue: string): Promise<{ id: string }
   });
 }
 
-describe("Phase 1 PostgreSQL constraints", () => {
+describe("Identity, role and membership constraints (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

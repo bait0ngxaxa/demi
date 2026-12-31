@@ -176,7 +176,7 @@ async function createPatient(
   });
 }
 
-describe("Phase 6B.1 Patient directory PostgreSQL workflow", () => {
+describe("Patient directory workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

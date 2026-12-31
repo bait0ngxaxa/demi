@@ -217,7 +217,7 @@ async function relationshipVersion(relationshipId: string): Promise<Date> {
   return relationship.updatedAt;
 }
 
-describe("Phase 11D.0 OSM relationship lifecycle PostgreSQL workflow", () => {
+describe("OSM relationship lifecycle workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

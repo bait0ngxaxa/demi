@@ -66,7 +66,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@
 import { signedInActor } from "../support/signed-in-actor";
 
 /*
- * Phase R1 (SR-D5/SR-D8): these Program tests are not about round sequencing, so writes are placed in
+ * SR-D5/SR-D8: these Program tests are not about round sequencing, so writes are placed in
  * their round: Service 1 tools in round 1 (ความฝันของฉัน in round 3), the first Goal Plan in round 2,
  * Follow-up k in round k + 2 and the Final Assessment after round 6. Sequencing itself is covered by
  * patient-program-rounds.integration.test.ts.
@@ -388,7 +388,7 @@ function finalAssessmentInput(
   };
 }
 
-describe("Phase 15B.0 Patient Program PostgreSQL workflow", () => {
+describe("Patient Program workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

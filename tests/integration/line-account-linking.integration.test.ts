@@ -197,7 +197,7 @@ async function waitForPostgresLockWait(): Promise<void> {
   throw new Error("PostgreSQL did not expose the expected row-lock waiter");
 }
 
-describe("Phase 17J.1 LINE PostgreSQL invariants", () => {
+describe("LINE account linking invariants (PostgreSQL)", () => {
   beforeAll(async () => {
     requireDisposableDatabase();
     await database.$connect();

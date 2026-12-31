@@ -16,7 +16,7 @@ export function appointmentGrantOwnerWhere(actor: ActorContext): Prisma.Caregive
 }
 
 /**
- * Purpose-specific current authority. No role/membership fallback. Exact pairs are also DB-bound. Phase F: a grant
+ * Purpose-specific current authority. No role/membership fallback. Exact pairs are also DB-bound. A grant
  * through an ended Patient-Hospital relationship gives no caregiver authority (the grant row itself is retained).
  */
 export function appointmentGrantCaregiverWhere(

@@ -278,7 +278,7 @@ describe("More menu page navigation", () => {
   });
 });
 
-describe("mobile More hub outside Phase VI.8 Hybrid Navigation", () => {
+describe("mobile More hub outside Hybrid Navigation", () => {
   it.each(menuCases)("keeps line glyphs on every row, active ones included, for $label", ({ roles, workspace, membershipType }) => {
     const groups = projectApplicationNavigation(actor(roles, membershipType));
     const previous = navigationState.pathname;

@@ -79,7 +79,7 @@ describe("LINE quick-action destination allowlist", () => {
     expect(resolve("/app/personal/services/")).toBeNull();
   });
 
-  it("keeps the Phase A ordinary appointment quick action unchanged", () => {
+  it("keeps the ordinary appointment quick action unchanged", () => {
     expect(LINE_WEB_NAVIGATION_PATHS.OPEN_PATIENT_APPOINTMENTS).toBe("/app/personal/appointments");
     expect(LINE_QUICK_ACTION_RETURN_PATHS.every((path) => path.startsWith("/app"))).toBe(true);
   });

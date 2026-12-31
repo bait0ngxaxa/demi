@@ -137,7 +137,7 @@ describe("account menu on the rail", () => {
   });
 });
 
-describe("collapsed rail with Phase VI.8 Hybrid Navigation", () => {
+describe("collapsed rail with Hybrid Navigation", () => {
   it("keeps the brand row control-only and the active Work Home on its glyph, with the rail tooltip intact", () => {
     const sidebar = renderSidebar();
     expect(sidebar.querySelector("aside")?.dataset.state).toBe("collapsed");

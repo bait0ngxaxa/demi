@@ -11,7 +11,7 @@ import {
 import type { PatientSelfRelationshipContext } from "@/modules/patient-self/services/patient-self-query-service";
 import { toServiceDateOnly } from "@/shared/time/service-date";
 
-/** Phase F (ก-18): the Hospital ended this Patient's care; history stays readable, nothing new can be sent. */
+/** ก-18: the Hospital ended this Patient's care; history stays readable, nothing new can be sent. */
 export const PATIENT_CARE_ENDED_LABEL = "สิ้นสุดการดูแลแล้ว";
 
 export function PatientCareEndedBadge({ careEndedAt }: { careEndedAt: Date | null }): React.JSX.Element | null {

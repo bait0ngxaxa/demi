@@ -4,7 +4,7 @@ import { COMPACT_ARTWORK_KEYS } from "@/lib/artwork/compact-registry";
 
 import { resolveNavigationArtwork } from "./navigation-artwork";
 
-describe("resolveNavigationArtwork (Phase VI.8 Hybrid Navigation)", () => {
+describe("resolveNavigationArtwork (Hybrid Navigation)", () => {
   it.each([
     ["/app/personal", "patient-workspace"],
     ["/app/personal#personal-hospital-contact", "hospital-contact"],

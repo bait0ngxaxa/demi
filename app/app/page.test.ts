@@ -395,7 +395,7 @@ describe("application home workspace routing", () => {
     expect(html.indexOf('href="/app/admin/reporting"')).toBeLessThan(html.indexOf("ข้อมูลบัญชีและสิทธิ์"));
   });
 
-  describe("hero workspace artwork (Phase VI.7)", () => {
+  describe("hero workspace artwork", () => {
     const heroImages = (html: string): string[] =>
       Array.from(section(html, "work-home-heading").matchAll(/<img [^>]*src="([^"]+)"/gu), (match) => match[1] ?? "");
 

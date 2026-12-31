@@ -192,7 +192,7 @@ export async function renameHospitalAction(
   );
 }
 
-// Phase N1: withdraw unclaimed Hospitals from the onboarding list and put them back. Nothing is deleted.
+// Withdraw unclaimed Hospitals from the onboarding list and put them back. Nothing is deleted.
 
 export async function retireHospitalAction(
   _previous: HospitalNetworkActionState,

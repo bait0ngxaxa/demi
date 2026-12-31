@@ -191,7 +191,7 @@ async function createOsmActor(hospitalId: string): Promise<ActorContext> {
   };
 }
 
-describe("Phase 17E.1 Patient profile and account security PostgreSQL workflows", () => {
+describe("Patient profile and account security workflows (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

@@ -112,7 +112,7 @@ describe("UI-4 task sections and icon rail", () => {
   });
 });
 
-describe("Phase VI.8 Hybrid Navigation (active artwork)", () => {
+describe("Hybrid Navigation (active artwork)", () => {
   const hybridGroups: ApplicationNavigationGroup[] = [
     { id: "home", label: null, workspace: "work", items: [{ href: "/app", label: "หน้าหลัก", match: "exact" }] },
     { id: "care", label: "ดูแลผู้ป่วย", workspace: "work", items: [
