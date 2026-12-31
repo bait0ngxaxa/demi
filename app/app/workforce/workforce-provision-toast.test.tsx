@@ -32,6 +32,8 @@ vi.mock("@/modules/workforce/transport/server-actions", () => ({
 }));
 
 import { waitForClosedHandoff } from "../../../tests/support/credential-handoff";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+
 import { WorkforceNewWorkspace } from "./workforce-new-workspace";
 
 const HOSPITAL_ID = "11111111-1111-4111-8111-111111111111";
@@ -317,5 +319,53 @@ describe("workforce three-step onboarding", () => {
     await waitForClosedHandoff();
     expect(mocks.routerPush).toHaveBeenCalledWith(`/app/workforce/new?hospitalId=${HOSPITAL_ID}&step=1`);
     expect(document.querySelector("dialog[open]")).toBeNull();
+  });
+});
+
+describe("the details step shows a refusal at its field (V10)", () => {
+  const idInput = (): HTMLInputElement => inputFor("เลขบัตรประชาชน");
+  const errorOf = (input: HTMLInputElement): string | null => container.querySelector(`[id="${input.getAttribute("aria-describedby")}"]`)?.textContent ?? null;
+
+  it("an impossible national ID stays on the step, with the error focused, until it is corrected", async () => {
+    render();
+    await stepToDelivery();
+    await act(async () => button("ย้อนกลับ").click());
+    await act(async () => setValue(idInput(), "0000000000000"));
+    await act(async () => button("ถัดไป").click());
+
+    expect(container.querySelector('input[name="delivery"]')).toBeNull();
+    expect(idInput().getAttribute("aria-invalid")).toBe("true");
+    expect(errorOf(idInput())).toBe("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    expect(document.activeElement).toBe(idInput());
+
+    await act(async () => setValue(idInput(), "1000000000009"));
+    expect(idInput().getAttribute("aria-invalid")).toBeNull();
+    await act(async () => button("ถัดไป").click());
+    expect(container.querySelector('input[name="delivery"]')).not.toBeNull();
+  });
+
+  it("field errors of the server return to the details with what was entered, and leave no old error behind", async () => {
+    const message = "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง";
+    mocks.staffAction.mockResolvedValueOnce({ status: "ERROR", code: "INVALID_INPUT", message: "กรุณาตรวจสอบข้อมูล", fieldErrors: { nationalId: message } });
+    render();
+    await stepToDelivery();
+    await submitDelivery();
+
+    expect(idInput().value).toBe("1000000000009");
+    expect(errorOf(idInput())).toBe(message);
+    expect(document.activeElement).toBe(idInput());
+
+    await act(async () => setValue(idInput(), "1101700203450"));
+    await act(async () => button("ถัดไป").click());
+    expect(container.textContent).not.toContain("กรุณาตรวจสอบข้อมูล");
+  });
+
+  it("an expired session is not announced as a missing permission", async () => {
+    mocks.staffAction.mockResolvedValueOnce({ status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE });
+    render();
+    await stepToDelivery();
+    await submitDelivery();
+    expect(container.textContent).toContain(SESSION_EXPIRED_MESSAGE);
+    expect(mocks.error).not.toHaveBeenCalled();
   });
 });

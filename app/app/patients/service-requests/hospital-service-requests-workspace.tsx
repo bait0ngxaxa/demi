@@ -112,8 +112,10 @@ export function HospitalPatientServiceRequestsWorkspace({
   const pending = confirmPending || rejectPending;
   const unknownOutcome = confirmUnknown || rejectUnknown;
   const blocked = pending || unknownOutcome || mutationLocked;
+  // Each action keeps its own last state, so only the latest submission's result is shown.
+  const [latest, setLatest] = useState<"confirm" | "reject" | null>(null);
 
-  function handleSubmit(dispatch: (formData: FormData) => void) {
+  function handleSubmit(kind: "confirm" | "reject", dispatch: (formData: FormData) => void) {
     return (event: FormEvent<HTMLFormElement>): void => {
       if (mutationLockRef.current || pending || unknownOutcome) {
         event.preventDefault();
@@ -121,12 +123,13 @@ export function HospitalPatientServiceRequestsWorkspace({
       }
       mutationLockRef.current = true;
       setMutationLocked(true);
+      setLatest(kind);
       dispatchFormDataPreservingInput(event, dispatch);
     };
   }
 
-  const onConfirmSubmit = handleSubmit(confirmAction);
-  const onRejectSubmit = handleSubmit(rejectAction);
+  const onConfirmSubmit = handleSubmit("confirm", confirmAction);
+  const onRejectSubmit = handleSubmit("reject", rejectAction);
 
   function handleReviewOpen(): void {
     returnFocusToFeedbackRef.current = false;
@@ -159,8 +162,7 @@ export function HospitalPatientServiceRequestsWorkspace({
 
       <div aria-atomic="true" aria-live="polite" className="mt-4 rounded-panel focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" ref={feedbackRef} tabIndex={-1}>
         {pending ? <Alert variant="info">กำลังบันทึกผลการดำเนินการ กรุณารอสักครู่</Alert> : null}
-        {!pending ? <ReviewFeedback state={confirmState} /> : null}
-        {!pending ? <ReviewFeedback state={rejectState} /> : null}
+        {latest && !pending && !unknownOutcome ? <ReviewFeedback state={latest === "confirm" ? confirmState : rejectState} /> : null}
         <UnknownOutcomeAlert active={!pending && unknownOutcome} recovery={{ kind: "reload" }} />
       </div>
       {invalidQuery ? <Alert className="mt-4" variant="warning">รูปแบบกลุ่มหรือหน้ารายการไม่ถูกต้อง แสดงคำขอรอตรวจสอบหน้าแรกแทน</Alert> : null}

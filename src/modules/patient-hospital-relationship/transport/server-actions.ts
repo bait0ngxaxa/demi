@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import {
   endPatientHospitalRelationship,
@@ -53,6 +54,7 @@ export async function endPatientHospitalRelationshipAction(
     });
     hospitalId = result.hospitalId;
   } catch (error: unknown) {
+    if (error instanceof UnauthenticatedError) return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
     return error instanceof ValidationError
       ? { status: "ERROR", code: "INVALID_INPUT", message: "กรุณาระบุเหตุผล (ไม่เกิน 500 ตัวอักษร) และยืนยันว่าเข้าใจผลของการสิ้นสุดการดูแล" }
       : error instanceof ConflictError

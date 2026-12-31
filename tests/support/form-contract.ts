@@ -264,12 +264,12 @@ export function clickButton(scope: ParentNode, label: string | RegExp): void {
   clickElement(findButton(scope, label));
 }
 
-/** Submits like a browser: native validation runs first, and the submitter is reported. */
+/** Submits like a browser: native validation runs first unless the form is `noValidate`, and the submitter is reported. */
 export function submitForm(form: HTMLFormElement | null, submitter?: HTMLButtonElement | null): void {
   if (!form) {
     throw new Error("submitForm: form not found");
   }
-  if (!form.checkValidity()) {
+  if (!form.noValidate && !form.checkValidity()) {
     const invalid = [...form.elements]
       .filter((element): element is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
         element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement)

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { PATIENT_SELF_SESSION_EXPIRED_MESSAGE } from "@/modules/patient-self/transport/patient-self-session";
 import { getOwnPersonalWeightGoal } from "../services/personal-weight-goal-query-service";
 import { createPersonalWeightGoal, removePersonalWeightGoal, updatePersonalWeightGoal } from "../services/personal-weight-goal-service";
 import {
@@ -65,7 +66,10 @@ async function perform(formData: FormData, operation: WeightGoalOperation): Prom
     return { status: "SUCCESS", result, message: messages[result.outcome] };
   } catch (error: unknown) {
     if (error instanceof ApplicationError) {
-      if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+      if (error.code === "UNAUTHENTICATED") {
+        return { status: "DENIED", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE };
+      }
+      if (error.code === "FORBIDDEN") {
         return { status: "DENIED", message: "บัญชีนี้ไม่สามารถเข้าถึงเป้าหมายน้ำหนักได้" };
       }
       if (error.code === "NOT_FOUND" || error.code === "CONFLICT") {

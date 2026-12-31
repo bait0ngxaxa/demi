@@ -112,6 +112,19 @@ describe("navigateUp", () => {
     expect(target.push).toHaveBeenCalledOnce();
   });
 
+  it("a Parent leaves a child report for its own report: the same page with another query is pushed (H-45)", () => {
+    window.history.replaceState(null, "", "/app/hospitals/reporting?hospitalId=child-1");
+    noteRouteChange("/app/hospitals/reporting?hospitalId=child-1");
+    clickLink("/app/hospitals/reporting?hospitalId=child-2");
+    arriveAt("/app/hospitals/reporting?hospitalId=child-2");
+    const target = router();
+
+    navigateUp("/app/hospitals/reporting?hospitalId=parent", target, "/app/hospitals/reporting?hospitalId=child-2");
+
+    expect(target.push).toHaveBeenCalledExactlyOnceWith("/app/hospitals/reporting?hospitalId=parent");
+    expect(target.back).not.toHaveBeenCalled();
+  });
+
   it("compares queries as useSearchParams serializes them", () => {
     expect(normalizeRoute("/app/patients?q=a%20b#top")).toBe(normalizeRoute("/app/patients?q=a+b"));
   });

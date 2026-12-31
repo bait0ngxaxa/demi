@@ -8,6 +8,7 @@ import { isPasswordPolicyIssueCode, PasswordPolicyRejectedError } from "@/module
 import { passwordIssueMessage, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { trustedClientIpAddress } from "@/shared/http/trusted-client-ip";
 import type { ServerSearchPageResult } from "@/shared/search/server-search-result";
 import {
@@ -126,7 +127,11 @@ function mapReviewError(error: unknown): HospitalOnboardingReviewActionState {
     };
   }
 
-  if (error instanceof ApplicationError && (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED")) {
+  if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") {
+    return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+  }
+
+  if (error instanceof ApplicationError && error.code === "FORBIDDEN") {
     return {
       status: "ERROR",
       code: "FORBIDDEN",

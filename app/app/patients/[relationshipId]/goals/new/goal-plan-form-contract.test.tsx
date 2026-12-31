@@ -19,6 +19,7 @@ import {
   expectFormContract,
   findButton,
   installFormContractEnvironment,
+  interactWithForm,
   setFieldValue,
   submitForm,
 } from "../../../../../../tests/support/form-contract";
@@ -204,5 +205,91 @@ describe("leaving the Goal Plan form without saving", () => {
     expect([...host.querySelectorAll("a")].find((link) => link.textContent === "ยกเลิก")?.getAttribute("href")).toBe(href);
     const crumb = [...host.querySelectorAll('nav[aria-label="ลำดับหน้า"] a')].at(-1);
     expect([crumb?.getAttribute("href"), crumb?.textContent]).toEqual([href, label]);
+  });
+});
+
+describe("Goal plan form says why it cannot be saved (V9)", () => {
+  const scope: GoalPlanFormScope = { kind: "relationship", relationshipId: ids.relationship };
+  const described = (container: HTMLElement, control: Element | null): string => (control?.getAttribute("aria-describedby") ?? "")
+    .split(" ").filter(Boolean).map((id) => container.querySelector(`[id="${id}"]`)?.textContent ?? "").join(" ");
+  const save = (container: HTMLElement): void => submitForm(container.querySelector("form"), findButton(container, /บันทึก/u));
+
+  it("3 months: shows every problem at its field, focuses the first one and sends nothing", async () => {
+    actions.relationship.mockReset();
+    await interactWithForm({ render: () => renderForm(scope), interact: (container) => {
+      const button = findButton(container, /บันทึก/u);
+      expect(button.disabled).toBe(false);
+      expect(container.querySelector('[aria-invalid="true"]')).toBeNull();
+      save(container);
+
+      const weight = container.querySelector<HTMLInputElement>('input[aria-label^="ฉันจะลดน้ำหนัก"]');
+      expect(document.activeElement).toBe(weight);
+      expect(described(container, weight)).toBe("กรุณากรอกเป้าหมายอย่างน้อย 1 ข้อ");
+      for (const legend of [BOOKLET_PLAN_TEXT.food, BOOKLET_PLAN_TEXT.exercise]) {
+        const part = section(container, legend);
+        expect(described(container, part.querySelector("textarea"))).toContain("กรุณากรอก “โดย");
+        expect(part.textContent).toContain("กรุณาเลือกกิจกรรมอย่างน้อย 1 รายการ");
+      }
+
+      setFieldValue(weight, "201");
+      expect(described(container, weight)).toBe("กรุณากรอกตัวเลขมากกว่า 0 และไม่เกิน 200");
+      setFieldValue(weight, "3");
+      expect(weight?.getAttribute("aria-invalid")).toBeNull();
+
+      save(container);
+      expect(document.activeElement).toBe(section(container, BOOKLET_PLAN_TEXT.food).querySelector("textarea"));
+    } });
+    expect(actions.relationship).not.toHaveBeenCalled();
+  });
+
+  it("a target outside its range is named with its limits, and the corrected plan is sent", async () => {
+    actions.relationship.mockReset().mockResolvedValue({ status: "IDLE" });
+    const activity = bookletV1GoalTemplate.activities.find(({ targetRule }) => targetRule);
+    if (!activity?.targetRule) throw new Error("The template has no activity with a target");
+    const rule = activity.targetRule;
+    await interactWithForm({ render: () => renderForm(scope), interact: (container) => {
+      const legend = activity.category === "FOOD" ? BOOKLET_PLAN_TEXT.food : BOOKLET_PLAN_TEXT.exercise;
+      const other = activity.category === "FOOD" ? BOOKLET_PLAN_TEXT.exercise : BOOKLET_PLAN_TEXT.food;
+      setFieldValue(container.querySelector('input[aria-label^="ฉันจะลดน้ำหนัก"]'), "3");
+      setFieldValue(section(container, legend).querySelector("textarea"), "ทำทุกวัน");
+      chooseActivity(section(container, legend), activity.label);
+      clickElement(section(container, other).querySelector('input[type="checkbox"]'));
+      const target = container.querySelector<HTMLInputElement>(`input[data-problem-key="target-${activity.code}"]`);
+      setFieldValue(target, String(rule.max + rule.step));
+      save(container);
+      expect(document.activeElement).toBe(target);
+      expect(described(container, target)).toContain(`กรุณากรอกค่าระหว่าง ${rule.min}–${rule.max}`);
+      expect(actions.relationship).not.toHaveBeenCalled();
+
+      setFieldValue(target, String(rule.max));
+      save(container);
+    } });
+    expect(actions.relationship).toHaveBeenCalledOnce();
+  });
+
+  it("text that a number field cannot read is a problem, not an empty goal", async () => {
+    actions.relationship.mockReset();
+    await interactWithForm({ render: () => renderForm(scope), interact: (container) => {
+      setFieldValue(container.querySelector('input[aria-label^="ฉันจะลดน้ำหนัก"]'), "3");
+      const waist = container.querySelector<HTMLInputElement>('input[data-problem-key="waistCm"]');
+      if (!waist) throw new Error("Missing waist goal");
+      Object.defineProperty(waist, "validity", { configurable: true, value: { badInput: true } });
+      save(container);
+      expect(waist.getAttribute("aria-invalid")).toBe("true");
+      expect(described(container, waist)).toContain("ไม่เกิน 300");
+    } });
+    expect(actions.relationship).not.toHaveBeenCalled();
+  });
+
+  it("1 month: no section and no other plan is named at the first section", async () => {
+    actions.relationship.mockReset();
+    await interactWithForm({ render: () => renderForm(scope, "ONE_MONTH"), interact: (container) => {
+      const notSet = [BOOKLET_PLAN_TEXT.food, BOOKLET_PLAN_TEXT.exercise].map((legend) => section(container, legend).querySelector('input[type="checkbox"]'));
+      for (const checkbox of notSet) clickElement(checkbox);
+      save(container);
+      expect(document.activeElement).toBe(notSet[0]);
+      expect(described(container, notSet[0] ?? null)).toContain("กรุณาวางแผนอย่างน้อย 1 หมวด");
+    } });
+    expect(actions.relationship).not.toHaveBeenCalled();
   });
 });

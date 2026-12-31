@@ -13,6 +13,7 @@ import type {
 } from "@/modules/hospital-service-areas/transport/action-state";
 import type { HospitalOwnerInvitationIssue } from "@/modules/workforce/services/hospital-owner-invitation";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import {
   cancelParentOwnerInvitation,
@@ -38,7 +39,11 @@ function toErrorState(error: unknown, copy: ErrorCopy): ErrorState {
     if (error.code === "VALIDATION") {
       return { status: "ERROR", code: "INVALID_INPUT", message: copy.INVALID_INPUT ?? "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองอีกครั้ง" };
     }
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return { status: "ERROR", code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์ดำเนินการนี้" };
     }
     if (error.code === "CONFLICT") {

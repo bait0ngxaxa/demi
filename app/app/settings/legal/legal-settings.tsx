@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { startTransition, useRef } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useMutationActionState, withUnavailableAsUnknown } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import {
   CONSENT_SUMMARIES,
   LEGAL_DOCUMENT_TITLES,
@@ -17,7 +19,7 @@ import {
 
 } from "@/modules/legal/domain/legal-documents";
 import { formatLegalDate, formatLegalDateTime, type LegalVersionView } from "@/modules/legal/domain/legal-views";
-import { CONSENT_DECISION_LABELS, LEGAL_CHANNEL_LABELS } from "@/modules/legal/transport/legal-action-state";
+import { CONSENT_DECISION_LABELS, initialLegalActionState, LEGAL_CHANNEL_LABELS, type LegalActionState } from "@/modules/legal/transport/legal-action-state";
 import type { ConsentStatusView, LegalSettingsView } from "@/modules/legal/transport/legal-settings-context";
 import { acceptCurrentLegalTermsAction, recordConsentDecisionAction } from "@/modules/legal/transport/server-actions";
 
@@ -46,8 +48,8 @@ function DocumentRow({ version, title }: { version: LegalVersionView | null; tit
 
 function TermsAcceptance({ legal }: { legal: LegalSettingsView }): React.JSX.Element | null {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  // Accepting the same pair twice returns the first acceptance, so an unconfirmed request may be sent again.
+  const [state, accept, pending, unknownOutcome, resend] = useMutationActionState(acceptAndAnnounce, initialLegalActionState);
   const { terms, privacy } = legal;
   if (!terms || !privacy) return null;
   const currentTerms = terms;
@@ -62,20 +64,15 @@ function TermsAcceptance({ legal }: { legal: LegalSettingsView }): React.JSX.Ele
     ) : null;
   }
 
-  function accept(): void {
-    setError(null);
-    startTransition(async () => {
-      const result = await acceptCurrentLegalTermsAction({ termsVersionId: currentTerms.id, privacyVersionId: currentPrivacy.id });
-      if (result.status === "SUCCESS") {
-        notify.success("บันทึกการยอมรับแล้ว");
-        router.refresh();
-        return;
-      }
-      if (result.status === "ERROR") {
-        setError(result.message);
-        if (result.code === "LEGAL_VERSION_CHANGED") router.refresh();
-      }
-    });
+  async function acceptAndAnnounce(previous: LegalActionState, input: { termsVersionId: string; privacyVersionId: string }): Promise<LegalActionState> {
+    const result = await withUnavailableAsUnknown((_state: LegalActionState, payload: typeof input) => acceptCurrentLegalTermsAction(payload))(previous, input);
+    if (result.status === "SUCCESS") {
+      notify.success("บันทึกการยอมรับแล้ว");
+      router.refresh();
+    } else if (result.status === "ERROR" && result.code === "LEGAL_VERSION_CHANGED") {
+      router.refresh();
+    }
+    return result;
   }
 
   return (
@@ -87,18 +84,35 @@ function TermsAcceptance({ legal }: { legal: LegalSettingsView }): React.JSX.Ele
           : "อ่านฉบับปัจจุบันแล้วกดยอมรับเมื่อพร้อม การใช้งานไม่ถูกจำกัดระหว่างนี้"}
       </p>
       <p className="mt-3 text-text">{LEGAL_TERMS_ACCEPTANCE_LABEL} (ฉบับ {currentTerms.versionLabel} / {currentPrivacy.versionLabel})</p>
-      {error ? <p className="mt-2 font-medium text-danger" role="alert">{error}</p> : null}
-      <Button className="mt-3" disabled={pending} loading={pending} onClick={accept} size="compact">
-        {pending ? "กำลังบันทึก..." : "ยอมรับเวอร์ชันใหม่"}
-      </Button>
+      {state.status === "ERROR" && !unknownOutcome ? <p className="mt-2 font-medium text-danger" role="alert">{state.message}</p> : null}
+      {unknownOutcome ? (
+        <UnknownOutcomeAlert active className="mt-3" recovery={{ kind: "resend", onResend: resend, resending: pending }} />
+      ) : (
+        <Button
+          className="mt-3"
+          disabled={pending}
+          loading={pending}
+          onClick={() => startTransition(() => accept({ termsVersionId: currentTerms.id, privacyVersionId: currentPrivacy.id }))}
+          size="compact"
+        >
+          {pending ? "กำลังบันทึก..." : "ยอมรับเวอร์ชันใหม่"}
+        </Button>
+      )}
     </Alert>
   );
 }
 
+type ConsentDecisionInput = {
+  kind: ConsentStatusView["kind"];
+  documentVersionId: string;
+  decision: "GIVEN" | "WITHDRAWN";
+  submissionNonce: string;
+};
+
 function ConsentCard({ consent }: { consent: ConsentStatusView }): React.JSX.Element {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  // The nonce makes the same decision idempotent, so an unconfirmed request may be sent again.
+  const [state, record, pending, unknownOutcome, resend] = useMutationActionState(recordAndAnnounce, initialLegalActionState);
   // One nonce per intended decision: a retry of the same click is idempotent; a later click gets a new one.
   const nonceRef = useRef<{ key: string; nonce: string } | null>(null);
   const current = consent.current;
@@ -110,24 +124,21 @@ function ConsentCard({ consent }: { consent: ConsentStatusView }): React.JSX.Ele
     if (!current) return;
     const key = `${next}:${current.id}`;
     if (nonceRef.current?.key !== key) nonceRef.current = { key, nonce: crypto.randomUUID() };
-    const submissionNonce = nonceRef.current.nonce;
-    setError(null);
-    startTransition(async () => {
-      const result = await recordConsentDecisionAction({ kind: consent.kind, documentVersionId: current.id, decision: next, submissionNonce });
-      if (result.status === "SUCCESS") {
-        nonceRef.current = null;
-        notify.success(next === "GIVEN" ? "บันทึกการให้ความยินยอมแล้ว" : "บันทึกการถอนความยินยอมแล้ว");
-        router.refresh();
-        return;
-      }
-      if (result.status === "ERROR") {
-        setError(result.message);
-        if (result.code === "LEGAL_VERSION_CHANGED" || result.code === "CONFLICT") {
-          nonceRef.current = null;
-          router.refresh();
-        }
-      }
-    });
+    const input = { kind: consent.kind, documentVersionId: current.id, decision: next, submissionNonce: nonceRef.current.nonce };
+    startTransition(() => record(input));
+  }
+
+  async function recordAndAnnounce(previous: LegalActionState, input: ConsentDecisionInput): Promise<LegalActionState> {
+    const result = await withUnavailableAsUnknown((_state: LegalActionState, payload: ConsentDecisionInput) => recordConsentDecisionAction(payload))(previous, input);
+    if (result.status === "SUCCESS") {
+      nonceRef.current = null;
+      notify.success(input.decision === "GIVEN" ? "บันทึกการให้ความยินยอมแล้ว" : "บันทึกการถอนความยินยอมแล้ว");
+      router.refresh();
+    } else if (result.status === "ERROR" && (result.code === "LEGAL_VERSION_CHANGED" || result.code === "CONFLICT")) {
+      nonceRef.current = null;
+      router.refresh();
+    }
+    return result;
   }
 
   return (
@@ -143,15 +154,16 @@ function ConsentCard({ consent }: { consent: ConsentStatusView }): React.JSX.Ele
       {consent.decidedVersion && consent.state === "GIVEN" ? (
         <p className="text-sm leading-6 text-text-muted">ให้ไว้ตามฉบับ {consent.decidedVersion.versionLabel}{consent.newVersionAvailable && current ? ` · ฉบับปัจจุบันคือ ${current.versionLabel}` : ""}</p>
       ) : null}
-      {error ? <Alert role="alert" variant="danger">{error}</Alert> : null}
+      {state.status === "ERROR" && !unknownOutcome ? <Alert role="alert" variant="danger">{state.message}</Alert> : null}
+      <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resend, resending: pending }} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {consent.withdrawalOnly && giving ? null : current ? (
-          <Button disabled={pending} loading={pending} onClick={() => decide(decision)} size="compact" variant={giving ? "primary" : "secondary"}>
+          <Button disabled={pending || unknownOutcome} loading={pending} onClick={() => decide(decision)} size="compact" variant={giving ? "primary" : "secondary"}>
             {pending ? "กำลังบันทึก..." : giving ? `ให้ความยินยอมตามฉบับ ${current.versionLabel}` : "ถอนความยินยอม"}
           </Button>
         ) : <p className="text-sm text-text-muted">ยังไม่มีฉบับที่ประกาศใช้</p>}
         {consent.state === "GIVEN" && consent.newVersionAvailable ? (
-          <Button disabled={pending} onClick={() => decide("WITHDRAWN")} size="compact" variant="secondary">ถอนความยินยอม</Button>
+          <Button disabled={pending || unknownOutcome} onClick={() => decide("WITHDRAWN")} size="compact" variant="secondary">ถอนความยินยอม</Button>
         ) : null}
         {current && !consent.withdrawalOnly ? <Link className={linkClass} href={legalDocumentHref(consent.kind)}>อ่านฉบับเต็ม</Link> : null}
       </div>

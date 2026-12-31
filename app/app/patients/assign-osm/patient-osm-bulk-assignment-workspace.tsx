@@ -41,6 +41,7 @@ import {
   bulkAssignOsmToPatientsAction,
   searchPatientOsmBulkCandidatesAction,
 } from "@/modules/patient-assignment/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 /** Thrown inside the awaited wrapper so the shared hook reports an unconfirmed outcome. */
 class UnconfirmedBulkAssignment extends Error {}
@@ -195,7 +196,7 @@ export function PatientOsmBulkAssignmentWorkspace({
         // The current page then drops patients that now have an OSM.
         router.refresh();
         notify.warning("ไม่สามารถมอบหมายได้ ระบบไม่บันทึกรายการใด กรุณาตรวจสอบข้อมูลล่าสุด");
-      } else if (result.code === "FORBIDDEN") {
+      } else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) {
         notify.error("ไม่มีสิทธิ์มอบหมาย อสม. ในโรงพยาบาลนี้");
       }
       return result;

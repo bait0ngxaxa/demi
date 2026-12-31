@@ -46,6 +46,8 @@ import {
   APPOINTMENT_REQUEST_CANCEL_CAPABILITY,
 } from "../policies/appointment-policy";
 import {
+  APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR,
+  APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR,
   APPOINTMENT_TIME_NOT_FUTURE_ERROR,
   LEGACY_EDUCATION_APPOINTMENT_TYPE,
   type AppointmentLocationValue,
@@ -378,7 +380,7 @@ async function assertResponsibleUserIsEligible(
   });
 
   if (!membership) {
-    throw new ValidationError("The selected responsible person is not eligible for this Hospital");
+    throw new ValidationError(APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR);
   }
 }
 
@@ -413,7 +415,7 @@ async function assertAssignedOsmIsEligible(
   });
 
   if (!osm) {
-    throw new ValidationError("เลือกได้เฉพาะ อสม. ที่ปฏิบัติงานอยู่กับโรงพยาบาลนี้");
+    throw new ValidationError(APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR);
   }
 }
 

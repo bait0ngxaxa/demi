@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { PATIENT_SELF_SESSION_EXPIRED_MESSAGE } from "@/modules/patient-self/transport/patient-self-session";
 
 import {
   patientProgramServiceOneConfidenceRequestSchema,
@@ -59,7 +60,11 @@ function mapServiceOneError(error: unknown): {
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์บันทึกกิจกรรมของโปรแกรมผู้ป่วยรายนี้",
@@ -114,7 +119,11 @@ function mapServiceOneEvidenceError(error: unknown): {
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์แนบหลักฐานกับโปรแกรมผู้ป่วยรายนี้",

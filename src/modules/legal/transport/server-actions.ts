@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import { LEGAL_VERSION_CHANGED_MESSAGE } from "../domain/legal-documents";
 import { formatLegalDateTime } from "../domain/legal-views";
@@ -27,7 +28,11 @@ function mapLegalActionError(error: unknown, fallback: string): LegalActionState
     if (error.code === "VALIDATION") return { status: "ERROR", code: "VALIDATION", message: "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองอีกครั้ง" };
     if (error.code === "CONFLICT") return { status: "ERROR", code: "CONFLICT", message: "สถานะเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลล่าสุด" };
     if (error.code === "NOT_FOUND") return { status: "ERROR", code: "CONFLICT", message: "ไม่พบเอกสารฉบับนี้ กรุณาโหลดข้อมูลล่าสุด" };
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return { status: "ERROR", code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์ดำเนินการนี้" };
     }
   }

@@ -21,6 +21,7 @@ import {
   type HospitalRetirementIneligibility,
 } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import type { ServerSearchPageResult } from "@/shared/search/server-search-result";
 
 import {
@@ -81,7 +82,11 @@ function toErrorState(error: unknown, copy: ErrorCopy): HospitalNetworkActionSta
     if (error.code === "VALIDATION") {
       return { status: "ERROR", code: "INVALID_INPUT", message: copy.INVALID_INPUT ?? "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบแล้วลองอีกครั้ง" };
     }
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return { status: "ERROR", code: "FORBIDDEN", message: copy.FORBIDDEN ?? "บัญชีนี้ไม่มีสิทธิ์ดำเนินการนี้" };
     }
     if (error.code === "CONFLICT") {

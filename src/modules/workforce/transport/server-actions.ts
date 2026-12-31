@@ -12,6 +12,7 @@ import { signOutCurrentSession } from "@/modules/auth/services/authentication-se
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { WorkforceRelationshipConflictError } from "@/modules/identity/services/workforce-relationship-compatibility";
 import { ApplicationError, isKnownRefusal } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import {
   getRequestLegalChannel,
@@ -120,7 +121,11 @@ function mapWorkforceError(error: unknown): {
       return { code: "INVALID_INPUT", message: "กรุณาตรวจสอบข้อมูลที่กรอกให้ถูกต้อง" };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return { code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์จัดการเจ้าหน้าที่ของโรงพยาบาลนี้" };
     }
 
@@ -219,7 +224,11 @@ function mapOsmRelationshipError(error: unknown): {
       return { code: "INVALID_INPUT", message: "กรุณาตรวจสอบข้อมูลการทำงานของ อสม. ให้ถูกต้อง" };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return { code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์การทำงานของ อสม. ในโรงพยาบาลนี้" };
     }
 
@@ -251,7 +260,11 @@ function mapHospitalOwnerGovernanceError(error: unknown): {
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์จัดการสิทธิ์แอดมินโรงพยาบาล",

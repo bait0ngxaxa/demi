@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import type { WorkforceErrorCode } from "@/modules/workforce/transport/action-state";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 const useCommittedLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -261,7 +262,10 @@ export function useScopedMutation<State>(
         submission,
         state: result,
         verdict,
-        notice: current.notice?.(verdict, result, formData) ?? null,
+        // The fixed "no permission" copy would contradict the inline message of an expired session.
+        notice: isSessionExpired(result as { message?: string })
+          ? null
+          : current.notice?.(verdict, result, formData) ?? null,
         message: verdict === "CONFLICT" || verdict === "FORBIDDEN" || verdict === "REJECTED"
           ? current.message?.(result) ?? null
           : null,

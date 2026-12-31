@@ -26,6 +26,7 @@ import {
   approveHospitalOnboardingAction,
   rejectHospitalOnboardingAction,
 } from "@/modules/hospital-onboarding/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 type ReviewActionsProps = {
   applicationId: string;
@@ -135,7 +136,7 @@ function ReviewActionsForApplication({
 
     if (state.code === "CONFLICT") {
       notify.warning(conflictToastMessage);
-    } else if (state.code === "FORBIDDEN") {
+    } else if (state.code === "FORBIDDEN" && !isSessionExpired(state)) {
       notify.error(
         decision === "APPROVED"
           ? "ไม่มีสิทธิ์อนุมัติคำขอโรงพยาบาล"

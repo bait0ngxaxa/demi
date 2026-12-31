@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { notify } from "@/components/ui/notify";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
 import type { HospitalPatientEditState } from "@/modules/patient-hospital-profile/transport/hospital-patient-edit-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 type PatientEditCopy = {
   success: string;
@@ -60,7 +61,7 @@ export function usePatientEditAction(
         notify.success(copy.success);
       } else if (result.code === "CONFLICT") {
         notify.warning(copy.conflict);
-      } else if (result.code === "FORBIDDEN") {
+      } else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) {
         notify.error(copy.forbidden);
       }
       return result;

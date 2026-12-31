@@ -9,6 +9,7 @@ import {
   NotFoundError,
   UnauthenticatedError,
 } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import { HOSPITAL_CONTENT_IMAGE_LIMIT_MESSAGE } from "../domain/hospital-content";
 import type {
@@ -64,7 +65,8 @@ function mapError(error: unknown): HospitalContentActionError {
     if (error.code === "VALIDATION") return { status: "ERROR", code: "VALIDATION", message: "กรุณาตรวจสอบข้อมูลที่กรอก" };
     if (error.code === "CONFLICT") return { status: "ERROR", code: "CONFLICT", message: "ข้อมูลเปลี่ยนแปลงแล้ว กรุณาโหลดข้อมูลปัจจุบันเพื่อตรวจสอบ" };
     if (error.code === "NOT_FOUND") return { status: "ERROR", code: "NOT_FOUND", message: "ไม่พบรายการนี้หรือไม่สามารถเข้าถึงได้" };
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") return { status: "ERROR", code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์จัดการเนื้อหาของโรงพยาบาลนี้" };
+    if (error.code === "UNAUTHENTICATED") return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    if (error.code === "FORBIDDEN") return { status: "ERROR", code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์จัดการเนื้อหาของโรงพยาบาลนี้" };
   }
   return { status: "ERROR", code: "UNAVAILABLE", message: "ระบบไม่พร้อมดำเนินการ กรุณาลองใหม่ภายหลัง" };
 }
@@ -159,7 +161,8 @@ export async function readHospitalContentCurrentAction(contentId: unknown): Prom
     const actor = await getProtectedApplicationActor();
     return { status: "SUCCESS", content: await readHospitalContentForOwner(actor, contentId) };
   } catch (error: unknown) {
-    if (error instanceof ForbiddenError || error instanceof UnauthenticatedError) return { status: "FORBIDDEN" };
+    if (error instanceof UnauthenticatedError) return { status: "UNAUTHENTICATED" };
+    if (error instanceof ForbiddenError) return { status: "FORBIDDEN" };
     if (error instanceof NotFoundError) return { status: "NOT_FOUND" };
     return { status: "UNAVAILABLE" };
   }

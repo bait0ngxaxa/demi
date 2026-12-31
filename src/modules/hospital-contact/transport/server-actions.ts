@@ -9,6 +9,7 @@ import {
   NotFoundError,
   UnauthenticatedError,
 } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import type {
   HospitalContactField,
@@ -76,7 +77,11 @@ function mapMutationError(error: unknown): Extract<HospitalContactMutationAction
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED" || error.code === "NOT_FOUND") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN" || error.code === "NOT_FOUND") {
       return {
         status: "ERROR",
         code: "FORBIDDEN",
@@ -100,11 +105,11 @@ export async function readHospitalContactForOwnerAction(
     const contact = await readHospitalContactForOwner(actor, hospitalId);
     return { status: "SUCCESS", contact };
   } catch (error: unknown) {
-    if (
-      error instanceof ForbiddenError ||
-      error instanceof UnauthenticatedError ||
-      error instanceof NotFoundError
-    ) {
+    if (error instanceof UnauthenticatedError) {
+      return { status: "UNAUTHENTICATED" };
+    }
+
+    if (error instanceof ForbiddenError || error instanceof NotFoundError) {
       return { status: "FORBIDDEN" };
     }
 

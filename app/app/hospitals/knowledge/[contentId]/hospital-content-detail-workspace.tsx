@@ -33,6 +33,7 @@ import {
   readHospitalContentCurrentAction,
   withdrawHospitalContentAction,
 } from "@/modules/hospital-content/transport/server-actions";
+import { SESSION_EXPIRED_MESSAGE, isSessionExpired } from "@/shared/errors/session-expired";
 import { HospitalContentImageManager } from "../hospital-content-image-manager";
 
 type ContentDraft = {
@@ -78,6 +79,7 @@ function messageForState(state: HospitalContentMutationActionState): string | nu
   if (state.code === "VALIDATION" && state.message === HOSPITAL_CONTENT_IMAGE_LIMIT_MESSAGE) return state.message;
   if (state.code === "VALIDATION") return "ตรวจสอบหัวข้อ เนื้อหา หมวดหมู่ และแหล่งข้อมูลอีกครั้ง";
   if (state.code === "CONFLICT") return "รายการเปลี่ยนแปลงแล้ว กรุณาโหลดข้อมูลปัจจุบันและตรวจสอบก่อนบันทึกอีกครั้ง";
+  if (isSessionExpired(state)) return state.message;
   if (state.code === "FORBIDDEN" || state.code === "NOT_FOUND") return "ไม่สามารถจัดการรายการนี้ได้ สิทธิ์อาจเปลี่ยนแปลงแล้ว";
   return "ระบบไม่พร้อมดำเนินการ ข้อมูลที่แก้ไขยังอยู่ในหน้านี้";
 }
@@ -105,7 +107,7 @@ function contentNotice(
   if (result.status === "ERROR" && result.code === "CONFLICT") {
     return { level: "warning", message: "เนื้อหาเปลี่ยนแปลงแล้ว กรุณาตรวจสอบฉบับล่าสุด" };
   }
-  if (result.status === "ERROR" && result.code === "FORBIDDEN") {
+  if (result.status === "ERROR" && result.code === "FORBIDDEN" && !isSessionExpired(result)) {
     return { level: "error", message: "ไม่มีสิทธิ์จัดการเนื้อหาของโรงพยาบาลนี้" };
   }
   return null;
@@ -222,7 +224,7 @@ export function HospitalContentDetailWorkspace({
         } else if (result.status === "UNCONFIRMED" || (result.status === "ERROR" && result.code === "CONFLICT")) {
           setReconciliationRequired(true);
           setReviewCurrent(null);
-        } else if (result.status === "ERROR" && (result.code === "FORBIDDEN" || result.code === "NOT_FOUND")) {
+        } else if (result.status === "ERROR" && !isSessionExpired(result) && (result.code === "FORBIDDEN" || result.code === "NOT_FOUND")) {
           setAccessRevoked(true);
         }
         announce("SAVE_DRAFT", contentId, result);
@@ -281,7 +283,7 @@ export function HospitalContentDetailWorkspace({
         } else if (result.status === "UNCONFIRMED" || (result.status === "ERROR" && result.code === "CONFLICT")) {
           setReconciliationRequired(true);
           setReviewCurrent(null);
-        } else if (result.status === "ERROR" && (result.code === "FORBIDDEN" || result.code === "NOT_FOUND")) {
+        } else if (result.status === "ERROR" && !isSessionExpired(result) && (result.code === "FORBIDDEN" || result.code === "NOT_FOUND")) {
           setAccessRevoked(true);
           setConfirmationIntent(null);
         } else {
@@ -500,6 +502,7 @@ export function HospitalContentDetailWorkspace({
           <Button className="mt-4" disabled={isPending} loading={isPending} onClick={loadCurrent} type="button" variant="secondary">
             {isPending ? "กำลังโหลดข้อมูล..." : "โหลดข้อมูลปัจจุบัน"}
           </Button>
+          {readState?.status === "UNAUTHENTICATED" ? <Alert className="mt-4" variant="warning">{SESSION_EXPIRED_MESSAGE}</Alert> : null}
           {readState?.status === "UNAVAILABLE" ? <Alert className="mt-4" variant="danger">โหลดข้อมูลปัจจุบันไม่สำเร็จ กรุณาลองใหม่</Alert> : null}
           {readState?.status === "NOT_FOUND" || readState?.status === "FORBIDDEN" ? <Alert className="mt-4" variant="warning">ไม่พบรายการหรือไม่มีสิทธิ์ดูข้อมูลปัจจุบัน</Alert> : null}
           {reviewCurrent ? (

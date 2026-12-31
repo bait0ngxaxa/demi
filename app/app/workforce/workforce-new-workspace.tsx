@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { ActivationPresentation } from "@/components/workforce/activation-presentation";
+import { thaiNationalIdFormatSchema } from "@/modules/identity/schemas/identity-schemas";
 import { workforceContactPhoneSchema } from "@/modules/workforce/schemas/workforce-schemas";
 import type { WorkforceHospital } from "@/modules/workforce/services/workforce-service";
 import {
@@ -55,6 +56,28 @@ type Draft = {
   profession: string;
   contactPhone: string;
 };
+
+type DetailErrors = Partial<Record<keyof Draft, string>>;
+
+const detailFields = ["givenName", "familyName", "nationalId", "contactPhone", "profession"] as const satisfies readonly (keyof Draft)[];
+
+/** The refused fields that step 2 can show; null when the refusal names none of them. */
+function detailErrorsOf(state: WorkforceProvisionActionState): DetailErrors | null {
+  if (state.status !== "ERROR" || !state.fieldErrors) return null;
+  const errors: DetailErrors = {};
+  for (const field of detailFields) {
+    if (state.fieldErrors[field]) errors[field] = state.fieldErrors[field];
+  }
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+function describeField(field: keyof Draft, error: string | undefined, hintId?: string): { "aria-describedby"?: string; "aria-invalid"?: true } {
+  return error ? { "aria-describedby": `workforce-${field}-error`, "aria-invalid": true } : { "aria-describedby": hintId };
+}
+
+function DetailError({ field, message }: { field: keyof Draft; message?: string }): React.JSX.Element | null {
+  return message ? <span className="block text-sm font-normal text-danger" id={`workforce-${field}-error`}>{message}</span> : null;
+}
 
 const professionLabels = {
   DOCTOR: "แพทย์",
@@ -105,6 +128,8 @@ export function WorkforceNewWorkspace({
   const [kind, setKind] = useState<ProvisionKind | null>(initialKind);
   const [step, setStep] = useState<Step>(initialStep);
   const [draft, setDraft] = useState<Draft>({ givenName: "", familyName: "", nationalId: "", profession: "", contactPhone: "" });
+  const [detailErrors, setDetailErrors] = useState<DetailErrors>({});
+  const detailsFormRef = useRef<HTMLFormElement>(null);
   const [delivery, setDelivery] = useState<Delivery>("REMOTE");
   const [created, setCreated] = useState<WorkforceProvisionResultState | null>(null);
   const [outcome, setOutcome] = useState<"LATER" | "INVITED" | null>(null);
@@ -150,7 +175,13 @@ export function WorkforceNewWorkspace({
     initialState: initialWorkforceProvisionActionState,
     classify: (state, formData) => classifyWorkforceState(state, provisionMatches(state, formData)),
     notice: provisionNotice,
-    onSettled: ({ state, verdict, formData }) => {
+    onSettled: ({ state, verdict, formData, inScope }) => {
+      const refusedDetails = inScope ? detailErrorsOf(state) : null;
+      if (refusedDetails) {
+        setDetailErrors(refusedDetails);
+        setRouteStep(2);
+        return;
+      }
       if (verdict !== "SUCCESS" || state.status !== "SUCCESS") return;
       const result = state.result;
       setCreated(result);
@@ -184,16 +215,32 @@ export function WorkforceNewWorkspace({
   function submitDetails(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!kind) return;
+    if (!thaiNationalIdFormatSchema.safeParse(draft.nationalId).success) {
+      setDetailErrors((current) => ({ ...current, nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" }));
+      return;
+    }
+    setDetailErrors({});
     setRouteStep(3);
   }
+
+  function updateDraft(field: keyof Draft, value: string): void {
+    setDraft((current) => ({ ...current, [field]: value }));
+    setDetailErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
+  useEffect(() => {
+    if (step === 2) detailsFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [detailErrors, step]);
 
   const relationshipHref = created
     ? `/app/workforce/${created.kind === "OSM" ? "osm" : "staff"}/${encodeURIComponent(created.relationshipId)}`
     : `/app/workforce?hospitalId=${encodeURIComponent(selectedHospitalId)}&tab=pending`;
-  const failureState = provision.state.status === "ERROR" ? provision.state : null;
+  // A refusal of the details is shown at their fields in step 2.
+  const failureState = provision.state.status === "ERROR" && !detailErrorsOf(provision.state) ? provision.state : null;
   const activationFailure = remote.state.status === "ERROR" ? remote.state : assisted.state.status === "ERROR" ? assisted.state : null;
-  const readyForProvision = kind !== null && draft.givenName.trim().length > 0 && draft.familyName.trim().length > 0 &&
-    workforceContactPhoneSchema.safeParse(draft.contactPhone).success && /^[0-9]{13}$/u.test(draft.nationalId) && (kind === "OSM" || Object.hasOwn(professionLabels, draft.profession));
+  const detailsFilled = kind !== null && draft.givenName.trim().length > 0 && draft.familyName.trim().length > 0 &&
+    workforceContactPhoneSchema.safeParse(draft.contactPhone).success && draft.nationalId.length > 0 && (kind === "OSM" || Object.hasOwn(professionLabels, draft.profession));
+  const readyForProvision = detailsFilled && thaiNationalIdFormatSchema.safeParse(draft.nationalId).success;
 
   return (
     <div className="content-workspace mx-auto max-w-3xl break-words">
@@ -264,28 +311,30 @@ export function WorkforceNewWorkspace({
           ) : null}
 
           {step === 2 ? (
-            <form className="mt-5 space-y-4" onSubmit={submitDetails}>
+            <form className="mt-5 space-y-4" onSubmit={submitDetails} ref={detailsFormRef}>
               <h2 className="text-lg font-semibold">กรอกข้อมูล{kind === "OSM" ? " อสม." : "เจ้าหน้าที่โรงพยาบาล"}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="space-y-2 text-sm font-semibold"><span>ชื่อ</span><Input autoComplete="given-name" maxLength={120} onChange={(event) => setDraft((current) => ({ ...current, givenName: event.target.value }))} required value={draft.givenName} /></label>
-                <label className="space-y-2 text-sm font-semibold"><span>นามสกุล</span><Input autoComplete="family-name" maxLength={120} onChange={(event) => setDraft((current) => ({ ...current, familyName: event.target.value }))} required value={draft.familyName} /></label>
+                <label className="space-y-2 text-sm font-semibold"><span>ชื่อ</span><Input {...describeField("givenName", detailErrors.givenName)} autoComplete="given-name" maxLength={120} onChange={(event) => updateDraft("givenName", event.target.value)} required value={draft.givenName} /><DetailError field="givenName" message={detailErrors.givenName} /></label>
+                <label className="space-y-2 text-sm font-semibold"><span>นามสกุล</span><Input {...describeField("familyName", detailErrors.familyName)} autoComplete="family-name" maxLength={120} onChange={(event) => updateDraft("familyName", event.target.value)} required value={draft.familyName} /><DetailError field="familyName" message={detailErrors.familyName} /></label>
               </div>
-              <label className="block space-y-2 text-sm font-semibold"><span>เลขบัตรประชาชน</span><Input autoComplete="off" inputMode="numeric" maxLength={13} onChange={(event) => setDraft((current) => ({ ...current, nationalId: event.target.value }))} pattern="[0-9]{13}" required value={draft.nationalId} /></label>
+              <label className="block space-y-2 text-sm font-semibold"><span>เลขบัตรประชาชน</span><Input {...describeField("nationalId", detailErrors.nationalId)} autoComplete="off" inputMode="numeric" maxLength={13} onChange={(event) => updateDraft("nationalId", event.target.value)} required value={draft.nationalId} /><DetailError field="nationalId" message={detailErrors.nationalId} /></label>
               <label className="block space-y-2 text-sm font-semibold"><span>เบอร์ติดต่อ</span>
-                <Input autoComplete="tel" inputMode="tel" maxLength={32} required value={draft.contactPhone} onChange={(event) => setDraft((current) => ({ ...current, contactPhone: event.target.value }))} aria-describedby={kind === "OSM" ? "osm-phone-help" : undefined} />
+                <Input autoComplete="tel" inputMode="tel" maxLength={32} required value={draft.contactPhone} onChange={(event) => updateDraft("contactPhone", event.target.value)} {...describeField("contactPhone", detailErrors.contactPhone, kind === "OSM" ? "osm-phone-help" : undefined)} />
+                <DetailError field="contactPhone" message={detailErrors.contactPhone} />
                 {kind === "OSM" ? <span className="block text-sm font-normal text-muted" id="osm-phone-help">เบอร์นี้จะแสดงให้ผู้ป่วยที่ อสม. ดูแลเห็น</span> : null}
               </label>
               {kind === "HOSPITAL_MEMBER" ? (
                 <label className="block space-y-2 text-sm font-semibold"><span>วิชาชีพ</span>
-                  <Select onChange={(event) => setDraft((current) => ({ ...current, profession: event.target.value }))} required value={draft.profession}>
+                  <Select {...describeField("profession", detailErrors.profession)} onChange={(event) => updateDraft("profession", event.target.value)} required value={draft.profession}>
                     <option disabled value="">เลือกวิชาชีพ</option>
                     {Object.entries(professionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </Select>
+                  <DetailError field="profession" message={detailErrors.profession} />
                 </label>
               ) : null}
               <div className="flex flex-wrap justify-between gap-3 pt-2">
                 <Button onClick={() => setRouteStep(1)} type="button" variant="secondary">ย้อนกลับ</Button>
-                <Button disabled={!readyForProvision} type="submit">ถัดไป</Button>
+                <Button disabled={!detailsFilled} type="submit">ถัดไป</Button>
               </div>
             </form>
           ) : null}

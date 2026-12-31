@@ -55,6 +55,11 @@ export function TransferServiceAreaForm({
         confirmLabel: "โอนย้าย",
       }}
       hidden={{ areaId, confirm: "true", toParentHospitalId: selected?.id ?? "" }}
+      onSuccess={() => {
+        setSelected(null);
+        setSelectedLabel(null);
+      }}
+      resetOnSuccess
       submitDisabled={selected === null}
       submitLabel="โอนย้าย"
     >

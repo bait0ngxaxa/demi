@@ -122,3 +122,40 @@ describe("LINE password form: one h1 in each state", () => {
     expect(heading()).toBe("ยังยืนยันผลการตั้งรหัสผ่านไม่ได้");
   });
 });
+
+describe("LINE password form: what was typed stays", () => {
+  const inputs = (): HTMLInputElement[] => [...container.querySelectorAll("input")];
+  const type = (...values: string[]): void => inputs().forEach((input, index) => { input.value = values[index] ?? ""; });
+  const send = async (): Promise<void> => act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
+
+  it("different passwords: the error is at the confirmation field, and both passwords stay", async () => {
+    answers({ status: "READY" });
+    await open();
+    type("correct horse battery", "correct horse batterz");
+    await send();
+
+    const [, confirmation] = inputs();
+    expect(confirmation?.getAttribute("aria-invalid")).toBe("true");
+    expect(container.querySelector(`[id="${confirmation?.getAttribute("aria-describedby")}"]`)?.textContent).toBe("รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน");
+    expect(document.activeElement).toBe(confirmation);
+    expect(inputs().map(({ value }) => value)).toEqual(["correct horse battery", "correct horse batterz"]);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("shows the busy state while the request runs, and keeps the passwords after a refusal", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ status: "READY" }))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { answer = resolve; })));
+    await open();
+    type("correct horse battery", "correct horse battery");
+    await send();
+    expect(container.querySelector("form")?.getAttribute("aria-busy")).toBe("true");
+    expect(container.textContent).toContain("กำลังตั้งรหัสผ่าน…");
+
+    await act(async () => answer(Response.json({ status: "ERROR", code: "PASSWORD_REJECTED" }, { status: 400 })));
+    expect(container.querySelector("form")?.getAttribute("aria-busy")).toBe("false");
+    expect(container.textContent).toContain("ระบบไม่ยอมรับรหัสผ่านนี้");
+    expect(inputs().map(({ value }) => value)).toEqual(["correct horse battery", "correct horse battery"]);
+  });
+});

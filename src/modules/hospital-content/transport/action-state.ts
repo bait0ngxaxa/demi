@@ -33,6 +33,7 @@ export type HospitalContentImagesActionState =
 export type HospitalContentReadActionState =
   | { status: "SUCCESS"; content: HospitalContentDetailProjection }
   | { status: "NOT_FOUND" }
+  | { status: "UNAUTHENTICATED" }
   | { status: "FORBIDDEN" }
   | { status: "UNAVAILABLE" };
 

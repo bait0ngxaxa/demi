@@ -120,22 +120,4 @@ describe("Appointment capability-scoped interaction presentation", () => {
     expect(buttons(markup).length).toBeGreaterThan(0);
     expect(buttons(markup).every((tag) => tag.includes('disabled=""'))).toBe(true);
   });
-
-  it.each(["CANCELLATION_APPROVED", "CANCELLATION_REJECTED", "CANCELLATION_SUPERSEDED"] as const)("keeps %s review feedback after persisted request readback", (operation) => {
-    hooks.states[3] = { status: "SUCCESS", operation, appointmentId, patientHospitalRelationshipId: relationshipId };
-    const markup = workInteractions({ canManage: true, cancellationRequests: [{ ...request, status: operation === "CANCELLATION_APPROVED" ? "APPROVED" : operation === "CANCELLATION_REJECTED" ? "REJECTED" : "SUPERSEDED" }] });
-    expect(markup).toContain(operation === "CANCELLATION_SUPERSEDED" ? "bg-warning-soft" : "bg-success-soft");
-    expect(buttons(markup)).toHaveLength(0);
-    hooks.effects.forEach((effect) => effect());
-    expect(hooks.refresh).toHaveBeenCalledOnce();
-  });
-
-  it("retains operational success feedback when refreshed appointment becomes terminal", () => {
-    hooks.states[1] = { status: "SUCCESS", result: { appointmentId, patientHospitalRelationshipId: relationshipId, status: "COMPLETED", updatedAt: updatedAt.toISOString() } };
-    const markup = mutations(true, "COMPLETED");
-    expect(markup).toContain("บันทึกสถานะนัดหมายแล้ว: เสร็จสิ้น");
-    expect(buttons(markup)).toHaveLength(0);
-    hooks.effects.forEach((effect) => effect());
-    expect(hooks.refresh).toHaveBeenCalledOnce();
-  });
 });

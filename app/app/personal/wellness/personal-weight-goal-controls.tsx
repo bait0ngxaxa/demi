@@ -120,7 +120,7 @@ export function PersonalWeightGoalEditor({
           aria-invalid={Boolean(state.fieldErrors?.targetWeightKg)}
           aria-describedby={`${prefix}-weight-help`}
         />
-        <p id={`${prefix}-weight-help`} className="text-sm text-text-muted">
+        <p id={`${prefix}-weight-help`} className={`text-sm ${state.fieldErrors?.targetWeightKg ? "text-danger" : "text-text-muted"}`}>
           {state.fieldErrors?.targetWeightKg ?? "ทศนิยมได้ไม่เกิน 3 ตำแหน่ง"}
         </p>
       </div>
@@ -142,7 +142,7 @@ export function PersonalWeightGoalEditor({
           aria-invalid={Boolean(state.fieldErrors?.targetDate)}
           aria-describedby={`${prefix}-date-help`}
         />
-        <p id={`${prefix}-date-help`} className="text-sm text-text-muted">
+        <p id={`${prefix}-date-help`} className={`text-sm ${state.fieldErrors?.targetDate ? "text-danger" : "text-text-muted"}`}>
           {state.fieldErrors?.targetDate ?? "วันนี้หรือวันข้างหน้า"}
         </p>
       </div>

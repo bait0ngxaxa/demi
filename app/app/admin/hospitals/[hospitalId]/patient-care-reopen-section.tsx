@@ -4,7 +4,14 @@ import { useActionState, useId, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  connectionFailureMessage,
+  useMutationActionState,
+  withConnectionFailure,
+  withUnavailableAsUnknown,
+} from "@/components/ui/mutation-action-state";
 import { Panel } from "@/components/ui/panel";
+import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PATIENT_HOSPITAL_RELATIONSHIP_REOPEN_REASON_MAX_LENGTH } from "@/modules/patient-hospital-relationship/schemas/patient-hospital-relationship-reopen-schemas";
 import {
   previewPatientCareReopenAction,
@@ -25,11 +32,14 @@ export function PatientCareReopenSection({ hospitalId }: { hospitalId: string })
   const [nationalId, setNationalId] = useState("");
   const [reopenReason, setReopenReason] = useState("");
   const [preview, previewAction, previewPending] = useActionState<PatientCareReopenPreviewState, FormData>(
-    previewPatientCareReopenAction.bind(null, hospitalId),
+    withConnectionFailure(
+      previewPatientCareReopenAction.bind(null, hospitalId),
+      (): PatientCareReopenPreviewState => ({ status: "ERROR", code: "UNAVAILABLE", message: connectionFailureMessage }),
+    ),
     { status: "IDLE" },
   );
-  const [result, reopenAction, reopenPending] = useActionState<PatientCareReopenState, FormData>(
-    reopenPatientCareAction.bind(null, hospitalId),
+  const [result, reopenAction, reopenPending, reopenUnknown] = useMutationActionState<PatientCareReopenState, FormData>(
+    withUnavailableAsUnknown(reopenPatientCareAction.bind(null, hospitalId)),
     { status: "IDLE" },
   );
   const [confirmedPreview, setConfirmedPreview] = useState<PatientCareReopenPreviewState | null>(null);
@@ -120,12 +130,16 @@ export function PatientCareReopenSection({ hospitalId }: { hospitalId: string })
               <li>หากผู้ป่วยยังไม่มีบัญชีที่ใช้งานได้และพ้นช่วงที่ลงทะเบียนเองได้แล้ว โรงพยาบาลต้องออกลิงก์เปิดใช้งานให้</li>
               <li>ประวัติการสิ้นสุดการดูแลครั้งก่อนและเหตุผลที่เปิดกลับจะถูกเก็บไว้</li>
             </ul>
-            {result.status === "ERROR" ? <Alert role="alert" variant="warning">{result.message}</Alert> : null}
+            {result.status === "ERROR" && !reopenUnknown ? <Alert role="alert" variant="warning">{result.message}</Alert> : null}
+            <UnknownOutcomeAlert
+              active={reopenUnknown}
+              recovery={{ kind: "reload", label: "โหลดหน้าใหม่", message: "โหลดหน้าใหม่ แล้วค้นหาผู้ป่วยอีกครั้งเพื่อตรวจสอบสถานะก่อนลองใหม่" }}
+            />
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className="w-full sm:w-auto" disabled={reopenPending} onClick={() => setConfirmedPreview(null)} size="compact" type="button" variant="secondary">
+              <Button className="w-full sm:w-auto" disabled={reopenPending || reopenUnknown} onClick={() => setConfirmedPreview(null)} size="compact" type="button" variant="secondary">
                 ยกเลิก
               </Button>
-              <Button className="w-full sm:w-auto" loading={reopenPending} size="compact" type="submit">
+              <Button className="w-full sm:w-auto" disabled={reopenPending || reopenUnknown} loading={reopenPending} size="compact" type="submit">
                 {reopenPending ? "กำลังเปิดการดูแล…" : "ยืนยันเปิดการดูแลอีกครั้ง"}
               </Button>
             </div>

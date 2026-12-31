@@ -50,6 +50,10 @@ export const APPOINTMENT_TIME_NOT_FUTURE_ERROR = "The appointment time must be i
 /** What the user sees for `APPOINTMENT_TIME_NOT_FUTURE_ERROR`. */
 export const APPOINTMENT_TIME_NOT_FUTURE_MESSAGE = "วันเวลานัดต้องเป็นเวลาในอนาคต";
 
+/** The ValidationError messages of an assignee who may no longer take the appointment; transports compare with them. */
+export const APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR = "The selected responsible person is not eligible for this Hospital";
+export const APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR = "The selected OSM is not eligible for this Hospital";
+
 export type AppointmentResponsiblePresentation = {
   heading: string;
   displayName: string;

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import { hospitalGovernanceMutationSchema } from "../schemas/hospital-governance-schemas";
 import { restoreHospital, suspendHospital } from "../services/hospital-governance-service";
@@ -36,7 +37,11 @@ function mapHospitalGovernanceError(error: unknown): {
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์จัดการสถานะโรงพยาบาล",

@@ -11,8 +11,11 @@ import {
   PATIENT_SELF_SESSION_EXPIRED_MESSAGE,
 } from "@/modules/patient-self/transport/patient-self-session";
 import { ApplicationError, toNeedsConfirmationState } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import {
+  APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR,
+  APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR,
   APPOINTMENT_TIME_NOT_FUTURE_ERROR,
   APPOINTMENT_TIME_NOT_FUTURE_MESSAGE,
 } from "../domain/appointment-definitions";
@@ -66,6 +69,14 @@ function mapAppointmentError(error: unknown, operation: "create" | "reschedule" 
       return { code: "INVALID_INPUT", message: APPOINTMENT_TIME_NOT_FUTURE_MESSAGE };
     }
 
+    if (error.code === "VALIDATION" && error.message === APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR) {
+      return { code: "INVALID_INPUT", message: "เจ้าหน้าที่ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือกผู้รับผิดชอบใหม่" };
+    }
+
+    if (error.code === "VALIDATION" && error.message === APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR) {
+      return { code: "INVALID_INPUT", message: "อสม. ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือก อสม. ใหม่" };
+    }
+
     if (error.code === "VALIDATION") {
       return {
         code: "INVALID_INPUT",
@@ -76,7 +87,11 @@ function mapAppointmentError(error: unknown, operation: "create" | "reschedule" 
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์จัดการนัดหมายสำหรับผู้ป่วยรายนี้",

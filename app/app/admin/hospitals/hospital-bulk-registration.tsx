@@ -1,12 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FileInput } from "@/components/ui/file-input";
-import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import {
+  connectionFailureMessage,
+  submitPreservingInput,
+  useMutationActionState,
+  withConnectionFailure,
+} from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
 import { ScrollRegion } from "@/components/ui/scroll-region";
@@ -27,6 +32,11 @@ const rowStatusCopy: Record<HospitalBulkRegistrationPreviewRowState["status"], {
   INVALID: { label: "ข้อมูลไม่ถูกต้อง", variant: "danger" },
   SIMILAR_NAME: { label: "ชื่อใกล้เคียง · ต้องยืนยัน", variant: "warning" },
 };
+
+const previewFile = withConnectionFailure<HospitalBulkRegistrationActionState, FormData>(
+  previewHospitalBulkRegistrationAction,
+  () => ({ status: "ERROR", message: connectionFailureMessage }),
+);
 
 const BLOCKING = new Set<HospitalBulkRegistrationPreviewRowState["status"]>(["INVALID"]);
 
@@ -50,7 +60,7 @@ function SimilarMatches({ row }: { row: HospitalBulkRegistrationPreviewRowState 
  */
 export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce: string }): React.JSX.Element {
   const router = useRouter();
-  const [preview, previewDispatch, previewPending] = useMutationActionState(previewHospitalBulkRegistrationAction, initialHospitalBulkRegistrationActionState);
+  const [preview, previewDispatch, previewPending] = useActionState(previewFile, initialHospitalBulkRegistrationActionState);
   const [applied, applyDispatch, applyPending, applyUnknown, resendApply] = useMutationActionState(applyHospitalBulkRegistrationAction, initialHospitalBulkRegistrationActionState);
   const handled = useRef<HospitalBulkRegistrationActionState | null>(null);
   const previewFormRef = useRef<HTMLFormElement>(null);
@@ -118,7 +128,7 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
       {preview.status === "ERROR" ? <Alert className="mt-3" role="alert" variant="danger">{preview.message}</Alert> : null}
 
       {showPreview && current.status === "PREVIEW" ? (
-        <form action={applyDispatch} className="mt-6">
+        <form action={applyDispatch} className="mt-6" onSubmit={submitPreservingInput(applyDispatch)}>
           <input name="csvText" type="hidden" value={current.csvText} />
           <input name="submissionNonce" type="hidden" value={current.submissionNonce} />
           {current.message ? <Alert className="mb-3" role="alert" variant="warning">{current.message}</Alert> : null}
@@ -134,7 +144,8 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map((row) => (
-                  <tr key={row.rowNumber}>
+                  // A confirmation belongs to the row and the names it was compared with; a new file or match starts unconfirmed.
+                  <tr key={JSON.stringify([row.rowNumber, row.name, row.similarTo.map(({ name }) => name)])}>
                     <td className="py-2 pr-3 align-top tabular-nums">{row.rowNumber}</td>
                     <td className="py-2 pr-3 align-top break-words">{row.name || "-"}<SimilarMatches row={row} /></td>
                     <td className="py-2 align-top">

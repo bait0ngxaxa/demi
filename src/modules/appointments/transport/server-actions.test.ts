@@ -38,7 +38,7 @@ vi.mock("../services/appointment-service", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: mockedRevalidatePath }));
 
-import { APPOINTMENT_TIME_NOT_FUTURE_ERROR } from "../domain/appointment-definitions";
+import { APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR, APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR, APPOINTMENT_TIME_NOT_FUTURE_ERROR } from "../domain/appointment-definitions";
 import {
   initialAppointmentActionState,
   initialAppointmentInteractionActionState,
@@ -450,6 +450,16 @@ describe("Appointment Server Actions", () => {
       code: "FORBIDDEN",
       message: "บัญชีนี้ไม่มีสิทธิ์จัดการนัดหมายสำหรับผู้ป่วยรายนี้",
     });
+  });
+
+  it.each([
+    [APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR, "เจ้าหน้าที่ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือกผู้รับผิดชอบใหม่"],
+    [APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR, "อสม. ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือก อสม. ใหม่"],
+  ])("says which assignee may no longer take the appointment (%s)", async (error, message) => {
+    mockedCreate.mockRejectedValue(new ValidationError(error));
+    mockedReschedule.mockRejectedValue(new ValidationError(error));
+    await expect(createAppointmentAction(initialAppointmentActionState, createFormData())).resolves.toEqual({ status: "ERROR", code: "INVALID_INPUT", message });
+    await expect(rescheduleAppointmentAction(initialAppointmentActionState, rescheduleFormData())).resolves.toMatchObject({ message });
   });
 
   it("H-05: tells staff that the time must be in the future, and keeps the general text for other input errors", async () => {

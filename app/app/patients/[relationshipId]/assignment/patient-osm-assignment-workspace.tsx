@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PendingSubmitButton } from "@/components/ui/pending-submit-button";
@@ -29,6 +29,7 @@ import {
   type PatientOsmAssignmentActionState,
 } from "@/modules/patient-assignment/transport/action-state";
 import type { PatientOsmCandidate } from "@/modules/patient-assignment/services/patient-osm-assignment-query-service";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 /** Thrown inside the awaited wrapper so the shared hook reports an unconfirmed outcome. */
 class UnconfirmedAssignment extends Error {}
@@ -164,7 +165,7 @@ export function PatientOsmAssignmentWorkspace({
       } else if (result.code === "CONFLICT") {
         notify.warning("ข้อมูลการมอบหมายเปลี่ยนแปลง กรุณาตรวจสอบข้อมูลล่าสุด");
         router.refresh();
-      } else if (result.code === "FORBIDDEN") {
+      } else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) {
         notify.error("ไม่มีสิทธิ์จัดการการมอบหมายผู้ป่วย");
       }
       return result;
@@ -277,7 +278,7 @@ export function PatientOsmAssignmentWorkspace({
           ) : null}
 
           {candidates.length > 0 ? (
-            <form action={assignAction} className="mt-5 space-y-4">
+            <form action={assignAction} className="mt-5 space-y-4" onSubmit={(event) => dispatchFormDataPreservingInput(event, assignAction)}>
               <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
               <label className="block space-y-2 text-sm font-semibold">
                 <span>อสม. ที่ต้องการมอบหมาย</span>

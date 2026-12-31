@@ -12,6 +12,7 @@ import type { OwnContactSetting } from "@/modules/account-settings/services/cont
 import type { OwnMedicationLineReminderPreference } from "@/modules/medications/services/medication-line-reminder-preference-service";
 import type { OwnAppointmentLineNotificationPreference } from "@/modules/appointments/services/appointment-line-notification-preference-service";
 import { saveOwnContactEmailAction, setMedicationLineRemindersAction } from "@/modules/account-settings/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 import { AppointmentNotificationPreference } from "../../line/account/appointment-notification-preference";
 
 function MedicationReminderPreference({ initial }: { initial: OwnMedicationLineReminderPreference }): React.JSX.Element {
@@ -94,7 +95,7 @@ export function ContactSettingsForm({ initial, patient }: { initial: OwnContactS
         inFlightRef.current = false;
         setMessage({ variant: "warning", text: result.message });
         if (result.code === "CONFLICT") notify.warning("ข้อมูลเปลี่ยนแปลงแล้ว โปรดโหลดข้อมูลล่าสุด");
-        else if (result.code === "FORBIDDEN") notify.error("บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า");
+        else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) notify.error("บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า");
       } else {
         setUnknownOutcome(true);
       }

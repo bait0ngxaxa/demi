@@ -57,6 +57,22 @@ export function useMutationActionState<State, Payload>(
   return [state, dispatch, pending, unknownOutcome, resendUnconfirmed];
 }
 
+class UnconfirmedOutcomeError extends Error {}
+
+/**
+ * For mutations whose server action answers `UNAVAILABLE` for any unexpected failure: the write may have committed, so
+ * `useMutationActionState` must report an unknown outcome, not a failure.
+ */
+export function withUnavailableAsUnknown<State extends { status: string; code?: string }, Payload>(
+  action: (state: State, payload: Payload) => Promise<State>,
+): (state: State, payload: Payload) => Promise<State> {
+  return async (previous, payload): Promise<State> => {
+    const result = await action(previous, payload);
+    if (result.status === "ERROR" && result.code === "UNAVAILABLE") throw new UnconfirmedOutcomeError();
+    return result;
+  };
+}
+
 /**
  * For actions that are safe to repeat (sign-in, lookups): a request that fails before the
  * server answers becomes an ordinary retryable failure state.
