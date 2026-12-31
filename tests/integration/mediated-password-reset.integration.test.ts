@@ -72,6 +72,7 @@ import {
   openLinePasswordRecovery,
   requestLinePasswordRecovery,
 } from "@/modules/line/services/line-password-recovery-service";
+import { LineFailure } from "@/modules/line/domain/line-errors";
 import { consumePasswordResetNotice } from "@/modules/account-security/services/password-reset-notice-service";
 import { provisionHospitalMember } from "@/modules/workforce/services/workforce-service";
 import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError, ValidationError } from "@/shared/errors/application-error";
@@ -315,7 +316,7 @@ function lineRecoveryDependencies(lineUserId: string) {
     recordFailure: vi.fn(async () => undefined),
   };
   const verifyIdentity = vi.fn(async (idToken: string) => {
-    if (idToken === "wrong-audience-line-token" || idToken === "expired-line-token") throw new Error("Line ID token rejected");
+    if (idToken === "wrong-audience-line-token" || idToken === "expired-line-token") throw new LineFailure("LINE_TOKEN_INVALID_OR_EXPIRED");
     return {
       subject: idToken === "other-line-account-token" ? `U${"f".repeat(32)}` : lineUserId,
       verifiedAt: now,

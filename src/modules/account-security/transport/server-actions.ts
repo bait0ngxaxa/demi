@@ -7,8 +7,8 @@ import { createApplicationCredentialUrlBuilder } from "@/lib/env/server";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { signOutCurrentSession } from "@/modules/auth/services/authentication-service";
 import { AuthProviderRateLimitedError } from "@/modules/auth/services/supabase-auth-rate-limit";
-import { PasswordPolicyRejectedError } from "@/modules/auth/domain/password-policy";
-import { PASSWORD_PROVIDER_POLICY_MESSAGE, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
+import { isPasswordPolicyIssueCode, PasswordPolicyRejectedError } from "@/modules/auth/domain/password-policy";
+import { PASSWORD_PROVIDER_POLICY_MESSAGE, passwordIssueMessage, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { CurrentPasswordRejectedError, PasswordChangeProviderRejectedError } from "../adapters/supabase-account-security-provider";
 import {
   PasswordChangeAttemptThrottledError,
@@ -16,7 +16,8 @@ import {
   PasswordChangeRecoveryPendingError,
 } from "../services/password-change-service";
 import { trustedClientIpAddress } from "@/shared/http/trusted-client-ip";
-import { ApplicationError, ConflictError, InfrastructureError, NotFoundError } from "@/shared/errors/application-error";
+import { ApplicationError, ConflictError, InfrastructureError, isKnownRefusal, NotFoundError } from "@/shared/errors/application-error";
+import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import type { ServerSearchPageResult } from "@/shared/search/server-search-result";
 
 import { ProviderIdentityRejectedError } from "../adapters/supabase-account-security-provider";
@@ -37,6 +38,7 @@ import {
   completeMediatedPasswordReset,
   getMediatedPasswordResetAvailability,
   issueMediatedPasswordReset,
+  PasswordResetReconciliationRequiredError,
   reconcileMediatedPasswordReset,
   revokeIssuedMediatedPasswordReset,
   searchMediatedPasswordResetHospitals,
@@ -44,7 +46,11 @@ import {
   type MediatedPasswordResetCandidate,
   type MediatedPasswordResetHospitalOption,
 } from "../services/mediated-password-reset-service";
-import type { MediatedPasswordResetIssueInput } from "../schemas/account-security-schemas";
+import {
+  authenticatedPasswordChangeSchema,
+  mediatedPasswordResetCompletionSchema,
+  type MediatedPasswordResetIssueInput,
+} from "../schemas/account-security-schemas";
 import type {
   AccountRecoveryAvailabilityActionState,
   AccountRecoveryCompletionActionState,
@@ -53,6 +59,38 @@ import type {
 } from "./action-state";
 
 const genericAccountError = "ไม่สามารถดำเนินการได้ กรุณาตรวจสอบข้อมูลและลองอีกครั้ง";
+const passwordMismatchMessage = "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน";
+const resetIdentityRefusedMessage = "ยืนยันตัวตนไม่สำเร็จ ลิงก์อาจหมดอายุหรือใช้ครบจำนวนครั้งแล้ว กรุณาติดต่อโรงพยาบาล";
+const resetUnconfirmed: AccountRecoveryCompletionActionState = { status: "UNCONFIRMED" };
+
+type SchemaIssue = { code?: string; path: readonly PropertyKey[]; message: string };
+
+/** The same policy issue on the confirmation is already reported on the new password. */
+function isPasswordMismatch(issue: SchemaIssue): boolean {
+  return issue.path[0] === "passwordConfirmation" && issue.code === "custom" && !isPasswordPolicyIssueCode(issue.message);
+}
+
+/** What the person typed has the wrong shape; this says nothing about the link, the account or the identity. */
+function resetFieldErrors(issues: readonly SchemaIssue[]): NonNullable<AccountRecoveryCompletionActionState["fieldErrors"]> {
+  const errors: NonNullable<AccountRecoveryCompletionActionState["fieldErrors"]> = {};
+  for (const issue of issues) {
+    switch (issue.path[0]) {
+      case "nationalId":
+        errors.nationalId ??= "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง";
+        break;
+      case "platformAdminIdentifier":
+        errors.platformAdminIdentifier ??= "กรุณากรอกรหัสเข้าสู่ระบบให้ถูกต้อง";
+        break;
+      case "newPassword":
+        errors.newPassword ??= passwordIssueMessage(issue);
+        break;
+      case "passwordConfirmation":
+        if (isPasswordMismatch(issue)) errors.passwordConfirmation ??= passwordMismatchMessage;
+        break;
+    }
+  }
+  return errors;
+}
 
 export async function changeAuthenticatedPasswordAction(
   _previousState: PasswordChangeActionState,
@@ -60,6 +98,10 @@ export async function changeAuthenticatedPasswordAction(
 ): Promise<PasswordChangeActionState> {
   try {
     const actor = await getProtectedApplicationActor();
+    const parsed = authenticatedPasswordChangeSchema.safeParse(Object.fromEntries(formData.entries()));
+    if (!parsed.success && parsed.error.issues.some(isPasswordMismatch)) {
+      return { status: "ERROR", message: "เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาตรวจสอบข้อมูล", fieldErrors: { passwordConfirmation: passwordMismatchMessage } };
+    }
     const result = await changeAuthenticatedUserPassword(actor, Object.fromEntries(formData.entries()), {
       clientIpAddress: trustedClientIpAddress(await headers()),
     });
@@ -210,7 +252,9 @@ export async function searchMediatedPasswordResetTargetsAction(
 
 export type MediatedPasswordResetAvailabilityActionResult =
   | { status: "READY"; expiresAt: string; mode: "IN_PERSON" | "ONLINE"; confirmationKind: "THAI_NATIONAL_ID" | "PLATFORM_ADMIN_IDENTIFIER" }
-  | { status: "INVALID" };
+  | { status: "INVALID" }
+  /** The link could not be checked; it may still be valid. */
+  | { status: "UNAVAILABLE" };
 
 export async function checkMediatedPasswordResetAction(token: string): Promise<MediatedPasswordResetAvailabilityActionResult> {
   try {
@@ -221,8 +265,10 @@ export async function checkMediatedPasswordResetAction(token: string): Promise<M
       mode: availability.mode,
       confirmationKind: availability.confirmationKind,
     };
-  } catch {
-    return { status: "INVALID" };
+  } catch (error: unknown) {
+    if (isKnownRefusal(error)) return { status: "INVALID" };
+    reportUnexpectedError("account-security.checkMediatedPasswordResetAction", error);
+    return { status: "UNAVAILABLE" };
   }
 }
 
@@ -230,16 +276,25 @@ export async function completeMediatedPasswordResetAction(
   _previousState: AccountRecoveryCompletionActionState,
   formData: FormData,
 ): Promise<AccountRecoveryCompletionActionState> {
+  const parsed = mediatedPasswordResetCompletionSchema.safeParse({
+    token: formData.get("token"),
+    ...(typeof formData.get("nationalId") === "string" ? { nationalId: formData.get("nationalId") } : {}),
+    ...(typeof formData.get("platformAdminIdentifier") === "string"
+      ? { platformAdminIdentifier: formData.get("platformAdminIdentifier") }
+      : {}),
+    newPassword: formData.get("newPassword"),
+    passwordConfirmation: formData.get("passwordConfirmation"),
+  });
+  if (!parsed.success) {
+    // Refused before the service: the link is not consumed and no identity attempt is counted.
+    const fieldErrors = resetFieldErrors(parsed.error.issues);
+    return Object.keys(fieldErrors).length > 0
+      ? { status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน กรุณาแก้ไขข้อมูลแล้วลองอีกครั้งด้วยลิงก์เดิม", fieldErrors }
+      : { status: "ERROR", message: resetIdentityRefusedMessage };
+  }
+
   try {
-    await completeMediatedPasswordReset({
-      token: formData.get("token"),
-      ...(typeof formData.get("nationalId") === "string" ? { nationalId: formData.get("nationalId") } : {}),
-      ...(typeof formData.get("platformAdminIdentifier") === "string"
-        ? { platformAdminIdentifier: formData.get("platformAdminIdentifier") }
-        : {}),
-      newPassword: formData.get("newPassword"),
-      passwordConfirmation: formData.get("passwordConfirmation"),
-    }, { clientIpAddress: trustedClientIpAddress(await headers()) });
+    await completeMediatedPasswordReset(parsed.data, { clientIpAddress: trustedClientIpAddress(await headers()) });
     return { status: "COMPLETED", message: "รหัสผ่านบัญชี DEMI เปลี่ยนแล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้" };
   } catch (error: unknown) {
     if (error instanceof PasswordPolicyRejectedError) {
@@ -258,7 +313,15 @@ export async function completeMediatedPasswordResetAction(
           }
         : { status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน กรุณาลองอีกครั้งด้วยลิงก์เดิม" };
     }
-    return { status: "ERROR", message: "ยืนยันตัวตนไม่สำเร็จ ลิงก์อาจหมดอายุหรือใช้ครบจำนวนครั้งแล้ว กรุณาติดต่อโรงพยาบาล" };
+    if (error instanceof PasswordResetReconciliationRequiredError) return resetUnconfirmed;
+    if (isKnownRefusal(error)) return { status: "ERROR", message: resetIdentityRefusedMessage };
+    // Every other InfrastructureError of the service comes from before the claim, or after the claim was rolled back
+    // ("The password could not be checked"): the password is unchanged and the link was not used.
+    if (error instanceof InfrastructureError) {
+      return { status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน ระบบขัดข้องชั่วคราว กรุณาลองอีกครั้งด้วยลิงก์เดิม" };
+    }
+    reportUnexpectedError("account-security.completeMediatedPasswordResetAction", error);
+    return resetUnconfirmed;
   }
 }
 

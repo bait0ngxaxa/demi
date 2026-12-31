@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
-import { ConflictError } from "@/shared/errors/application-error";
+import { ConflictError, InfrastructureError } from "@/shared/errors/application-error";
 import { LegalVersionConflictError } from "@/modules/legal/services/legal-version-reader";
 
 import {
@@ -302,6 +302,12 @@ describe("patient activation Server Actions", () => {
       status: "INVALID",
       message: "ลิงก์เปิดใช้งานไม่ถูกต้องหรือหมดอายุ",
     });
+  });
+
+  it("does not call the link invalid when the system could not check it", async () => {
+    mockedGetPatientActivationDetails.mockRejectedValue(new InfrastructureError());
+
+    await expect(getPatientActivationDetailsAction("opaque-token")).resolves.toEqual({ status: "UNAVAILABLE" });
   });
 
   it("validates password confirmation before calling the claim service", async () => {

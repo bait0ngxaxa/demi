@@ -6,6 +6,7 @@ import { getProtectedApplicationActor } from "@/modules/auth/services/applicatio
 import { ApplicationError } from "@/shared/errors/application-error";
 import { getTrustedClientIpAddress, publicSelfRegistrationJson, readBoundedJsonBody } from "@/modules/self-registration/transport/http-response";
 import {
+  CaregiverAccountClaimInvalidFieldsError,
   CaregiverAccountClaimRateLimitedError,
   CaregiverAccountClaimRejectedError,
   createCaregiverAccountFromInvitation,
@@ -65,6 +66,14 @@ export async function POST(request: Request): Promise<Response> {
         status: "ERROR",
         code: "PASSWORD_POLICY_REJECTED",
         message: passwordPolicyMessage(error.reason),
+      }, 400);
+    }
+    if (error instanceof CaregiverAccountClaimInvalidFieldsError) {
+      return publicSelfRegistrationJson({
+        status: "ERROR",
+        code: "INVALID_FIELDS",
+        fields: error.fields,
+        message: "กรุณาตรวจสอบข้อมูลที่กรอก",
       }, 400);
     }
     if (error instanceof CaregiverAccountClaimRejectedError) {

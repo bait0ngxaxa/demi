@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CharacterCount } from "@/components/ui/character-count";
 import { Input, inputClassName } from "@/components/ui/input";
+import { dispatchFormDataPreservingInput } from "@/components/ui/mutation-action-state";
 import { PatientSelfSessionExpiredAlert } from "../patient-self-session-expired-alert";
 import { MEAL_CATEGORIES, MEAL_CATEGORY_LABELS, MEAL_DESCRIPTION_MAX, MEAL_DESCRIPTION_RAW_MAX, type PersonalMealDto } from "@/modules/meals/domain/personal-meal";
 import type { MealActionState } from "@/modules/meals/transport/action-state";
@@ -76,7 +77,10 @@ export function MealEditor({ item, today, maxDate, nonce, coordination, initialD
   useEffect(() => { if (draftRef) draftRef.current = { category, occurredOn, description }; }, [draftRef, category, occurredOn, description]);
   // Retryable create conflicts/ambiguity keep the SAME nonce. Consumed creates require explicit new intent.
   const blocked = coordination.blocked || pending || state.status === "SUCCESS" || state.status === "DENIED" || state.status === "CREATE_CONSUMED" || Boolean(item && (state.status === "CONFLICT" || state.status === "UNCONFIRMED"));
-  return <form action={action} onSubmit={guardSubmit} className="space-y-4">
+  return <form action={action} onSubmit={(event) => {
+    guardSubmit(event);
+    if (!event.defaultPrevented) dispatchFormDataPreservingInput(event, action);
+  }} className="space-y-4">
     {item ? <><input type="hidden" name="entryId" value={item.id} /><input type="hidden" name="expectedUpdatedAt" value={item.updatedAt} /></> : <input type="hidden" name="submissionNonce" value={nonce} />}
     <fieldset disabled={blocked || recovering} className="space-y-4">
       <fieldset className="space-y-2" aria-invalid={Boolean(state.fieldErrors?.category)} aria-describedby={`${prefix}-category-help`}>

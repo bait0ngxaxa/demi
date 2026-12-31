@@ -79,7 +79,7 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
   const router = useRouter();
   const store = useMemo(() => createActivationTokenStore(), []);
   const token = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
-  const [preview, setPreview] = useState<WorkforceActivationPreviewState | null>(null);
+  const [preview, setPreview] = useState<Exclude<WorkforceActivationPreviewState, { status: "UNAVAILABLE" }> | null>(null);
   const [previewFailedToken, setPreviewFailedToken] = useState<string | null>(null);
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -147,9 +147,9 @@ export function WorkforceActivationForm({ legal, lineAccountUrl = null }: { lega
 
     previewWorkforceActivationAction(token).then(
       (result) => {
-        if (active) {
-          setPreview(result);
-        }
+        if (!active) return;
+        if (result.status === "UNAVAILABLE") setPreviewFailedToken(token);
+        else setPreview(result);
       },
       () => {
         if (active) {

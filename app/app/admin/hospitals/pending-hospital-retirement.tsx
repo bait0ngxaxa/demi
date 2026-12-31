@@ -65,6 +65,8 @@ export function PendingHospitalRetirement({
             destructive: true,
           }}
           hidden={{}}
+          onSuccess={() => setSelected(new Set())}
+          resetOnSuccess
           submitDisabled={count === 0 || overLimit}
           submitLabel={count === 0 ? "เลือกโรงพยาบาลก่อน" : `ถอน ${count.toLocaleString("th-TH")} แห่งออกจากรายชื่อ`}
           submitVariant="danger"

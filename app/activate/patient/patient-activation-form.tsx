@@ -86,7 +86,7 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
   const router = useRouter();
   const store = useMemo(() => createActivationTokenStore(), []);
   const token = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
-  const [details, setDetails] = useState<PatientActivationDetailsActionState | null>(null);
+  const [details, setDetails] = useState<Exclude<PatientActivationDetailsActionState, { status: "UNAVAILABLE" }> | null>(null);
   const [detailsToken, setDetailsToken] = useState<string | null>(null);
   const [detailsFailedToken, setDetailsFailedToken] = useState<string | null>(null);
   const [detailsAttempt, setDetailsAttempt] = useState(0);
@@ -151,10 +151,13 @@ export function PatientActivationForm({ legal, lineAccountUrl = null }: { legal:
 
     getPatientActivationDetailsAction(token).then(
       (result) => {
-        if (active) {
-          setDetails(result);
-          setDetailsToken(token);
+        if (!active) return;
+        if (result.status === "UNAVAILABLE") {
+          setDetailsFailedToken(token);
+          return;
         }
+        setDetails(result);
+        setDetailsToken(token);
       },
       () => {
         if (active) {

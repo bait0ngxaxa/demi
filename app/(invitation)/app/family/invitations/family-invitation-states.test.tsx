@@ -261,4 +261,54 @@ describe("creating the account", () => {
     expect(field("acceptLegal").checked).toBe(false);
     expect(state().h1).toBe("สร้างบัญชีผู้ดูแล");
   });
+
+  const errorAt = (name: string): string | null | undefined => {
+    expect(field(name).getAttribute("aria-invalid")).toBe("true");
+    return document.getElementById(field(name).getAttribute("aria-describedby") ?? "")?.textContent;
+  };
+
+  it("checks the shape before the request and shows each error at its field", async () => {
+    answerClaim({ status: "ACCEPTED" }, 201);
+    await open();
+    fillForm();
+    field("nationalId").value = "0000000000000";
+    field("familyName").value = " ";
+    field("password").value = "short";
+    await click("สร้างบัญชีและตอบรับคำเชิญ");
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(errorAt("nationalId")).toBe("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    expect(errorAt("familyName")).toBe("กรุณากรอกนามสกุล");
+    expect(errorAt("password")).toBe("รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร");
+    expect(errorAt("passwordConfirmation")).toBe("รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน");
+    expect(field("givenName").getAttribute("aria-invalid")).toBeNull();
+    expect(document.activeElement).toBe(field("nationalId"));
+  });
+
+  it.each([
+    [{ status: "ERROR", code: "INVALID_FIELDS", fields: ["nationalId"], message: "กรุณาตรวจสอบข้อมูลที่กรอก" }, "nationalId", "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง"],
+    [{ status: "ERROR", code: "PASSWORD_POLICY_REJECTED", message: "รหัสผ่านนี้เดาง่ายเกินไป" }, "password", "รหัสผ่านนี้เดาง่ายเกินไป"],
+  ])("shows a shape or password answer of the server at its field: %o", async (body, name, message) => {
+    answerClaim(body, 400);
+    await open();
+    fillForm();
+    await click("สร้างบัญชีและตอบรับคำเชิญ");
+    expect(errorAt(name)).toBe(message);
+    expect(typed()).toEqual(values);
+  });
+
+  it.each([
+    ["a lost connection", async (): Promise<Response> => { throw new TypeError("Failed to fetch"); }],
+    ["an unreadable answer", async (): Promise<Response> => new Response("<html>", { status: 200 })],
+    ["a 503", async (): Promise<Response> => Response.json({ status: "ERROR", message: "ระบบไม่พร้อม" }, { status: 503 })],
+  ])("%s: the account may exist, so signing in comes first", async (_name, respond) => {
+    vi.stubGlobal("fetch", vi.fn(respond));
+    await open();
+    fillForm();
+    await click("สร้างบัญชีและตอบรับคำเชิญ");
+    expect(state()).toEqual({ h1: "ยังยืนยันผลการสร้างบัญชีไม่ได้", step: null });
+    expect(container.textContent).toContain("หากเข้าไม่ได้ ให้เปิดลิงก์คำเชิญอีกครั้ง");
+    expect(links()).toEqual([["ลองเข้าสู่ระบบ", loginHref]]);
+    expect(container.querySelector("form")).toBeNull();
+  });
 });

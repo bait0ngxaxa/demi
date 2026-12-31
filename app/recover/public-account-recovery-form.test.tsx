@@ -4,11 +4,11 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ useActionState: vi.fn(), check: vi.fn() }));
+const mocks = vi.hoisted(() => ({ useActionState: vi.fn(), check: vi.fn(), complete: vi.fn() }));
 vi.mock("react", async (importOriginal) => ({ ...(await importOriginal<typeof import("react")>()), useActionState: mocks.useActionState }));
 vi.mock("@/modules/account-security/transport/server-actions", () => ({
   checkMediatedPasswordResetAction: mocks.check,
-  completeMediatedPasswordResetAction: vi.fn(),
+  completeMediatedPasswordResetAction: mocks.complete,
 }));
 
 import { PublicAccountRecoveryForm } from "./public-account-recovery-form";
@@ -132,6 +132,62 @@ describe("public account recovery", () => {
     expect(container.querySelector('a[href="#recover-hospital"]')?.textContent).toBe("ดูวิธีติดต่อโรงพยาบาล");
     expect(container.querySelector("#recover-hospital")?.textContent).toContain("แจ้งโรงพยาบาลที่ดูแลเพื่อยืนยันตัวตน");
   });
+
+  async function openLink(): Promise<void> {
+    await act(async () => {
+      root.render(createElement(PublicAccountRecoveryForm, { lineRecoveryAvailable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  /** The real `useActionState`, so the form runs its submit path. */
+  async function submitReset(values: Record<string, string>): Promise<void> {
+    const actual = await vi.importActual<typeof import("react")>("react");
+    mocks.useActionState.mockImplementation(actual.useActionState as never);
+    await openLink();
+    for (const [name, value] of Object.entries(values)) {
+      const input = container.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+      if (!input) throw new Error(`Missing field ${name}`);
+      input.value = value;
+    }
+    await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
+  }
+  const typed = { nationalId: "1101700203451", newPassword: "correct horse battery", passwordConfirmation: "correct horse batteries" };
+
+  it.each([["the server could not check it", () => Promise.resolve({ status: "UNAVAILABLE" })], ["the request was lost", () => Promise.reject(new TypeError("Failed to fetch"))]])(
+    "does not call the link expired when %s, and checks the same link again", async (_name, answer) => {
+      mocks.check.mockImplementationOnce(answer);
+      await openLink();
+      expect(container.querySelector("h1")?.textContent).toBe("ตรวจสอบลิงก์ไม่สำเร็จ");
+      expect(container.textContent).not.toContain("หมดอายุ");
+
+      await act(async () => container.querySelector("button")?.click());
+      expect(container.querySelector("h1")?.textContent).toBe("ตั้งรหัสผ่านใหม่");
+      expect(mocks.check.mock.calls).toEqual([["z".repeat(43)], ["z".repeat(43)]]);
+    });
+
+  it("shows a shape error at its field, focuses it and keeps everything that was typed", async () => {
+    mocks.complete.mockResolvedValue({
+      status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน", fieldErrors: { passwordConfirmation: "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน" },
+    });
+    await submitReset(typed);
+    const confirmation = container.querySelector<HTMLInputElement>('input[name="passwordConfirmation"]');
+    expect(confirmation?.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(confirmation?.getAttribute("aria-describedby") ?? "")?.textContent).toBe("รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน");
+    expect(document.activeElement).toBe(confirmation);
+    for (const [name, value] of Object.entries(typed)) expect(container.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value).toBe(value);
+  });
+
+  it.each([["the server cannot confirm the change", () => Promise.resolve({ status: "UNCONFIRMED" })], ["the answer is lost", () => Promise.reject(new TypeError("Failed to fetch"))]])(
+    "shows neither success nor failure when %s", async (_name, answer) => {
+      mocks.complete.mockImplementation(answer);
+      await submitReset({ ...typed, passwordConfirmation: typed.newPassword });
+      expect(container.querySelector("h1")?.textContent).toBe("ยังยืนยันผลการเปลี่ยนรหัสผ่านไม่ได้");
+      expect(container.textContent).toContain("ลองเข้าสู่ระบบด้วยรหัสผ่านใหม่");
+      expect(container.querySelector("form")).toBeNull();
+      expect(container.querySelector('a[href="/login"]')).not.toBeNull();
+    });
 
   it("keeps the reset form usable and marks the password field when provider policy rejects it", async () => {
     mocks.useActionState.mockReturnValue([

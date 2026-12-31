@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { changeAuthenticatedPasswordAction } from "@/modules/account-security/transport/server-actions";
 import {
@@ -19,8 +21,15 @@ export function PasswordChangeForm(): React.JSX.Element {
     initialPasswordChangeActionState,
   );
 
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (state.status === "SUCCESS") formRef.current?.reset();
+    else if (state.fieldErrors) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
+
   return (
-    <form action={formAction} className="mt-6 grid min-w-0 gap-5">
+    <form action={formAction} className="mt-6 grid min-w-0 gap-5" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
       <div className="min-w-0">
         <label className="block text-sm font-semibold text-text" htmlFor="currentPassword">
           รหัสผ่านปัจจุบัน
@@ -71,7 +80,10 @@ export function PasswordChangeForm(): React.JSX.Element {
           minLength={PASSWORD_MIN_LENGTH}
           name="passwordConfirmation"
           required
+          aria-invalid={Boolean(state.fieldErrors?.passwordConfirmation)}
+          aria-describedby={state.fieldErrors?.passwordConfirmation ? "passwordConfirmation-error" : undefined}
         />
+        {state.fieldErrors?.passwordConfirmation ? <p className="mt-1 text-sm leading-5 text-danger" id="passwordConfirmation-error" role="alert">{state.fieldErrors.passwordConfirmation}</p> : null}
       </div>
 
       {state.status === "OUTCOME_UNCERTAIN" ? (

@@ -6,7 +6,8 @@ import { createApplicationCredentialUrlBuilder } from "@/lib/env/server";
 import { isPasswordPolicyIssueCode, PasswordPolicyRejectedError } from "@/modules/auth/domain/password-policy";
 import { passwordIssueMessage, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
-import { ApplicationError } from "@/shared/errors/application-error";
+import { ApplicationError, isKnownRefusal } from "@/shared/errors/application-error";
+import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import {
   getRequestLegalChannel,
   legalAcceptanceRequiredError,
@@ -261,7 +262,11 @@ export async function getPatientActivationDetailsAction(
       hospitalName: result.hospitalName,
       activationExpiresAt: result.activationExpiresAt.toISOString(),
     };
-  } catch {
+  } catch (error: unknown) {
+    if (!isKnownRefusal(error)) {
+      reportUnexpectedError("patient-activation.getPatientActivationDetailsAction", error);
+      return { status: "UNAVAILABLE" };
+    }
     return {
       status: "INVALID",
       message: "ลิงก์เปิดใช้งานไม่ถูกต้องหรือหมดอายุ",

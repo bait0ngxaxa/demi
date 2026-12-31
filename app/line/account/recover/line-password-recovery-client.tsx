@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 
 import { PublicFormShell, PublicFormStatus, PublicFormTitle, publicFormLabelClassName } from "@/components/public-form/public-form-shell";
+import { LinkCheckFailed } from "@/components/public-form/link-check-failed";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
 import { isPasswordPolicyIssueCode, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
@@ -14,7 +15,7 @@ import { accountRecoveryTokenSchema } from "@/modules/account-security/schemas/a
 import { initializeLineAccountLiff } from "../line-recovery-panel";
 import { PasswordInput } from "@/components/ui/password-input";
 
-const openResponseSchema = z.object({ status: z.enum(["READY", "EXPIRED", "OTHER_LINE", "INELIGIBLE"]) });
+const openResponseSchema = z.object({ status: z.enum(["READY", "EXPIRED", "OTHER_LINE", "INELIGIBLE", "UNAVAILABLE"]) });
 const completeResponseSchema = z.object({
   status: z.enum(["COMPLETED", "ERROR"]),
   code: z.enum([
@@ -27,7 +28,7 @@ const completeResponseSchema = z.object({
   ]).optional(),
   passwordPolicyReason: z.string().refine(isPasswordPolicyIssueCode).optional(),
 });
-type RecoveryStatus = "LOADING" | "READY" | "EXPIRED" | "OTHER_LINE" | "INELIGIBLE" | "LINE_UNAVAILABLE" | "UNCERTAIN" | "COMPLETED";
+type RecoveryStatus = "LOADING" | "READY" | "EXPIRED" | "OTHER_LINE" | "INELIGIBLE" | "UNAVAILABLE" | "LINE_UNAVAILABLE" | "UNCERTAIN" | "COMPLETED";
 type RecoveryLocator = { token: string } | { capabilityId: string };
 
 function captureRecoveryLocatorAfterInit(): RecoveryLocator | null {
@@ -60,6 +61,9 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
   const [newPasswordError, setNewPasswordError] = useState("");
   const running = useRef(false);
   const mountGeneration = useRef(0);
+  /** Memory only: the address bar is cleaned on the first check, so a retry reads the link from here. */
+  const checkedLocator = useRef<RecoveryLocator | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const generation = mountGeneration.current + 1;
@@ -68,13 +72,14 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
 
     async function verify(): Promise<void> {
       if (!liffId) {
-        setStatus("EXPIRED");
+        setStatus("UNAVAILABLE");
         return;
       }
       try {
         await initializeLineAccountLiff(liffId);
         if (!active) return;
-        const recoveredLocator = captureRecoveryLocatorAfterInit();
+        const recoveredLocator = checkedLocator.current ?? captureRecoveryLocatorAfterInit();
+        checkedLocator.current = recoveredLocator;
         setLocator(recoveredLocator);
         if (!recoveredLocator) {
           setStatus("EXPIRED");
@@ -96,9 +101,10 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
         });
         const result = openResponseSchema.safeParse(await response.json());
         if (!active) return;
-        setStatus(response.ok && result.success ? result.data.status : "EXPIRED");
+        setStatus(result.success ? result.data.status : "UNAVAILABLE");
       } catch {
-        if (active) setStatus("EXPIRED");
+        // LIFF did not start, or the request failed: nothing is known about the link.
+        if (active) setStatus("UNAVAILABLE");
       }
     }
     void verify();
@@ -106,7 +112,7 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
       active = false;
       if (mountGeneration.current === generation) mountGeneration.current += 1;
     };
-  }, [liffId]);
+  }, [attempt, liffId]);
 
   async function complete(formData: FormData): Promise<void> {
     if (!locator || status !== "READY" || running.current || !liffId) return;
@@ -203,6 +209,16 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
             title="เปิดลิงก์ใน LINE"
             tone="info"
           >กรุณาเปิดลิงก์นี้จาก LINE ที่ได้รับข้อความ</RecoveryResult>
+        );
+      case "UNAVAILABLE":
+        return (
+          <LinkCheckFailed
+            idPrefix="line-recovery-unchecked"
+            onRetry={() => {
+              setStatus("LOADING");
+              setAttempt((current) => current + 1);
+            }}
+          />
         );
       case "EXPIRED":
         return <RecoveryResult action={<RecoveryLinks />} title="ลิงก์นี้ใช้ไม่ได้แล้ว" tone="warning">ลิงก์อาจหมดอายุ ถูกยกเลิก หรือใช้ไปแล้ว กรุณาเริ่มขอลิงก์ใหม่หรือติดต่อโรงพยาบาล</RecoveryResult>;

@@ -6,7 +6,7 @@ import { legalAcceptanceFixture, setLegalAcceptanceFields } from "../../../../te
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { signOutCurrentSession } from "@/modules/auth/services/authentication-service";
 import { WorkforceRelationshipConflictError, WORKFORCE_COMPATIBILITY_UNAVAILABLE_MESSAGE } from "@/modules/identity/services/workforce-relationship-compatibility";
-import { ForbiddenError, ConflictError } from "@/shared/errors/application-error";
+import { ForbiddenError, ConflictError, InfrastructureError } from "@/shared/errors/application-error";
 
 import {
   completeWorkforceActivation,
@@ -393,6 +393,12 @@ describe("workforce Server Actions", () => {
       status: "ERROR",
       message: (result as { message: string }).message,
     });
+  });
+
+  it("does not call the link invalid when the system could not check it", async () => {
+    mockedPreviewWorkforceActivation.mockRejectedValue(new InfrastructureError());
+
+    await expect(previewWorkforceActivationAction("one-time-token")).resolves.toEqual({ status: "UNAVAILABLE" });
   });
 
   it("exposes only the masked name, purpose and invited Hospital name from a preview", async () => {

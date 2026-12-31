@@ -22,6 +22,7 @@ import {
 import {
   caregiverAccountClaimResponseSchema,
   caregiverInvitationTokenSchema,
+  type CaregiverAccountClaimShapeField,
 } from "@/modules/family/schemas/caregiver-relationship-schemas";
 import {
   acceptCaregiverInvitationAction,
@@ -38,8 +39,9 @@ import { FAMILY_APPOINTMENT_ACCEPTANCE_TEXTS, FAMILY_APPOINTMENT_LATEST_READ_CON
 import { CAREGIVER_RESOURCE_ACCEPTANCE_TEXTS, CAREGIVER_RESOURCE_LABELS } from "@/modules/family/domain/caregiver-sharing-contract";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PersonNameText } from "@/components/ui/person-name-text";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/domain/password-policy";
-import { PASSWORD_POLICY_HINT } from "@/modules/auth/domain/password-policy-copy";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
+import { PASSWORD_POLICY_HINT, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
+import { thaiNationalIdFormatSchema } from "@/modules/identity/schemas/identity-schemas";
 import { LegalAcceptanceFields, LegalDocumentsUnavailable } from "@/components/legal/legal-acceptance-fields";
 import { LEGAL_ACCEPTANCE_REQUIRED_MESSAGE } from "@/modules/legal/domain/legal-documents";
 import { LEGAL_FORM_FIELDS } from "@/modules/legal/domain/legal-form-fields";
@@ -99,11 +101,51 @@ type InvitationTokenSnapshot =
 
 const initialInvitationTokenSnapshot: InvitationTokenSnapshot = { status: "LOADING" };
 
+type ClaimField = CaregiverAccountClaimShapeField | "password" | "acceptLegal";
+type ClaimFieldErrors = Partial<Record<ClaimField, string>>;
+
 type AccountClaimState =
   | { status: "IDLE" }
   | { status: "PENDING" }
   | { status: "ACCEPTED" }
-  | { status: "ERROR"; message: string; legal?: "VERSION_CHANGED" | "ACCEPTANCE_REQUIRED" };
+  /** The account may exist: the request or its answer was lost, or the server could not confirm the result. */
+  | { status: "UNCONFIRMED" }
+  | { status: "INVALID"; fieldErrors: ClaimFieldErrors }
+  | { status: "ERROR"; message: string; legal?: "VERSION_CHANGED" };
+
+const claimShapeMessages: Record<CaregiverAccountClaimShapeField, string> = {
+  nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง",
+  givenName: "กรุณากรอกชื่อ",
+  familyName: "กรุณากรอกนามสกุล",
+  passwordConfirmation: "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน",
+};
+
+/** Shape only; the server checks the password policy, the identity and the invitation. */
+function claimFieldErrors(formData: FormData): ClaimFieldErrors {
+  const text = (name: string): string => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const errors: ClaimFieldErrors = {};
+  if (!thaiNationalIdFormatSchema.safeParse(text("nationalId")).success) errors.nationalId = claimShapeMessages.nationalId;
+  if (!text("givenName").trim()) errors.givenName = claimShapeMessages.givenName;
+  if (!text("familyName").trim()) errors.familyName = claimShapeMessages.familyName;
+  const passwordIssue = passwordLengthIssue(text("password"));
+  if (passwordIssue) errors.password = passwordPolicyMessage(passwordIssue);
+  if (text("password") !== text("passwordConfirmation")) errors.passwordConfirmation = claimShapeMessages.passwordConfirmation;
+  // LG-D4: the required box carries the exact versions shown.
+  if (formData.get(LEGAL_FORM_FIELDS.accept) !== "on") errors.acceptLegal = LEGAL_ACCEPTANCE_REQUIRED_MESSAGE;
+  return errors;
+}
+
+/** `aria-*` of one field: the error replaces the hint while there is one. */
+function describeField(id: string, error: string | undefined, hintId?: string): { "aria-describedby"?: string; "aria-invalid"?: true } {
+  return error ? { "aria-describedby": `${id}-error`, "aria-invalid": true } : { "aria-describedby": hintId };
+}
+
+function FieldError({ id, message }: { id: string; message?: string }): React.JSX.Element | null {
+  return message ? <p className="text-sm leading-6 text-danger" id={`${id}-error`}>{message}</p> : null;
+}
 
 function CaregiverAccountClaimForm({ legal, state, onSubmit }: {
   legal: AccountCreationLegalView;
@@ -111,42 +153,55 @@ function CaregiverAccountClaimForm({ legal, state, onSubmit }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }): React.JSX.Element {
   const pending = state.status === "PENDING";
+  const formRef = useRef<HTMLFormElement>(null);
+  const errors: ClaimFieldErrors = state.status === "INVALID" ? state.fieldErrors : {};
+
+  useEffect(() => {
+    if (state.status === "INVALID") formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
+
   return (
-    <form className="space-y-5" onSubmit={onSubmit}>
+    <form className="space-y-5" noValidate onSubmit={onSubmit} ref={formRef}>
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="caregiver-claim-national-id">เลขบัตรประชาชน 13 หลัก</label>
-        <Input autoComplete="off" disabled={pending} id="caregiver-claim-national-id" inputMode="numeric" maxLength={13} name="nationalId" pattern="[0-9]{13}" required type="text" />
+        <Input {...describeField("caregiver-claim-national-id", errors.nationalId)} autoComplete="off" disabled={pending} id="caregiver-claim-national-id" inputMode="numeric" maxLength={13} name="nationalId" pattern="[0-9]{13}" required type="text" />
+        <FieldError id="caregiver-claim-national-id" message={errors.nationalId} />
       </div>
       <div className="space-y-2">
         <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
           <div className="min-w-0 space-y-2">
             <label className={publicFormLabelClassName} htmlFor="caregiver-claim-given-name">ชื่อ</label>
-            <Input aria-describedby="caregiver-claim-name-hint" autoComplete="given-name" disabled={pending} id="caregiver-claim-given-name" maxLength={120} name="givenName" required type="text" />
+            <Input {...describeField("caregiver-claim-given-name", errors.givenName, "caregiver-claim-name-hint")} autoComplete="given-name" disabled={pending} id="caregiver-claim-given-name" maxLength={120} name="givenName" required type="text" />
+            <FieldError id="caregiver-claim-given-name" message={errors.givenName} />
           </div>
           <div className="min-w-0 space-y-2">
             <label className={publicFormLabelClassName} htmlFor="caregiver-claim-family-name">นามสกุล</label>
-            <Input aria-describedby="caregiver-claim-name-hint" autoComplete="family-name" disabled={pending} id="caregiver-claim-family-name" maxLength={120} name="familyName" required type="text" />
+            <Input {...describeField("caregiver-claim-family-name", errors.familyName, "caregiver-claim-name-hint")} autoComplete="family-name" disabled={pending} id="caregiver-claim-family-name" maxLength={120} name="familyName" required type="text" />
+            <FieldError id="caregiver-claim-family-name" message={errors.familyName} />
           </div>
         </div>
         <p className="text-sm leading-6 text-text-muted" id="caregiver-claim-name-hint">ผู้ป่วยจะเห็นชื่อนี้ในรายการครอบครัว</p>
       </div>
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="caregiver-claim-password">รหัสผ่าน</label>
-        <PasswordInput aria-describedby="caregiver-claim-password-hint" autoComplete="new-password" className={inputClassName} disabled={pending} id="caregiver-claim-password" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="password" required />
-        <p className="text-sm leading-6 text-text-muted" id="caregiver-claim-password-hint">{PASSWORD_POLICY_HINT}</p>
+        <PasswordInput {...describeField("caregiver-claim-password", errors.password, "caregiver-claim-password-hint")} autoComplete="new-password" className={inputClassName} disabled={pending} id="caregiver-claim-password" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="password" required />
+        {errors.password
+          ? <FieldError id="caregiver-claim-password" message={errors.password} />
+          : <p className="text-sm leading-6 text-text-muted" id="caregiver-claim-password-hint">{PASSWORD_POLICY_HINT}</p>}
       </div>
       <div className="space-y-2">
         <label className={publicFormLabelClassName} htmlFor="caregiver-claim-password-confirmation">ยืนยันรหัสผ่าน</label>
-        <PasswordInput autoComplete="new-password" className={inputClassName} disabled={pending} id="caregiver-claim-password-confirmation" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="passwordConfirmation" required />
+        <PasswordInput {...describeField("caregiver-claim-password-confirmation", errors.passwordConfirmation)} autoComplete="new-password" className={inputClassName} disabled={pending} id="caregiver-claim-password-confirmation" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="passwordConfirmation" required />
+        <FieldError id="caregiver-claim-password-confirmation" message={errors.passwordConfirmation} />
       </div>
       <LegalAcceptanceFields
         disabled={pending}
-        error={state.status === "ERROR" && state.legal === "ACCEPTANCE_REQUIRED" ? state.message : undefined}
+        error={errors.acceptLegal}
         idPrefix="caregiver-claim"
         key={`${legal.terms.id}:${legal.privacy.id}`}
         legal={legal}
       />
-      {state.status === "ERROR" && state.legal !== "ACCEPTANCE_REQUIRED" ? (
+      {state.status === "ERROR" ? (
         <Alert role="alert" variant={state.legal === "VERSION_CHANGED" ? "warning" : "danger"}>{state.message}</Alert>
       ) : null}
       <Button className="w-full" disabled={pending} loading={pending} type="submit">
@@ -214,7 +269,7 @@ function PrimaryLink({ href, children }: { href: string; children: string }): Re
 function InvitationResult({ title, tone, statusRef, role, children, action }: {
   title: string;
   tone: "success" | "info" | "warning";
-  role?: "status";
+  role?: "status" | "alert";
   statusRef?: Ref<HTMLDivElement>;
   children?: ReactNode;
   action: ReactNode;
@@ -331,9 +386,9 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
     event.preventDefault();
     if (claim.status === "PENDING" || !token) return;
     const formData = new FormData(event.currentTarget);
-    // LG-D4: the required box carries the exact versions shown.
-    if (formData.get(LEGAL_FORM_FIELDS.accept) !== "on") {
-      setClaim({ status: "ERROR", message: LEGAL_ACCEPTANCE_REQUIRED_MESSAGE, legal: "ACCEPTANCE_REQUIRED" });
+    const fieldErrors = claimFieldErrors(formData);
+    if (Object.keys(fieldErrors).length > 0) {
+      setClaim({ status: "INVALID", fieldErrors });
       return;
     }
     setClaim({ status: "PENDING" });
@@ -355,26 +410,32 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
         credentials: "omit",
         referrerPolicy: "no-referrer",
       });
-      let payload: unknown;
-      try {
-        payload = await response.json();
-      } catch {
-        payload = null;
-      }
-      const parsed = caregiverAccountClaimResponseSchema.safeParse(payload);
+      const parsed = caregiverAccountClaimResponseSchema.safeParse(await response.json());
       if (response.ok && parsed.success && parsed.data.status === "ACCEPTED") {
         setClaim({ status: "ACCEPTED" });
-      } else if (parsed.success && parsed.data.status === "ERROR" && parsed.data.code === "LEGAL_VERSION_CHANGED") {
+        return;
+      }
+      if (response.ok || response.status >= 500 || !parsed.success || parsed.data.status !== "ERROR") {
+        setClaim({ status: "UNCONFIRMED" });
+        return;
+      }
+      const { code, fields, message } = parsed.data;
+      if (code === "LEGAL_VERSION_CHANGED") {
         // A newer Terms/Privacy version was published meanwhile: the invitation stays usable; reload and ask again.
-        setClaim({ status: "ERROR", message: parsed.data.message, legal: "VERSION_CHANGED" });
+        setClaim({ status: "ERROR", message, legal: "VERSION_CHANGED" });
         router.refresh();
-      } else if (parsed.success && parsed.data.status === "ERROR") {
-        setClaim({ status: "ERROR", message: parsed.data.message, ...(parsed.data.code === "LEGAL_ACCEPTANCE_REQUIRED" ? { legal: "ACCEPTANCE_REQUIRED" as const } : {}) });
+      } else if (code === "LEGAL_ACCEPTANCE_REQUIRED") {
+        setClaim({ status: "INVALID", fieldErrors: { acceptLegal: message } });
+      } else if (code === "PASSWORD_POLICY_REJECTED") {
+        setClaim({ status: "INVALID", fieldErrors: { password: message } });
+      } else if (code === "INVALID_FIELDS" && fields) {
+        setClaim({ status: "INVALID", fieldErrors: Object.fromEntries(fields.map((field) => [field, claimShapeMessages[field]])) });
       } else {
-        setClaim({ status: "ERROR", message: "ไม่สามารถสร้างบัญชีได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง" });
+        setClaim({ status: "ERROR", message });
       }
     } catch {
-      setClaim({ status: "ERROR", message: connectionFailureMessage });
+      // The request or its answer was lost: the account may exist.
+      setClaim({ status: "UNCONFIRMED" });
     }
   }
 
@@ -408,6 +469,15 @@ export function FamilyInvitationPreview({ legal }: { legal: AccountCreationLegal
         content: (
           <InvitationResult action={<PrimaryLink href="/login">เข้าสู่ระบบ</PrimaryLink>} role="status" statusRef={resultRef} title="สร้างบัญชีและตอบรับคำเชิญแล้ว" tone="success">
             <p>เข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้</p>
+          </InvitationResult>
+        ),
+      };
+    }
+    if (claim.status === "UNCONFIRMED" && token) {
+      return {
+        content: (
+          <InvitationResult action={<PrimaryLink href={loginHref(token)}>ลองเข้าสู่ระบบ</PrimaryLink>} role="alert" title="ยังยืนยันผลการสร้างบัญชีไม่ได้" tone="warning">
+            <p>ลองเข้าสู่ระบบด้วยเลขบัตรประชาชนและรหัสผ่านที่ตั้งไว้ก่อน หากเข้าไม่ได้ ให้เปิดลิงก์คำเชิญอีกครั้ง</p>
           </InvitationResult>
         ),
       };

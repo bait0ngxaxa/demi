@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputClassName } from "@/components/ui/input";
+import { submitPreservingInput } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -85,7 +86,7 @@ export function LegalDraftCreateForm(): React.JSX.Element {
   return (
     <Panel aria-labelledby="legal-new-draft-heading" className="space-y-4">
       <h2 className="text-lg font-semibold text-text" id="legal-new-draft-heading">สร้างร่างฉบับใหม่</h2>
-      <form action={formAction} className="space-y-4">
+      <form action={formAction} className="space-y-4" onSubmit={submitPreservingInput(formAction)}>
         <div className="space-y-2">
           <label className={labelClass} htmlFor="legal-kind">เอกสาร</label>
           <Select disabled={pending} id="legal-kind" name="kind" required>
@@ -136,7 +137,7 @@ export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }
     <div className="space-y-6">
       <Panel aria-labelledby="legal-edit-heading" className="space-y-4">
         <h2 className="text-lg font-semibold text-text" id="legal-edit-heading">แก้ไขร่าง</h2>
-        <form action={formAction} className="space-y-4" onChange={() => setEditedRevision(version.updatedAt)}>
+        <form action={formAction} className="space-y-4" onChange={() => setEditedRevision(version.updatedAt)} onSubmit={submitPreservingInput(formAction)}>
           <input name="versionId" type="hidden" value={version.id} />
           <DraftFields defaults={version} disabled={saving || publishing} />
           {state.status === "ERROR" ? <Alert variant="danger">{state.message}</Alert> : null}

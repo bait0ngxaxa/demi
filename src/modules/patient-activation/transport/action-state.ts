@@ -52,7 +52,9 @@ export type PatientActivationDetailsActionState =
       hospitalName: string;
       activationExpiresAt: string;
     }
-  | { status: "INVALID"; message: string };
+  | { status: "INVALID"; message: string }
+  /** The link could not be checked; it may still be valid. */
+  | { status: "UNAVAILABLE" };
 
 export type PatientActivationCompletionActionState =
   | { status: "IDLE" }

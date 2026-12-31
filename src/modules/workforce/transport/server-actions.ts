@@ -11,7 +11,8 @@ import { passwordIssueMessage, passwordPolicyMessage } from "@/modules/auth/doma
 import { signOutCurrentSession } from "@/modules/auth/services/authentication-service";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { WorkforceRelationshipConflictError } from "@/modules/identity/services/workforce-relationship-compatibility";
-import { ApplicationError } from "@/shared/errors/application-error";
+import { ApplicationError, isKnownRefusal } from "@/shared/errors/application-error";
+import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import {
   getRequestLegalChannel,
   legalAcceptanceRequiredError,
@@ -743,7 +744,11 @@ export async function previewWorkforceActivationAction(
   try {
     const preview = await previewWorkforceActivation(token);
     return { status: "SUCCESS", maskedName: preview.maskedName, purpose: preview.purpose, hospitalName: preview.hospitalName };
-  } catch {
+  } catch (error: unknown) {
+    if (!isKnownRefusal(error)) {
+      reportUnexpectedError("workforce.previewWorkforceActivationAction", error);
+      return { status: "UNAVAILABLE" };
+    }
     return { status: "ERROR", message: ACTIVATION_UNAVAILABLE_MESSAGE };
   }
 }
