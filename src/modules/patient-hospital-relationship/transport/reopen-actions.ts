@@ -10,6 +10,7 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import {
   PatientHospitalRelationshipReopenHospitalInactiveError,
@@ -67,7 +68,10 @@ function toErrorState(error: unknown, unavailableMessage: string): { status: "ER
   if (error instanceof ConflictError) {
     return { status: "ERROR", code: "CONFLICT", message: "ข้อมูลการดูแลเปลี่ยนแปลงแล้ว กรุณาค้นหาผู้ป่วยอีกครั้ง" };
   }
-  if (error instanceof ForbiddenError || error instanceof UnauthenticatedError) {
+  if (error instanceof UnauthenticatedError) {
+    return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+  }
+  if (error instanceof ForbiddenError) {
     return { status: "ERROR", code: "FORBIDDEN", message: "เฉพาะผู้ดูแลระบบ DEMI ที่เปิดการดูแลกลับได้" };
   }
   return { status: "ERROR", code: "UNAVAILABLE", message: unavailableMessage };

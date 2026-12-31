@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ForbiddenError, InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 const { getActor, setAppointmentPreference, setMedicationPreference } = vi.hoisted(() => ({
@@ -70,7 +71,7 @@ describe.each(actions)("$scope", ({ action, service, scope, lineMessage }) => {
 
   it("uses the existing account-settings auth message for an unauthenticated session", async () => {
     getActor.mockRejectedValue(new UnauthenticatedError());
-    expect(await action(true)).toEqual({ status: "ERROR", message: "บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า" });
+    expect(await action(true)).toEqual({ status: "ERROR", message: SESSION_EXPIRED_MESSAGE });
     expect(service).not.toHaveBeenCalled();
     expect(console.error).not.toHaveBeenCalled();
   });

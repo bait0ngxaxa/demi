@@ -1,23 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 
 import { LegalDocumentBody } from "@/components/legal/legal-document-body";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputClassName } from "@/components/ui/input";
-import { submitPreservingInput } from "@/components/ui/mutation-action-state";
+import {
+  connectionFailureMessage,
+  submitPreservingInput,
+  useMutationActionState,
+  withConnectionFailure,
+  withUnavailableAsUnknown,
+} from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
+import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { LEGAL_DOCUMENT_KINDS, LEGAL_DOCUMENT_TITLES } from "@/modules/legal/domain/legal-documents";
 import { formatLegalDateTime } from "@/modules/legal/domain/legal-views";
 import {
   CONSENT_DECISION_LABELS,
   initialLegalActionState,
   initialUserLegalHistoryState,
+  type LegalActionState,
+  type UserLegalHistoryState,
 } from "@/modules/legal/transport/legal-action-state";
 import type { AdminLegalVersionView } from "@/modules/legal/transport/legal-admin-context";
 import {
@@ -29,6 +38,16 @@ import {
 
 const labelClass = "block text-sm font-semibold text-text";
 const hintClass = "text-sm leading-6 text-text-muted";
+const createDraft = withUnavailableAsUnknown(createLegalDraftAction);
+const updateDraft = withUnavailableAsUnknown(updateLegalDraftAction);
+const publishVersion = withUnavailableAsUnknown(
+  (_state: LegalActionState, input: { versionId: string; expectedUpdatedAt: string }) => publishLegalVersionAction(input),
+);
+const lookupHistory = withConnectionFailure<UserLegalHistoryState, FormData>(
+  lookupUserLegalHistoryAction,
+  () => ({ status: "ERROR", message: connectionFailureMessage }),
+);
+const DRAFT_RELOAD_MESSAGE = "คัดลอกเนื้อหาที่พิมพ์ไว้ก่อนดูข้อมูลล่าสุด เพราะฟอร์มจะเริ่มใหม่";
 const MARKDOWN_HINT = "รองรับ # หัวข้อ, ย่อหน้าคั่นด้วยบรรทัดว่าง, รายการ - หรือ 1. และ **ตัวหนา** ข้อความอื่นแสดงตามที่พิมพ์";
 
 function DraftFields({ defaults, disabled }: { defaults?: Pick<AdminLegalVersionView, "versionLabel" | "title" | "body">; disabled: boolean }): React.JSX.Element {
@@ -74,7 +93,7 @@ function DraftFields({ defaults, disabled }: { defaults?: Pick<AdminLegalVersion
 /** `/app/admin/legal`: new draft of one kind; opens the draft for preview and publication. */
 export function LegalDraftCreateForm(): React.JSX.Element {
   const router = useRouter();
-  const [state, formAction, pending] = useActionState(createLegalDraftAction, initialLegalActionState);
+  const [state, formAction, pending, unknownOutcome] = useMutationActionState(createDraft, initialLegalActionState);
 
   useEffect(() => {
     if (state.status === "SUCCESS" && state.versionId) {
@@ -94,8 +113,9 @@ export function LegalDraftCreateForm(): React.JSX.Element {
           </Select>
         </div>
         <DraftFields disabled={pending} />
-        {state.status === "ERROR" ? <Alert variant="danger">{state.message}</Alert> : null}
-        <Button disabled={pending} loading={pending} type="submit">{pending ? "กำลังสร้าง..." : "สร้างร่าง"}</Button>
+        {state.status === "ERROR" && !unknownOutcome ? <Alert variant="danger">{state.message}</Alert> : null}
+        <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "reload", message: DRAFT_RELOAD_MESSAGE }} />
+        <Button disabled={pending || unknownOutcome} loading={pending} type="submit">{pending ? "กำลังสร้าง..." : "สร้างร่าง"}</Button>
       </form>
     </Panel>
   );
@@ -104,10 +124,10 @@ export function LegalDraftCreateForm(): React.JSX.Element {
 /** Draft editor + preview of the saved text + publish with confirmation (LG-D3). */
 export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }): React.JSX.Element {
   const router = useRouter();
-  const [state, formAction, saving] = useActionState(updateLegalDraftAction, initialLegalActionState);
+  const [state, formAction, saving, saveUnknown] = useMutationActionState(updateDraft, initialLegalActionState);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [publishing, startPublish] = useTransition();
-  const [publishError, setPublishError] = useState<string | null>(null);
+  const [publishState, publish, publishing, publishUnknown] = useMutationActionState(publishAndAnnounce, initialLegalActionState);
+  const locked = saving || publishing || saveUnknown || publishUnknown;
   // Unsaved edits belong to the revision they were made on; a saved revision (new updatedAt) clears them.
   const [editedRevision, setEditedRevision] = useState<string | null>(null);
   const dirty = editedRevision === version.updatedAt;
@@ -119,18 +139,17 @@ export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }
     }
   }, [router, state]);
 
-  function publish(): void {
-    setPublishError(null);
-    startPublish(async () => {
-      const result = await publishLegalVersionAction({ versionId: version.id, expectedUpdatedAt: version.updatedAt });
-      setConfirmOpen(false);
+  async function publishAndAnnounce(previous: LegalActionState, input: { versionId: string; expectedUpdatedAt: string }): Promise<LegalActionState> {
+    try {
+      const result = await publishVersion(previous, input);
       if (result.status === "SUCCESS") {
         notify.success("ประกาศใช้แล้ว");
         router.refresh();
-        return;
       }
-      if (result.status === "ERROR") setPublishError(result.message);
-    });
+      return result;
+    } finally {
+      setConfirmOpen(false);
+    }
   }
 
   return (
@@ -140,8 +159,9 @@ export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }
         <form action={formAction} className="space-y-4" onChange={() => setEditedRevision(version.updatedAt)} onSubmit={submitPreservingInput(formAction)}>
           <input name="versionId" type="hidden" value={version.id} />
           <DraftFields defaults={version} disabled={saving || publishing} />
-          {state.status === "ERROR" ? <Alert variant="danger">{state.message}</Alert> : null}
-          <Button disabled={!dirty || saving || publishing} loading={saving} type="submit" variant="secondary">{saving ? "กำลังบันทึก..." : "บันทึกร่าง"}</Button>
+          {state.status === "ERROR" && !saveUnknown ? <Alert variant="danger">{state.message}</Alert> : null}
+          <UnknownOutcomeAlert active={saveUnknown} recovery={{ kind: "reload", message: DRAFT_RELOAD_MESSAGE }} />
+          <Button disabled={!dirty || locked} loading={saving} type="submit" variant="secondary">{saving ? "กำลังบันทึก..." : "บันทึกร่าง"}</Button>
         </form>
       </Panel>
 
@@ -149,11 +169,12 @@ export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text" id="legal-preview-heading">ตัวอย่างฉบับที่บันทึกแล้ว</h2>
           {version.publicationDisabled ? <Alert variant="warning">ปิดรับความยินยอมทางการตลาด บันทึกร่างได้แต่ยังประกาศใช้ไม่ได้</Alert> : (
-            <Button disabled={dirty || saving || publishing} onClick={() => setConfirmOpen(true)}>ประกาศใช้ฉบับนี้</Button>
+            <Button disabled={dirty || locked} onClick={() => setConfirmOpen(true)}>ประกาศใช้ฉบับนี้</Button>
           )}
         </div>
         {dirty ? <Alert variant="warning">มีการแก้ไขที่ยังไม่บันทึก บันทึกร่างก่อนเพื่อดูตัวอย่างและประกาศใช้</Alert> : null}
-        {publishError ? <Alert variant="danger">{publishError}</Alert> : null}
+        {publishState.status === "ERROR" && !publishUnknown ? <Alert variant="danger">{publishState.message}</Alert> : null}
+        <UnknownOutcomeAlert active={publishUnknown} recovery={{ kind: "reload" }} />
         <div className="rounded-panel border border-border bg-surface px-5 py-5 sm:px-7">
           <h3 className="text-xl font-bold tracking-[-0.02em] text-text">{version.title}</h3>
           <p className="mt-1 text-sm text-text-muted">ฉบับ {version.versionLabel} · บันทึกล่าสุด {formatLegalDateTime(version.updatedAt)}</p>
@@ -168,7 +189,7 @@ export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }
           ? "ผู้ใช้ทุกคนจะเห็นแถบแจ้งให้ยอมรับฉบับใหม่ในการตั้งค่า โดยยังใช้งานได้ตามปกติ"
           : "ความยินยอมที่ผู้ใช้ให้ไว้กับฉบับเดิมยังคงอยู่ และจะแสดงว่ามีเวอร์ชันใหม่"}
         onCancel={() => setConfirmOpen(false)}
-        onConfirm={publish}
+        onConfirm={() => startTransition(() => publish({ versionId: version.id, expectedUpdatedAt: version.updatedAt }))}
         open={confirmOpen}
         pending={publishing}
         pendingLabel="กำลังประกาศใช้..."
@@ -180,14 +201,14 @@ export function LegalDraftEditor({ version }: { version: AdminLegalVersionView }
 
 /** DPO request support: one User's acceptance and consent history by exact national ID (every lookup audited). */
 export function UserLegalHistoryLookup(): React.JSX.Element {
-  const [state, formAction, pending] = useActionState(lookupUserLegalHistoryAction, initialUserLegalHistoryState);
+  const [state, formAction, pending] = useActionState(lookupHistory, initialUserLegalHistoryState);
   return (
     <Panel aria-labelledby="legal-history-lookup-heading" className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold text-text" id="legal-history-lookup-heading">ประวัติการยอมรับและความยินยอมของผู้ใช้</h2>
         <p className={hintClass}>สำหรับคำขอของเจ้าของข้อมูลหรือ DPO ค้นหาด้วยเลขบัตรประชาชนแบบตรงตัว ระบบบันทึกการค้นหาทุกครั้ง</p>
       </div>
-      <form action={formAction} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <form action={formAction} className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submitPreservingInput(formAction)}>
         <div className="min-w-0 flex-1 space-y-2">
           <label className={labelClass} htmlFor="legal-history-national-id">เลขบัตรประชาชน</label>
           <input autoComplete="off" className={inputClassName} disabled={pending} id="legal-history-national-id" inputMode="numeric" maxLength={17} name="nationalId" required />

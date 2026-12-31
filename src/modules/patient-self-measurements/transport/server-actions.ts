@@ -21,19 +21,20 @@ export type PatientSelfMeasurementActionState =
   | { status: "SUCCESS"; message: string }
   | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; loginHref?: string };
 
-function errorMessage(error: unknown, fallback: string): string {
+function errorMessage(error: unknown, operation: "create" | "delete", fallback: string): string {
   if (error instanceof ApplicationError) {
     if (error.code === "VALIDATION") return "กรุณาตรวจสอบค่าที่บันทึกและวันเวลา หากบันทึกน้ำตาลให้ใช้หน่วย mg/dL (ไม่เป็นอนาคตและไม่เกิน 1 ปีย้อนหลัง)";
     if (error.code === "FORBIDDEN") return "บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลนี้";
     if (error.code === "UNAUTHENTICATED") return PATIENT_SELF_SESSION_EXPIRED_MESSAGE;
     if (error.code === "NOT_FOUND") return "ไม่พบรายการนี้";
+    if (error.code === "CONFLICT" && operation === "create") return "ยังไม่ได้บันทึก เพราะมีการบันทึกอื่นพร้อมกัน กรุณาลองใหม่อีกครั้ง";
     if (error.code === "CONFLICT") return "รายการนี้ลบไม่ได้แล้ว (ลบได้ภายใน 24 ชั่วโมงหลังบันทึก)";
   }
   return fallback;
 }
 
-async function errorState(error: unknown, fallback: string): Promise<PatientSelfMeasurementActionState> {
-  const message = errorMessage(error, fallback);
+async function errorState(error: unknown, operation: "create" | "delete", fallback: string): Promise<PatientSelfMeasurementActionState> {
+  const message = errorMessage(error, operation, fallback);
   const recovery = error instanceof ApplicationError && error.code === "VALIDATION" ? "RECOVERABLE" : "CRITICAL";
 
   return error instanceof ApplicationError && error.code === "UNAUTHENTICATED"
@@ -51,7 +52,7 @@ export async function createOwnPatientSelfMeasurementAction(
     revalidatePath("/app/personal/measurements");
     return { status: "SUCCESS", message: result.outcome === "REPLAY" ? "บันทึกรายการนี้ไว้แล้ว" : "บันทึกแล้ว" };
   } catch (error: unknown) {
-    return errorState(error, "บันทึกไม่ได้ กรุณาลองใหม่อีกครั้ง");
+    return errorState(error, "create", "บันทึกไม่ได้ กรุณาลองใหม่อีกครั้ง");
   }
 }
 
@@ -65,6 +66,6 @@ export async function deleteOwnPatientSelfMeasurementAction(
     revalidatePath("/app/personal/measurements");
     return { status: "SUCCESS", message: "ลบรายการแล้ว" };
   } catch (error: unknown) {
-    return errorState(error, "ลบไม่ได้ กรุณาลองใหม่อีกครั้ง");
+    return errorState(error, "delete", "ลบไม่ได้ กรุณาลองใหม่อีกครั้ง");
   }
 }

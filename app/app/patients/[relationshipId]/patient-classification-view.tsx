@@ -21,6 +21,7 @@ import {
 } from "@/modules/patient-classification/transport/action-state";
 import { setPatientClassificationAction } from "@/modules/patient-classification/transport/server-actions";
 import type { PatientClassificationPageContext } from "@/modules/patient-classification/services/patient-classification-query-service";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 type PatientClassificationViewProps = {
   context: PatientClassificationPageContext;
@@ -121,7 +122,7 @@ export function PatientClassificationView({
       } else if (result.code === "CONFLICT") {
         notify.warning("สถานะผู้ป่วยเปลี่ยนแปลงแล้ว กรุณาตรวจสอบข้อมูลล่าสุด");
         router.refresh();
-      } else if (result.code === "FORBIDDEN") {
+      } else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) {
         notify.error("ไม่มีสิทธิ์เปลี่ยนสถานะผู้ป่วยนี้");
       }
       return result;

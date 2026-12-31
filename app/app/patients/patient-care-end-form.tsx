@@ -15,6 +15,7 @@ import {
   type PatientHospitalRelationshipEndActionState,
   type PatientHospitalRelationshipEndVerification,
 } from "@/modules/patient-hospital-relationship/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 /** Thrown inside the awaited wrapper so the shared hook reports an unconfirmed outcome. */
 class UnconfirmedCareEnd extends Error {}
@@ -53,7 +54,7 @@ export function PatientCareEndForm({ relationshipId, hospitalId, hospitalName }:
       if (mounted.current) {
         if (result.code === "CONFLICT") {
           notify.warning("สถานะผู้ป่วยเปลี่ยนแปลงแล้ว กรุณาโหลดหน้าใหม่");
-        } else if (result.code === "FORBIDDEN") {
+        } else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) {
           notify.error("เฉพาะแอดมินโรงพยาบาลที่สิ้นสุดการดูแลผู้ป่วยได้");
         }
       }

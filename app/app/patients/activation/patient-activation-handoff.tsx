@@ -19,6 +19,7 @@ import {
   type PatientActivationIssueActionState,
 } from "@/modules/patient-activation/transport/action-state";
 import { issuePatientActivationAction } from "@/modules/patient-activation/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 type PatientActivationHandoffProps = {
   /** Reports whether this handoff holds an unhandled one-time link or an unresolved request. */
@@ -155,7 +156,7 @@ export function PatientActivationHandoff({
           }
           if (feedback && result.code === "CONFLICT") {
             notify.warning("ไม่สามารถออกลิงก์ได้ กรุณาตรวจสอบสถานะผู้ป่วย");
-          } else if (feedback && result.code === "FORBIDDEN") {
+          } else if (feedback && result.code === "FORBIDDEN" && !isSessionExpired(result)) {
             notify.error("ไม่มีสิทธิ์ออกลิงก์เปิดใช้งานในโรงพยาบาลนี้");
           }
           return result;

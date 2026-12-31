@@ -59,6 +59,9 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [newPasswordError, setNewPasswordError] = useState("");
+  const [confirmationError, setConfirmationError] = useState("");
+  const newPasswordRef = useRef<HTMLDivElement>(null);
+  const confirmationRef = useRef<HTMLDivElement>(null);
   const running = useRef(false);
   const mountGeneration = useRef(0);
   /** Memory only: the address bar is cleaned on the first check, so a retry reads the link from here. */
@@ -121,9 +124,11 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
     // Length only on the client; the blocklist and personal-information checks run on the server (ADR-0030).
     const passwordIssue = typeof newPassword === "string" ? passwordLengthIssue(newPassword) : "PASSWORD_TOO_SHORT";
     setNewPasswordError(passwordIssue ? passwordPolicyMessage(passwordIssue) : "");
+    const mismatch = typeof passwordConfirmation !== "string" || passwordConfirmation !== newPassword;
+    setConfirmationError(mismatch ? "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน" : "");
     setMessage("");
-    if (passwordIssue || typeof passwordConfirmation !== "string" || passwordConfirmation !== newPassword) {
-      if (typeof passwordConfirmation !== "string" || passwordConfirmation !== newPassword) setMessage("รหัสผ่านใหม่และการยืนยันต้องตรงกัน");
+    if (passwordIssue || mismatch) {
+      (passwordIssue ? newPasswordRef : confirmationRef).current?.querySelector("input")?.focus();
       return;
     }
     running.current = true;
@@ -238,8 +243,17 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
         return (
           <>
             <PublicFormTitle>ตั้งรหัสผ่านใหม่</PublicFormTitle>
-            <form action={complete} className="mt-6 space-y-5" aria-busy={busy}>
-              <div className="space-y-2">
+            <form
+              action={complete}
+              aria-busy={busy}
+              className="mt-6 space-y-5"
+              onSubmit={(event) => {
+                // Outside a transition, so the busy state shows at once; without a reset, so both passwords stay.
+                event.preventDefault();
+                void complete(new FormData(event.currentTarget));
+              }}
+            >
+              <div className="space-y-2" ref={newPasswordRef}>
                 <label className={publicFormLabelClassName} htmlFor="line-recovery-new-password">รหัสผ่านใหม่</label>
                 <PasswordInput
                   autoComplete="new-password"
@@ -256,9 +270,20 @@ export function LinePasswordRecoveryClient({ liffId }: { liffId: string | null }
                   ? <p id="line-recovery-password-error" className="text-sm leading-6 text-danger">{newPasswordError}</p>
                   : <p id="line-recovery-password-hint" className="text-sm leading-6 text-text-muted">{PASSWORD_POLICY_HINT}</p>}
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2" ref={confirmationRef}>
                 <label className={publicFormLabelClassName} htmlFor="line-recovery-password-confirmation">ยืนยันรหัสผ่านใหม่</label>
-                <PasswordInput autoComplete="new-password" className={inputClassName} id="line-recovery-password-confirmation" maxLength={PASSWORD_MAX_LENGTH} minLength={PASSWORD_MIN_LENGTH} name="passwordConfirmation" required />
+                <PasswordInput
+                  autoComplete="new-password"
+                  aria-describedby={confirmationError ? "line-recovery-password-confirmation-error" : undefined}
+                  aria-invalid={confirmationError ? true : undefined}
+                  className={inputClassName}
+                  id="line-recovery-password-confirmation"
+                  maxLength={PASSWORD_MAX_LENGTH}
+                  minLength={PASSWORD_MIN_LENGTH}
+                  name="passwordConfirmation"
+                  required
+                />
+                {confirmationError ? <p id="line-recovery-password-confirmation-error" className="text-sm leading-6 text-danger">{confirmationError}</p> : null}
               </div>
               {message ? <p className="text-sm leading-6 text-danger" role="alert">{message}</p> : null}
               <Button className="w-full" loading={busy} type="submit">{busy ? "กำลังตั้งรหัสผ่าน…" : "ยืนยันและตั้งรหัสผ่าน"}</Button>

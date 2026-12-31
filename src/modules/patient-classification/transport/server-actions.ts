@@ -9,6 +9,7 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import { setPatientClassificationRequestSchema } from "../schemas/patient-classification-schemas";
 import { setPatientClassification } from "../services/patient-classification-service";
@@ -28,6 +29,10 @@ function mapClassificationError(error: unknown): {
       code: "FORBIDDEN",
       message: "ไม่พบผู้ป่วยหรือไม่อยู่ในขอบเขตที่บัญชีนี้เข้าถึงได้",
     };
+  }
+
+  if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") {
+    return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
   }
 
   if (error instanceof ForbiddenError) {

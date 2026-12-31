@@ -18,6 +18,7 @@ import {
   restoreHospitalAction,
   suspendHospitalAction,
 } from "@/modules/hospital-governance/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 const useCommittedLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -204,7 +205,7 @@ export function HospitalGovernanceControls({
 
         if (result.code === "CONFLICT") {
           notify.warning("สถานะโรงพยาบาลเปลี่ยนแปลงแล้ว โปรดโหลดข้อมูลล่าสุด");
-        } else if (result.code === "FORBIDDEN") {
+        } else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) {
           notify.error("ไม่มีสิทธิ์จัดการสถานะโรงพยาบาล");
         }
 

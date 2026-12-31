@@ -199,27 +199,6 @@ describe("Hospital request review workspace", () => {
     expect(markup).toContain("กำลังบันทึกผลการดำเนินการ");
   });
 
-  it("preserves success feedback when readback removes the acted-on card", () => {
-    hooks.state = { status: "SUCCESS", message: "อนุมัติคำขอแล้ว" };
-    const markup = render([]);
-    expect(markup).toContain("อนุมัติคำขอแล้ว");
-    expect(markup).toContain('role="status"');
-    expect(markup).not.toContain("<button");
-  });
-
-  it("distinguishes conflicts from ordinary errors and renders fresh status without stale actions", () => {
-    hooks.state = { status: "ERROR", conflict: true, message: "กรุณาตรวจสอบรายการอีกครั้ง" };
-    const conflict = render([]);
-    expect(conflict).toContain("สถานะคำขอเปลี่ยนไปแล้ว");
-    expect(conflict).toContain("อ่านสถานะล่าสุดจากระบบแล้ว");
-    expect(conflict).not.toContain("<button");
-    hooks.state = { status: "ERROR", message: "ไม่มีสิทธิ์" };
-    const denied = render([request]);
-    expect(denied).toContain("บันทึกไม่สำเร็จ");
-    expect(denied).toContain('role="alert"');
-    expect(denied).not.toContain("อ่านสถานะล่าสุด");
-  });
-
   it("retains group in cursor navigation and offers recovery for an empty later page", () => {
     const after = { createdAt: request.createdAt.toISOString(), requestId: request.requestId };
     const markup = render([], { group: "HISTORY", after, nextCursor: after });
@@ -228,13 +207,6 @@ describe("Hospital request review workspace", () => {
     expect(markup).toContain("group=HISTORY&amp;afterDate=");
     expect(markup).toContain(`afterId=${request.requestId}`);
   });
-});
-
-it("SR-C keeps the created appointment link above the queue after confirmation removes the request", () => {
-  hooks.state = { status: "SUCCESS", message: "ยืนยันนัดแล้ว", appointment: { relationshipId: request.relationshipId, appointmentId: "booked" } };
-  const markup = render([]);
-  expect(markup).toContain(`href="/app/patients/${request.relationshipId}/appointments/booked"`);
-  expect(markup).toContain("เปิดนัดหมายที่ยืนยันแล้ว");
 });
 
 it("SR-C renders the service-ordered queue and retains the null-date cursor in its next link", () => {

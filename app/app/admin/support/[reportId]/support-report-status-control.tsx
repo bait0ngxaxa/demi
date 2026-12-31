@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { updateSupportReportStatusAction } from "@/modules/support/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 type SupportReportStatus = "NEW" | "ACKNOWLEDGED" | "RESOLVED";
 
@@ -77,7 +78,7 @@ export function SupportReportStatusControl({ reportId, updatedAt, status }: { re
         if (!inScope) return;
         setError(result.message);
         if (result.code === "CONFLICT") notify.warning("สถานะรายงานเปลี่ยนแปลงแล้ว กรุณาโหลดข้อมูลล่าสุด");
-        else if (result.code === "FORBIDDEN") notify.error("ไม่มีสิทธิ์จัดการรายงานนี้");
+        else if (result.code === "FORBIDDEN" && !isSessionExpired(result)) notify.error("ไม่มีสิทธิ์จัดการรายงานนี้");
         return;
       }
       // UNAVAILABLE, an unexpected IDLE, or a success for another report proves nothing about this transition.

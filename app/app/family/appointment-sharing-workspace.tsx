@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { SavedRecordActions, SavedRecordCard } from "../personal/saved-record-card";
@@ -42,9 +42,13 @@ function Feedback({ state }: { state: FamilyMutationActionState }): React.JSX.El
 
 function ProposeForm({ relationships, hospitals }: { relationships: readonly FamilyRelationshipManagementItem[]; hospitals: NonNullable<AppointmentGrantManagement["patient"]>["hospitals"] }): React.JSX.Element {
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState(proposeAppointmentGrantAction, initialFamilyMutationActionState);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.status === "SUCCESS") formRef.current?.reset();
+  }, [state]);
   const active = relationships.filter((row) => row.status === "ACTIVE");
   if (!active.length || !hospitals.length) return <p className="mt-3 text-sm text-text-muted">ต้องมีผู้ดูแลที่เชื่อมแล้วก่อน จึงจะแชร์นัดหมายได้</p>;
-  return <form action={action} className="mt-4 space-y-4">
+  return <form action={action} className="mt-4 space-y-4" onSubmit={submitPreservingInput(action)} ref={formRef}>
     <div className="space-y-2"><label htmlFor="appointment-caregiver" className="block text-sm font-semibold">ผู้ดูแลที่คุณอนุญาต</label>
       <Select id="appointment-caregiver" name="caregiverRelationshipId" required disabled={pending} defaultValue="">
         <option value="" disabled>เลือกผู้ดูแล</option>
@@ -170,9 +174,13 @@ function UpgradeGrant({ grant, scope, fields }: { grant: AppointmentGrantManagem
 
 function ProposeResourceForm({ relationships, resources }: { relationships: readonly FamilyRelationshipManagementItem[]; resources: ResourceGrantManagement["availableResources"] }): React.JSX.Element | null {
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState(proposeResourceGrantAction, initialFamilyMutationActionState);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.status === "SUCCESS") formRef.current?.reset();
+  }, [state]);
   const active = relationships.filter((row) => row.status === "ACTIVE");
   if (!active.length || !resources.length) return null;
-  return <form action={action} className="mt-4 space-y-4">
+  return <form action={action} className="mt-4 space-y-4" onSubmit={submitPreservingInput(action)} ref={formRef}>
     <div className="space-y-2"><label htmlFor="resource-caregiver" className="block text-sm font-semibold">ผู้ดูแล</label>
       <Select id="resource-caregiver" name="caregiverRelationshipId" required disabled={pending} defaultValue="">
         <option value="" disabled>เลือกผู้ดูแล</option>

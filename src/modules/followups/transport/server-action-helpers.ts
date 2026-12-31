@@ -1,5 +1,6 @@
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { CONFIRM_WARNINGS_FIELD, confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 
 import { FollowupProgressIncompleteError } from "../domain/followup-progress-coverage";
@@ -211,7 +212,11 @@ export function mapFollowupError(error: unknown): {
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์บันทึกการติดตามผลสำหรับผู้ป่วยรายนี้",

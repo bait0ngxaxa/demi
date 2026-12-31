@@ -11,6 +11,7 @@ vi.mock("../services/support-report-service", async () => {
 });
 
 import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { SUPPORT_REPORT_SUBMIT_FORBIDDEN_MESSAGE } from "../domain/support-report-messages";
 import { createSupportReportAction, updateSupportReportStatusAction } from "./server-actions";
 
@@ -21,15 +22,15 @@ describe("createSupportReportAction refusals", () => {
   });
 
   it.each([
-    ["a refused submitter or out-of-scope Hospital", () => mocks.create.mockRejectedValue(new ForbiddenError())],
-    ["an unauthenticated request", () => mocks.getActor.mockRejectedValue(new UnauthenticatedError())],
-  ])("returns the single shared FORBIDDEN message for %s", async (_label, arrange) => {
+    ["the shared refusal for a refused submitter or out-of-scope Hospital", () => mocks.create.mockRejectedValue(new ForbiddenError()), SUPPORT_REPORT_SUBMIT_FORBIDDEN_MESSAGE],
+    ["the expired-session message for an unauthenticated request", () => mocks.getActor.mockRejectedValue(new UnauthenticatedError()), SESSION_EXPIRED_MESSAGE],
+  ])("returns FORBIDDEN with %s", async (_label, arrange, message) => {
     arrange();
 
     await expect(createSupportReportAction({ category: "BUG", message: "ทดสอบ" })).resolves.toEqual({
       status: "ERROR",
       code: "FORBIDDEN",
-      message: SUPPORT_REPORT_SUBMIT_FORBIDDEN_MESSAGE,
+      message,
     });
   });
 

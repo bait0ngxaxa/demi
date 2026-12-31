@@ -1,4 +1,5 @@
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import { PATIENT_BASELINE_LOCKED_NOTICE, PATIENT_BASELINE_LOCKED_MESSAGE } from "../domain/patient-baseline-edit-lock";
 
@@ -135,7 +136,11 @@ export function mapPatientBaselineError(error: unknown): {
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED" || error.code === "NOT_FOUND") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN" || error.code === "NOT_FOUND") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลตั้งต้นสำหรับผู้ป่วยรายนี้",

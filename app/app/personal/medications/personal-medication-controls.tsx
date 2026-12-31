@@ -102,10 +102,10 @@ export function MedicationEditor({ item, coordination, initialDraft, draftRef, o
     <fieldset disabled={Boolean(blocked)} className="space-y-4">
       <div className="space-y-2"><label className="block text-sm font-medium" htmlFor={`${prefix}-name`}>ชื่อยา</label>
         <Input id={`${prefix}-name`} name="medicationName" required maxLength={MEDICATION_NAME_RAW_MAX_LENGTH} value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(state.fieldErrors?.medicationName)} aria-describedby={`${prefix}-name-help`} />
-        {state.fieldErrors?.medicationName ? <p id={`${prefix}-name-help`} className="text-sm text-text-muted">{state.fieldErrors.medicationName}</p> : <CharacterCount id={`${prefix}-name-help`} value={name} max={MEDICATION_NAME_MAX_LENGTH} collapseWhitespace />}</div>
+        {state.fieldErrors?.medicationName ? <p id={`${prefix}-name-help`} className="text-sm text-danger">{state.fieldErrors.medicationName}</p> : <CharacterCount id={`${prefix}-name-help`} value={name} max={MEDICATION_NAME_MAX_LENGTH} collapseWhitespace />}</div>
       <div className="space-y-2"><label className="block text-sm font-medium" htmlFor={`${prefix}-instruction`}>ข้อความประกอบ (ไม่บังคับ)</label>
         <textarea id={`${prefix}-instruction`} name="instructionText" className={`${inputClassName} py-3`} rows={4} maxLength={INSTRUCTION_TEXT_RAW_MAX_LENGTH} value={instruction} onChange={(event) => setInstruction(event.target.value)} aria-invalid={Boolean(state.fieldErrors?.instructionText)} aria-describedby={`${prefix}-instruction-help`} />
-        {state.fieldErrors?.instructionText ? <p id={`${prefix}-instruction-help`} className="text-sm text-text-muted">{state.fieldErrors.instructionText}</p> : <CharacterCount id={`${prefix}-instruction-help`} value={instruction} max={INSTRUCTION_TEXT_MAX_LENGTH} />}</div>
+        {state.fieldErrors?.instructionText ? <p id={`${prefix}-instruction-help`} className="text-sm text-danger">{state.fieldErrors.instructionText}</p> : <CharacterCount id={`${prefix}-instruction-help`} value={instruction} max={INSTRUCTION_TEXT_MAX_LENGTH} />}</div>
       {!item ? <section className="space-y-3 border-t border-border pt-4" aria-labelledby={`${prefix}-times-heading`}>
         <h3 id={`${prefix}-times-heading`} className="text-lg font-semibold">เวลาที่ต้องการแจ้งเตือน</h3>
         <div className="flex flex-wrap gap-2" aria-label="เวลาแนะนำ">

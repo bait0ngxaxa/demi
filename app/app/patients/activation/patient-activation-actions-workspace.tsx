@@ -32,6 +32,7 @@ import {
   type PatientActivationCandidateState,
   type PatientActivationLookupActionState,
 } from "@/modules/patient-activation/transport/action-state";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 import { PatientActivationHandoff } from "./patient-activation-handoff";
 
@@ -132,6 +133,7 @@ export function PatientActivationActionsWorkspace({
     if (
       result.status === "ERROR" &&
       result.code === "FORBIDDEN" &&
+      !isSessionExpired(result) &&
       typeof submittedHospitalId === "string" &&
       feedbackScope.isCurrent(submittedHospitalId)
     ) {

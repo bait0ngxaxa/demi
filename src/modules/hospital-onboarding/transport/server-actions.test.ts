@@ -314,7 +314,7 @@ describe("hospital onboarding review Server Actions", () => {
   it.each([
     ["CONFLICT", "คำขอนี้ถูกดำเนินการไปแล้วหรือไม่อยู่ในสถานะที่ดำเนินการได้", "CONFLICT"],
     ["FORBIDDEN", "บัญชีนี้ไม่มีสิทธิ์ดำเนินการตรวจสอบคำขอ", "FORBIDDEN"],
-    ["UNAUTHENTICATED", "บัญชีนี้ไม่มีสิทธิ์ดำเนินการตรวจสอบคำขอ", "FORBIDDEN"],
+    ["UNAUTHENTICATED", "หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบอีกครั้ง แล้วทำรายการใหม่", "FORBIDDEN"],
     ["NOT_FOUND", "ไม่พบคำขอที่ต้องการตรวจสอบ", "NOT_FOUND"],
     ["VALIDATION", "กรุณาตรวจสอบเหตุผลที่ปฏิเสธให้ถูกต้อง", "INVALID_INPUT"],
     [

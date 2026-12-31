@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
-import { ConflictError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { PATIENT_SELF_SESSION_EXPIRED_MESSAGE } from "@/modules/patient-self/transport/patient-self-session";
 import { submitAppointmentRescheduleRequest, rejectAppointmentRescheduleRequest } from "../services/appointment-service";
 
 export type RescheduleRequestActionState = { message: string; status: "IDLE" | "SUCCESS" | "ERROR" };
@@ -27,6 +28,8 @@ async function run(form: FormData, reject: boolean): Promise<RescheduleRequestAc
     revalidatePath("/app", "layout");
     return { status: "SUCCESS", message: reject ? "ปฏิเสธคำขอแล้ว" : "ส่งคำขอเลื่อนนัดแล้ว รอเจ้าหน้าที่พิจารณา" };
   } catch (error: unknown) {
+    if (error instanceof UnauthenticatedError) return { status: "ERROR", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE };
+    if (reject && error instanceof ValidationError) return { status: "ERROR", message: "กรุณาระบุเหตุผล (ไม่เกิน 500 ตัวอักษร)" };
     return { status: "ERROR", message: error instanceof ConflictError ? "นัดหมายเปลี่ยนแปลงหรือมีคำขอค้างอยู่แล้ว กรุณาโหลดหน้าใหม่"
       : error instanceof ValidationError ? "กรุณาเลือกวันเวลาในอนาคตไม่เกิน 366 วัน พร้อมเหตุผลไม่เกิน 500 ตัวอักษร"
         : reject

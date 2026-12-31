@@ -32,6 +32,13 @@ const actions = vi.hoisted(() => ({
   createDraft: vi.fn(),
   updateDraft: vi.fn(),
   createMeal: vi.fn(),
+  applyHospitalFile: vi.fn(),
+  transferArea: vi.fn(),
+  searchTargets: vi.fn(),
+  legalLookup: vi.fn(),
+  assignOsm: vi.fn(),
+  proposeAppointments: vi.fn(),
+  proposeResource: vi.fn(),
   router: { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() },
 }));
 
@@ -49,7 +56,9 @@ vi.mock("@/modules/workforce/transport/server-actions", () => ({
   startAssistedWorkforceActivationAction: vi.fn(),
 }));
 vi.mock("@/modules/hospital-service-areas/transport/server-actions", () => ({
-  applyHospitalBulkRegistrationAction: vi.fn(),
+  applyHospitalBulkRegistrationAction: actions.applyHospitalFile,
+  searchTransferTargetsAction: actions.searchTargets,
+  transferServiceAreaAction: actions.transferArea,
   createNetworkHospitalAction: actions.createHospital,
   previewHospitalBulkRegistrationAction: actions.previewHospitalFile,
   retireHospitalsAction: actions.retireHospitals,
@@ -63,7 +72,7 @@ vi.mock("@/modules/screening/transport/server-actions", () => ({ submitScreening
 vi.mock("@/modules/legal/transport/server-actions", () => ({
   createLegalDraftAction: actions.createDraft,
   updateLegalDraftAction: actions.updateDraft,
-  lookupUserLegalHistoryAction: vi.fn(),
+  lookupUserLegalHistoryAction: actions.legalLookup,
   publishLegalVersionAction: vi.fn(),
 }));
 vi.mock("@/modules/meals/transport/server-actions", () => ({
@@ -72,12 +81,28 @@ vi.mock("@/modules/meals/transport/server-actions", () => ({
   deletePersonalMealAction: vi.fn(),
 }));
 
+vi.mock("@/modules/patient-assignment/transport/server-actions", () => ({
+  assignOsmToPatientAction: actions.assignOsm,
+  unassignOsmFromPatientAction: vi.fn(),
+}));
+vi.mock("@/modules/family/transport/appointment-grant-actions", () => ({
+  acceptAppointmentGrantAction: vi.fn(),
+  acceptResourceGrantAction: vi.fn(),
+  proposeAppointmentGrantAction: actions.proposeAppointments,
+  proposeResourceGrantAction: actions.proposeResource,
+  revokeAppointmentGrantAction: vi.fn(),
+  revokeResourceGrantAction: vi.fn(),
+}));
+
 import { NetworkMutationForm } from "@/components/hospital-network/network-mutation-form";
 
+import { TransferServiceAreaForm } from "./app/admin/hospitals/[hospitalId]/transfer-service-area-form";
 import { HospitalBulkRegistration } from "./app/admin/hospitals/hospital-bulk-registration";
 import { PendingHospitalRetirement } from "./app/admin/hospitals/pending-hospital-retirement";
-import { LegalDraftCreateForm, LegalDraftEditor } from "./app/admin/legal/legal-admin-forms";
+import { LegalDraftCreateForm, LegalDraftEditor, UserLegalHistoryLookup } from "./app/admin/legal/legal-admin-forms";
+import { AppointmentSharingWorkspace } from "./app/family/appointment-sharing-workspace";
 import { ChildOwnerInvitationForm } from "./app/hospitals/network/child-owner-invitation-form";
+import { PatientOsmAssignmentWorkspace } from "./app/patients/[relationshipId]/assignment/patient-osm-assignment-workspace";
 import { GoalPlanForm } from "./app/patients/[relationshipId]/goals/new/goal-plan-form";
 import { PatientClassificationView } from "./app/patients/[relationshipId]/patient-classification-view";
 import { ScreeningForm } from "./app/patients/[relationshipId]/screenings/new/screening-form";
@@ -361,6 +386,97 @@ describe("a form keeps what the person entered when its action returns an error 
     expect(reset).not.toHaveBeenCalled();
     await submit(input.form);
     expect(reset).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the forms left over from the first pass (H-46)", () => {
+  it("family sharing proposals: both choices stay after an error and clear after a success", async () => {
+    const date = new Date("2026-10-01T00:00:00Z");
+    const relationship = { relationshipId, status: "ACTIVE", participant: { displayName: "สมหญิง ใจดี" }, createdAt: date, updatedAt: date };
+    await render(<AppointmentSharingWorkspace
+      management={{ patient: { grants: [], nextCursor: null, hospitals: [{ relationshipId: "phr-1", hospitalName: hospital.name }], nextHospitalsCursor: null }, caregiver: { grants: [], nextCursor: null } }}
+      relationships={[relationship as never]}
+      resources={{ patient: [], caregiver: [], availableResources: ["MEDICATION"] } as never}
+    />);
+    for (const [action, first, second, value] of [
+      [actions.proposeAppointments, "#appointment-caregiver", "#appointment-hospital", "phr-1"],
+      [actions.proposeResource, "#resource-caregiver", "#resource-kind", "MEDICATION"],
+    ] as const) {
+      action.mockResolvedValueOnce({ status: "ERROR", message: "แชร์ไม่ได้" }).mockResolvedValueOnce({ status: "SUCCESS", message: "เสนอสิทธิ์แล้ว" });
+      setFieldValue(field(first), relationshipId);
+      setFieldValue(field(second), value);
+      const form = field<HTMLSelectElement>(first).form;
+      await submit(form);
+      expect([field<HTMLSelectElement>(first).value, field<HTMLSelectElement>(second).value]).toEqual([relationshipId, value]);
+      await submit(form);
+      expect([field<HTMLSelectElement>(first).value, field<HTMLSelectElement>(second).value]).toEqual(["", ""]);
+    }
+  });
+
+  it("อสม. assignment: the chosen อสม. stays after an error", async () => {
+    actions.assignOsm.mockResolvedValue({ status: "ERROR", code: "CONFLICT", message: "มอบหมายไม่ได้" });
+    await render(<PatientOsmAssignmentWorkspace
+      candidateError={null}
+      candidateSearch=""
+      candidates={[{ userId: "osm-1", displayName: "อสม. หนึ่ง", contactPhone: null }, { userId: "osm-2", displayName: "อสม. สอง", contactPhone: null }] as never}
+      currentAssignment={{ assignmentId: "a", osmUserId: "osm-1", osmDisplayName: "อสม. หนึ่ง", contactPhone: null, assignedAt: "2026-10-01T00:00:00Z" }}
+      patient={{ displayName: "สมชาย ใจดี", hospitalNumber: "HN-1", hospital } as never}
+      relationshipId={relationshipId}
+    />);
+    setFieldValue(field('select[name="osmUserId"]'), "osm-2");
+    const form = field<HTMLSelectElement>('select[name="osmUserId"]').form;
+    await submit(form);
+    expect(field<HTMLSelectElement>('select[name="osmUserId"]').value).toBe("osm-2");
+    await submit(form);
+    expect(payload(actions.assignOsm, 1).get("osmUserId")).toBe("osm-2");
+  });
+
+  it("legal history lookup: the number stays after an error", async () => {
+    actions.legalLookup.mockResolvedValue({ status: "ERROR", message: "ค้นหาไม่ได้" });
+    await render(<UserLegalHistoryLookup />);
+    setFieldValue(field('input[name="nationalId"]'), "1101700203450");
+    await submit(field<HTMLFormElement>("form"));
+    expect(field<HTMLInputElement>('input[name="nationalId"]').value).toBe("1101700203450");
+  });
+
+  it("Hospital file: the confirmed row stays confirmed after an error", async () => {
+    actions.previewHospitalFile.mockResolvedValue({
+      status: "PREVIEW", csvText: "name\n", submissionNonce: nonce, message: null,
+      rows: [{ rowNumber: 2, name: "โรงพยาบาล ข", status: "SIMILAR_NAME", similarTo: [{ source: "EXISTING", name: "โรงพยาบาล ค" }] }],
+    });
+    actions.applyHospitalFile.mockResolvedValue({ status: "ERROR", message: "เพิ่มไม่ได้" });
+    await render(<HospitalBulkRegistration submissionNonce={nonce} />);
+    const file = field<HTMLInputElement>("#bulk-hospital-file");
+    file.required = false;
+    await submit(file.form);
+    clickElement(field('input[name="confirmRow"]'));
+    const form = field<HTMLInputElement>('input[name="confirmRow"]').form;
+    await submit(form);
+    expect(field<HTMLInputElement>('input[name="confirmRow"]').checked).toBe(true);
+    await submit(form);
+    expect(payload(actions.applyHospitalFile, 1).get("confirmRow")).toBe("2");
+  });
+
+  it("Child transfer: the reason and the chosen Parent stay after an error and clear after a success", async () => {
+    actions.searchTargets.mockResolvedValue({ status: "OK", items: [{ id: "parent-2", name: "โรงพยาบาลแม่ข่ายใหม่", createdAt: new Date("2026-01-01T00:00:00Z") }] });
+    actions.transferArea.mockResolvedValueOnce({ status: "ERROR", code: "CONFLICT", message: "โอนไม่ได้" });
+    actions.transferArea.mockResolvedValueOnce({ status: "SUCCESS", message: "โอนแล้ว" });
+    await render(<TransferServiceAreaForm areaId="area-1" hospitalId={hospital.id} />);
+    await act(async () => { await vi.waitFor(() => { if (!container.querySelector('input[type="radio"]')) throw new Error("no result yet"); }); });
+    clickElement(field('input[type="radio"]'));
+    setFieldValue(field('textarea[name="reason"]'), "ย้ายพื้นที่");
+    const form = field<HTMLTextAreaElement>('textarea[name="reason"]').form;
+
+    await submit(form);
+    await confirmInDialog("โอนย้าย");
+    expect(field<HTMLTextAreaElement>('textarea[name="reason"]').value).toBe("ย้ายพื้นที่");
+    expect(field<HTMLInputElement>('input[type="radio"]').checked).toBe(true);
+
+    await submit(form);
+    await confirmInDialog("โอนย้าย");
+    expect(field<HTMLTextAreaElement>('textarea[name="reason"]').value).toBe("");
+    expect(field<HTMLInputElement>('input[type="radio"]').checked).toBe(false);
+    expect(container.textContent).toContain("ยังไม่ได้เลือกแม่ข่ายปลายทาง");
   });
 });
 

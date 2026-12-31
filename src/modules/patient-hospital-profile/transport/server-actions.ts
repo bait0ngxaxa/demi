@@ -5,8 +5,10 @@ import { revalidatePath } from "next/cache";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import {
   ConflictError,
+  UnauthenticatedError,
   ValidationError,
 } from "@/shared/errors/application-error";
+import { PATIENT_SELF_SESSION_EXPIRED_MESSAGE } from "@/modules/patient-self/transport/patient-self-session";
 
 import { updateOwnPatientHospitalProfile } from "../services/patient-hospital-profile-service";
 import type { PatientHospitalProfileUpdateActionState } from "./action-state";
@@ -31,6 +33,10 @@ export async function updateOwnPatientHospitalProfileAction(
       message: "บันทึกข้อมูลสำหรับโรงพยาบาลนี้แล้ว",
     };
   } catch (error: unknown) {
+    if (error instanceof UnauthenticatedError) {
+      return { status: "ERROR", code: "FORBIDDEN", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE };
+    }
+
     if (error instanceof ValidationError) {
       return {
         status: "ERROR",

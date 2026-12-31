@@ -7,6 +7,7 @@ import { isPasswordPolicyIssueCode, PasswordPolicyRejectedError } from "@/module
 import { passwordIssueMessage, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError, isKnownRefusal } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import {
   getRequestLegalChannel,
@@ -56,7 +57,11 @@ function mapIssueError(error: unknown): {
       return { code: "INVALID_INPUT", message: "ไม่สามารถออกลิงก์เปิดใช้งานได้" };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์ออกลิงก์เปิดใช้งานผู้ป่วยในโรงพยาบาลนี้",
@@ -116,7 +121,11 @@ function mapLookupError(
       };
     }
 
-    if (error.code === "FORBIDDEN" || error.code === "UNAUTHENTICATED") {
+    if (error.code === "UNAUTHENTICATED") {
+      return { code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
+    }
+
+    if (error.code === "FORBIDDEN") {
       return {
         code: "FORBIDDEN",
         message: "บัญชีนี้ไม่มีสิทธิ์ค้นหาผู้ป่วยเพื่อเปิดใช้งานบัญชี",

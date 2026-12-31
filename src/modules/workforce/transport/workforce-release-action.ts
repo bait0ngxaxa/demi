@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ConflictError, ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { releaseWorkforceRelationship } from "../services/workforce-service";
 import type { WorkforceReleaseActionState } from "./action-state";
 
@@ -32,7 +33,7 @@ export async function releaseWorkforceAction(_state: WorkforceReleaseActionState
       return {
         success: false,
         outcome: "FORBIDDEN",
-        message: "กรุณาเข้าสู่ระบบอีกครั้งก่อนนำบุคคลนี้ออกจากโรงพยาบาล",
+        message: SESSION_EXPIRED_MESSAGE,
       };
     }
     if (error instanceof ForbiddenError) {

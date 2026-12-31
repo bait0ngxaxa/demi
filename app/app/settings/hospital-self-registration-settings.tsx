@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { useMutationActionState, withUnavailableAsUnknown } from "@/components/ui/mutation-action-state";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import type { HospitalSelfRegistrationSetting } from "@/modules/hospital-settings/services/hospital-self-registration-settings-service";
 import {
   setHospitalSelfRegistrationEnabledAction,
@@ -11,10 +13,11 @@ import {
 } from "@/modules/hospital-settings/transport/server-actions";
 
 const initialState: HospitalSelfRegistrationSettingActionState = { status: "IDLE" };
+const saveSetting = withUnavailableAsUnknown(setHospitalSelfRegistrationEnabledAction);
 
 function HospitalSelfRegistrationSettingRow({ setting }: { setting: HospitalSelfRegistrationSetting }): React.JSX.Element {
   const router = useRouter();
-  const [state, formAction, pending] = useActionState(setHospitalSelfRegistrationEnabledAction, initialState);
+  const [state, formAction, pending, unknownOutcome] = useMutationActionState(saveSetting, initialState);
   const enabled = state.status === "SUCCESS" ? state.enabled : setting.enabled;
 
   useEffect(() => {
@@ -35,7 +38,7 @@ function HospitalSelfRegistrationSettingRow({ setting }: { setting: HospitalSelf
           <button
             aria-busy={pending || undefined}
             className="inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-surface px-4 text-sm font-semibold text-text transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
-            disabled={pending}
+            disabled={pending || unknownOutcome}
             type="submit"
           >
             {pending ? "กำลังบันทึก..." : enabled ? "ปิดการลงทะเบียนเอง" : "เปิดการลงทะเบียนเอง"}
@@ -43,8 +46,9 @@ function HospitalSelfRegistrationSettingRow({ setting }: { setting: HospitalSelf
         </form>
       </div>
       <div aria-live="polite" className="sm:basis-full">
-        {state.status === "ERROR" ? <p className="text-sm text-danger" role="alert">{state.message}</p> : null}
-        {state.status === "SUCCESS" ? (
+        <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "reload" }} />
+        {state.status === "ERROR" && !unknownOutcome ? <p className="text-sm text-danger" role="alert">{state.message}</p> : null}
+        {state.status === "SUCCESS" && !unknownOutcome ? (
           <p className="text-sm text-muted" role="status">
             {state.changed ? "บันทึกการตั้งค่าแล้ว" : "การตั้งค่านี้ใช้อยู่แล้ว"}
           </p>

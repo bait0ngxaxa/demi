@@ -24,6 +24,7 @@ import {
   readHospitalContactForOwnerAction,
   updateHospitalContactAction,
 } from "@/modules/hospital-contact/transport/server-actions";
+import { SESSION_EXPIRED_MESSAGE, isSessionExpired } from "@/shared/errors/session-expired";
 
 type ContactDraft = {
   addressText: string;
@@ -191,7 +192,7 @@ export function HospitalContactWorkspace({
           setPreviousDraft(draft);
           setReviewCurrent(null);
           setReconciliationRequired(true);
-        } else if (result.status === "ERROR" && result.code === "FORBIDDEN") {
+        } else if (result.status === "ERROR" && result.code === "FORBIDDEN" && !isSessionExpired(result)) {
           setAccessRevoked(true);
           setCurrent((value) => ({
             ...value,
@@ -235,7 +236,7 @@ export function HospitalContactWorkspace({
       }
     } else if (result.status === "ERROR" && result.code === "CONFLICT") {
       notify.warning("ข้อมูลติดต่อเปลี่ยนแปลงแล้ว กรุณาตรวจสอบข้อมูลล่าสุด");
-    } else if (result.status === "ERROR" && result.code === "FORBIDDEN") {
+    } else if (result.status === "ERROR" && result.code === "FORBIDDEN" && !isSessionExpired(result)) {
       notify.error("ไม่มีสิทธิ์แก้ไขข้อมูลติดต่อโรงพยาบาล");
     }
   }
@@ -367,6 +368,7 @@ export function HospitalContactWorkspace({
             {isPending ? "กำลังโหลดข้อมูล..." : "โหลดข้อมูลปัจจุบัน"}
           </Button>
 
+          {readState?.status === "UNAUTHENTICATED" ? <Alert className="mt-4" variant="warning">{SESSION_EXPIRED_MESSAGE}</Alert> : null}
           {readState?.status === "UNAVAILABLE" ? (
             <Alert className="mt-4" variant="danger">
               <p className="font-semibold">โหลดข้อมูลปัจจุบันไม่สำเร็จ</p>

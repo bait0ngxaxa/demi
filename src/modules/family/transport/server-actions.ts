@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createApplicationCredentialUrlBuilder } from "@/lib/env/server";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import {
   acceptCaregiverInvitation,
@@ -47,6 +48,9 @@ function formStrings(formData: FormData, key: string): string[] {
 
 function safeMutationError(error: unknown): { status: "ERROR"; message: string } {
   if (error instanceof ApplicationError) {
+    if (error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", message: SESSION_EXPIRED_MESSAGE };
+    }
     if (error.code === "FORBIDDEN") {
       return { status: "ERROR", message: "บัญชีนี้ไม่มีสิทธิ์ดำเนินการกับรายการนี้" };
     }
@@ -97,6 +101,9 @@ export async function createCaregiverInvitationAction(
       expiresAt: invitation.expiresAt.toISOString(),
     };
   } catch (error: unknown) {
+    if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", message: SESSION_EXPIRED_MESSAGE };
+    }
     if (error instanceof ApplicationError && error.code === "FORBIDDEN") {
       return { status: "ERROR", message: "บัญชีนี้ไม่มีสิทธิ์สร้างคำเชิญในพื้นที่ผู้ป่วย" };
     }

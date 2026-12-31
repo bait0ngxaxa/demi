@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 
 const mocked = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -73,6 +73,18 @@ describe("Patient self-measurement Server Actions", () => {
       status: "ERROR",
       message: "กรุณาตรวจสอบค่าที่บันทึกและวันเวลา หากบันทึกน้ำตาลให้ใช้หน่วย mg/dL (ไม่เป็นอนาคตและไม่เกิน 1 ปีย้อนหลัง)",
       recovery: "RECOVERABLE",
+    });
+  });
+
+  it("a conflict while creating does not talk about deleting", async () => {
+    mocked.create.mockRejectedValueOnce(new ConflictError());
+    mocked.remove.mockRejectedValueOnce(new ConflictError());
+    expect(await createOwnPatientSelfMeasurementAction({ status: "IDLE" }, measurementForm)).toMatchObject({
+      status: "ERROR",
+      message: "ยังไม่ได้บันทึก เพราะมีการบันทึกอื่นพร้อมกัน กรุณาลองใหม่อีกครั้ง",
+    });
+    expect(await deleteOwnPatientSelfMeasurementAction({ status: "IDLE" }, measurementForm)).toMatchObject({
+      message: "รายการนี้ลบไม่ได้แล้ว (ลบได้ภายใน 24 ชั่วโมงหลังบันทึก)",
     });
   });
 

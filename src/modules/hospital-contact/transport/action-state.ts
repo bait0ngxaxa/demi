@@ -7,6 +7,7 @@ export type HospitalContactField = "addressText" | "phoneNumber" | "locationText
 
 export type HospitalContactReadActionState =
   | { status: "SUCCESS"; contact: HospitalContactEditorProjection }
+  | { status: "UNAUTHENTICATED" }
   | { status: "FORBIDDEN" }
   | { status: "UNAVAILABLE" };
 

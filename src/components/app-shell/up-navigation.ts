@@ -105,12 +105,14 @@ export function installUpNavigationTracking(target: Document): () => void {
 
 /**
  * Back only when the current URL was reached by a link click from the Up target's pathname, which keeps that list's
- * query, page and scroll; push the target in every other case.
+ * query, page and scroll; push the target in every other case. When this page and the target share a pathname, they
+ * differ only by query (for example a child report and the Parent's own), so the earlier page may be neither: push.
  */
 export function navigateUp(parentHref: string, router: UpRouter, href: string): void {
   const currentHref = normalizeRoute(href);
   const arrival = lastLinkArrival;
-  if (arrival?.confirmed && arrival.toHref === currentHref && pathnameOf(arrival.fromHref) === pathnameOf(parentHref)) {
+  if (arrival?.confirmed && arrival.toHref === currentHref && pathnameOf(arrival.fromHref) === pathnameOf(parentHref) &&
+    pathnameOf(currentHref) !== pathnameOf(parentHref)) {
     lastLinkArrival = null;
     router.back();
     return;

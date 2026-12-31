@@ -10,7 +10,7 @@ The only handoff file in this repository. Overwrite it in place: correct, add or
 
 ## In progress
 
-Feedback states, in two PRs. PR 1 (wrong causes, and forms that reset after an error) is in review. PR 2 starts after its merge: unknown outcomes, stale messages, missing detail and expired sessions.
+Nothing.
 
 ## Open items
 
@@ -41,7 +41,7 @@ Feedback states, in two PRs. PR 1 (wrong causes, and forms that reset after an e
 | H-34 | Major upgrades, one at a time: Prisma, TypeScript 6 then 7, Next, vitest, ESLint, jsdom. | `npm audit` on 2026-12-27: 8 high besides `sharp` (H-20). Prisma CLI: `prisma`, `@prisma/config`, `effect` (GHSA-7589-6fvf-x4pw), `deepmerge-ts` (GHSA-ggr8-5vv4-36mx). Tests only: `jsdom`, `parse5` (GHSA-wp8c-jm64-5g84). ExcelJS: `exceljs`, `unzipper` (GHSA-2756-j7rr-9464). Entries without an advisory ID only depend on one that has it. | Engineering |
 | H-35 | Decide on column-level encryption for LINE user IDs, free-text notes, phone, address and birth date. | Supabase already encrypts at rest. | Product Owner |
 | H-37 | Keep or delete `BUSINESS_FLOW_GAP_CANONICAL.md` (295 KB). | Undecided whether it is delivery evidence. | Product Owner |
-| H-46 | Use `submitPreservingInput` in the six forms that still lose input after an error. | Family sharing proposals (two), อสม. assignment select, legal history lookup, row confirmations of the Hospital file, LINE recovery password form. | Engineering |
+| H-48 | Decide whether a form must survive "sign out all other devices". Today that device goes to `/login` on the next save and loses the form; nothing is saved. | Browser check in PR #162, follow-up and goal plan forms: the provider session is gone, the Supabase client deletes the cookies inside the action, and Next.js re-renders the page. Affects any Server Action form. A single revoked device or deleted cookies keep the form. | Engineering |
 
 ## Waiting on others
 

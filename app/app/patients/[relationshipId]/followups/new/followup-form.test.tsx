@@ -14,6 +14,8 @@ import {
   FOLLOWUP_PROGRAM_FORM_FIELDS,
 } from "@/modules/followups/transport/server-action-helpers";
 
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+
 import { captureSubmittedFormData, expectFormContract } from "../../../../../../tests/support/form-contract";
 
 import { FollowupForm } from "./followup-form";
@@ -540,6 +542,31 @@ describe("follow-up recording review", () => {
     expect(container.querySelector<HTMLInputElement>("#followup-weight")?.value).toBe("61.5");
     expect(actions.router.refresh).toHaveBeenCalledTimes(1);
     expect(actions.router.push).not.toHaveBeenCalled();
+  });
+
+  it("an expired session keeps the form, does not refresh, and the second submit sends the same payload", async () => {
+    actions.createFollowupForProgramAction
+      .mockResolvedValueOnce({ status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE })
+      .mockResolvedValueOnce(success);
+    mountProgram();
+    fillProgramRequiredFields();
+    setValue("#followup-weight", "61.5");
+    const save = async (): Promise<void> => {
+      openReview();
+      act(() => container.querySelector<HTMLInputElement>('dialog input[type="checkbox"]')?.click());
+      click("บันทึกต่อ", container.querySelector("dialog") ?? container);
+      await settle();
+    };
+    await save();
+    expect(container.querySelector("#followup-action-feedback")?.textContent).toContain(SESSION_EXPIRED_MESSAGE);
+    expect(container.querySelector<HTMLInputElement>("#followup-weight")?.value).toBe("61.5");
+    expect(actions.router.refresh).not.toHaveBeenCalled();
+
+    await save();
+    const sent = (call: number): Record<string, unknown> => Object.fromEntries(formDataFor(actions.createFollowupForProgramAction, call).entries());
+    expect(sent(1)).toEqual(sent(0));
+    expect(sent(1)).toMatchObject({ submissionNonce: "followup-nonce" });
+    expect(actions.router.push).toHaveBeenCalledOnce();
   });
 
   it("returns validation errors to the draft and restores focus without clearing entered values", async () => {

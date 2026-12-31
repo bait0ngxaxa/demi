@@ -14,6 +14,7 @@ import {
   removeHospitalContentImageAction,
   reorderHospitalContentImagesAction,
 } from "@/modules/hospital-content/transport/server-actions";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 import { HospitalContentImageOrderList } from "./hospital-content-image-order-list";
 
 function isImageIdResult(value: unknown): value is { imageId: string } {
@@ -65,7 +66,7 @@ export function HospitalContentImageManager({ contentId, imageIds }: { contentId
         setImages(result.imageIds);
         return;
       }
-      if (result?.status === "ERROR" && result.code === "VALIDATION") setError(result.message);
+      if (result?.status === "ERROR" && (result.code === "VALIDATION" || isSessionExpired(result))) setError(result.message);
       else if (result?.status === "ERROR" && (result.code === "FORBIDDEN" || result.code === "NOT_FOUND")) setError("ไม่สามารถจัดการรูปของรายการนี้ได้ สิทธิ์หรือสถานะอาจเปลี่ยนแปลงแล้ว");
       else setError(changeOutcomeUnknownMessage);
       const current = await readHospitalContentCurrentAction(submittedContentId).catch(() => null);

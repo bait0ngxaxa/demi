@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
@@ -28,18 +28,17 @@ type AppointmentMutationControlsProps = {
   status: string;
 };
 
-function ErrorFeedback({ states }: { states: readonly AppointmentActionState[] }): React.JSX.Element | null {
-  const errorState = states.find((state) => state.status === "ERROR");
+type Mutation = "cancel" | "complete" | "noShow";
 
-  if (!errorState || errorState.status !== "ERROR") {
-    return null;
+function MutationFeedback({ state }: { state: AppointmentActionState }): React.JSX.Element | null {
+  if (state.status === "SUCCESS") {
+    return <Alert className="mt-4" variant="success">บันทึกสถานะนัดหมายแล้ว: {APPOINTMENT_STATUS_LABELS[state.result.status]}</Alert>;
   }
-
-  return (
-    <Alert className="mt-4" variant={errorState.code === "CONFLICT" ? "warning" : "danger"}>
-      {errorState.message}
+  return state.status === "ERROR" ? (
+    <Alert className="mt-4" variant={state.code === "CONFLICT" ? "warning" : "danger"}>
+      {state.message}
     </Alert>
-  );
+  ) : null;
 }
 
 export function AppointmentMutationControls({
@@ -65,6 +64,13 @@ export function AppointmentMutationControls({
   >(markAppointmentNoShowAction, initialAppointmentActionState);
   const pending = cancelPending || completePending || noShowPending;
   const unknownOutcome = cancelUnknown || completeUnknown || noShowUnknown;
+  // Each action keeps its own last state, so only the latest submission's result is shown.
+  const [latest, setLatest] = useState<Mutation | null>(null);
+  const latestState = latest === "cancel" ? cancelState : latest === "complete" ? completeState : latest === "noShow" ? noShowState : null;
+  const submitAs = (mutation: Mutation, dispatch: (formData: FormData) => void) => (formData: FormData): void => {
+    setLatest(mutation);
+    dispatch(formData);
+  };
 
   useEffect(() => {
     if (
@@ -85,7 +91,7 @@ export function AppointmentMutationControls({
       <UnknownOutcomeAlert active={noShowUnknown} className="mb-4" recovery={{ kind: "reload" }} />
       {status === "SCHEDULED" ? <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {canComplete ? <ConfirmableActionForm
-          action={completeAction}
+          action={submitAs("complete", completeAction)}
           confirmation={{
             title: "ทำเครื่องหมายนัดหมายว่าเสร็จสิ้นหรือไม่",
             description: "ยืนยันการบันทึกผลนัดหมายนี้ว่าเสร็จสิ้น",
@@ -108,7 +114,7 @@ export function AppointmentMutationControls({
           </Button>
         </ConfirmableActionForm> : null}
 
-        {canComplete ? <form action={noShowAction}>
+        {canComplete ? <form action={submitAs("noShow", noShowAction)}>
           <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
           <input name="appointmentId" type="hidden" value={appointmentId} />
           <input name="expectedUpdatedAt" type="hidden" value={expectedUpdatedAt} />
@@ -118,7 +124,7 @@ export function AppointmentMutationControls({
         </form> : null}
 
         <ConfirmableActionForm
-          action={cancelAction}
+          action={submitAs("cancel", cancelAction)}
           confirmation={{
             title: "ยกเลิกนัดหมายนี้หรือไม่",
             description: "โปรดยืนยันการยกเลิกนัดหมายที่เลือก",
@@ -143,10 +149,7 @@ export function AppointmentMutationControls({
           </Button>
         </ConfirmableActionForm>
       </div> : <p className="text-sm text-text-muted">นัดหมายนี้เป็นประวัติผลนัด ไม่มีการเปลี่ยนสถานะหรือเลื่อนนัด</p>}
-      {[cancelState, completeState, noShowState].map((state, index) => state.status === "SUCCESS" ? (
-        <Alert className="mt-4" key={index} variant="success">บันทึกสถานะนัดหมายแล้ว: {APPOINTMENT_STATUS_LABELS[state.result.status]}</Alert>
-      ) : null)}
-      <ErrorFeedback states={[cancelState, completeState, noShowState]} />
+      {latestState && !pending && !unknownOutcome ? <MutationFeedback state={latestState} /> : null}
     </div>
   );
 }

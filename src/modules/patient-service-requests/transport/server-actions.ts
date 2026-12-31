@@ -7,6 +7,7 @@ import {
 } from "@/modules/appointments/domain/appointment-definitions";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError, toNeedsConfirmationState } from "@/shared/errors/application-error";
+import { PATIENT_SELF_SESSION_EXPIRED_MESSAGE } from "@/modules/patient-self/transport/patient-self-session";
 import { confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 import type { AssigneeSearchResult } from "@/shared/search/assignee-search";
 
@@ -34,6 +35,10 @@ function formString(formData: FormData, key: string): string {
 
 function mapMutationError(error: unknown): PatientServiceMutationActionState {
   if (error instanceof ApplicationError) {
+    if (error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE };
+    }
+
     if (error.code === "FORBIDDEN") {
       return { status: "ERROR", message: "บัญชีนี้ไม่มีสิทธิ์ดำเนินการในขอบเขตนี้" };
     }

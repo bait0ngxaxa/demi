@@ -63,6 +63,7 @@ import {
   type PatientImportPreviewActionState,
 } from "@/modules/patient-provisioning/transport/action-state";
 import { downloadPatientImportFailedRows } from "@/modules/patient-provisioning/transport/patient-import-failed-rows-client";
+import { SESSION_EXPIRED_MESSAGE, isSessionExpired } from "@/shared/errors/session-expired";
 
 import { PatientImportPolicyDialog } from "./patient-import-policy-dialog";
 
@@ -1048,6 +1049,8 @@ export function PatientProvisioningWorkspace({
   const hospitalWorkspaceHref = `/app?hospitalId=${encodeURIComponent(selectedHospitalId)}`;
 
   const importConfirmRefused = importState.status === "ERROR" && importState.code === "FORBIDDEN";
+  const importSessionExpired = importState.status === "ERROR" && isSessionExpired(importState);
+  const importRefusedHeading = importSessionExpired ? SESSION_EXPIRED_MESSAGE : importForbiddenHeading;
   /**
    * A confirmation `INVALID_INPUT` (stale preview binding, template or baseline-date validation) is
    * raised before any row is written and repeats for the same payload, so only a fresh preview helps.
@@ -1152,6 +1155,7 @@ export function PatientProvisioningWorkspace({
       if (
         result.status === "ERROR" &&
         result.code === "FORBIDDEN" &&
+        !isSessionExpired(result) &&
         activeHospitalIdRef.current === targetHospitalId
       ) {
         notify.error("ไม่มีสิทธิ์ตรวจสอบไฟล์ผู้ป่วยของโรงพยาบาลนี้");
@@ -1229,7 +1233,7 @@ export function PatientProvisioningWorkspace({
         notify.warning("นำเข้าได้บางรายการ กรุณาตรวจสอบผลรายแถว");
       } else if (verdict === "NOT_IMPORTED") {
         notify.warning("ยังไม่มีผู้ป่วยใหม่ที่นำเข้าได้ กรุณาตรวจสอบผลรายแถว");
-      } else if (verdict === "FORBIDDEN") {
+      } else if (verdict === "FORBIDDEN" && !(result.status === "ERROR" && isSessionExpired(result))) {
         notify.error("ไม่มีสิทธิ์นำเข้าผู้ป่วยของโรงพยาบาลนี้");
       }
     });
@@ -1491,7 +1495,7 @@ export function PatientProvisioningWorkspace({
                             variant: importResultPresentation.variant,
                           }
                         : importConfirmRefused
-                          ? { heading: importForbiddenHeading, variant: "danger" }
+                          ? { heading: importRefusedHeading, variant: "danger" }
                           : null
                     }
                   />
@@ -1560,9 +1564,9 @@ export function PatientProvisioningWorkspace({
             <div aria-busy={importPending} className="space-y-4">
               {importConfirmRefused ? (
                 <Alert variant="danger">
-                  <p className="font-semibold">{importForbiddenHeading}</p>
+                  <p className="font-semibold">{importRefusedHeading}</p>
                   <p className="mt-1">
-                    หากสิทธิ์ถูกเปลี่ยนระหว่างนำเข้า บางรายการอาจถูกบันทึกไปแล้ว กรุณาตรวจสอบรายชื่อผู้ป่วยในโรงพยาบาลนี้ก่อนนำเข้าอีกครั้ง
+                    {importSessionExpired ? "หากหมดเวลาระหว่างนำเข้า" : "หากสิทธิ์ถูกเปลี่ยนระหว่างนำเข้า"} บางรายการอาจถูกบันทึกไปแล้ว กรุณาตรวจสอบรายชื่อผู้ป่วยในโรงพยาบาลนี้ก่อนนำเข้าอีกครั้ง
                   </p>
                 </Alert>
               ) : importState.status === "ERROR" ? (

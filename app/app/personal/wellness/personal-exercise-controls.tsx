@@ -102,16 +102,16 @@ export function ExerciseEditor({ item, today, maxDate, nonce, coordination, init
       <Button variant="ghost" onClick={() => { returnToSearch.current = true; setEditorOpen(false); setSearch(""); }}>เปลี่ยนกิจกรรม</Button>
       <div className="space-y-2"><label htmlFor={`${prefix}-activity`} className="block text-sm font-medium">กิจกรรมที่ทำ</label>
         <Input id={`${prefix}-activity`} name="activityName" required maxLength={EXERCISE_ACTIVITY_RAW_MAX} value={activityName} onChange={(e) => setActivityName(e.target.value)} aria-invalid={Boolean(state.fieldErrors?.activityName)} aria-describedby={`${prefix}-activity-help`} />
-        {state.fieldErrors?.activityName ? <p id={`${prefix}-activity-help`} className="text-sm text-text-muted">{state.fieldErrors.activityName}</p> : <CharacterCount id={`${prefix}-activity-help`} value={activityName} max={EXERCISE_ACTIVITY_MAX} />}</div>
+        {state.fieldErrors?.activityName ? <p id={`${prefix}-activity-help`} className="text-sm text-danger">{state.fieldErrors.activityName}</p> : <CharacterCount id={`${prefix}-activity-help`} value={activityName} max={EXERCISE_ACTIVITY_MAX} />}</div>
       <div className="space-y-2"><label htmlFor={`${prefix}-date`} className="block text-sm font-medium">วันที่ออกกำลังกาย</label>
         <Input id={`${prefix}-date`} type="date" name="occurredOn" required min="0001-01-01" max={maxDate} value={occurredOn} onChange={(e) => setOccurredOn(e.target.value)} aria-invalid={Boolean(state.fieldErrors?.occurredOn)} aria-describedby={`${prefix}-date-help`} />
-        <p id={`${prefix}-date-help`} className="text-sm text-text-muted">{state.fieldErrors?.occurredOn ?? "วันนี้หรือย้อนหลัง"}</p></div>
+        <p id={`${prefix}-date-help`} className={`text-sm ${state.fieldErrors?.occurredOn ? "text-danger" : "text-text-muted"}`}>{state.fieldErrors?.occurredOn ?? "วันนี้หรือย้อนหลัง"}</p></div>
       <div className="space-y-2"><label htmlFor={`${prefix}-duration`} className="block text-sm font-medium">ระยะเวลา (นาที, ไม่บังคับ)</label>
         <Input id={`${prefix}-duration`} name="durationMinutes" type="number" inputMode="numeric" min={1} max={EXERCISE_DURATION_MAX} step={1} value={durationMinutes} onChange={(e) => setDurationMinutes(e.target.value)} aria-invalid={Boolean(state.fieldErrors?.durationMinutes)} aria-describedby={`${prefix}-duration-help`} />
-        <p id={`${prefix}-duration-help`} className="text-sm text-text-muted">{state.fieldErrors?.durationMinutes ?? "จำนวนเต็มนาที"}</p></div>
+        <p id={`${prefix}-duration-help`} className={`text-sm ${state.fieldErrors?.durationMinutes ? "text-danger" : "text-text-muted"}`}>{state.fieldErrors?.durationMinutes ?? "จำนวนเต็มนาที"}</p></div>
       <div className="space-y-2"><label htmlFor={`${prefix}-note`} className="block text-sm font-medium">บันทึกเพิ่มเติม (ไม่บังคับ)</label>
         <textarea id={`${prefix}-note`} className={`${inputClassName} py-3`} name="note" rows={4} maxLength={EXERCISE_NOTE_RAW_MAX} value={note} onChange={(e) => setNote(e.target.value)} aria-invalid={Boolean(state.fieldErrors?.note)} aria-describedby={`${prefix}-note-help`} />
-        {state.fieldErrors?.note ? <p id={`${prefix}-note-help`} className="text-sm text-text-muted">{state.fieldErrors.note}</p> : <CharacterCount id={`${prefix}-note-help`} value={note} max={EXERCISE_NOTE_MAX} />}</div>
+        {state.fieldErrors?.note ? <p id={`${prefix}-note-help`} className="text-sm text-danger">{state.fieldErrors.note}</p> : <CharacterCount id={`${prefix}-note-help`} value={note} max={EXERCISE_NOTE_MAX} />}</div>
       </div>
     </fieldset>
     <div ref={feedback} tabIndex={-1}>

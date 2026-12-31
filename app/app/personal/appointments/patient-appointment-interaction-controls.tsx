@@ -101,6 +101,9 @@ export function PatientAppointmentInteractionControls({
 
   const pending = acknowledgementPending || cancellationPending;
   const unknownOutcome = acknowledgementUnknown || cancellationUnknown;
+  // Each action keeps its own last state, so only the latest submission's result is shown.
+  const [latest, setLatest] = useState<"acknowledgement" | "cancellation" | null>(null);
+  const settled = !pending && !unknownOutcome ? latest : null;
   const acknowledged = appointment.acknowledgement !== null || acknowledgementState.status === "SUCCESS";
   const cancellationRequested = cancellationState.status === "SUCCESS";
   const cancellationPendingAtHospital = appointment.cancellationRequests.some((request) => request.status === "PENDING");
@@ -123,7 +126,7 @@ export function PatientAppointmentInteractionControls({
     <div className="grid grid-cols-2 gap-3 lg:contents">
       {acknowledgedStatus ? <div className="col-span-2 min-w-0 lg:contents">{acknowledgedStatus}</div> : null}
       {acknowledged ? null : (
-        <form action={acknowledgeAction} className="col-span-2 lg:contents">
+        <form action={(formData) => { setLatest("acknowledgement"); acknowledgeAction(formData); }} className="col-span-2 lg:contents">
           <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
           <input name="appointmentId" type="hidden" value={appointment.appointmentId} />
           <input name="expectedUpdatedAt" type="hidden" value={appointment.updatedAt.toISOString()} />
@@ -168,7 +171,10 @@ export function PatientAppointmentInteractionControls({
     formData.set("appointmentId", appointment.appointmentId);
     formData.set("expectedUpdatedAt", appointment.updatedAt.toISOString());
     formData.set("submissionNonce", cancellationRequestNonce);
-    startTransition(() => cancellationAction(formData));
+    startTransition(() => {
+      setLatest("cancellation");
+      cancellationAction(formData);
+    });
   }
 
   return (
@@ -187,13 +193,13 @@ export function PatientAppointmentInteractionControls({
 
         {/* Below lg the Panel adds no box, so this keeps the detail column's gap before the requests. */}
         <div className="max-lg:mb-6">
-          <PatientAppointmentActionError state={acknowledgementState} />
+          {settled === "acknowledgement" ? <PatientAppointmentActionError state={acknowledgementState} /> : null}
           <UnknownOutcomeAlert active={acknowledgementUnknown} recovery={{ kind: "resend", onResend: resendAcknowledgement, resending: acknowledgementPending }} />
 
-          {cancellationRequested ? (
+          {settled === "cancellation" && cancellationRequested ? (
             <Alert className="mt-3" variant="success">{PATIENT_CANCELLATION_SUCCESS_MESSAGE}</Alert>
           ) : null}
-          <PatientAppointmentActionError state={cancellationState} />
+          {settled === "cancellation" ? <PatientAppointmentActionError state={cancellationState} /> : null}
           <UnknownOutcomeAlert active={cancellationUnknown} recovery={{ kind: "resend", onResend: resendCancellation, resending: cancellationPending }} />
         </div>
       </section>

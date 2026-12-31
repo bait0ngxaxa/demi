@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
@@ -58,22 +58,14 @@ function formatInteractionTime(value: Date): string {
   }).format(value);
 }
 
-function ActionErrors({
-  states,
-}: {
-  states: readonly AppointmentInteractionActionState[];
-}): React.JSX.Element | null {
-  const errorState = states.find((state) => state.status === "ERROR");
+type Interaction = "acknowledgement" | "cancellation" | "coordination" | "approval" | "rejection";
 
-  if (!errorState || errorState.status !== "ERROR") {
-    return null;
-  }
-
-  return (
-    <Alert className="mt-4" variant={errorState.code === "CONFLICT" ? "warning" : "danger"}>
-      {errorState.message}
+function ActionError({ state }: { state: AppointmentInteractionActionState }): React.JSX.Element | null {
+  return state.status === "ERROR" ? (
+    <Alert className="mt-4" variant={state.code === "CONFLICT" ? "warning" : "danger"}>
+      {state.message}
     </Alert>
-  );
+  ) : null;
 }
 
 export function AppointmentInteractionControls({
@@ -135,10 +127,24 @@ export function AppointmentInteractionControls({
   const isScheduled = status === "SCHEDULED";
   const pending = acknowledgementPending || (canRequestCancellationOnBehalf && cancellationPending) || coordinationPending || approvalPending || rejectionPending;
   const unknownOutcome = acknowledgementUnknown || (canRequestCancellationOnBehalf && cancellationUnknown) || coordinationUnknown || approvalUnknown || rejectionUnknown;
+  // Each action keeps its own last state, so only the latest submission's result is shown.
+  const [latest, setLatest] = useState<Interaction | null>(null);
+  const settled = !pending && !unknownOutcome ? latest : null;
+  const latestState = {
+    acknowledgement: acknowledgementState,
+    cancellation: cancellationState,
+    coordination: coordinationState,
+    approval: approvalState,
+    rejection: rejectionState,
+  };
+  const submitAs = (interaction: Interaction, dispatch: (formData: FormData) => void) => (formData: FormData): void => {
+    setLatest(interaction);
+    dispatch(formData);
+  };
   const pendingRequest = cancellationRequests.find((request) => request.status === "PENDING");
+  const reviewState = settled === "approval" ? approvalState : settled === "rejection" ? rejectionState : null;
   const reviewWasSuperseded =
-    (approvalState.status === "SUCCESS" && approvalState.operation === "CANCELLATION_SUPERSEDED") ||
-    (rejectionState.status === "SUCCESS" && rejectionState.operation === "CANCELLATION_SUPERSEDED");
+    reviewState?.status === "SUCCESS" && reviewState.operation === "CANCELLATION_SUPERSEDED";
 
   return (
     <Panel className={PANEL_COMPACT_BELOW_LG_CLASS_NAME}>
@@ -165,7 +171,7 @@ export function AppointmentInteractionControls({
             </div>
 
             {acknowledgement ? null : isScheduled ? (
-              <form action={acknowledgeAction}>
+              <form action={submitAs("acknowledgement", acknowledgeAction)}>
                 <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
                 <input name="appointmentId" type="hidden" value={appointmentId} />
                 <input name="expectedUpdatedAt" type="hidden" value={expectedUpdatedAt} />
@@ -176,7 +182,7 @@ export function AppointmentInteractionControls({
             ) : (
               <p className="text-sm text-text-muted">นัดหมายนี้ไม่อยู่ในสถานะที่รับทราบได้</p>
             )}
-            {acknowledgementState.status === "SUCCESS" ? (
+            {settled === "acknowledgement" && acknowledgementState.status === "SUCCESS" ? (
               <Alert variant="success">บันทึกการรับทราบแทนผู้ป่วยแล้ว</Alert>
             ) : null}
 
@@ -190,7 +196,7 @@ export function AppointmentInteractionControls({
                     {APPOINTMENT_CANCELLATION_REQUEST_STATUS_LABELS[pendingRequest.status]}
                   </p>
                 ) : isScheduled ? (
-                  <form action={cancellationAction}>
+                  <form action={submitAs("cancellation", cancellationAction)}>
                     <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
                     <input name="appointmentId" type="hidden" value={appointmentId} />
                     <input name="expectedUpdatedAt" type="hidden" value={expectedUpdatedAt} />
@@ -206,7 +212,7 @@ export function AppointmentInteractionControls({
                     </Button>
                   </form>
                 ) : null}
-                {cancellationState.status === "SUCCESS" ? (
+                {settled === "cancellation" && cancellationState.status === "SUCCESS" ? (
                   <Alert variant="success">ส่งคำขอยกเลิกไปยังโรงพยาบาลแล้ว นัดหมายยังไม่ถูกยกเลิก</Alert>
                 ) : null}
               </>
@@ -229,7 +235,7 @@ export function AppointmentInteractionControls({
                 บันทึกเวลาและผู้ประสานงานเท่านั้น ไม่เปลี่ยนสถานะนัดหรือบันทึกการรับทราบแทนผู้ป่วย
               </p>
             </div>
-            <form action={coordinationAction}>
+            <form action={submitAs("coordination", coordinationAction)}>
               <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
               <input name="appointmentId" type="hidden" value={appointmentId} />
               <input name="submissionNonce" type="hidden" value={coordinationSubmissionNonce} />
@@ -237,7 +243,7 @@ export function AppointmentInteractionControls({
                 {coordinationPending ? "กำลังบันทึก..." : "บันทึกว่าประสานงานแล้ว"}
               </Button>
             </form>
-            {coordinationState.status === "SUCCESS" ? (
+            {settled === "coordination" && coordinationState.status === "SUCCESS" ? (
               <Alert variant="success">บันทึกเวลาและผู้ประสานงานแล้ว</Alert>
             ) : null}
             {coordinationEvents.length > 0 ? (
@@ -267,7 +273,7 @@ export function AppointmentInteractionControls({
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <ConfirmableActionForm
-                action={approvalAction}
+                action={submitAs("approval", approvalAction)}
                 confirmation={{
                   title: "อนุมัติคำขอยกเลิกนัดหรือไม่",
                   description: "เมื่ออนุมัติแล้ว ระบบจะยกเลิกนัดหมายนี้ทันที",
@@ -290,7 +296,7 @@ export function AppointmentInteractionControls({
                   {approvalPending ? "กำลังยกเลิกนัด..." : "อนุมัติและยกเลิกนัด"}
                 </Button>
               </ConfirmableActionForm>
-              <form action={rejectionAction}>
+              <form action={submitAs("rejection", rejectionAction)}>
                 <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
                 <input name="appointmentId" type="hidden" value={appointmentId} />
                 <input name="requestId" type="hidden" value={pendingRequest.requestId} />
@@ -308,11 +314,11 @@ export function AppointmentInteractionControls({
           </section>
         ) : null}
 
-        {canManage && (approvalState.status === "SUCCESS" || rejectionState.status === "SUCCESS") ? (
+        {canManage && reviewState?.status === "SUCCESS" ? (
           <Alert variant={reviewWasSuperseded ? "warning" : "success"}>
-            {approvalState.status === "SUCCESS" && approvalState.operation === "CANCELLATION_APPROVED"
+            {reviewState.operation === "CANCELLATION_APPROVED"
               ? "อนุมัติและยกเลิกนัดหมายแล้ว"
-              : rejectionState.status === "SUCCESS" && rejectionState.operation === "CANCELLATION_REJECTED"
+              : reviewState.operation === "CANCELLATION_REJECTED"
                 ? "ปฏิเสธคำขอแล้ว โดยไม่เปลี่ยนสถานะนัดหมาย"
                 : "คำขอนี้สิ้นผลแล้ว เพราะนัดหมายมีการเปลี่ยนแปลง"}
           </Alert>
@@ -336,9 +342,7 @@ export function AppointmentInteractionControls({
           </section>
         ) : null}
 
-        <ActionErrors
-          states={[acknowledgementState, ...(canRequestCancellationOnBehalf ? [cancellationState] : []), coordinationState, approvalState, rejectionState]}
-        />
+        {settled ? <ActionError state={latestState[settled]} /> : null}
       </div>
     </Panel>
   );

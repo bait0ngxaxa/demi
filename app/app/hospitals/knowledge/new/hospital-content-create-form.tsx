@@ -44,6 +44,7 @@ import {
   normalizeHospitalContentTitle,
 } from "@/modules/hospital-content/schemas/hospital-content-schemas";
 import { hospitalContentCreateRecoveryStorageKey } from "@/modules/hospital-content/transport/create-recovery-storage";
+import { isSessionExpired } from "@/shared/errors/session-expired";
 
 import { HospitalContentComposerImages, type ComposerImage } from "./hospital-content-composer-images";
 
@@ -130,6 +131,7 @@ function fieldMessage(state: HospitalContentCreateActionState, field: HospitalCo
 function stateMessage(state: HospitalContentCreateActionState): string | null {
   if (state.status !== "ERROR") return null;
   if (state.code === "VALIDATION") return "ตรวจสอบหัวข้อ เนื้อหา หมวดหมู่ และแหล่งข้อมูลอีกครั้ง";
+  if (isSessionExpired(state)) return state.message;
   if (state.code === "FORBIDDEN" || state.code === "NOT_FOUND") return "สิทธิ์จัดการโรงพยาบาลนี้อาจเปลี่ยนแปลงแล้ว กรุณาเปิดหน้านี้ใหม่";
   if (state.code === "CONFLICT") return "ระบบพบข้อมูลที่เปลี่ยนแปลง กรุณาตรวจสอบรายการปัจจุบันก่อนดำเนินการต่อ";
   return "ระบบไม่พร้อมบันทึกฉบับร่าง ข้อมูลที่กรอกยังอยู่ในหน้านี้";
@@ -515,7 +517,7 @@ export function HospitalContentCreateForm({
           if (result.status === "UNCONFIRMED") return { kind: "UNKNOWN" };
           if (result.status === "ERROR" && result.code === "CONFLICT") return { kind: "CONFLICT" };
           if (result.status === "ERROR" && result.code === "UNAVAILABLE") return { kind: "UNKNOWN" };
-          return { kind: "REJECTED", message: result.status === "ERROR" && result.code === "VALIDATION" && result.message === HOSPITAL_CONTENT_IMAGE_LIMIT_MESSAGE ? result.message : "ไม่สามารถเผยแพร่ได้ กรุณาเปิดฉบับร่างเพื่อตรวจสอบ" };
+          return { kind: "REJECTED", message: result.status === "ERROR" && (isSessionExpired(result) || (result.code === "VALIDATION" && result.message === HOSPITAL_CONTENT_IMAGE_LIMIT_MESSAGE)) ? result.message : "ไม่สามารถเผยแพร่ได้ กรุณาเปิดฉบับร่างเพื่อตรวจสอบ" };
         } catch {
           return { kind: "UNKNOWN" };
         }

@@ -10,7 +10,7 @@ import { accountCreationLegalViewFixture, HEALTH_CONSENT_VERSION_ID } from "../.
 
 const mocks = vi.hoisted(() => ({ accept: vi.fn(), decide: vi.fn(), refresh: vi.fn() }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }), unstable_rethrow: vi.fn() }));
 vi.mock("@/components/ui/notify", () => ({ notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/modules/legal/transport/server-actions", () => ({
   acceptCurrentLegalTermsAction: mocks.accept,
@@ -123,11 +123,32 @@ describe("settings → เงื่อนไขและการใช้งา
     expect(mocks.refresh).toHaveBeenCalled();
   });
 
-  it("gives a consent with a nonce for the current version and reuses it on retry of the same click", async () => {
-    mocks.decide.mockResolvedValueOnce({ status: "ERROR", code: "UNAVAILABLE", message: "ลองใหม่" }).mockResolvedValueOnce({ status: "SUCCESS" });
+  it.each([
+    ["a lost request", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["an UNAVAILABLE answer", () => Promise.resolve({ status: "ERROR", code: "UNAVAILABLE", message: "ลองใหม่" })],
+  ])("terms: %s is an unknown outcome, and the same versions can be sent again", async (_name, answer) => {
+    mocks.accept.mockImplementationOnce(answer).mockResolvedValueOnce({ status: "SUCCESS" });
+    render(view({ needsAcceptance: true }));
+    await act(async () => button("ยอมรับเวอร์ชันใหม่").click());
+    expect(container.textContent).toContain("ยังยืนยันผลรายการนี้ไม่ได้");
+    expect(container.textContent).not.toContain("Failed to fetch");
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    await act(async () => button("ตรวจสอบผลของรายการ").click());
+    expect(mocks.accept.mock.calls[1]).toEqual(mocks.accept.mock.calls[0]);
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a lost request", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["an UNAVAILABLE answer", () => Promise.resolve({ status: "ERROR", code: "UNAVAILABLE", message: "ลองใหม่" })],
+  ])("gives a consent with a nonce for the current version; after %s the same decision is sent again", async (_name, answer) => {
+    mocks.decide.mockImplementationOnce(answer).mockResolvedValueOnce({ status: "SUCCESS" });
     render(view());
     await act(async () => button("ให้ความยินยอมตามฉบับ").click());
-    await act(async () => button("ให้ความยินยอมตามฉบับ").click());
+    expect(container.textContent).toContain("ยังยืนยันผลรายการนี้ไม่ได้");
+    expect(button("ให้ความยินยอมตามฉบับ").disabled).toBe(true);
+    await act(async () => button("ตรวจสอบผลของรายการ").click());
     const [first, second] = mocks.decide.mock.calls.map(([input]) => input as { submissionNonce: string; kind: string; decision: string; documentVersionId: string });
     expect(first).toMatchObject({ kind: "HEALTH_DATA_DISCLOSURE_CONSENT", decision: "GIVEN", documentVersionId: HEALTH_CONSENT_VERSION_ID });
     expect(second?.submissionNonce).toBe(first?.submissionNonce);

@@ -89,16 +89,16 @@ export function MealEditor({ item, today, maxDate, nonce, coordination, initialD
           <input type="radio" name="category" value={value} required checked={category === value} onChange={() => { categoryChosen.current = true; setCategory(value); }} aria-controls={`${prefix}-details`} className="accent-brand" />
           <span className="min-w-0 flex-1 text-base font-medium">{MEAL_CATEGORY_LABELS[value]}</span><span className="text-sm font-medium text-brand-strong">{item ? "เลือกมื้ออาหาร" : "เพิ่มบันทึก"}</span>
         </label>)}</div>
-        <p id={`${prefix}-category-help`} className="text-sm text-text-muted">{state.fieldErrors?.category ?? "เลือกตามมื้อที่คุณต้องการบันทึก"}</p>
+        <p id={`${prefix}-category-help`} className={`text-sm ${state.fieldErrors?.category ? "text-danger" : "text-text-muted"}`}>{state.fieldErrors?.category ?? "เลือกตามมื้อที่คุณต้องการบันทึก"}</p>
       </fieldset>
       <div id={`${prefix}-details`} hidden={!category} className="space-y-4">
       <h4 ref={detailsHeading} tabIndex={-1} className="text-base font-semibold">รายละเอียดมื้ออาหาร</h4>
       <div className="space-y-2"><label htmlFor={`${prefix}-date`} className="block text-sm font-medium">วันที่รับประทาน</label>
         <Input id={`${prefix}-date`} type="date" name="occurredOn" required min="0001-01-01" max={maxDate} value={occurredOn} onChange={(e) => setOccurredOn(e.target.value)} aria-invalid={Boolean(state.fieldErrors?.occurredOn)} aria-describedby={`${prefix}-date-help`} />
-        <p id={`${prefix}-date-help`} className="text-sm text-text-muted">{state.fieldErrors?.occurredOn ?? "วันนี้หรือย้อนหลัง"}</p></div>
+        <p id={`${prefix}-date-help`} className={`text-sm ${state.fieldErrors?.occurredOn ? "text-danger" : "text-text-muted"}`}>{state.fieldErrors?.occurredOn ?? "วันนี้หรือย้อนหลัง"}</p></div>
       <div className="space-y-2"><label htmlFor={`${prefix}-description`} className="block text-sm font-medium">รายละเอียด (ไม่บังคับ)</label>
         <textarea id={`${prefix}-description`} className={`${inputClassName} py-3`} name="description" rows={4} maxLength={MEAL_DESCRIPTION_RAW_MAX} value={description} onChange={(e) => setDescription(e.target.value)} aria-invalid={Boolean(state.fieldErrors?.description)} aria-describedby={`${prefix}-description-help`} />
-        {state.fieldErrors?.description ? <p id={`${prefix}-description-help`} className="text-sm text-text-muted">{state.fieldErrors.description}</p> : <CharacterCount id={`${prefix}-description-help`} value={description} max={MEAL_DESCRIPTION_MAX} />}</div>
+        {state.fieldErrors?.description ? <p id={`${prefix}-description-help`} className="text-sm text-danger">{state.fieldErrors.description}</p> : <CharacterCount id={`${prefix}-description-help`} value={description} max={MEAL_DESCRIPTION_MAX} />}</div>
       </div>
     </fieldset>
     <div ref={feedback} tabIndex={-1}>
