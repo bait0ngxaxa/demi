@@ -43,7 +43,7 @@ import { signedInActor } from "../support/signed-in-actor";
 const prisma = getPrisma();
 let sequence = 0;
 
-// Phase R1 (SR-D5/SR-D8): writes are placed in their round; sequencing is covered by the rounds tests.
+// SR-D5/SR-D8: writes are placed in their round; sequencing is covered by the rounds tests.
 const recordPatientProgramServiceOneRoutine = inRound(withDefaults(serviceOne.recordPatientProgramServiceOneRoutine, routineTable()), () => 1);
 const recordPatientProgramServiceOneDreamCard = inRound(
   withDefaults(serviceOne.recordPatientProgramServiceOneDreamCard, { weeklyGoal: dreamCard().weeklyGoal }),
@@ -335,7 +335,7 @@ function finalInput(
   };
 }
 
-describe("Phase 15E.1 Program reporting projection PostgreSQL boundary", () => {
+describe("Program reporting projection boundary (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

@@ -120,7 +120,7 @@ export function AppSidebar({
   const [accountOpen, setAccountOpen] = useState(false);
   const expanded = state === "expanded";
   const collapsed = !expanded;
-  // Phase VI.8: the same rule as the Phase VI.7 mobile AppHeader (Personal workspace only), so Platform governance
+  // Brand artwork follows the same rule as the mobile AppHeader (Personal workspace only), so Platform governance
   // and operational Work keep the original brand row.
   const brandArtwork = resolveShellHeaderArtwork(useNavigationWorkspaceContext());
   const brand = (

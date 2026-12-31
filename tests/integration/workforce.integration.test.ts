@@ -246,7 +246,7 @@ function createDeferred(): {
   };
 }
 
-describe("Phase 4B workforce PostgreSQL workflow", () => {
+describe("Workforce workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

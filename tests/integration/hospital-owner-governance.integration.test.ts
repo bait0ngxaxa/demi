@@ -284,7 +284,7 @@ async function createPatientAndAppointment(
   return { relationshipId: patient.relationshipId, appointmentId: appointment.appointmentId };
 }
 
-describe("Phase 12D.0 Hospital Owner governance PostgreSQL workflow", () => {
+describe("Hospital Owner governance workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

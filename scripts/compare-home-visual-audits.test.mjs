@@ -37,7 +37,7 @@ const profileAudit = () => expectedHomeAuditCases().map(({ role, viewport, route
   row(role, viewport, route, [link(`${route}/x`, "/assets/artwork/medication.svg")]));
 
 describe("shared Home audit profile", () => {
-  it("declares the 91-case Phase VI.5 matrix", () => {
+  it("declares the 91-case Home audit matrix", () => {
     expect(HOME_AUDIT_WIDTHS).toEqual([320, 360, 390, 430, 1024, 1440, 1920]);
     expect(Object.keys(HOME_AUDIT_ROUTES)).toHaveLength(10);
     expect(expectedHomeAuditCases()).toHaveLength(91);
@@ -112,7 +112,7 @@ describe("Home audit comparison", () => {
     expect(() => validateCurrentHomeAudit(rows)).toThrow("Home artwork differs");
   });
 
-  it("keeps the VI.5 original-to-artwork contract", () => {
+  it("keeps the original-to-artwork contract", () => {
     expect(compareHomeAudits(audit(false), audit(true), { expected })).toMatchObject({ views: 4, links: 6, illustratedLinks: 4 });
     expect(() => compareHomeAudits(audit(true), audit(true), { expected })).toThrow("Expected the original Home presentation");
   });

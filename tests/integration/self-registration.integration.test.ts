@@ -321,7 +321,7 @@ describe("SR-1 public self-registration PostgreSQL flow", () => {
     expect(patients.items.some(({ patientHospitalRelationshipId }) => patientTarget.patientRelationshipIds.includes(patientHospitalRelationshipId))).toBe(true);
   });
 
-  it("completes for MEMBER, OSM and Patient records the Hospital added a year ago (SR-D8: no eligibility window)", async () => {
+  it("completes for MEMBER, OSM and Patient records the Hospital added a year ago (ADR-0020 SR-D8: no eligibility window)", async () => {
     const hospital = await createHospital();
     const yearAgo = new Date((await getDatabaseNow()).getTime() - 365 * 24 * 60 * 60 * 1000);
     const kinds: readonly TargetKind[] = ["MEMBER", "OSM", "PATIENT"];

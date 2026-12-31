@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * UX-D3 cross-feature regression: every migrated clinical/patient dialog is a single native modal
+ * Cross-feature regression: every migrated clinical/patient dialog is a single native modal
  * with an accessible name, no nested dialog, no nested form, initial focus inside the dialog, and
  * focus back outside it after an idle close. Opening a dialog never dispatches a mutation.
  */

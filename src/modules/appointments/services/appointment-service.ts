@@ -478,7 +478,7 @@ async function assertAppointmentOverlapConfirmed(
   return warnings;
 }
 
-/** ADR-0023 (SR-D1): set only by `confirmPatientServiceRequest`, never from request data. */
+/** ADR-0023 SR-D1: set only by `confirmPatientServiceRequest`, never from request data. */
 export type AppointmentServiceRequestSource = {
   serviceRequestId: string;
 };
@@ -592,7 +592,7 @@ async function createInTransaction(
       osmAssignmentIdAtCreation: access.target.assignedOsmAssignmentId,
       assignedOsmUserId: fields.assignedOsmUserId,
       sourceServiceRequestId,
-      // ADR-0023 (SR-D4): the requested service for a request, optional for a hospital booking.
+      // ADR-0023 SR-D4: the requested service for a request, optional for a hospital booking.
       serviceCode: fields.serviceCode,
       responsibleUserId: fields.responsibleUserId,
       createdByUserId: actor.userId,
@@ -700,7 +700,7 @@ async function createInTransaction(
 }
 
 /**
- * ADR-0023 (SR-D1): books the appointment of a service request inside the caller's confirm transaction, with
+ * ADR-0023 SR-D1: books the appointment of a service request inside the caller's confirm transaction, with
  * the same checks, nonce semantics, audit and notifications as any staff-booked appointment.
  */
 export function createServiceRequestAppointmentInTransaction(
@@ -806,7 +806,7 @@ async function rescheduleInTransaction(
   if (input.assignedOsmUserId === undefined) {
     fields = { ...fields, assignedOsmUserId: current.assignedOsmUserId };
   }
-  // ADR-0023 (SR-D4): the service is fixed at booking and keeps setting the type.
+  // ADR-0023 SR-D4: the service is fixed at booking and keeps setting the type.
   fields = { ...fields, serviceCode: current.serviceCode };
   if (current.serviceCode && fields.type !== SERVICE_APPOINTMENT_TYPE[current.serviceCode]) {
     throw new ValidationError("The appointment type must follow its service");
@@ -934,7 +934,7 @@ async function rescheduleInTransaction(
     });
   }
 
-  // ADR-0023 (H-06): a former visiting อสม. would go for nothing. The patient's own อสม. keeps seeing the appointment.
+  // ADR-0023: a former visiting อสม. would go for nothing. The patient's own อสม. keeps seeing the appointment.
   if (
     current.assignedOsmUserId !== null &&
     current.assignedOsmUserId !== fields.assignedOsmUserId &&

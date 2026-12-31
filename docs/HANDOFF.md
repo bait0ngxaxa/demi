@@ -25,6 +25,7 @@ Nothing.
 | --- | --- | --- | --- |
 | H-20 | Update our `sharp` from 0.35.3 to 0.35.6 together with the Rich Menu images and `assets-linux.sha256.json`, in one reviewed PR. | `npm audit`: `sharp` (GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w). 0.35.6 renders different bytes on Linux CI and Windows, so `assets.test.ts` fails (#154). Only scripts and tests use this copy; Next has its own 0.35.5. | Engineering |
 | H-41 | Turn on Dependabot alerts in the repository settings, and dismiss the accepted entries of H-34 with a reason. | No workflow or service watches dependencies today. | Product Owner |
+| H-51 | Rename the `ServiceOne` names in code, database, audit actions and screens before real patient data is stored. The Product Owner decides the scope. | They describe a retired "round 1 = Service 1" model. | Engineering, Product Owner |
 
 ### After opening
 

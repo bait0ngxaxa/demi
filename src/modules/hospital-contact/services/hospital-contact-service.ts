@@ -641,7 +641,7 @@ function toPatientContactRead(input: {
   latitude: Prisma.Decimal | null;
   longitude: Prisma.Decimal | null;
 }): PatientHospitalContactRead {
-  // Phase F: no contact is shown for a Hospital whose care with the Patient ended.
+  // No contact is shown for a Hospital whose care with the Patient ended.
   if (input.hospitalStatus !== HospitalStatus.ACTIVE || input.careEnded) {
     return { relationshipId: input.relationshipId, availability: "UNAVAILABLE" };
   }
@@ -675,7 +675,7 @@ function patientHospitalContactReadQuery(
       hospital."hospitalCode" AS "hospitalCode",
       hospital."name" AS "hospitalName",
       hospital."status" AS "hospitalStatus",
-      -- Phase F: raw-SQL form of activePatientHospitalRelationshipWhere (ended relationship = no contact).
+      -- Raw-SQL form of activePatientHospitalRelationshipWhere (ended relationship = no contact).
       patient_relationship."endedAt" IS NOT NULL AS "careEnded",
       contact."addressText" AS "addressText",
       contact."phoneNumber" AS "phoneNumber",

@@ -199,7 +199,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe("Phase C engagement PostgreSQL workflow", () => {
+describe("Medication reminders and support reports (PostgreSQL)", () => {
   beforeAll(async () => {
     const url = process.env.DEMI_TEST_DATABASE_URL;
     if (!url || process.env.DATABASE_URL !== url || process.env.DIRECT_URL !== url || process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "::1"].includes(new URL(url).hostname)) throw new Error("Verified local disposable PostgreSQL required");

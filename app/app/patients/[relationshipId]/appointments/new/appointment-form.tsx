@@ -69,7 +69,7 @@ type AppointmentFormValue = {
   note: string | null;
   responsibleUserId: string | null;
   assignedOsmUserId: string | null;
-  /** ADR-0023 (SR-D4): fixed at booking; it sets the type. */
+  /** ADR-0023 SR-D4: fixed at booking; it sets the type. */
   serviceCode: PatientServiceCode | null;
   updatedAt: string;
 };

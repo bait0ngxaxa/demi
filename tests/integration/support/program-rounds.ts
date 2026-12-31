@@ -85,7 +85,7 @@ export async function openGuidelineRounds(patientProgramId: string, upToRound: n
 }
 
 /**
- * Phase R1 (SR-D5): round n accepts writes only after round n-1 is completed. Tests of other domains
+ * SR-D5: round n accepts writes only after round n-1 is completed. Tests of other domains
  * (Goal Plans, Follow-ups, reports) are not about that sequence, so they open the round they write to by
  * opening each guideline round through the production opener (ADR-0022) and recording its completion
  * directly before the next one. Sequencing itself is covered by patient-program-rounds.integration.test.ts

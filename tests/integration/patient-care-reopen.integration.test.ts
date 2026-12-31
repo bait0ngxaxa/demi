@@ -145,7 +145,7 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
       .toEqual({ maskedName: expect.any(String), endedAt });
     const result = await reopenPatientHospitalRelationship(f.admin, reopenInput(f), dependencies);
 
-    // The fixture Patient is PROVISIONED at a Hospital with self-registration on; SR-D8 sets no age limit.
+    // The fixture Patient is PROVISIONED at a Hospital with self-registration on; ADR-0020 SR-D8 sets no age limit.
     expect(result).toMatchObject({ relationshipId: f.relationshipId, hospitalId: f.hospitalId, reopenedAt, patientAccount: "SELF_REGISTRATION_OPEN" });
     expect(result.maskedName).not.toContain("สมหญิง");
     expect(await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.relationshipId } }))
@@ -223,7 +223,7 @@ describe("ADR-0032: a platform ADMIN reopens an ended care relationship (Postgre
     expect(await appointments()).toEqual(before);
   });
 
-  it("tells the admin the Patient can still self-register, however long ago the relationship was created (SR-D8)", async () => {
+  it("tells the admin the Patient can still self-register, however long ago the relationship was created (ADR-0020 SR-D8)", async () => {
     const f = await fixture();
     const { createdAt } = await db.patientHospitalRelationship.findUniqueOrThrow({ where: { id: f.relationshipId }, select: { createdAt: true } });
     const aYearLater = new Date(createdAt.getTime() + 365 * 24 * 60 * 60 * 1000);

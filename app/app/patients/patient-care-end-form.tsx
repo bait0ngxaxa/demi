@@ -20,7 +20,7 @@ import { isSessionExpired } from "@/shared/errors/session-expired";
 /** Thrown inside the awaited wrapper so the shared hook reports an unconfirmed outcome. */
 class UnconfirmedCareEnd extends Error {}
 
-/** Phase F (ก-18) "ลบผู้ใช้งานทั่วไป": the OWNER ends care with this Hospital; the server re-checks OWNER authority. */
+/** ก-18 "ลบผู้ใช้งานทั่วไป": the OWNER ends care with this Hospital; the server re-checks OWNER authority. */
 export function PatientCareEndForm({ relationshipId, hospitalId, hospitalName }: {
   relationshipId: string;
   hospitalId: string;

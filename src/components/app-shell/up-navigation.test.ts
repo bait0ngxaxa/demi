@@ -112,7 +112,7 @@ describe("navigateUp", () => {
     expect(target.push).toHaveBeenCalledOnce();
   });
 
-  it("a Parent leaves a child report for its own report: the same page with another query is pushed (H-45)", () => {
+  it("a Parent leaves a child report for its own report: the same page with another query is pushed", () => {
     window.history.replaceState(null, "", "/app/hospitals/reporting?hospitalId=child-1");
     noteRouteChange("/app/hospitals/reporting?hospitalId=child-1");
     clickLink("/app/hospitals/reporting?hospitalId=child-2");

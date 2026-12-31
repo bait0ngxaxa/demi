@@ -6,7 +6,7 @@ import { MODULE_HEADER_ARTWORK, type ModuleHeaderArtwork } from "@/components/ar
 import { resolveMobileScreenKind } from "@/components/app-shell/mobile-screen-kind";
 
 /**
- * Phase VI.7 module header inventory: primary module landing pages opt in explicitly, and every other header stays
+ * Module header artwork inventory: primary module landing pages opt in explicitly, and every other header stays
  * plain. A new artwork-enabled header fails here until it is added on purpose with its route.
  */
 const MODULE_HEADERS: Readonly<Record<string, { route: string; module: ModuleHeaderArtwork; headers: number }>> = {

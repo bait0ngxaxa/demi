@@ -148,7 +148,7 @@ function screeningInput(relationshipId: string, submissionNonce = randomUUID()) 
   };
 }
 
-describe("Phase 7B.0 Screening PostgreSQL workflow", () => {
+describe("Screening workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

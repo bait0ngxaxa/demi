@@ -20,7 +20,7 @@ import {
 } from "../domain/patient-service-definitions";
 
 /**
- * ADR-0023 (SR-D6): a request states a preferred date and slot; the date range (tomorrow to +60 days,
+ * ADR-0023 SR-D6: a request states a preferred date and slot; the date range (tomorrow to +60 days,
  * Asia/Bangkok) depends on the request time and is checked by the service with `isValidPreferredDate`.
  * A blank note is no note. ADR-0029: the service is one of the native DEMI services, never a Hospital setting.
  */
@@ -44,7 +44,7 @@ export const patientServiceRequestIdSchema = z
   .object({ requestId: z.uuid() })
   .strict();
 
-/** ADR-0023 (SR-D1): staff confirm a request by booking its appointment; the nonce makes a retry idempotent. */
+/** ADR-0023 SR-D1: staff confirm a request by booking its appointment; the nonce makes a retry idempotent. */
 export const patientServiceRequestConfirmSchema = z
   .object({
     requestId: z.uuid(),
@@ -64,7 +64,7 @@ export const patientServiceRequestConfirmSchema = z
   })
   .strict();
 
-/** ADR-0023 (SR-D1): a rejection always carries a reason, shown to the patient. */
+/** ADR-0023 SR-D1: a rejection always carries a reason, shown to the patient. */
 export const patientServiceRequestRejectSchema = z
   .object({
     requestId: z.uuid(),
@@ -86,14 +86,14 @@ export const hospitalServiceRequestListSchema = z.object({
 
 export type HospitalServiceRequestListInput = z.infer<typeof hospitalServiceRequestListSchema>;
 
-/** SR-D2: one page of the request's Hospital อสม. for the confirm dialog. */
+/** ADR-0023 SR-D2: one page of the request's Hospital อสม. for the confirm dialog. */
 export const serviceRequestOsmSearchSchema = z.object({
   requestId: z.uuid(),
   value: assigneeSearchTermSchema,
   page: pageNumberSchema,
 }).strict();
 
-/** SR-D3: one page of the Hospital อสม. for the patient's own request form. */
+/** ADR-0023 SR-D3: one page of the Hospital อสม. for the patient's own request form. */
 export const ownServiceRequestOsmSearchSchema = z.object({
   relationshipId: z.uuid(),
   value: assigneeSearchTermSchema,

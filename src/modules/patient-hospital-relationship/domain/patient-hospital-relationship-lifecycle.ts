@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { ConflictError } from "@/shared/errors/application-error";
 
 /**
- * Phase F (ก-18): a PatientHospitalRelationship whose care has not ended. Every WORK path (Hospital staff, OSM,
+ * ก-18: a PatientHospitalRelationship whose care has not ended. Every WORK path (Hospital staff, OSM,
  * caregiver grants, notifications, default report cohort) resolves a Patient through this filter so an ended
  * relationship fails closed. Ended relationships stay readable only for the Patient's own history and for the
  * report cohort the OWNER opts into.

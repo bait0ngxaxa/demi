@@ -441,7 +441,7 @@ function dashboardReadWithMembershipRevocationAfterProgramLoad(
   });
 }
 
-describe("Phase 18D.1 Hospital reporting PostgreSQL boundary", () => {
+describe("Hospital reporting boundary (PostgreSQL)", () => {
   beforeAll(async () => {
     process.env.DEMI_HOSPITAL_REPORTING_CURSOR_SECRET = "synthetic-hospital-reporting-integration-secret";
     await prisma.$connect();

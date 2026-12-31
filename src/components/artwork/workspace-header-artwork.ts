@@ -3,7 +3,7 @@ import type { WorkHomeScope } from "@/components/home/work-home-projection";
 import type { ArtworkKey } from "@/lib/artwork/registry";
 
 /**
- * Phase VI.7 header artwork. Every choice reads trusted presentation state that the page already projected; none of
+ * Workspace and module header artwork. Every choice reads trusted presentation state that the page already projected; none of
  * it grants, implies or re-derives authority, and none of it reads displayed copy or pathnames.
  */
 

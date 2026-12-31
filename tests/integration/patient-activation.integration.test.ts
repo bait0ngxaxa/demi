@@ -230,7 +230,7 @@ function createDeferred(): { promise: Promise<void>; resolve: () => void } {
   };
 }
 
-describe("Phase 5B.2 patient activation PostgreSQL workflow", () => {
+describe("Patient activation workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
   });

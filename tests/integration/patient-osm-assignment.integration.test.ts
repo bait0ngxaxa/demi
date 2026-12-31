@@ -201,7 +201,7 @@ async function createPatient(
   });
 }
 
-describe("Phase 6B.2 Patient ↔ OSM assignment PostgreSQL workflow", () => {
+describe("Patient ↔ OSM assignment workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

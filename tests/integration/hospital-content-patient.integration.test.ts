@@ -112,7 +112,7 @@ async function seedPages(a: ActorContext, hospitalId: string): Promise<string[]>
   return ids;
 }
 
-describe("Phase 17I.3 Patient Content real PostgreSQL", () => {
+describe("Hospital Content read by the Patient (PostgreSQL)", () => {
   beforeAll(async () => {
     const url = process.env.DEMI_TEST_DATABASE_URL;
     if (!url || process.env.DATABASE_URL !== url || process.env.DIRECT_URL !== url || process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1", "::1"].includes(new URL(url).hostname)) throw new Error("Verified local disposable PostgreSQL required");

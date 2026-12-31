@@ -111,7 +111,7 @@ async function waitForLockWait(minWaiters = 1): Promise<void> {
   throw new Error("Expected a PostgreSQL lock waiter");
 }
 
-describe("Phase 17J.3C durable lifecycle PostgreSQL foundation", () => {
+describe("Durable LINE authorization lifecycle (PostgreSQL)", () => {
   beforeAll(async () => {
     const url = process.env.DEMI_TEST_DATABASE_URL;
     if (!url || process.env.DATABASE_URL !== url || process.env.DIRECT_URL !== url || process.env.NODE_ENV === "production" ||

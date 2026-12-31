@@ -7,7 +7,7 @@ import { getPrisma } from "@/lib/db/prisma";
 
 const prisma = getPrisma();
 
-describe("Phase R2b floating chart migration", () => {
+describe("Floating chart scores migration (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
   });

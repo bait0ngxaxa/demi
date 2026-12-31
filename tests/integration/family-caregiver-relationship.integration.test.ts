@@ -179,7 +179,7 @@ function accountClaimDependencies(overrides: {
   };
 }
 
-describe("Phase 17F.1 Family caregiver relationship PostgreSQL workflow", () => {
+describe("Family caregiver relationship workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
   });

@@ -14,7 +14,7 @@ import {
 
 /**
  * E4: loads the phones for an already-authorized appointment read. The Patient phone is only read for the
- * assigned OSM / Hospital staff audience; it follows the effective hospital-local profile rule. Phase F: an
+ * assigned OSM / Hospital staff audience; it follows the effective hospital-local profile rule. An
  * ended relationship (Patient history only) shows no Hospital phone.
  */
 export async function loadAppointmentContactPhones(

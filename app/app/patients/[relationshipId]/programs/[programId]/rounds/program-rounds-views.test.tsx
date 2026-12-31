@@ -131,7 +131,7 @@ it("labels patient-recorded evidence in the staff round timeline", () => {
   expect(markup).not.toContain("คุณบันทึกแล้ว");
 });
 
-describe("round overview cards (R1-D)", () => {
+describe("round overview cards", () => {
   it("shows the workbook titles, x/y progress, states and the After lock", () => {
     const markup = renderToStaticMarkup(
       createElement(ProgramRoundsOverviewView, {

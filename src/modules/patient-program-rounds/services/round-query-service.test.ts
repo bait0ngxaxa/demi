@@ -676,7 +676,7 @@ describe("round queries authorize through the Program read policy", () => {
   });
 });
 
-describe("Phase R2 round facts", () => {
+describe("round facts from the booklet forms", () => {
   const screening = (instrument: string, id: string) => ({ id, instrument, submittedAt: at, conductedByUser: recorder });
 
   it("answers PAM and PROMs from their own screenings, and both from a legacy combined one (R2-C)", () => {

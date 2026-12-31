@@ -63,7 +63,7 @@ describe("account security form presentation", () => {
     ]) {
       expect(markup).toContain(`name="${field}"`);
     }
-    // COPY-DISTILL F8: only the legacy-fallback line remains.
+    // Only the legacy-fallback line remains.
     expect(markup).toContain("ข้อมูลนี้มาจากโปรไฟล์เดิม กดบันทึกเพื่อใช้กับโรงพยาบาลนี้");
     expect(markup).not.toContain("ไม่ได้ให้สิทธิ์ดูแล");
     expect(markup).toContain('name="expectedVersion"');

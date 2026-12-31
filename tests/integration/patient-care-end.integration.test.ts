@@ -181,7 +181,7 @@ async function cleanup(): Promise<void> {
   hospitals.length = 0; users.length = 0; people.length = 0;
 }
 
-describe("Phase F: ending a Patient's care relationship with one Hospital (PostgreSQL)", () => {
+describe("Ending a Patient's care relationship with one Hospital (PostgreSQL)", () => {
   beforeAll(async () => { await db.$connect(); });
   afterEach(async () => { vi.unstubAllEnvs(); await cleanup(); });
   afterAll(async () => { await db.$disconnect(); });

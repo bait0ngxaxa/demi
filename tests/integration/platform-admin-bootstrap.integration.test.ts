@@ -79,7 +79,7 @@ function createDependencies(
   };
 }
 
-describe("Phase 3C platform admin bootstrap PostgreSQL workflow", () => {
+describe("Platform admin bootstrap workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
   });

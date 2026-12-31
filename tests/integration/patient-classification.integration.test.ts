@@ -319,7 +319,7 @@ function createClassificationFailureDatabase(): PrismaClient {
   }) as unknown as PrismaClient;
 }
 
-describe("Phase 16D.3 Patient classification PostgreSQL workflow", () => {
+describe("Patient classification workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

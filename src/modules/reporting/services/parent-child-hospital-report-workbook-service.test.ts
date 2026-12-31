@@ -155,7 +155,7 @@ describe("RPT-32 Parent-to-Child summary export (ADR-0013 §3/§7)", () => {
     expect(text).toContain("ขั้นตอนบริการนับจำนวน Program ที่มีบันทึก ไม่ได้ยืนยันว่าบริการเสร็จสิ้นหรือเกิดผลสำเร็จ");
     expect(text).not.toContain("จำนวนรายการผู้ป่วยในโรงพยาบาล");
 
-    // Phase F: active Patient–Hospital relationships only; there is no include-ended option.
+    // Active Patient–Hospital relationships only; there is no include-ended option.
     expect(relationshipCount).toHaveBeenNthCalledWith(1, { where: { hospitalId: childHospitalId, endedAt: null } });
     expect(programGroupBy).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({

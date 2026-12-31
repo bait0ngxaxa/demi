@@ -452,7 +452,7 @@ export function CareTrackingWorkspaceView({
                 <h2 className="text-xl font-semibold tracking-[-0.02em]" id="services-results-heading">ผู้ป่วยที่ติดตาม</h2>
                 <p className="text-sm text-text-muted">พบ {result.total} คน จากทั้งหมด {result.summary.total} คน</p>
               </div>
-              {/* True by construction: the query lists Patients with any CT-D1 signal first. */}
+              {/* True by construction: the query lists Patients with any care signal first. */}
               {result.items.length > 0 ? (
                 <p className="mt-1 text-sm text-text-muted" data-care-tracking-sort-caption="">ผู้ที่มีสิ่งที่ต้องติดตามอยู่ด้านบน</p>
               ) : null}

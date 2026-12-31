@@ -9,7 +9,7 @@ import type { HospitalPatientServiceRequestPage, HospitalPatientServiceRequestVi
 const serverActions = vi.hoisted(() => ({
   confirm: vi.fn(),
   reject: vi.fn(),
-  // SR-D2: the confirm dialog searches the request's Hospital อสม. on the server; the current one is pinned.
+  // ADR-0023 SR-D2: the confirm dialog searches the request's Hospital อสม. on the server; the current one is pinned.
   searchOsm: vi.fn(async () => ({
     status: "OK",
     items: [{ id: "77777777-7777-4777-8777-777777777777", displayName: "สมชาย อสม." }],

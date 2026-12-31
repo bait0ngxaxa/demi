@@ -48,7 +48,7 @@ export const parentChildHospitalReportBatchRequestSchema = z
 const cursorSchema = z.string().trim().min(1).max(1024).optional();
 
 /**
- * Phase F (ก-18): the default cohort excludes Patients whose care with the Hospital ended; the OWNER may opt in to
+ * ก-18: the default cohort excludes Patients whose care with the Hospital ended; the OWNER may opt in to
  * "รวมผู้ที่สิ้นสุดการดูแล" so Programs completed before the end stay reportable. Omitted means ACTIVE.
  */
 export const hospitalReportCohortSchema = z.enum(["ACTIVE", "INCLUDE_ENDED"]);

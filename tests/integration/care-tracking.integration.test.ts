@@ -635,7 +635,7 @@ describe("CT-1 care tracking read model / PostgreSQL", () => {
     expect(await hospitalIds(f.assignedOsm)).toEqual([f.hospitalId]);
     expect(await hospitalIds(mixedActor)).toEqual([f.otherHospitalId, f.hospitalId]);
 
-    // CT-D2: the OSM's workspace scope lists their assigned patients only.
+    // The OSM's workspace scope lists their assigned patients only.
     const [osmScope] = await listCareTrackingScopes(f.assignedOsm);
     expect(ids(await getCareTrackingPage(f.assignedOsm, { hospitalId: osmScope?.hospitalId, includeEnded: true }))).toEqual([f.patients.inRound.relationshipId]);
     await expect(listCareTrackingScopes(await roleActor(Role.CAREGIVER))).rejects.toBeInstanceOf(ForbiddenError);

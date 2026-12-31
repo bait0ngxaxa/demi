@@ -301,7 +301,7 @@ async function readAfterCommittedRevocation<T>(
   return result;
 }
 
-describe("Phase 17I.1 Hospital Contact PostgreSQL behavior", () => {
+describe("Hospital Contact (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

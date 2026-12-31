@@ -150,7 +150,7 @@ it.each(["upcoming", "history"] as const)("SR-C shows service/source and request
   expect(markup).not.toContain("เยี่ยมครั้งนี้เท่านั้น");
 });
 
-describe("M4b-1 mobile appointment hub", () => {
+describe("mobile appointment hub", () => {
   it("adds a decorative date tile to patient rows and keeps the full date and time in the row", () => {
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(<PersonalAppointmentHub context={selfContext} />);
@@ -192,7 +192,7 @@ describe("M4b-1 mobile appointment hub", () => {
   });
 });
 
-describe("layout contract — M4b-1 appointment hub (DESIGN.md PATIENT-APPT-DISTILL)", () => {
+describe("layout contract — appointment hub (DESIGN.md PATIENT-APPT-DISTILL)", () => {
   it("scrolls chip rows, fills the tab control and shows the date tile below lg only", () => {
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(<PersonalAppointmentHub context={selfContext} />);

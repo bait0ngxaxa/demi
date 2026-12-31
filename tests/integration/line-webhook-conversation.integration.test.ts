@@ -175,7 +175,7 @@ async function clearFixtures(): Promise<void> {
   }
 }
 
-describe("Phase LINE-QA.C3 conversational replies on PostgreSQL", () => {
+describe("LINE conversational replies (PostgreSQL)", () => {
   beforeAll(async () => {
     requireDisposableDatabase();
     await database.$connect();

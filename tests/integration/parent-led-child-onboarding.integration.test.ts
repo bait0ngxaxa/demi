@@ -47,7 +47,7 @@ import { provisionPatientFixture } from "./support/patient-provisioning";
 import { accountCreationLegalFields } from "./support/legal";
 import { signedInActor } from "../support/signed-in-actor";
 
-// ADR-0018 / Phase O1: ADMIN bulk Parent registration and Parent-led Child onboarding.
+// ADR-0018: ADMIN bulk Parent registration and Parent-led Child onboarding.
 const db = getPrisma();
 
 let LEGAL: Awaited<ReturnType<typeof accountCreationLegalFields>>;

@@ -103,7 +103,7 @@ async function clear(): Promise<void> {
   await db.person.deleteMany();
 }
 
-describe("Phase 17F.2 appointment grants PostgreSQL", () => {
+describe("Caregiver appointment grants (PostgreSQL)", () => {
   beforeAll(async () => { await db.$connect(); await clear(); });
   afterEach(clear);
   afterAll(async () => { await db.$disconnect(); });

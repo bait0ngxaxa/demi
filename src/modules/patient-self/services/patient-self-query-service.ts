@@ -32,7 +32,7 @@ export type PatientSelfRelationshipNavigation = {
   hospitalName: string;
   hospitalNumber: string | null;
   hospitalStatus: HospitalStatus;
-  /** Phase F: care with this Hospital ended ("สิ้นสุดการดูแลแล้ว"); the Patient keeps read-only history. */
+  /** Care with this Hospital has ended ("สิ้นสุดการดูแลแล้ว"); the Patient keeps read-only history. */
   careEndedAt: Date | null;
 };
 

@@ -20,14 +20,14 @@ const optionalSearchSchema = z.preprocess(
 
 export const careTrackingQuerySchema = z
   .object({
-    /** The actor's own Hospital, or the network Parent when `childHospitalId` is given (CT-D3). */
+    /** The actor's own Hospital, or the network Parent when `childHospitalId` is given (ADR-0016). */
     hospitalId: z.uuid().transform((value) => value.toLowerCase()),
     childHospitalId: z.uuid().transform((value) => value.toLowerCase()).optional(),
     stages: z.array(z.enum(CARE_STAGES)).max(CARE_STAGES.length).optional(),
     signals: z.array(z.enum(CARE_SIGNALS)).max(CARE_SIGNALS.length).optional(),
     /** Name terms or the exact HN, with the Patient directory's rules. */
     search: optionalSearchSchema,
-    /** CT-D5: also list completed Programs; ended care relationships for the Hospital OWNER only. */
+    /** Also list completed Programs; ended care relationships for the Hospital OWNER only. */
     includeEnded: z.boolean().optional(),
     page: z.coerce
       .number()

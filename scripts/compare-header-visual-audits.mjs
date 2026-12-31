@@ -68,7 +68,7 @@ function assertSameScreenContract(before, after, key) {
 }
 
 /**
- * `change`: `before` is the baseline headers and `after` this phase; screen contracts must match, the baseline has no
+ * `change`: `before` is the baseline headers and `after` has the artwork; screen contracts must match, the baseline has no
  * header artwork, and plain screens stay plain. `same`: two captures of one build (ordinary browser and Workspace
  * LIFF) must present identical header geometry and artwork.
  */

@@ -47,7 +47,7 @@ const linkGeometry = ({ box, icon, labelBox, count }) => ({
 });
 const tabGeometry = ({ box, slot, labelBox, dot }) => ({ box, slot, labelBox, dot: dot?.box ?? null });
 
-/** The business navigation contract and the geometry Phase VI.8 must not move. */
+/** The business navigation contract and the geometry the navigation artwork must not move. */
 function assertSameNavigationContract(then, now, key) {
   assert.equal(now.screen, then.screen, `Screen kind changed: ${key}`);
   assert.equal(now.sidebarState, then.sidebarState, `Sidebar state changed: ${key}`);
@@ -81,7 +81,7 @@ function assertSameNavigationContract(then, now, key) {
 const sidebarArtwork = (measured) => (measured.sidebar?.links ?? []).flatMap(({ icon }) => icon?.src ? [icon.src] : []);
 const tabArtwork = (measured) => (measured.bottom?.tabs ?? []).flatMap(({ icon }) => icon?.src ? [icon.src] : []);
 
-/** The declared Phase VI.8 presentation of one capture. */
+/** The declared navigation artwork of one capture. */
 export function assertDeclaredNavigationArtwork(measured, { role, route }, key) {
   const expectation = navigationExpectation(role, route);
   const governance = NAVIGATION_GOVERNANCE_CASES.includes(`${role} ${route}`);
@@ -149,7 +149,7 @@ function assertSidebarDestinations(sidebar, row, collapsed) {
 }
 
 /**
- * `change`: `before` is the baseline navigation and `after` this phase. The navigation contract and geometry must
+ * `change`: `before` is the baseline navigation and `after` has the artwork. The navigation contract and geometry must
  * match, the baseline has no navigation artwork, and the after run shows exactly the declared artwork. `same`: two
  * captures of one build (ordinary browser and Workspace LIFF) must present identical navigation and artwork.
  */

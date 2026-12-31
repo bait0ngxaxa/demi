@@ -40,7 +40,7 @@ function render(subject: ActorContext, pathname: string, page: React.ReactNode =
 
 const appHeader = (root: ParentNode): HTMLElement | null => root.querySelector("header.app-shell-header");
 
-describe("AppHeader brand artwork (Phase VI.7)", () => {
+describe("AppHeader brand artwork", () => {
   it("shows the neutral DEMI artwork beside the wordmark and label in the Personal workspace", () => {
     const header = appHeader(render(patient, "/app/personal"));
     const image = header?.querySelector("img");

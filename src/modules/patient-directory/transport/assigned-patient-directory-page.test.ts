@@ -85,7 +85,7 @@ describe("assigned Patient directory page", () => {
     await expect(AssignedPatientDirectoryPage({ searchParams: Promise.resolve(searchParams) }))
       .rejects.toThrow(`REDIRECT:${location}`);
     expect(mockedRedirect.mock.calls).toEqual([[location]]);
-    // The session comes first: signed out, the link goes to login and returns here (H-13).
+    // The session comes first: signed out, the link goes to login and returns here.
     expect(mockedGetProtectedApplicationActor).toHaveBeenCalledOnce();
     expect(mockedFindAssignedPatientDirectory).not.toHaveBeenCalled();
   });

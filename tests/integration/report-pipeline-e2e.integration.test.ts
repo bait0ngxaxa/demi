@@ -303,7 +303,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
       weight: 81,
     }))).toMatchObject({ status: "ERROR", code: "CONFLICT", message: "เปิดโปรแกรมแล้ว ข้อมูลตั้งต้นแก้ไขไม่ได้" });
 
-    // Phase R1: every round records its whole checklist and is completed before the next opens (SR-D1/D5).
+    // Every round records its whole checklist and is completed before the next opens (SR-D1/D5).
     const completeRound = async (roundNumber: number): Promise<void> => {
       expectSuccess(await completePatientProgramRoundAction(IDLE, form({
         patientProgramId: programId, roundNumber, submissionNonce: randomUUID(),

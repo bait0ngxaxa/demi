@@ -129,7 +129,7 @@ function provisioningInput(hospitalId: string, value: string) {
   });
 }
 
-describe("Phase 16D.1 transaction-composable patient domains", () => {
+describe("Patient import in one caller-owned transaction (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

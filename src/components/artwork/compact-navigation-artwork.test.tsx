@@ -24,7 +24,7 @@ describe("CompactNavigationArtwork", () => {
     expect(image?.hasAttribute("loading")).toBe(false);
   });
 
-  describe("layout contract — Phase VI.8 compact navigation artwork", () => {
+  describe("layout contract — compact navigation artwork", () => {
     it("draws 24 px inside the 20 px glyph slot", () => {
       const classes = render()?.classList;
       expect(classes).toContain("size-6");

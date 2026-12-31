@@ -1,7 +1,7 @@
 import { getArtwork, type ArtworkKey } from "./registry";
 
 /**
- * Phase VI.8 compact navigation variants. A compact drawing is a presentation variant of one canonical semantic
+ * Compact navigation variants. A compact drawing is a presentation variant of one canonical semantic
  * identity, not a new identity: it keeps the canonical key and file name, redrawn on a 32-unit grid with reduced detail
  * and flat colours taken from the canonical drawing. Only identities with a navigation consumer have a variant.
  */

@@ -48,7 +48,7 @@ export async function GET(request: Request): Promise<Response> {
     return NextResponse.json({ error: "ข้อมูลคำขอส่งออกรายงานไม่ถูกต้อง" }, { status: 400, headers: NO_STORE_HEADERS });
   }
 
-  // Phase F: optional cohort=INCLUDE_ENDED ("รวมผู้ที่สิ้นสุดการดูแล"); omitted means the ACTIVE cohort.
+  // Optional cohort=INCLUDE_ENDED ("รวมผู้ที่สิ้นสุดการดูแล") adds Patients whose care ended; omitted means the ACTIVE cohort.
   const cohort = url.searchParams.get("cohort");
   const parsed = hospitalReportExportRequestSchema.safeParse({
     hospitalId: url.searchParams.get("hospitalId"),

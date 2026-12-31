@@ -21,7 +21,7 @@ import { attachHospitalServiceArea } from "@/modules/hospital-service-areas/serv
 import { accountCreationLegalFields } from "./support/legal";
 import { signedInActor } from "../support/signed-in-actor";
 
-// Phase N1 (ADR-0017 amendment): RETIRED Hospitals, idempotent registration and DB-enforced network roles.
+// ADR-0017 amendment: RETIRED Hospitals, idempotent registration and DB-enforced network roles.
 const db = getPrisma();
 
 let LEGAL: Awaited<ReturnType<typeof accountCreationLegalFields>>;

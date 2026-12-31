@@ -682,7 +682,7 @@ describe("Bulk Patient ↔ OSM assignment PostgreSQL workflow", () => {
   });
 });
 
-describe("One LINE message for newly assigned patients (H-11)", () => {
+describe("One LINE message for newly assigned patients", () => {
   type Card = { to: string; retryKey: string; json: string };
 
   beforeAll(async () => {

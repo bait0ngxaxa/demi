@@ -1,4 +1,4 @@
-// The Phase VI.8 compact navigation audit matrix. Used by scripts/mobile-layout-audit.mjs --navigation (what is
+// The compact navigation audit matrix. Used by scripts/mobile-layout-audit.mjs --navigation (what is
 // captured) and scripts/compare-navigation-visual-audits.mjs (what must be present). The expected artwork below is
 // declared by hand from the approved Hybrid Navigation mapping; it is never derived from a run's observations.
 
@@ -132,7 +132,7 @@ export function navigationExpectation(role, route) {
   return expectation;
 }
 
-// Static fixture projections reviewed in VI.9. Each sidebar group declares its heading and ordered links.
+// Reviewed static fixture projections. Each sidebar group declares its heading and ordered links.
 // A link can have a different accessible name when it carries a pending action.
 const workHome = ["/app", "หน้าหลัก"];
 const settings = ["/app/settings", "ตั้งค่าบัญชีส่วนตัว"];

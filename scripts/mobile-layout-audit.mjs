@@ -5,11 +5,11 @@
 // sees) or on absolute descendants that escape a horizontal scroller. Screenshots are not compared pixel by pixel.
 // Requires the disposable DB (test:db:up + prisma:migrate:test) and Playwright installed outside the repo.
 // The fixture resets the disposable DB exactly like the integration global setup.
-// --header (Phase VI.7, scripts/header-visual-audit-profile.mjs) measures workspace and module headers instead and
+// --header (scripts/header-visual-audit-profile.mjs) measures workspace and module headers instead and
 // accepts --output <dir>, --baseline <git-ref> (render that commit's app/ and src/ in the copy, for before captures)
 // and --compare <before-dir> (before | after sheets); its directories stay inside .artifacts/ (artifact-output-path.mjs).
 // --devices (scripts/account-devices-audit-profile.mjs) exercises account device management at eight widths.
-// --navigation (Phase VI.8, scripts/navigation-visual-audit-profile.mjs) measures the desktop sidebar and the mobile
+// --navigation (scripts/navigation-visual-audit-profile.mjs) measures the desktop sidebar and the mobile
 // bottom navigation with the same --output, --baseline and --compare options and the same directory safeguards.
 import assert from "node:assert/strict";
 import { lockDisposableDatabase } from "./integration-lock.mjs";
@@ -48,7 +48,7 @@ const require = createRequire(import.meta.url);
 const production = process.argv.includes("--production");
 const reportOnly = process.argv.includes("--report-only");
 const homeOnly = process.argv.includes("--home");
-// Phase VI.6: open each Home through the Workspace LIFF entry with the mocked SDK (tests/fixtures/workspace-liff-sdk.mjs,
+// Open each Home through the Workspace LIFF entry with the mocked SDK (tests/fixtures/workspace-liff-sdk.mjs,
 // aliased only in the disposable copy) instead of a direct document request. Compare with an ordinary --home run.
 const workspaceLiff = process.argv.includes("--liff");
 const stepTimeout = workspaceLiff ? 45_000 : 120_000;
@@ -187,7 +187,7 @@ async function waitForSidebar(page, state) {
   return page.locator("aside.app-desktop-sidebar").evaluate((sidebar) => sidebar.getBoundingClientRect().width);
 }
 
-/** Invariants that hold before and after Phase VI.7; artwork-specific checks apply only where artwork is present. */
+/** Invariants that hold with and without the header artwork; artwork-specific checks apply only where artwork is present. */
 function assertHeaderPresentation(measured, viewport) {
   assert.equal(measured.headingCount, 1, "Exactly one visible page heading");
   assert(measured.contentHeader, "The heading sits in a section or header");
@@ -367,7 +367,7 @@ async function exerciseAccountMenu(page, capture) {
   return account;
 }
 
-/** Invariants that hold before and after Phase VI.8 (ADR-0036, UI-4.1); artwork checks apply where artwork exists. */
+/** Invariants that hold with and without the navigation artwork (ADR-0036, UI-4.1); artwork checks apply where artwork exists. */
 function assertNavigationPresentation(measured, viewport, { reducedMotion = false } = {}) {
   for (const image of measured.images) {
     assert(image.loaded && image.alt === "" && image.hidden === "true" && image.tabIndex < 0, `Decorative, loaded, unfocusable navigation image: ${image.src}`);

@@ -1,5 +1,5 @@
 /**
- * Phase R2 booklet inputs shared by integration tests of other domains (Goal Plans, Follow-ups, reports).
+ * Booklet form inputs shared by integration tests of other domains (Goal Plans, Follow-ups, reports).
  * New Goal Plans use template booklet-v1: food and exercise sections with their activity items.
  */
 export const BOOKLET_GOAL_ITEMS = [

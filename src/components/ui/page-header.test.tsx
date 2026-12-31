@@ -160,7 +160,7 @@ describe("PageHeader", () => {
     });
   });
 
-  describe("optional module artwork (Phase VI.7)", () => {
+  describe("optional module artwork", () => {
     it("renders no artwork by default and keeps the heading at the start of the title column", () => {
       const root = renderHeader({ title: "รายชื่อผู้ป่วย", description: "ผู้ป่วยในโรงพยาบาลนี้" });
       expect(root.querySelector("img")).toBeNull();
@@ -203,7 +203,7 @@ describe("PageHeader", () => {
       expect(root.querySelector("[data-mobile-top-bar] img")).toBeNull();
     });
 
-    describe("layout contract — Phase VI.7 module artwork", () => {
+    describe("layout contract — module artwork", () => {
       it("keeps the heading typography when no artwork is supplied", () => {
         expect(renderHeader({ title: "รายชื่อผู้ป่วย" }).querySelector("header h1")?.className)
           .toBe(`text-balance min-w-0 flex-1 break-words text-2xl font-bold tracking-[-0.03em] text-brand-deep sm:text-3xl ${PAGE_HEADER_GLYPH_TILE.titleClassName}`);

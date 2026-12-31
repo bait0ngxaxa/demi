@@ -241,7 +241,7 @@ function baselineMeasurementCell(
   return factCell(program.baseline.value.measurements[key]);
 }
 
-// Phase A: Dashboard rounds 1-2 DTX/BW come from PatientProgramRoundVitals (WB-DF-01).
+// Dashboard rounds 1-2 DTX/BW come from PatientProgramRoundVitals (WB-DF-01).
 function roundVitalsCell(
   record: HospitalReportProgramRow["roundVitals"]["round1"],
   key: "bloodSugar" | "weight",

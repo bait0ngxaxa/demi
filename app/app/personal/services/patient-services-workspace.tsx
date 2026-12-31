@@ -14,7 +14,7 @@ export function PatientServicesWorkspace({
   preferredDateBounds,
 }: {
   relationships: readonly PatientServiceRelationshipView[];
-  /** SR-D6: tomorrow to +60 days on the Bangkok calendar, from the server clock. */
+  /** ADR-0023 SR-D6: tomorrow to +60 days on the Bangkok calendar, from the server clock. */
   preferredDateBounds: { min: string; max: string };
 }): React.JSX.Element {
   return (

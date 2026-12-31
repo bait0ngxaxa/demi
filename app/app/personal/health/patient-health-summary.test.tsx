@@ -16,7 +16,7 @@ describe("PatientHealthSummary", () => {
   });
 });
 
-describe("layout contract — M4b-2 health summary (below lg only, DOM order 1→13 unchanged)", () => {
+describe("layout contract — health summary (below lg only, DOM order 1→13 unchanged)", () => {
   it("styles items by breakpoint without reordering, hides the desktop-only shortcut and caps the medication list by CSS", () => {
     const date = new Date("2026-10-20T00:00:00Z");
     const selected = { relationshipId: "rel-1", hospitalName: "โรงพยาบาลเดมิ", hospitalPhone: "021234567" };

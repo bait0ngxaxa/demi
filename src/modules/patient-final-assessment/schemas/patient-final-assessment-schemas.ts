@@ -36,7 +36,7 @@ export const patientFinalAssessmentCreateRequestSchema = z
     systolicBloodPressure: optionalMeasurementSchema("systolicBloodPressure"),
     diastolicBloodPressure: optionalMeasurementSchema("diastolicBloodPressure"),
     bloodSugar: optionalMeasurementSchema("bloodSugar"),
-    // After HbA1c (Phase A report gap fill); optional and not counted as a standalone measurement.
+    // After HbA1c, for the report's After column; optional and not counted as a standalone measurement.
     hba1c: optionalMeasurementSchema("hba1c"),
     // D7 After CVD risk score; optional and not counted as a standalone measurement.
     cvdRiskScore: cvdRiskScoreSchema,

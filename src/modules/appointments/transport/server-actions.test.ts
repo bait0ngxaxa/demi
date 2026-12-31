@@ -462,7 +462,7 @@ describe("Appointment Server Actions", () => {
     await expect(rescheduleAppointmentAction(initialAppointmentActionState, rescheduleFormData())).resolves.toMatchObject({ message });
   });
 
-  it("H-05: tells staff that the time must be in the future, and keeps the general text for other input errors", async () => {
+  it("tells staff that the time must be in the future, and keeps the general text for other input errors", async () => {
     const actions = [
       () => createAppointmentAction(initialAppointmentActionState, createFormData()),
       () => rescheduleAppointmentAction(initialAppointmentActionState, rescheduleFormData()),

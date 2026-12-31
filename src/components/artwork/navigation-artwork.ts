@@ -1,11 +1,11 @@
 import type { CompactArtworkKey } from "@/lib/artwork/compact-registry";
 
 /**
- * Phase VI.8 Hybrid Navigation: the compact identity of a projected navigation destination, shown only while that
+ * Hybrid Navigation: the compact identity of a projected navigation destination, shown only while that
  * destination is active. Keys are destination hrefs as the navigation projection writes them, never labels, glyphs or
  * permissions, and the href itself is never changed. Utility destinations (More, profile, settings, support), Platform
  * governance (`/app/admin/*`) and the Work Home are deliberately absent: the Work Home is also the Platform governance
- * Home, and the client cannot tell the two apart (the same rule as the Phase VI.7 `AppHeader`).
+ * Home, and the client cannot tell the two apart (the same rule as the mobile `AppHeader`).
  */
 const navigationArtwork: Readonly<Partial<Record<string, CompactArtworkKey>>> = {
   "/app/personal": "patient-workspace",

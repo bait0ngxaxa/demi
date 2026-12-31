@@ -268,7 +268,7 @@ function projectWorkSections(
       canReadPatientCare && { href: "/app/appointments/new", label: "นัดหมายใหม่", match: "exact", kind: "action" },
       assignedPatients && { href: "/app/patients/assigned", label: "ผู้ป่วยที่ดูแล", match: "exact", badgeCount: awaitingOsmAcceptanceCount },
       canReadPatientCare && { href: "/app/patients", label: "รายชื่อผู้ป่วย", match: "exact" },
-      // CT-D2: an OSM tracks their assigned patients here; the former "รอติดตาม" queue redirects to it.
+      // An OSM tracks their assigned patients here; the former "รอติดตาม" queue redirects to it.
       // OSM-SCREENING-IN-ROUND1 (2026-11-20): screening is recorded in Program round 1 from here; "รอคัดกรอง" is gone.
       (canReadPatientCare || assignedPatients) && { href: "/app/services", label: "จัดบริการ", match: "exact" },
       canReviewPatientServiceRequests(actor) && { href: "/app/patients/service-requests", label: "คำขอรับบริการ", match: "prefix" },

@@ -51,7 +51,7 @@ describe("Hospital report export endpoint", () => {
     expect(mockedExport).toHaveBeenCalledWith(actor, { hospitalId });
   });
 
-  it("passes the opt-in cohort that includes ended care relationships (Phase F)", async () => {
+  it("passes the opt-in cohort that includes ended care relationships", async () => {
     const response = await GET(new Request(`https://demi.example.test/api/v1/hospital/reporting/export?hospitalId=${hospitalId}&cohort=INCLUDE_ENDED`));
 
     expect(response.status).toBe(200);

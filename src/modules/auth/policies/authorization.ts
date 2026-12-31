@@ -39,7 +39,7 @@ export type PolicyDecision =
     };
 
 /**
- * Phase 1 only validates the trusted actor role and resolved resource scope.
+ * Only validates the trusted actor role and resolved resource scope.
  * Domain policies will add a confirmed capability matrix before allowing business actions.
  */
 

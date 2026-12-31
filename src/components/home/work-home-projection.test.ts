@@ -68,7 +68,7 @@ const path = (href: string): string => href.split("?")[0] ?? href;
 const withHospital = (href: string, hospitalId: string): string => `${href}${href.includes("?") ? "&" : "?"}hospitalId=${hospitalId}`;
 const appointmentsAt = (hospitalId: string): string => withHospital("/app/appointments", hospitalId);
 const myVisitsAt = (hospitalId: string): string => `${appointmentsAt(hospitalId)}&assignedToMe=1`;
-// CT-D2: the OSM's จัดบริการ workspace replaces the former follow-up task tile.
+// The OSM's จัดบริการ workspace replaces the former follow-up task tile.
 const servicesAt = (id: string): string => `/app/services?hospitalId=${id}`;
 const governance = ["/app/admin/reporting", "/app/admin/hospitals", "/app/admin/hospital-onboarding", "/app/admin/legal"];
 const ownerRequests = ["/app/patients/service-requests"];

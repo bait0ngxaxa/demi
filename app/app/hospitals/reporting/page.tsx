@@ -49,7 +49,7 @@ export default async function HospitalReportingPage({
   const pageSizeRaw = readSingleParameter(params.pageSize);
   const requestedTarget = readSingleParameter(params.target);
   const requestedView = readSingleParameter(params.view);
-  // Phase F: only the opt-in value is a valid parameter; the ACTIVE cohort is the default.
+  // Care that has ended is opt-in: only that value is a valid parameter; the ACTIVE cohort is the default.
   const requestedCohort = readSingleParameter(params.cohort);
   if (requestedCohort !== undefined && requestedCohort !== "INCLUDE_ENDED") notFound();
 

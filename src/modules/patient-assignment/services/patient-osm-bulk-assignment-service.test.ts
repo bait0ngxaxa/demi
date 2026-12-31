@@ -514,7 +514,7 @@ describe("assignOsmToPatients", () => {
     expect(mockedAudit).toHaveBeenCalledTimes(1);
   });
 
-  it("H-11: queues one notification for the batch, anchored on the lowest relationship id, and none for a replay", async () => {
+  it("queues one notification for the batch, anchored on the lowest relationship id, and none for a replay", async () => {
     const ids = relationshipIds(500);
     const { database, transaction } = createFakeDatabase({ relationships: freeRelationships(ids) });
     const createManyAndReturn = transaction.patientOsmAssignment.createManyAndReturn.getMockImplementation();

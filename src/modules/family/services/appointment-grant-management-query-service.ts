@@ -27,7 +27,7 @@ export type AppointmentGrantManagementItem = {
   contractVersion: FamilyAppointmentReadContract;
   /** Patient's own rows only: the exact scope a v2 upgrade proposal repeats. */
   scope?: { caregiverRelationshipId: string; patientHospitalRelationshipId: string };
-  /** Phase F, Patient's own rows only: care with this Hospital ended, so the grant gives no caregiver access. */
+  /** Patient's own rows only: care with this Hospital ended, so the grant gives no caregiver access. */
   careEnded?: boolean;
 };
 export type AppointmentGrantManagement = {

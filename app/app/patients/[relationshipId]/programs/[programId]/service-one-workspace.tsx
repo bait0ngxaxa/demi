@@ -1691,7 +1691,7 @@ function PlanReviewCard({
 
 export type ServiceOneToolKey = "routine" | "floatingChart" | "dreamCard" | "confidence" | "healthChoice" | "microHabit" | "myChange" | "planReview";
 
-/** R1-D: one per-round Service 1 tool, embedded as a step of the round stepper. */
+/** One per-round Service 1 tool, embedded as a step of the round stepper. */
 export function ServiceOneToolStep({
   canManage,
   patientMode = false,

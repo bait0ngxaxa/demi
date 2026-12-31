@@ -116,7 +116,7 @@ async function submit(
   );
 }
 
-describe("Phase 3B hospital onboarding PostgreSQL workflow", () => {
+describe("Hospital onboarding workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
   });

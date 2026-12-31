@@ -30,7 +30,7 @@ export type HospitalReportMeasurementSet = {
   diastolicBloodPressure: HospitalReportFact<number>;
 };
 
-/** Phase A (WB-DF-01/05): vitals for Dashboard rounds 1-2 from PatientProgramRoundVitals. */
+/** WB-DF-01/05: vitals for Dashboard rounds 1-2 from PatientProgramRoundVitals. */
 export type HospitalReportRoundVitals = HospitalReportRecord<{
   /** Date-only (YYYY-MM-DD). */
   serviceDate: string;
@@ -193,7 +193,7 @@ export type HospitalReportCompactProgramRow = HospitalReportProgramRow & {
 
 export type HospitalReportingPageProjection = {
   hospital: { id: string; hospitalCode: string; name: string };
-  /** Phase F: whether Patients whose care ended are part of this report. */
+  /** Whether Patients whose care ended are part of this report. */
   cohort: HospitalReportCohort;
   counts: HospitalReportingSummary;
   /** Full-cohort Program record-presence counts; independent of filters and pagination. */
@@ -353,7 +353,7 @@ export const HOSPITAL_REPORT_UNAVAILABLE_FIELDS = {
   serviceOne: {
     coverage: "SOURCE_BACKED_RECORD_PRESENCE",
     source:
-      "Per-round Service 1 records (Phase R1, SR-D8): round 1 for กราฟวัดลอยจม / ตารางชีวิตของฉัน, round 3 for ความฝันของฉัน",
+      "Per-round Service 1 records (SR-D8): round 1 for กราฟวัดลอยจม / ตารางชีวิตของฉัน, round 3 for ความฝันของฉัน",
     limitation:
       "Record presence does not prove service delivery or outcome. A step skipped with a reason has no record and reports as ไม่ทำ.",
   },

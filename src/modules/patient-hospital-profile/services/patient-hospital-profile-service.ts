@@ -169,7 +169,7 @@ export async function getOwnPatientHospitalProfile(
   }
 
   try {
-    // Phase F: the hospital-local profile is an editing surface, not care history; closed once care ended.
+    // The hospital-local profile is an editing surface, not care history; closed once care ended.
     const relationship = await database.patientHospitalRelationship.findFirst({
       where: { ...ownRelationshipWhere(actor, parsedRelationshipId.data.toLowerCase()), ...activePatientHospitalRelationshipWhere },
       select: patientHospitalProfileSelect,

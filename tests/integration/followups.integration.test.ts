@@ -197,7 +197,7 @@ function followupInput(relationshipId: string, overrides: Record<string, unknown
   };
 }
 
-describe("Phase 9C.0 Follow-up PostgreSQL workflow", () => {
+describe("Follow-up workflow (PostgreSQL)", () => {
   beforeAll(async () => {
     await prisma.$connect();
     await clearDatabase();

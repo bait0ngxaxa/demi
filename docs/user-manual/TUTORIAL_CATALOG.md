@@ -17,12 +17,12 @@
 |owner-settings|ตรวจข้อมูลติดต่อและการลงทะเบียนเอง|OWNER|ตั้งค่า|1|/app/hospitals/settings|บริหารหน่วยตน|หน่วยหลัก|อ่าน|D/M|R|ไม่มีสวิตช์เปิดบริการรายชนิด|0029|
 |owner-users|เปิดข้อมูลเจ้าหน้าที่และ อสม.|OWNER|ผู้ใช้|1|/app/users|บริหารผู้ใช้โดยตรง|สมาชิกและ อสม.|อ่าน|D/M|R|ไม่แสดงข้อมูลเข้าระบบ|owner-administration|
 |owner-staff|เพิ่มเจ้าหน้าที่เข้ารายชื่อ|OWNER|บุคลากร|2|/app/workforce/new|จัดบุคลากรหน่วยตน|บุคคลใหม่|เขียน|D/M|F|เตรียมบุคคลที่ไม่ขัดบทบาท อสม.|workforce|
-|owner-osm|เพิ่ม อสม. ในโรงพยาบาล|OWNER|บุคลากร|2|/app/workforce/new|จัด อสม. โดยตรง|บุคคลใหม่|เขียน|D/M|F|ต้องไม่มีสมาชิกโรงพยาบาลที่ขัดกัน|workforce-onboarding-v2|
+|owner-osm|เพิ่ม อสม. ในโรงพยาบาล|OWNER|บุคลากร|2|/app/workforce/new|จัด อสม. โดยตรง|บุคคลใหม่|เขียน|D/M|F|ต้องไม่มีสมาชิกโรงพยาบาลที่ขัดกัน|workforce-activation-and-bulk-onboarding|
 |staff-activate|เปิดบัญชีบุคลากรที่ได้รับเชิญ|MEMBER/OSM|บัญชี|3|/activate/workforce|เจ้าของคำเชิญ|บัญชีรอเปิด|เขียน|D/M|F|ต้องปิดบังรหัสและหลักฐาน|0008|
 |owner-roster|นำเข้ารายชื่อผู้ป่วยและดูผล|OWNER|ทะเบียน|1|/app/patients/provision|นำเข้าหน่วยตน|แฟ้มตัวอย่างที่ผ่านการตรวจ|เขียน|D|F|ต้องเตรียม Excel ตามแม่แบบปัจจุบัน แม้รายเดียว|patient-provisioning|
 |owner-network|ตรวจโรงพยาบาลในเครือข่าย|NETWORK_OWNER|เครือข่าย|2|/app/hospitals/network|OWNER แม่ข่ายโดยตรง|แม่และลูกข่าย|อ่าน|D/M|R|ไม่ได้สิทธิ์บริหารลูกข่ายโดยอัตโนมัติ|hospital-hierarchy|
 |owner-areas|ตรวจพื้นที่รับผิดชอบของเครือข่าย|NETWORK_OWNER|พื้นที่|2|/app/hospitals/areas|OWNER แม่ข่าย|เครือข่าย|อ่าน|D/M|R|จำกัดเครือข่ายตน|0014|
-|owner-content|เปิดรายการสื่อความรู้ของหน่วย|OWNER|เนื้อหา|2|/app/hospitals/knowledge|จัดเนื้อหาหน่วยตน|บทความตัวอย่าง|อ่าน|D/M|R|ไม่เผยแพร่จริง|hospital-knowledge-contact-reaudit|
+|owner-content|เปิดรายการสื่อความรู้ของหน่วย|OWNER|เนื้อหา|2|/app/hospitals/knowledge|จัดเนื้อหาหน่วยตน|บทความตัวอย่าง|อ่าน|D/M|R|ไม่เผยแพร่จริง|hospital-knowledge-contact-isolation|
 |owner-news|ตรวจข่าวของโรงพยาบาล|OWNER|ข่าว|2|/app/hospitals/content|จัดข่าวหน่วยตน|ข่าวตัวอย่าง|อ่าน|D/M|R|จำกัดหน่วยที่เลือก|hospital-content|
 |hospital-staff-patient-search|ค้นหาและเปิดข้อมูลผู้ป่วย|MEMBER|ทะเบียน|1|/app|อ่านผู้ป่วยหน่วยตน|ผู้ป่วยที่ค้นได้|อ่าน|D/M|S|ตรวจชื่อและ HN|patient-directory|
 |staff-register|ลงทะเบียนผู้ป่วยด้วยมือหรือนำเข้าเอง|MEMBER|ทะเบียน|3|/app/patients|ไม่มีสิทธิ์นำเข้า|ไม่มี|ไม่มี|D|N|ส่งต่อ OWNER ใช้แม่แบบ|0019|

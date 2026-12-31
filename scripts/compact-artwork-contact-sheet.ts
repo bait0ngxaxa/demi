@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { COMPACT_ARTWORK_KEYS, getCompactArtwork } from "../src/lib/artwork/compact-registry";
 import { getArtwork } from "../src/lib/artwork/registry";
 
-/** Display sizes checked for every compact drawing (Phase VI.8): 20 and 24 px navigation, 26 px tabs, 32 px intrinsic. */
+/** Display sizes checked for every compact drawing: 20 and 24 px navigation, 26 px tabs, 32 px intrinsic. */
 export const COMPACT_SHEET_SIZES = [20, 24, 26, 32] as const;
 
 /** Backgrounds a compact drawing is shown on: the sidebar and mobile active fill (#dceee9), and a white surface. */

@@ -129,7 +129,7 @@ export async function getGlobalHospitalReportPageContext(input: {
     await denyAndHide(actor, GLOBAL_REPORTING_CAPABILITIES.workspaceRead, error, hospitalId);
     throw error;
   }
-  // Phase N1: a RETIRED Hospital was withdrawn before it was ever used; reports leave it out.
+  // A RETIRED Hospital was withdrawn before it was ever used; reports leave it out.
   if (hierarchy.hospital.status === HospitalStatus.RETIRED) {
     await denyAndHide(actor, GLOBAL_REPORTING_CAPABILITIES.workspaceRead, new NotFoundError(), hospitalId);
     throw new NotFoundError();

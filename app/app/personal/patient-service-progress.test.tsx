@@ -107,7 +107,7 @@ describe("patient current service", () => {
   });
 });
 
-describe("M4b-1 mobile services hub", () => {
+describe("mobile services hub", () => {
   it("offers บันทึก only on steps the patient can record now, inside that step's timeline row", () => {
     const service = ownService();
     const root = render(service);

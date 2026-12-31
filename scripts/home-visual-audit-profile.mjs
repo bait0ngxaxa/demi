@@ -1,4 +1,4 @@
-// The targeted Home visual audit matrix (Phase VI.5, reused by VI.6). Shared by scripts/mobile-layout-audit.mjs --home
+// The targeted Home visual audit matrix. Shared by scripts/mobile-layout-audit.mjs --home
 // (what is captured) and scripts/compare-home-visual-audits.mjs (what must be present), so a summary that lacks a
 // role, route or width fails comparison even when both compared summaries lack it.
 
@@ -22,7 +22,7 @@ export function expectedHomeAuditCases() {
     .flatMap(([role, routes]) => routes.map((route) => ({ role, viewport: name, route }))));
 }
 
-// Fixture destinations reviewed in the VI.9 Home evidence. The grouped lists describe desktop Work tools.
+// Reviewed Home fixture destinations. The grouped lists describe desktop Work tools.
 const care = "ดูแลผู้ป่วย";
 const reports = "รายงานและข่าวสาร";
 const administration = "บริหารโรงพยาบาล";

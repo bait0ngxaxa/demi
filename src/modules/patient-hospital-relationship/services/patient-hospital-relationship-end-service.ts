@@ -107,7 +107,7 @@ export async function getPatientHospitalRelationshipEndStatus(
 }
 
 /**
- * Phase F (ก-18) "ลบผู้ใช้งานทั่วไป": the OWNER of the exact ACTIVE Hospital ends the Patient's care relationship with
+ * ก-18 "ลบผู้ใช้งานทั่วไป": the OWNER of the exact ACTIVE Hospital ends the Patient's care relationship with
  * that Hospital. Nothing is deleted: programs, rounds, follow-ups, appointments, evidence and audit stay attributable
  * to the relationship. In one transaction the relationship is marked ended, the current OSM assignment ends, every
  * SCHEDULED appointment is cancelled (LINE tells only the อสม. of a future visit), open appointment/service requests

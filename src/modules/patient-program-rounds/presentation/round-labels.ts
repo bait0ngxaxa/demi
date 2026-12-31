@@ -58,7 +58,7 @@ export function buildPatientRoundPath(
   return `${buildPatientRoundsPath(relationshipId, programId)}/${roundNumber}`;
 }
 
-/** R1-D: a step of the stepper, or the summary. */
+/** A step of the stepper, or the summary. */
 export function buildRoundStepPath(
   relationshipId: string,
   programId: string,
