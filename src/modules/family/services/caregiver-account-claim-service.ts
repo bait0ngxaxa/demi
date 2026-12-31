@@ -48,7 +48,11 @@ import {
   type PublicSelfRegistrationRateLimiter,
 } from "@/modules/self-registration/services/public-self-registration-rate-limit";
 
-import { caregiverAccountClaimInputSchema } from "../schemas/caregiver-relationship-schemas";
+import {
+  caregiverAccountClaimInputSchema,
+  caregiverAccountClaimShapeFieldSchema,
+  type CaregiverAccountClaimShapeField,
+} from "../schemas/caregiver-relationship-schemas";
 import { FAMILY_DELEGATION_ACCEPTANCE_CONTRACT_VERSION } from "./caregiver-relationship-service";
 import { hashCaregiverInvitationToken } from "./caregiver-invitation-token-service";
 import {
@@ -65,6 +69,25 @@ export class CaregiverAccountClaimRejectedError extends Error {
     super("Caregiver account claim was rejected");
     this.name = "CaregiverAccountClaimRejectedError";
   }
+}
+
+/** Only these typed fields have the wrong shape; nothing was looked up, so it says nothing about the invitation. */
+export class CaregiverAccountClaimInvalidFieldsError extends Error {
+  constructor(readonly fields: readonly CaregiverAccountClaimShapeField[]) {
+    super("Caregiver account claim fields are invalid");
+    this.name = "CaregiverAccountClaimInvalidFieldsError";
+  }
+}
+
+/** Null when anything else is wrong too (for example the token): that keeps the neutral rejection. */
+function invalidShapeFields(issues: readonly { path: readonly PropertyKey[] }[]): CaregiverAccountClaimShapeField[] | null {
+  const fields = new Set<CaregiverAccountClaimShapeField>();
+  for (const issue of issues) {
+    const field = caregiverAccountClaimShapeFieldSchema.safeParse(issue.path[0]);
+    if (!field.success) return null;
+    fields.add(field.data);
+  }
+  return [...fields];
 }
 
 export class CaregiverAccountClaimRateLimitedError extends Error {
@@ -220,6 +243,8 @@ export async function createCaregiverAccountFromInvitation(
   if (!parsed.success) {
     await recordRejectedClaim(database);
     throwIfPasswordPolicyIssue(parsed.error.issues, ["password"]);
+    const fields = invalidShapeFields(parsed.error.issues);
+    if (fields) throw new CaregiverAccountClaimInvalidFieldsError(fields);
     throw new CaregiverAccountClaimRejectedError();
   }
 

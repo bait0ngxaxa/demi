@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 
 import { Alert } from "./alert";
 import { ConfirmDialog } from "./confirm-dialog";
-import { unknownOutcomeMessage } from "./mutation-action-state";
+import { dispatchFormDataPreservingInput, unknownOutcomeMessage } from "./mutation-action-state";
 import { UnknownOutcomeAlert } from "./unknown-outcome-alert";
 
 export type ConfirmableActionOutcome = "idle" | "success" | "error" | "unknown";
@@ -117,6 +117,7 @@ export function ConfirmableActionForm({
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     if (bypassConfirmationRef.current) {
       bypassConfirmationRef.current = false;
+      dispatchFormDataPreservingInput(event, action);
       return;
     }
 
@@ -128,6 +129,7 @@ export function ConfirmableActionForm({
     setSubmissionDispatchError(false);
 
     if (!requiresConfirmation) {
+      dispatchFormDataPreservingInput(event, action);
       return;
     }
 

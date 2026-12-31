@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { submitPreservingInput } from "@/components/ui/mutation-action-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -293,7 +294,7 @@ export function WorkforceNewWorkspace({
             <div className="mt-5">
               <h2 className="text-lg font-semibold">เลือกวิธีส่งมอบ</h2>
               <p className="mt-1 text-sm text-muted">{maskName(draft)}</p>
-              <form action={provision.action} className="mt-4 space-y-3">
+              <form action={provision.action} className="mt-4 space-y-3" onSubmit={submitPreservingInput(provision.action)}>
                 <input name="targetHospitalId" type="hidden" value={selectedHospitalId} />
                 <input name="kind" type="hidden" value={kind ?? ""} />
                 <input name="givenName" type="hidden" value={draft.givenName} />

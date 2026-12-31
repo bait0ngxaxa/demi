@@ -92,6 +92,7 @@ function CreateHospitalPanel({ submissionNonce }: { submissionNonce: string }): 
         className="mt-5"
         // N1-D5: rendered per request, so the refresh after a successful registration brings a new nonce.
         hidden={{ submissionNonce }}
+        resetOnSuccess
         submitLabel="เพิ่มโรงพยาบาลแม่ข่าย"
         submitVariant="primary"
       >

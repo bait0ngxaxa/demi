@@ -81,6 +81,33 @@ describe("LINE password form: one h1 in each state", () => {
     expect(heading()).toBe(title);
   });
 
+  it.each([
+    ["the server could not check the link", async (): Promise<Response> => Response.json({ status: "UNAVAILABLE" }, { status: 503 })],
+    ["the request was lost", async (): Promise<Response> => { throw new TypeError("Failed to fetch"); }],
+    ["the answer was unreadable", async (): Promise<Response> => new Response("<html>", { status: 502 })],
+  ])("%s: the link is not called expired, and the retry uses the same link", async (_name, first) => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(first).mockResolvedValueOnce(Response.json({ status: "READY" }));
+    vi.stubGlobal("fetch", fetcher);
+    await open();
+    expect(heading()).toBe("ตรวจสอบลิงก์ไม่สำเร็จ");
+    expect(container.textContent).not.toContain("หมดอายุ");
+    expect(window.location.hash).toBe("");
+
+    await act(async () => container.querySelector("button")?.click());
+    expect(heading()).toBe("ตั้งรหัสผ่านใหม่");
+    expect(fetcher.mock.calls.map(([, init]) => (JSON.parse(String(init?.body)) as { token: string }).token)).toEqual([token, token]);
+  });
+
+  it("LIFF did not start: the retry starts it again and still finds the link", async () => {
+    answers({ status: "READY" });
+    await open(Promise.reject(new Error("LIFF init failed")));
+    expect(heading()).toBe("ตรวจสอบลิงก์ไม่สำเร็จ");
+
+    liff.init.mockResolvedValue(undefined);
+    await act(async () => container.querySelector("button")?.click());
+    expect(heading()).toBe("ตั้งรหัสผ่านใหม่");
+  });
+
   it("LINE_UNAVAILABLE keeps the link that reopens it in LINE", async () => {
     liff.isLoggedIn.mockReturnValue(false);
     await open();

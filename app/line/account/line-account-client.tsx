@@ -8,6 +8,7 @@ import { disconnectionStatusSchema, initializeLineAccountLiff, LineDisconnection
 import { AppointmentNotificationPreference, type AppointmentNotificationPreferenceView } from "./appointment-notification-preference";
 import { LineDemiAccountSwitch } from "./line-demi-account-switch";
 import { LinePasswordRecoveryRequestForm } from "../../recover/line/line-password-recovery-request-form";
+import { connectionFailureMessage } from "@/components/ui/mutation-action-state";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { PasswordInput } from "@/components/ui/password-input";
 import { LineWorkspaceLink } from "@/components/line/line-account-navigation";
@@ -25,7 +26,7 @@ type MenuPresentation = NonNullable<InitialStatus["menuState"]>;
 type CleanupPresentation = NonNullable<InitialStatus["cleanupState"]>;
 type Intent = { intentId: string; challenge: string };
 type LiffState = "LOADING" | "READY" | "LOGIN_REQUIRED" | "UNAVAILABLE";
-type ViewState = "READY" | "LINK_CONFIRM" | "UNLINK_CONFIRM" | "BUSY" | "SUCCESS" | "FAILURE" | "LINK_CONFLICT";
+type ViewState = "READY" | "LINK_CONFIRM" | "UNLINK_CONFIRM" | "BUSY" | "SUCCESS" | "FAILURE" | "LINK_CONFLICT" | "LINK_UNCONFIRMED";
 type SuccessAction = "LINK" | "UNLINK" | null;
 type RelinkEligibility = "ELIGIBLE" | "BLOCKED" | "UNVERIFIED";
 /** DEMI session end that follows a committed unlink; never repeats the unlink. */
@@ -45,6 +46,8 @@ export type LineAccountLifecycleReadiness =
   | { state: "NOT_CHECKED" };
 
 const safeFailure = "ทำรายการไม่สำเร็จ กรุณาลองใหม่";
+const openInLineMessage = "กรุณาเปิดหน้านี้ผ่าน LINE แล้วลองใหม่";
+const linkUnconfirmedMessage = "ยังยืนยันผลการเชื่อมบัญชี LINE ไม่ได้ กรุณาโหลดหน้าอีกครั้งเพื่อดูสถานะล่าสุด";
 const unlinkLabel = "ยกเลิกการเชื่อมต่อ LINE";
 /** Names neither side of the other binding: the person may not own it. */
 const linkConflictMessage = `LINE นี้หรือบัญชี DEMI นี้เชื่อมกับอีกบัญชีหนึ่งอยู่ หากต้องการเปลี่ยนบัญชี ให้เข้าสู่ระบบด้วยบัญชี DEMI ที่เชื่อมอยู่เดิม แล้วกด “${unlinkLabel}” ก่อน จากนั้นเข้าสู่ระบบด้วยบัญชีใหม่แล้วเชื่อมอีกครั้ง`;
@@ -56,10 +59,24 @@ const secondaryButtonClass = "inline-flex min-h-12 w-full items-center justify-c
 type LineRequestErrorCode = "LINE_BINDING_CONFLICT" | "CURRENT_PASSWORD_REQUIRED";
 
 class LineRequestError extends Error {
-  constructor(message: string, readonly currentPasswordError?: string, readonly retryAfter = 0, readonly code?: LineRequestErrorCode) {
+  constructor(message: string, readonly currentPasswordError?: string, readonly retryAfter = 0, readonly code?: LineRequestErrorCode, readonly status?: number) {
     super(message);
     this.name = "LineRequestError";
   }
+}
+
+/** The request or its answer was lost, so the server may or may not have acted. */
+class LineConnectionError extends Error {
+  constructor() {
+    super("The LINE account request got no answer");
+    this.name = "LineConnectionError";
+  }
+}
+
+/** Only our server's Thai message or fixed copy: a browser or LIFF error text never reaches the screen. */
+function requestFailureMessage(error: unknown): string {
+  if (error instanceof LineRequestError) return error.message;
+  return error instanceof LineConnectionError ? connectionFailureMessage : safeFailure;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -623,6 +640,12 @@ export function LineAccountScreen({
                   <button type="button" onClick={onRestart} className={secondaryButtonClass}>ลองใหม่</button>
                 </div>
               ) : null}
+              {view === "LINK_UNCONFIRMED" ? (
+                <div className="mt-5 space-y-3">
+                  <p className="rounded-control bg-warning-soft px-4 py-3 text-sm text-warning" role="alert">{linkUnconfirmedMessage}</p>
+                  <button type="button" onClick={onReload} className={primaryButtonClass}>โหลดหน้าอีกครั้ง</button>
+                </div>
+              ) : null}
               {view === "LINK_CONFLICT" ? (
                 <div className="mt-5 space-y-3">
                   <p className="rounded-control bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{linkConflictMessage}</p>
@@ -830,23 +853,28 @@ export function LineAccountClient({
   }, [statusRetryAfter]);
 
   useEffect(() => {
-    if (view === "SUCCESS" || view === "FAILURE" || view === "LINK_CONFLICT") {
+    if (view === "SUCCESS" || view === "FAILURE" || view === "LINK_CONFLICT" || view === "LINK_UNCONFIRMED") {
       const target = privateRoot.current?.querySelector<HTMLElement>(view === "SUCCESS" ? "#line-account-status" : '[role="alert"]');
       if (target) { target.tabIndex = -1; target.focus(); }
     }
   }, [view]);
 
   async function postJson<T>(path: string, body: unknown, parse: (value: unknown) => T): Promise<T> {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: AbortSignal.timeout(25_000),
-    });
+    let response: Response;
+    try {
+      response = await fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: AbortSignal.timeout(25_000),
+      });
+    } catch {
+      throw new LineConnectionError();
+    }
     let value: unknown;
-    try { value = await response.json(); } catch { throw new Error(safeFailure); }
+    try { value = await response.json(); } catch { throw new LineConnectionError(); }
     if (!response.ok || !value || typeof value !== "object") {
       const record = isRecord(value) ? value : null;
       const error = record && typeof record.error === "string"
@@ -856,7 +884,7 @@ export function LineAccountClient({
         ? record.fieldErrors.currentPassword
         : undefined;
       const code = record?.code === "LINE_BINDING_CONFLICT" || record?.code === "CURRENT_PASSWORD_REQUIRED" ? record.code : undefined;
-      throw new LineRequestError(error, currentPasswordError, 0, code);
+      throw new LineRequestError(error, currentPasswordError, 0, code, response.status);
     }
     return parse(value);
   }
@@ -879,7 +907,7 @@ export function LineAccountClient({
       }
       setView(action === "LINK" ? "LINK_CONFIRM" : "UNLINK_CONFIRM");
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : safeFailure);
+      setMessage(requestFailureMessage(error));
       setView("FAILURE");
     }
   }
@@ -889,9 +917,14 @@ export function LineAccountClient({
     lastAction.current = "LINK";
     setView("BUSY");
     setMessage("");
+    let idToken: string | null = null;
+    try { idToken = liff.getIDToken(); } catch { /* the same as no token: nothing was sent */ }
+    if (!idToken) {
+      setMessage(openInLineMessage);
+      setView("FAILURE");
+      return;
+    }
     try {
-      const idToken = liff.getIDToken();
-      if (!idToken) throw new Error("กรุณาเปิดหน้านี้ผ่าน LINE แล้วลองใหม่");
       let accessToken: string | null = null;
       try { accessToken = liff.getAccessToken(); } catch { accessToken = null; }
       const result = await postJson("/api/line/account/link", {
@@ -955,8 +988,16 @@ export function LineAccountClient({
         setView("LINK_CONFLICT");
         return;
       }
-      setMessage(error instanceof Error ? error.message : safeFailure);
-      setView("FAILURE");
+      if (error instanceof LineRequestError && error.status !== undefined && error.status < 500) {
+        setMessage(error.message);
+        setView("FAILURE");
+        return;
+      }
+      // No usable answer, or a 5xx: the link may be committed. The request is never sent again; the reload reads the binding.
+      setIntent(null);
+      setCurrentPassword("");
+      setCurrentPasswordError("");
+      setView("LINK_UNCONFIRMED");
     }
   }
 
@@ -1040,7 +1081,7 @@ export function LineAccountClient({
       showUnlinked(await postJson("/api/line/account/unlink", { ...submitted, ...(accessToken ? { accessToken } : {}) }, parseCleanupResult));
     } catch (error: unknown) {
       // A lost response may hide a committed unlink; the server decides, never a resend.
-      await resolveUncertainUnlink(error instanceof Error ? error.message : safeFailure, false);
+      await resolveUncertainUnlink(requestFailureMessage(error), false);
       return;
     }
     await endDemiSession();

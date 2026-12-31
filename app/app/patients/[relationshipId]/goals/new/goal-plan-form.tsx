@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { roundNumberOfReturnPath, sameRoundStepPath } from "@/modules/patient-program-rounds/presentation/round-return-path";
@@ -385,7 +385,7 @@ export function GoalPlanForm({
         title={oneMonth ? BOOKLET_ONE_MONTH_PLAN_TEXT.heading : template.label}
       />
 
-      <form action={action} className="space-y-6 pt-8">
+      <form action={action} className="space-y-6 pt-8" onSubmit={submitPreservingInput(action)}>
         {scope.kind === "program" ? (
           <>
             <input name="patientProgramId" type="hidden" value={scope.patientProgramId} />

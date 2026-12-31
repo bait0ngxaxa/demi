@@ -29,6 +29,7 @@ import {
   ConflictError,
   ForbiddenError,
   InfrastructureError,
+  isKnownRefusal,
   NotFoundError,
   ValidationError,
 } from "@/shared/errors/application-error";
@@ -39,6 +40,8 @@ import {
   type PasswordPolicyIssueCode,
 } from "@/modules/auth/domain/password-policy";
 import { LINE_PASSWORD_RECOVERY_REQUEST_RESPONSE } from "@/modules/line/domain/line-password-recovery-copy";
+import { LineFailure } from "@/modules/line/domain/line-errors";
+import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import { linePasswordRecoveryCard, linePasswordRecoveryText } from "@/modules/line/presentation/line-password-recovery-message";
 
 export { LINE_PASSWORD_RECOVERY_REQUEST_RESPONSE };
@@ -191,7 +194,7 @@ const openCapabilitySchema = recoveryLocatorSchema.extend({ idToken: z.string().
 export async function openLinePasswordRecovery(
   input: unknown,
   dependencies: LinePasswordRecoveryDependencies = {},
-): Promise<{ status: LinePasswordRecoveryAvailability }> {
+): Promise<{ status: LinePasswordRecoveryAvailability | "UNAVAILABLE" }> {
   const parsed = openCapabilitySchema.safeParse(input);
   if (!parsed.success) return { status: genericAvailability() };
   try {
@@ -202,8 +205,13 @@ export async function openLinePasswordRecovery(
       ? await getLinePasswordRecoveryAvailability(parsed.data.token, fingerprint, dependencies)
       : await getLinePasswordRecoveryAvailabilityByCapabilityId(parsed.data.capabilityId, fingerprint, dependencies);
     return { status };
-  } catch {
-    return { status: genericAvailability() };
+  } catch (error: unknown) {
+    if (isKnownRefusal(error) || (error instanceof LineFailure && error.code === "LINE_TOKEN_INVALID_OR_EXPIRED")) {
+      return { status: genericAvailability() };
+    }
+    // LINE or the database did not answer: the link may still be valid.
+    reportUnexpectedError("line.openLinePasswordRecovery", error);
+    return { status: "UNAVAILABLE" };
   }
 }
 

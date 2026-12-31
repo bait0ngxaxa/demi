@@ -74,6 +74,13 @@ export class NotFoundError extends ApplicationError {
   }
 }
 
+const KNOWN_REFUSAL_CODES: ReadonlySet<ApplicationErrorCode> = new Set(["NOT_FOUND", "CONFLICT", "FORBIDDEN", "VALIDATION"]);
+
+/** The server decided "no". Any other error (a system failure) says nothing about the request and may be retried. */
+export function isKnownRefusal(error: unknown): boolean {
+  return error instanceof ApplicationError && KNOWN_REFUSAL_CODES.has(error.code);
+}
+
 export type InfrastructureErrorOptions = {
   /** The original unexpected error; kept on the server only and never part of a client response. */
   cause?: unknown;

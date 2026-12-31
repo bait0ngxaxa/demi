@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
+import { dispatchFormDataPreservingInput } from "@/components/ui/mutation-action-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
@@ -150,7 +151,7 @@ function BulkAddPanel({
           ครั้งละไม่เกิน {MAX_BULK_ROWS} คน ประเภทเดียว เลขบัตรประชาชนต้องไม่ซ้ำกัน
           หลังบันทึกให้พิมพ์ใบเปิดใช้งานจากส่วน &quot;รอเปิดใช้งาน&quot;
         </p>
-        <form action={action} className="mt-6 space-y-4" onSubmit={() => setShowOutcome(true)}>
+        <form action={action} className="mt-6 space-y-4" onSubmit={(event) => { setShowOutcome(true); dispatchFormDataPreservingInput(event, action); }}>
           {kind === "OSM" ? <p className="text-sm text-muted" id="bulk-osm-phone-help">เบอร์นี้จะแสดงให้ผู้ป่วยที่ อสม. ดูแลเห็น</p> : null}
           <input name="submissionId" type="hidden" value={submissionId} />
           <input name="targetHospitalId" type="hidden" value={hospitalId} />

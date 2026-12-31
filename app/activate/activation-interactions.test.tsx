@@ -78,6 +78,25 @@ function buttonByText(text: string): HTMLButtonElement {
   return found;
 }
 
+describe("a link check that the system could not finish", () => {
+  it.each([
+    ["patient", mocks.details, PatientActivationForm, "ตรวจสอบลิงก์เปิดใช้งานไม่สำเร็จ",
+      { status: "AVAILABLE", displayName: "สมชาย", hospitalName: "โรงพยาบาล ก", activationExpiresAt: "2026-12-31T00:00:00.000Z" }],
+    ["workforce", mocks.previewWorkforce, WorkforceActivationForm, "ตรวจสอบลิงก์ไม่สำเร็จ",
+      { status: "SUCCESS", maskedName: "สม***", purpose: "ACTIVATION", hospitalName: null }],
+  ] as const)("%s: is not an invalid link, and the retry checks the same one", async (_kind, check, Form, title, answer) => {
+    check.mockResolvedValueOnce({ status: "UNAVAILABLE" }).mockResolvedValue(answer);
+    window.history.replaceState(null, "", "/activate#one-time-token");
+    await act(async () => root.render(createElement(Form, { legal: accountCreationLegalViewFixture() })));
+    expect(container.querySelector("h1")?.textContent).toBe(title);
+    expect(container.textContent).not.toContain("หมดอายุ");
+
+    await act(async () => buttonByText("ลองอีกครั้ง").click());
+    expect(container.querySelector('input[name="password"]')).not.toBeNull();
+    expect(check.mock.calls).toEqual([["one-time-token"], ["one-time-token"]]);
+  });
+});
+
 describe("Login form", () => {
   beforeEach(() => {
     act(() => root.render(createElement(LoginForm, { applicationAccessDenied: false, safeReturnTo: null })));

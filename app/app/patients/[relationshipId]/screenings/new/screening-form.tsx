@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { buildRoundStepPath } from "@/modules/patient-program-rounds/presentation/round-labels";
@@ -205,7 +205,7 @@ export function ScreeningForm({
         title={questionSet.title}
       /> : null}
 
-      <form action={action} className={embedded ? "space-y-6" : "space-y-6 pt-8"}>
+      <form action={action} className={embedded ? "space-y-6" : "space-y-6 pt-8"} onSubmit={submitPreservingInput(action)}>
         <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
         <input name="submissionNonce" type="hidden" value={submissionNonce} />
         <input name="instrument" type="hidden" value={questionSet.instrument} />

@@ -265,6 +265,7 @@ Form controls ใช้ corner 12px (`control`), panel ใช้ 14px (`panel`) 
 - **StatusBadge:** pill ขนาดเล็ก (14px, padding 12px/4px, สูงราว 27px) สำหรับ role, count และสถานะที่ scan ได้เร็ว โดยใช้ semantic success/warning/danger/info/neutral variant
 - **Alert:** panel-like bounded message สำหรับ result, warning, error, reconciliation และ info พร้อมข้อความที่อธิบายความหมาย
 - Status color ต้องมีข้อความหรือ label เสมอ ไม่ใช้สีเพียงอย่างเดียว
+- **ฟอร์มที่ส่งไป action:** ฟอร์มที่มีช่องให้กรอกต้องใช้ `submitPreservingInput` หรือฟอร์มกลางที่ใช้อยู่แล้ว (`ConfirmableActionForm`, `NetworkMutationForm`) และล้างค่าเมื่อสำเร็จเท่านั้น
 
 ### Toast
 

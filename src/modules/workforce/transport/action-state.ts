@@ -145,7 +145,9 @@ export type WorkforceActivationPreviewPurpose = "ACTIVATION" | "RESET" | "CHILD_
 
 export type WorkforceActivationPreviewState =
   | { status: "SUCCESS"; maskedName: string; purpose: WorkforceActivationPreviewPurpose; hospitalName: string | null }
-  | { status: "ERROR"; message: string };
+  | { status: "ERROR"; message: string }
+  /** The link could not be checked; it may still be valid. */
+  | { status: "UNAVAILABLE" };
 
 export type WorkforceMembershipMutationActionState =
   | { status: "IDLE" }

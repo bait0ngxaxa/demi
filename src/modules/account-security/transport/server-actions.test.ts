@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConflictError, ForbiddenError, InfrastructureError, NotFoundError } from "@/shared/errors/application-error";
 
 const mocks = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   revoke: vi.fn(),
   complete: vi.fn(),
+  availability: vi.fn(),
   reconcileActivation: vi.fn(),
 }));
 
@@ -46,9 +47,10 @@ vi.mock("../services/first-activation-reconciliation-service", async () => {
     FirstActivationUnresolvedError: class FirstActivationUnresolvedError extends ConflictError {},
   };
 });
-vi.mock("../services/mediated-password-reset-service", () => ({
+vi.mock("../services/mediated-password-reset-service", async () => ({
+  PasswordResetReconciliationRequiredError: class PasswordResetReconciliationRequiredError extends (await import("@/shared/errors/application-error")).InfrastructureError {},
   completeMediatedPasswordReset: mocks.complete,
-  getMediatedPasswordResetAvailability: vi.fn(),
+  getMediatedPasswordResetAvailability: mocks.availability,
   issueMediatedPasswordReset: mocks.issue,
   listQuarantinedMediatedPasswordResets: vi.fn(),
   reconcileMediatedPasswordReset: vi.fn(),
@@ -79,7 +81,8 @@ import {
   PasswordChangeOutcomeUncertainError,
   PasswordChangeRecoveryPendingError,
 } from "../services/password-change-service";
-import { changeAuthenticatedPasswordAction, completeMediatedPasswordResetAction, issueMediatedPasswordResetAction, reconcileFirstActivationAction } from "./server-actions";
+import { PasswordResetReconciliationRequiredError } from "../services/mediated-password-reset-service";
+import { changeAuthenticatedPasswordAction, checkMediatedPasswordResetAction, completeMediatedPasswordResetAction, issueMediatedPasswordResetAction, reconcileFirstActivationAction } from "./server-actions";
 import { FirstActivationNotSettledError, FirstActivationUnresolvedError } from "../services/first-activation-reconciliation-service";
 
 const actor = { userId: "11111111-1111-4111-8111-111111111111" };
@@ -92,6 +95,77 @@ const input = {
 function issued(mode: "IN_PERSON" | "ONLINE") {
   return { resetId: "44444444-4444-4444-8444-444444444444", token: "one-time-token", mode, expiresAt: new Date("2026-10-23T03:15:00.000Z") };
 }
+
+const resetToken = "z".repeat(43);
+function resetForm(values: Record<string, string> = {}): FormData {
+  const formData = new FormData();
+  const password = "correct horse battery staple";
+  for (const [name, value] of Object.entries({ token: resetToken, nationalId: "1101700203450", newPassword: password, passwordConfirmation: password, ...values })) {
+    formData.set(name, value);
+  }
+  return formData;
+}
+const refusedReset = "ยืนยันตัวตนไม่สำเร็จ ลิงก์อาจหมดอายุหรือใช้ครบจำนวนครั้งแล้ว กรุณาติดต่อโรงพยาบาล";
+
+describe("completing a password reset names the real cause", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // A developer's .env may allow test IDs; the check digit has to count here.
+    vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "false");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  const complete = (values?: Record<string, string>) => completeMediatedPasswordResetAction({ status: "IDLE" }, resetForm(values));
+
+  it.each([
+    ["passwords that differ", { passwordConfirmation: "another long password" }, { passwordConfirmation: "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน" }],
+    ["an ID number with an invalid check digit", { nationalId: "1101700203451" }, { nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" }],
+    ["a short password", { newPassword: "short", passwordConfirmation: "short" }, { newPassword: "รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร" }],
+  ])("%s: answers at the field without using the link or counting an attempt", async (_name, values, fieldErrors) => {
+    const result = await complete(values);
+    expect(result).toEqual({ status: "ERROR", message: expect.stringContaining("ลิงก์เดิม"), fieldErrors });
+    expect(mocks.complete).not.toHaveBeenCalled();
+  });
+
+  it("keeps the neutral message for a malformed link", async () => {
+    await expect(complete({ token: "short" })).resolves.toEqual({ status: "ERROR", message: refusedReset });
+  });
+
+  it.each([
+    ["the claim needs reconciliation", () => new PasswordResetReconciliationRequiredError()],
+    ["an unexpected error", () => new Error("socket hang up")],
+  ])("is unconfirmed when %s", async (_name, error) => {
+    mocks.complete.mockRejectedValue(error());
+    await expect(complete()).resolves.toEqual({ status: "UNCONFIRMED" });
+  });
+
+  it("offers the same link again after a failure that left the password unchanged", async () => {
+    mocks.complete.mockRejectedValue(new InfrastructureError("The password could not be checked"));
+    const result = await complete();
+    expect(result).toEqual({ status: "ERROR", message: "ยังไม่ได้เปลี่ยนรหัสผ่าน ระบบขัดข้องชั่วคราว กรุณาลองอีกครั้งด้วยลิงก์เดิม" });
+  });
+});
+
+describe("checking a password reset link", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it.each([new NotFoundError(), new ConflictError(), new ForbiddenError()])("a refusal is an invalid link: %s", async (error) => {
+    mocks.availability.mockRejectedValue(error);
+    await expect(checkMediatedPasswordResetAction(resetToken)).resolves.toEqual({ status: "INVALID" });
+  });
+
+  it("a system failure is not an invalid link, and the log never has the token", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.availability.mockRejectedValue(new Error(`database is down ${resetToken}`));
+    await expect(checkMediatedPasswordResetAction(resetToken)).resolves.toEqual({ status: "UNAVAILABLE" });
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).not.toContain(resetToken);
+  });
+});
 
 describe("mediated password reset actions", () => {
   beforeEach(() => {
@@ -143,9 +217,8 @@ describe("mediated password reset actions", () => {
 
   it("returns a password field error when the provider rejects the password by policy", async () => {
     mocks.complete.mockRejectedValue(new ProviderIdentityRejectedError("PASSWORD_POLICY"));
-    const formData = new FormData();
 
-    await expect(completeMediatedPasswordResetAction({ status: "IDLE" }, formData)).resolves.toMatchObject({
+    await expect(completeMediatedPasswordResetAction({ status: "IDLE" }, resetForm())).resolves.toMatchObject({
       status: "ERROR",
       fieldErrors: { newPassword: expect.stringContaining("รหัสผ่าน") },
     });
@@ -155,8 +228,8 @@ describe("mediated password reset actions", () => {
     mocks.complete
       .mockRejectedValueOnce(new ForbiddenError("The National ID did not match"))
       .mockRejectedValueOnce(new NotFoundError("No account matched the National ID"));
-    const existingIdentityResult = await completeMediatedPasswordResetAction({ status: "IDLE" }, new FormData());
-    const unknownIdentityResult = await completeMediatedPasswordResetAction({ status: "IDLE" }, new FormData());
+    const existingIdentityResult = await completeMediatedPasswordResetAction({ status: "IDLE" }, resetForm());
+    const unknownIdentityResult = await completeMediatedPasswordResetAction({ status: "IDLE" }, resetForm());
 
     expect(existingIdentityResult).toEqual(unknownIdentityResult);
     expect(existingIdentityResult).toEqual({
@@ -188,6 +261,19 @@ describe("authenticated password change action outcomes", () => {
   async function changePassword() {
     return changeAuthenticatedPasswordAction({ status: "IDLE" }, new FormData());
   }
+
+  it("answers at the confirmation field when the two new passwords differ, without calling the service", async () => {
+    const formData = new FormData();
+    formData.set("currentPassword", "previous password");
+    formData.set("newPassword", "correct horse battery staple");
+    formData.set("passwordConfirmation", "correct horse battery stapler");
+    await expect(changeAuthenticatedPasswordAction({ status: "IDLE" }, formData)).resolves.toEqual({
+      status: "ERROR",
+      message: "เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาตรวจสอบข้อมูล",
+      fieldErrors: { passwordConfirmation: "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน" },
+    });
+    expect(changeAuthenticatedUserPassword).not.toHaveBeenCalled();
+  });
 
   it("confirms a successful change", async () => {
     vi.mocked(changeAuthenticatedUserPassword).mockResolvedValue({ otherSessionsRevoked: true });

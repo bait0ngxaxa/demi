@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FileInput } from "@/components/ui/file-input";
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
 import { ScrollRegion } from "@/components/ui/scroll-region";
@@ -53,6 +53,11 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
   const [preview, previewDispatch, previewPending] = useMutationActionState(previewHospitalBulkRegistrationAction, initialHospitalBulkRegistrationActionState);
   const [applied, applyDispatch, applyPending, applyUnknown, resendApply] = useMutationActionState(applyHospitalBulkRegistrationAction, initialHospitalBulkRegistrationActionState);
   const handled = useRef<HospitalBulkRegistrationActionState | null>(null);
+  const previewFormRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (preview.status === "PREVIEW") previewFormRef.current?.reset();
+  }, [preview]);
 
   useEffect(() => {
     if (applied === handled.current) return;
@@ -94,7 +99,7 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
           <li>บันทึกเป็น CSV แบบ UTF-8 (ใน Excel เลือก “CSV UTF-8 (Comma delimited)”) แล้วอัปโหลดด้านล่าง</li>
         </ol>
       </div>
-      <form action={previewDispatch} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+      <form action={previewDispatch} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submitPreservingInput(previewDispatch)} ref={previewFormRef}>
         <input name="submissionNonce" type="hidden" value={submissionNonce} />
         <div className="min-w-0 flex-1">
           <label className="text-sm font-semibold text-text" htmlFor="bulk-hospital-file">ไฟล์ CSV</label>

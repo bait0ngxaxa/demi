@@ -606,6 +606,26 @@ describe("Phase 17F.1 Family caregiver relationship PostgreSQL workflow", () => 
     expect(await prisma.caregiverRelationship.count()).toBe(0);
   });
 
+  it("names the fields of a shape failure, keeps the neutral rejection for a bad token, and audits both", async () => {
+    const patient = await createPatient();
+    const invitation = await createCaregiverInvitation(patient.actor, { nationalId: validNationalId });
+    const claim = (overrides: Record<string, string>) => createCaregiverAccountFromInvitation(
+      { ...accountClaimInput(invitation.plaintextToken), ...overrides },
+      { ipAddress: "203.0.113.28" },
+      accountClaimDependencies(),
+    );
+
+    await expect(claim({ passwordConfirmation: "another-test-password-2026" }))
+      .rejects.toMatchObject({ name: "CaregiverAccountClaimInvalidFieldsError", fields: ["passwordConfirmation"] });
+    await expect(claim({ nationalId: "0000000000000", givenName: " " }))
+      .rejects.toMatchObject({ name: "CaregiverAccountClaimInvalidFieldsError", fields: ["nationalId", "givenName"] });
+    await expect(claim({ token: "malformed", nationalId: "0000000000000" }))
+      .rejects.toMatchObject({ name: CaregiverAccountClaimRejectedError.name });
+    expect(await prisma.auditEvent.count({ where: { action: "caregiver_invitation.account_claim_rejected" } })).toBe(3);
+    // The invitation was not used: the corrected form still works.
+    await expect(claim({})).resolves.toMatchObject({ userId: expect.any(String) });
+  });
+
   it("expires and audits an unclaimed invitation when its public preview is requested after expiry", async () => {
     const patient = await createPatient();
     const invitation = await createCaregiverInvitation(patient.actor, { nationalId: validNationalId });

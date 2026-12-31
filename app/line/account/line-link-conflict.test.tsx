@@ -128,11 +128,43 @@ describe("LINE link conflict", () => {
     expectOrdinaryFailure(serverText);
   });
 
-  it("keeps the ordinary failure for a network error", async () => {
-    route(async () => { throw new Error("เชื่อมต่อไม่ได้"); });
+  it.each([
+    ["a rejected request", async (): Promise<Response> => { throw new TypeError("Failed to fetch"); }],
+    ["a timeout", async (): Promise<Response> => { throw new DOMException("signal timed out", "TimeoutError"); }],
+    ["an unreadable answer", async (): Promise<Response> => new Response("<html>", { status: 200 })],
+    ["an answer that does not say what happened", async (): Promise<Response> => Response.json({})],
+    ["a 5xx", async (): Promise<Response> => Response.json({ error: serverText }, { status: 503 })],
+  ])("does not call the link failed after %s: it offers only the reload and never sends the link again", async (_name, respond) => {
+    route(respond);
     await mount(unlinked);
     await submitLink();
-    expectOrdinaryFailure("เชื่อมต่อไม่ได้");
+
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe("ยังยืนยันผลการเชื่อมบัญชี LINE ไม่ได้ กรุณาโหลดหน้าอีกครั้งเพื่อดูสถานะล่าสุด");
+    expect(document.activeElement).toBe(alert);
+    expect(buttons("โหลดหน้าอีกครั้ง")).toHaveLength(1);
+    expect(buttons("ลองใหม่")).toHaveLength(0);
+    expect(buttons("เชื่อมบัญชี LINE นี้")).toHaveLength(0);
+    expect(container.querySelector('input[name="currentPassword"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/fetch|signal/i);
+    expect(fetcher.mock.calls.filter(([url]) => url === "/api/line/account/link")).toHaveLength(1);
+  });
+
+  it.each([["LINK", unlinked, "เชื่อมบัญชี LINE นี้"], ["UNLINK", linked, "ยกเลิกการเชื่อมต่อ LINE"]] as const)(
+    "a lost connection before the %s confirmation is an ordinary retry in Thai", async (_action, initial, label) => {
+      fetcher.mockRejectedValue(new TypeError("Failed to fetch"));
+      await mount(initial);
+      await click(label);
+      expectOrdinaryFailure("เชื่อมต่อระบบไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง");
+    });
+
+  it("sends nothing when LINE gives no identity token, and hides the LIFF error text", async () => {
+    route(async () => Response.json({ presentation: "APPLIED" }));
+    await mount(unlinked);
+    h.getIDToken.mockImplementation(() => { throw new Error("LIFF internal error"); });
+    await submitLink();
+    expectOrdinaryFailure("กรุณาเปิดหน้านี้ผ่าน LINE แล้วลองใหม่");
+    expect(fetcher.mock.calls.filter(([url]) => url === "/api/line/account/link")).toHaveLength(0);
   });
 
   it("keeps a password error in the confirmation", async () => {

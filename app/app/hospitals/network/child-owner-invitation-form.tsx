@@ -8,7 +8,7 @@ import { Button, type ButtonVariant } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
 import { Input } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { useDialogFormDraft } from "@/components/ui/use-dialog-form-draft";
@@ -365,7 +365,7 @@ export function ChildOwnerInvitationForm({
           {fields}
         </ConfirmableActionForm>
       ) : (
-        <form action={dispatch}>{fields}</form>
+        <form action={dispatch} onSubmit={submitPreservingInput(dispatch)}>{fields}</form>
       )}
       {state.status === "SUCCESS" && !onSuccess ? <InvitationResult audience={audience} state={state} /> : null}
       {state.status === "ERROR" ? (

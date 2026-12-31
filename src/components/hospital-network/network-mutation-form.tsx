@@ -7,7 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, type ButtonVariant } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { useDialogFormDraft } from "@/components/ui/use-dialog-form-draft";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
@@ -32,6 +32,7 @@ export function NetworkMutationForm({
   onSuccess,
   returnFocusTarget,
   pendingLabel = "กำลังบันทึก...",
+  resetOnSuccess = false,
   submitDisabled = false,
   submitLabel,
   submitVariant = "secondary",
@@ -56,12 +57,15 @@ export function NetworkMutationForm({
   onSuccess?: () => void;
   returnFocusTarget?: () => HTMLElement | null;
   pendingLabel?: string;
+  /** Clears the fields after a confirmed success, for a form that stays on the page to enter the next item. */
+  resetOnSuccess?: boolean;
   /** Client-side guard only (e.g. nothing selected); the server still validates every request. */
   submitDisabled?: boolean;
   submitLabel: string;
   submitVariant?: ButtonVariant;
 }): React.JSX.Element {
   const router = useRouter();
+  const container = useRef<HTMLDivElement>(null);
   const [state, dispatch, pending, unknownOutcome] = useMutationActionState(action, initialHospitalNetworkActionState);
   const handled = useRef<HospitalNetworkActionState | null>(null);
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
@@ -85,13 +89,14 @@ export function NetworkMutationForm({
     handled.current = state;
     if (state.status === "SUCCESS") {
       if (taskDialog && taskDialogSucceeded) clearDraft();
+      if (resetOnSuccess) container.current?.querySelector("form")?.reset();
       onSuccess?.();
       notify.success(state.message);
       router.refresh();
     } else if (state.status === "ERROR" && state.code === "FORBIDDEN") {
       notify.error(state.message);
     }
-  }, [clearDraft, onSuccess, router, state, taskDialog, taskDialogSucceeded]);
+  }, [clearDraft, onSuccess, resetOnSuccess, router, state, taskDialog, taskDialogSucceeded]);
 
   useEffect(() => {
     if (!pending && !unknownOutcome && taskFlightRef.current && !Object.is(state, taskResultAtSubmitRef.current)) {
@@ -209,7 +214,7 @@ export function NetworkMutationForm({
   }
 
   return (
-    <div className={className}>
+    <div className={className} ref={container}>
       {confirmation ? (
         <ConfirmableActionForm
           action={dispatch}
@@ -229,7 +234,7 @@ export function NetworkMutationForm({
           {fields}
         </ConfirmableActionForm>
       ) : (
-        <form action={dispatch}>{fields}</form>
+        <form action={dispatch} onSubmit={submitPreservingInput(dispatch)}>{fields}</form>
       )}
       {state.status === "ERROR" ? (
         <Alert className="mt-3" role="alert" variant={state.code === "CONFLICT" || state.code === "NOT_FOUND" ? "warning" : "danger"}>

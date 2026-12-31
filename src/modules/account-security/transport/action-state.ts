@@ -2,7 +2,7 @@ export type PasswordChangeActionState = {
   /** OUTCOME_UNCERTAIN: the provider may already have changed the password; the form must not invite a retry. */
   status: "IDLE" | "SUCCESS" | "ERROR" | "OUTCOME_UNCERTAIN";
   message?: string;
-  fieldErrors?: { currentPassword?: string; newPassword?: string };
+  fieldErrors?: { currentPassword?: string; newPassword?: string; passwordConfirmation?: string };
 };
 
 export const initialPasswordChangeActionState: PasswordChangeActionState = {
@@ -21,9 +21,10 @@ export type AccountRecoveryAvailabilityActionState = {
 };
 
 export type AccountRecoveryCompletionActionState = {
-  status: "IDLE" | "COMPLETED" | "ERROR";
+  /** UNCONFIRMED: the reset was claimed and the password may already have changed. */
+  status: "IDLE" | "COMPLETED" | "ERROR" | "UNCONFIRMED";
   message?: string;
-  fieldErrors?: { newPassword?: string };
+  fieldErrors?: { nationalId?: string; platformAdminIdentifier?: string; newPassword?: string; passwordConfirmation?: string };
 };
 
 export const initialAccountRecoveryCompletionActionState: AccountRecoveryCompletionActionState = {

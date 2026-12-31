@@ -92,12 +92,18 @@ export const caregiverAccountClaimInputSchema = z
     }
   });
 
+/** What the person typed can have the wrong shape here; saying so reveals nothing about the invitation or an account. */
+export const caregiverAccountClaimShapeFieldSchema = z.enum(["nationalId", "givenName", "familyName", "passwordConfirmation"]);
+export type CaregiverAccountClaimShapeField = z.infer<typeof caregiverAccountClaimShapeFieldSchema>;
+
 export const caregiverAccountClaimResponseSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("ACCEPTED") }).strict(),
   z.object({
     status: z.literal("ERROR"),
     /** ADR-0028: a recoverable legal outcome; the screen reloads the versions or asks for the checkbox. */
-    code: z.enum(["LEGAL_VERSION_CHANGED", "LEGAL_ACCEPTANCE_REQUIRED", "PASSWORD_POLICY_REJECTED"]).optional(),
+    code: z.enum(["LEGAL_VERSION_CHANGED", "LEGAL_ACCEPTANCE_REQUIRED", "PASSWORD_POLICY_REJECTED", "INVALID_FIELDS"]).optional(),
+    /** Only with INVALID_FIELDS. */
+    fields: z.array(caregiverAccountClaimShapeFieldSchema).min(1).optional(),
     message: z.string().min(1).max(200),
   }).strict(),
 ]);
