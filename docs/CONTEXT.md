@@ -72,6 +72,35 @@ Delivery status:
 - **เบอร์ติดต่อโรงพยาบาล** (`HospitalContact`): what the Hospital publishes to its patients.
 - **เบอร์ติดต่อบุคลากร:** see [WF-PHONE](#wf-phone--เบอร์ติดต่อบุคลากร).
 
+### Decision IDs in comments
+
+A comment may cite these IDs. WB is [WB_ALIGNMENT_DECISIONS](./requirements/WB_ALIGNMENT_DECISIONS.md), BF is [BUSINESS_FLOW_GAP_CANONICAL](./requirements/BUSINESS_FLOW_GAP_CANONICAL.md). `scripts/naming.test.mjs` reads the first column.
+
+| ID | Meaning | Document |
+| --- | --- | --- |
+| `WB-DF-*` | Default chosen for the customer's whiteboard, open to correction | WB §ก |
+| `WB-PD-*` | Whiteboard question that waited for a decision | WB §ข |
+| `ก-*` | Customer decision | WB §จ–§ช |
+| `SR-D*` | Service round rules. Self-registration is written `ADR-0020 SR-D*`, service requests `ADR-0023 SR-D*` | WB §R1; §SR-1; ADR-0023 |
+| `R2-*` | Forms of the patient booklet | WB §R2 |
+| `G-D*` | Booklet guideline of rounds 1–6 | WB, Booklet guideline |
+| `FR-D*` | Flexible service rounds | WB §FR, ADR-0022 |
+| `AS-*` | Staff-entered Achieve score | ADR-0022 |
+| `BR-*` | Base rules of the report file | WB, มติพื้นฐานของไฟล์รายงาน |
+| `V2-D*` | Report template v2 | WB, Report template v2 |
+| `E3-D*`, `E4-D*` | Rounds 1–6 in the report file; the report screen | WB, Report rounds 1-6 only |
+| `C-D*` | DM / Pre-DM counts in the report header | WB, Report DM / Pre-DM header counts |
+| `NID-D*` | National ID in the report file | ADR-0037 |
+| `N1-D*` | Hospital registry: withdraw, restore, repeat-safe registration | WB §N1, ADR-0017 |
+| `N-D*` | Name shown for self-confirmation | WB §SR-1 |
+| `UM-D*` | User management by the OWNER | WB §UM-1 |
+| `O-D*` | Parent and Child onboarding | ADR-0018 |
+| `LG-D*` | Legal documents and consent | ADR-0028 |
+| `AF-*` | Appointment, caregiver and sharing work packages | WB §AF-1–§AF-6 |
+| `AP-*` | Appointment assignees | ADR-0027 |
+| `CARE-*`, `RPT-*` | Customer capabilities: care, reporting | BF §8.2, §8.5 |
+| `M5-*` | Work screens below `lg` (`MOB-M5-*`) | [DESIGN](../DESIGN.md) |
+
 ## Invariants
 
 ### Architecture and transport

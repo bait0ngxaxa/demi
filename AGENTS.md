@@ -65,6 +65,13 @@ Set-Content -Encoding utf8NoBOM
 * Handle `null` and `undefined` explicitly. Do not use non-null assertions without supporting evidence.
 * Do not modify generated code or vendor code merely to bypass type errors.
 
+### Naming
+
+* Name files, functions, types and tests after the business concept or the behavior, never after a phase, PR, ticket, review round or date.
+* A comment may cite an ADR or a decision ID that a document in `docs/` or `DESIGN.md` defines. Never cite an `H-xx` ticket: `docs/HANDOFF.md` deletes its row when it closes.
+* Migration folder names describe the schema change. Never rename an applied one.
+* `scripts/naming.test.mjs` enforces the labels and the citations. The prefixes are in [CONTEXT](docs/CONTEXT.md#decision-ids-in-comments).
+
 ## 5. Validation, Security, and Errors
 
 * Validate input at every system boundary, including APIs, server actions, forms, webhooks, and environment variables.
