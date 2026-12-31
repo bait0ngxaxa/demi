@@ -29,7 +29,7 @@ type MeasurementDefinition = {
   key: MeasurementKey;
   label: string;
   currentLabel: string;
-  /** A clinical measurement takes its input bounds from the shared clinical limits (N3). */
+  /** A clinical measurement takes its input bounds from the shared clinical limits. */
   kind: ClinicalMeasurementKind | null;
 };
 

@@ -394,7 +394,7 @@ describe("round vitals and the round 1 profile fields", () => {
     ).rejects.toMatchObject({ name: "RoundConflictError" });
   });
 
-  it("N3: keeps systolic above diastolic when a write merges into values recorded earlier", async () => {
+  it("keeps systolic above diastolic when a write merges into values recorded earlier", async () => {
     const supplemented = createDatabase({ vitalsForRound: storedVitals({ systolicBloodPressure: 90 }) });
     await expect(
       recordPatientProgramRoundVitals(actor, vitalsInput({ diastolicBloodPressure: 95 }), deps(supplemented.database)),

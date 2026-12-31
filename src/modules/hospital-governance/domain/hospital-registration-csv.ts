@@ -1,6 +1,6 @@
 import { hospitalNameSchema } from "../schemas/hospital-governance-schemas";
 
-/** O1-A: one file registers at most 200 Parent Hospitals. */
+/** One CSV file registers at most 200 Parent Hospitals. */
 export const HOSPITAL_BULK_REGISTRATION_LIMIT = 200;
 /** 200 rows of a 200-character Thai name fit well inside this (UTF-8). */
 export const HOSPITAL_BULK_REGISTRATION_MAX_BYTES = 256 * 1024;

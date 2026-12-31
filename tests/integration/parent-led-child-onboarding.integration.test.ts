@@ -192,7 +192,7 @@ afterEach(async () => {
   hospitalIds.length = 0; userIds.length = 0; personIds.length = 0; nationalIds.length = 0;
 });
 
-describe("O1-A: ADMIN bulk Parent registration", () => {
+describe("ADMIN import of Parent Hospitals from a CSV file", () => {
   it("finds normalised names beyond two registry batches without losing within-file duplicates", async () => {
     const suffix = randomUUID();
     const records = Array.from({ length: 503 }, (_, index) => ({

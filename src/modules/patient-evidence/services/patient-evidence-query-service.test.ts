@@ -157,7 +157,7 @@ describe("Patient Evidence bounded queries", () => {
   });
 });
 
-describe("Patient Evidence page removal flags (N4)", () => {
+describe("Patient Evidence page removal flags (ADR-0034)", () => {
   const hospitalId = access.target.hospitalId;
 
   beforeEach(() => {

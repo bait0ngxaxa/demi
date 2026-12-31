@@ -364,7 +364,7 @@ describe("Patient Evidence workflow (PostgreSQL)", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it("N4: removes evidence by the uploader/Hospital rule and hides it from every read path", async () => {
+  it("ADR-0034: removes evidence by the uploader/Hospital rule and hides it from every read path", async () => {
     const hospital = await createHospital("REMOVE");
     const otherHospital = await createHospital("REMOVE-OTHER");
     const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
@@ -448,7 +448,7 @@ describe("Patient Evidence workflow (PostgreSQL)", () => {
     ).resolves.toMatchObject({ artifactId: keptUpload });
   });
 
-  it("N4: still answers success when storage deletion fails after commit, leaving the row removed", async () => {
+  it("ADR-0034: still answers success when storage deletion fails after commit, leaving the row removed", async () => {
     const hospital = await createHospital("REMOVE-STORAGE");
     const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
     const patient = await provisionPatient(owner.actor, {
@@ -489,7 +489,7 @@ describe("Patient Evidence workflow (PostgreSQL)", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it("N4: an ended care relationship follows the upload access rule (NotFound)", async () => {
+  it("ADR-0034: an ended care relationship follows the upload access rule (NotFound)", async () => {
     const hospital = await createHospital("REMOVE-ENDED");
     const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
     const patient = await provisionPatient(owner.actor, {
@@ -521,7 +521,7 @@ describe("Patient Evidence workflow (PostgreSQL)", () => {
     expect(storage.keys.has(`relationship-evidence/${artifactId}`)).toBe(true);
   });
 
-  it("N5: keeps the object of a row that committed although $transaction threw", async () => {
+  it("ADR-0034: keeps the object of a row that committed although $transaction threw", async () => {
     const hospital = await createHospital("COMMIT-LOST");
     const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
     const patient = await provisionPatient(owner.actor, {
@@ -576,7 +576,7 @@ describe("Patient Evidence workflow (PostgreSQL)", () => {
     expect(await prisma.patientEvidenceArtifact.findUnique({ where: { id: rolledBackId } })).toBeNull();
   });
 
-  it("N4: the database rejects a half-filled removal", async () => {
+  it("ADR-0034: the database rejects a half-filled removal", async () => {
     const hospital = await createHospital("REMOVE-CHECK");
     const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
     const patient = await provisionPatient(owner.actor, {

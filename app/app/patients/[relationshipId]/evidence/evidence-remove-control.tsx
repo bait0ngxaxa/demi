@@ -18,7 +18,7 @@ import {
 
 const initialState: PatientEvidenceRemoveActionState = { status: "IDLE", message: "" };
 
-/** N4 (ADR-0034): remove one evidence photo with a required reason; shown only when the page context allows it. */
+/** ADR-0034: remove one evidence photo with a required reason; shown only when the page context allows it. */
 export function PatientEvidenceRemoveControl({
   relationshipId,
   artifactId,

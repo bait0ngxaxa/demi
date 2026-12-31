@@ -220,7 +220,7 @@ describe("Follow-up schemas", () => {
   });
 });
 
-describe("Follow-up clinical value limits (N3)", () => {
+describe("Follow-up clinical value limits", () => {
   function programInput(overrides: Record<string, unknown>): Record<string, unknown> {
     const input: Record<string, unknown> = { ...validInput(), patientProgramId: programId, followedPlan: true };
     delete input.patientHospitalRelationshipId;

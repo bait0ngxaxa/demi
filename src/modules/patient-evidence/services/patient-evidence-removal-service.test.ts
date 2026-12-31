@@ -125,7 +125,7 @@ function createStorage(): PatientEvidenceStorage & { removeObject: ReturnType<ty
 
 const input = { artifactId, relationshipId, reason: `  ${reason}  ` };
 
-describe("Patient Evidence removal service (N4)", () => {
+describe("Patient Evidence removal service (ADR-0034)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedRecordAuditEvent.mockResolvedValue(undefined);

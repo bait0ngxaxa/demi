@@ -524,7 +524,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("N4: blocks removal of a round tool photo and refuses to attach a removed photo", async () => {
+  it("ADR-0034: blocks removal of a round tool photo and refuses to attach a removed photo", async () => {
     const hospital = await createHospital("EVIDENCE-REMOVAL");
     const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
     const patient = await createPatient(owner.actor, hospital.id, "evidence-removal");

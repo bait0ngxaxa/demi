@@ -362,7 +362,7 @@ export function HospitalNetworkDirectory({
   directory: HospitalNetworkDirectoryPage;
   onboardingPaths?: ParentOnboardingPathLabels;
   submissionNonce: string;
-  /** O1-A: a separate per-request nonce for the file import. */
+  /** A separate per-request nonce for the file import. */
   bulkSubmissionNonce: string;
 }): React.JSX.Element {
   const names = directoryDisplayNames(directory.items);

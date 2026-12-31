@@ -238,7 +238,7 @@ type PersistedRoundVitals = Prisma.PatientProgramRoundVitalsGetPayload<{
 }>;
 
 /**
- * N3: a write that merges into the round's existing row keeps systolic above diastolic, also when
+ * A write that merges into the round's existing row keeps systolic above diastolic, also when
  * one of the two was recorded earlier. `written` holds only the fields the write sets.
  */
 function assertMergedBloodPressureOrder(

@@ -250,7 +250,7 @@ describe("PatientSelfMeasurementWorkspace unknown outcome recovery", () => {
     expect(container.querySelector('ul[aria-label="ประวัติค่าวัดที่บันทึกเอง"]')).toBeNull();
   });
 
-  it("N3: shows a Thai field-level error for 0 and does not submit", async () => {
+  it("shows a Thai field-level error for 0 and does not submit", async () => {
     mocks.create.mockResolvedValue({ status: "SUCCESS", message: "บันทึกแล้ว" });
     mocks.delete.mockResolvedValue({ status: "IDLE" });
     mount();

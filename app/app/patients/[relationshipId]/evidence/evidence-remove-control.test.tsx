@@ -114,7 +114,7 @@ async function confirm(): Promise<void> {
   });
 }
 
-describe("Patient Evidence remove control (N4)", () => {
+describe("Patient Evidence remove control (ADR-0034)", () => {
   it("asks for a required reason, then removes and refreshes the list in place", async () => {
     const removeAction = vi.fn<RemoveAction>(async () => ({ status: "SUCCESS", message: "ลบรูปหลักฐานแล้ว" }));
     await mount(removeAction);

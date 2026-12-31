@@ -11,7 +11,7 @@ import {
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
 
-// N3: the shared clinical limits; the SQL CHECK stays a structural backstop.
+// The shared clinical limits; the SQL CHECK stays a structural backstop.
 function optionalMeasurementSchema(kind: ClinicalMeasurementKind) {
   return clinicalMeasurementSchema(kind).nullable();
 }

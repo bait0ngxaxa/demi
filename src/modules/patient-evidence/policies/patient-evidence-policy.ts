@@ -108,7 +108,7 @@ export function decidePatientEvidencePolicy(input: {
 }
 
 /**
- * N4 (ADR-0034, engineering default): who may remove an evidence photo. The caller has already passed the upload
+ * ADR-0034 (engineering default): who may remove an evidence photo. The caller has already passed the upload
  * access check for the relationship (PATIENT_ARTIFACT_CREATE_CAPABILITY). On top of that the actor must be the
  * uploader, or an ACTIVE direct OWNER/MEMBER of the photo's Hospital. An อสม. may therefore remove only their own
  * uploads.

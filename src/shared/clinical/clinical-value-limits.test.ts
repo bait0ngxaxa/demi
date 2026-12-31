@@ -13,7 +13,7 @@ import {
 const kinds = Object.keys(CLINICAL_VALUE_LIMITS) as ClinicalMeasurementKind[];
 const JUST_OUTSIDE = 0.01;
 
-describe("clinical value limits (N3)", () => {
+describe("clinical value limits", () => {
   it("defines the engineering-default hard limits per measurement kind", () => {
     expect(CLINICAL_VALUE_LIMITS).toEqual({
       weight: expect.objectContaining({ unit: "kg", min: 1, max: 500 }),

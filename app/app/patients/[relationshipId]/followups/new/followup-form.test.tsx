@@ -316,7 +316,7 @@ describe("follow-up recording review", () => {
     expect(actions.createFollowupForProgramAction).not.toHaveBeenCalled();
   });
 
-  it("N3: shows a Thai field-level error for an out-of-range value and does not open the review", () => {
+  it("shows a Thai field-level error for an out-of-range value and does not open the review", () => {
     mountProgram();
     fillProgramRequiredFields();
     setValue("#followup-weight", "650");

@@ -28,7 +28,7 @@ export type PatientEvidenceRemoveActionState =
   | { status: "SUCCESS"; message: string }
   | { status: "ERROR"; message: string; code: PatientEvidenceRemoveErrorCode };
 
-/** N4 (ADR-0034): soft-removes one evidence photo with a required reason; the server re-checks every rule. */
+/** ADR-0034: soft-removes one evidence photo with a required reason; the server re-checks every rule. */
 export async function removePatientEvidenceArtifactAction(
   relationshipId: string,
   artifactId: string,

@@ -84,7 +84,7 @@ describe("Patient Final Assessment request schema", () => {
   });
 });
 
-describe("Patient Final Assessment clinical value limits (N3)", () => {
+describe("Patient Final Assessment clinical value limits", () => {
   const fields = [
     ["weight", "weight"],
     ["waistCircumference", "waistCircumference"],

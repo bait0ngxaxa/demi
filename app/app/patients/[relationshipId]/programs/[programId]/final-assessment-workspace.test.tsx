@@ -94,7 +94,7 @@ async function submit(): Promise<void> {
   await act(async () => button?.click());
 }
 
-describe("Final Assessment form clinical value limits (N3)", () => {
+describe("Final Assessment form clinical value limits", () => {
   it("shows a Thai field-level error for an out-of-range value and does not submit", async () => {
     mocks.create.mockResolvedValue({ status: "IDLE" });
     mount();

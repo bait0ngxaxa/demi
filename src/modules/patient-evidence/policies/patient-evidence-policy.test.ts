@@ -190,7 +190,7 @@ describe("Patient Evidence authorization policy", () => {
   });
 });
 
-describe("Patient Evidence removal rule (N4)", () => {
+describe("Patient Evidence removal rule (ADR-0034)", () => {
   const otherUserId = "66666666-6666-4666-8666-666666666666";
   const membership = (membershipType: MembershipType, status: MembershipStatus = MembershipStatus.ACTIVE) => ({
     hospitalId,

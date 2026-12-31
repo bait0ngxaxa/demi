@@ -49,7 +49,7 @@ export const hospitalGovernanceBulkRetireSchema = z
   })
   .strict();
 
-// O1-A: CSV text is re-parsed on the server at apply; confirmations name the similar-name rows by file line.
+// Parent Hospital import: the CSV text is re-parsed on the server at apply; confirmations name the similar-name rows by file line.
 const bulkRegistrationCsvTextSchema = z.string().min(1).max(256 * 1024);
 
 export const hospitalGovernanceBulkRegistrationPreviewSchema = z

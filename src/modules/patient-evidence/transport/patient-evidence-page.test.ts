@@ -156,7 +156,7 @@ describe("Patient Evidence page workflow", () => {
     expect(containsString(readOnlyPage, "ไม่มีสิทธิ์เพิ่มรูปหลักฐาน")).toBe(false);
   });
 
-  it("shows the remove action only on photos the actor may remove (N4)", async () => {
+  it("shows the remove action only on photos the actor may remove (ADR-0034)", async () => {
     const removable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const notRemovable = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const associated = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
