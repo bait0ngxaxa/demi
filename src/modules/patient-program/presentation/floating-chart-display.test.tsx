@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { withOverflowingScrollRegions } from "../../../../tests/support/mock-scroll-region-layout";
-import { FLOATING_CHART_DIMENSIONS } from "../schemas/patient-program-service-one-schemas";
+import { FLOATING_CHART_DIMENSIONS } from "../schemas/patient-program-round-tool-schemas";
 import {
   FloatingChartComparison,
   FloatingChartVisualization,

@@ -14,7 +14,7 @@ import type {
 import { getGoalTargetUnitLabel } from "@/modules/goals/presentation/goal-labels";
 import { screeningOutcomeBadges } from "@/modules/screening/presentation/screening-labels";
 
-import { EvidenceAttachmentControl } from "../programs/[programId]/service-one-workspace";
+import { EvidenceAttachmentControl } from "../programs/[programId]/round-tool-workspace";
 import { GoalPlanBookletView } from "./goal-plan-booklet-view";
 
 export type GoalPlanDetailViewScope =

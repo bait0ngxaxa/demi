@@ -67,7 +67,7 @@ describe("AF-5 family health summary view", () => {
 
   it("shows granted progress in the staff pattern, read-only, with caregiver wording and no recorder names or appointment hint without its grant", () => {
     const record = progressRelationship();
-    record.programs[0].serviceOneConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: progressPatient, score: 7, improvementPlan: "บันทึกลับ" }];
+    record.programs[0].roundConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: progressPatient, score: 7, improvementPlan: "บันทึกลับ" }];
     const progress = buildServiceProgress(record, undefined, { readOnly: true }).progress;
     const markup = renderToStaticMarkup(<FamilyHealthSummaryView summary={{ ...base, healthPlan: { plans: [], serviceProgress: [progress] } }} />);
     for (const text of ["บริการปัจจุบัน", ">กำลังรับบริการ<", "ครั้งที่ 1 · ทำแล้ว", "ต่อไป: ผู้ป่วยบันทึกได้", "ผู้ป่วยบันทึกได้", "เจ้าหน้าที่/อสม. จะทำให้", "ผู้ป่วยบันทึกเอง", "ครั้งที่ 1 กำลังทำ", "เจ้าหน้าที่/อสม. จะสรุปให้"]) expect(markup).toContain(text);

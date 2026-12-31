@@ -25,12 +25,12 @@ vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
   recordPatientProgramRoundProfileAction: vi.fn(), recordPatientProgramRoundVitalsAction: vi.fn(), removeRoundPlanItemAction: vi.fn(),
   skipPatientProgramRoundStepAction: vi.fn(), unmarkCustomItemDoneAction: vi.fn(), unskipPatientProgramRoundStepAction: vi.fn(),
 }));
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({
-  associatePatientProgramServiceOneArtifactAction: vi.fn(), recordPatientProgramServiceOneConfidenceAction: vi.fn(),
-  recordPatientProgramServiceOneDreamCardAction: vi.fn(), recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
-  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(), recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
-  recordPatientProgramServiceOneMyChangeAction: vi.fn(), recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
-  recordPatientProgramServiceOneRoutineAction: vi.fn(),
+vi.mock("@/modules/patient-program/transport/patient-program-round-tool-server-actions", () => ({
+  associatePatientProgramRoundToolArtifactAction: vi.fn(), recordPatientProgramRoundToolConfidenceAction: vi.fn(),
+  recordPatientProgramRoundToolDreamCardAction: vi.fn(), recordPatientProgramRoundToolFloatingChartAction: vi.fn(),
+  recordPatientProgramRoundToolHealthChoiceAction: vi.fn(), recordPatientProgramRoundToolMicroHabitAction: vi.fn(),
+  recordPatientProgramRoundToolMyChangeAction: vi.fn(), recordPatientProgramRoundToolPlanReviewAction: vi.fn(),
+  recordPatientProgramRoundToolRoutineAction: vi.fn(),
 }));
 
 import PatientRoundStepPage from "./page";
@@ -54,7 +54,7 @@ function selfRounds(record: ProgramRoundRecord, canSelfRecord = true): PatientSe
 function confidenceBy(recordedByUser: typeof progressPatient): ProgramRoundRecord {
   return {
     ...program,
-    serviceOneConfidences: [{ roundNumber: 1, score: 7, reflection: null, recordedAt: new Date("2026-12-01T00:00:00Z"), recordedByUser }],
+    roundConfidences: [{ roundNumber: 1, score: 7, reflection: null, recordedAt: new Date("2026-12-01T00:00:00Z"), recordedByUser }],
   } as unknown as ProgramRoundRecord;
 }
 

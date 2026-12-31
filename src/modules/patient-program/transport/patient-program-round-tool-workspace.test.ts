@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PatientProgramStatus } from "@prisma/client";
 import type { PatientProgramDetail } from "../services/patient-program-query-service";
-import type { PatientProgramServiceOneProjection } from "../services/patient-program-service-one-query-service";
-import { emptyBookletProjection } from "../../../../tests/support/service-one-booklet";
+import type { PatientProgramRoundToolProjection } from "../services/patient-program-round-tool-query-service";
+import { emptyBookletProjection } from "../../../../tests/support/round-tool-booklet";
 import { replacePatientEvidenceFile } from "../../patient-evidence/client/patient-evidence-upload-payload";
 
 const mockedUseActionState = vi.hoisted(() => vi.fn());
@@ -23,24 +23,24 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({
-  associatePatientProgramServiceOneArtifactAction: vi.fn(),
-  recordPatientProgramServiceOneConfidenceAction: vi.fn(),
-  recordPatientProgramServiceOneDreamCardAction: vi.fn(),
-  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
-  recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
-  recordPatientProgramServiceOneMyChangeAction: vi.fn(),
-  recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
-  recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
-  recordPatientProgramServiceOneRoutineAction: vi.fn(),
+vi.mock("@/modules/patient-program/transport/patient-program-round-tool-server-actions", () => ({
+  associatePatientProgramRoundToolArtifactAction: vi.fn(),
+  recordPatientProgramRoundToolConfidenceAction: vi.fn(),
+  recordPatientProgramRoundToolDreamCardAction: vi.fn(),
+  recordPatientProgramRoundToolHealthChoiceAction: vi.fn(),
+  recordPatientProgramRoundToolMicroHabitAction: vi.fn(),
+  recordPatientProgramRoundToolMyChangeAction: vi.fn(),
+  recordPatientProgramRoundToolPlanReviewAction: vi.fn(),
+  recordPatientProgramRoundToolFloatingChartAction: vi.fn(),
+  recordPatientProgramRoundToolRoutineAction: vi.fn(),
 }));
 
 import {
-  PatientProgramServiceOneWorkspace,
-  patientProgramServiceOneWorkspaceInternals,
-  ServiceOneToolStep,
-  type ServiceOneToolKey,
-} from "../../../../app/app/patients/[relationshipId]/programs/[programId]/service-one-workspace";
+  PatientProgramRoundToolWorkspace,
+  patientProgramRoundToolWorkspaceInternals,
+  RoundToolStep,
+  type RoundToolKey,
+} from "../../../../app/app/patients/[relationshipId]/programs/[programId]/round-tool-workspace";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
 const programId = "22222222-2222-4222-8222-222222222222";
@@ -65,9 +65,9 @@ function activity(recorded = false) {
   };
 }
 
-type ServiceOne = PatientProgramServiceOneProjection;
+type RoundTool = PatientProgramRoundToolProjection;
 
-function serviceOne(overrides: Partial<ServiceOne> = {}): ServiceOne {
+function roundTools(overrides: Partial<RoundTool> = {}): RoundTool {
   return {
     routine: { ...activity(), routineDate: null, entries: [], evidence: null },
     floatingChart: { ...activity(), summary: null, scores: null, roundOneScores: null, evidence: null },
@@ -90,9 +90,9 @@ function detail(overrides: Partial<PatientProgramDetail> = {}): PatientProgramDe
     initialBaseline: null,
     patient,
     canManage: true,
-    serviceOne: [
-      { roundNumber: 1, listedTools: ["routine", "floatingChart", "confidence"], ...serviceOne() },
-      { roundNumber: 3, listedTools: ["dreamCard", "confidence"], ...serviceOne() },
+    roundTools: [
+      { roundNumber: 1, listedTools: ["routine", "floatingChart", "confidence"], ...roundTools() },
+      { roundNumber: 3, listedTools: ["dreamCard", "confidence"], ...roundTools() },
     ],
     ...overrides,
   };
@@ -106,46 +106,46 @@ function formatThaiDateTime(value: Date): string {
   }).format(value);
 }
 
-function renderStep(tool: ServiceOneToolKey, values: ServiceOne, canManage = true, roundNumber = 1): string {
+function renderStep(tool: RoundToolKey, values: RoundTool, canManage = true, roundNumber = 1): string {
   return renderToStaticMarkup(
-    createElement(ServiceOneToolStep, {
+    createElement(RoundToolStep, {
       canManage,
       nextHref: `/app/patients/${relationshipId}/programs/${programId}/rounds/${roundNumber}?after=X`,
       programId,
       relationshipId,
       roundNumber,
-      serviceOne: values,
+      roundTools: values,
       tool,
     }),
   );
 }
 
-describe("Service 1 per-round tool steps (SR-D8)", () => {
+describe("Round tool steps (SR-D8)", () => {
   it("renders each tool form with the round it records into and bounded text", () => {
     mockedUseActionState.mockReturnValue([{ status: "IDLE" }, vi.fn(), false]);
 
-    const routine = renderStep("routine", serviceOne());
+    const routine = renderStep("routine", roundTools());
     expect(routine).toContain("ตารางชีวิตของฉัน");
     expect(routine).toContain('name="roundNumber"');
     expect(routine).toContain('value="1"');
     expect(routine).not.toContain("แนบหลักฐานรูป");
 
-    const ruler = renderStep("confidence", serviceOne(), true, 2);
+    const ruler = renderStep("confidence", roundTools(), true, 2);
     expect(ruler).toContain("ไม้บรรทัดวัดใจ");
     expect(ruler).toContain('value="0"');
     expect(ruler).toMatch(/(?:maxLength|maxlength)="2000"/u);
 
     // R2-G: the booklet's dream card fields and life table columns, verbatim.
-    const dream = renderStep("dreamCard", serviceOne(), true, 3);
+    const dream = renderStep("dreamCard", roundTools(), true, 3);
     expect(dream).toContain("ความฝันของฉัน (สิ่งที่อยากทำให้ได้/อยากไป/อยากทำ)");
     expect(dream).toContain("อุปสรรค (ตอนนี้โรคหรือร่างกายขวางอะไรอยู่)");
     expect(dream).toContain("เป้าหมายเล็ก ๆ สัปดาห์นี้ (หนึ่งก้าวเล็ก ๆ เพื่อไปสู่ความฝัน)");
-    const table = renderStep("routine", serviceOne(), true, 1);
+    const table = renderStep("routine", roundTools(), true, 1);
     for (const label of ["วัน เดือน ปี", "เวลา", "กิจวัตรประจำวัน", "การปรับพฤติกรรม"]) {
       expect(table).toContain(label);
     }
 
-    const floatingChart = renderStep("floatingChart", serviceOne());
+    const floatingChart = renderStep("floatingChart", roundTools());
     for (const field of ["familyScore", "eatingScore", "workScore", "healthScore", "financeScore", "travelScore", "exerciseScore", "wellbeingScore"]) {
       expect(floatingChart).toContain(`name="${field}"`);
     }
@@ -159,7 +159,7 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
 
   it("renders recorded results and read-only steps without controls", () => {
     mockedUseActionState.mockReturnValue([{ status: "IDLE" }, vi.fn(), false]);
-    const recorded = serviceOne({
+    const recorded = roundTools({
       routine: {
         ...activity(true),
         routineDate: new Date("2026-08-16T00:00:00.000Z"),
@@ -188,18 +188,18 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
     expect(
       renderStep(
         "dreamCard",
-        serviceOne({ dreamCard: { ...activity(true), description: "ความฝันเดิม", dream: null, obstacle: null, weeklyGoal: null, evidence: null } }),
+        roundTools({ dreamCard: { ...activity(true), description: "ความฝันเดิม", dream: null, obstacle: null, weeklyGoal: null, evidence: null } }),
         false,
         3,
       ),
     ).toContain("ความฝันเดิม");
     expect(renderStep("confidence", recorded, false)).toContain("7 / 10");
-    expect(renderStep("confidence", serviceOne(), false)).not.toContain("<button");
+    expect(renderStep("confidence", roundTools(), false)).not.toContain("<button");
   });
 
   it("offers the same optimized mobile image guidance after an activity is recorded", () => {
     mockedUseActionState.mockReturnValue([{ status: "IDLE" }, vi.fn(), false]);
-    const markup = renderStep("routine", serviceOne({ routine: { ...activity(true), routineDate: null, entries: [], evidence: null } }));
+    const markup = renderStep("routine", roundTools({ routine: { ...activity(true), routineDate: null, entries: [], evidence: null } }));
 
     expect(markup).toContain('capture="environment"');
     expect(markup).toContain("JPG, PNG หรือ WEBP ไม่เกิน 25 MB");
@@ -210,13 +210,13 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
   it("lists the Program's results by round read-only and links to the round stepper", () => {
     mockedUseActionState.mockReturnValue([{ status: "IDLE" }, vi.fn(), false]);
     const markup = renderToStaticMarkup(
-      createElement(PatientProgramServiceOneWorkspace, {
+      createElement(PatientProgramRoundToolWorkspace, {
         detail: detail({
-          serviceOne: [
+          roundTools: [
             {
               roundNumber: 1,
               listedTools: ["routine", "floatingChart", "confidence"],
-              ...serviceOne({ confidence: { ...activity(true), score: 6, improvementPlan: null } }),
+              ...roundTools({ confidence: { ...activity(true), score: 6, improvementPlan: null } }),
             },
           ],
         }),
@@ -230,7 +230,7 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
     expect(markup).not.toContain("<form");
   });
 
-  it("keeps the Service 1 evidence caption in the upload payload while optimization resolves", async () => {
+  it("keeps the round tool evidence caption in the upload payload while optimization resolves", async () => {
     const originalFile = new File(["original"], "original.jpg", { type: "image/jpeg" });
     const optimizedFile = new File(["optimized"], "evidence.jpg", { type: "image/jpeg" });
     const uploadFormData = new FormData();
@@ -278,7 +278,7 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
     });
     const refresh = vi.fn();
 
-    const result = await patientProgramServiceOneWorkspaceInternals.uploadAndAssociateEvidence({
+    const result = await patientProgramRoundToolWorkspaceInternals.uploadAndAssociateEvidence({
       activityKey: "DREAM_CARD",
       associateAction,
       fetcher,
@@ -319,7 +319,7 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
     const associateAction = vi.fn();
     const refresh = vi.fn();
 
-    const result = await patientProgramServiceOneWorkspaceInternals.uploadAndAssociateEvidence({
+    const result = await patientProgramRoundToolWorkspaceInternals.uploadAndAssociateEvidence({
       activityKey: "ROUTINE",
       associateAction,
       fetcher,
@@ -350,7 +350,7 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
     });
     const refresh = vi.fn();
 
-    const result = await patientProgramServiceOneWorkspaceInternals.uploadAndAssociateEvidence({
+    const result = await patientProgramRoundToolWorkspaceInternals.uploadAndAssociateEvidence({
       activityKey: "FLOATING_CHART",
       associateAction,
       fetcher,
@@ -381,7 +381,7 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
     const associateAction = vi.fn().mockRejectedValue(new Error("transport failure"));
     const refresh = vi.fn();
 
-    const result = await patientProgramServiceOneWorkspaceInternals.uploadAndAssociateEvidence({
+    const result = await patientProgramRoundToolWorkspaceInternals.uploadAndAssociateEvidence({
       activityKey: "DREAM_CARD",
       associateAction,
       fetcher,
@@ -412,7 +412,7 @@ describe("Service 1 per-round tool steps (SR-D8)", () => {
     const associateAction = vi.fn();
     const refresh = vi.fn();
 
-    const result = await patientProgramServiceOneWorkspaceInternals.uploadAndAssociateEvidence({
+    const result = await patientProgramRoundToolWorkspaceInternals.uploadAndAssociateEvidence({
       activityKey: "ROUTINE",
       associateAction,
       fetcher,

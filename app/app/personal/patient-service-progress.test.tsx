@@ -11,18 +11,18 @@ import { progressRelationship, progressPatient } from "../../../tests/support/se
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(), useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false] }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({ completePatientProgramRoundAction: vi.fn(), recordPatientProgramRoundProfileAction: vi.fn(), recordPatientProgramRoundReviewAction: vi.fn(), recordPatientProgramRoundVitalsAction: vi.fn(), skipPatientProgramRoundStepAction: vi.fn(), unskipPatientProgramRoundStepAction: vi.fn(), addRoundPlanItemAction: vi.fn(), removeRoundPlanItemAction: vi.fn(), markCustomItemDoneAction: vi.fn(), unmarkCustomItemDoneAction: vi.fn(), addProgramRoundAction: vi.fn() }));
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({ associatePatientProgramServiceOneArtifactAction: vi.fn(), recordPatientProgramServiceOneConfidenceAction: vi.fn(), recordPatientProgramServiceOneDreamCardAction: vi.fn(),
- recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
- recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
- recordPatientProgramServiceOneMyChangeAction: vi.fn(),
- recordPatientProgramServiceOnePlanReviewAction: vi.fn(), recordPatientProgramServiceOneFloatingChartAction: vi.fn(), recordPatientProgramServiceOneRoutineAction: vi.fn() }));
+vi.mock("@/modules/patient-program/transport/patient-program-round-tool-server-actions", () => ({ associatePatientProgramRoundToolArtifactAction: vi.fn(), recordPatientProgramRoundToolConfidenceAction: vi.fn(), recordPatientProgramRoundToolDreamCardAction: vi.fn(),
+ recordPatientProgramRoundToolHealthChoiceAction: vi.fn(),
+ recordPatientProgramRoundToolMicroHabitAction: vi.fn(),
+ recordPatientProgramRoundToolMyChangeAction: vi.fn(),
+ recordPatientProgramRoundToolPlanReviewAction: vi.fn(), recordPatientProgramRoundToolFloatingChartAction: vi.fn(), recordPatientProgramRoundToolRoutineAction: vi.fn() }));
 vi.mock("@/modules/screening/transport/server-actions", () => ({ submitScreeningAction: vi.fn() }));
 
 import { PatientServiceProgress } from "./patient-service-progress";
 
 function ownService(): OwnServiceProgress {
   const record = progressRelationship();
-  record.programs[0].serviceOneConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: progressPatient, score: 8, improvementPlan: null }];
+  record.programs[0].roundConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: progressPatient, score: 8, improvementPlan: null }];
   const { progress, recordingRound } = buildServiceProgress(record, null, { readOnly: false });
   return { ...progress, recordingRound, relationship: { relationshipId: record.id, hospitalName: record.hospital.name, hospitalCode: "T", hospitalNumber: null, hospitalStatus: "ACTIVE", careEndedAt: null } };
 }

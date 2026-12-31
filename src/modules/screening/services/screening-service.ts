@@ -7,7 +7,7 @@ import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { isTransientTransactionError, type UniqueConstraint } from "@/lib/db/transaction-error";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
-import { SERVICE_ONE_HOME_ROUND } from "@/modules/patient-program-rounds/domain/round-catalog";
+import { DEFAULT_TOOL_ROUND } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { ensureRoundLedgerEntry, ROUND_LEDGER_UNIQUE_RACES } from "@/modules/patient-program-rounds/services/round-ledger";
 import { assertActivePlanItem, classifyRoundActivity } from "@/modules/patient-program-rounds/services/round-plan-service";
 import { assertRoundWritable, currentOpenRound } from "@/modules/patient-program-rounds/services/round-sequencing";
@@ -153,7 +153,7 @@ async function submitInTransaction(
   now: Date,
 ): Promise<ScreeningSubmissionResult> {
   let programLink: Awaited<ReturnType<typeof lockActivePatientProgram>> | null = null;
-  let programRoundNumber = SERVICE_ONE_HOME_ROUND;
+  let programRoundNumber = DEFAULT_TOOL_ROUND;
   if (input.patientProgramId && actor.roles.includes(Role.PATIENT)) {
     programLink = await lockActivePatientProgram(transaction, actor, input.patientProgramId.toLowerCase(), { stepCode: input.instrument });
     if (programLink.patientSelfRecording && programLink.access.patient.patientHospitalRelationshipId !== input.patientHospitalRelationshipId.toLowerCase()) throw new ForbiddenError();

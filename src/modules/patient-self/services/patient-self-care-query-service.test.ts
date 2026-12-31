@@ -187,14 +187,14 @@ function createDatabase() {
         status: PatientProgramStatus.COMPLETED,
         startedAt,
         completedAt: recordedAt,
-        serviceOneRoutines: [{ recordedAt }],
-        serviceOneFloatingCharts: [],
-        serviceOneDreamCards: [{ recordedAt }],
-        serviceOneConfidences: [{ recordedAt, score: 10, improvementPlan: "gated" }],
-        serviceOneHealthChoices: [{ recordedAt }],
-        serviceOneMicroHabits: [],
-        serviceOneMyChanges: [],
-        serviceOnePlanReviews: [],
+        roundRoutines: [{ recordedAt }],
+        roundFloatingCharts: [],
+        roundDreamCards: [{ recordedAt }],
+        roundConfidences: [{ recordedAt, score: 10, improvementPlan: "gated" }],
+        roundHealthChoices: [{ recordedAt }],
+        roundMicroHabits: [],
+        roundMyChanges: [],
+        roundPlanReviews: [],
         finalAssessment: {
           recordedAt,
           weight: 68,
@@ -403,7 +403,7 @@ describe("Patient SELF care read projections", () => {
     expect(database.patientFollowup.findMany).not.toHaveBeenCalled();
   });
 
-  it("returns Program lifecycle, factual Service 1 dates, Goal/Follow-up history, and raw Final facts", async () => {
+  it("returns Program lifecycle, factual round tool dates, Goal/Follow-up history, and raw Final facts", async () => {
     const database = createDatabase();
 
     const result = await getOwnPatientProgramDetail(actor(), relationshipId, programId, { database });
@@ -427,7 +427,7 @@ describe("Patient SELF care read projections", () => {
       select: patientSelfCareQueryInternals.followupHistorySelect,
     });
     expect(result.status).toBe(PatientProgramStatus.COMPLETED);
-    expect(result.serviceOne).toEqual([
+    expect(result.roundTools).toEqual([
       { label: "Routine", recordedAt },
       { label: "Floating Chart", recordedAt: null },
       { label: "Dream Card", recordedAt },
@@ -870,14 +870,14 @@ describe("Patient SELF care read projections", () => {
       patientHospitalRelationship: {
       findFirst: vi.fn().mockResolvedValue(null), hospitalProfile: null },
       screeningAssessments: [],
-      serviceOneRoutines: [{ roundNumber: 1, recordedAt, recordedByUser: recorder, routineDate: null, entries: [], serviceOneArtifactAssociation: null }],
-      serviceOneFloatingCharts: [],
-      serviceOneDreamCards: [],
-      serviceOneConfidences: [],
-      serviceOneHealthChoices: [],
-      serviceOneMicroHabits: [],
-      serviceOneMyChanges: [],
-      serviceOnePlanReviews: [],
+      roundRoutines: [{ roundNumber: 1, recordedAt, recordedByUser: recorder, routineDate: null, entries: [], roundToolArtifact: null }],
+      roundFloatingCharts: [],
+      roundDreamCards: [],
+      roundConfidences: [],
+      roundHealthChoices: [],
+      roundMicroHabits: [],
+      roundMyChanges: [],
+      roundPlanReviews: [],
       goalPlans: [],
       followups: [],
       finalAssessment: { serviceDate: null, recordedAt, recordedBy: recorder },
@@ -931,7 +931,7 @@ describe("Patient SELF care read projections", () => {
       "responsibleUserId",
       "createdByUser",
       "recordedByUser",
-      "serviceOneArtifact",
+      "roundToolArtifact",
       "patientEvidenceArtifact",
       "sourceScreeningAssessmentId",
     ]) {

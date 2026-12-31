@@ -33,7 +33,7 @@ export const patientEvidenceArtifactListSelect = {
   byteSize: true,
   caption: true,
   createdAt: true,
-  serviceOneArtifactAssociation: { select: { id: true } },
+  roundToolArtifact: { select: { id: true } },
   createdByUser: {
     select: {
       id: true,
@@ -62,8 +62,8 @@ export type PatientEvidenceArtifactProjection = {
     id: string;
     displayName: string;
   };
-  /** N4: a photo attached to a Service 1 activity cannot be removed (ADR-0034). */
-  serviceOneAssociated: boolean;
+  /** N4: a photo attached to a round tool cannot be removed (ADR-0034). */
+  roundToolAssociated: boolean;
 };
 
 export type PatientEvidencePageArtifact = PatientEvidenceArtifactProjection & {
@@ -116,7 +116,7 @@ function toArtifactProjection(record: PatientEvidenceArtifactListRecord): Patien
       id: record.createdByUser.id,
       displayName: toDisplayName(record.createdByUser.person),
     },
-    serviceOneAssociated: record.serviceOneArtifactAssociation !== null,
+    roundToolAssociated: record.roundToolArtifact !== null,
   };
 }
 
@@ -190,7 +190,7 @@ export async function getPatientEvidencePageContext(
         ...artifact,
         canRemove:
           createDecision.allowed &&
-          !artifact.serviceOneAssociated &&
+          !artifact.roundToolAssociated &&
           canRemovePatientEvidenceArtifact({
             actor: access.actor,
             target: access.target,

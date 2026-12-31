@@ -465,7 +465,7 @@ describe("Patient detail page", () => {
     expect(containsString(page, "แนะนำให้บันทึกข้อมูลตั้งต้นก่อนเปิดโปรแกรม")).toBe(true);
     expect(containsString(page, "/rounds/1")).toBe(true);
     expect(containsString(page, "ไม่จำเป็นต้องทำตามลำดับ")).toBe(false);
-    for (const anchor of ["#program-service-one", "#program-goals", "#program-followups", "#program-final"]) {
+    for (const anchor of ["#program-round-tools", "#program-goals", "#program-followups", "#program-final"]) {
       expect(containsString(page, anchor)).toBe(false);
     }
     expect(elements(page).filter((element) => element.type === PatientProgramView)).toHaveLength(1);

@@ -137,14 +137,14 @@ function programRecord(overrides: Record<string, unknown> = {}, completedRounds:
     roundCompletions: [],
     roundStepSkips: [],
     screeningAssessments: [],
-    serviceOneRoutines: [],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundRoutines: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     goalPlans: [],
     followups: [],
     finalAssessment: null,
@@ -686,7 +686,7 @@ describe("round completion (SR-D1/SR-D4)", () => {
   it("completes with database time, the actor and an audit of counts only", async () => {
     const { database, transaction } = createDatabase({
       completedRounds: before,
-      program: { roundCompletions: before.map((roundNumber) => ({ roundNumber, completedAt: now, completedByUser: recorder })), roundStepSkips: allSkipped, serviceOneRoutines: [{ roundNumber: 5, recordedAt: now, recordedByUser: recorder, routineDate: null }] },
+      program: { roundCompletions: before.map((roundNumber) => ({ roundNumber, completedAt: now, completedByUser: recorder })), roundStepSkips: allSkipped, roundRoutines: [{ roundNumber: 5, recordedAt: now, recordedByUser: recorder, routineDate: null }] },
     });
 
     await expect(completePatientProgramRound(actor, completion, deps(database))).resolves.toMatchObject({ operation: "RECORDED" });
@@ -743,7 +743,7 @@ describe("round completion (SR-D1/SR-D4)", () => {
       program: {
         roundCompletions: earlier.map((roundNumber) => ({ roundNumber, completedAt: now, completedByUser: recorder })),
         roundStepSkips: roundSixSkips,
-        serviceOneConfidences: [{ roundNumber: 6, recordedAt: now, recordedByUser: recorder }],
+        roundConfidences: [{ roundNumber: 6, recordedAt: now, recordedByUser: recorder }],
       },
     });
 

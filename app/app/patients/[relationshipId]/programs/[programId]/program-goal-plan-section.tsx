@@ -123,7 +123,7 @@ function LatestGoalPlan({
   );
 }
 
-export function PatientProgramServiceTwoWorkspace({
+export function ProgramGoalPlanSection({
   detail,
   latestGoalPlan,
   overview,
@@ -138,10 +138,10 @@ export function PatientProgramServiceTwoWorkspace({
   const historyPreview = overview.items.slice(0, 4);
 
   return (
-    <section aria-labelledby="patient-program-service-two-heading">
+    <section aria-labelledby="program-goal-plan-heading">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-program-service-two-heading">
+          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="program-goal-plan-heading">
             Service 2 — แผนสุขภาพและเป้าหมาย
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">

@@ -29,21 +29,21 @@ const profiles = {
   "staff-follow": { roles: ["MEMBER"], stage: "third", verify: prepareFollow },
   "staff-review": { roles: ["MEMBER"], stage: "second", verify: prepareReview },
   "staff-choice": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
-    bookletCheck(db, actor, round, "HEALTH_CHOICE", db.patientProgramServiceOneHealthChoice,
-      "patient_program.service_one.health_choice_recorded", () => ({ choice: "UNDECIDED" })) },
+    bookletCheck(db, actor, round, "HEALTH_CHOICE", db.patientProgramRoundHealthChoice,
+      "patient_program.round_tool.health_choice_recorded", () => ({ choice: "UNDECIDED" })) },
   "staff-ruler": { roles: ["MEMBER"], stage: "second", verify: ({ db, actor, scope }) =>
-    bookletCheck(db, actor, { ...scope, roundNumber: 2 }, "CONFIDENCE_RULER", db.patientProgramServiceOneConfidence,
-      "patient_program.service_one.confidence_recorded", () => ({ score: 8, improvementPlan: null })) },
+    bookletCheck(db, actor, { ...scope, roundNumber: 2 }, "CONFIDENCE_RULER", db.patientProgramRoundConfidence,
+      "patient_program.round_tool.confidence_recorded", () => ({ score: 8, improvementPlan: null })) },
   "staff-chart": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
-    bookletCheck(db, actor, round, "FLOATING_CHART", db.patientProgramServiceOneFloatingChart,
-      "patient_program.service_one.floating_chart_recorded", () => chartScores) },
+    bookletCheck(db, actor, round, "FLOATING_CHART", db.patientProgramRoundFloatingChart,
+      "patient_program.round_tool.floating_chart_recorded", () => chartScores) },
   "staff-routine": { roles: ["MEMBER"], verify: prepareRoutine },
   "staff-change": { roles: ["MEMBER"], verify: ({ db, actor, round }) =>
-    bookletCheck(db, actor, round, "MY_CHANGE", db.patientProgramServiceOneMyChange,
-      "patient_program.service_one.my_change_recorded", () => changeText) },
+    bookletCheck(db, actor, round, "MY_CHANGE", db.patientProgramRoundMyChange,
+      "patient_program.round_tool.my_change_recorded", () => changeText) },
   "staff-dream": { roles: ["MEMBER"], stage: "third", verify: ({ db, actor, scope }) =>
-    bookletCheck(db, actor, { ...scope, roundNumber: 3 }, "DREAM_CARD", db.patientProgramServiceOneDreamCard,
-      "patient_program.service_one.dream_card_recorded", () => dreamText) },
+    bookletCheck(db, actor, { ...scope, roundNumber: 3 }, "DREAM_CARD", db.patientProgramRoundDreamCard,
+      "patient_program.round_tool.dream_card_recorded", () => dreamText) },
   "staff-habit": { roles: ["MEMBER"], verify: prepareHabit },
   "staff-report": { roles: ["MEMBER"], stage: "second" },
   "staff-extra": { roles: ["MEMBER"], stage: "six", verify: prepareExtra },
@@ -550,13 +550,13 @@ export const reflection = "ตัวอย่าง ผู้ป่วยเล�
 
 async function prepareReview({ db, actor, scope }) {
   return bookletCheck(db, actor, { ...scope, roundNumber: 2 }, "HEALTH_PLAN_REVIEW",
-    db.patientProgramServiceOnePlanReview, "patient_program.service_one.plan_review_recorded",
+    db.patientProgramRoundPlanReview, "patient_program.round_tool.plan_review_recorded",
     () => ({ followedPlan: true, whatHappened: reflection, planAdjusted: false, adjustmentNote: null }));
 }
 
 async function prepareHabit({ db, actor, round }) {
   return bookletCheck(db, actor, round, "MICRO_HABIT",
-    db.patientProgramServiceOneMicroHabit, "patient_program.service_one.micro_habit_recorded",
+    db.patientProgramRoundMicroHabit, "patient_program.round_tool.micro_habit_recorded",
     ({ targetDate }) => ({ goal: habit, contractMade: false, targetDate: new Date(targetDate + "T00:00:00Z") }));
 }
 
@@ -660,8 +660,8 @@ export const dreamText = { dream: "ไปเที่ยวกับครอบ
 export const routineEntry = { timeText: "07:00", activity: "รับประทานอาหารเช้า", adjustment: null };
 
 async function prepareRoutine({ db, actor, round }) {
-  const records = db.patientProgramServiceOneRoutine;
-  const verify = await bookletCheck(db, actor, round, "ROUTINE", records, "patient_program.service_one.routine_recorded",
+  const records = db.patientProgramRoundRoutine;
+  const verify = await bookletCheck(db, actor, round, "ROUTINE", records, "patient_program.round_tool.routine_recorded",
     ({ routineDate }) => ({ routineDate: new Date(routineDate + "T00:00:00Z") }));
   return async observed => {
     await verify(observed);

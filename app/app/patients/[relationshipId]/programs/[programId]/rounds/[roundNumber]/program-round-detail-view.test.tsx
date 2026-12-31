@@ -17,7 +17,7 @@ vi.mock("./round-step-controls", () => ({
 vi.mock("./round-vitals-form", () => ({ RoundVitalsForm: () => null }));
 vi.mock("./round-review-button", () => ({ RoundReviewButton: () => null }));
 vi.mock("./round-achieve-score-form", () => ({ RoundAchieveScoreForm: () => null }));
-vi.mock("../../service-one-workspace", () => ({ ServiceOneToolStep: ({ surface }: { surface?: string }) => <div data-tool-surface={surface} /> }));
+vi.mock("../../round-tool-workspace", () => ({ RoundToolStep: ({ surface }: { surface?: string }) => <div data-tool-surface={surface} /> }));
 // The bar needs the shell's screen context; exposing the fallback PageHeader hands it is enough to check Close.
 vi.mock("@/components/ui/mobile-top-bar", () => ({
   MobileTopBar: ({ back }: { back?: { fallbackHref: string } }) => <span data-close-target={back?.fallbackHref ?? ""} />,
@@ -70,14 +70,14 @@ function program(completedRounds: readonly number[], overrides: Record<string, u
     roundCompletions: completedRounds.map((roundNumber) => ({ roundNumber, completedAt: at, completedByUser: recorder })),
     roundStepSkips: [],
     screeningAssessments: [],
-    serviceOneRoutines: [],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundRoutines: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     goalPlans: [{
       id: planId,
       roundNumber: 1,
@@ -236,7 +236,7 @@ describe("M5-3 round step page as a mobile flow (R2)", () => {
     expect(next?.getAttribute("href")).toContain(`${roundsPath}/1?after=`);
   });
 
-  it("M6: nests a Service One tool in the step Panel, so the tool draws no second card below lg", () => {
+  it("M6: nests a round tool in the step Panel, so the tool draws no second card below lg", () => {
     const tool = renderStepCode(program([]), 1, "ROUTINE").querySelector("[data-tool-surface]");
     expect(tool?.getAttribute("data-tool-surface")).toBe("nested");
     expect(tool?.closest("section")?.querySelector("#program-round-current-step-heading")).not.toBeNull();

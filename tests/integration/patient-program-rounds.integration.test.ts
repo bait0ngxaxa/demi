@@ -42,16 +42,16 @@ import { getOwnPatientFollowupDetail, getOwnPatientProgramRounds, listOwnFollowu
 import { getOwnServiceProgress } from "@/modules/patient-self/services/patient-service-progress-query-service";
 import { openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 import {
-  associatePatientProgramServiceOneArtifact,
-  recordPatientProgramServiceOneConfidence,
-  recordPatientProgramServiceOneDreamCard,
-  recordPatientProgramServiceOneHealthChoice,
-  recordPatientProgramServiceOneMicroHabit,
-  recordPatientProgramServiceOneMyChange,
-  recordPatientProgramServiceOnePlanReview,
-  recordPatientProgramServiceOneFloatingChart,
-  recordPatientProgramServiceOneRoutine,
-} from "@/modules/patient-program/services/patient-program-service-one-service";
+  associatePatientProgramRoundToolArtifact,
+  recordPatientProgramRoundToolConfidence,
+  recordPatientProgramRoundToolDreamCard,
+  recordPatientProgramRoundToolHealthChoice,
+  recordPatientProgramRoundToolMicroHabit,
+  recordPatientProgramRoundToolMyChange,
+  recordPatientProgramRoundToolPlanReview,
+  recordPatientProgramRoundToolFloatingChart,
+  recordPatientProgramRoundToolRoutine,
+} from "@/modules/patient-program/services/patient-program-round-tool-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import { getHospitalReportingDatasetForExport } from "@/modules/reporting/services/hospital-report-query-service";
 import { submitScreening } from "@/modules/screening/services/screening-service";
@@ -85,16 +85,16 @@ async function clearDatabase(): Promise<void> {
   await clearProgramRoundCompletions();
   await prisma.patientProgramRoundActivity.deleteMany();
   await prisma.patientProgramRoundVitals.deleteMany();
-  await prisma.patientProgramServiceOneArtifactAssociation.deleteMany();
-  await prisma.patientProgramServiceOneConfidence.deleteMany();
-  await prisma.patientProgramServiceOneHealthChoice.deleteMany();
-  await prisma.patientProgramServiceOneMicroHabit.deleteMany();
-  await prisma.patientProgramServiceOneMyChange.deleteMany();
-  await prisma.patientProgramServiceOnePlanReview.deleteMany();
-  await prisma.patientProgramServiceOneDreamCard.deleteMany();
-  await prisma.patientProgramServiceOneFloatingChart.deleteMany();
-  await prisma.patientProgramServiceOneRoutineEntry.deleteMany();
-  await prisma.patientProgramServiceOneRoutine.deleteMany();
+  await prisma.patientProgramRoundToolArtifact.deleteMany();
+  await prisma.patientProgramRoundConfidence.deleteMany();
+  await prisma.patientProgramRoundHealthChoice.deleteMany();
+  await prisma.patientProgramRoundMicroHabit.deleteMany();
+  await prisma.patientProgramRoundMyChange.deleteMany();
+  await prisma.patientProgramRoundPlanReview.deleteMany();
+  await prisma.patientProgramRoundDreamCard.deleteMany();
+  await prisma.patientProgramRoundFloatingChart.deleteMany();
+  await prisma.patientProgramRoundRoutineEntry.deleteMany();
+  await prisma.patientProgramRoundRoutine.deleteMany();
   await prisma.patientFollowupActivityProgress.deleteMany();
   await prisma.patientGoalPlan.updateMany({ where: { sourceFollowupId: { not: null } }, data: { sourceFollowupId: null } });
   await prisma.patientFollowup.deleteMany();
@@ -422,7 +422,7 @@ describe("Flexible service round writes (FR-2)", () => {
     await skipPlanItem(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, planItemId: habit, reasonCode: "PATIENT_UNABLE" });
     await expect(removeRoundPlanItem(fixture.osm.actor, { ...request(fixture), planItemId: habit })).rejects.toBeInstanceOf(RoundConflictError);
     await unskipPlanItem(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, planItemId: habit });
-    await recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...microHabit() });
+    await recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...microHabit() });
     await expect(removeRoundPlanItem(fixture.osm.actor, { ...request(fixture), planItemId: habit })).rejects.toBeInstanceOf(RoundConflictError);
     await expect(addRoundPlanItem(fixture.osm.actor, { ...request(fixture), stepCode: "HEALTHY_PLAN" })).rejects.toBeInstanceOf(RoundConflictError);
     await expect(addRoundPlanItem(fixture.osm.actor, { ...request(fixture), stepCode: "HEALTH_PATH_REVIEW" })).rejects.toBeInstanceOf(RoundConflictError);
@@ -438,7 +438,7 @@ describe("Flexible service round writes (FR-2)", () => {
     await expect(markCustomItemDone(fixture.osm.actor, mark)).resolves.toMatchObject({ operation: "ALREADY_RECORDED" });
     expect((await prisma.patientProgramRoundPlanItem.findUniqueOrThrow({ where: { id: custom } })).doneAt).toBeNull();
     await expect(completePatientProgramRound(fixture.osm.actor, request(fixture))).rejects.toBeInstanceOf(RoundConflictError);
-    await recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...microHabit() });
+    await recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...microHabit() });
     const close = request(fixture);
     const first = await completePatientProgramRound(fixture.osm.actor, close);
     expect(first).toMatchObject({ done: 1, skipped: 0, notDone: 10 });
@@ -585,7 +585,7 @@ describe("Flexible service round writes (FR-2)", () => {
 
   it("serializes completion against a plan edit and never changes a frozen plan", async () => {
     const fixture = await createFixture("fr2-race");
-    await recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...microHabit() });
+    await recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...microHabit() });
     const results = await Promise.allSettled([
       completePatientProgramRound(fixture.osm.actor, request(fixture)),
       addRoundPlanItem(fixture.owner.actor, { ...request(fixture), stepCode: "CUSTOM", customTitle: "รายการพร้อมจบ" }),
@@ -625,7 +625,7 @@ describe("Program service rounds: must-complete flow", () => {
     expect(initial.after.state).toBe("LOCKED");
 
     // FR-D1: one recorded item permits staff to end the round.
-    await recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...microHabit() });
+    await recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...microHabit() });
     const started = await getProgramRoundsOverview(fixture.osm.actor, fixture.relationshipId, programId);
     expect(started.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 1, totalItems: 15 });
     expect((await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, programId, "1")).status.canComplete).toBe(true);
@@ -640,15 +640,15 @@ describe("Program service rounds: must-complete flow", () => {
     );
     await submitScreening(fixture.osm.actor, screeningInput(fixture.relationshipId, programId));
     await submitScreening(fixture.osm.actor, screeningInput(fixture.relationshipId, programId, "PROMS"));
-    await recordPatientProgramServiceOneFloatingChart(fixture.osm.actor, {
+    await recordPatientProgramRoundToolFloatingChart(fixture.osm.actor, {
       patientProgramId: programId,
       roundNumber: 1,
       ...floatingChartScores,
       summary: "ลอยจม",
     });
-    await recordPatientProgramServiceOneRoutine(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...routineTable() });
-    await recordPatientProgramServiceOneHealthChoice(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...healthChoice() });
-    await recordPatientProgramServiceOneMyChange(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...myChangeRoundOne() });
+    await recordPatientProgramRoundToolRoutine(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...routineTable() });
+    await recordPatientProgramRoundToolHealthChoice(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...healthChoice() });
+    await recordPatientProgramRoundToolMyChange(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...myChangeRoundOne() });
 
     const ready = await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, programId, "1");
     // G-D6: the booklet round 1; SR-D12: รู้จักตัวฉันเอง from the preferred name.
@@ -682,7 +682,7 @@ describe("Program service rounds: must-complete flow", () => {
 
     // SR-D4: a completed round is read-only (an identical retry stays an idempotent no-op).
     await expect(
-      recordPatientProgramServiceOneRoutine(fixture.owner.actor, { patientProgramId: programId, roundNumber: 1, ...routineTable() }),
+      recordPatientProgramRoundToolRoutine(fixture.owner.actor, { patientProgramId: programId, roundNumber: 1, ...routineTable() }),
     ).resolves.toMatchObject({ operation: "ALREADY_RECORDED" });
     const currentVersion = (await prisma.patientHospitalProfile.findUniqueOrThrow({
       where: { patientHospitalRelationshipId: fixture.relationshipId },
@@ -711,13 +711,13 @@ describe("Program service rounds: must-complete flow", () => {
       recordPatientProgramRoundVitals(actor, vitalsInput(programId, { roundNumber: 2 })),
       "ต้องจบบริการครั้งที่ 1 ก่อน จึงจะบันทึกครั้งที่ 2 ได้",
     );
-    await expectSequenced(recordPatientProgramServiceOneConfidence(actor, { patientProgramId: programId, roundNumber: 2, score: 5 }));
-    await expectSequenced(recordPatientProgramServiceOneRoutine(actor, { patientProgramId: programId, roundNumber: 2, ...routineTable() }));
-    await expectSequenced(recordPatientProgramServiceOneDreamCard(actor, { patientProgramId: programId, roundNumber: 3, ...dreamCard() }));
+    await expectSequenced(recordPatientProgramRoundToolConfidence(actor, { patientProgramId: programId, roundNumber: 2, score: 5 }));
+    await expectSequenced(recordPatientProgramRoundToolRoutine(actor, { patientProgramId: programId, roundNumber: 2, ...routineTable() }));
+    await expectSequenced(recordPatientProgramRoundToolDreamCard(actor, { patientProgramId: programId, roundNumber: 3, ...dreamCard() }));
     // ADR-0022: a round not opened yet refuses every tool before its plan is consulted.
     for (const roundNumber of [2, 3, 5, 6]) {
       await expectSequenced(
-        recordPatientProgramServiceOneFloatingChart(actor, {
+        recordPatientProgramRoundToolFloatingChart(actor, {
           patientProgramId: programId,
           roundNumber,
           ...floatingChartScores,
@@ -741,7 +741,7 @@ describe("Program service rounds: must-complete flow", () => {
     await expectSequenced(completePatientProgramRound(actor, completion(programId, 2)));
     expect(await prisma.patientGoalPlan.count({ where: { patientProgramId: programId } })).toBe(0);
     expect(await prisma.patientFollowup.count({ where: { patientProgramId: programId } })).toBe(0);
-    expect(await prisma.patientProgramServiceOneConfidence.count({ where: { patientProgramId: programId } })).toBe(0);
+    expect(await prisma.patientProgramRoundConfidence.count({ where: { patientProgramId: programId } })).toBe(0);
 
     // After round 1 the plan opens; after round 2 the plan is closed and Follow-up 1 (round 3) opens.
     await skipRestAndComplete(fixture, 1);
@@ -759,18 +759,18 @@ describe("Program service rounds: must-complete flow", () => {
     const fixture = await createFixture("per-round");
     const programId = fixture.programId;
 
-    const first = await recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...microHabit("ดื่มกาแฟดำ") });
-    const roundOneChart = await recordPatientProgramServiceOneFloatingChart(fixture.osm.actor, {
+    const first = await recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...microHabit("ดื่มกาแฟดำ") });
+    const roundOneChart = await recordPatientProgramRoundToolFloatingChart(fixture.osm.actor, {
       patientProgramId: programId,
       roundNumber: 1,
       ...floatingChartScores,
     });
     await skipRestAndComplete(fixture, 1);
-    const second = await recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { patientProgramId: programId, roundNumber: 2, ...microHabit("ลดเครื่องปรุงรสในอาหาร") });
+    const second = await recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { patientProgramId: programId, roundNumber: 2, ...microHabit("ลดเครื่องปรุงรสในอาหาร") });
 
     expect(second.recordId).not.toBe(first.recordId);
     expect(
-      await prisma.patientProgramServiceOneMicroHabit.findMany({
+      await prisma.patientProgramRoundMicroHabit.findMany({
         where: { patientProgramId: programId },
         orderBy: { roundNumber: "asc" },
         select: { roundNumber: true, goal: true },
@@ -780,7 +780,7 @@ describe("Program service rounds: must-complete flow", () => {
 
     // Tools a round's plan does not list are rejected by the service and by the database (ADR-0022).
     await expect(
-      recordPatientProgramServiceOneFloatingChart(fixture.osm.actor, {
+      recordPatientProgramRoundToolFloatingChart(fixture.osm.actor, {
         patientProgramId: programId,
         roundNumber: 2,
         ...floatingChartScores,
@@ -788,33 +788,33 @@ describe("Program service rounds: must-complete flow", () => {
       }),
     ).rejects.toThrow(new RoundConflictError("รายการนี้ไม่อยู่ในแผนของครั้งที่ 2"));
     await expect(
-      prisma.patientProgramServiceOneDreamCard.create({ data: { patientProgramId: programId, roundNumber: 1, recordedByUserId: fixture.osm.userId } }),
+      prisma.patientProgramRoundDreamCard.create({ data: { patientProgramId: programId, roundNumber: 1, recordedByUserId: fixture.osm.userId } }),
     ).rejects.toThrow();
     await expect(
-      prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programId, roundNumber: 3, recordedByUserId: fixture.osm.userId } }),
+      prisma.patientProgramRoundRoutine.create({ data: { patientProgramId: programId, roundNumber: 3, recordedByUserId: fixture.osm.userId } }),
     ).rejects.toThrow();
-    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 2, score: 6 });
+    await recordPatientProgramRoundToolConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 2, score: 6 });
     await expect(
-      prisma.patientProgramServiceOneConfidence.create({ data: { patientProgramId: programId, roundNumber: 2, recordedByUserId: fixture.osm.userId, score: 1 } }),
+      prisma.patientProgramRoundConfidence.create({ data: { patientProgramId: programId, roundNumber: 2, recordedByUserId: fixture.osm.userId, score: 1 } }),
     ).rejects.toMatchObject({ code: "P2002" });
 
     // Round 3 needs its own ความฝันของฉัน.
     await skipRestAndComplete(fixture, 2);
     expect(await stepStatus(fixture, 3, "DREAM_CARD")).toBe("TODO");
     await expect(
-      recordPatientProgramServiceOneDreamCard(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, dream: "อยากเดินได้ไกล" }),
+      recordPatientProgramRoundToolDreamCard(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, dream: "อยากเดินได้ไกล" }),
     ).rejects.toBeInstanceOf(ValidationError);
-    await recordPatientProgramServiceOneDreamCard(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, ...dreamCard("อยากเดินได้ไกล") });
+    await recordPatientProgramRoundToolDreamCard(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, ...dreamCard("อยากเดินได้ไกล") });
     expect(await stepStatus(fixture, 3, "DREAM_CARD")).toBe("DONE");
     expect(
-      await prisma.patientProgramServiceOneDreamCard.findFirstOrThrow({
+      await prisma.patientProgramRoundDreamCard.findFirstOrThrow({
         where: { patientProgramId: programId, roundNumber: 3 },
         select: { dream: true, obstacle: true, weeklyGoal: true, description: true },
       }),
     ).toEqual({ dream: "อยากเดินได้ไกล", obstacle: null, weeklyGoal: "เดินเล่นกับหลานวันละ 10 นาที", description: null });
     // The database refuses a booklet card without this week's small goal.
     await expect(
-      prisma.patientProgramServiceOneDreamCard.update({
+      prisma.patientProgramRoundDreamCard.update({
         where: { patientProgramId_roundNumber: { patientProgramId: programId, roundNumber: 3 } },
         data: { weeklyGoal: null },
       }),
@@ -822,14 +822,14 @@ describe("Program service rounds: must-complete flow", () => {
 
     await skipRestAndComplete(fixture, 3);
     const roundFourScores = { ...floatingChartScores, familyScore: 5, wellbeingScore: -5 };
-    const roundFourChart = await recordPatientProgramServiceOneFloatingChart(fixture.osm.actor, {
+    const roundFourChart = await recordPatientProgramRoundToolFloatingChart(fixture.osm.actor, {
       patientProgramId: programId,
       roundNumber: 4,
       ...roundFourScores,
     });
     expect(roundFourChart.recordId).not.toBe(roundOneChart.recordId);
     const roundFour = await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, programId, "4");
-    expect(roundFour.serviceOne.floatingChart).toMatchObject({
+    expect(roundFour.roundTools.floatingChart).toMatchObject({
       recorded: true,
       scores: roundFourScores,
       roundOneScores: floatingChartScores,
@@ -923,7 +923,7 @@ describe("Program service rounds: must-complete flow", () => {
     expect(round6.healthPath).toHaveLength(6);
     expect(round6.status.steps.find((step) => step.code === "HEALTH_PATH_REVIEW")?.status).toBe("TODO");
 
-    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 6, score: 9 });
+    await recordPatientProgramRoundToolConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 6, score: 9 });
     expect((await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, programId, "6")).status.canComplete).toBe(true);
     await recordPatientProgramRoundReview(fixture.osm.actor, reviewInput(programId, 6, "HEALTH_PATH"));
     await completePatientProgramRound(fixture.osm.actor, completion(programId, 6));
@@ -1214,7 +1214,7 @@ describe("Program service rounds: must-complete flow", () => {
     const fixture = await createFixture("life-table");
     const programId = fixture.programId;
 
-    await recordPatientProgramServiceOneRoutine(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, routineDate: "2026-10-20", entries: [] });
+    await recordPatientProgramRoundToolRoutine(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, routineDate: "2026-10-20", entries: [] });
     expect(await stepStatus(fixture, 1, "ROUTINE")).toBe("TODO");
     const photo = await prisma.patientEvidenceArtifact.create({
       data: {
@@ -1227,7 +1227,7 @@ describe("Program service rounds: must-complete flow", () => {
       },
       select: { id: true },
     });
-    await associatePatientProgramServiceOneArtifact(fixture.osm.actor, {
+    await associatePatientProgramRoundToolArtifact(fixture.osm.actor, {
       patientProgramId: programId,
       roundNumber: 1,
       activity: "ROUTINE",
@@ -1248,14 +1248,14 @@ describe("Program service rounds: must-complete flow", () => {
       },
       select: { id: true },
     });
-    await associatePatientProgramServiceOneArtifact(fixture.osm.actor, {
+    await associatePatientProgramRoundToolArtifact(fixture.osm.actor, {
       patientProgramId: programId,
       roundNumber: 2,
       activity: "GOAL_PLAN",
       patientEvidenceArtifactId: signed.id,
     });
     expect(
-      await prisma.patientProgramServiceOneArtifactAssociation.findFirstOrThrow({
+      await prisma.patientProgramRoundToolArtifact.findFirstOrThrow({
         where: { patientEvidenceArtifactId: signed.id },
         select: { goalPlanId: true },
       }),
@@ -1269,19 +1269,19 @@ describe("Program service rounds: must-complete flow", () => {
     await recordPatientProgramRoundVitals(fixture.osm.actor, vitalsInput(programId));
     // The floating chart is skipped with a reason, so it reports as not done.
     await skipPatientProgramRoundStep(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, stepCode: "FLOATING_CHART", reasonCode: "EQUIPMENT_UNAVAILABLE" });
-    await recordPatientProgramServiceOneRoutine(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...routineTable() });
+    await recordPatientProgramRoundToolRoutine(fixture.osm.actor, { patientProgramId: programId, roundNumber: 1, ...routineTable() });
     await skipRestAndComplete(fixture, 1);
     await recordPatientProgramRoundVitals(fixture.osm.actor, vitalsInput(programId, { roundNumber: 2, weight: 73, heightCm: 163, bloodSugar: 112 }));
-    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 2, score: 4 });
+    await recordPatientProgramRoundToolConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 2, score: 4 });
     await skipRestAndComplete(fixture, 2);
-    await recordPatientProgramServiceOneDreamCard(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, ...dreamCard("ความฝัน") });
+    await recordPatientProgramRoundToolDreamCard(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, ...dreamCard("ความฝัน") });
     // A later ruler never replaces the earliest one.
-    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, score: 9 });
+    await recordPatientProgramRoundToolConfidence(fixture.osm.actor, { patientProgramId: programId, roundNumber: 3, score: 9 });
 
     const dataset = await getHospitalReportingDatasetForExport(fixture.owner.actor, { hospitalId: fixture.hospitalId });
     const row = dataset.programs.find((program) => program.patientProgramId === programId);
 
-    expect(row?.serviceOne).toMatchObject({
+    expect(row?.roundTools).toMatchObject({
       routine: { state: "PRESENT" },
       floatingChart: { state: "MISSING" },
       dreamCard: { state: "PRESENT" },
@@ -1334,7 +1334,7 @@ describe("Program service rounds: must-complete flow", () => {
       }),
     ).rejects.toThrow();
 
-    await prisma.patientProgramServiceOneFloatingChart.create({
+    await prisma.patientProgramRoundFloatingChart.create({
       data: {
         patientProgramId: fixture.programId,
         roundNumber: 1,
@@ -1346,7 +1346,7 @@ describe("Program service rounds: must-complete flow", () => {
     // Round 4's plan lists the floating chart once the round is opened.
     await openProgramRound(fixture.programId, 4);
     await expect(
-      prisma.patientProgramServiceOneFloatingChart.create({
+      prisma.patientProgramRoundFloatingChart.create({
         data: {
           patientProgramId: fixture.programId,
           roundNumber: 4,
@@ -1356,7 +1356,7 @@ describe("Program service rounds: must-complete flow", () => {
       }),
     ).rejects.toThrow();
     await expect(
-      prisma.patientProgramServiceOneFloatingChart.create({
+      prisma.patientProgramRoundFloatingChart.create({
         data: {
           patientProgramId: fixture.programId,
           roundNumber: 4,
@@ -1373,7 +1373,7 @@ describe("Program service rounds: must-complete flow", () => {
       }),
     ).rejects.toThrow();
     await expect(
-      prisma.patientProgramServiceOneFloatingChart.create({
+      prisma.patientProgramRoundFloatingChart.create({
         data: {
           patientProgramId: fixture.programId,
           roundNumber: 4,
@@ -1474,16 +1474,16 @@ describe("Plan-driven service rounds foundation (ADR-0022, FR-1)", () => {
 
     // Round 2 is not opened: no plan item, so the database refuses the tool (service path: sequencing).
     await expect(
-      prisma.patientProgramServiceOneRoutine.create({ data: { ...routine, roundNumber: 2 } }),
+      prisma.patientProgramRoundRoutine.create({ data: { ...routine, roundNumber: 2 } }),
     ).rejects.toThrow(/does not list this tool/u);
 
     await prisma.patientProgramRoundPlanItem.update({
       where: { id: routineItem?.id },
       data: { removedAt: new Date(), removedByUserId: fixture.osm.userId },
     });
-    await expect(prisma.patientProgramServiceOneRoutine.create({ data: routine })).rejects.toThrow(/does not list this tool/u);
+    await expect(prisma.patientProgramRoundRoutine.create({ data: routine })).rejects.toThrow(/does not list this tool/u);
     await expect(
-      recordPatientProgramServiceOneRoutine(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...routineTable() }),
+      recordPatientProgramRoundToolRoutine(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...routineTable() }),
     ).rejects.toThrow(new RoundConflictError("รายการนี้ไม่อยู่ในแผนของครั้งที่ 1"));
     expect(await stepStatus(fixture, 1, "ROUTINE")).toBeUndefined();
 
@@ -1494,7 +1494,7 @@ describe("Plan-driven service rounds foundation (ADR-0022, FR-1)", () => {
     await planItem(fixture, 1, { stepCode: "ROUTINE", customTitle: null });
     await expect(planItem(fixture, 1, { stepCode: "ROUTINE", customTitle: null })).rejects.toMatchObject({ code: "P2002" });
 
-    await recordPatientProgramServiceOneRoutine(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...routineTable() });
+    await recordPatientProgramRoundToolRoutine(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, ...routineTable() });
     expect(await stepStatus(fixture, 1, "ROUTINE")).toBe("DONE");
     expect(
       await prisma.patientProgramRoundPlanItem.count({ where: { patientProgramId: fixture.programId, roundNumber: 1, stepCode: "ROUTINE" } }),
@@ -1608,9 +1608,9 @@ describe("Plan-driven service rounds foundation (ADR-0022, FR-1)", () => {
 
     // Rounds 7-12 open with an empty plan; a tool there needs a plan item first.
     const tool = { patientProgramId: fixture.programId, roundNumber: 7, recordedByUserId: fixture.osm.userId };
-    await expect(prisma.patientProgramServiceOneDreamCard.create({ data: tool })).rejects.toThrow(/does not list this tool/u);
+    await expect(prisma.patientProgramRoundDreamCard.create({ data: tool })).rejects.toThrow(/does not list this tool/u);
     await planItem(fixture, 7, { stepCode: "DREAM_CARD", customTitle: null, position: 1 });
-    await expect(prisma.patientProgramServiceOneDreamCard.create({ data: tool, select: { roundNumber: true } })).resolves.toEqual({
+    await expect(prisma.patientProgramRoundDreamCard.create({ data: tool, select: { roundNumber: true } })).resolves.toEqual({
       roundNumber: 7,
     });
 
@@ -2012,7 +2012,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     expect(before.some(({ relationshipId }) => relationshipId === other.relationshipId)).toBe(false);
     const current = before.find(({ relationshipId }) => relationshipId === fixture.relationshipId);
     expect(current?.currentRound?.selfRecordableStepKeys).toContain("CONFIDENCE_RULER");
-    await recordPatientProgramServiceOneConfidence(patient, { ...request(fixture), score: 8 });
+    await recordPatientProgramRoundToolConfidence(patient, { ...request(fixture), score: 8 });
     const servicesAfter = await getOwnServiceProgress(patient, { database: prisma });
     const after = servicesAfter.find(({ relationshipId }) => relationshipId === fixture.relationshipId);
     const ruler = after?.recordingRound?.status.steps.find(({ code }) => code === "CONFIDENCE_RULER");
@@ -2086,7 +2086,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     const patient = await patientActor(fixture);
     await planRulerInRoundOne(fixture);
     await recordPatientProgramRoundVitals(patient, vitalsInput(fixture.programId));
-    await recordPatientProgramServiceOneConfidence(patient, { ...request(fixture), score: 8 });
+    await recordPatientProgramRoundToolConfidence(patient, { ...request(fixture), score: 8 });
     const before = await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, fixture.programId, 1);
     expect(before.status.steps.filter((step) => ROUND_ITEM_CATALOG[step.code].patientRecordable && step.evidence?.byPatient).map((step) => step.code).sort()).toEqual(["CONFIDENCE_RULER", "VITALS"]);
     await completePatientProgramRound(fixture.osm.actor, request(fixture));
@@ -2097,7 +2097,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     const hospital = await getHospitalReportingDatasetForExport(fixture.owner.actor, { hospitalId: fixture.hospitalId });
     expect(hospital.programs[0].rounds[0]).toMatchObject({ patientRecordedItems: 2, vitals: { weight: 74, bloodSugar: 118 } });
     expect((await prisma.patientProgramRoundVitals.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).recordedByUserId).toBe(patient.userId);
-    await expect(recordPatientProgramServiceOneConfidence(patient, { ...request(fixture), score: 9 })).rejects.toBeInstanceOf(RoundConflictError);
+    await expect(recordPatientProgramRoundToolConfidence(patient, { ...request(fixture), score: 9 })).rejects.toBeInstanceOf(RoundConflictError);
   }, 15_000);
 
   it("FR-6: serializes a patient recording against staff completion without leaving unresolved plan items", async () => {
@@ -2106,7 +2106,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     await planRulerInRoundOne(fixture);
     await recordPatientProgramRoundVitals(patient, vitalsInput(fixture.programId));
     const results = await Promise.allSettled([
-      recordPatientProgramServiceOneConfidence(patient, { ...request(fixture), score: 8 }),
+      recordPatientProgramRoundToolConfidence(patient, { ...request(fixture), score: 8 }),
       completePatientProgramRound(fixture.osm.actor, request(fixture)),
     ]);
     expect(results[1].status).toBe("fulfilled");
@@ -2135,17 +2135,17 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
       await expect(submitScreening(patient, { ...input, submissionNonce: randomUUID() })).rejects.toBeInstanceOf(ConflictError);
     }
     const ruler = { ...request(fixture), score: 6 };
-    await recordPatientProgramServiceOneConfidence(patient, ruler);
-    await expect(recordPatientProgramServiceOneConfidence(patient, ruler)).resolves.toMatchObject({ operation: "ALREADY_RECORDED" });
-    await expect(recordPatientProgramServiceOneConfidence(patient, { ...ruler, score: 8 })).rejects.toBeInstanceOf(ConflictError);
-    await recordPatientProgramServiceOneRoutine(patient, { ...request(fixture), ...routineTable() });
-    await recordPatientProgramServiceOneFloatingChart(patient, { ...request(fixture), ...floatingChartScores, summary: "วันนี้สบายใจ" });
-    await recordPatientProgramServiceOneDreamCard(patient, { ...request(fixture), ...dreamCard() });
+    await recordPatientProgramRoundToolConfidence(patient, ruler);
+    await expect(recordPatientProgramRoundToolConfidence(patient, ruler)).resolves.toMatchObject({ operation: "ALREADY_RECORDED" });
+    await expect(recordPatientProgramRoundToolConfidence(patient, { ...ruler, score: 8 })).rejects.toBeInstanceOf(ConflictError);
+    await recordPatientProgramRoundToolRoutine(patient, { ...request(fixture), ...routineTable() });
+    await recordPatientProgramRoundToolFloatingChart(patient, { ...request(fixture), ...floatingChartScores, summary: "วันนี้สบายใจ" });
+    await recordPatientProgramRoundToolDreamCard(patient, { ...request(fixture), ...dreamCard() });
     // G-D2/G-D3: the booklet tools of round 1 are patient-recordable.
-    await recordPatientProgramServiceOneHealthChoice(patient, { ...request(fixture), ...healthChoice("UNDECIDED") });
-    await recordPatientProgramServiceOneMicroHabit(patient, { ...request(fixture), ...microHabit() });
+    await recordPatientProgramRoundToolHealthChoice(patient, { ...request(fixture), ...healthChoice("UNDECIDED") });
+    await recordPatientProgramRoundToolMicroHabit(patient, { ...request(fixture), ...microHabit() });
     // G-D13: การเปลี่ยนแปลงของฉัน too.
-    await recordPatientProgramServiceOneMyChange(patient, { ...request(fixture), ...myChangeRoundOne() });
+    await recordPatientProgramRoundToolMyChange(patient, { ...request(fixture), ...myChangeRoundOne() });
     await markCustomItemDone(patient, { ...request(fixture), planItemId: custom.planItemId, note: "เดินแล้ว" });
     expect((await prisma.patientProgramRoundVitals.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).recordedByUserId).toBe(patient.userId);
     expect(await prisma.screeningAssessment.count({ where: { patientProgramId: fixture.programId, conductedByUserId: patient.userId } })).toBe(2);
@@ -2165,17 +2165,17 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     const patient = await patientActor(fixture);
     await planRulerInRoundOne(fixture);
     const input = { ...request(fixture), score: 4, improvementPlan: "เดินทุกวัน" };
-    await recordPatientProgramServiceOneConfidence(patient, input);
-    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { ...input, submissionNonce: randomUUID(), score: 7 });
-    await recordPatientProgramServiceOneConfidence(patient, input);
-    expect(await prisma.patientProgramServiceOneConfidence.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ score: 7, recordedByUserId: fixture.osm.userId });
+    await recordPatientProgramRoundToolConfidence(patient, input);
+    await recordPatientProgramRoundToolConfidence(fixture.osm.actor, { ...input, submissionNonce: randomUUID(), score: 7 });
+    await recordPatientProgramRoundToolConfidence(patient, input);
+    expect(await prisma.patientProgramRoundConfidence.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ score: 7, recordedByUserId: fixture.osm.userId });
     const vitals = vitalsInput(fixture.programId);
     await recordPatientProgramRoundVitals(patient, vitals);
     await recordPatientProgramRoundVitals(fixture.osm.actor, { ...vitals, submissionNonce: randomUUID(), weight: 70 });
     await recordPatientProgramRoundVitals(patient, vitals);
     expect(await prisma.patientProgramRoundVitals.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ weight: 70, recordedByUserId: fixture.osm.userId });
     await completePatientProgramRound(fixture.osm.actor, request(fixture));
-    await expect(recordPatientProgramServiceOneConfidence(patient, input)).rejects.toBeInstanceOf(RoundConflictError);
+    await expect(recordPatientProgramRoundToolConfidence(patient, input)).rejects.toBeInstanceOf(RoundConflictError);
   });
 
   it("denies another patient, inactive programs, locked/completed rounds and removed plan items", async () => {
@@ -2188,7 +2188,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     await removeRoundPlanItem(fixture.osm.actor, { ...request(fixture), planItemId: item.id });
     await expect(recordPatientProgramRoundVitals(patient, vitalsInput(fixture.programId))).rejects.toBeInstanceOf(RoundConflictError);
     await prisma.patientProgram.update({ where: { id: fixture.programId }, data: { status: "COMPLETED", completedAt: new Date() } });
-    await expect(recordPatientProgramServiceOneConfidence(patient, { ...request(fixture), score: 4 })).rejects.toBeInstanceOf(RoundConflictError);
+    await expect(recordPatientProgramRoundToolConfidence(patient, { ...request(fixture), score: 4 })).rejects.toBeInstanceOf(RoundConflictError);
   });
 
   it("never grants the patient plan, skip, undo, completion, add-round, review, Goal Plan or Final Assessment authority", async () => {
@@ -2219,7 +2219,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     const patient = await patientActor(fixture);
     await planRulerInRoundOne(fixture);
     await skipPatientProgramRoundStep(fixture.osm.actor, { patientProgramId: fixture.programId, roundNumber: 1, stepCode: "PAM", reasonCode: "PATIENT_DECLINED" });
-    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { ...request(fixture), score: 5 });
+    await recordPatientProgramRoundToolConfidence(fixture.osm.actor, { ...request(fixture), score: 5 });
     await completePatientProgramRound(fixture.osm.actor, request(fixture));
     for (const instrument of ["PAM", "PROMS"] as const) {
       await addRoundPlanItem(fixture.osm.actor, { ...request(fixture, 2), stepCode: instrument });
@@ -2233,7 +2233,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     await addProgramRound(fixture.osm.actor, { patientProgramId: fixture.programId, submissionNonce: randomUUID() });
     for (const stepCode of ["VITALS", "CONFIDENCE_RULER"] as const) await addRoundPlanItem(fixture.osm.actor, { ...request(fixture, 7), stepCode });
     await recordPatientProgramRoundVitals(patient, vitalsInput(fixture.programId, { roundNumber: 7 }));
-    await recordPatientProgramServiceOneConfidence(patient, { ...request(fixture, 7), score: 8 });
+    await recordPatientProgramRoundToolConfidence(patient, { ...request(fixture, 7), score: 8 });
     const view = await getProgramRoundDetail(fixture.osm.actor, fixture.relationshipId, fixture.programId, 7);
     expect(view.vitals).toMatchObject({ byPatient: true, heightCm: 162 });
     expect(view.status.steps.every((step) => step.status === "DONE" && step.evidence?.byPatient)).toBe(true);
@@ -2262,17 +2262,17 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     await planRulerInRoundOne(fixture);
     await addRoundPlanItem(fixture.osm.actor, { ...request(fixture), stepCode: "DREAM_CARD" });
     await recordPatientProgramRoundVitals(fixture.osm.actor, vitalsInput(fixture.programId, { waistCircumference: undefined, bloodSugar: undefined }));
-    await recordPatientProgramServiceOneConfidence(fixture.osm.actor, { ...request(fixture), score: 5, improvementPlan: "เดินทุกวัน" });
-    await recordPatientProgramServiceOneRoutine(fixture.osm.actor, { ...request(fixture), ...routineTable() });
-    await recordPatientProgramServiceOneFloatingChart(fixture.osm.actor, { ...request(fixture), ...floatingChartScores, summary: "เจ้าหน้าที่บันทึก" });
-    await recordPatientProgramServiceOneDreamCard(fixture.osm.actor, { ...request(fixture), ...dreamCard() });
+    await recordPatientProgramRoundToolConfidence(fixture.osm.actor, { ...request(fixture), score: 5, improvementPlan: "เดินทุกวัน" });
+    await recordPatientProgramRoundToolRoutine(fixture.osm.actor, { ...request(fixture), ...routineTable() });
+    await recordPatientProgramRoundToolFloatingChart(fixture.osm.actor, { ...request(fixture), ...floatingChartScores, summary: "เจ้าหน้าที่บันทึก" });
+    await recordPatientProgramRoundToolDreamCard(fixture.osm.actor, { ...request(fixture), ...dreamCard() });
     const where = { where: { patientProgramId: fixture.programId } };
     const snapshot = async () => ({
       vitals: await prisma.patientProgramRoundVitals.findFirstOrThrow(where),
-      confidence: await prisma.patientProgramServiceOneConfidence.findFirstOrThrow(where),
-      routine: await prisma.patientProgramServiceOneRoutine.findFirstOrThrow({ ...where, include: { entries: true } }),
-      chart: await prisma.patientProgramServiceOneFloatingChart.findFirstOrThrow(where),
-      dream: await prisma.patientProgramServiceOneDreamCard.findFirstOrThrow(where),
+      confidence: await prisma.patientProgramRoundConfidence.findFirstOrThrow(where),
+      routine: await prisma.patientProgramRoundRoutine.findFirstOrThrow({ ...where, include: { entries: true } }),
+      chart: await prisma.patientProgramRoundFloatingChart.findFirstOrThrow(where),
+      dream: await prisma.patientProgramRoundDreamCard.findFirstOrThrow(where),
       ledger: await prisma.patientProgramRoundActivity.findMany({ ...where, orderBy: { id: "asc" } }),
       audits: await prisma.auditEvent.count({ where: { metadata: { path: ["patientProgramId"], equals: fixture.programId } } }),
     });
@@ -2283,10 +2283,10 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     expect([...own.rounds[0].staffRecordedSteps].sort()).toEqual(["CONFIDENCE_RULER", "DREAM_CARD", "FLOATING_CHART", "ROUTINE", "VITALS"]);
     for (const attempt of [
       () => recordPatientProgramRoundVitals(patient, vitalsInput(fixture.programId, { waistCircumference: 80, bloodSugar: 100 })),
-      () => recordPatientProgramServiceOneConfidence(patient, { ...request(fixture), score: 9 }),
-      () => recordPatientProgramServiceOneRoutine(patient, { ...request(fixture), ...routineTable() }),
-      () => recordPatientProgramServiceOneFloatingChart(patient, { ...request(fixture), ...floatingChartScores, summary: "ผู้ป่วยบันทึกทับ" }),
-      () => recordPatientProgramServiceOneDreamCard(patient, { ...request(fixture), ...dreamCard(), dream: "ผู้ป่วยบันทึกทับ" }),
+      () => recordPatientProgramRoundToolConfidence(patient, { ...request(fixture), score: 9 }),
+      () => recordPatientProgramRoundToolRoutine(patient, { ...request(fixture), ...routineTable() }),
+      () => recordPatientProgramRoundToolFloatingChart(patient, { ...request(fixture), ...floatingChartScores, summary: "ผู้ป่วยบันทึกทับ" }),
+      () => recordPatientProgramRoundToolDreamCard(patient, { ...request(fixture), ...dreamCard(), dream: "ผู้ป่วยบันทึกทับ" }),
     ]) {
       await expect(attempt()).rejects.toMatchObject({ name: "RoundConflictError", message: "เจ้าหน้าที่/อสม. บันทึกรายการนี้แล้ว" });
     }
@@ -2329,7 +2329,7 @@ describe("Patient self-recording in the current active round (FR-4)", () => {
     await addRoundPlanItem(fixture.osm.actor, { ...request(fixture), stepCode: "CONFIDENCE_RULER" });
     const recordingNonce = randomUUID();
     await prisma.auditEvent.create({ data: { actorUserId: patient.userId, action: "patient_program.unrelated", resourceType: "Unrelated", resourceId: fixture.programId, metadata: { submissionNonce: recordingNonce, requestHash: "unrelated" } } });
-    await expect(recordPatientProgramServiceOneConfidence(patient, { patientProgramId: fixture.programId, roundNumber: 1, submissionNonce: recordingNonce, score: 6 })).resolves.toMatchObject({ operation: "RECORDED" });
+    await expect(recordPatientProgramRoundToolConfidence(patient, { patientProgramId: fixture.programId, roundNumber: 1, submissionNonce: recordingNonce, score: 6 })).resolves.toMatchObject({ operation: "RECORDED" });
   });
 
   it("FR-7b: refuses patient round 3 vitals once the round's staff Follow-up holds measurements and writes nothing", async () => {
@@ -2579,65 +2579,65 @@ describe("Booklet guideline records (G-D2..G-D5, PostgreSQL)", () => {
     const fixture = await createFixture("booklet-trigger");
     await skipRestAndComplete(fixture, 1);
     // Round 2 does not list ทางเลือกสุขภาพ.
-    await expect(recordPatientProgramServiceOneHealthChoice(fixture.osm.actor, { ...scope(fixture, 2), ...healthChoice() }))
+    await expect(recordPatientProgramRoundToolHealthChoice(fixture.osm.actor, { ...scope(fixture, 2), ...healthChoice() }))
       .rejects.toThrow(new RoundConflictError("รายการนี้ไม่อยู่ในแผนของครั้งที่ 2"));
     const row = { patientProgramId: fixture.programId, roundNumber: 2, recordedByUserId: fixture.osm.userId };
-    await expect(prisma.patientProgramServiceOneHealthChoice.create({ data: { ...row, choice: "A" } })).rejects.toThrow(/does not list this tool/u);
+    await expect(prisma.patientProgramRoundHealthChoice.create({ data: { ...row, choice: "A" } })).rejects.toThrow(/does not list this tool/u);
     // A removed item refuses the micro-habit too.
     const habit = await prisma.patientProgramRoundPlanItem.findFirstOrThrow({ where: { patientProgramId: fixture.programId, roundNumber: 2, stepCode: "MICRO_HABIT" }, select: { id: true } });
     await removeRoundPlanItem(fixture.osm.actor, { ...nonce(fixture, 2), planItemId: habit.id });
-    await expect(prisma.patientProgramServiceOneMicroHabit.create({ data: { ...row, goal: "เดิน", targetDate: new Date("2026-12-31") } })).rejects.toThrow(/does not list this tool/u);
-    await expect(recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { ...scope(fixture, 2), ...microHabit() })).rejects.toBeInstanceOf(RoundConflictError);
+    await expect(prisma.patientProgramRoundMicroHabit.create({ data: { ...row, goal: "เดิน", targetDate: new Date("2026-12-31") } })).rejects.toThrow(/does not list this tool/u);
+    await expect(recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { ...scope(fixture, 2), ...microHabit() })).rejects.toBeInstanceOf(RoundConflictError);
   });
 
   it("keeps one result per round and freezes it once the round is completed", async () => {
     const fixture = await createFixture("booklet-frozen");
-    const first = await recordPatientProgramServiceOneHealthChoice(fixture.osm.actor, { ...scope(fixture, 1), ...healthChoice("A") });
-    await expect(recordPatientProgramServiceOneHealthChoice(fixture.osm.actor, { ...scope(fixture, 1), ...healthChoice("A") })).resolves.toMatchObject({ operation: "ALREADY_RECORDED", recordId: first.recordId });
-    await expect(recordPatientProgramServiceOneHealthChoice(fixture.osm.actor, { ...scope(fixture, 1), ...healthChoice("C") })).rejects.toBeInstanceOf(ConflictError);
-    await expect(prisma.patientProgramServiceOneHealthChoice.create({
+    const first = await recordPatientProgramRoundToolHealthChoice(fixture.osm.actor, { ...scope(fixture, 1), ...healthChoice("A") });
+    await expect(recordPatientProgramRoundToolHealthChoice(fixture.osm.actor, { ...scope(fixture, 1), ...healthChoice("A") })).resolves.toMatchObject({ operation: "ALREADY_RECORDED", recordId: first.recordId });
+    await expect(recordPatientProgramRoundToolHealthChoice(fixture.osm.actor, { ...scope(fixture, 1), ...healthChoice("C") })).rejects.toBeInstanceOf(ConflictError);
+    await expect(prisma.patientProgramRoundHealthChoice.create({
       data: { patientProgramId: fixture.programId, roundNumber: 1, recordedByUserId: fixture.osm.userId, choice: "B" },
     })).rejects.toMatchObject({ code: "P2002" });
-    await recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { ...scope(fixture, 1), ...microHabit() });
+    await recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { ...scope(fixture, 1), ...microHabit() });
     await completePatientProgramRound(fixture.osm.actor, completion(fixture.programId, 1));
 
     // A re-record (new request) of a completed round is refused and changes nothing.
-    await expectSequenced(recordPatientProgramServiceOneHealthChoice(fixture.osm.actor, { ...nonce(fixture, 1), ...healthChoice("C") }));
-    await expectSequenced(recordPatientProgramServiceOneMicroHabit(fixture.osm.actor, { ...nonce(fixture, 1), ...microHabit("เปลี่ยน") }));
-    expect(await prisma.patientProgramServiceOneHealthChoice.findMany({ where: { patientProgramId: fixture.programId }, select: { roundNumber: true, choice: true } }))
+    await expectSequenced(recordPatientProgramRoundToolHealthChoice(fixture.osm.actor, { ...nonce(fixture, 1), ...healthChoice("C") }));
+    await expectSequenced(recordPatientProgramRoundToolMicroHabit(fixture.osm.actor, { ...nonce(fixture, 1), ...microHabit("เปลี่ยน") }));
+    expect(await prisma.patientProgramRoundHealthChoice.findMany({ where: { patientProgramId: fixture.programId }, select: { roundNumber: true, choice: true } }))
       .toEqual([{ roundNumber: 1, choice: "A" }]);
-    expect((await prisma.patientProgramServiceOneMicroHabit.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).goal).toBe("ตื่นมาแกว่งแขน 15 นาที");
+    expect((await prisma.patientProgramRoundMicroHabit.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).goal).toBe("ตื่นมาแกว่งแขน 15 นาที");
   });
 
   it("enforces the booklet value guards in the database", async () => {
     const fixture = await createFixture("booklet-checks");
     const row = { patientProgramId: fixture.programId, roundNumber: 1, recordedByUserId: fixture.osm.userId };
-    await expect(prisma.patientProgramServiceOneHealthChoice.create({ data: { ...row, choice: "A", importantNow: "  " } })).rejects.toThrow();
-    await expect(prisma.patientProgramServiceOneMicroHabit.create({ data: { ...row, goal: " เดิน ", targetDate: new Date("2026-12-31") } })).rejects.toThrow();
-    await expect(prisma.$executeRaw`INSERT INTO "PatientProgramServiceOneHealthChoice" ("id", "patientProgramId", "roundNumber", "recordedByUserId", "choice") VALUES (gen_random_uuid(), ${fixture.programId}::uuid, 1, ${fixture.osm.userId}::uuid, 'D')`).rejects.toThrow();
+    await expect(prisma.patientProgramRoundHealthChoice.create({ data: { ...row, choice: "A", importantNow: "  " } })).rejects.toThrow();
+    await expect(prisma.patientProgramRoundMicroHabit.create({ data: { ...row, goal: " เดิน ", targetDate: new Date("2026-12-31") } })).rejects.toThrow();
+    await expect(prisma.$executeRaw`INSERT INTO "PatientProgramRoundHealthChoice" ("id", "patientProgramId", "roundNumber", "recordedByUserId", "choice") VALUES (gen_random_uuid(), ${fixture.programId}::uuid, 1, ${fixture.osm.userId}::uuid, 'D')`).rejects.toThrow();
   });
 
   it("accepts the plan review in round 2 only (CHECK) and answers round 2 ทบทวนแผนสุขภาพ with it (G-D4)", async () => {
     const fixture = await createFixture("booklet-review");
     await skipRestAndComplete(fixture, 1);
     expect(await stepStatus(fixture, 2, "HEALTH_PLAN_REVIEW")).toBe("TODO");
-    await recordPatientProgramServiceOnePlanReview(fixture.osm.actor, { ...scope(fixture, 2), ...planReview(true) });
+    await recordPatientProgramRoundToolPlanReview(fixture.osm.actor, { ...scope(fixture, 2), ...planReview(true) });
     expect(await stepStatus(fixture, 2, "HEALTH_PLAN_REVIEW")).toBe("DONE");
     expect(await prisma.patientProgramRoundActivity.findFirstOrThrow({ where: { patientProgramId: fixture.programId, toolCode: "HEALTH_PLAN_REVIEW" } }))
-      .toMatchObject({ roundNumber: 2, source: "PLANNED", linkedRecordType: "SERVICE_ONE_PLAN_REVIEW" });
+      .toMatchObject({ roundNumber: 2, source: "PLANNED", linkedRecordType: "PLAN_REVIEW" });
 
     // The CHECK refuses every other round, even one whose plan lists ทบทวนแผนสุขภาพ.
     await skipRestAndComplete(fixture, 2);
-    await expect(prisma.patientProgramServiceOnePlanReview.create({
+    await expect(prisma.patientProgramRoundPlanReview.create({
       data: { patientProgramId: fixture.programId, roundNumber: 3, recordedByUserId: fixture.osm.userId, followedPlan: true, whatHappened: "ทำได้", planAdjusted: false },
-    })).rejects.toThrow(/PatientProgramServiceOnePlanReview_round_check/u);
-    await expect(recordPatientProgramServiceOnePlanReview(fixture.osm.actor, { ...scope(fixture, 3), ...planReview() })).rejects.toBeInstanceOf(ValidationError);
+    })).rejects.toThrow(/PatientProgramRoundPlanReview_round_check/u);
+    await expect(recordPatientProgramRoundToolPlanReview(fixture.osm.actor, { ...scope(fixture, 3), ...planReview() })).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("D2/G-D5: round 2 cannot end without a Goal Plan, even with its review recorded", async () => {
     const fixture = await createFixture("booklet-goal-plan");
     await skipRestAndComplete(fixture, 1);
-    await recordPatientProgramServiceOnePlanReview(fixture.osm.actor, { ...scope(fixture, 2), ...planReview(false) });
+    await recordPatientProgramRoundToolPlanReview(fixture.osm.actor, { ...scope(fixture, 2), ...planReview(false) });
     await expect(completePatientProgramRound(fixture.osm.actor, completion(fixture.programId, 2)))
       .rejects.toMatchObject({ name: "RoundConflictError", message: ROUND_GOAL_PLAN_REQUIRED_MESSAGE });
     await createGoalPlanForProgram(fixture.osm.actor, goalInput(fixture.programId));
@@ -2648,11 +2648,11 @@ describe("Booklet guideline records (G-D2..G-D5, PostgreSQL)", () => {
   it("lets staff, the assigned อสม. and the patient in their own open round record the two tools; the review is staff only", async () => {
     const fixture = await createFixture("booklet-auth");
     const patient = await patientActor(fixture);
-    await recordPatientProgramServiceOneHealthChoice(patient, { ...nonce(fixture, 1), ...healthChoice("UNDECIDED") });
-    await recordPatientProgramServiceOneMicroHabit(fixture.owner.actor, { ...scope(fixture, 1), ...microHabit() });
-    expect(await prisma.patientProgramServiceOneHealthChoice.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ recordedByUserId: patient.userId, choice: "UNDECIDED" });
+    await recordPatientProgramRoundToolHealthChoice(patient, { ...nonce(fixture, 1), ...healthChoice("UNDECIDED") });
+    await recordPatientProgramRoundToolMicroHabit(fixture.owner.actor, { ...scope(fixture, 1), ...microHabit() });
+    expect(await prisma.patientProgramRoundHealthChoice.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ recordedByUserId: patient.userId, choice: "UNDECIDED" });
     // FR-7: the patient cannot write over the staff micro-habit.
-    await expect(recordPatientProgramServiceOneMicroHabit(patient, { ...nonce(fixture, 1), ...microHabit("ผู้ป่วยทับ") }))
+    await expect(recordPatientProgramRoundToolMicroHabit(patient, { ...nonce(fixture, 1), ...microHabit("ผู้ป่วยทับ") }))
       .rejects.toMatchObject({ name: "RoundConflictError", message: "เจ้าหน้าที่/อสม. บันทึกรายการนี้แล้ว" });
 
     await skipRestAndComplete(fixture, 1);
@@ -2667,15 +2667,15 @@ describe("Booklet guideline records (G-D2..G-D5, PostgreSQL)", () => {
     await prisma.hospitalServiceArea.create({ data: { parentHospitalId: parent.id, childHospitalId: fixture.hospitalId, createdByUserId: parentOwner.userId } });
     const unassigned = await createOsm(fixture.hospitalId);
     for (const denied of [patient, { ...caregiver, roles: [Role.CAREGIVER], hospitalMemberships: [], osmHospitalRelationships: [] }, parentOwner.actor, unassigned.actor]) {
-      await expectDenied(recordPatientProgramServiceOnePlanReview(denied, { ...nonce(fixture, 2), ...planReview() }));
+      await expectDenied(recordPatientProgramRoundToolPlanReview(denied, { ...nonce(fixture, 2), ...planReview() }));
     }
     // Network (Parent) and unassigned อสม. are read-only for the tools too.
     for (const denied of [parentOwner.actor, unassigned.actor]) {
-      await expectDenied(recordPatientProgramServiceOneMicroHabit(denied, { ...scope(fixture, 2), ...microHabit() }));
+      await expectDenied(recordPatientProgramRoundToolMicroHabit(denied, { ...scope(fixture, 2), ...microHabit() }));
     }
-    expect(await prisma.patientProgramServiceOnePlanReview.count({ where: { patientProgramId: fixture.programId } })).toBe(0);
-    await recordPatientProgramServiceOnePlanReview(fixture.osm.actor, { ...scope(fixture, 2), ...planReview() });
-    expect(await prisma.patientProgramServiceOnePlanReview.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ recordedByUserId: fixture.osm.userId, roundNumber: 2 });
+    expect(await prisma.patientProgramRoundPlanReview.count({ where: { patientProgramId: fixture.programId } })).toBe(0);
+    await recordPatientProgramRoundToolPlanReview(fixture.osm.actor, { ...scope(fixture, 2), ...planReview() });
+    expect(await prisma.patientProgramRoundPlanReview.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ recordedByUserId: fixture.osm.userId, roundNumber: 2 });
   }, 20_000);
 });
 
@@ -2767,18 +2767,18 @@ describe("การเปลี่ยนแปลงของฉัน (G-D13, P
 
   it("opens round 5 with the booklet list and records rounds 1 and 5 as one journey", async () => {
     const fixture = await createFixture("my-change-journey");
-    const first = await recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() });
+    const first = await recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() });
     expect(await stepStatus(fixture, 1, "MY_CHANGE")).toBe("DONE");
     expect(await prisma.patientProgramRoundActivity.findFirstOrThrow({ where: { patientProgramId: fixture.programId, toolCode: "MY_CHANGE" } }))
-      .toMatchObject({ roundNumber: 1, source: "PLANNED", linkedRecordType: "SERVICE_ONE_MY_CHANGE", linkedRecordId: first.recordId });
+      .toMatchObject({ roundNumber: 1, source: "PLANNED", linkedRecordType: "MY_CHANGE", linkedRecordId: first.recordId });
 
     await openRoundWithGoalPlan(fixture, 5);
     expect(await plan(fixture, 5)).toEqual(["VITALS", "HEALTH_PLAN_REVIEW", "ROUTINE", "MY_CHANGE"]);
-    await recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...scope(fixture, 5), ...myChangeRoundFive() });
+    await recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...scope(fixture, 5), ...myChangeRoundFive() });
     expect(await stepStatus(fixture, 5, "MY_CHANGE")).toBe("DONE");
 
     const detail = await getProgramRoundDetail(fixture.owner.actor, fixture.relationshipId, fixture.programId, "5");
-    expect(detail.serviceOne.myChange).toMatchObject({
+    expect(detail.roundTools.myChange).toMatchObject({
       recorded: true,
       currentText: null,
       threeMonthsLaterText: "รอบเอวลดลง น้ำหนักลดลง",
@@ -2790,35 +2790,35 @@ describe("การเปลี่ยนแปลงของฉัน (G-D13, P
       data: { patientHospitalRelationshipId: fixture.relationshipId, storageObjectKey: `r2/${randomUUID()}.jpg`, mediaType: "image/jpeg", byteSize: 1024, contentSha256: "b".repeat(64), createdByUserId: fixture.osm.userId },
       select: { id: true },
     });
-    await associatePatientProgramServiceOneArtifact(fixture.osm.actor, { ...scope(fixture, 5), activity: "MY_CHANGE", patientEvidenceArtifactId: photo.id });
-    expect(await prisma.patientProgramServiceOneArtifactAssociation.findFirstOrThrow({ where: { patientEvidenceArtifactId: photo.id }, select: { myChangeId: true } }))
-      .toEqual({ myChangeId: (await prisma.patientProgramServiceOneMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId, roundNumber: 5 } })).id });
+    await associatePatientProgramRoundToolArtifact(fixture.osm.actor, { ...scope(fixture, 5), activity: "MY_CHANGE", patientEvidenceArtifactId: photo.id });
+    expect(await prisma.patientProgramRoundToolArtifact.findFirstOrThrow({ where: { patientEvidenceArtifactId: photo.id }, select: { myChangeId: true } }))
+      .toEqual({ myChangeId: (await prisma.patientProgramRoundMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId, roundNumber: 5 } })).id });
   }, 20_000);
 
   it("is offered in rounds 1 and 5 only and needs its plan item (service and trigger)", async () => {
     const fixture = await createFixture("my-change-rounds");
     const item = await prisma.patientProgramRoundPlanItem.findFirstOrThrow({ where: { patientProgramId: fixture.programId, roundNumber: 1, stepCode: "MY_CHANGE" }, select: { id: true } });
     await removeRoundPlanItem(fixture.osm.actor, { ...nonce(fixture, 1), planItemId: item.id });
-    await expect(recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() })).rejects.toBeInstanceOf(RoundConflictError);
-    await expect(prisma.patientProgramServiceOneMyChange.create({
+    await expect(recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() })).rejects.toBeInstanceOf(RoundConflictError);
+    await expect(prisma.patientProgramRoundMyChange.create({
       data: { patientProgramId: fixture.programId, roundNumber: 1, recordedByUserId: fixture.osm.userId, currentText: "เหนื่อยง่าย", futureText: "เดินได้" },
     })).rejects.toThrow(/does not list this tool/u);
 
     await skipRestAndComplete(fixture, 1);
     await expect(addRoundPlanItem(fixture.osm.actor, { ...nonce(fixture, 2), stepCode: "MY_CHANGE" }))
       .rejects.toThrow(new RoundConflictError("การเปลี่ยนแปลงของฉันบันทึกได้ในครั้งที่ 1 และ 5"));
-    await expect(recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...scope(fixture, 2), ...myChangeRoundOne() })).rejects.toBeInstanceOf(ValidationError);
+    await expect(recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...scope(fixture, 2), ...myChangeRoundOne() })).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("enforces the round and its texts in the database", async () => {
     const fixture = await createFixture("my-change-checks");
     const row = { patientProgramId: fixture.programId, recordedByUserId: fixture.osm.userId };
-    await expect(prisma.patientProgramServiceOneMyChange.create({ data: { ...row, roundNumber: 1, currentText: "เหนื่อยง่าย" } }))
-      .rejects.toThrow(/PatientProgramServiceOneMyChange_round_fields_check/u);
-    await expect(prisma.patientProgramServiceOneMyChange.create({ data: { ...row, roundNumber: 1, currentText: "เหนื่อยง่าย", futureText: "เดินได้", threeMonthsLaterText: "ลดลง" } }))
-      .rejects.toThrow(/PatientProgramServiceOneMyChange_round_fields_check/u);
-    await expect(prisma.patientProgramServiceOneMyChange.create({ data: { ...row, roundNumber: 1, currentText: " เหนื่อยง่าย ", futureText: "เดินได้" } }))
-      .rejects.toThrow(/PatientProgramServiceOneMyChange_text_check/u);
+    await expect(prisma.patientProgramRoundMyChange.create({ data: { ...row, roundNumber: 1, currentText: "เหนื่อยง่าย" } }))
+      .rejects.toThrow(/PatientProgramRoundMyChange_round_fields_check/u);
+    await expect(prisma.patientProgramRoundMyChange.create({ data: { ...row, roundNumber: 1, currentText: "เหนื่อยง่าย", futureText: "เดินได้", threeMonthsLaterText: "ลดลง" } }))
+      .rejects.toThrow(/PatientProgramRoundMyChange_round_fields_check/u);
+    await expect(prisma.patientProgramRoundMyChange.create({ data: { ...row, roundNumber: 1, currentText: " เหนื่อยง่าย ", futureText: "เดินได้" } }))
+      .rejects.toThrow(/PatientProgramRoundMyChange_text_check/u);
 
     // A round outside 1 and 5 is refused even when its plan lists the item.
     await skipRestAndComplete(fixture, 1);
@@ -2827,35 +2827,35 @@ describe("การเปลี่ยนแปลงของฉัน (G-D13, P
     await prisma.patientProgramRoundPlanItem.create({
       data: { patientProgramId: fixture.programId, patientHospitalRelationshipId: round.patientHospitalRelationshipId, roundNumber: 3, stepCode: "MY_CHANGE", position: 99, origin: "ADDED", addedByUserId: fixture.osm.userId },
     });
-    await expect(prisma.patientProgramServiceOneMyChange.create({ data: { ...row, roundNumber: 3, threeMonthsLaterText: "ลดลง" } }))
-      .rejects.toThrow(/PatientProgramServiceOneMyChange_round_check/u);
+    await expect(prisma.patientProgramRoundMyChange.create({ data: { ...row, roundNumber: 3, threeMonthsLaterText: "ลดลง" } }))
+      .rejects.toThrow(/PatientProgramRoundMyChange_round_check/u);
   });
 
   it("keeps one result per round and freezes it once the round is completed", async () => {
     const fixture = await createFixture("my-change-frozen");
-    const first = await recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() });
-    await expect(recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() }))
+    const first = await recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() });
+    await expect(recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne() }))
       .resolves.toMatchObject({ operation: "ALREADY_RECORDED", recordId: first.recordId });
-    await expect(recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne("ต่างออกไป") }))
+    await expect(recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...scope(fixture, 1), ...myChangeRoundOne("ต่างออกไป") }))
       .rejects.toBeInstanceOf(ConflictError);
-    await expect(prisma.patientProgramServiceOneMyChange.create({
+    await expect(prisma.patientProgramRoundMyChange.create({
       data: { patientProgramId: fixture.programId, roundNumber: 1, recordedByUserId: fixture.osm.userId, currentText: "ก", futureText: "ข" },
     })).rejects.toMatchObject({ code: "P2002" });
 
     await completePatientProgramRound(fixture.osm.actor, completion(fixture.programId, 1));
-    await expectSequenced(recordPatientProgramServiceOneMyChange(fixture.osm.actor, { ...nonce(fixture, 1), ...myChangeRoundOne("แก้หลังจบ") }));
-    expect((await prisma.patientProgramServiceOneMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).currentText).toBe("เหนื่อยง่าย ปวดเข่า");
+    await expectSequenced(recordPatientProgramRoundToolMyChange(fixture.osm.actor, { ...nonce(fixture, 1), ...myChangeRoundOne("แก้หลังจบ") }));
+    expect((await prisma.patientProgramRoundMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).currentText).toBe("เหนื่อยง่าย ปวดเข่า");
   });
 
   it("lets staff, the assigned อสม. and the patient in their own open round record it; others are denied", async () => {
     const fixture = await createFixture("my-change-auth");
     const patient = await patientActor(fixture);
-    await recordPatientProgramServiceOneMyChange(patient, { ...nonce(fixture, 1), ...myChangeRoundOne() });
-    expect(await prisma.patientProgramServiceOneMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ recordedByUserId: patient.userId });
+    await recordPatientProgramRoundToolMyChange(patient, { ...nonce(fixture, 1), ...myChangeRoundOne() });
+    expect(await prisma.patientProgramRoundMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).toMatchObject({ recordedByUserId: patient.userId });
     // Staff may record over the patient's entry with a new request.
-    await recordPatientProgramServiceOneMyChange(fixture.owner.actor, { ...nonce(fixture, 1), ...myChangeRoundOne("เจ้าหน้าที่บันทึก") });
+    await recordPatientProgramRoundToolMyChange(fixture.owner.actor, { ...nonce(fixture, 1), ...myChangeRoundOne("เจ้าหน้าที่บันทึก") });
     // FR-7: the patient cannot write over the staff entry.
-    await expect(recordPatientProgramServiceOneMyChange(patient, { ...nonce(fixture, 1), ...myChangeRoundOne("ผู้ป่วยทับ") }))
+    await expect(recordPatientProgramRoundToolMyChange(patient, { ...nonce(fixture, 1), ...myChangeRoundOne("ผู้ป่วยทับ") }))
       .rejects.toMatchObject({ name: "RoundConflictError", message: "เจ้าหน้าที่/อสม. บันทึกรายการนี้แล้ว" });
 
     const parent = await createHospital("my-change-parent");
@@ -2867,9 +2867,9 @@ describe("การเปลี่ยนแปลงของฉัน (G-D13, P
     await prisma.hospitalServiceArea.create({ data: { parentHospitalId: parent.id, childHospitalId: fixture.hospitalId, createdByUserId: parentOwner.userId } });
     const unassigned = await createOsm(fixture.hospitalId);
     for (const denied of [parentOwner.actor, unassigned.actor]) {
-      await expectDenied(recordPatientProgramServiceOneMyChange(denied, { ...nonce(fixture, 1), ...myChangeRoundOne("ไม่มีสิทธิ์") }));
+      await expectDenied(recordPatientProgramRoundToolMyChange(denied, { ...nonce(fixture, 1), ...myChangeRoundOne("ไม่มีสิทธิ์") }));
     }
-    expect((await prisma.patientProgramServiceOneMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).currentText).toBe("เจ้าหน้าที่บันทึก");
+    expect((await prisma.patientProgramRoundMyChange.findFirstOrThrow({ where: { patientProgramId: fixture.programId } })).currentText).toBe("เจ้าหน้าที่บันทึก");
   }, 20_000);
 });
 

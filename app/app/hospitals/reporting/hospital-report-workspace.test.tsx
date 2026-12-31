@@ -75,7 +75,7 @@ function program(id: string, status: PatientProgramStatus): HospitalReportProgra
         cvdRiskScore: { state: "RECORDED", value: 12.5 },
       },
     },
-    serviceOne: {
+    roundTools: {
       routine: { state: "PRESENT", value: { recordedAt: "2026-08-18T05:00:00.000Z" } },
       floatingChart: { state: "MISSING" },
       dreamCard: { state: "MISSING" },

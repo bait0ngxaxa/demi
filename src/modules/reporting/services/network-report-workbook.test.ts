@@ -52,7 +52,7 @@ function program(index: number, givenName: string, followupCount = 0): HospitalR
     currentRelationshipOsmAssignment: { state: "MISSING" },
     lifecycle: { status: PatientProgramStatus.ACTIVE, startedAt: "2026-08-17T05:00:00.000Z", completedAt: { state: "NOT_RECORDED" }, careEndedAt: null },
     baseline: { state: "MISSING" },
-    serviceOne: {
+    roundTools: {
       routine: { state: "MISSING" },
       floatingChart: { state: "MISSING" },
       dreamCard: { state: "MISSING" },

@@ -11,11 +11,11 @@ import type {
 } from "@prisma/client";
 
 import type {
-  PatientProgramServiceOneEvidenceProjection,
-  PatientProgramServiceOneProjection,
-  PatientProgramServiceOneRecord,
-} from "@/modules/patient-program/services/patient-program-service-one-query-service";
-import { toPatientProgramServiceOneReportProjection } from "@/modules/patient-program/services/patient-program-service-one-query-service";
+  PatientProgramRoundToolEvidenceProjection,
+  PatientProgramRoundToolProjection,
+  PatientProgramRoundToolRecord,
+} from "@/modules/patient-program/services/patient-program-round-tool-query-service";
+import { toPatientProgramRoundToolReportProjection } from "@/modules/patient-program/services/patient-program-round-tool-query-service";
 import { roundTitle } from "@/modules/patient-program-rounds/domain/round-catalog";
 import type { RoundVitalsView } from "@/modules/patient-program-rounds/services/round-query-service";
 import { InfrastructureError } from "@/shared/errors/application-error";
@@ -74,9 +74,9 @@ export type FinalAssessmentSource =
       reason: "PROGRAM_HAS_NO_FINAL";
     };
 
-export type ProgramReportEvidenceMetadata = PatientProgramServiceOneEvidenceProjection;
+export type ProgramReportEvidenceMetadata = PatientProgramRoundToolEvidenceProjection;
 
-export type ProgramReportServiceOneActivity =
+export type ProgramReportRoundToolActivity =
   | {
       state: "PRESENT";
       recorded: true;
@@ -89,18 +89,18 @@ export type ProgramReportServiceOneActivity =
   | {
       state: "MISSING";
       recorded: false;
-      reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD";
+      reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD";
     };
 
-export type ProgramReportServiceOneProjection = {
-  routine: ProgramReportServiceOneActivity;
-  floatingChart: ProgramReportServiceOneActivity;
-  dreamCard: ProgramReportServiceOneActivity;
-  confidence: ProgramReportServiceOneActivity;
+export type ProgramReportRoundToolProjection = {
+  routine: ProgramReportRoundToolActivity;
+  floatingChart: ProgramReportRoundToolActivity;
+  dreamCard: ProgramReportRoundToolActivity;
+  confidence: ProgramReportRoundToolActivity;
   /** G-D2/G-D3: round 1; G-D4: the round-2 plan review. */
-  healthChoice: ProgramReportServiceOneActivity;
-  microHabit: ProgramReportServiceOneActivity;
-  planReview: ProgramReportServiceOneActivity;
+  healthChoice: ProgramReportRoundToolActivity;
+  microHabit: ProgramReportRoundToolActivity;
+  planReview: ProgramReportRoundToolActivity;
 };
 
 export type ProgramReportGoalPlanItem = {
@@ -212,7 +212,7 @@ export type ProgramReportingProjection = {
     };
   };
   linkedBaseline: LinkedBaselineSource;
-  serviceOne: ProgramReportServiceOneProjection;
+  roundTools: ProgramReportRoundToolProjection;
   goalPlans: ProgramReportPage<ProgramReportGoalPlan>;
   followups: ProgramReportPage<ProgramReportFollowup>;
   finalAssessment: FinalAssessmentSource;
@@ -228,7 +228,7 @@ type CreatedBySource = {
   person: PersonNameSource;
 };
 
-export type ProgramReportProgramSource = PatientProgramServiceOneRecord & {
+export type ProgramReportProgramSource = PatientProgramRoundToolRecord & {
   id: string;
   patientHospitalRelationshipId: string;
   initialBaselineId: string | null;
@@ -429,24 +429,24 @@ function toFinalAssessment(
   };
 }
 
-function toServiceOneActivity(
+function toRoundToolActivity(
   source: {
     recorded: boolean;
     recordedAt: Date | null;
     recordedBy: { displayName: string } | null;
-    evidence?: PatientProgramServiceOneEvidenceProjection | null;
+    evidence?: PatientProgramRoundToolEvidenceProjection | null;
   },
-): ProgramReportServiceOneActivity {
+): ProgramReportRoundToolActivity {
   if (!source.recorded) {
     return {
       state: "MISSING",
       recorded: false,
-      reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD",
+      reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD",
     };
   }
 
   if (!source.recordedAt || !source.recordedBy) {
-    throw new InfrastructureError("Service 1 recording provenance is inconsistent");
+    throw new InfrastructureError("Round tool recording provenance is inconsistent");
   }
 
   return {
@@ -458,17 +458,17 @@ function toServiceOneActivity(
   };
 }
 
-function toServiceOneProjection(
-  source: PatientProgramServiceOneProjection,
-): ProgramReportServiceOneProjection {
+function toRoundToolProjection(
+  source: PatientProgramRoundToolProjection,
+): ProgramReportRoundToolProjection {
   return {
-    routine: toServiceOneActivity(source.routine),
-    floatingChart: toServiceOneActivity(source.floatingChart),
-    dreamCard: toServiceOneActivity(source.dreamCard),
-    healthChoice: toServiceOneActivity(source.healthChoice),
-    microHabit: toServiceOneActivity(source.microHabit),
-    planReview: toServiceOneActivity(source.planReview),
-    confidence: toServiceOneActivity({
+    routine: toRoundToolActivity(source.routine),
+    floatingChart: toRoundToolActivity(source.floatingChart),
+    dreamCard: toRoundToolActivity(source.dreamCard),
+    healthChoice: toRoundToolActivity(source.healthChoice),
+    microHabit: toRoundToolActivity(source.microHabit),
+    planReview: toRoundToolActivity(source.planReview),
+    confidence: toRoundToolActivity({
       recorded: source.confidence.recorded,
       recordedAt: source.confidence.recordedAt,
       recordedBy: source.confidence.recordedBy,
@@ -602,11 +602,11 @@ export function toProgramReportingProjection(input: {
       },
     },
     linkedBaseline: toLinkedBaseline(input.program, input.linkedBaseline),
-    serviceOne: toServiceOneProjection(
-      // The existing Service 1 mapper is the source of the safe activity/evidence
+    roundTools: toRoundToolProjection(
+      // The existing round tool mapper is the source of the safe activity/evidence
       // select semantics. This report mapper deliberately drops content URLs and
       // large free-text fields while retaining presence/provenance metadata.
-      toPatientProgramServiceOneReportProjection(input.program),
+      toPatientProgramRoundToolReportProjection(input.program),
     ),
     goalPlans: input.goalPlans,
     followups: input.followups,

@@ -60,7 +60,7 @@ function createDatabase(): {
       byteSize: 4,
       caption: "คำอธิบาย",
       createdAt: new Date("2026-08-17T06:00:00.000Z"),
-      serviceOneArtifactAssociation: null,
+      roundToolArtifact: null,
       createdByUser: {
         id: actor.userId,
         person: { givenName: "ผู้", familyName: "บันทึก" },
@@ -98,7 +98,7 @@ describe("Patient Evidence bounded queries", () => {
         caption: "คำอธิบาย",
         createdAt: new Date("2026-08-17T06:00:00.000Z"),
         creator: { id: actor.userId, displayName: "ผู้ บันทึก" },
-        serviceOneAssociated: false,
+        roundToolAssociated: false,
       },
     ]);
     expect(findMany).toHaveBeenCalledWith(
@@ -174,7 +174,7 @@ describe("Patient Evidence page removal flags (N4)", () => {
       byteSize: 4,
       caption: null,
       createdAt: new Date("2026-08-17T06:00:00.000Z"),
-      serviceOneArtifactAssociation: associated ? { id: "77777777-7777-4777-8777-777777777777" } : null,
+      roundToolArtifact: associated ? { id: "77777777-7777-4777-8777-777777777777" } : null,
       createdByUser: { id: createdByUserId, person: { givenName: "ผู้", familyName: "บันทึก" } },
     };
   }
@@ -211,7 +211,7 @@ describe("Patient Evidence page removal flags (N4)", () => {
     const context = await getPatientEvidencePageContext(member, relationshipId, { database: databaseWithRecords() });
 
     expect(removable(context)).toEqual({ [ownUpload]: true, [otherUpload]: true, [associatedUpload]: false });
-    expect(context.artifacts.find(({ id }) => id === associatedUpload)?.serviceOneAssociated).toBe(true);
+    expect(context.artifacts.find(({ id }) => id === associatedUpload)?.roundToolAssociated).toBe(true);
   });
 
   it("lets an assigned อสม. remove only their own uploads", async () => {

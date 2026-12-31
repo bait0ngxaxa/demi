@@ -110,11 +110,11 @@ async function oneStepAdd(f: Fixture, input: Record<string, unknown>) {
 async function clear(): Promise<void> {
   await clearProgramRoundCompletions();
   await db.patientProgramRoundVitals.deleteMany();
-  await db.patientProgramServiceOneConfidence.deleteMany();
-  await db.patientProgramServiceOneHealthChoice.deleteMany();
-  await db.patientProgramServiceOneMicroHabit.deleteMany();
-  await db.patientProgramServiceOneMyChange.deleteMany();
-  await db.patientProgramServiceOnePlanReview.deleteMany();
+  await db.patientProgramRoundConfidence.deleteMany();
+  await db.patientProgramRoundHealthChoice.deleteMany();
+  await db.patientProgramRoundMicroHabit.deleteMany();
+  await db.patientProgramRoundMyChange.deleteMany();
+  await db.patientProgramRoundPlanReview.deleteMany();
   await clearLegalRecords(db);
   await db.auditEvent.deleteMany();
   await db.accountSession.deleteMany();
@@ -244,7 +244,7 @@ describe("AF-5 one-step caregiver add with scoped sharing (PostgreSQL)", () => {
     const program = await db.patientProgram.create({ data: { patientHospitalRelationshipId: f.relationshipA, createdByUserId: doctor.userId } });
     await openProgramRound(program.id, 1);
     // G-D6: round 1 lists เป้าหมายพฤติกรรมเล็กๆ (patient-recordable) by the booklet guideline.
-    await db.patientProgramServiceOneMicroHabit.create({ data: { patientProgramId: program.id, roundNumber: 1, recordedByUserId: f.patient.userId, goal: "ข้อความส่วนตัว", targetDate: now } });
+    await db.patientProgramRoundMicroHabit.create({ data: { patientProgramId: program.id, roundNumber: 1, recordedByUserId: f.patient.userId, goal: "ข้อความส่วนตัว", targetDate: now } });
     await db.patientProgramRoundVitals.create({ data: { patientProgramId: program.id, patientHospitalRelationshipId: f.relationshipA, roundNumber: 1, recordedByUserId: doctor.userId, submissionNonce: randomUUID(), serviceDate: now, weight: 70 } });
     const { caregiver, invitation } = await oneStepAdd(f, { relationshipLabel: "CHILD" });
     const { relationshipId } = await acceptCaregiverInvitation(caregiver, invitation.plaintextToken, deps);

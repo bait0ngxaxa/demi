@@ -33,7 +33,7 @@ import {
   HEALTH_CHOICE_ROUNDS,
   MAX_PROGRAM_ROUNDS,
   PLAN_REVIEW_RECORD_ROUND,
-  SERVICE_ONE_HOME_ROUND,
+  DEFAULT_TOOL_ROUND,
 } from "@/modules/patient-program-rounds/domain/round-catalog";
 import { getGoalTemplate, type GoalActivityCategory } from "@/modules/goals/domain/goal-templates";
 import { serviceDateToUtcDate, toServiceDateOnly } from "@/shared/time/service-date";
@@ -272,10 +272,10 @@ const reportProgramBaselineSelect = {
 } satisfies Prisma.PatientProgramSelect["initialBaseline"];
 
 // R1-E: report columns read the round-1 result ("Before"), and the dream card from round 3 (SR-D11).
-const reportProgramServiceOneRoundOneSelect = {
-  where: { roundNumber: SERVICE_ONE_HOME_ROUND },
+const reportProgramRoundOneToolSelect = {
+  where: { roundNumber: DEFAULT_TOOL_ROUND },
   select: { recordedAt: true },
-} satisfies Prisma.PatientProgramSelect["serviceOneRoutines"];
+} satisfies Prisma.PatientProgramSelect["roundRoutines"];
 
 const reportProgramGoalPlanSelect = {
   orderBy: [{ roundNumber: "desc" }, { id: "desc" }],
@@ -364,28 +364,28 @@ const reportProgramBaseSelect = {
   completedAt: true,
   patientHospitalRelationship: reportProgramRelationshipSelect,
   initialBaseline: reportProgramBaselineSelect,
-  serviceOneRoutines: reportProgramServiceOneRoundOneSelect,
-  serviceOneFloatingCharts: reportProgramServiceOneRoundOneSelect,
-  serviceOneDreamCards: { where: { roundNumber: DREAM_CARD_ROUND }, select: { recordedAt: true } },
+  roundRoutines: reportProgramRoundOneToolSelect,
+  roundFloatingCharts: reportProgramRoundOneToolSelect,
+  roundDreamCards: { where: { roundNumber: DREAM_CARD_ROUND }, select: { recordedAt: true } },
   // G-D7: the Before ruler is the Program's earliest-round result (round 2 by the booklet guideline).
-  serviceOneConfidences: {
+  roundConfidences: {
     orderBy: { roundNumber: "asc" },
     take: 1,
     select: { recordedAt: true, score: true, roundNumber: true },
   },
   // G-D8: ทางเลือกสุขภาพ of rounds 1 and 4, เป้าหมายพฤติกรรมเล็กๆ of round 1 and the round-2 plan review.
-  serviceOneHealthChoices: {
+  roundHealthChoices: {
     where: { roundNumber: { in: [...HEALTH_CHOICE_ROUNDS] } },
     orderBy: { roundNumber: "asc" },
     take: HEALTH_CHOICE_ROUNDS.length,
     select: { recordedAt: true, roundNumber: true, choice: true },
   },
-  serviceOneMicroHabits: {
-    where: { roundNumber: SERVICE_ONE_HOME_ROUND },
+  roundMicroHabits: {
+    where: { roundNumber: DEFAULT_TOOL_ROUND },
     take: 1,
     select: { recordedAt: true },
   },
-  serviceOnePlanReviews: {
+  roundPlanReviews: {
     where: { roundNumber: PLAN_REVIEW_RECORD_ROUND },
     take: 1,
     select: { recordedAt: true, planAdjusted: true },
@@ -688,7 +688,7 @@ function toBmiFact(weightKg: number | null, heightCm: number | null): HospitalRe
   return toFact(calculateBodyMassIndex(weightKg, heightCm));
 }
 
-function toServiceOneActivity(record: { recordedAt: Date } | undefined): HospitalReportProgramRow["serviceOne"]["routine"] {
+function toRoundToolActivity(record: { recordedAt: Date } | undefined): HospitalReportProgramRow["roundTools"]["routine"] {
   return record
     ? { state: "PRESENT", value: { recordedAt: record.recordedAt.toISOString() } }
     : { state: "MISSING" };
@@ -865,33 +865,33 @@ function toHospitalReportProgramRow(
           }
         : null,
     ),
-    serviceOne: {
-      routine: toServiceOneActivity(record.serviceOneRoutines[0]),
-      floatingChart: toServiceOneActivity(record.serviceOneFloatingCharts[0]),
-      dreamCard: toServiceOneActivity(record.serviceOneDreamCards[0]),
-      confidence: record.serviceOneConfidences[0]
+    roundTools: {
+      routine: toRoundToolActivity(record.roundRoutines[0]),
+      floatingChart: toRoundToolActivity(record.roundFloatingCharts[0]),
+      dreamCard: toRoundToolActivity(record.roundDreamCards[0]),
+      confidence: record.roundConfidences[0]
         ? {
             state: "PRESENT",
             value: {
-              recordedAt: record.serviceOneConfidences[0].recordedAt.toISOString(),
-              score: record.serviceOneConfidences[0].score,
-              roundNumber: record.serviceOneConfidences[0].roundNumber,
+              recordedAt: record.roundConfidences[0].recordedAt.toISOString(),
+              score: record.roundConfidences[0].score,
+              roundNumber: record.roundConfidences[0].roundNumber,
             },
           }
         : { state: "MISSING" },
     },
     booklet: {
       healthChoice: {
-        round1: toHealthChoiceRecord(record.serviceOneHealthChoices.find((choice) => choice.roundNumber === 1)),
-        round4: toHealthChoiceRecord(record.serviceOneHealthChoices.find((choice) => choice.roundNumber === 4)),
+        round1: toHealthChoiceRecord(record.roundHealthChoices.find((choice) => choice.roundNumber === 1)),
+        round4: toHealthChoiceRecord(record.roundHealthChoices.find((choice) => choice.roundNumber === 4)),
       },
-      microHabit: toServiceOneActivity(record.serviceOneMicroHabits[0]),
-      planReview: record.serviceOnePlanReviews[0]
+      microHabit: toRoundToolActivity(record.roundMicroHabits[0]),
+      planReview: record.roundPlanReviews[0]
         ? {
             state: "PRESENT",
             value: {
-              recordedAt: record.serviceOnePlanReviews[0].recordedAt.toISOString(),
-              planAdjusted: record.serviceOnePlanReviews[0].planAdjusted,
+              recordedAt: record.roundPlanReviews[0].recordedAt.toISOString(),
+              planAdjusted: record.roundPlanReviews[0].planAdjusted,
             },
           }
         : { state: "MISSING" },
@@ -1045,16 +1045,16 @@ async function loadServiceProcessSummary(
     // Programs (not per-round rows) with the result the workbook reports: round 1, dream card round 3, and the
     // earliest-round ruler (G-D7: a Program has one exactly when it has any ruler).
     database.patientProgram.count({
-      where: { AND: [programWhere, { serviceOneRoutines: { some: { roundNumber: SERVICE_ONE_HOME_ROUND } } }] },
+      where: { AND: [programWhere, { roundRoutines: { some: { roundNumber: DEFAULT_TOOL_ROUND } } }] },
     }),
     database.patientProgram.count({
-      where: { AND: [programWhere, { serviceOneFloatingCharts: { some: { roundNumber: SERVICE_ONE_HOME_ROUND } } }] },
+      where: { AND: [programWhere, { roundFloatingCharts: { some: { roundNumber: DEFAULT_TOOL_ROUND } } }] },
     }),
     database.patientProgram.count({
-      where: { AND: [programWhere, { serviceOneDreamCards: { some: { roundNumber: DREAM_CARD_ROUND } } }] },
+      where: { AND: [programWhere, { roundDreamCards: { some: { roundNumber: DREAM_CARD_ROUND } } }] },
     }),
     database.patientProgram.count({
-      where: { AND: [programWhere, { serviceOneConfidences: { some: {} } }] },
+      where: { AND: [programWhere, { roundConfidences: { some: {} } }] },
     }),
   ]);
 
@@ -1128,16 +1128,16 @@ async function loadParentChildHospitalReportingSourceSnapshots(
         (count(*) FILTER (WHERE p."status"::text = ${PatientProgramStatus.ACTIVE}))::int AS "active",
         (count(*) FILTER (WHERE p."status"::text = ${PatientProgramStatus.COMPLETED}))::int AS "completed",
         (count(*) FILTER (WHERE EXISTS (
-          SELECT 1 FROM "PatientProgramServiceOneRoutine" s
-          WHERE s."patientProgramId" = p."id" AND s."roundNumber" = ${SERVICE_ONE_HOME_ROUND})))::int AS "withRoutine",
+          SELECT 1 FROM "PatientProgramRoundRoutine" s
+          WHERE s."patientProgramId" = p."id" AND s."roundNumber" = ${DEFAULT_TOOL_ROUND})))::int AS "withRoutine",
         (count(*) FILTER (WHERE EXISTS (
-          SELECT 1 FROM "PatientProgramServiceOneFloatingChart" s
-          WHERE s."patientProgramId" = p."id" AND s."roundNumber" = ${SERVICE_ONE_HOME_ROUND})))::int AS "withFloatingChart",
+          SELECT 1 FROM "PatientProgramRoundFloatingChart" s
+          WHERE s."patientProgramId" = p."id" AND s."roundNumber" = ${DEFAULT_TOOL_ROUND})))::int AS "withFloatingChart",
         (count(*) FILTER (WHERE EXISTS (
-          SELECT 1 FROM "PatientProgramServiceOneDreamCard" s
+          SELECT 1 FROM "PatientProgramRoundDreamCard" s
           WHERE s."patientProgramId" = p."id" AND s."roundNumber" = ${DREAM_CARD_ROUND})))::int AS "withDreamCard",
         (count(*) FILTER (WHERE EXISTS (
-          SELECT 1 FROM "PatientProgramServiceOneConfidence" s
+          SELECT 1 FROM "PatientProgramRoundConfidence" s
           WHERE s."patientProgramId" = p."id")))::int AS "withConfidence"
       FROM "PatientProgram" p
       JOIN "PatientHospitalRelationship" r ON r."id" = p."patientHospitalRelationshipId"

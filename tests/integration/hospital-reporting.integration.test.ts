@@ -81,15 +81,15 @@ async function cleanFixture(fixture: Fixture): Promise<void> {
     await prisma.patientProgramRoundActivity.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientProgramRoundVitals.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.screeningAssessment.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOneRoutineEntry.deleteMany({ where: { routine: { patientProgramId: { in: programIds } } } });
-    await prisma.patientProgramServiceOneRoutine.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOneFloatingChart.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOneDreamCard.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOneConfidence.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOneHealthChoice.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOneMicroHabit.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOneMyChange.deleteMany({ where: { patientProgramId: { in: programIds } } });
-    await prisma.patientProgramServiceOnePlanReview.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundRoutineEntry.deleteMany({ where: { routine: { patientProgramId: { in: programIds } } } });
+    await prisma.patientProgramRoundRoutine.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundFloatingChart.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundDreamCard.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundConfidence.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundHealthChoice.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundMicroHabit.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundMyChange.deleteMany({ where: { patientProgramId: { in: programIds } } });
+    await prisma.patientProgramRoundPlanReview.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientFinalAssessment.deleteMany({ where: { patientProgramId: { in: programIds } } });
     await prisma.patientGoalPlan.updateMany({
       where: { patientProgramId: { in: programIds }, sourceFollowupId: { not: null } },
@@ -289,7 +289,7 @@ async function createProgram(
     select: { id: true },
   });
   fixture.programIds.push(program.id);
-  // ADR-0022: the raw Service 1 rows below need their round's plan; reports do not read rounds themselves.
+  // ADR-0022: the raw round tool rows below need their round's plan; reports do not read rounds themselves.
   await openGuidelineRounds(program.id, 6);
   return program;
 }
@@ -317,7 +317,7 @@ async function addProgramSources(input: {
     select: { id: true },
   });
 
-  await prisma.patientProgramServiceOneRoutine.create({
+  await prisma.patientProgramRoundRoutine.create({
     data: { patientProgramId: input.programId, roundNumber: 1, recordedByUserId: input.recordedByUserId },
   });
 
@@ -488,14 +488,14 @@ describe("Hospital reporting boundary (PostgreSQL)", () => {
       if (id === undefined) throw new Error(`Missing fixture Program ${index}`);
       return id;
     };
-    // Service 1 records: two rows for one Program count once; an ended relationship counts only with history;
+    // Round tool records: two rows for one Program count once; an ended relationship counts only with history;
     // a round-4 routine is not the reported round-1 result; another Hospital's record never counts.
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(4), roundNumber: 1, recordedByUserId: owner.userId } });
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(4), roundNumber: 4, recordedByUserId: owner.userId } });
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(8), roundNumber: 1, recordedByUserId: owner.userId } });
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(9), roundNumber: 1, recordedByUserId: owner.userId } });
-    await prisma.patientProgramServiceOneFloatingChart.create({ data: { patientProgramId: programAt(2), roundNumber: 1, recordedByUserId: owner.userId } });
-    await prisma.patientProgramServiceOneRoutine.create({ data: { patientProgramId: programAt(3), roundNumber: 4, recordedByUserId: owner.userId } });
+    await prisma.patientProgramRoundRoutine.create({ data: { patientProgramId: programAt(4), roundNumber: 1, recordedByUserId: owner.userId } });
+    await prisma.patientProgramRoundRoutine.create({ data: { patientProgramId: programAt(4), roundNumber: 4, recordedByUserId: owner.userId } });
+    await prisma.patientProgramRoundRoutine.create({ data: { patientProgramId: programAt(8), roundNumber: 1, recordedByUserId: owner.userId } });
+    await prisma.patientProgramRoundRoutine.create({ data: { patientProgramId: programAt(9), roundNumber: 1, recordedByUserId: owner.userId } });
+    await prisma.patientProgramRoundFloatingChart.create({ data: { patientProgramId: programAt(2), roundNumber: 1, recordedByUserId: owner.userId } });
+    await prisma.patientProgramRoundRoutine.create({ data: { patientProgramId: programAt(3), roundNumber: 4, recordedByUserId: owner.userId } });
     const active = await getHospitalReportingPage(owner.actor, { hospitalId: hospital.id });
     expect(active.roundProgress).toEqual({ rounds: [1, 1, 1, 1, 1, 1, 1], afterRecorded: 1, completed: 2, careEnded: 0 });
     expect(active.counts.programs).toEqual({ grain: "PATIENT_PROGRAM", total: 10, active: 8, completed: 2, careEnded: 0 });
@@ -1242,17 +1242,17 @@ describe("Hospital reporting boundary (PostgreSQL)", () => {
       createdByUserId: childOwner.userId,
       status: PatientProgramStatus.ACTIVE,
     });
-    await prisma.patientProgramServiceOneRoutine.create({
+    await prisma.patientProgramRoundRoutine.create({
       data: { patientProgramId: childProgram.id, roundNumber: 1, recordedByUserId: childOwner.userId },
     });
-    await prisma.patientProgramServiceOneFloatingChart.create({
+    await prisma.patientProgramRoundFloatingChart.create({
       data: { patientProgramId: completedChildProgram.id, roundNumber: 1, recordedByUserId: childOwner.userId },
     });
-    await prisma.patientProgramServiceOneDreamCard.create({
+    await prisma.patientProgramRoundDreamCard.create({
       data: { patientProgramId: childProgram.id, roundNumber: 3, recordedByUserId: childOwner.userId },
     });
     // G-D6: the booklet guideline lists ไม้บรรทัดวัดใจ from round 2.
-    await prisma.patientProgramServiceOneConfidence.create({
+    await prisma.patientProgramRoundConfidence.create({
       data: { patientProgramId: completedChildProgram.id, roundNumber: 2, recordedByUserId: childOwner.userId, score: 5 },
     });
 
@@ -1398,9 +1398,9 @@ describe("Hospital reporting boundary (PostgreSQL)", () => {
     expect(directChildReport.page.items.some(({ patientProgramId }) => patientProgramId === completedChildProgram.id)).toBe(true);
     expect(directChildReport.page.items.find(({ patientProgramId }) => patientProgramId === childProgram.id)?.patient.displayName)
       .toBe("สมชาย ชื่อผู้ป่วยที่ห้ามเปิดเผย");
-    expect(directChildReport.page.items.find(({ patientProgramId }) => patientProgramId === childProgram.id)?.serviceOne.routine.state)
+    expect(directChildReport.page.items.find(({ patientProgramId }) => patientProgramId === childProgram.id)?.roundTools.routine.state)
       .toBe("PRESENT");
-    expect(directChildReport.page.items.find(({ patientProgramId }) => patientProgramId === completedChildProgram.id)?.serviceOne.floatingChart.state)
+    expect(directChildReport.page.items.find(({ patientProgramId }) => patientProgramId === completedChildProgram.id)?.roundTools.floatingChart.state)
       .toBe("PRESENT");
 
     // ADR-0016: a network transfer (not canonical reparenting) moves the report to the new Parent.
@@ -1482,20 +1482,20 @@ describe("Hospital reporting boundary (PostgreSQL)", () => {
     await addProgram(completedChild.id, "COMPLETED-ONLY", PatientProgramStatus.COMPLETED);
     const recordedByUserId = childOwner.userId;
     // Rows of the ended relationship must not count for either path.
-    await prisma.patientProgramServiceOneRoutine.createMany({
+    await prisma.patientProgramRoundRoutine.createMany({
       data: [
         { patientProgramId: active.id, roundNumber: 1, recordedByUserId },
         { patientProgramId: endedCare.id, roundNumber: 1, recordedByUserId },
       ],
     });
-    await prisma.patientProgramServiceOneFloatingChart.create({
+    await prisma.patientProgramRoundFloatingChart.create({
       data: { patientProgramId: completed.id, roundNumber: 1, recordedByUserId },
     });
-    await prisma.patientProgramServiceOneDreamCard.create({
+    await prisma.patientProgramRoundDreamCard.create({
       data: { patientProgramId: active.id, roundNumber: 3, recordedByUserId },
     });
     // G-D7: the reported ruler is the earliest-round one, so the active Program counts once for its two rulers.
-    await prisma.patientProgramServiceOneConfidence.createMany({
+    await prisma.patientProgramRoundConfidence.createMany({
       data: [
         { patientProgramId: active.id, roundNumber: 2, recordedByUserId, score: 4 },
         { patientProgramId: active.id, roundNumber: 3, recordedByUserId, score: 6 },
@@ -1518,10 +1518,10 @@ describe("Hospital reporting boundary (PostgreSQL)", () => {
         })),
         skipDuplicates: true,
       });
-      await prisma.patientProgramServiceOneRoutine.create({
+      await prisma.patientProgramRoundRoutine.create({
         data: { patientProgramId: program.id, roundNumber: 2, recordedByUserId },
       });
-      await prisma.patientProgramServiceOneDreamCard.create({
+      await prisma.patientProgramRoundDreamCard.create({
         data: { patientProgramId: program.id, roundNumber: 1, recordedByUserId },
       });
     }

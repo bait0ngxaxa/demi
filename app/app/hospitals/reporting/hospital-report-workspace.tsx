@@ -315,8 +315,8 @@ function ProgramOverviewBody({
   );
 }
 
-function ServiceOne({ program }: { program: HospitalReportProgramRow }): React.JSX.Element {
-  const services: readonly { key: keyof HospitalReportProgramRow["serviceOne"]; label: string }[] = [
+function RoundTool({ program }: { program: HospitalReportProgramRow }): React.JSX.Element {
+  const services: readonly { key: keyof HospitalReportProgramRow["roundTools"]; label: string }[] = [
     { key: "floatingChart", label: "กราฟวัดลอยจม" },
     { key: "dreamCard", label: "การ์ดความฝัน" },
     { key: "routine", label: "ตารางกิจวัตร" },
@@ -331,7 +331,7 @@ function ServiceOne({ program }: { program: HospitalReportProgramRow }): React.J
     { key: "healthChoice4", label: "ทางเลือกสุขภาพ (ครั้งที่ 4)", record: booklet.healthChoice.round4 },
   ];
   const rows = [
-    ...services.map(({ key, label }) => ({ key: String(key), label, record: program.serviceOne[key] as { state: "PRESENT"; value: { recordedAt: string } } | { state: "MISSING" } })),
+    ...services.map(({ key, label }) => ({ key: String(key), label, record: program.roundTools[key] as { state: "PRESENT"; value: { recordedAt: string } } | { state: "MISSING" } })),
     ...bookletRecords,
   ];
   return (
@@ -419,9 +419,9 @@ function ServiceProgramBody({
           </ul>
         </section>
 
-        <section aria-labelledby={`service-one-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5 @5xl/workspace:border-l @5xl/workspace:border-t-0 @5xl/workspace:pl-6 @5xl/workspace:pt-0">
-          <h3 className="mb-3 font-semibold text-text" id={`service-one-${program.patientProgramId}`}>บริการ 1 · รู้จักตัวเอง</h3>
-          <ServiceOne program={program} />
+        <section aria-labelledby={`round-tools-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5 @5xl/workspace:border-l @5xl/workspace:border-t-0 @5xl/workspace:pl-6 @5xl/workspace:pt-0">
+          <h3 className="mb-3 font-semibold text-text" id={`round-tools-${program.patientProgramId}`}>บริการ 1 · รู้จักตัวเอง</h3>
+          <RoundTool program={program} />
         </section>
 
         <section aria-labelledby={`service-goal-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5">

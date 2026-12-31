@@ -23,8 +23,8 @@ const parentName = "โรงพยาบาลแม่ข่ายสังเ
 const childName = "รพ.สต.ลูกข่ายสังเคราะห์";
 
 
-/** R1-E: Service 1 counts are Programs with the reported round's record, routed by relation name. */
-function serviceOneProgramCount(counts: Record<string, (args: unknown) => unknown>): ReturnType<typeof vi.fn> {
+/** R1-E: round tool counts are Programs with the reported round's record, routed by relation name. */
+function roundToolProgramCount(counts: Record<string, (args: unknown) => unknown>): ReturnType<typeof vi.fn> {
   return vi.fn((args: { where: { AND: [unknown, Record<string, unknown>] } }) => {
     const relation = Object.keys(args.where.AND[1])[0] ?? "";
     const count = counts[relation];
@@ -69,11 +69,11 @@ function createDatabase() {
     patientHospitalRelationship: { count: relationshipCount },
     patientProgram: {
       groupBy: programGroupBy,
-      count: serviceOneProgramCount({
-        serviceOneRoutines: vi.fn().mockResolvedValue(7),
-        serviceOneFloatingCharts: vi.fn().mockResolvedValue(6),
-        serviceOneDreamCards: vi.fn().mockResolvedValue(2),
-        serviceOneConfidences: vi.fn().mockResolvedValue(1),
+      count: roundToolProgramCount({
+        roundRoutines: vi.fn().mockResolvedValue(7),
+        roundFloatingCharts: vi.fn().mockResolvedValue(6),
+        roundDreamCards: vi.fn().mockResolvedValue(2),
+        roundConfidences: vi.fn().mockResolvedValue(1),
       }),
     },
   };

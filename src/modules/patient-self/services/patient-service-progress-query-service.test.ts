@@ -45,7 +45,7 @@ describe("own service progress", () => {
     const record = progressRelationship();
     const program = record.programs[0];
     program.roundVitals = [{ id: "vitals", roundNumber: 1, serviceDate: new Date(), recordedAt: new Date(), weight: 70, heightCm: null, waistCircumference: null, systolicBloodPressure: null, diastolicBloodPressure: null, bloodSugar: null, recordedByUser: progressStaff }];
-    program.serviceOneConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: progressPatient, score: 8, improvementPlan: "ข้อความลับ" }];
+    program.roundConfidences = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: progressPatient, score: 8, improvementPlan: "ข้อความลับ" }];
     program.roundStepSkips = [{ roundNumber: 1, planItemId: "plan-ROUTINE", stepCode: "ROUTINE", reasonCode: "PATIENT_DECLINED", note: "ข้อความลับ", createdAt: new Date(), skippedByUser: progressStaff }];
     program.rounds[0].planItems[0] = { ...program.rounds[0].planItems[0], doneNote: "ข้อความลับ" };
     const { progress, recordingRound } = buildServiceProgress(record, null, { readOnly: false });
@@ -76,7 +76,7 @@ describe("own service progress", () => {
     const program = record.programs[0];
     program.roundCompletions = [{ roundNumber: 1, completedAt, completedByUser: progressStaff }];
     program.rounds = [...program.rounds, { roundNumber: 2, planItems: [] }];
-    program.serviceOneConfidences = [{ roundNumber: 2, recordedAt: new Date(), recordedByUser: progressPatient, score: 8, improvementPlan: null }];
+    program.roundConfidences = [{ roundNumber: 2, recordedAt: new Date(), recordedByUser: progressPatient, score: 8, improvementPlan: null }];
     program.rounds[1] = { roundNumber: 2, planItems: [{ ...program.rounds[0].planItems[0], id: "plan-2-CONFIDENCE_RULER", stepCode: "CONFIDENCE_RULER", position: 1 }] };
     const started = buildServiceProgress(record, null).progress;
     expect(started.rounds).toEqual([

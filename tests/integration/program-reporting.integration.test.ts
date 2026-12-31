@@ -22,7 +22,7 @@ import { createPatientBaseline } from "@/modules/patient-baseline/services/patie
 import { createPatientFinalAssessment as createPatientFinalAssessmentService } from "@/modules/patient-final-assessment/services/patient-final-assessment-service";
 import { createGoalPlan, createGoalPlanForProgram as createGoalPlanForProgramService } from "@/modules/goals/services/goal-service";
 import { createFollowup, createFollowupForProgram as createFollowupForProgramService } from "@/modules/followups/services/followup-service";
-import * as serviceOne from "@/modules/patient-program/services/patient-program-service-one-service";
+import * as roundTools from "@/modules/patient-program/services/patient-program-round-tool-service";
 import { completePatientProgram, openPatientProgram } from "@/modules/patient-program/services/patient-program-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import {
@@ -44,9 +44,9 @@ const prisma = getPrisma();
 let sequence = 0;
 
 // SR-D5/SR-D8: writes are placed in their round; sequencing is covered by the rounds tests.
-const recordPatientProgramServiceOneRoutine = inRound(withDefaults(serviceOne.recordPatientProgramServiceOneRoutine, routineTable()), () => 1);
-const recordPatientProgramServiceOneDreamCard = inRound(
-  withDefaults(serviceOne.recordPatientProgramServiceOneDreamCard, { weeklyGoal: dreamCard().weeklyGoal }),
+const recordPatientProgramRoundToolRoutine = inRound(withDefaults(roundTools.recordPatientProgramRoundToolRoutine, routineTable()), () => 1);
+const recordPatientProgramRoundToolDreamCard = inRound(
+  withDefaults(roundTools.recordPatientProgramRoundToolDreamCard, { weeklyGoal: dreamCard().weeklyGoal }),
   () => 3,
 );
 const createGoalPlanForProgram = afterOpening(createGoalPlanForProgramService, openGoalPlanRound);
@@ -58,16 +58,16 @@ async function clearDatabase(): Promise<void> {
   await clearProgramRoundCompletions();
   await prisma.patientProgramRoundActivity.deleteMany();
   await prisma.patientProgramRoundVitals.deleteMany();
-  await prisma.patientProgramServiceOneArtifactAssociation.deleteMany();
-  await prisma.patientProgramServiceOneConfidence.deleteMany();
-  await prisma.patientProgramServiceOneHealthChoice.deleteMany();
-  await prisma.patientProgramServiceOneMicroHabit.deleteMany();
-  await prisma.patientProgramServiceOneMyChange.deleteMany();
-  await prisma.patientProgramServiceOnePlanReview.deleteMany();
-  await prisma.patientProgramServiceOneDreamCard.deleteMany();
-  await prisma.patientProgramServiceOneFloatingChart.deleteMany();
-  await prisma.patientProgramServiceOneRoutineEntry.deleteMany();
-  await prisma.patientProgramServiceOneRoutine.deleteMany();
+  await prisma.patientProgramRoundToolArtifact.deleteMany();
+  await prisma.patientProgramRoundConfidence.deleteMany();
+  await prisma.patientProgramRoundHealthChoice.deleteMany();
+  await prisma.patientProgramRoundMicroHabit.deleteMany();
+  await prisma.patientProgramRoundMyChange.deleteMany();
+  await prisma.patientProgramRoundPlanReview.deleteMany();
+  await prisma.patientProgramRoundDreamCard.deleteMany();
+  await prisma.patientProgramRoundFloatingChart.deleteMany();
+  await prisma.patientProgramRoundRoutineEntry.deleteMany();
+  await prisma.patientProgramRoundRoutine.deleteMany();
   await prisma.patientFollowupActivityProgress.deleteMany();
   // Adjusted Goal Plans reference Follow-ups that may reference Goal Plans; clear the link first.
   await prisma.patientGoalPlan.updateMany({ where: { sourceFollowupId: { not: null } }, data: { sourceFollowupId: null } });
@@ -392,7 +392,7 @@ describe("Program reporting projection boundary (PostgreSQL)", () => {
     const programA = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
-    await recordPatientProgramServiceOneRoutine(owner.actor, {
+    await recordPatientProgramRoundToolRoutine(owner.actor, {
       patientProgramId: programA.patientProgramId,
     });
     await createGoalPlanForProgram(owner.actor, goalInput(programA.patientProgramId));
@@ -437,7 +437,7 @@ describe("Program reporting projection boundary (PostgreSQL)", () => {
     });
     await createGoalPlanForProgram(owner.actor, goalInput(programB.patientProgramId, "แผนของ Program B"));
     // ความฝันของฉัน is a round 3 result (SR-D11).
-    await recordPatientProgramServiceOneDreamCard(owner.actor, {
+    await recordPatientProgramRoundToolDreamCard(owner.actor, {
       patientProgramId: programB.patientProgramId,
       dream: "ข้อมูลของ Program B",
     });
@@ -479,7 +479,7 @@ describe("Program reporting projection boundary (PostgreSQL)", () => {
         state: "PRESENT",
         measurements: { weight: { state: "RECORDED", value: 72.5 } },
       },
-      serviceOne: {
+      roundTools: {
         routine: { state: "PRESENT", recorded: true },
         floatingChart: { state: "MISSING", recorded: false },
         dreamCard: { state: "MISSING", recorded: false },
@@ -502,7 +502,7 @@ describe("Program reporting projection boundary (PostgreSQL)", () => {
     expect(programBReport).toMatchObject({
       patientProgramId: programB.patientProgramId,
       linkedBaseline: { state: "MISSING", reason: "PROGRAM_HAS_NO_LINKED_BASELINE" },
-      serviceOne: {
+      roundTools: {
         routine: { state: "MISSING" },
         dreamCard: { state: "PRESENT", recorded: true },
       },

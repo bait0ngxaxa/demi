@@ -46,7 +46,7 @@ const {
   recordPatientProgramRoundVitalsAction,
 } = await import("@/modules/patient-program-rounds/transport/server-actions");
 const { submitScreeningAction } = await import("@/modules/screening/transport/server-actions");
-const serviceOneActions = await import("@/modules/patient-program/transport/patient-program-service-one-server-actions");
+const roundToolActions = await import("@/modules/patient-program/transport/patient-program-round-tool-server-actions");
 const { submitGoalPlanForProgramAction } = await import("@/modules/goals/transport/server-actions");
 const { createFollowupAction, createFollowupForProgramAction } = await import("@/modules/followups/transport/server-actions");
 const { createPatientFinalAssessmentAction } = await import("@/modules/patient-final-assessment/transport/server-actions");
@@ -159,15 +159,15 @@ async function cleanup(): Promise<void> {
   await clearProgramRoundCompletions((await prisma.patientProgram.findMany({ where: programWhere, select: { id: true } })).map((program) => program.id));
   await prisma.patientProgramRoundActivity.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientProgramRoundVitals.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOneRoutineEntry.deleteMany({ where: { routine: { patientProgram: programWhere } } });
-  await prisma.patientProgramServiceOneRoutine.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOneFloatingChart.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOneDreamCard.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOneConfidence.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOneHealthChoice.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOneMicroHabit.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOneMyChange.deleteMany({ where: { patientProgram: programWhere } });
-  await prisma.patientProgramServiceOnePlanReview.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundRoutineEntry.deleteMany({ where: { routine: { patientProgram: programWhere } } });
+  await prisma.patientProgramRoundRoutine.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundFloatingChart.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundDreamCard.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundConfidence.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundHealthChoice.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundMicroHabit.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundMyChange.deleteMany({ where: { patientProgram: programWhere } });
+  await prisma.patientProgramRoundPlanReview.deleteMany({ where: { patientProgram: programWhere } });
   await prisma.patientFollowupActivityProgress.deleteMany({ where: { followup: programWhere } });
   await prisma.patientGoalPlan.updateMany({ where: programWhere, data: { sourceFollowupId: null } });
   await prisma.patientFollowup.deleteMany({ where: programWhere });
@@ -310,18 +310,18 @@ describe("report pipeline end to end (P1 Part D)", () => {
       })), `complete round ${roundNumber}`);
     };
     const ruler = async (roundNumber: number, score: number): Promise<void> => {
-      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneConfidenceAction(IDLE, form({
+      expectSuccess(await roundToolActions.recordPatientProgramRoundToolConfidenceAction(IDLE, form({
         patientProgramId: programId, roundNumber, score, improvementPlan: "ทดสอบ",
       })), `round ${roundNumber} ruler`);
     };
     // G-D2/G-D3: the booklet records, posted through their server actions.
     const healthChoice = async (roundNumber: number, choice: string): Promise<void> => {
-      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneHealthChoiceAction(IDLE, form({
+      expectSuccess(await roundToolActions.recordPatientProgramRoundToolHealthChoiceAction(IDLE, form({
         patientProgramId: programId, roundNumber, choice, importantNow: "ทดสอบสิ่งที่สำคัญ", contactChannels: "OSM",
       })), `round ${roundNumber} health choice`);
     };
     const microHabit = async (roundNumber: number): Promise<void> => {
-      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneMicroHabitAction(IDLE, form({
+      expectSuccess(await roundToolActions.recordPatientProgramRoundToolMicroHabitAction(IDLE, form({
         patientProgramId: programId, roundNumber, goal: "ทดสอบแกว่งแขน 15 นาที", targetDate: today, contractMade: "true",
       })), `round ${roundNumber} micro-habit`);
     };
@@ -330,12 +330,12 @@ describe("report pipeline end to end (P1 Part D)", () => {
       const texts = roundNumber === 1
         ? { currentText: "ทดสอบเหนื่อยง่าย", futureText: "ทดสอบเดินไม่เจ็บเข่า" }
         : { threeMonthsLaterText: "ทดสอบรอบเอวลดลง" };
-      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneMyChangeAction(IDLE, form({
+      expectSuccess(await roundToolActions.recordPatientProgramRoundToolMyChangeAction(IDLE, form({
         patientProgramId: programId, roundNumber, ...texts,
       })), `round ${roundNumber} my change`);
     };
     const routine = async (roundNumber: number): Promise<void> => {
-      expectSuccess(await serviceOneActions.recordPatientProgramServiceOneRoutineAction(IDLE, form({
+      expectSuccess(await roundToolActions.recordPatientProgramRoundToolRoutineAction(IDLE, form({
         patientProgramId: programId,
         roundNumber,
         routineDate: today,
@@ -367,7 +367,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
       instrument: "PROMS",
       "proms-1": 5, "proms-2": 4, "proms-3": 5, "proms-4": 5,
     })), "round 1 PROMs");
-    expectSuccess(await serviceOneActions.recordPatientProgramServiceOneFloatingChartAction(IDLE, form({ patientProgramId: programId, roundNumber: 1, ...floatingChartScores, summary: "ทดสอบกราฟวัดลอยจม" })), "floating chart");
+    expectSuccess(await roundToolActions.recordPatientProgramRoundToolFloatingChartAction(IDLE, form({ patientProgramId: programId, roundNumber: 1, ...floatingChartScores, summary: "ทดสอบกราฟวัดลอยจม" })), "floating chart");
     await routine(1);
     // G-D6: round 1 chooses ทาง B and sets a micro-habit; the ruler moved to round 2.
     await healthChoice(1, "B");
@@ -391,7 +391,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
       ]),
     })), "round 2 Goal Plan");
     const firstPlanId = String(firstPlan.goalPlanId);
-    expectSuccess(await serviceOneActions.recordPatientProgramServiceOnePlanReviewAction(IDLE, form({
+    expectSuccess(await roundToolActions.recordPatientProgramRoundToolPlanReviewAction(IDLE, form({
       patientProgramId: programId, roundNumber: 2, followedPlan: "true", whatHappened: "ทดสอบทำได้บ้างบางวัน", planAdjusted: "true",
     })), "round 2 plan review");
     // G-D7: the earliest ruler (round 2, 5) is the report's Before score, not the Baseline score (6) nor round 3's.
@@ -427,7 +427,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
     ] });
     await ruler(3, 6);
     // SR-D11: ความฝันของฉัน is recorded in round 3.
-    expectSuccess(await serviceOneActions.recordPatientProgramServiceOneDreamCardAction(IDLE, form({ patientProgramId: programId, roundNumber: 3, dream: "ทดสอบการ์ดความฝัน", weeklyGoal: "ทดสอบเป้าหมายสัปดาห์นี้" })), "dream card");
+    expectSuccess(await roundToolActions.recordPatientProgramRoundToolDreamCardAction(IDLE, form({ patientProgramId: programId, roundNumber: 3, dream: "ทดสอบการ์ดความฝัน", weeklyGoal: "ทดสอบเป้าหมายสัปดาห์นี้" })), "dream card");
     await completeRound(3);
     const adjustingFollowupId = await followup({ sourceGoalPlanId: firstPlanId, bloodSugar: 140, weight: 76, planAdjusted: true, hasObstacle: false, progress: [
       { goalActivityCode: "reduce_rice", status: "DONE", achievedDays: 5 },
@@ -444,7 +444,7 @@ describe("report pipeline end to end (P1 Part D)", () => {
       ]),
     })), "round 4 adjusted Goal Plan v2");
     const adjustedPlanId = String(adjustedPlan.goalPlanId);
-    expectSuccess(await serviceOneActions.recordPatientProgramServiceOneFloatingChartAction(IDLE, form({ patientProgramId: programId, roundNumber: 4, ...floatingChartScores, summary: "ทดสอบกราฟครั้งที่ 4" })), "round 4 floating chart");
+    expectSuccess(await roundToolActions.recordPatientProgramRoundToolFloatingChartAction(IDLE, form({ patientProgramId: programId, roundNumber: 4, ...floatingChartScores, summary: "ทดสอบกราฟครั้งที่ 4" })), "round 4 floating chart");
     await routine(4);
     // G-D2: ทางเลือกสุขภาพ is chosen again in round 4.
     await healthChoice(4, "C");

@@ -27,16 +27,16 @@ vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({
   skipPatientProgramRoundStepAction: vi.fn(),
   unskipPatientProgramRoundStepAction: vi.fn(),
 }));
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({
-  associatePatientProgramServiceOneArtifactAction: vi.fn(),
-  recordPatientProgramServiceOneConfidenceAction: vi.fn(),
-  recordPatientProgramServiceOneDreamCardAction: vi.fn(),
-  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
-  recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
-  recordPatientProgramServiceOneMyChangeAction: vi.fn(),
-  recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
-  recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
-  recordPatientProgramServiceOneRoutineAction: vi.fn(),
+vi.mock("@/modules/patient-program/transport/patient-program-round-tool-server-actions", () => ({
+  associatePatientProgramRoundToolArtifactAction: vi.fn(),
+  recordPatientProgramRoundToolConfidenceAction: vi.fn(),
+  recordPatientProgramRoundToolDreamCardAction: vi.fn(),
+  recordPatientProgramRoundToolHealthChoiceAction: vi.fn(),
+  recordPatientProgramRoundToolMicroHabitAction: vi.fn(),
+  recordPatientProgramRoundToolMyChangeAction: vi.fn(),
+  recordPatientProgramRoundToolPlanReviewAction: vi.fn(),
+  recordPatientProgramRoundToolFloatingChartAction: vi.fn(),
+  recordPatientProgramRoundToolRoutineAction: vi.fn(),
 }));
 
 import { ProgramRoundsOverviewView } from "./program-rounds-overview-view";
@@ -90,14 +90,14 @@ function record(overrides: Record<string, unknown> = {}): ProgramRoundRecord {
     roundCompletions: [],
     roundStepSkips: [],
     screeningAssessments: [],
-    serviceOneRoutines: [],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundRoutines: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     goalPlans: [],
     followups: [],
     finalAssessment: null,
@@ -125,7 +125,7 @@ function renderDetail(
 it("labels patient-recorded evidence in the staff round timeline", () => {
   const markup = renderDetail(1, "HEALTH_CHOICE", {
     patientHospitalRelationship: { patientProfile: { person: { user: { id: "patient-user" } } } },
-    serviceOneHealthChoices: [{ roundNumber: 1, choice: "B", importantNow: null, concerns: null, helperName: null, nextTalkDate: null, contactChannels: [], recordedAt: at, recordedByUser: { id: "patient-user", person: { givenName: "ผู้ป่วย", familyName: null } }, serviceOneArtifactAssociation: null }],
+    roundHealthChoices: [{ roundNumber: 1, choice: "B", importantNow: null, concerns: null, helperName: null, nextTalkDate: null, contactChannels: [], recordedAt: at, recordedByUser: { id: "patient-user", person: { givenName: "ผู้ป่วย", familyName: null } }, roundToolArtifact: null }],
   });
   expect(markup).toContain("ผู้ป่วยบันทึกเอง");
   expect(markup).not.toContain("คุณบันทึกแล้ว");
@@ -136,7 +136,7 @@ describe("round overview cards", () => {
     const markup = renderToStaticMarkup(
       createElement(ProgramRoundsOverviewView, {
         overview: {
-          ...buildProgramRoundsOverview(record({ roundCompletions: [completion(1)], serviceOneConfidences: [] })),
+          ...buildProgramRoundsOverview(record({ roundCompletions: [completion(1)], roundConfidences: [] })),
           patientDisplayName: "สมชาย ผู้ป่วย",
         },
       }),
@@ -252,7 +252,7 @@ describe("round stepper (SR-D7)", () => {
   it("records round 2 ทบทวนแผนสุขภาพ in its own staff form beside the round-1 plan (G-D4)", () => {
     const markup = renderDetail(2, "HEALTH_PLAN_REVIEW", {
       roundCompletions: [completion(1)],
-      serviceOneMicroHabits: [{ roundNumber: 1, goal: "ดื่มกาแฟดำ", targetDate: at, contractMade: true, companionName: null, recordedAt: at, recordedByUser: recorder, serviceOneArtifactAssociation: null }],
+      roundMicroHabits: [{ roundNumber: 1, goal: "ดื่มกาแฟดำ", targetDate: at, contractMade: true, companionName: null, recordedAt: at, recordedByUser: recorder, roundToolArtifact: null }],
     });
 
     expect(markup).toContain("แผนจากครั้งที่ 1");
@@ -267,7 +267,7 @@ describe("round stepper (SR-D7)", () => {
   it("points the round-2 completion blocker at its Goal Plan item (owner rule 2026-11-14, G-D5)", () => {
     const markup = renderDetail(2, "SUMMARY", {
       roundCompletions: [completion(1)],
-      serviceOneConfidences: [{ roundNumber: 2, score: 6, improvementPlan: null, recordedAt: at, recordedByUser: recorder }],
+      roundConfidences: [{ roundNumber: 2, score: 6, improvementPlan: null, recordedAt: at, recordedByUser: recorder }],
     });
 
     expect(markup).toContain("ต้องสร้างแผนสุขภาพก่อนจบบริการครั้งที่ 2");
@@ -338,7 +338,7 @@ describe("round stepper (SR-D7)", () => {
     const skips = ["VITALS", "HEALTH_PLAN_REVIEW", "ROUTINE"].map((stepCode) => ({
       roundNumber: 5, planItemId: `plan-5-${stepCode}`, stepCode, reasonCode: "PATIENT_DECLINED", note: null, createdAt: at, skippedByUser: recorder,
     }));
-    const ready = renderDetail(5, "SUMMARY", { roundCompletions: [1, 2, 3, 4].map(completion), roundStepSkips: skips, serviceOneRoutines: [{ id: "routine-5", roundNumber: 5, routineDate: null, entries: [], recordedAt: at, recordedByUser: recorder }] });
+    const ready = renderDetail(5, "SUMMARY", { roundCompletions: [1, 2, 3, 4].map(completion), roundStepSkips: skips, roundRoutines: [{ id: "routine-5", roundNumber: 5, routineDate: null, entries: [], recordedAt: at, recordedByUser: recorder }] });
     expect(ready).toContain("ผู้ป่วยปฏิเสธ");
     expect(ready).toContain("จบบริการครั้งที่ 5");
     expect(ready).toContain(`value="${nonces.completion}"`);

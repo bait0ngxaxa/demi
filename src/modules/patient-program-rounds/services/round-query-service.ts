@@ -21,11 +21,11 @@ import {
 import { resolvePatientProgramAccessContext } from "@/modules/patient-program/services/patient-program-access-service";
 import { patientProgramIdSchema } from "@/modules/patient-program/schemas/patient-program-schemas";
 import {
-  patientProgramServiceOneSelect,
-  toPatientProgramServiceOneProjection,
-  withoutPatientProgramServiceOneRecorders,
-  type PatientProgramServiceOneProjection,
-} from "@/modules/patient-program/services/patient-program-service-one-query-service";
+  patientProgramRoundToolSelect,
+  toPatientProgramRoundToolProjection,
+  withoutPatientProgramRoundToolRecorders,
+  type PatientProgramRoundToolProjection,
+} from "@/modules/patient-program/services/patient-program-round-tool-query-service";
 import { ApplicationError, NotFoundError } from "@/shared/errors/application-error";
 import type { PreviousServiceDate } from "@/shared/time/service-date-warnings";
 
@@ -42,7 +42,7 @@ import {
   isValidRoundNumber,
   roundTitle,
   ROUND_TOOLS,
-  SERVICE_ONE_HOME_ROUND,
+  DEFAULT_TOOL_ROUND,
   toFollowupRoundNumber,
   toProgramRoundNumber,
 } from "../domain/round-catalog";
@@ -206,7 +206,7 @@ export type ProgramRoundDetail = {
    * null when none is recorded yet. `achievement` is null when the Follow-up cannot be scored (BR-04).
    */
   followupSummary: RoundFollowupSummary | null;
-  serviceOne: PatientProgramServiceOneProjection;
+  roundTools: PatientProgramRoundToolProjection;
   /** R2-C: the Program screening answering each step; a legacy combined screening answers both. */
   screenings: Readonly<Record<"PAM" | "PROMS", { id: string; combined: boolean } | null>>;
   /** Rounds 3-12: the round's Follow-up plan review answers (R2-F), when recorded. */
@@ -334,7 +334,7 @@ export const programRoundSelect = {
     orderBy: { submittedAt: "asc" },
     select: { id: true, instrument: true, submittedAt: true, conductedByUser: recorderSelect },
   },
-  ...patientProgramServiceOneSelect,
+  ...patientProgramRoundToolSelect,
   goalPlans: {
     orderBy: { roundNumber: "asc" },
     take: 50,
@@ -466,13 +466,13 @@ function adjustedPlanFor(program: ProgramRoundRecord, followupId: string) {
 }
 
 const PER_ROUND_TOOL_RECORDS = {
-  CONFIDENCE_RULER: "serviceOneConfidences",
-  ROUTINE: "serviceOneRoutines",
-  FLOATING_CHART: "serviceOneFloatingCharts",
-  DREAM_CARD: "serviceOneDreamCards",
-  HEALTH_CHOICE: "serviceOneHealthChoices",
-  MICRO_HABIT: "serviceOneMicroHabits",
-  MY_CHANGE: "serviceOneMyChanges",
+  CONFIDENCE_RULER: "roundConfidences",
+  ROUTINE: "roundRoutines",
+  FLOATING_CHART: "roundFloatingCharts",
+  DREAM_CARD: "roundDreamCards",
+  HEALTH_CHOICE: "roundHealthChoices",
+  MICRO_HABIT: "roundMicroHabits",
+  MY_CHANGE: "roundMyChanges",
 } as const satisfies Record<PerRoundToolCode, keyof ProgramRoundRecord>;
 
 /** Which vitals measurements of a record hold a value. */
@@ -489,8 +489,8 @@ function screeningFor(program: ProgramRoundRecord, step: "PAM" | "PROMS") {
  * R2-G: ตารางชีวิตของฉัน is done with at least one row or a photo of the paper page. A routine recorded
  * before R2 (no date) stays done as recorded.
  */
-function routineIsComplete(routine: ProgramRoundRecord["serviceOneRoutines"][number]): boolean {
-  return routine.routineDate === null || routine.entries.length > 0 || routine.serviceOneArtifactAssociation !== null;
+function routineIsComplete(routine: ProgramRoundRecord["roundRoutines"][number]): boolean {
+  return routine.routineDate === null || routine.entries.length > 0 || routine.roundToolArtifact !== null;
 }
 
 /** Plain facts for the shared status computation (SR-D1); every view and the completion guard use it. */
@@ -510,7 +510,7 @@ export function buildProgramRoundFacts(
       tool,
       Object.fromEntries(
         program[key]
-          .filter((record) => key !== "serviceOneRoutines" || routineIsComplete(record as ProgramRoundRecord["serviceOneRoutines"][number]))
+          .filter((record) => key !== "roundRoutines" || routineIsComplete(record as ProgramRoundRecord["roundRoutines"][number]))
           .map((record) => [record.roundNumber, evidence(record.recordedAt, record.recordedByUser)]),
       ),
     ]),
@@ -538,7 +538,7 @@ export function buildProgramRoundFacts(
   }
 
   const firstGoalPlan = program.goalPlans[0] ?? null;
-  const roundTwoPlanReview = program.serviceOnePlanReviews[0] ?? null;
+  const roundTwoPlanReview = program.roundPlanReviews[0] ?? null;
   const pathReview = program.roundActivities.find(
     (entry) => entry.roundNumber >= MIN_HEALTH_PATH_REVIEW_ROUND && entry.toolCode === "HEALTH_PATH",
   );
@@ -552,7 +552,7 @@ export function buildProgramRoundFacts(
       (["PAM", "PROMS"] as const).map((step) => {
         const screening = screeningFor(program, step);
 
-        return [step, screening ? { ...evidence(screening.submittedAt, screening.conductedByUser), recordedRoundNumber: program.roundActivities.find((entry) => entry.toolCode === step && entry.linkedRecordId === screening.id)?.roundNumber ?? SERVICE_ONE_HOME_ROUND } : null];
+        return [step, screening ? { ...evidence(screening.submittedAt, screening.conductedByUser), recordedRoundNumber: program.roundActivities.find((entry) => entry.toolCode === step && entry.linkedRecordId === screening.id)?.roundNumber ?? DEFAULT_TOOL_ROUND } : null];
       }),
     ) as ProgramRoundFacts["screenings"],
     roundVitals: Object.fromEntries(
@@ -788,8 +788,8 @@ function buildHealthPath(
   options: RoundReadOptions,
 ): RoundHealthPathRow[] {
   const rounds =
-    roundNumber === SERVICE_ONE_HOME_ROUND
-      ? [SERVICE_ONE_HOME_ROUND]
+    roundNumber === DEFAULT_TOOL_ROUND
+      ? [DEFAULT_TOOL_ROUND]
       : roundNumber >= MIN_HEALTH_PATH_REVIEW_ROUND
         ? Array.from({ length: roundNumber }, (_, index) => index + 1)
         : [];
@@ -807,7 +807,7 @@ function buildExtras(
   roundNumber: number,
   options: RoundReadOptions,
 ): { extraActivities: RoundExtraActivity[]; extraOptions: ("PAM" | "PROMS")[] } {
-  if (roundNumber === SERVICE_ONE_HOME_ROUND) {
+  if (roundNumber === DEFAULT_TOOL_ROUND) {
     return { extraActivities: [], extraOptions: [] };
   }
 
@@ -942,9 +942,9 @@ export function buildProgramRoundDetail(
       status.writable &&
       followup === null &&
       status.steps.some((step) => step.code === "VITALS" || step.code === "HEALTH_PLAN_REVIEW"),
-    serviceOne: options.recorderNames
-      ? toPatientProgramServiceOneProjection(program, roundNumber)
-      : withoutPatientProgramServiceOneRecorders(toPatientProgramServiceOneProjection(program, roundNumber)),
+    roundTools: options.recorderNames
+      ? toPatientProgramRoundToolProjection(program, roundNumber)
+      : withoutPatientProgramRoundToolRecorders(toPatientProgramRoundToolProjection(program, roundNumber)),
     screenings: {
       PAM: toScreeningLink(screeningFor(program, "PAM")),
       PROMS: toScreeningLink(screeningFor(program, "PROMS")),

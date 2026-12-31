@@ -25,7 +25,7 @@ const prisma = getPrisma();
 let sequence = 0;
 
 async function clearDatabase(): Promise<void> {
-  await prisma.patientProgramServiceOneArtifactAssociation.deleteMany();
+  await prisma.patientProgramRoundToolArtifact.deleteMany();
   await prisma.patientEvidenceArtifact.deleteMany();
   await prisma.patientFollowupActivityProgress.deleteMany();
   // Adjusted Goal Plans reference Follow-ups that may reference Goal Plans; clear the link first.

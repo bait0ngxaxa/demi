@@ -22,11 +22,11 @@ import {
   type PatientProgramPatientSummary,
 } from "./patient-program-access-service";
 import {
-  patientProgramServiceOneSelect,
-  toPatientProgramServiceOneRounds,
-  withoutPatientProgramServiceOneRecorders,
-  type PatientProgramServiceOneRoundProjection,
-} from "./patient-program-service-one-query-service";
+  patientProgramRoundToolSelect,
+  toPatientProgramRoundToolRounds,
+  withoutPatientProgramRoundToolRecorders,
+  type PatientProgramRoundToolsProjection,
+} from "./patient-program-round-tool-query-service";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 export const PATIENT_PROGRAM_HISTORY_LIMIT = 50;
@@ -71,8 +71,8 @@ export type PatientProgramPageOptions = {
 export type PatientProgramDetail = PatientProgramProjection & {
   patient: PatientProgramPatientSummary;
   canManage: boolean;
-  /** SR-D8: Service 1 results per round that lists a tool. */
-  serviceOne: PatientProgramServiceOneRoundProjection[];
+  /** SR-D8: round tool results per round that lists a tool. */
+  roundTools: PatientProgramRoundToolsProjection[];
 };
 
 export const patientProgramSelect = {
@@ -104,7 +104,7 @@ export const patientProgramSelect = {
 export const patientProgramDetailSelect = {
   rounds: { orderBy: { roundNumber: "asc" }, select: { roundNumber: true, planItems: { where: { removedAt: null }, select: { stepCode: true } } } },
   ...patientProgramSelect,
-  ...patientProgramServiceOneSelect,
+  ...patientProgramRoundToolSelect,
 } satisfies Prisma.PatientProgramSelect;
 
 type PatientProgramRecord = Prisma.PatientProgramGetPayload<{
@@ -249,15 +249,15 @@ export async function getPatientProgramDetail(
       throw new NotFoundError();
     }
 
-    const serviceOne = toPatientProgramServiceOneRounds(record, record.rounds);
+    const roundTools = toPatientProgramRoundToolRounds(record, record.rounds);
 
     return {
       ...toProjection(record),
       patient: access.patient,
       canManage: getCanManage(access.actor, access.target),
-      serviceOne: access.actor.roles.includes(Role.PATIENT)
-        ? serviceOne.map(withoutPatientProgramServiceOneRecorders)
-        : serviceOne,
+      roundTools: access.actor.roles.includes(Role.PATIENT)
+        ? roundTools.map(withoutPatientProgramRoundToolRecorders)
+        : roundTools,
     };
   } catch (error: unknown) {
     if (error instanceof ApplicationError) {

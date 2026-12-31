@@ -19,7 +19,7 @@ export type RoundStepKind =
   | "SCREENING"
   | "GOAL_PLAN"
   | "FOLLOWUP_REVIEW"
-  /** G-D4: round 2 "ทบทวนแผนสุขภาพ", answered by its own staff record (PatientProgramServiceOnePlanReview). */
+  /** G-D4: round 2 "ทบทวนแผนสุขภาพ", answered by its own staff record (PatientProgramRoundPlanReview). */
   | "PLAN_REVIEW_RECORD"
   | "DERIVED"
   | "CUSTOM";
@@ -288,7 +288,7 @@ export type ProgramRoundFacts = {
   followups: Partial<Record<number, RoundFollowupFact>>;
   tools: Readonly<Record<PerRoundToolCode, Partial<Record<number, RoundStepEvidence>>>>;
   firstGoalPlan: RoundStepEvidence | null;
-  /** G-D4: the round-2 ทบทวนแผนสุขภาพ record (PatientProgramServiceOnePlanReview). */
+  /** G-D4: the round-2 ทบทวนแผนสุขภาพ record (PatientProgramRoundPlanReview). */
   roundTwoPlanReview?: RoundStepEvidence | null;
   healthPathReviewed: RoundStepEvidence | null;
   healthPathReviews?: Partial<Record<number, RoundStepEvidence>>;

@@ -80,14 +80,14 @@ function program(overrides: Record<string, unknown> = {}): ProgramRoundRecord {
     roundCompletions: [],
     roundStepSkips: [],
     screeningAssessments: [],
-    serviceOneRoutines: [],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundRoutines: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     goalPlans: [],
     followups: [],
     finalAssessment: null,
@@ -117,7 +117,7 @@ function tool(roundNumber: number, overrides: Record<string, unknown> = {}): Rec
     roundNumber,
     recordedAt: at,
     recordedByUser: recorder,
-    serviceOneArtifactAssociation: null,
+    roundToolArtifact: null,
     summary: null,
     description: null,
     dream: null,
@@ -204,7 +204,7 @@ describe("round overview read model (SR-D1)", () => {
   });
 
   it("shows one recorded item as กำลังทำ 1/y, never complete", () => {
-    const overview = buildProgramRoundsOverview(program({ serviceOneHealthChoices: [tool(1, { choice: "B", contactChannels: [] })] }));
+    const overview = buildProgramRoundsOverview(program({ roundHealthChoices: [tool(1, { choice: "B", contactChannels: [] })] }));
 
     expect(overview.rounds[0]).toMatchObject({ state: "IN_PROGRESS", resolvedItems: 1, totalItems: 15, completedAt: null });
   });
@@ -305,8 +305,8 @@ describe("round detail read model", () => {
       screeningAssessments: [
         { id: "ffffffff-ffff-4fff-8fff-000000000001", instrument: "COMBINED", submittedAt: at, conductedByUser: recorder },
       ],
-      serviceOneFloatingCharts: [tool(1)],
-      serviceOneConfidences: [tool(1)],
+      roundFloatingCharts: [tool(1)],
+      roundConfidences: [tool(1)],
     });
     expect(buildProgramRoundDetail(almost, 1, patient, staff).status.canComplete).toBe(true);
 
@@ -323,7 +323,7 @@ describe("round detail read model", () => {
 
   it("lets a recorded result replace a skip (SR-D3)", () => {
     const record = program({
-      serviceOneMicroHabits: [tool(1, { goal: "ดื่มกาแฟดำ", targetDate: at, contractMade: false, companionName: null })],
+      roundMicroHabits: [tool(1, { goal: "ดื่มกาแฟดำ", targetDate: at, contractMade: false, companionName: null })],
       roundStepSkips: [
         { roundNumber: 1, planItemId: "plan-1-MICRO_HABIT", stepCode: "MICRO_HABIT", reasonCode: "PATIENT_UNABLE", note: null, createdAt: at, skippedByUser: recorder },
       ],
@@ -333,16 +333,16 @@ describe("round detail read model", () => {
   });
 
   it("keeps per-round results apart: a round 2 ruler is not the round 1 ruler (SR-D8)", () => {
-    const record = program({ roundCompletions: [completion(1)], serviceOneConfidences: [tool(1, { score: 4 })] });
+    const record = program({ roundCompletions: [completion(1)], roundConfidences: [tool(1, { score: 4 })] });
     const roundTwo = buildProgramRoundDetail(record, 2, patient, staff);
 
     expect(stepStatuses(record, 2).CONFIDENCE_RULER).toBe("TODO");
-    expect(roundTwo.serviceOne.confidence.recorded).toBe(false);
-    expect(buildProgramRoundDetail(record, 1, patient, staff).serviceOne.confidence.score).toBe(4);
+    expect(roundTwo.roundTools.confidence.recorded).toBe(false);
+    expect(buildProgramRoundDetail(record, 1, patient, staff).roundTools.confidence.score).toBe(4);
   });
 
   it("puts ความฝันของฉัน in round 3 only (SR-D11)", () => {
-    const record = program({ roundCompletions: [completion(1), completion(2)], serviceOneDreamCards: [tool(3)] });
+    const record = program({ roundCompletions: [completion(1), completion(2)], roundDreamCards: [tool(3)] });
 
     expect(Object.keys(stepStatuses(record, 1))).not.toContain("DREAM_CARD");
     expect(stepStatuses(record, 3).DREAM_CARD).toBe("DONE");
@@ -364,9 +364,9 @@ describe("round detail read model", () => {
     const base = { roundCompletions: [completion(1), completion(2)], goalPlans: [goalPlan(1, planId)] };
 
     expect(stepStatuses(program(base), 2)).toMatchObject({ HEALTH_PLAN_REVIEW: "TODO", HEALTHY_PLAN: "DONE" });
-    const reviewed = program({ ...base, serviceOnePlanReviews: [tool(2, { followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: false, adjustmentNote: null })] });
+    const reviewed = program({ ...base, roundPlanReviews: [tool(2, { followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: false, adjustmentNote: null })] });
     expect(stepStatuses(reviewed, 2)).toMatchObject({ HEALTH_PLAN_REVIEW: "DONE", HEALTHY_PLAN: "DONE" });
-    expect(buildProgramRoundDetail(reviewed, 2, patient, staff).serviceOne.planReview).toMatchObject({ recorded: true, followedPlan: true, planAdjusted: false });
+    expect(buildProgramRoundDetail(reviewed, 2, patient, staff).roundTools.planReview).toMatchObject({ recorded: true, followedPlan: true, planAdjusted: false });
     expect(stepStatuses(program({ ...base, followups: [followup(1)] }), 3)).toMatchObject({
       VITALS: "DONE",
       HEALTH_PLAN_REVIEW: "DONE",
@@ -704,7 +704,7 @@ describe("round facts from the booklet forms", () => {
     const opened = { roundCompletions: [completion(1), completion(2), completion(3), completion(4)] };
     const dated = { routineDate: new Date("2026-10-20T00:00:00.000Z") };
     const status = (routine: Record<string, unknown>) =>
-      stepStatuses(program({ ...opened, serviceOneRoutines: [tool(5, routine)] }), 5).ROUTINE;
+      stepStatuses(program({ ...opened, roundRoutines: [tool(5, routine)] }), 5).ROUTINE;
 
     expect(status({ ...dated, entries: [] })).toBe("TODO");
     expect(status({ ...dated, entries: [{ timeText: "06:00", activity: "ตื่นนอน", adjustment: null }] })).toBe("DONE");
@@ -712,7 +712,7 @@ describe("round facts from the booklet forms", () => {
       status({
         ...dated,
         entries: [],
-        serviceOneArtifactAssociation: {
+        roundToolArtifact: {
           createdAt: at,
           patientEvidenceArtifact: { id: "ffffffff-ffff-4fff-8fff-000000000009", mediaType: "image/jpeg", byteSize: 1, createdAt: at },
         },

@@ -106,7 +106,7 @@ function pageArtifact(id: string, overrides: Partial<PatientEvidencePageArtifact
     caption: null,
     createdAt: new Date("2026-08-17T06:00:00.000Z"),
     creator: { id: actor.userId, displayName: "ผู้ บันทึก" },
-    serviceOneAssociated: false,
+    roundToolAssociated: false,
     canRemove: false,
     ...overrides,
   };
@@ -165,7 +165,7 @@ describe("Patient Evidence page workflow", () => {
         artifacts: [
           pageArtifact(removable, { canRemove: true }),
           pageArtifact(notRemovable),
-          pageArtifact(associated, { serviceOneAssociated: true }),
+          pageArtifact(associated, { roundToolAssociated: true }),
         ],
       }),
     );

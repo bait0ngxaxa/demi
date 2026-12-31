@@ -121,14 +121,14 @@ function report(overrides: Partial<ProgramReportingProjection> = {}): ProgramRep
       state: "MISSING",
       reason: "PROGRAM_HAS_NO_LINKED_BASELINE",
     },
-    serviceOne: {
-      routine: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-      floatingChart: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-      dreamCard: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-      confidence: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-      healthChoice: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-      microHabit: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-      planReview: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
+    roundTools: {
+      routine: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+      floatingChart: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+      dreamCard: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+      confidence: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+      healthChoice: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+      microHabit: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+      planReview: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
     },
     goalPlans: page([]),
     followups: page([]),
@@ -364,10 +364,10 @@ describe("Program factual report presentation", () => {
     expect(markup).not.toContain("ค่าหลัง");
   });
 
-  it("renders neutral missing states and safe Service 1 metadata only", () => {
+  it("renders neutral missing states and safe round tool metadata only", () => {
     const markup = renderReport(
       report({
-        serviceOne: {
+        roundTools: {
           routine: {
             state: "PRESENT",
             recorded: true,
@@ -381,12 +381,12 @@ describe("Program factual report presentation", () => {
               associatedAt: recordedAt,
             },
           },
-          floatingChart: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-          dreamCard: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-          confidence: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-          healthChoice: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-          microHabit: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
-          planReview: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_SERVICE_ONE_RECORD" },
+          floatingChart: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+          dreamCard: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+          confidence: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+          healthChoice: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+          microHabit: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
+          planReview: { state: "MISSING", recorded: false, reason: "PROGRAM_HAS_NO_ROUND_TOOL_RECORD" },
         },
       }),
     );

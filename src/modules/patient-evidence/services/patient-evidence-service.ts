@@ -64,8 +64,8 @@ export type PatientEvidenceRemoveResult = {
   removedAt: Date;
 };
 
-/** N4 (ADR-0034): Service 1 completeness reads the associated photo, and the activity photo cannot be replaced. */
-export const PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE =
+/** N4 (ADR-0034): Round tool completeness reads the associated photo, and the activity photo cannot be replaced. */
+export const PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE =
   "รูปนี้แนบเป็นหลักฐานของกิจกรรม Service 1 แล้ว จึงลบจากหน้านี้ไม่ได้";
 export const PATIENT_EVIDENCE_ALREADY_REMOVED_MESSAGE = "รูปหลักฐานนี้ถูกลบไปแล้ว";
 export const PATIENT_EVIDENCE_REMOVAL_CHANGED_MESSAGE = "รูปหลักฐานนี้มีการเปลี่ยนแปลง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง";
@@ -320,7 +320,7 @@ async function removeInTransaction(
       storageObjectKey: true,
       createdByUserId: true,
       removedAt: true,
-      serviceOneArtifactAssociation: { select: { id: true } },
+      roundToolArtifact: { select: { id: true } },
     },
   });
 
@@ -342,8 +342,8 @@ async function removeInTransaction(
     throw new ConflictError(PATIENT_EVIDENCE_ALREADY_REMOVED_MESSAGE);
   }
 
-  if (artifact.serviceOneArtifactAssociation !== null) {
-    throw new ConflictError(PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE);
+  if (artifact.roundToolArtifact !== null) {
+    throw new ConflictError(PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE);
   }
 
   const updated = await transaction.patientEvidenceArtifact.updateMany({

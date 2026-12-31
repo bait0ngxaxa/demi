@@ -1,22 +1,22 @@
 // @vitest-environment jsdom
-// Form ↔ server contract: every Service 1 form, and the evidence association the attachment control
-// builds, post exactly what the Service 1 allow-lists, build*Input parsers and request schemas accept.
+// Form ↔ server contract: every round tool form, and the evidence association the attachment control
+// builds, post exactly what the round tool allow-lists, build*Input parsers and request schemas accept.
 import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  patientProgramServiceOneArtifactAssociationRequestSchema,
-  patientProgramServiceOneConfidenceRequestSchema,
-  patientProgramServiceOneDreamCardRequestSchema,
-  patientProgramServiceOneFloatingChartRequestSchema,
-  patientProgramServiceOneHealthChoiceRequestSchema,
-  patientProgramServiceOneMicroHabitRequestSchema,
-  patientProgramServiceOneMyChangeRequestSchema,
-  patientProgramServiceOnePlanReviewRequestSchema,
-  patientProgramServiceOneRoutineRequestSchema,
-} from "@/modules/patient-program/schemas/patient-program-service-one-schemas";
-import type { PatientProgramServiceOneProjection } from "@/modules/patient-program/services/patient-program-service-one-query-service";
+  patientProgramRoundToolArtifactAssociationRequestSchema,
+  patientProgramRoundToolConfidenceRequestSchema,
+  patientProgramRoundToolDreamCardRequestSchema,
+  patientProgramRoundToolFloatingChartRequestSchema,
+  patientProgramRoundToolHealthChoiceRequestSchema,
+  patientProgramRoundToolMicroHabitRequestSchema,
+  patientProgramRoundToolMyChangeRequestSchema,
+  patientProgramRoundToolPlanReviewRequestSchema,
+  patientProgramRoundToolRoutineRequestSchema,
+} from "@/modules/patient-program/schemas/patient-program-round-tool-schemas";
+import type { PatientProgramRoundToolProjection } from "@/modules/patient-program/services/patient-program-round-tool-query-service";
 import {
   buildArtifactAssociationInput,
   buildConfidenceInput,
@@ -27,16 +27,16 @@ import {
   buildMyChangeInput,
   buildPlanReviewInput,
   buildRoutineInput,
-  SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS,
-  SERVICE_ONE_CONFIDENCE_FORM_FIELDS,
-  SERVICE_ONE_DREAM_CARD_FORM_FIELDS,
-  SERVICE_ONE_FLOATING_CHART_FORM_FIELDS,
-  SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS,
-  SERVICE_ONE_MICRO_HABIT_FORM_FIELDS,
-  SERVICE_ONE_MY_CHANGE_FORM_FIELDS,
-  SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS,
-  SERVICE_ONE_ROUTINE_FORM_FIELDS,
-} from "@/modules/patient-program/transport/service-one-form-input";
+  ROUND_TOOL_ARTIFACT_ASSOCIATION_FORM_FIELDS,
+  ROUND_TOOL_CONFIDENCE_FORM_FIELDS,
+  ROUND_TOOL_DREAM_CARD_FORM_FIELDS,
+  ROUND_TOOL_FLOATING_CHART_FORM_FIELDS,
+  ROUND_TOOL_HEALTH_CHOICE_FORM_FIELDS,
+  ROUND_TOOL_MICRO_HABIT_FORM_FIELDS,
+  ROUND_TOOL_MY_CHANGE_FORM_FIELDS,
+  ROUND_TOOL_PLAN_REVIEW_FORM_FIELDS,
+  ROUND_TOOL_ROUTINE_FORM_FIELDS,
+} from "@/modules/patient-program/transport/round-tool-form-input";
 
 import {
   captureSubmittedFormData,
@@ -47,7 +47,7 @@ import {
   settleForm,
   submitForm,
 } from "../../../../../../tests/support/form-contract";
-import { emptyBookletProjection } from "../../../../../../tests/support/service-one-booklet";
+import { emptyBookletProjection } from "../../../../../../tests/support/round-tool-booklet";
 
 const actions = vi.hoisted(() => ({
   associate: vi.fn(),
@@ -63,21 +63,21 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => actions.router, unstable_rethrow: vi.fn() }));
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({
-  associatePatientProgramServiceOneArtifactAction: actions.associate,
-  recordPatientProgramServiceOneConfidenceAction: actions.confidence,
-  recordPatientProgramServiceOneDreamCardAction: actions.dream,
-  recordPatientProgramServiceOneFloatingChartAction: actions.floating,
-  recordPatientProgramServiceOneHealthChoiceAction: actions.healthChoice,
-  recordPatientProgramServiceOneMicroHabitAction: actions.microHabit,
-  recordPatientProgramServiceOneMyChangeAction: actions.myChange,
-  recordPatientProgramServiceOnePlanReviewAction: actions.planReview,
-  recordPatientProgramServiceOneRoutineAction: actions.routine,
+vi.mock("@/modules/patient-program/transport/patient-program-round-tool-server-actions", () => ({
+  associatePatientProgramRoundToolArtifactAction: actions.associate,
+  recordPatientProgramRoundToolConfidenceAction: actions.confidence,
+  recordPatientProgramRoundToolDreamCardAction: actions.dream,
+  recordPatientProgramRoundToolFloatingChartAction: actions.floating,
+  recordPatientProgramRoundToolHealthChoiceAction: actions.healthChoice,
+  recordPatientProgramRoundToolMicroHabitAction: actions.microHabit,
+  recordPatientProgramRoundToolMyChangeAction: actions.myChange,
+  recordPatientProgramRoundToolPlanReviewAction: actions.planReview,
+  recordPatientProgramRoundToolRoutineAction: actions.routine,
 }));
 // The image optimizer needs a real canvas; the association payload does not depend on it.
 vi.mock("@/modules/patient-evidence/client/patient-evidence-upload-payload", () => ({ replacePatientEvidenceFile: vi.fn() }));
 
-import { EvidenceAttachmentControl, ServiceOneToolStep, type ServiceOneToolKey } from "./service-one-workspace";
+import { EvidenceAttachmentControl, RoundToolStep, type RoundToolKey } from "./round-tool-workspace";
 
 const ids = {
   relationship: "11111111-1111-4111-8111-111111111111",
@@ -86,7 +86,7 @@ const ids = {
   artifact: "44444444-4444-4444-8444-444444444444",
 };
 const unrecorded = { recorded: false, recordedAt: null, recordedBy: null };
-const serviceOne: PatientProgramServiceOneProjection = {
+const roundTools: PatientProgramRoundToolProjection = {
   routine: { ...unrecorded, routineDate: null, entries: [], evidence: null },
   floatingChart: { ...unrecorded, summary: null, scores: null, roundOneScores: null, evidence: null },
   dreamCard: { ...unrecorded, description: null, dream: null, obstacle: null, weeklyGoal: null, evidence: null },
@@ -105,15 +105,15 @@ beforeEach(() => {
   }
 });
 
-function renderTool(tool: ServiceOneToolKey, submissionNonce: string | null = ids.nonce, roundNumber = 1) {
+function renderTool(tool: RoundToolKey, submissionNonce: string | null = ids.nonce, roundNumber = 1) {
   return (
-    <ServiceOneToolStep
+    <RoundToolStep
       canManage
       nextHref={null}
       programId={ids.program}
       relationshipId={ids.relationship}
       roundNumber={roundNumber}
-      serviceOne={serviceOne}
+      roundTools={roundTools}
       submissionNonce={submissionNonce ?? undefined}
       tool={tool}
     />
@@ -164,7 +164,7 @@ function fillPlanReview(container: HTMLElement): void {
   submit(container);
 }
 
-describe("Service 1 forms ↔ Service 1 server actions", () => {
+describe("Round tool forms ↔ round tool server actions", () => {
   describe("layout contract — DESIGN.md Responsive Layout / Mobile", () => {
     it("gives the fourth-round Floating Chart and comparison a shrinkable column on narrow screens", () => {
       const root = document.createElement("div");
@@ -181,9 +181,9 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     const payload = await captureSubmittedFormData({ render: () => renderTool("routine"), action: actions.routine, interact: fillRoutine });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_ROUTINE_FORM_FIELDS,
+      fields: ROUND_TOOL_ROUTINE_FORM_FIELDS,
       parse: buildRoutineInput,
-      schema: patientProgramServiceOneRoutineRequestSchema,
+      schema: patientProgramRoundToolRoutineRequestSchema,
     })).toMatchObject({ routineDate: "2026-10-20", entries: [{ timeText: "06:00", activity: "เดินรอบหมู่บ้าน" }] });
   });
 
@@ -191,10 +191,10 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     const payload = await captureSubmittedFormData({ render: () => renderTool("routine", null), action: actions.routine, interact: fillRoutine });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_ROUTINE_FORM_FIELDS,
+      fields: ROUND_TOOL_ROUTINE_FORM_FIELDS,
       notPosted: ["submissionNonce"],
       parse: buildRoutineInput,
-      schema: patientProgramServiceOneRoutineRequestSchema,
+      schema: patientProgramRoundToolRoutineRequestSchema,
     })).toMatchObject({ roundNumber: 1 });
   });
 
@@ -212,9 +212,9 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_FLOATING_CHART_FORM_FIELDS,
+      fields: ROUND_TOOL_FLOATING_CHART_FORM_FIELDS,
       parse: buildFloatingChartInput,
-      schema: patientProgramServiceOneFloatingChartRequestSchema,
+      schema: patientProgramRoundToolFloatingChartRequestSchema,
     })).toMatchObject({ familyScore: 4, wellbeingScore: 4, summary: "ครอบครัวสนับสนุนดี" });
   });
 
@@ -231,9 +231,9 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_DREAM_CARD_FORM_FIELDS,
+      fields: ROUND_TOOL_DREAM_CARD_FORM_FIELDS,
       parse: buildDreamCardInput,
-      schema: patientProgramServiceOneDreamCardRequestSchema,
+      schema: patientProgramRoundToolDreamCardRequestSchema,
     })).toMatchObject({ dream: "อยากไปเที่ยวกับหลาน", weeklyGoal: "เดินวันละ 20 นาที" });
   });
 
@@ -249,9 +249,9 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_CONFIDENCE_FORM_FIELDS,
+      fields: ROUND_TOOL_CONFIDENCE_FORM_FIELDS,
       parse: buildConfidenceInput,
-      schema: patientProgramServiceOneConfidenceRequestSchema,
+      schema: patientProgramRoundToolConfidenceRequestSchema,
     })).toMatchObject({ score: 7, improvementPlan: "ลองเดินเพิ่มวันเสาร์" });
   });
 
@@ -259,10 +259,10 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     const payload = await captureSubmittedFormData({ render: () => renderTool("healthChoice"), action: actions.healthChoice, interact: fillHealthChoice });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS,
+      fields: ROUND_TOOL_HEALTH_CHOICE_FORM_FIELDS,
       repeatable: ["contactChannels"],
       parse: buildHealthChoiceInput,
-      schema: patientProgramServiceOneHealthChoiceRequestSchema,
+      schema: patientProgramRoundToolHealthChoiceRequestSchema,
     })).toMatchObject({ choice: "B", importantNow: "อยากเล่นกับหลานได้", helperName: "ลูกสาว", concerns: null, nextTalkDate: "2026-12-25", contactChannels: ["LINE", "OSM"] });
   });
 
@@ -283,9 +283,9 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     const payload = await captureSubmittedFormData({ render: () => renderTool("microHabit"), action: actions.microHabit, interact: fillMicroHabit });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_MICRO_HABIT_FORM_FIELDS,
+      fields: ROUND_TOOL_MICRO_HABIT_FORM_FIELDS,
       parse: buildMicroHabitInput,
-      schema: patientProgramServiceOneMicroHabitRequestSchema,
+      schema: patientProgramRoundToolMicroHabitRequestSchema,
     })).toMatchObject({ goal: "ตื่นมาแกว่งแขน 15 นาที", targetDate: "2027-01-10", contractMade: true, companionName: null });
   });
 
@@ -293,20 +293,20 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     const payload = await captureSubmittedFormData({ render: () => renderTool("myChange"), action: actions.myChange, interact: fillMyChangeRoundOne });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_MY_CHANGE_FORM_FIELDS,
+      fields: ROUND_TOOL_MY_CHANGE_FORM_FIELDS,
       notPosted: ["threeMonthsLaterText"],
       parse: buildMyChangeInput,
-      schema: patientProgramServiceOneMyChangeRequestSchema,
+      schema: patientProgramRoundToolMyChangeRequestSchema,
     })).toMatchObject({ roundNumber: 1, currentText: "เหนื่อยง่าย ปวดเข่า", futureText: "เดินแล้วไม่เจ็บเข่า", threeMonthsLaterText: null });
   });
 
   it("การเปลี่ยนแปลงของฉัน in round 5 shows round 1 read only and posts 3 เดือนต่อมา only (G-D13)", async () => {
-    const roundFive: PatientProgramServiceOneProjection = {
-      ...serviceOne,
-      myChange: { ...serviceOne.myChange, roundOne: { currentText: "เหนื่อยง่าย ปวดเข่า", futureText: "เดินแล้วไม่เจ็บเข่า" } },
+    const roundFive: PatientProgramRoundToolProjection = {
+      ...roundTools,
+      myChange: { ...roundTools.myChange, roundOne: { currentText: "เหนื่อยง่าย ปวดเข่า", futureText: "เดินแล้วไม่เจ็บเข่า" } },
     };
     const render = () => (
-      <ServiceOneToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={5} serviceOne={roundFive} submissionNonce={ids.nonce} tool="myChange" />
+      <RoundToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={5} roundTools={roundFive} submissionNonce={ids.nonce} tool="myChange" />
     );
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(render());
@@ -327,10 +327,10 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_MY_CHANGE_FORM_FIELDS,
+      fields: ROUND_TOOL_MY_CHANGE_FORM_FIELDS,
       notPosted: ["currentText", "futureText"],
       parse: buildMyChangeInput,
-      schema: patientProgramServiceOneMyChangeRequestSchema,
+      schema: patientProgramRoundToolMyChangeRequestSchema,
     })).toMatchObject({ roundNumber: 5, currentText: null, futureText: null, threeMonthsLaterText: "รอบเอวลดลง" });
   });
 
@@ -338,9 +338,9 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
     const payload = await captureSubmittedFormData({ render: () => renderTool("planReview", ids.nonce, 2), action: actions.planReview, interact: fillPlanReview });
 
     expect(expectFormContract(payload, {
-      fields: SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS,
+      fields: ROUND_TOOL_PLAN_REVIEW_FORM_FIELDS,
       parse: buildPlanReviewInput,
-      schema: patientProgramServiceOnePlanReviewRequestSchema,
+      schema: patientProgramRoundToolPlanReviewRequestSchema,
     })).toMatchObject({ roundNumber: 2, followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: false, adjustmentNote: null });
   });
 
@@ -379,9 +379,9 @@ describe("Service 1 forms ↔ Service 1 server actions", () => {
 
       expect(fetcher).toHaveBeenCalledTimes(1);
       expect(expectFormContract(payload, {
-        fields: SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS,
+        fields: ROUND_TOOL_ARTIFACT_ASSOCIATION_FORM_FIELDS,
         parse: buildArtifactAssociationInput,
-        schema: patientProgramServiceOneArtifactAssociationRequestSchema,
+        schema: patientProgramRoundToolArtifactAssociationRequestSchema,
       })).toEqual({ patientProgramId: ids.program, roundNumber: 1, activity: "ROUTINE", patientEvidenceArtifactId: ids.artifact });
     } finally {
       vi.unstubAllGlobals();
@@ -405,7 +405,7 @@ function renderStatic(element: React.JSX.Element): HTMLFormElement {
   return form as HTMLFormElement;
 }
 
-const TOOL_INTERACTIONS: Record<ServiceOneToolKey, { action: ReturnType<typeof vi.fn>; interact: (container: HTMLElement) => void }> = {
+const TOOL_INTERACTIONS: Record<RoundToolKey, { action: ReturnType<typeof vi.fn>; interact: (container: HTMLElement) => void }> = {
   routine: { action: actions.routine, interact: fillRoutine },
   floatingChart: { action: actions.floating, interact: submit },
   dreamCard: {
@@ -430,15 +430,15 @@ const TOOL_INTERACTIONS: Record<ServiceOneToolKey, { action: ReturnType<typeof v
 };
 
 describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
-  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit", "myChange"];
-  const withSticky = (tool: ServiceOneToolKey): React.JSX.Element => (
-    <ServiceOneToolStep
+  const tools: RoundToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit", "myChange"];
+  const withSticky = (tool: RoundToolKey): React.JSX.Element => (
+    <RoundToolStep
       canManage
       nextHref={null}
       programId={ids.program}
       relationshipId={ids.relationship}
       roundNumber={1}
-      serviceOne={serviceOne}
+      roundTools={roundTools}
       stickySubmit
       submissionNonce={ids.nonce}
       tool={tool}
@@ -457,7 +457,7 @@ describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
 
   it.each(tools)("%s: without the prop (and in patientMode) renders no bar and the same markup as before", (tool) => {
     for (const element of [renderTool(tool), (
-      <ServiceOneToolStep canManage key="patient" nextHref="/next" patientMode programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={serviceOne} submissionNonce={ids.nonce} tool={tool} />
+      <RoundToolStep canManage key="patient" nextHref="/next" patientMode programId={ids.program} relationshipId={ids.relationship} roundNumber={1} roundTools={roundTools} submissionNonce={ids.nonce} tool={tool} />
     )]) {
       const form = renderStatic(element);
       const { bar, submits } = submitRow(form);
@@ -467,7 +467,7 @@ describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
       expect(submits[0]?.parentElement).toBe(form);
     }
     expect(renderToStaticMarkup(renderTool(tool))).toBe(renderToStaticMarkup(
-      <ServiceOneToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={serviceOne} stickySubmit={false} submissionNonce={ids.nonce} tool={tool} />,
+      <RoundToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} roundTools={roundTools} stickySubmit={false} submissionNonce={ids.nonce} tool={tool} />,
     ));
   });
 
@@ -481,8 +481,8 @@ describe("M5-3 sticky submit on the round step page (R3/R4)", () => {
 });
 
 describe("M5-3 routine entries (R5: cards below sm, table from sm)", () => {
-  const recordedRoutine: PatientProgramServiceOneProjection = {
-    ...serviceOne,
+  const recordedRoutine: PatientProgramRoundToolProjection = {
+    ...roundTools,
     routine: {
       recorded: true,
       recordedAt: new Date("2026-10-20T03:00:00.000Z"),
@@ -498,7 +498,7 @@ describe("M5-3 routine entries (R5: cards below sm, table from sm)", () => {
   const readOnly = (): HTMLElement => {
     const root = document.createElement("div");
     root.innerHTML = renderToStaticMarkup(
-      <ServiceOneToolStep canManage={false} nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={recordedRoutine} tool="routine" />,
+      <RoundToolStep canManage={false} nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} roundTools={recordedRoutine} tool="routine" />,
     );
     return root;
   };
@@ -527,12 +527,12 @@ describe("M5-3 routine entries (R5: cards below sm, table from sm)", () => {
 });
 
 describe("layout contract — M6 one bordered surface below lg (DESIGN.md Panel)", () => {
-  const tools: ServiceOneToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit", "myChange", "planReview"];
+  const tools: RoundToolKey[] = ["routine", "floatingChart", "dreamCard", "confidence", "healthChoice", "microHabit", "myChange", "planReview"];
   const CARD = "rounded-panel border border-border bg-surface p-5 sm:p-6";
-  const cardClass = (tool: ServiceOneToolKey, surface?: "card" | "nested"): string | undefined => {
+  const cardClass = (tool: RoundToolKey, surface?: "card" | "nested"): string | undefined => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(
-      <ServiceOneToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} serviceOne={serviceOne} submissionNonce={ids.nonce} surface={surface} tool={tool} />,
+      <RoundToolStep canManage nextHref={null} programId={ids.program} relationshipId={ids.relationship} roundNumber={1} roundTools={roundTools} submissionNonce={ids.nonce} surface={surface} tool={tool} />,
     );
     return host.querySelector("article")?.className;
   };

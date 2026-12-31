@@ -106,12 +106,12 @@ export function PatientSelfProgramDetailView({
           </p>
         </section>
 
-        <section aria-labelledby="patient-self-service-one-heading">
-          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-self-service-one-heading">
+        <section aria-labelledby="patient-self-round-tools-heading">
+          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-self-round-tools-heading">
             ความคืบหน้ากิจกรรม Service 1
           </h2>
           <ul className="mt-4 divide-y divide-border border-y border-border">
-            {detail.serviceOne.map((activity) => (
+            {detail.roundTools.map((activity) => (
               <li className="flex min-w-0 flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between" key={activity.label}>
                 <span className="break-words font-medium text-text">{activity.label}</span>
                 {activity.recordedAt ? (

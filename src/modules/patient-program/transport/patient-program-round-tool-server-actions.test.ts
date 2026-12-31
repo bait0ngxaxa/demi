@@ -19,16 +19,16 @@ vi.mock("@/modules/auth/services/application-access-service", () => ({
   getProtectedApplicationActor: mockedGetProtectedApplicationActor,
 }));
 
-vi.mock("../services/patient-program-service-one-service", () => ({
-  associatePatientProgramServiceOneArtifact: mockedAssociateArtifact,
-  recordPatientProgramServiceOneConfidence: mockedRecordConfidence,
-  recordPatientProgramServiceOneDreamCard: mockedRecordDreamCard,
-  recordPatientProgramServiceOneFloatingChart: mockedRecordFloatingChart,
-  recordPatientProgramServiceOneRoutine: mockedRecordRoutine,
+vi.mock("../services/patient-program-round-tool-service", () => ({
+  associatePatientProgramRoundToolArtifact: mockedAssociateArtifact,
+  recordPatientProgramRoundToolConfidence: mockedRecordConfidence,
+  recordPatientProgramRoundToolDreamCard: mockedRecordDreamCard,
+  recordPatientProgramRoundToolFloatingChart: mockedRecordFloatingChart,
+  recordPatientProgramRoundToolRoutine: mockedRecordRoutine,
 }));
 
-import * as patientProgramServiceOneServerActions from "./patient-program-service-one-server-actions";
-import { associatePatientProgramServiceOneArtifactAction } from "./patient-program-service-one-server-actions";
+import * as patientProgramRoundToolServerActions from "./patient-program-round-tool-server-actions";
+import { associatePatientProgramRoundToolArtifactAction } from "./patient-program-round-tool-server-actions";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
 const programId = "22222222-2222-4222-8222-222222222222";
@@ -45,20 +45,20 @@ function validFormData(): FormData {
   return formData;
 }
 
-describe("Patient Program Service 1 evidence server actions", () => {
+describe("Patient Program round tool evidence server actions", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
 
   it("exports only values accepted by the Next.js Server Action runtime", () => {
-    expect(() => ensureServerEntryExports(Object.values(patientProgramServiceOneServerActions))).not.toThrow();
+    expect(() => ensureServerEntryExports(Object.values(patientProgramRoundToolServerActions))).not.toThrow();
   });
 
   it("rejects unexpected authority fields before authentication or persistence", async () => {
     const formData = validFormData();
     formData.set("patientHospitalRelationshipId", relationshipId);
 
-    await expect(associatePatientProgramServiceOneArtifactAction(formData)).resolves.toMatchObject({
+    await expect(associatePatientProgramRoundToolArtifactAction(formData)).resolves.toMatchObject({
       status: "ERROR",
       code: "INVALID_INPUT",
     });
@@ -79,7 +79,7 @@ describe("Patient Program Service 1 evidence server actions", () => {
       associatedAt,
     });
 
-    await expect(associatePatientProgramServiceOneArtifactAction(validFormData())).resolves.toMatchObject({
+    await expect(associatePatientProgramRoundToolArtifactAction(validFormData())).resolves.toMatchObject({
       status: "SUCCESS",
       result: {
         activity: "ROUTINE",
@@ -113,7 +113,7 @@ describe("Patient Program Service 1 evidence server actions", () => {
     mockedGetProtectedApplicationActor.mockResolvedValue(actor);
     mockedAssociateArtifact.mockRejectedValueOnce(new ConflictError("internal conflict"));
 
-    await expect(associatePatientProgramServiceOneArtifactAction(validFormData())).resolves.toMatchObject({
+    await expect(associatePatientProgramRoundToolArtifactAction(validFormData())).resolves.toMatchObject({
       status: "ERROR",
       code: "CONFLICT",
     });

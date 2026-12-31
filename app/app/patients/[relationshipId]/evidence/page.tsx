@@ -123,7 +123,7 @@ function EvidenceCard({
         {artifact.canRemove ? (
           <PatientEvidenceRemoveControl artifactId={artifact.id} relationshipId={relationshipId} />
         ) : null}
-        {artifact.serviceOneAssociated ? (
+        {artifact.roundToolAssociated ? (
           <p className="text-xs leading-5 text-text-muted">รูปนี้แนบเป็นหลักฐานของกิจกรรม Service 1 แล้ว จึงลบจากหน้านี้ไม่ได้</p>
         ) : null}
       </div>

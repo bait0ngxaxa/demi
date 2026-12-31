@@ -24,9 +24,9 @@ vi.mock("./patient-program-access-service", () => ({
 }));
 
 import {
-  associatePatientProgramServiceOneArtifact,
-  type PatientProgramServiceOneDatabase,
-} from "./patient-program-service-one-service";
+  associatePatientProgramRoundToolArtifact,
+  type PatientProgramRoundToolDatabase,
+} from "./patient-program-round-tool-service";
 
 const hospitalId = "11111111-1111-4111-8111-111111111111";
 const relationshipId = "22222222-2222-4222-8222-222222222222";
@@ -77,15 +77,15 @@ function createDatabase(input: {
   activityAssociation?: Record<string, unknown> | null;
   program?: Record<string, unknown>;
 } = {}): {
-  database: PatientProgramServiceOneDatabase;
+  database: PatientProgramRoundToolDatabase;
   transaction: {
     patientProgram: { findFirst: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn> };
     patientEvidenceArtifact: { findFirst: ReturnType<typeof vi.fn> };
-    patientProgramServiceOneRoutine: { findUnique: ReturnType<typeof vi.fn> };
-    patientProgramServiceOneFloatingChart: { findUnique: ReturnType<typeof vi.fn> };
-    patientProgramServiceOneDreamCard: { findUnique: ReturnType<typeof vi.fn> };
+    patientProgramRoundRoutine: { findUnique: ReturnType<typeof vi.fn> };
+    patientProgramRoundFloatingChart: { findUnique: ReturnType<typeof vi.fn> };
+    patientProgramRoundDreamCard: { findUnique: ReturnType<typeof vi.fn> };
     patientProgramRoundCompletion: { findMany: ReturnType<typeof vi.fn> };
-    patientProgramServiceOneArtifactAssociation: {
+    patientProgramRoundToolArtifact: {
       findFirst: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
     };
@@ -107,13 +107,13 @@ function createDatabase(input: {
     patientEvidenceArtifact: {
       findFirst: vi.fn().mockResolvedValue(input.artifact === undefined ? { id: artifactId } : input.artifact),
     },
-    patientProgramServiceOneRoutine: {
+    patientProgramRoundRoutine: {
       findUnique: vi.fn().mockResolvedValue({ id: routineId }),
     },
-    patientProgramServiceOneFloatingChart: {
+    patientProgramRoundFloatingChart: {
       findUnique: vi.fn().mockResolvedValue({ id: floatingChartId }),
     },
-    patientProgramServiceOneDreamCard: {
+    patientProgramRoundDreamCard: {
       findUnique: vi.fn().mockResolvedValue({ id: dreamCardId }),
     },
     patientProgramRoundCompletion: {
@@ -128,7 +128,7 @@ function createDatabase(input: {
         Promise.resolve(isStepInGuideline(where.roundNumber, where.stepCode) ? { id: "99999999-9999-4999-8999-999999999998" } : null),
       ),
     },
-    patientProgramServiceOneArtifactAssociation: {
+    patientProgramRoundToolArtifact: {
       findFirst: vi
         .fn()
         .mockResolvedValueOnce(input.artifactAssociation ?? null)
@@ -148,12 +148,12 @@ function createDatabase(input: {
   const database = {
     $transaction: vi.fn(async (operation: (transaction: Prisma.TransactionClient) => Promise<unknown>) =>
       operation(transaction as unknown as Prisma.TransactionClient)),
-  } as unknown as PatientProgramServiceOneDatabase;
+  } as unknown as PatientProgramRoundToolDatabase;
 
   return { database, transaction };
 }
 
-describe("Patient Program Service 1 evidence association", () => {
+describe("Patient Program round tool evidence association", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedAudit.mockResolvedValue(undefined);
@@ -172,7 +172,7 @@ describe("Patient Program Service 1 evidence association", () => {
       roundNumber === 3 ? [{ roundNumber: 1 }, { roundNumber: 2 }] : [],
     );
 
-    const result = await associatePatientProgramServiceOneArtifact(
+    const result = await associatePatientProgramRoundToolArtifact(
       actor,
       {
         patientProgramId: programId,
@@ -193,7 +193,7 @@ describe("Patient Program Service 1 evidence association", () => {
       hospitalId,
       associatedAt,
     });
-    expect(transaction.patientProgramServiceOneArtifactAssociation.create).toHaveBeenCalledWith({
+    expect(transaction.patientProgramRoundToolArtifact.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         patientProgramId: programId,
         patientHospitalRelationshipId: relationshipId,
@@ -206,7 +206,7 @@ describe("Patient Program Service 1 evidence association", () => {
     });
     expect(mockedAudit).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: "patient_program.service_one.artifact_attached",
+        action: "patient_program.round_tool.artifact_attached",
         metadata: {
           patientProgramId: programId,
           patientHospitalRelationshipId: relationshipId,
@@ -234,13 +234,13 @@ describe("Patient Program Service 1 evidence association", () => {
     const { database, transaction } = createDatabase({ artifactAssociation: existing });
 
     await expect(
-      associatePatientProgramServiceOneArtifact(
+      associatePatientProgramRoundToolArtifact(
         actor,
         { patientProgramId: programId, patientEvidenceArtifactId: artifactId, activity: "ROUTINE", roundNumber: 1 },
         { database },
       ),
     ).resolves.toMatchObject({ operation: "ALREADY_ASSOCIATED", associationId });
-    expect(transaction.patientProgramServiceOneArtifactAssociation.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundToolArtifact.create).not.toHaveBeenCalled();
     expect(mockedAudit).not.toHaveBeenCalled();
   });
 
@@ -259,13 +259,13 @@ describe("Patient Program Service 1 evidence association", () => {
     });
 
     await expect(
-      associatePatientProgramServiceOneArtifact(
+      associatePatientProgramRoundToolArtifact(
         actor,
         { patientProgramId: programId, patientEvidenceArtifactId: artifactId, activity: "ROUTINE", roundNumber: 1 },
         { database },
       ),
     ).rejects.toBeInstanceOf(ConflictError);
-    expect(transaction.patientProgramServiceOneArtifactAssociation.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundToolArtifact.create).not.toHaveBeenCalled();
   });
 
   it("rejects an artifact already associated with another Program in the same relationship", async () => {
@@ -283,26 +283,26 @@ describe("Patient Program Service 1 evidence association", () => {
     });
 
     await expect(
-      associatePatientProgramServiceOneArtifact(
+      associatePatientProgramRoundToolArtifact(
         actor,
         { patientProgramId: programId, patientEvidenceArtifactId: artifactId, activity: "ROUTINE", roundNumber: 1 },
         { database },
       ),
     ).rejects.toBeInstanceOf(ConflictError);
-    expect(transaction.patientProgramServiceOneArtifactAssociation.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundToolArtifact.create).not.toHaveBeenCalled();
   });
 
   it("rejects an artifact outside the Program relationship scope", async () => {
     const { database, transaction } = createDatabase({ artifact: null });
 
     await expect(
-      associatePatientProgramServiceOneArtifact(
+      associatePatientProgramRoundToolArtifact(
         actor,
         { patientProgramId: programId, patientEvidenceArtifactId: artifactId, activity: "ROUTINE", roundNumber: 1 },
         { database },
       ),
     ).rejects.toBeInstanceOf(NotFoundError);
-    expect(transaction.patientProgramServiceOneArtifactAssociation.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundToolArtifact.create).not.toHaveBeenCalled();
   });
 
   it("rejects new association after Program completion", async () => {
@@ -317,7 +317,7 @@ describe("Patient Program Service 1 evidence association", () => {
     });
 
     await expect(
-      associatePatientProgramServiceOneArtifact(
+      associatePatientProgramRoundToolArtifact(
         actor,
         { patientProgramId: programId, patientEvidenceArtifactId: artifactId, activity: "ROUTINE", roundNumber: 1 },
         { database },
@@ -330,7 +330,7 @@ describe("Patient Program Service 1 evidence association", () => {
     const { database, transaction } = createDatabase();
 
     await expect(
-      associatePatientProgramServiceOneArtifact(
+      associatePatientProgramRoundToolArtifact(
         actor,
         {
           patientProgramId: programId,

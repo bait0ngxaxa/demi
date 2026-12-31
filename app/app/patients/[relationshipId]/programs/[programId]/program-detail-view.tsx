@@ -19,9 +19,9 @@ import { toServiceDateOnly } from "@/shared/time/service-date";
 
 import { PatientProgramCompleteControl } from "../program-mutation-controls";
 
-import { PatientProgramServiceOneWorkspace } from "./service-one-workspace";
+import { PatientProgramRoundToolWorkspace } from "./round-tool-workspace";
 import { PatientProgramFollowupWorkspace } from "./followup-workspace";
-import { PatientProgramServiceTwoWorkspace } from "./service-two-workspace";
+import { ProgramGoalPlanSection } from "./program-goal-plan-section";
 import { PatientProgramFinalAssessmentWorkspace } from "./final-assessment-workspace";
 
 function formatDateTime(value: Date): string {
@@ -64,7 +64,7 @@ export function PatientProgramDetailView({
   latestGoalPlan: GoalPlanProgramDetail | null;
 }): React.JSX.Element {
   const relationshipId = detail.patient.patientHospitalRelationshipId;
-  const serviceOneRecorded = detail.serviceOne.some((round) => round.listedTools.some((tool) => round[tool].recorded));
+  const roundToolRecorded = detail.roundTools.some((round) => round.listedTools.some((tool) => round[tool].recorded));
 
   return (
     <div>
@@ -165,7 +165,7 @@ export function PatientProgramDetailView({
           </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {[
-              ["program-service-one", "เครื่องมือ Service 1 รายครั้ง", serviceOneRecorded ? "มีบันทึกกิจกรรม" : "ยังไม่มีบันทึกกิจกรรม"],
+              ["program-round-tools", "เครื่องมือ Service 1 รายครั้ง", roundToolRecorded ? "มีบันทึกกิจกรรม" : "ยังไม่มีบันทึกกิจกรรม"],
               ["program-goals", "แผนสุขภาพ", goalPlanOverview.latest ? "มีแผนสุขภาพ" : "ยังไม่มีแผนสุขภาพ"],
               ["program-followups", "การติดตามผล", followupHistory.totalCount > 0 ? "มีบันทึกการติดตามผล" : "ยังไม่มีบันทึกการติดตามผล"],
               ["program-final", "การประเมินสุดท้ายและจบโปรแกรม", finalAssessment.finalAssessment ? "มีบันทึกการประเมินสุดท้าย" : "ยังไม่มีบันทึกการประเมินสุดท้าย"],
@@ -180,12 +180,12 @@ export function PatientProgramDetailView({
           </ul>
         </nav>
 
-        <div className="scroll-mt-24" id="program-service-one" tabIndex={-1}>
-          <PatientProgramServiceOneWorkspace detail={detail} />
+        <div className="scroll-mt-24" id="program-round-tools" tabIndex={-1}>
+          <PatientProgramRoundToolWorkspace detail={detail} />
         </div>
 
         <div className="scroll-mt-24" id="program-goals" tabIndex={-1}>
-          <PatientProgramServiceTwoWorkspace
+          <ProgramGoalPlanSection
             detail={detail}
             latestGoalPlan={latestGoalPlan}
             overview={goalPlanOverview}

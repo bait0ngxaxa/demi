@@ -42,7 +42,7 @@ export type ActivePatientProgramMutationContext = {
 
 /**
  * Serializes a Program-owned mutation with Program completion by performing
- * the same conditional no-op update used by the Service 1 workflow.
+ * the same conditional no-op update used by the round tool workflow.
  */
 export async function lockActivePatientProgram(
   transaction: Prisma.TransactionClient,

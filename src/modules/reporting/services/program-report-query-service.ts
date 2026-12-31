@@ -13,8 +13,8 @@ import {
   patientProgramRelationshipIdSchema,
 } from "@/modules/patient-program/schemas/patient-program-schemas";
 import {
-  patientProgramServiceOneSelect,
-} from "@/modules/patient-program/services/patient-program-service-one-query-service";
+  patientProgramRoundToolSelect,
+} from "@/modules/patient-program/services/patient-program-round-tool-query-service";
 import { roundReadOptionsFor } from "@/modules/patient-program-rounds/services/round-query-service";
 import { ApplicationError, NotFoundError } from "@/shared/errors/application-error";
 
@@ -102,7 +102,7 @@ export const programReportCoreSelect = {
       },
     },
   },
-  ...patientProgramServiceOneSelect,
+  ...patientProgramRoundToolSelect,
 } satisfies Prisma.PatientProgramSelect;
 
 export const programReportBaselineSelect = {

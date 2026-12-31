@@ -181,7 +181,7 @@ export async function clearProgramRoundCompletions(programIds?: readonly string[
 
 type ServiceCall<T> = (actor: ActorContext | null | undefined, input: unknown, dependencies?: object) => Promise<T>;
 
-/** Places a Service 1 write in its round (adding `roundNumber` when the test omits it) and opens that round. */
+/** Places a round tool write in its round (adding `roundNumber` when the test omits it) and opens that round. */
 export function inRound<T>(service: ServiceCall<T>, roundFor: (input: Record<string, unknown>) => number): ServiceCall<T> {
   return async (actor, input, dependencies) => {
     if (typeof input !== "object" || input === null || "roundNumber" in input) {

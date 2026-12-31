@@ -66,7 +66,7 @@ const SERVICE_UNIT_HEADER = "หน่วยบริการ";
 const SERVICE_UNIT_HEADER_ROW = 8;
 const DATA_START_ROW = 9;
 /**
- * Rounds 1–6 (R24A-D11): round 1 = Service 1, round 2 = Goal Plan, rounds 3–6 = Follow-ups 1–4. The file holds
+ * Rounds 1–6 (R24A-D11): round 1 = the round 1 tools, round 2 = Goal Plan, rounds 3–6 = Follow-ups 1–4. The file holds
  * no round 7+ (E3-D2); those are read in the system.
  */
 const LAST_REPORTABLE_FOLLOWUP = 4;
@@ -273,7 +273,7 @@ function baselineFactCell(
 
 // D8 + G-D7: the Before ruler is the Program's earliest-round ไม้บรรทัดวัดใจ (0-10); none = not recorded.
 function earliestConfidenceCell(program: HospitalReportProgramRow): WorkbookCellValue {
-  const confidence = program.serviceOne.confidence;
+  const confidence = program.roundTools.confidence;
   return confidence.state === "PRESENT" ? confidence.value.score : NO_VALUE;
 }
 
@@ -539,11 +539,11 @@ function writeDashboardRows(
   });
 }
 
-function serviceOnePresence(
+function roundToolPresence(
   program: HospitalReportProgramRow,
-  key: keyof HospitalReportProgramRow["serviceOne"],
+  key: keyof HospitalReportProgramRow["roundTools"],
 ): boolean {
-  return program.serviceOne[key].state === "PRESENT";
+  return program.roundTools[key].state === "PRESENT";
 }
 
 function firstGoalPlan(program: HospitalReportProgramRow): HospitalReportGoalPlan | null {
@@ -727,10 +727,10 @@ function writeServiceRows(
     row.getCell(16).value = finalMeasurementCell(program, "weight");
     row.getCell(17).value = weeklyExerciseCell(program, "after");
     row.getCell(18).value = achievementOver70Cell(program);
-    // Owner decision BR-02: "ทำ" means the Service 1 activity has a record in DEMI.
-    setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.floatingChart, serviceOnePresence(program, "floatingChart"));
-    setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.routine, serviceOnePresence(program, "routine"));
-    setPresenceCells(row, SERVICE_DREAM_CARD_COLUMN, serviceOnePresence(program, "dreamCard"));
+    // Owner decision BR-02: "ทำ" means the round tool has a record in DEMI.
+    setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.floatingChart, roundToolPresence(program, "floatingChart"));
+    setPresenceCells(row, SERVICE_ROUND_ONE_COLUMNS.routine, roundToolPresence(program, "routine"));
+    setPresenceCells(row, SERVICE_DREAM_CARD_COLUMN, roundToolPresence(program, "dreamCard"));
     writeBookletCells(row, program);
     writeRoundTwoGoalCells(row, program);
     writeServiceFollowupCells(row, reportableFollowups(program));

@@ -78,19 +78,19 @@ export function PatientSelfProgramRoundsView({
                 </div>
               ) : null}
 
-              {round.serviceOne.floatingChart.recorded ? (
+              {round.roundTools.floatingChart.recorded ? (
                 <section aria-label="กราฟวัดลอยจม" className="mt-4 space-y-4 border-t border-border pt-4">
                   <h3 className="font-semibold text-text">กราฟวัดลอยจม</h3>
-                  <FloatingChartVisualization scores={round.serviceOne.floatingChart.scores} />
-                  {round.serviceOne.floatingChart.summary ? (
+                  <FloatingChartVisualization scores={round.roundTools.floatingChart.scores} />
+                  {round.roundTools.floatingChart.summary ? (
                     <p className="whitespace-pre-wrap text-sm leading-6 text-text">
-                      {round.serviceOne.floatingChart.summary}
+                      {round.roundTools.floatingChart.summary}
                     </p>
                   ) : null}
-                  {round.roundNumber === 4 && round.serviceOne.floatingChart.scores ? (
+                  {round.roundNumber === 4 && round.roundTools.floatingChart.scores ? (
                     <FloatingChartComparison
-                      currentScores={round.serviceOne.floatingChart.scores}
-                      roundOneScores={round.serviceOne.floatingChart.roundOneScores}
+                      currentScores={round.roundTools.floatingChart.scores}
+                      roundOneScores={round.roundTools.floatingChart.roundOneScores}
                     />
                   ) : null}
                 </section>
