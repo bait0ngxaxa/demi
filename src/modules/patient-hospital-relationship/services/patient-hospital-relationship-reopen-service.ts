@@ -42,7 +42,7 @@ export type PatientHospitalRelationshipReopenPreview = {
  * - ACTIVE: the Patient already has an ACTIVE account.
  * - ACCOUNT_SUSPENDED: the Patient's User exists but is SUSPENDED; it must be restored through the existing account
  *   process (the reopen restores no account and offers no self-registration or activation link for it).
- * - SELF_REGISTRATION_OPEN: the self-registration rule still admits this relationship (no age limit, SR-D8).
+ * - SELF_REGISTRATION_OPEN: the self-registration rule still admits this relationship (no age limit, ADR-0020 SR-D8).
  * - ACTIVATION_LINK_REQUIRED: neither; the Hospital must issue an activation link.
  */
 export type PatientHospitalRelationshipReopenPatientAccount =

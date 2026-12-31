@@ -52,7 +52,7 @@ const appointmentFieldsSchema = {
 } as const;
 
 /**
- * ADR-0023 (SR-D4): a hospital-booked appointment may name its service, which sets the type; `type` alone is
+ * ADR-0023 SR-D4: a hospital-booked appointment may name its service, which sets the type; `type` alone is
  * still accepted. An appointment from a service request is booked only by confirming the request.
  */
 export const appointmentCreateRequestSchema = z

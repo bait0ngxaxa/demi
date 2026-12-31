@@ -1199,7 +1199,7 @@ describe("Appointment workflow (PostgreSQL)", () => {
       const scheduledAt = scenario.status === AppointmentStatus.NO_SHOW
         ? bangkokIso(new Date(Date.now() - 60 * 1000))
         : undefined;
-      // Booked an hour ago, when the time was still ahead (H-05).
+      // Booked an hour ago, when the time was still ahead.
       const terminalAppointment = await createAppointment(
         owner.actor,
         appointmentInput(patient.relationshipId, scheduledAt ? { scheduledAt } : {}),
@@ -1262,7 +1262,7 @@ describe("Appointment workflow (PostgreSQL)", () => {
       appointmentInput(patient.relationshipId, {
         scheduledAt: bangkokIso(new Date(Date.now() - 60 * 1000)),
       }),
-      // Booked an hour ago, when the time was still ahead (H-05).
+      // Booked an hour ago, when the time was still ahead.
       { now: () => new Date(Date.now() - 60 * 60 * 1000) },
     );
     const noShow = await markAppointmentNoShow(
@@ -1539,7 +1539,7 @@ describe("Appointment workflow (PostgreSQL)", () => {
         drainAppointmentLineNotificationOutbox(drainDependencies),
         drainAppointmentLineNotificationOutbox(drainDependencies),
       ]);
-      // The อสม. hears about the patient (H-11) and about the visit; the staff creator about the request.
+      // The อสม. hears about the patient and about the visit; the staff creator about the request.
       expect(first.providerAccepted + second.providerAccepted).toBe(3);
       expect(calls).toHaveLength(3);
       expect(calls.filter(({ lineUserId }) => lineUserId === osmLineUserId)).toHaveLength(2);
@@ -3289,7 +3289,7 @@ describe("Appointment assignees (ADR-0027, AP-1)", () => {
   });
 });
 
-describe("An Appointment is never booked in, or moved to, the past (H-05)", () => {
+describe("An Appointment is never booked in, or moved to, the past", () => {
   const HOUR = 60 * 60 * 1000;
   const refused = { code: "VALIDATION", message: "The appointment time must be in the future" };
 

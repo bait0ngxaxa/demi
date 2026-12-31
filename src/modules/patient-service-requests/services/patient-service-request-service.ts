@@ -77,7 +77,7 @@ export type PatientServiceRequestStatusView = PatientServiceRequestPreferenceVie
   serviceCode: PatientServiceCode;
   status: PatientServiceRequestStatus;
   preferredOsmName: string | null;
-  /** SR-D1: why the hospital rejected the request; shown to the patient. */
+  /** ADR-0023 SR-D1: why the hospital rejected the request; shown to the patient. */
   rejectionReason: string | null;
   createdAt: Date;
 };
@@ -91,7 +91,7 @@ export type PatientServiceRelationshipView = {
   /** ADR-0029: the native services the patient may request now; empty once care ended or the Hospital is inactive. */
   services: readonly PatientServiceCode[];
   /**
-   * SR-D3: the patient's assigned อสม. when they are an ACTIVE อสม. of the Hospital, offered first. The Hospital's
+   * ADR-0023 SR-D3: the patient's assigned อสม. when they are an ACTIVE อสม. of the Hospital, offered first. The Hospital's
    * other อสม. are searched on the server (searchOwnServiceRequestOsmChoices); no roster travels with this view.
    */
   assignedOsm: { relationshipId: string; displayName: string } | null;
@@ -435,7 +435,7 @@ export async function createPatientServiceRequest(
       getDatabase(dependencies),
       async (transaction) => {
         const now = getNow(dependencies);
-        // SR-D6: the window follows the server clock, never the client's.
+        // ADR-0023 SR-D6: the window follows the server clock, never the client's.
         if (!isValidPreferredDate(parsed.data.preferredDate, now)) {
           throw new ValidationError("The preferred date must be from tomorrow to 60 days ahead");
         }
@@ -629,7 +629,7 @@ async function findReviewableRequest(
 }
 
 /**
- * ADR-0023 (SR-D1, SR-D2): "ยืนยันนัด" books the request's home-visit appointment in the same transaction and
+ * ADR-0023 SR-D1/D2: "ยืนยันนัด" books the request's home-visit appointment in the same transaction and
  * moves the request to STARTED. The chosen อสม. may be any ACTIVE อสม. of the Hospital; the patient's
  * `PatientOsmAssignment` never changes. A retry with the same nonce returns the same appointment.
  */
@@ -690,7 +690,7 @@ export async function confirmPatientServiceRequest(
   }
 }
 
-/** ADR-0023 (SR-D1): a rejection needs a reason, which the patient sees. */
+/** ADR-0023 SR-D1: a rejection needs a reason, which the patient sees. */
 export async function rejectPatientServiceRequest(
   actor: ActorContext | null | undefined,
   input: unknown,
@@ -939,7 +939,7 @@ const eligibleOsmRelationshipWhere = {
 export type ServiceRequestOsmChoicePage<T> = PageNumberPosition & { items: T[] };
 
 /**
- * SR-D2: one page of the request's Hospital อสม., by name, for the confirm dialog. Only a reviewer of the request's
+ * ADR-0023 SR-D2: one page of the request's Hospital อสม., by name, for the confirm dialog. Only a reviewer of the request's
  * Hospital may search; confirmPatientServiceRequest re-validates the chosen อสม. when it books.
  */
 export async function searchServiceRequestOsmCandidates(
@@ -985,7 +985,7 @@ export async function searchServiceRequestOsmCandidates(
 }
 
 /**
- * SR-D3: one page of the Hospital's other ACTIVE อสม., by name, for the patient's own request form. Only the patient
+ * ADR-0023 SR-D3: one page of the Hospital's other ACTIVE อสม., by name, for the patient's own request form. Only the patient
  * of an active care relationship with an ACTIVE Hospital may search it; the assigned อสม. is offered separately.
  */
 export async function searchOwnServiceRequestOsmChoices(

@@ -65,7 +65,7 @@ function mountForm(): void {
   })));
 }
 
-describe("PatientCareEndForm consequences (H-06)", () => {
+describe("PatientCareEndForm consequences", () => {
   it("says what happens to open appointments, the Program and LINE, and asks for past results first", () => {
     mountForm();
     const text = container.textContent;

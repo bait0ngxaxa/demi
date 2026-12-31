@@ -119,7 +119,7 @@ describe("patient copy guard", () => {
   });
 });
 
-describe("M4b-1 follow-up achievement bar", () => {
+describe("follow-up achievement bar", () => {
   it("draws the printed success rate as a decorative bar, clamped to 0–100", () => {
     if (!above || !below) throw new Error("fixture needs achievements");
     const root = document.createElement("div");

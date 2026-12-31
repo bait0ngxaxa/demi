@@ -130,7 +130,7 @@ export type AppointmentDetail = {
   /** ADR-0027 (AP-5): "ผู้นัดหมาย", the creator's name and role at the appointment's Hospital. */
   appointer: AppointmentAppointer;
   type: AppointmentTypeValue;
-  /** ADR-0023 (SR-D4): set for an appointment from a service request; optional for a hospital booking. */
+  /** ADR-0023 SR-D4: set for an appointment from a service request; optional for a hospital booking. */
   serviceCode: PatientServiceCode | null;
   /** ADR-0023: booked from a patient's service request. */
   fromServiceRequest: boolean;

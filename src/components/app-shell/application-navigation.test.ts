@@ -113,7 +113,7 @@ const workAccount = ["account", "บัญชีและช่วยเหล�
 // WB-DF-14 (Product Owner 2026-10-26): an account holding ADMIN receives reports, so it has no submit entry.
 // Owner decision 2026-11-19: an account holding ADMIN has no Family entry either.
 const adminWorkAccount = ["account", "บัญชีและช่วยเหลือ", ["/app/settings"]] as const;
-// CT-D2 (2026-10-29): จัดบริการ replaces the OSM "รอติดตาม" queue. OSM-SCREENING-IN-ROUND1 (2026-11-20): "รอคัดกรอง"
+// จัดบริการ replaces the OSM "รอติดตาม" queue. OSM-SCREENING-IN-ROUND1 (2026-11-20): "รอคัดกรอง"
 // is gone too; screening is recorded in Program round 1 inside จัดบริการ.
 const osmCare = ["care", "ดูแลผู้ป่วย", ["/app/appointments", "/app/patients/assigned", "/app/services"]] as const;
 const osmReports = ["reports-info", "ข่าวสารและติดต่อ", ["/app/hospitals/content", "/app/hospitals/contacts"]] as const;
@@ -353,7 +353,7 @@ describe("UI-4 task-based navigation per actor", () => {
     ]);
   });
 
-  it("gives an OSM ผู้ป่วยที่ดูแล and จัดบริการ, with no รอติดตาม or รอคัดกรอง (CT-D2, OSM-SCREENING-IN-ROUND1)", () => {
+  it("gives an OSM ผู้ป่วยที่ดูแล and จัดบริการ, with no รอติดตาม or รอคัดกรอง (OSM-SCREENING-IN-ROUND1)", () => {
     const care = project(actor({ roles: [Role.OSM], osmHospitalRelationships: [osm(hospitalId)] }))
       .find(({ id }) => id === "care")?.items ?? [];
 

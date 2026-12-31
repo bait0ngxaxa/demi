@@ -1,6 +1,6 @@
 import { GUIDELINE_ROUND_COUNT } from "@/modules/patient-program-rounds/domain/round-catalog";
 
-/** CT-D1: a patient in an active stage without care activity for more than this many days is stale. */
+/** A patient in an active stage without care activity for more than this many days is stale. */
 export const CARE_STALE_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +29,7 @@ export const CARE_STAGE_LABELS: Readonly<Record<CareStage, string>> = {
   CARE_ENDED: "สิ้นสุดการดูแลแล้ว",
 };
 
-/** Stages whose care is still running; CT-D1 signals (b) and (c) apply to these only. */
+/** Stages whose care is still running; the noUpcomingAppointment and stale signals apply to these only. */
 export const ACTIVE_CARE_STAGES: ReadonlySet<CareStage> = new Set<CareStage>([
   "READY_FOR_PROGRAM",
   "IN_ROUND",
@@ -38,7 +38,7 @@ export const ACTIVE_CARE_STAGES: ReadonlySet<CareStage> = new Set<CareStage>([
   "AWAITING_PROGRAM_END",
 ]);
 
-/** CT-D5: stages hidden unless the ended filter is on. */
+/** Stages hidden unless the ended filter is on. */
 export const ENDED_CARE_STAGES: ReadonlySet<CareStage> = new Set<CareStage>(["PROGRAM_COMPLETED", "CARE_ENDED"]);
 
 export const CARE_SIGNALS = ["overdueAppointment", "noUpcomingAppointment", "stale"] as const;
@@ -110,7 +110,7 @@ export type CareSignalFacts = {
   hasOverdueAppointment: boolean;
 };
 
-/** CT-D1 delay signals. "เกินนัด" applies in every stage; the other two only in active stages. */
+/** Delay signals. "เกินนัด" applies in every stage; the other two only in active stages. */
 export function deriveCareSignals(facts: CareSignalFacts): CareSignals {
   const active = ACTIVE_CARE_STAGES.has(facts.stage);
   const staleBefore = facts.now.getTime() - CARE_STALE_DAYS * DAY_MS;

@@ -368,7 +368,7 @@ async function currentEligibility(
     }
 
     if (notification.eventKind === AppointmentLineNotificationEventKind.OSM_APPOINTMENT_ASSIGNED) {
-      // ADR-0023 (SR-D2) / ADR-0027: the appointment's อสม. is the patient's assigned อสม. or a one-off visiting
+      // ADR-0023 SR-D2 / ADR-0027: the appointment's อสม. is the patient's assigned อสม. or a one-off visiting
       // อสม.; either way they must still be the assignee and an ACTIVE อสม. of the Hospital.
       if (
         notification.recipientKind !== AppointmentLineNotificationRecipientKind.OSM ||
@@ -533,7 +533,7 @@ async function patientOsmAssignmentEligibility(
 }
 
 /**
- * ADR-0023 (H-06): the visit is no longer this อสม.'s, whatever happens to it later, so neither the appointment version
+ * ADR-0023: the visit is no longer this อสม.'s, whatever happens to it later, so neither the appointment version
  * nor its status is compared, and the end of care does not stop it. It bounds itself by the time the อสม. knew.
  */
 async function osmAppointmentUnassignedEligibility(

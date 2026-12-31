@@ -111,7 +111,7 @@ describe("medication creation disclosure interactions", () => {
   });
 });
 
-describe("M4b-2 sticky add bar (below lg) and LINE reminder row", () => {
+describe("sticky add bar (below lg) and LINE reminder row", () => {
   const saved = { id: "11111111-1111-4111-8111-111111111111", medicationName: "ยาที่จดไว้", instructionText: null, status: "ACTIVE" as const, stoppedAt: null, createdAt: "2026-10-03T00:00:00Z", updatedAt: "2026-10-03T00:00:00Z", schedules: [] };
   function addBarButton(): HTMLButtonElement | undefined {
     return [...host.querySelectorAll<HTMLButtonElement>(".app-sticky-action-bar button")].find((button) => button.textContent === "เพิ่มรายการยา");

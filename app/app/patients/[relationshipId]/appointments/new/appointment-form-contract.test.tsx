@@ -155,7 +155,7 @@ describe("Appointment form ↔ appointment server actions", () => {
   });
 });
 
-describe("H-05: the entered values stay after the time is refused", () => {
+describe("the entered values stay after the time is refused", () => {
   const refused = { status: "ERROR", code: "INVALID_INPUT", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" };
 
   function fieldValues(container: HTMLElement): Record<string, string> {

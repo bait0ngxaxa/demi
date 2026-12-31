@@ -33,7 +33,7 @@ import {
   withdrawOwnPatientServiceRequestAction,
 } from "@/modules/patient-service-requests/transport/server-actions";
 
-/** SR-D3: the patient's assigned อสม. (by their Hospital relationship id), offered first. */
+/** ADR-0023 SR-D3: the patient's assigned อสม. (by their Hospital relationship id), offered first. */
 type PatientAssignedOsm = {
   relationshipId: string;
   displayName: string;
@@ -103,7 +103,7 @@ export function PatientServiceRequestForm({
   return (
     <form action={action} className="mt-5 space-y-4" onSubmit={submitPreservingInput(action)} ref={formRef}>
       <input name="relationshipId" type="hidden" value={relationshipId} />
-      {/* One native radio group on every viewport (M4b-1): a single `serviceCode` field, no hidden duplicate. */}
+      {/* One native radio group on every viewport: a single `serviceCode` field, no hidden duplicate. */}
       <fieldset className="min-w-0 space-y-2">
         <legend className="mb-2 block text-sm font-semibold text-text">บริการที่ต้องการ</legend>
         <div className="grid gap-2 lg:grid-cols-3">

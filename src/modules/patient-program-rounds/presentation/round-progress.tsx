@@ -10,7 +10,7 @@ const STATE_VARIANTS: Readonly<Record<RoundSummary["state"], StatusVariant>> = {
   LOCKED: "neutral",
 };
 
-/** R1-D: shared by the staff overview and the Patient SELF view (read-only). */
+/** Shared by the staff overview and the Patient SELF view (read-only). */
 export function RoundProgressSummary({ round }: { round: RoundSummary }): React.JSX.Element {
   const resolved = round.planResolvedItems ?? round.resolvedItems;
   const total = round.planTotalItems ?? round.totalItems;

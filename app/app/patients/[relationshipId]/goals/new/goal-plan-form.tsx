@@ -51,7 +51,7 @@ export type GoalPlanFormScope =
       patientProgramId: string;
       /** Follow-up that chose "ปรับแผน" and leads to this plan (Owner decision BR-06). */
       sourceFollowupId?: string | null;
-      /** R1-D: validated round page to return to after saving (`parseRoundReturnPath`). */
+      /** Validated round page to return to after saving (`parseRoundReturnPath`). */
       returnTo?: string | null;
     };
 

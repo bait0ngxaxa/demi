@@ -121,7 +121,7 @@ describe("ADR-0033 appointment notification copy", () => {
     expect(card).toMatchObject({ destination: "OPEN_PATIENT_APPOINTMENTS", actionLabel: "ดูนัดหมาย" });
   });
 
-  it("H-04: gives a visiting อสม. the OSM button, with the Patient's name only while the visit is SCHEDULED", () => {
+  it("gives a visiting อสม. the OSM button, with the Patient's name only while the visit is SCHEDULED", () => {
     const copyFor = (eventKind: "RESCHEDULED" | "CANCELLED", matchedRecipient: "OSM" | "VISIT_OSM") =>
       appointmentLineNotificationCopy({ eventKind, matchedRecipient, ...FACTS });
     expect(copyFor("RESCHEDULED", "VISIT_OSM")).toEqual(copyFor("RESCHEDULED", "OSM"));
@@ -148,7 +148,7 @@ describe("ADR-0033 appointment notification copy", () => {
     expect(card.fields.find(({ label: fieldLabel }) => fieldLabel === "ผู้ป่วย")?.value).toBe(PATIENT_NAME);
   });
 
-  it("H-06: tells a former visiting อสม. only the old time and the Hospital", () => {
+  it("tells a former visiting อสม. only the old time and the Hospital", () => {
     const { card, text } = appointmentLineNotificationCopy({
       eventKind: "OSM_APPOINTMENT_UNASSIGNED", previousScheduledAt: SCHEDULED_AT, hospitalName: FACTS.hospitalName,
     });
@@ -169,7 +169,7 @@ describe("ADR-0033 appointment notification copy", () => {
     expect(card).toMatchObject({ title: "ได้รับมอบหมายผู้ป่วย", tone: "info", destination: "OPEN_OSM_ASSIGNED_PATIENTS", altText: "ได้รับมอบหมายผู้ป่วย" });
   });
 
-  it("H-11: names the only patient of one assignment, and gives a batch as a number without names", () => {
+  it("names the only patient of one assignment, and gives a batch as a number without names", () => {
     const [single, batch] = EVERY_CONTENT.filter(({ eventKind }) => eventKind === "OSM_PATIENT_ASSIGNED").map((content) => appointmentLineNotificationCopy(content));
     expect(single?.card.fields).toEqual([{ label: "ผู้ป่วย", value: PATIENT_NAME }, { label: "หน่วยบริการ", value: FACTS.hospitalName }]);
     expect(batch?.card).toEqual({ ...single?.card, fields: [{ label: "จำนวนผู้ป่วย", value: "12 คน" }, { label: "หน่วยบริการ", value: FACTS.hospitalName }] });

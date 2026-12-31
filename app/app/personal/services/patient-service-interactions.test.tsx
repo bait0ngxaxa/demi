@@ -481,7 +481,7 @@ describe("Patient service request interactions", () => {
   });
 });
 
-describe("layout contract — M4b-1 service request page (DESIGN.md StickyActionBar)", () => {
+describe("layout contract — service request page (DESIGN.md StickyActionBar)", () => {
   it("orders sections by DOM only and shows the bar's Hospital name below lg only", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(createElement(PatientServicesWorkspace, {

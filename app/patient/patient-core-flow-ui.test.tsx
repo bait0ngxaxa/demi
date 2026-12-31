@@ -27,7 +27,7 @@ describe("Patient service request presentation", () => {
             hospitalActive: true,
             careEnded: false,
             services: ["SCREENING", "FOLLOW_UP", "EMPOWERMENT"] as const,
-            // SR-D3: only the patient's own assigned อสม. travels with the view; others are searched.
+            // ADR-0023 SR-D3: only the patient's own assigned อสม. travels with the view; others are searched.
             assignedOsm: { relationshipId: osmRelationshipId, displayName: "สมใจ ผู้ดูแล" },
             requests: [
               {
@@ -58,7 +58,7 @@ describe("Patient service request presentation", () => {
       }),
     );
 
-    // ADR-0023 (SR-D3, SR-D6): date, slot and note; the assigned อสม. is preselected; a rejection shows its reason.
+    // ADR-0023 SR-D3/D6: date, slot and note; the assigned อสม. is preselected; a rejection shows its reason.
     expect(markup).toContain('type="date"');
     expect(markup).toContain('min="2026-10-02"');
     expect(markup).toContain('max="2026-11-30"');

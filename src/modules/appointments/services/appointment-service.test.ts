@@ -483,7 +483,7 @@ describe("Appointment service", () => {
     ["1 ms before now", -1, false],
     ["at now", 0, false],
     ["1 ms after now", 1, true],
-  ] as const)("H-05: creates an Appointment %s only when it is in the future", async (_label, offsetMs, allowed) => {
+  ] as const)("creates an Appointment %s only when it is in the future", async (_label, offsetMs, allowed) => {
     const { database, transaction } = createDatabase();
     const operation = createAppointment(hospitalActor, validInput(), {
       database,
@@ -499,7 +499,7 @@ describe("Appointment service", () => {
     expect(mockedAudit).toHaveBeenCalledTimes(allowed ? 1 : 0);
   });
 
-  it("H-05: replays a create after its time has passed", async () => {
+  it("replays a create after its time has passed", async () => {
     const { database, transaction } = createDatabase({ existing: appointmentRecord() });
 
     await expect(createAppointment(hospitalActor, validInput(), {
@@ -509,7 +509,7 @@ describe("Appointment service", () => {
     expect(transaction.patientAppointment.create).not.toHaveBeenCalled();
   });
 
-  it("H-05: refuses to move an Appointment to the past, but lets an overdue one be edited in place or moved ahead", async () => {
+  it("refuses to move an Appointment to the past, but lets an overdue one be edited in place or moved ahead", async () => {
     const overdueNow = new Date(scheduledAt.getTime() + 60_000);
     const overdue = appointmentRecord();
     const dependencies = (database: AppointmentDatabase) => ({ database, now: () => overdueNow });

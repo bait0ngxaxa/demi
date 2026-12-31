@@ -130,7 +130,7 @@ export type FollowupFormScope =
       kind: "program";
       relationshipId: string;
       patientProgramId: string;
-      /** R1-D: validated round page to return to after saving (`parseRoundReturnPath`). */
+      /** Validated round page to return to after saving (`parseRoundReturnPath`). */
       returnTo?: string | null;
       /** R2-D: prefills the round's height with the latest recorded height. */
       latestHeightCm?: number | null;

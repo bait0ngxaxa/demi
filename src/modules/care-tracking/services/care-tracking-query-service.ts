@@ -517,7 +517,7 @@ function buildTrackingStatement(scope: TrackingScopeFilter, input: TrackingState
       SELECT coarse.*, ${buildCareStageCase()} AS "stage" FROM coarse
     ),
     tracked AS (
-      -- CT-D5: completed Programs and ended care are hidden unless asked for.
+      -- Completed Programs and ended care are hidden unless asked for.
       SELECT staged.*, ${buildCareSignalColumns(input.now)}
       FROM staged
       WHERE ${input.includeEnded}::boolean OR NOT ("stage" = ANY(${ENDED_STAGE_VALUES}::text[]))
@@ -719,7 +719,7 @@ async function loadPageItems(
 export type CareTrackingScopeOption =
   | { access: "DIRECT"; hospitalId: string; hospitalName: string }
   | {
-      /** ADR-0016: one read-only Child, read through the Parent `hospitalId` (CT-D3). */
+      /** ADR-0016: one read-only Child, read through the Parent `hospitalId`. */
       access: "NETWORK";
       hospitalId: string;
       parentHospitalName: string;

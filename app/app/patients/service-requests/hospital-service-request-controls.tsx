@@ -37,7 +37,7 @@ export type HospitalServiceRequestResolvedMutation = {
 } | null;
 
 /**
- * ADR-0023 (SR-D1): confirming books the visit (PENDING, or an eligible legacy APPROVED
+ * ADR-0023 SR-D1: confirming books the visit (PENDING, or an eligible legacy APPROVED
  * request); rejecting a PENDING request requires a patient-visible reason. Choosing another
  * eligible Hospital อสม. creates a one-off visit and never changes the patient's assignment.
  */

@@ -389,7 +389,7 @@ describe("a form keeps what the person entered when its action returns an error 
   });
 });
 
-describe("the forms left over from the first pass (H-46)", () => {
+describe("family sharing, assignment, lookup and Hospital network forms keep what was entered", () => {
   it("family sharing proposals: both choices stay after an error and clear after a success", async () => {
     const date = new Date("2026-10-01T00:00:00Z");
     const relationship = { relationshipId, status: "ACTIVE", participant: { displayName: "สมหญิง ใจดี" }, createdAt: date, updatedAt: date };

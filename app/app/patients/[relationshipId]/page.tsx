@@ -385,7 +385,7 @@ function PatientNextStepPanel({
 
 /**
  * Below lg a history destination is one row: the <li> is the positioning box and the link's ::after covers it
- * (the M4b-2 medications pattern), title left, link text and chevron right.
+ * (the same pattern as the medication list), title left, link text and chevron right.
  */
 const HISTORY_ROW_CLASS_NAME =
   "max-lg:relative max-lg:flex max-lg:min-h-14 max-lg:flex-row max-lg:items-center max-lg:justify-between max-lg:gap-3 max-lg:py-2";

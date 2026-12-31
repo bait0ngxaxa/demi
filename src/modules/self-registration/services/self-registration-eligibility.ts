@@ -98,7 +98,7 @@ export type PatientSelfRegistrationRelationshipState = {
 
 /**
  * The relationship-level rule for Patient self-registration: an open care relationship, not yet self-registered, at
- * an ACTIVE Hospital with self-registration on. There is no age limit on the relationship (SR-D8). The account-level
+ * an ACTIVE Hospital with self-registration on. There is no age limit on the relationship (ADR-0020 SR-D8). The account-level
  * rules (PROVISIONED user, PATIENT role, no first-credential operation in progress) are separate.
  */
 export function isPatientRelationshipOpenForSelfRegistration(

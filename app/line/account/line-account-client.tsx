@@ -277,7 +277,7 @@ type LineAccountScreenProps = {
   workspaceLiffUrl?: string | null;
 };
 
-/** COPY-DISTILL F9: one short title per linked LINE state; the action under it says what to do. */
+/** One short title per linked LINE state; the action under it says what to do. */
 export function selectLineReadinessMessage(input: { friendshipWarning: boolean; notFriend: boolean; menuReady: boolean; menuPending: boolean; menuState: InitialStatus["menuState"]; menuCheckPending: boolean }): string {
   if (input.friendshipWarning) return "ตรวจสอบไม่ได้";
   if (input.notFriend) return "ต้องเพิ่มเพื่อน";

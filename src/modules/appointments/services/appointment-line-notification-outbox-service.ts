@@ -29,7 +29,7 @@ type SourceIntentOptions = {
   includeOsm?: boolean;
   onlyOsmUserId?: string;
   /**
-   * ADR-0023 (SR-D2): `onlyOsmUserId` is the one-off visiting อสม. of an appointment from a service request,
+   * ADR-0023 SR-D2: `onlyOsmUserId` is the one-off visiting อสม. of an appointment from a service request,
    * whom the caller has checked; they are not among the patient's assignment-based recipients.
    */
   onlyOsmIsVisitOsm?: boolean;
@@ -288,7 +288,7 @@ export async function createPatientServiceRequestLineNotificationIntent(
 }
 
 /**
- * ADR-0023 (H-06): tells the former one-off อสม. of a visit that it is no longer theirs, by the time they knew. The
+ * ADR-0023: tells the former one-off อสม. of a visit that it is no longer theirs, by the time they knew. The
  * caller checks that they are not the patient's current อสม. and that this time is still ahead.
  */
 export async function createOsmAppointmentUnassignedLineNotificationIntent(

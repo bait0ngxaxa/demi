@@ -295,7 +295,7 @@ enum AppointmentLineNotificationEventKind {
   OSM_RESCHEDULE_REQUESTED
   // ADR-0023 (SR-B): informational, about a new PatientServiceRequest; it has no appointment yet.
   OSM_SERVICE_REQUESTED
-  // ADR-0023 (H-06): to the former one-off อสม. of a visit that was given to someone else or to nobody.
+  // ADR-0023: to the former one-off อสม. of a visit that was given to someone else or to nobody.
   OSM_APPOINTMENT_UNASSIGNED
 }
 
@@ -488,7 +488,7 @@ enum PatientServiceRequestStatus {
   WITHDRAWN
 }
 
-// ADR-0023 (SR-D6): the patient's preferred slot; staff set the exact time on confirmation.
+// ADR-0023 SR-D6: the patient's preferred slot; staff set the exact time on confirmation.
 enum PatientServiceRequestSlot {
   MORNING
   AFTERNOON
@@ -1603,7 +1603,7 @@ model PatientAppointment {
   osmAssignmentIdAtCreation     String?                 @db.Uuid
   assignedOsmUserId             String?                 @db.Uuid
   sourceServiceRequestId        String?                 @db.Uuid
-  // ADR-0023 (SR-D4): required when booked from a request (SQL CHECK); optional for hospital bookings.
+  // ADR-0023 SR-D4: required when booked from a request (SQL CHECK); optional for hospital bookings.
   serviceCode                   PatientServiceCode?
   responsibleUserId            String?                 @db.Uuid
   createdByUserId               String                  @db.Uuid
@@ -2346,7 +2346,7 @@ model PatientServiceRequest {
   serviceCode                   PatientServiceCode
   requestedByUserId              String                     @db.Uuid
   preferredOsmUserId             String?                    @db.Uuid
-  // ADR-0023 (SR-D6): date and slot both set or both null (SQL CHECK); null on requests made before SR-B.
+  // ADR-0023 SR-D6: date and slot both set or both null (SQL CHECK); null on requests made before SR-B.
   preferredDate                  DateTime?                  @db.Date
   preferredSlot                  PatientServiceRequestSlot?
   note                           String?                    @db.VarChar(500)

@@ -412,7 +412,7 @@ describe("Caregiver invitation lost-response recovery", () => {
   );
 });
 
-describe("M4b-2 caregiver invitation form (StickyActionBar)", () => {
+describe("caregiver invitation form (StickyActionBar)", () => {
   it("keeps the submit button inside its form, last, and submits the same FormData", async () => {
     vi.stubGlobal("location", { ...window.location, reload: vi.fn() });
     act(() => root.render(createElement(FamilyManagementWorkspace, {
@@ -448,7 +448,7 @@ describe("M4b-2 caregiver invitation form (StickyActionBar)", () => {
   });
 });
 
-describe("layout contract — M4b-2 family records (DESIGN.md StickyActionBar / SavedRecordCard, below lg only)", () => {
+describe("layout contract — family records (DESIGN.md StickyActionBar / SavedRecordCard, below lg only)", () => {
   it("pins only the invitation submit, tightens record cards below lg and keeps 44px actions", () => {
     const at = new Date("2026-10-01T00:00:00.000Z");
     const overview: FamilyManagementOverview = {

@@ -625,7 +625,7 @@ describe("Access rules and appointment notifications (PostgreSQL)", () => {
     expect((await db.appointmentLineNotification.findMany({ where: { appointmentId: next.appointmentId } })).map(({ recipientKind }) => recipientKind).sort()).toEqual(["CAREGIVER", "PATIENT"]);
   });
 
-  describe("H-04: the visiting อสม. hears about a reschedule and a cancellation", () => {
+  describe("the visiting อสม. hears about a reschedule and a cancellation", () => {
     const PATIENT_NAME = "ผู้ป่วย ทดสอบ";
 
     async function visitFixture() {
@@ -765,7 +765,7 @@ describe("Access rules and appointment notifications (PostgreSQL)", () => {
       });
     });
 
-    describe("H-06: care ends before the visit", () => {
+    describe("care ends before the visit", () => {
       const cancelledRows = (f: Fixture) => db.appointmentLineNotification.findMany({
         where: { patientHospitalRelationshipId: f.relationshipId, eventKind: "CANCELLED" },
         select: { recipientUserId: true, recipientKind: true, state: true, safeOutcome: true },
@@ -848,7 +848,7 @@ describe("Access rules and appointment notifications (PostgreSQL)", () => {
       });
     });
 
-    describe("H-06: a one-off visit is given to someone else", () => {
+    describe("a one-off visit is given to someone else", () => {
       const SAME_TIME = "2026-10-20T10:00:00+07:00";
       const CARD = "เปลี่ยนผู้รับผิดชอบนัดหมาย: 20 ต.ค. 2569";
       const unassignedRows = (f: Fixture) => db.appointmentLineNotification.findMany({

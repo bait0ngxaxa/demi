@@ -208,7 +208,7 @@ function osmSearchError(error: unknown): AssigneeSearchResult {
   };
 }
 
-/** SR-D2: one page of the request's Hospital อสม. for the confirm dialog; reviewers of that Hospital only. */
+/** ADR-0023 SR-D2: one page of the request's Hospital อสม. for the confirm dialog; reviewers of that Hospital only. */
 export async function searchServiceRequestOsmCandidatesAction(
   requestId: string,
   value: string,
@@ -223,7 +223,7 @@ export async function searchServiceRequestOsmCandidatesAction(
   }
 }
 
-/** SR-D3: one page of the Hospital อสม. for the patient's own request form; the patient's own care only. */
+/** ADR-0023 SR-D3: one page of the Hospital อสม. for the patient's own request form; the patient's own care only. */
 export async function searchOwnServiceRequestOsmChoicesAction(
   relationshipId: string,
   value: string,

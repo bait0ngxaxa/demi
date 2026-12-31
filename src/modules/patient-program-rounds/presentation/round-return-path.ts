@@ -10,7 +10,7 @@ const ROUND_RETURN_PATH = new RegExp(
   "u",
 );
 
-/** R1-D: `returnTo` of the Goal Plan and Follow-up pages; anything else is ignored. */
+/** `returnTo` of the Goal Plan and Follow-up pages; anything else is ignored. */
 export function parseRoundReturnPath(value: unknown): string | null {
   const candidate = Array.isArray(value) ? value[0] : value;
   if (typeof candidate !== "string") return null;

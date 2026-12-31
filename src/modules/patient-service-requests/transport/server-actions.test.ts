@@ -69,7 +69,7 @@ describe("Hospital confirm action (ADR-0023 SR-D1)", () => {
     },
   );
 
-  it("H-05: tells the reviewer that the appointment time must be in the future", async () => {
+  it("tells the reviewer that the appointment time must be in the future", async () => {
     mocks.confirm.mockRejectedValue(new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR));
     expect(await confirmPatientServiceRequestAction({ status: "IDLE" }, confirmForm()))
       .toEqual({ status: "ERROR", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" });

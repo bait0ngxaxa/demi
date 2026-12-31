@@ -119,7 +119,7 @@ function SharingScopeFields({ options, disabled }: { options: CaregiverSharingOp
 }
 
 /*
- * M4b-2, below lg only: family records are tighter cards. Name and status share one wrapping row, the dates read as
+ * Below lg only: family records are tighter cards. Name and status share one wrapping row, the dates read as
  * one muted line that may wrap, and the actions (each 44px) wrap in one row. From lg every class below resolves to
  * the earlier layout.
  */

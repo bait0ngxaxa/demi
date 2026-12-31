@@ -134,7 +134,7 @@ describe("server-projected mobile navigation", () => {
       "/app/services",
       "/app/more",
     ]);
-    // CT-D2 / OSM-SCREENING-IN-ROUND1: no follow-up or screening tab; จัดบริการ takes the fourth slot.
+    // OSM-SCREENING-IN-ROUND1: no follow-up or screening tab; จัดบริการ takes the fourth slot.
     expect(projectMobileNavigation(navigation).tabsByWorkspace.work.some(({ id }) => id === "followup" || id === "screening")).toBe(false);
     expect(projectMoreNavigation(navigation, workTabs).flatMap(({ items }) => items.map(({ href }) => href))).not.toContain("/app/services");
   });

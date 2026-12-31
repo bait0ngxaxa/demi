@@ -173,7 +173,7 @@ describe("PatientOsmAssignmentService", () => {
     );
     expect(JSON.stringify(mockedAudit.mock.calls[0]?.[0])).not.toContain("nationalId");
     expect(JSON.stringify(mockedAudit.mock.calls[0]?.[0])).not.toContain("HN");
-    // H-11: the notification source is the assignment itself, on the same clock.
+    // The notification source is the assignment itself, on the same clock.
     expect(mockedAssignedIntent.mock.calls).toEqual([[
       expect.anything(),
       { assignmentId, patientHospitalRelationshipId: relationshipId, osmUserId, sourceUpdatedAt: now },

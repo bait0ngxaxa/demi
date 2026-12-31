@@ -180,7 +180,7 @@ describe("application workspace projection", () => {
     const hrefs = (projection.hospitals[0]?.actions ?? []).map(({ href }) => href);
 
     expect(projection.assignedPatientsAction?.href).toBe("/app/patients/assigned");
-    // CT-D2: the OSM's จัดบริการ workspace for that Hospital, never the general directory.
+    // The OSM's จัดบริการ workspace for that Hospital, never the general directory.
     expect(hrefs).toEqual([`/app/appointments?hospitalId=${hospitalId}`, `/app/services?hospitalId=${hospitalId}`]);
   });
 

@@ -297,7 +297,7 @@ async function createOsm(input: {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** SR-D6: a week ahead on the Bangkok calendar is inside the tomorrow..+60 days window. */
+/** ADR-0023 SR-D6: a week ahead on the Bangkok calendar is inside the tomorrow..+60 days window. */
 function preferredDateAhead(days = 7): string {
   return toServiceDateOnly(new Date(Date.now() + days * DAY_MS));
 }
@@ -516,7 +516,7 @@ describe("Patient service requests PostgreSQL workflow", () => {
     expect(JSON.stringify(projection)).not.toContain(osmA.userId);
     expect(JSON.stringify(projection)).not.toContain("osmUserId");
     expect(JSON.stringify(projection)).not.toContain("authSubject");
-    // SR-D3: no Hospital roster travels with the view; osmA is not the patient's assigned อสม.
+    // ADR-0023 SR-D3: no Hospital roster travels with the view; osmA is not the patient's assigned อสม.
     expect(projection[0]?.assignedOsm).toBeNull();
     expect(projection[0]).not.toHaveProperty("osmChoices");
     expect(JSON.stringify(projection)).not.toContain(osmA.relationshipId);
@@ -945,7 +945,7 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
     const before = await assignmentSnapshot(patient.relationshipId);
     expect(before).toEqual([{ id: expect.any(String), osmUserId: assignedOsm.userId, endedAt: null }]);
     const input = confirmInput(request.requestId, visitOsm.userId, { locationDetail: "บ้านเลขที่ 12", note: "นำแบบประเมินไปด้วย" });
-    // H-05: a time that is not later than now is refused, and the request stays open.
+    // A time that is not later than now is refused, and the request stays open.
     const now = new Date();
     await expect(confirmPatientServiceRequest(owner.actor, { ...input, scheduledAt: now.toISOString() }, { now: () => now }))
       .rejects.toMatchObject({ code: "VALIDATION", message: "The appointment time must be in the future" });
@@ -979,7 +979,7 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
       (await getAppointmentHistory(owner.actor, patient.relationshipId)).items[0],
       (await listWorkAppointments(owner.actor, { hospitalId: owner.actor.hospitalMemberships[0]?.hospitalId })).items[0],
     ]) expect(projected).toMatchObject({ serviceCode: "EMPOWERMENT", source: "PATIENT_REQUEST", isOneOffVisit: true });
-    // SR-D2: the patient's assignment is unchanged.
+    // ADR-0023 SR-D2: the patient's assignment is unchanged.
     expect(await assignmentSnapshot(patient.relationshipId)).toEqual(before);
     // The staff-booked appointment notifications fire, the visiting อสม. hears about the visit.
     expect(await prisma.appointmentLineNotification.count({
@@ -991,7 +991,7 @@ describe("Service request appointments (ADR-0023, SR-B)", () => {
 
     // Idempotent by nonce: the retry returns the same appointment and writes nothing.
     await expect(confirmPatientServiceRequest(owner.actor, input)).resolves.toEqual(confirmed);
-    // H-05: also after the appointment time has passed.
+    // Also after the appointment time has passed.
     await expect(confirmPatientServiceRequest(owner.actor, input, { now: () => new Date(Date.now() + 10 * DAY_MS) })).resolves.toEqual(confirmed);
     expect(await prisma.patientAppointment.count({ where: { sourceServiceRequestId: request.requestId } })).toBe(1);
     await expect(confirmPatientServiceRequest(owner.actor, { ...input, scheduledAt: new Date(Date.now() + 4 * DAY_MS).toISOString() }))
