@@ -18,20 +18,20 @@ vi.mock("@/modules/patient-program/transport/server-actions", () => ({
   openPatientProgramAction: vi.fn(), completePatientProgramAction: vi.fn(),
 }));
 vi.mock("@/modules/patient-final-assessment/transport/server-actions", () => ({ createPatientFinalAssessmentAction: vi.fn() }));
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({
-  associatePatientProgramServiceOneArtifactAction: vi.fn(),
-  recordPatientProgramServiceOneConfidenceAction: vi.fn(),
-  recordPatientProgramServiceOneDreamCardAction: vi.fn(),
-  recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
-  recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
-  recordPatientProgramServiceOneMyChangeAction: vi.fn(),
-  recordPatientProgramServiceOnePlanReviewAction: vi.fn(),
-  recordPatientProgramServiceOneFloatingChartAction: vi.fn(),
-  recordPatientProgramServiceOneRoutineAction: vi.fn(),
+vi.mock("@/modules/patient-program/transport/patient-program-round-tool-server-actions", () => ({
+  associatePatientProgramRoundToolArtifactAction: vi.fn(),
+  recordPatientProgramRoundToolConfidenceAction: vi.fn(),
+  recordPatientProgramRoundToolDreamCardAction: vi.fn(),
+  recordPatientProgramRoundToolHealthChoiceAction: vi.fn(),
+  recordPatientProgramRoundToolMicroHabitAction: vi.fn(),
+  recordPatientProgramRoundToolMyChangeAction: vi.fn(),
+  recordPatientProgramRoundToolPlanReviewAction: vi.fn(),
+  recordPatientProgramRoundToolFloatingChartAction: vi.fn(),
+  recordPatientProgramRoundToolRoutineAction: vi.fn(),
 }));
 
 import { PatientProgramDetailView } from "./program-detail-view";
-import { emptyBookletProjection } from "../../../../../../tests/support/service-one-booklet";
+import { emptyBookletProjection } from "../../../../../../tests/support/round-tool-booklet";
 import { CompletedPatientPrograms, PatientProgramView } from "../patient-program-view";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
@@ -49,7 +49,7 @@ const detail: PatientProgramDetail = {
   status: "ACTIVE", startedAt: now, completedAt: null, createdAt: now,
   createdBy: { id: "44444444-4444-4444-8444-444444444444", displayName: "ผู้เปิดโปรแกรม" },
   initialBaseline: null, canManage: true,
-  serviceOne: [{
+  roundTools: [{
     roundNumber: 1,
     listedTools: ["routine", "floatingChart", "confidence"],
     routine: { ...activity, routineDate: null, entries: [], evidence: null },
@@ -104,7 +104,7 @@ describe("Patient care journey and Program workspace", () => {
 
   it("connects every section and preserves scoped destinations without imposing prerequisites", () => {
     const html = renderProgram();
-    for (const id of ["program-service-one", "program-goals", "program-followups", "program-final"]) {
+    for (const id of ["program-round-tools", "program-goals", "program-followups", "program-final"]) {
       expect(html).toContain(`href="#${id}"`);
       expect(html).toContain(`id="${id}"`);
     }
@@ -130,7 +130,7 @@ describe("Patient care journey and Program workspace", () => {
 
   it("labels actual record presence independently of clinical completion", () => {
     const html = renderProgram({
-      detail: { ...detail, serviceOne: detail.serviceOne.map((round) => ({ ...round, routine: { ...round.routine, recorded: true, recordedAt: now } })) },
+      detail: { ...detail, roundTools: detail.roundTools.map((round) => ({ ...round, routine: { ...round.routine, recorded: true, recordedAt: now } })) },
       followupHistory: { ...history, totalCount: 1 },
       finalAssessment: { ...finalAssessment, finalAssessment: {
         id: "final-record", recordedBy: detail.createdBy, serviceDate: now, recordedAt: now, createdAt: now,
@@ -199,7 +199,7 @@ describe("Patient care journey and Program workspace", () => {
     expect(journey).toContain("จบครั้งก่อนหน้าเพื่อเปิดครั้งนี้");
     expect(journey).toContain("ต้องเปิดอย่างน้อย 6 ครั้ง และจบทุกครั้งที่เปิดไว้ก่อนบันทึก After");
     expect(journey).not.toContain("ไม่จำเป็นต้องทำตามลำดับ");
-    expect(journey).not.toContain(`/programs/${programId}#program-service-one`);
+    expect(journey).not.toContain(`/programs/${programId}#program-round-tools`);
     expect(journey).not.toContain(`/programs/${programId}#program-goals`);
     expect(journey).not.toContain(`/programs/${programId}#program-followups`);
     expect(historyHtml).toContain("/programs/historical-program");

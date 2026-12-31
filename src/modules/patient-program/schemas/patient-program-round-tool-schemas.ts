@@ -10,7 +10,7 @@ import { serviceDateSchema } from "@/shared/time/service-date";
 
 import { patientProgramIdSchema } from "./patient-program-schemas";
 
-export const PATIENT_PROGRAM_SERVICE_ONE_TEXT_MAX_LENGTH = 2_000;
+export const PATIENT_PROGRAM_ROUND_TOOL_TEXT_MAX_LENGTH = 2_000;
 export const DREAM_CARD_FIELD_MAX_LENGTH = 1_000;
 export const ROUTINE_MAX_ENTRIES = 24;
 export const ROUTINE_TIME_MAX_LENGTH = 20;
@@ -45,7 +45,7 @@ export const FLOATING_CHART_SCORE_FIELDS = [
 const optionalTextSchema = z
   .string()
   .trim()
-  .max(PATIENT_PROGRAM_SERVICE_ONE_TEXT_MAX_LENGTH)
+  .max(PATIENT_PROGRAM_ROUND_TOOL_TEXT_MAX_LENGTH)
   .nullable()
   .optional()
   .transform((value) => value?.trim() || null);
@@ -62,12 +62,12 @@ const floatingChartScoresSchema = z.object({
   exerciseScore: floatingChartScoreSchema,
   wellbeingScore: floatingChartScoreSchema,
 }).strict();
-/** SR-D8: Service 1 tools are recorded per round; the service checks that the round lists the tool. */
-const serviceOneRoundNumberSchema = z.number().int().min(1).max(MAX_PROGRAM_ROUNDS);
+/** SR-D8: round tools are recorded per round; the service checks that the round lists the tool. */
+const roundToolRoundNumberSchema = z.number().int().min(1).max(MAX_PROGRAM_ROUNDS);
 
-export type PatientProgramServiceOneFloatingChartScores = z.output<typeof floatingChartScoresSchema>;
+export type PatientProgramRoundToolFloatingChartScores = z.output<typeof floatingChartScoresSchema>;
 
-export const patientProgramServiceOneActivitySchema = z.enum([
+export const patientProgramRoundToolActivitySchema = z.enum([
   "ROUTINE",
   "FLOATING_CHART",
   "DREAM_CARD",
@@ -82,7 +82,7 @@ export const patientProgramServiceOneActivitySchema = z.enum([
  * Records an evidence photo can be attached to; GOAL_PLAN = the signed plan page (R2-E); the booklet records
  * (G-D9) as the dream card.
  */
-export const patientProgramServiceOneArtifactActivitySchema = z.enum([
+export const patientProgramRoundToolArtifactActivitySchema = z.enum([
   "ROUTINE",
   "FLOATING_CHART",
   "DREAM_CARD",
@@ -93,11 +93,11 @@ export const patientProgramServiceOneArtifactActivitySchema = z.enum([
   "MY_CHANGE",
 ]);
 
-export type PatientProgramServiceOneActivity = z.output<
-  typeof patientProgramServiceOneActivitySchema
+export type PatientProgramRoundToolActivity = z.output<
+  typeof patientProgramRoundToolActivitySchema
 >;
-export type PatientProgramServiceOneArtifactActivity = z.output<
-  typeof patientProgramServiceOneArtifactActivitySchema
+export type PatientProgramRoundToolArtifactActivity = z.output<
+  typeof patientProgramRoundToolArtifactActivitySchema
 >;
 
 function optionalTrimmedText(max: number) {
@@ -123,30 +123,30 @@ export const routineEntrySchema = z
  * R2-G: "วัน เดือน ปี" and 0-24 rows. Zero rows records the table for a photo of the paper page; the
  * step is done with at least one row or that photo.
  */
-export const patientProgramServiceOneRoutineRequestSchema = z
+export const patientProgramRoundToolRoutineRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     routineDate: serviceDateSchema,
     entries: z.array(routineEntrySchema).max(ROUTINE_MAX_ENTRIES),
   })
   .strict();
 
-export const patientProgramServiceOneFloatingChartRequestSchema = floatingChartScoresSchema
+export const patientProgramRoundToolFloatingChartRequestSchema = floatingChartScoresSchema
   .extend({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     summary: optionalTextSchema,
   })
   .strict();
 
 /** R2-G: ความฝันของฉัน: the dream and this week's small goal are required, the obstacle is optional. */
-export const patientProgramServiceOneDreamCardRequestSchema = z
+export const patientProgramRoundToolDreamCardRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     dream: z.string().trim().min(1).max(DREAM_CARD_FIELD_MAX_LENGTH),
     obstacle: optionalTrimmedText(DREAM_CARD_FIELD_MAX_LENGTH),
@@ -154,10 +154,10 @@ export const patientProgramServiceOneDreamCardRequestSchema = z
   })
   .strict();
 
-export const patientProgramServiceOneConfidenceRequestSchema = z
+export const patientProgramRoundToolConfidenceRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     score: confidenceScoreSchema,
     improvementPlan: optionalTextSchema,
@@ -165,10 +165,10 @@ export const patientProgramServiceOneConfidenceRequestSchema = z
   .strict();
 
 /** G-D2: ทางเลือกสุขภาพ; only the choice is required. Channels are a set (duplicates are refused). */
-export const patientProgramServiceOneHealthChoiceRequestSchema = z
+export const patientProgramRoundToolHealthChoiceRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     choice: z.enum(HEALTH_CHOICE_OPTIONS),
     importantNow: optionalTrimmedText(BOOKLET_TEXT_MAX_LENGTH),
@@ -184,10 +184,10 @@ export const patientProgramServiceOneHealthChoiceRequestSchema = z
   .strict();
 
 /** G-D3: เป้าหมายพฤติกรรมเล็กๆ: the goal and the date are required; "ทำสัญญาใจ" defaults to not made. */
-export const patientProgramServiceOneMicroHabitRequestSchema = z
+export const patientProgramRoundToolMicroHabitRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     goal: z.string().trim().min(1).max(MICRO_HABIT_GOAL_MAX_LENGTH),
     targetDate: serviceDateSchema,
@@ -197,10 +197,10 @@ export const patientProgramServiceOneMicroHabitRequestSchema = z
   .strict();
 
 /** G-D4: round 2 ทบทวนแผนสุขภาพ: both answers and "เกิดอะไรขึ้นบ้าง?" are required (the round is checked in the service). */
-export const patientProgramServiceOnePlanReviewRequestSchema = z
+export const patientProgramRoundToolPlanReviewRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     followedPlan: z.boolean(),
     whatHappened: z.string().trim().min(1).max(BOOKLET_TEXT_MAX_LENGTH),
@@ -213,10 +213,10 @@ export const patientProgramServiceOnePlanReviewRequestSchema = z
  * G-D13: การเปลี่ยนแปลงของฉัน. Round 1 requires "ปัจจุบัน" and "อนาคต"; round 5 requires "3 เดือนต่อมา"; the other
  * texts of the round stay empty. Any other round is refused (DB CHECK as well).
  */
-export const patientProgramServiceOneMyChangeRequestSchema = z
+export const patientProgramRoundToolMyChangeRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
     currentText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
     futureText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
@@ -235,39 +235,39 @@ export const patientProgramServiceOneMyChangeRequestSchema = z
     }
   });
 
-export const patientProgramServiceOneArtifactAssociationRequestSchema = z
+export const patientProgramRoundToolArtifactAssociationRequestSchema = z
   .object({
     patientProgramId: patientProgramIdSchema,
-    roundNumber: serviceOneRoundNumberSchema,
+    roundNumber: roundToolRoundNumberSchema,
     patientEvidenceArtifactId: patientEvidenceArtifactIdSchema,
-    activity: patientProgramServiceOneArtifactActivitySchema,
+    activity: patientProgramRoundToolArtifactActivitySchema,
   })
   .strict();
 
-export type PatientProgramServiceOneRoutineRequest = z.output<
-  typeof patientProgramServiceOneRoutineRequestSchema
+export type PatientProgramRoundToolRoutineRequest = z.output<
+  typeof patientProgramRoundToolRoutineRequestSchema
 >;
-export type PatientProgramServiceOneFloatingChartRequest = z.output<
-  typeof patientProgramServiceOneFloatingChartRequestSchema
+export type PatientProgramRoundToolFloatingChartRequest = z.output<
+  typeof patientProgramRoundToolFloatingChartRequestSchema
 >;
-export type PatientProgramServiceOneDreamCardRequest = z.output<
-  typeof patientProgramServiceOneDreamCardRequestSchema
+export type PatientProgramRoundToolDreamCardRequest = z.output<
+  typeof patientProgramRoundToolDreamCardRequestSchema
 >;
-export type PatientProgramServiceOneConfidenceRequest = z.output<
-  typeof patientProgramServiceOneConfidenceRequestSchema
+export type PatientProgramRoundToolConfidenceRequest = z.output<
+  typeof patientProgramRoundToolConfidenceRequestSchema
 >;
-export type PatientProgramServiceOneHealthChoiceRequest = z.output<
-  typeof patientProgramServiceOneHealthChoiceRequestSchema
+export type PatientProgramRoundToolHealthChoiceRequest = z.output<
+  typeof patientProgramRoundToolHealthChoiceRequestSchema
 >;
-export type PatientProgramServiceOneMicroHabitRequest = z.output<
-  typeof patientProgramServiceOneMicroHabitRequestSchema
+export type PatientProgramRoundToolMicroHabitRequest = z.output<
+  typeof patientProgramRoundToolMicroHabitRequestSchema
 >;
-export type PatientProgramServiceOneMyChangeRequest = z.output<
-  typeof patientProgramServiceOneMyChangeRequestSchema
+export type PatientProgramRoundToolMyChangeRequest = z.output<
+  typeof patientProgramRoundToolMyChangeRequestSchema
 >;
-export type PatientProgramServiceOnePlanReviewRequest = z.output<
-  typeof patientProgramServiceOnePlanReviewRequestSchema
+export type PatientProgramRoundToolPlanReviewRequest = z.output<
+  typeof patientProgramRoundToolPlanReviewRequestSchema
 >;
-export type PatientProgramServiceOneArtifactAssociationRequest = z.output<
-  typeof patientProgramServiceOneArtifactAssociationRequestSchema
+export type PatientProgramRoundToolArtifactAssociationRequest = z.output<
+  typeof patientProgramRoundToolArtifactAssociationRequestSchema
 >;

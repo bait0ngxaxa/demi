@@ -33,7 +33,7 @@ export const patientEvidenceArtifactListSelect = {
   byteSize: true,
   caption: true,
   createdAt: true,
-  serviceOneArtifactAssociation: { select: { id: true } },
+  roundToolArtifact: { select: { id: true } },
   createdByUser: {
     select: {
       id: true,
@@ -62,8 +62,8 @@ export type PatientEvidenceArtifactProjection = {
     id: string;
     displayName: string;
   };
-  /** N4: a photo attached to a Service 1 activity cannot be removed (ADR-0034). */
-  serviceOneAssociated: boolean;
+  /** A photo attached to a round tool cannot be removed (ADR-0034). */
+  roundToolAssociated: boolean;
 };
 
 export type PatientEvidencePageArtifact = PatientEvidenceArtifactProjection & {
@@ -116,7 +116,7 @@ function toArtifactProjection(record: PatientEvidenceArtifactListRecord): Patien
       id: record.createdByUser.id,
       displayName: toDisplayName(record.createdByUser.person),
     },
-    serviceOneAssociated: record.serviceOneArtifactAssociation !== null,
+    roundToolAssociated: record.roundToolArtifact !== null,
   };
 }
 
@@ -125,7 +125,7 @@ async function listArtifactsForRelationship(
   relationshipId: string,
 ): Promise<PatientEvidenceArtifactProjection[]> {
   const artifacts = await database.patientEvidenceArtifact.findMany({
-    // N4: a removed photo is hidden from every read path.
+    // ADR-0034: a removed photo is hidden from every read path.
     where: { patientHospitalRelationshipId: relationshipId, removedAt: null },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PATIENT_EVIDENCE_LIST_LIMIT,
@@ -190,7 +190,7 @@ export async function getPatientEvidencePageContext(
         ...artifact,
         canRemove:
           createDecision.allowed &&
-          !artifact.serviceOneAssociated &&
+          !artifact.roundToolAssociated &&
           canRemovePatientEvidenceArtifact({
             actor: access.actor,
             target: access.target,
@@ -231,7 +231,7 @@ export async function getPatientEvidenceArtifactAccess(
     where: {
       id: parsedArtifactId.data.toLowerCase(),
       patientHospitalRelationshipId: access.patient.patientHospitalRelationshipId,
-      // N4: a removed photo answers NotFound (404), the same as an unknown one.
+      // ADR-0034: a removed photo answers NotFound (404), the same as an unknown one.
       removedAt: null,
     },
     select: {

@@ -18,8 +18,8 @@ export function progressProgram(): ProgramRoundRecord {
     patientHospitalRelationship: { hospitalProfile: null, patientProfile: { person: { user: { id: progressPatient.id } } } },
     initialBaseline: null,
     roundVitals: [], roundActivities: [], roundCompletions: [], roundStepSkips: [], screeningAssessments: [],
-    serviceOneRoutines: [], serviceOneFloatingCharts: [], serviceOneDreamCards: [], serviceOneConfidences: [],
-    serviceOneHealthChoices: [], serviceOneMicroHabits: [], serviceOneMyChanges: [], serviceOnePlanReviews: [],
+    roundRoutines: [], roundFloatingCharts: [], roundDreamCards: [], roundConfidences: [],
+    roundHealthChoices: [], roundMicroHabits: [], roundMyChanges: [], roundPlanReviews: [],
     goalPlans: [], followups: [], finalAssessment: null,
     rounds: [{ roundNumber: 1, planItems: planDrivenMigrationGuidelineCodes(1).map((stepCode, index) => ({
       id: `plan-${stepCode}`, stepCode, customTitle: null, position: index + 1, origin: "GUIDELINE",

@@ -51,7 +51,7 @@ function detail(overrides: Partial<PatientProgramDetail> = {}): PatientProgramDe
     initialBaseline: null,
     patient,
     canManage: true,
-    serviceOne: [],
+    roundTools: [],
     ...overrides,
   };
 }

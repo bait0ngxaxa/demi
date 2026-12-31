@@ -188,15 +188,15 @@ export type PatientSelfCareJourney = {
   };
 };
 
-/** SR-D8: Service 1 tools are recorded per round; this shows the latest recorded time of each tool. */
-export type PatientSelfServiceOneActivity = {
+/** SR-D8: round tools are recorded per round; this shows the latest recorded time of each tool. */
+export type PatientSelfRoundToolActivity = {
   label: "Routine" | "Floating Chart" | "Dream Card" | "Confidence" | "ทางเลือกสุขภาพ" | "เป้าหมายพฤติกรรมเล็กๆ" | "การเปลี่ยนแปลงของฉัน" | "ทบทวนแผนสุขภาพ";
   recordedAt: Date | null;
 };
 
 export type PatientSelfProgramDetail = PatientSelfProgramHistoryItem & {
   relationship: PatientSelfRelationshipContext;
-  serviceOne: PatientSelfServiceOneActivity[];
+  roundTools: PatientSelfRoundToolActivity[];
   goalPlans: PatientSelfGoalPlanHistoryItem[];
   followups: PatientSelfFollowupHistoryItem[];
   historyPages: {
@@ -371,14 +371,14 @@ const programDetailSelect = {
   status: true,
   startedAt: true,
   completedAt: true,
-  serviceOneRoutines: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
-  serviceOneFloatingCharts: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
-  serviceOneDreamCards: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
-  serviceOneConfidences: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
-  serviceOneHealthChoices: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
-  serviceOneMicroHabits: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
-  serviceOneMyChanges: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
-  serviceOnePlanReviews: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundRoutines: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundFloatingCharts: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundDreamCards: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundConfidences: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundHealthChoices: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundMicroHabits: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundMyChanges: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
+  roundPlanReviews: { orderBy: { roundNumber: "desc" }, take: 1, select: { recordedAt: true } },
   finalAssessment: {
     select: {
       recordedAt: true,
@@ -955,15 +955,15 @@ export async function getOwnPatientProgramDetail(
       status: patientProgramDisplayState({ status: program.status, careEndedAt: relationship.careEndedAt }),
       startedAt: program.startedAt,
       completedAt: program.completedAt,
-      serviceOne: [
-        { label: "Routine", recordedAt: program.serviceOneRoutines[0]?.recordedAt ?? null },
-        { label: "Floating Chart", recordedAt: program.serviceOneFloatingCharts[0]?.recordedAt ?? null },
-        { label: "Dream Card", recordedAt: program.serviceOneDreamCards[0]?.recordedAt ?? null },
-        { label: "Confidence", recordedAt: program.serviceOneConfidences[0]?.recordedAt ?? null },
-        { label: "ทางเลือกสุขภาพ", recordedAt: program.serviceOneHealthChoices[0]?.recordedAt ?? null },
-        { label: "เป้าหมายพฤติกรรมเล็กๆ", recordedAt: program.serviceOneMicroHabits[0]?.recordedAt ?? null },
-        { label: "การเปลี่ยนแปลงของฉัน", recordedAt: program.serviceOneMyChanges[0]?.recordedAt ?? null },
-        { label: "ทบทวนแผนสุขภาพ", recordedAt: program.serviceOnePlanReviews[0]?.recordedAt ?? null },
+      roundTools: [
+        { label: "Routine", recordedAt: program.roundRoutines[0]?.recordedAt ?? null },
+        { label: "Floating Chart", recordedAt: program.roundFloatingCharts[0]?.recordedAt ?? null },
+        { label: "Dream Card", recordedAt: program.roundDreamCards[0]?.recordedAt ?? null },
+        { label: "Confidence", recordedAt: program.roundConfidences[0]?.recordedAt ?? null },
+        { label: "ทางเลือกสุขภาพ", recordedAt: program.roundHealthChoices[0]?.recordedAt ?? null },
+        { label: "เป้าหมายพฤติกรรมเล็กๆ", recordedAt: program.roundMicroHabits[0]?.recordedAt ?? null },
+        { label: "การเปลี่ยนแปลงของฉัน", recordedAt: program.roundMyChanges[0]?.recordedAt ?? null },
+        { label: "ทบทวนแผนสุขภาพ", recordedAt: program.roundPlanReviews[0]?.recordedAt ?? null },
       ],
       goalPlans: goalPlanResults.items.map((plan) => toGoalPlanHistoryItem(plan, relationship.careEndedAt)),
       followups: followupResults.items.map((followup) => toFollowupHistoryItem(followup, relationship.careEndedAt)),

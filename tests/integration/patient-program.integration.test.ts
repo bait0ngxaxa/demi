@@ -21,7 +21,7 @@ import { getPatientFinalAssessmentForProgram } from "@/modules/patient-final-ass
 import { createPatientFinalAssessment as createPatientFinalAssessmentService } from "@/modules/patient-final-assessment/services/patient-final-assessment-service";
 import {
   createPatientEvidenceArtifact,
-  PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE,
+  PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE,
   removePatientEvidenceArtifact,
 } from "@/modules/patient-evidence/services/patient-evidence-service";
 import type { PatientEvidenceStorage } from "@/modules/patient-evidence/storage/patient-evidence-storage";
@@ -49,7 +49,7 @@ import {
   completePatientProgram,
   openPatientProgram,
 } from "@/modules/patient-program/services/patient-program-service";
-import * as serviceOne from "@/modules/patient-program/services/patient-program-service-one-service";
+import * as roundTools from "@/modules/patient-program/services/patient-program-round-tool-service";
 import { provisionPatientFixture as provisionPatient } from "./support/patient-provisioning";
 import {
   afterOpening,
@@ -67,11 +67,11 @@ import { signedInActor } from "../support/signed-in-actor";
 
 /*
  * SR-D5/SR-D8: these Program tests are not about round sequencing, so writes are placed in
- * their round: Service 1 tools in round 1 (ความฝันของฉัน in round 3), the first Goal Plan in round 2,
+ * their round: round tools in round 1 (ความฝันของฉัน in round 3), the first Goal Plan in round 2,
  * Follow-up k in round k + 2 and the Final Assessment after round 6. Sequencing itself is covered by
  * patient-program-rounds.integration.test.ts.
  */
-const recordPatientProgramServiceOneRoutine = inRound(withDefaults(serviceOne.recordPatientProgramServiceOneRoutine, routineTable()), () => 1);
+const recordPatientProgramRoundToolRoutine = inRound(withDefaults(roundTools.recordPatientProgramRoundToolRoutine, routineTable()), () => 1);
 const floatingChartScores = {
   familyScore: -2,
   eatingScore: -1,
@@ -82,18 +82,18 @@ const floatingChartScores = {
   exerciseScore: 4,
   wellbeingScore: -5,
 };
-const recordPatientProgramServiceOneFloatingChart = inRound(
-  withDefaults(serviceOne.recordPatientProgramServiceOneFloatingChart, floatingChartScores),
+const recordPatientProgramRoundToolFloatingChart = inRound(
+  withDefaults(roundTools.recordPatientProgramRoundToolFloatingChart, floatingChartScores),
   () => 1,
 );
 // G-D6: the booklet guideline lists ไม้บรรทัดวัดใจ from round 2 (no longer in round 1).
-const recordPatientProgramServiceOneConfidence = inRound(serviceOne.recordPatientProgramServiceOneConfidence, () => 2);
-const recordPatientProgramServiceOneDreamCard = inRound(
-  withDefaults(serviceOne.recordPatientProgramServiceOneDreamCard, { weeklyGoal: dreamCard().weeklyGoal }),
+const recordPatientProgramRoundToolConfidence = inRound(roundTools.recordPatientProgramRoundToolConfidence, () => 2);
+const recordPatientProgramRoundToolDreamCard = inRound(
+  withDefaults(roundTools.recordPatientProgramRoundToolDreamCard, { weeklyGoal: dreamCard().weeklyGoal }),
   () => 3,
 );
-const associatePatientProgramServiceOneArtifact = inRound(
-  serviceOne.associatePatientProgramServiceOneArtifact,
+const associatePatientProgramRoundToolArtifact = inRound(
+  roundTools.associatePatientProgramRoundToolArtifact,
   (input) => (input.activity === "DREAM_CARD" ? 3 : 1),
 );
 const createGoalPlanForProgram = afterOpening(createGoalPlanForProgramService, openGoalPlanRound);
@@ -101,8 +101,8 @@ const createGoalPlanForProgram = afterOpening(createGoalPlanForProgramService, o
 const createFollowupForProgram = afterOpening(withProgramGoalPlan(createFollowupForProgramService), openFollowupRound);
 const createPatientFinalAssessment = afterOpening(createPatientFinalAssessmentService, openFinalAssessmentRound);
 
-function roundResults<T extends { roundNumber: number }>(detail: { serviceOne: readonly T[] }, roundNumber: number): T | undefined {
-  return detail.serviceOne.find((round) => round.roundNumber === roundNumber);
+function roundResults<T extends { roundNumber: number }>(detail: { roundTools: readonly T[] }, roundNumber: number): T | undefined {
+  return detail.roundTools.find((round) => round.roundNumber === roundNumber);
 }
 
 const prisma = getPrisma();
@@ -112,16 +112,16 @@ async function clearDatabase(): Promise<void> {
   await clearProgramRoundCompletions();
   await prisma.patientProgramRoundActivity.deleteMany();
   await prisma.patientProgramRoundVitals.deleteMany();
-  await prisma.patientProgramServiceOneArtifactAssociation.deleteMany();
-  await prisma.patientProgramServiceOneConfidence.deleteMany();
-  await prisma.patientProgramServiceOneHealthChoice.deleteMany();
-  await prisma.patientProgramServiceOneMicroHabit.deleteMany();
-  await prisma.patientProgramServiceOneMyChange.deleteMany();
-  await prisma.patientProgramServiceOnePlanReview.deleteMany();
-  await prisma.patientProgramServiceOneDreamCard.deleteMany();
-  await prisma.patientProgramServiceOneFloatingChart.deleteMany();
-  await prisma.patientProgramServiceOneRoutineEntry.deleteMany();
-  await prisma.patientProgramServiceOneRoutine.deleteMany();
+  await prisma.patientProgramRoundToolArtifact.deleteMany();
+  await prisma.patientProgramRoundConfidence.deleteMany();
+  await prisma.patientProgramRoundHealthChoice.deleteMany();
+  await prisma.patientProgramRoundMicroHabit.deleteMany();
+  await prisma.patientProgramRoundMyChange.deleteMany();
+  await prisma.patientProgramRoundPlanReview.deleteMany();
+  await prisma.patientProgramRoundDreamCard.deleteMany();
+  await prisma.patientProgramRoundFloatingChart.deleteMany();
+  await prisma.patientProgramRoundRoutineEntry.deleteMany();
+  await prisma.patientProgramRoundRoutine.deleteMany();
   await prisma.patientFollowupActivityProgress.deleteMany();
   // Adjusted Goal Plans reference Follow-ups that may reference Goal Plans; clear the link first.
   await prisma.patientGoalPlan.updateMany({ where: { sourceFollowupId: { not: null } }, data: { sourceFollowupId: null } });
@@ -470,7 +470,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       getPatientProgramDetail(osm.actor, patient.relationshipId, opened.patientProgramId),
     ).resolves.toMatchObject({ programId: opened.patientProgramId });
     await expect(
-      recordPatientProgramServiceOneRoutine(osm.actor, {
+      recordPatientProgramRoundToolRoutine(osm.actor, {
         patientProgramId: opened.patientProgramId,
       }),
     ).resolves.toMatchObject({ activity: "ROUTINE", operation: "RECORDED" });
@@ -484,52 +484,52 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       { storage: createFakeStorage() },
     );
     await expect(
-      associatePatientProgramServiceOneArtifact(osm.actor, {
+      associatePatientProgramRoundToolArtifact(osm.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: artifact.artifactId,
         activity: "ROUTINE",
       }),
     ).resolves.toMatchObject({ activity: "ROUTINE", operation: "ASSOCIATED" });
     await expect(
-      associatePatientProgramServiceOneArtifact(unrelatedOsm.actor, {
+      associatePatientProgramRoundToolArtifact(unrelatedOsm.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: artifact.artifactId,
         activity: "ROUTINE",
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      associatePatientProgramServiceOneArtifact(admin, {
+      associatePatientProgramRoundToolArtifact(admin, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: artifact.artifactId,
         activity: "ROUTINE",
       }),
     ).rejects.toBeInstanceOf(ForbiddenError);
     await expect(
-      recordPatientProgramServiceOneDreamCard(unrelatedOsm.actor, {
+      recordPatientProgramRoundToolDreamCard(unrelatedOsm.actor, {
         patientProgramId: opened.patientProgramId,
         dream: "ไม่ควรเข้าถึง",
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      recordPatientProgramServiceOneFloatingChart(otherOwner.actor, {
+      recordPatientProgramRoundToolFloatingChart(otherOwner.actor, {
         patientProgramId: opened.patientProgramId,
         summary: "ไม่ควรเข้าถึง",
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
-      recordPatientProgramServiceOneConfidence(admin, {
+      recordPatientProgramRoundToolConfidence(admin, {
         patientProgramId: opened.patientProgramId,
         score: 5,
       }),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("N4: blocks removal of a Service 1 photo and refuses to attach a removed photo", async () => {
+  it("ADR-0034: blocks removal of a round tool photo and refuses to attach a removed photo", async () => {
     const hospital = await createHospital("EVIDENCE-REMOVAL");
     const owner = await createHospitalActor({ hospitalId: hospital.id, membershipType: MembershipType.OWNER });
     const patient = await createPatient(owner.actor, hospital.id, "evidence-removal");
     const opened = await openPatientProgram(owner.actor, { patientHospitalRelationshipId: patient.relationshipId });
-    await recordPatientProgramServiceOneRoutine(owner.actor, { patientProgramId: opened.patientProgramId });
+    await recordPatientProgramRoundToolRoutine(owner.actor, { patientProgramId: opened.patientProgramId });
     const storage = createFakeStorage();
     const upload = () =>
       createPatientEvidenceArtifact(
@@ -538,7 +538,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
         { storage },
       );
     const attached = await upload();
-    await associatePatientProgramServiceOneArtifact(owner.actor, {
+    await associatePatientProgramRoundToolArtifact(owner.actor, {
       patientProgramId: opened.patientProgramId,
       patientEvidenceArtifactId: attached.artifactId,
       activity: "ROUTINE",
@@ -550,9 +550,9 @@ describe("Patient Program workflow (PostgreSQL)", () => {
         { artifactId: attached.artifactId, relationshipId: patient.relationshipId, reason: "ผิดรูป" },
         { storage },
       ),
-    ).rejects.toMatchObject({ code: "CONFLICT", message: PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE });
+    ).rejects.toMatchObject({ code: "CONFLICT", message: PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE });
     expect((await prisma.patientEvidenceArtifact.findUnique({ where: { id: attached.artifactId } }))?.removedAt).toBeNull();
-    expect(await prisma.patientProgramServiceOneArtifactAssociation.count({
+    expect(await prisma.patientProgramRoundToolArtifact.count({
       where: { patientEvidenceArtifactId: attached.artifactId },
     })).toBe(1);
 
@@ -562,9 +562,9 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       { artifactId: removed.artifactId, relationshipId: patient.relationshipId, reason: "ผิดคน" },
       { storage },
     );
-    await recordPatientProgramServiceOneFloatingChart(owner.actor, { patientProgramId: opened.patientProgramId });
+    await recordPatientProgramRoundToolFloatingChart(owner.actor, { patientProgramId: opened.patientProgramId });
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: removed.artifactId,
         activity: "FLOATING_CHART",
@@ -595,7 +595,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     });
 
     await expect(
-      recordPatientProgramServiceOneRoutine(osm.actor, {
+      recordPatientProgramRoundToolRoutine(osm.actor, {
         patientProgramId: opened.patientProgramId,
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
@@ -757,10 +757,10 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     ).rejects.toBeDefined();
   });
 
-  it("records Service 1 progressively and exposes structural detail without an overall completion claim", async () => {
-    const hospital = await createHospital("SERVICE-ONE-PROGRESS");
+  it("records round tools progressively and exposes structural detail without an overall completion claim", async () => {
+    const hospital = await createHospital("ROUND-TOOL-PROGRESS");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-progress");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-progress");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
@@ -777,24 +777,24 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     });
     // FR-6: this detail lists opened active plans; round 3 has not opened yet.
     expect(roundResults(empty, 3)).toBeUndefined();
-    expect(empty.serviceOne.map((round) => round.roundNumber)).toEqual([1]);
+    expect(empty.roundTools.map((round) => round.roundNumber)).toEqual([1]);
 
-    await recordPatientProgramServiceOneRoutine(
+    await recordPatientProgramRoundToolRoutine(
       owner.actor,
       { patientProgramId: opened.patientProgramId },
       { now: () => new Date("2026-08-20T05:00:00.000Z") },
     );
-    await recordPatientProgramServiceOneFloatingChart(
+    await recordPatientProgramRoundToolFloatingChart(
       owner.actor,
       { patientProgramId: opened.patientProgramId, summary: "  สรุปจากกราฟ  " },
       { now: () => new Date("2026-08-20T05:01:00.000Z") },
     );
-    await recordPatientProgramServiceOneConfidence(
+    await recordPatientProgramRoundToolConfidence(
       owner.actor,
       { patientProgramId: opened.patientProgramId, score: 0, improvementPlan: "  แผนสะท้อนผล  " },
       { now: () => new Date("2026-08-20T05:03:00.000Z") },
     );
-    await recordPatientProgramServiceOneDreamCard(
+    await recordPatientProgramRoundToolDreamCard(
       owner.actor,
       { patientProgramId: opened.patientProgramId, dream: "  ความฝัน  " },
       { now: () => new Date("2026-08-20T05:02:00.000Z") },
@@ -815,17 +815,17 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     expect(roundResults(detail, 3)).toMatchObject({
       dreamCard: { recorded: true, dream: "ความฝัน", weeklyGoal: "เดินเล่นกับหลานวันละ 10 นาที", description: null },
     });
-    expect(JSON.stringify(detail.serviceOne)).not.toContain("membership");
-    expect(await prisma.patientProgramServiceOneRoutine.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
-    expect(await prisma.patientProgramServiceOneFloatingChart.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
-    expect(await prisma.patientProgramServiceOneDreamCard.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
-    expect(await prisma.patientProgramServiceOneConfidence.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
+    expect(JSON.stringify(detail.roundTools)).not.toContain("membership");
+    expect(await prisma.patientProgramRoundRoutine.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
+    expect(await prisma.patientProgramRoundFloatingChart.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
+    expect(await prisma.patientProgramRoundDreamCard.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
+    expect(await prisma.patientProgramRoundConfidence.count({ where: { patientProgramId: opened.patientProgramId } })).toBe(1);
 
     const auditMetadata = await prisma.auditEvent.findMany({
-      where: { action: { startsWith: "patient_program.service_one." } },
+      where: { action: { startsWith: "patient_program.round_tool." } },
       select: { action: true, metadata: true },
     });
-    expect(auditMetadata.filter(({ action }) => action.startsWith("patient_program.service_one.")).length).toBe(4);
+    expect(auditMetadata.filter(({ action }) => action.startsWith("patient_program.round_tool.")).length).toBe(4);
     expect(JSON.stringify(auditMetadata)).not.toContain("สรุปจากกราฟ");
     expect(JSON.stringify(auditMetadata)).not.toContain("ความฝัน");
     expect(JSON.stringify(auditMetadata)).not.toContain("แผนสะท้อนผล");
@@ -833,17 +833,17 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   });
 
   it("associates one relationship-owned artifact with each explicit image-bearing activity", async () => {
-    const hospital = await createHospital("SERVICE-ONE-EVIDENCE");
+    const hospital = await createHospital("ROUND-TOOL-EVIDENCE");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-evidence");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-evidence");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
 
-    await recordPatientProgramServiceOneRoutine(owner.actor, {
+    await recordPatientProgramRoundToolRoutine(owner.actor, {
       patientProgramId: opened.patientProgramId,
     });
-    await recordPatientProgramServiceOneFloatingChart(owner.actor, {
+    await recordPatientProgramRoundToolFloatingChart(owner.actor, {
       patientProgramId: opened.patientProgramId,
       summary: "สรุปที่บันทึกไว้",
     });
@@ -866,26 +866,26 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     );
 
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: routineArtifact.artifactId,
         activity: "ROUTINE",
       }),
     ).resolves.toMatchObject({ activity: "ROUTINE", operation: "ASSOCIATED" });
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: floatingChartArtifact.artifactId,
         activity: "FLOATING_CHART",
       }),
     ).resolves.toMatchObject({ activity: "FLOATING_CHART", operation: "ASSOCIATED" });
     // ความฝันของฉัน is a round 3 result (SR-D11).
-    await recordPatientProgramServiceOneDreamCard(owner.actor, {
+    await recordPatientProgramRoundToolDreamCard(owner.actor, {
       patientProgramId: opened.patientProgramId,
       dream: "ความฝันที่บันทึกไว้",
     });
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: dreamCardArtifact.artifactId,
         activity: "DREAM_CARD",
@@ -903,29 +903,29 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     });
     expect(roundResults(detail, 3)).toMatchObject({ dreamCard: { evidence: { artifactId: dreamCardArtifact.artifactId } } });
     expect(roundResults(detail, 1)?.confidence).not.toHaveProperty("evidence");
-    expect(JSON.stringify(detail.serviceOne)).not.toContain("storageObjectKey");
-    expect(await prisma.patientProgramServiceOneArtifactAssociation.count({
+    expect(JSON.stringify(detail.roundTools)).not.toContain("storageObjectKey");
+    expect(await prisma.patientProgramRoundToolArtifact.count({
       where: { patientProgramId: opened.patientProgramId },
     })).toBe(3);
     expect(await prisma.auditEvent.count({
-      where: { action: "patient_program.service_one.artifact_attached" },
+      where: { action: "patient_program.round_tool.artifact_attached" },
     })).toBe(3);
   });
 
   it("keeps evidence immutable across activities, relationships, and Programs", async () => {
     const hospital = await createHospital("EVID-INT");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const firstPatient = await createPatient(owner.actor, hospital.id, "service-one-evidence-first");
-    const secondPatient = await createPatient(owner.actor, hospital.id, "service-one-evidence-second");
+    const firstPatient = await createPatient(owner.actor, hospital.id, "round-tool-evidence-first");
+    const secondPatient = await createPatient(owner.actor, hospital.id, "round-tool-evidence-second");
     const firstProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: firstPatient.relationshipId,
     });
     const secondProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: secondPatient.relationshipId,
     });
-    await recordPatientProgramServiceOneRoutine(owner.actor, { patientProgramId: firstProgram.patientProgramId });
-    await recordPatientProgramServiceOneFloatingChart(owner.actor, { patientProgramId: firstProgram.patientProgramId });
-    await recordPatientProgramServiceOneRoutine(owner.actor, { patientProgramId: secondProgram.patientProgramId });
+    await recordPatientProgramRoundToolRoutine(owner.actor, { patientProgramId: firstProgram.patientProgramId });
+    await recordPatientProgramRoundToolFloatingChart(owner.actor, { patientProgramId: firstProgram.patientProgramId });
+    await recordPatientProgramRoundToolRoutine(owner.actor, { patientProgramId: secondProgram.patientProgramId });
 
     const storage = createFakeStorage();
     const firstArtifact = await createPatientEvidenceArtifact(
@@ -938,12 +938,12 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       { relationshipId: secondPatient.relationshipId, declaredMediaType: "image/jpeg", bytes: jpegBytes() },
       { storage },
     );
-    const firstRoutine = await prisma.patientProgramServiceOneRoutine.findUniqueOrThrow({
+    const firstRoutine = await prisma.patientProgramRoundRoutine.findUniqueOrThrow({
       where: { patientProgramId_roundNumber: { patientProgramId: firstProgram.patientProgramId, roundNumber: 1 } },
       select: { id: true },
     });
     await expect(
-      prisma.patientProgramServiceOneArtifactAssociation.create({
+      prisma.patientProgramRoundToolArtifact.create({
         data: {
           patientProgramId: firstProgram.patientProgramId,
           patientHospitalRelationshipId: secondPatient.relationshipId,
@@ -953,27 +953,27 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       }),
     ).rejects.toMatchObject({ code: "P2003" });
 
-    await associatePatientProgramServiceOneArtifact(owner.actor, {
+    await associatePatientProgramRoundToolArtifact(owner.actor, {
       patientProgramId: firstProgram.patientProgramId,
       patientEvidenceArtifactId: firstArtifact.artifactId,
       activity: "ROUTINE",
     });
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: firstProgram.patientProgramId,
         patientEvidenceArtifactId: firstArtifact.artifactId,
         activity: "ROUTINE",
       }),
     ).resolves.toMatchObject({ operation: "ALREADY_ASSOCIATED" });
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: firstProgram.patientProgramId,
         patientEvidenceArtifactId: firstArtifact.artifactId,
         activity: "FLOATING_CHART",
       }),
     ).rejects.toBeInstanceOf(ConflictError);
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: firstProgram.patientProgramId,
         patientEvidenceArtifactId: secondArtifact.artifactId,
         activity: "ROUTINE",
@@ -984,16 +984,16 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     const laterProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: firstPatient.relationshipId,
     });
-    await recordPatientProgramServiceOneRoutine(owner.actor, { patientProgramId: laterProgram.patientProgramId });
+    await recordPatientProgramRoundToolRoutine(owner.actor, { patientProgramId: laterProgram.patientProgramId });
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: laterProgram.patientProgramId,
         patientEvidenceArtifactId: firstArtifact.artifactId,
         activity: "ROUTINE",
       }),
     ).rejects.toBeInstanceOf(ConflictError);
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: firstProgram.patientProgramId,
         patientEvidenceArtifactId: secondArtifact.artifactId,
         activity: "ROUTINE",
@@ -1002,17 +1002,17 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   });
 
   it("does not overwrite one-time activity records and audits only the first successful write", async () => {
-    const hospital = await createHospital("SERVICE-ONE-IMMUTABLE");
+    const hospital = await createHospital("ROUND-TOOL-IMMUTABLE");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-immutable");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-immutable");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
 
-    const firstRoutine = await recordPatientProgramServiceOneRoutine(owner.actor, {
+    const firstRoutine = await recordPatientProgramRoundToolRoutine(owner.actor, {
       patientProgramId: opened.patientProgramId,
     });
-    const repeatedRoutine = await recordPatientProgramServiceOneRoutine(owner.actor, {
+    const repeatedRoutine = await recordPatientProgramRoundToolRoutine(owner.actor, {
       patientProgramId: opened.patientProgramId,
     });
     expect(firstRoutine.operation).toBe("RECORDED");
@@ -1022,38 +1022,38 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       recordedAt: firstRoutine.recordedAt,
     });
 
-    const firstChart = await recordPatientProgramServiceOneFloatingChart(owner.actor, {
+    const firstChart = await recordPatientProgramRoundToolFloatingChart(owner.actor, {
       patientProgramId: opened.patientProgramId,
       summary: "ข้อมูลเดิม",
     });
     await expect(
-      recordPatientProgramServiceOneFloatingChart(owner.actor, {
+      recordPatientProgramRoundToolFloatingChart(owner.actor, {
         patientProgramId: opened.patientProgramId,
         summary: "ข้อมูลใหม่",
       }),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(
-      await prisma.patientProgramServiceOneFloatingChart.findUniqueOrThrow({
+      await prisma.patientProgramRoundFloatingChart.findUniqueOrThrow({
         where: { patientProgramId_roundNumber: { patientProgramId: opened.patientProgramId, roundNumber: 1 } },
         select: { id: true, summary: true },
       }),
     ).toEqual({ id: firstChart.recordId, summary: "ข้อมูลเดิม" });
     expect(await prisma.auditEvent.count({
-      where: { action: "patient_program.service_one.routine_recorded" },
+      where: { action: "patient_program.round_tool.routine_recorded" },
     })).toBe(1);
     expect(await prisma.auditEvent.count({
-      where: { action: "patient_program.service_one.floating_chart_recorded" },
+      where: { action: "patient_program.round_tool.floating_chart_recorded" },
     })).toBe(1);
   });
 
-  it("keeps historical Service 1 readable after Program completion and rejects new writes", async () => {
-    const hospital = await createHospital("SERVICE-ONE-HISTORY");
+  it("keeps historical round tools readable after Program completion and rejects new writes", async () => {
+    const hospital = await createHospital("ROUND-TOOL-HISTORY");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-history");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-history");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
-    await recordPatientProgramServiceOneRoutine(owner.actor, {
+    await recordPatientProgramRoundToolRoutine(owner.actor, {
       patientProgramId: opened.patientProgramId,
     });
     const storage = createFakeStorage();
@@ -1066,7 +1066,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       },
       { storage },
     );
-    await associatePatientProgramServiceOneArtifact(owner.actor, {
+    await associatePatientProgramRoundToolArtifact(owner.actor, {
       patientProgramId: opened.patientProgramId,
       patientEvidenceArtifactId: historicalArtifact.artifactId,
       activity: "ROUTINE",
@@ -1085,13 +1085,13 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       patientProgramId: opened.patientProgramId,
     });
     await expect(
-      recordPatientProgramServiceOneConfidence(owner.actor, {
+      recordPatientProgramRoundToolConfidence(owner.actor, {
         patientProgramId: opened.patientProgramId,
         score: 10,
       }),
     ).rejects.toBeInstanceOf(ConflictError);
     await expect(
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: unassociatedArtifact.artifactId,
         activity: "ROUTINE",
@@ -1114,21 +1114,21 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   it("protects concurrent duplicate routine submissions with one record and one audit", async () => {
     const hospital = await createHospital("SVC1-CONCURRENT");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-concurrent");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-concurrent");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
 
     const outcomes = await Promise.allSettled([
-      recordPatientProgramServiceOneRoutine(owner.actor, {
+      recordPatientProgramRoundToolRoutine(owner.actor, {
         patientProgramId: opened.patientProgramId,
       }),
-      recordPatientProgramServiceOneRoutine(owner.actor, {
+      recordPatientProgramRoundToolRoutine(owner.actor, {
         patientProgramId: opened.patientProgramId,
       }),
     ]);
     const fulfilled = outcomes.filter(
-      (outcome): outcome is PromiseFulfilledResult<Awaited<ReturnType<typeof recordPatientProgramServiceOneRoutine>>> =>
+      (outcome): outcome is PromiseFulfilledResult<Awaited<ReturnType<typeof recordPatientProgramRoundToolRoutine>>> =>
         outcome.status === "fulfilled",
     );
 
@@ -1136,22 +1136,22 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     expect(new Set(fulfilled.map(({ value }) => value.operation))).toEqual(
       new Set(["RECORDED", "ALREADY_RECORDED"]),
     );
-    expect(await prisma.patientProgramServiceOneRoutine.count({
+    expect(await prisma.patientProgramRoundRoutine.count({
       where: { patientProgramId: opened.patientProgramId },
     })).toBe(1);
     expect(await prisma.auditEvent.count({
-      where: { action: "patient_program.service_one.routine_recorded" },
+      where: { action: "patient_program.round_tool.routine_recorded" },
     })).toBe(1);
   });
 
   it("keeps concurrent evidence associations single-owner and orders completion safely", async () => {
     const hospital = await createHospital("EVID-RACE");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-evidence-concurrent");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-evidence-concurrent");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
-    await recordPatientProgramServiceOneRoutine(owner.actor, {
+    await recordPatientProgramRoundToolRoutine(owner.actor, {
       patientProgramId: opened.patientProgramId,
     });
 
@@ -1167,19 +1167,19 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       { storage },
     );
     const associationOutcomes = await Promise.allSettled([
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: firstArtifact.artifactId,
         activity: "ROUTINE",
       }),
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: opened.patientProgramId,
         patientEvidenceArtifactId: secondArtifact.artifactId,
         activity: "ROUTINE",
       }),
     ]);
     const associationFulfilled = associationOutcomes.filter(
-      (outcome): outcome is PromiseFulfilledResult<Awaited<ReturnType<typeof associatePatientProgramServiceOneArtifact>>> =>
+      (outcome): outcome is PromiseFulfilledResult<Awaited<ReturnType<typeof associatePatientProgramRoundToolArtifact>>> =>
         outcome.status === "fulfilled",
     );
     const associationRejected = associationOutcomes.filter((outcome) => outcome.status === "rejected");
@@ -1187,15 +1187,15 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     expect(associationFulfilled).toHaveLength(1);
     expect(associationRejected).toHaveLength(1);
     expect(associationRejected[0]?.reason).toBeInstanceOf(ConflictError);
-    expect(await prisma.patientProgramServiceOneArtifactAssociation.count({
+    expect(await prisma.patientProgramRoundToolArtifact.count({
       where: { patientProgramId: opened.patientProgramId },
     })).toBe(1);
 
-    const racePatient = await createPatient(owner.actor, hospital.id, "service-one-evidence-completion-race");
+    const racePatient = await createPatient(owner.actor, hospital.id, "round-tool-evidence-completion-race");
     const raceProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: racePatient.relationshipId,
     });
-    await recordPatientProgramServiceOneRoutine(owner.actor, {
+    await recordPatientProgramRoundToolRoutine(owner.actor, {
       patientProgramId: raceProgram.patientProgramId,
     });
     const raceArtifact = await createPatientEvidenceArtifact(
@@ -1204,7 +1204,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       { storage },
     );
     const raceOutcomes = await Promise.allSettled([
-      associatePatientProgramServiceOneArtifact(owner.actor, {
+      associatePatientProgramRoundToolArtifact(owner.actor, {
         patientProgramId: raceProgram.patientProgramId,
         patientEvidenceArtifactId: raceArtifact.artifactId,
         activity: "ROUTINE",
@@ -1215,7 +1215,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       where: { id: raceProgram.patientProgramId },
       select: { status: true, completedAt: true },
     });
-    const storedAssociation = await prisma.patientProgramServiceOneArtifactAssociation.findUnique({
+    const storedAssociation = await prisma.patientProgramRoundToolArtifact.findUnique({
       where: {
         patientEvidenceArtifactId_patientHospitalRelationshipId: {
           patientEvidenceArtifactId: raceArtifact.artifactId,
@@ -1236,16 +1236,16 @@ describe("Patient Program workflow (PostgreSQL)", () => {
     }
   });
 
-  it("serializes a Service 1 write against Program completion", async () => {
+  it("serializes a round tool write against Program completion", async () => {
     const hospital = await createHospital("SVC1-COMPLETION-RACE");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-completion-race");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-completion-race");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
 
     const outcomes = await Promise.allSettled([
-      recordPatientProgramServiceOneFloatingChart(owner.actor, {
+      recordPatientProgramRoundToolFloatingChart(owner.actor, {
         patientProgramId: opened.patientProgramId,
         summary: "แข่งกับการจบโปรแกรม",
       }),
@@ -1255,7 +1255,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       where: { id: opened.patientProgramId },
       select: { status: true, completedAt: true },
     });
-    const storedChart = await prisma.patientProgramServiceOneFloatingChart.findUnique({
+    const storedChart = await prisma.patientProgramRoundFloatingChart.findUnique({
       where: { patientProgramId_roundNumber: { patientProgramId: opened.patientProgramId, roundNumber: 1 } },
       select: { recordedAt: true },
     });
@@ -1274,17 +1274,17 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   it("enforces activity cardinality and the database confidence range", async () => {
     const hospital = await createHospital("SVC1-CONSTRAINTS");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-one-constraints");
+    const patient = await createPatient(owner.actor, hospital.id, "round-tool-constraints");
     const opened = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
-    await recordPatientProgramServiceOneConfidence(owner.actor, {
+    await recordPatientProgramRoundToolConfidence(owner.actor, {
       patientProgramId: opened.patientProgramId,
       score: 5,
     });
 
     await expect(
-      prisma.patientProgramServiceOneConfidence.create({
+      prisma.patientProgramRoundConfidence.create({
         data: {
           patientProgramId: opened.patientProgramId,
           roundNumber: 2,
@@ -1294,14 +1294,14 @@ describe("Patient Program workflow (PostgreSQL)", () => {
       }),
     ).rejects.toMatchObject({ code: "P2002" });
 
-    const secondPatient = await createPatient(owner.actor, hospital.id, "service-one-score-check");
+    const secondPatient = await createPatient(owner.actor, hospital.id, "round-tool-score-check");
     const secondProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: secondPatient.relationshipId,
     });
     // Round 2 lists the ruler, so only the score CHECK can refuse this row.
     await openProgramRound(secondProgram.patientProgramId, 2);
     await expect(
-      prisma.patientProgramServiceOneConfidence.create({
+      prisma.patientProgramRoundConfidence.create({
         data: {
           patientProgramId: secondProgram.patientProgramId,
           roundNumber: 2,
@@ -1313,9 +1313,9 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   });
 
   it("isolates Goal Plans and Follow-ups by Program while preserving relationship history", async () => {
-    const hospital = await createHospital("SERVICE-TWO-LINKAGE");
+    const hospital = await createHospital("GOAL-PLAN-LINKAGE");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-two-linkage");
+    const patient = await createPatient(owner.actor, hospital.id, "goal-plan-linkage");
     const legacyGoal = await createGoalPlan(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
       submissionNonce: randomUUID(),
@@ -1516,7 +1516,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   it("keeps compatibility Follow-ups inside the pre-Program Goal Plan namespace", async () => {
     const hospital = await createHospital("S2-COMPAT");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-two-compatibility-goal");
+    const patient = await createPatient(owner.actor, hospital.id, "goal-plan-compatibility-goal");
     const legacyGoal = await createGoalPlan(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
       submissionNonce: randomUUID(),
@@ -1609,7 +1609,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   it("orders relationship history chronologically while retaining Program-local round order", async () => {
     const hospital = await createHospital("S2-ORDER");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-two-history-order");
+    const patient = await createPatient(owner.actor, hospital.id, "goal-plan-history-order");
     const programA = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
@@ -1675,9 +1675,9 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   });
 
   it("keeps completed Program history readable and rejects cross-Program, completed, and nonce-reused writes", async () => {
-    const hospital = await createHospital("SERVICE-TWO-GUARDS");
+    const hospital = await createHospital("GOAL-PLAN-GUARDS");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-two-guards");
+    const patient = await createPatient(owner.actor, hospital.id, "goal-plan-guards");
     const programA = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
@@ -1731,10 +1731,10 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   });
 
   it("enforces Program and relationship ownership with database backstops", async () => {
-    const hospital = await createHospital("SERVICE-TWO-FK");
+    const hospital = await createHospital("GOAL-PLAN-FK");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const firstPatient = await createPatient(owner.actor, hospital.id, "service-two-fk-first");
-    const secondPatient = await createPatient(owner.actor, hospital.id, "service-two-fk-second");
+    const firstPatient = await createPatient(owner.actor, hospital.id, "goal-plan-fk-first");
+    const secondPatient = await createPatient(owner.actor, hospital.id, "goal-plan-fk-second");
     const firstProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: firstPatient.relationshipId,
     });
@@ -1895,7 +1895,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   it("allocates linked rounds independently under concurrent Goal Plan and Follow-up writes", async () => {
     const hospital = await createHospital("S2-CONCURRENCY");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-two-concurrency");
+    const patient = await createPatient(owner.actor, hospital.id, "goal-plan-concurrency");
     const program = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });
@@ -1935,7 +1935,7 @@ describe("Patient Program workflow (PostgreSQL)", () => {
   it("serializes linked Goal Plan and Follow-up writes against Program completion", async () => {
     const hospital = await createHospital("S2-COMP-RACE");
     const owner = await createHospitalActor({ hospitalId: hospital.id });
-    const patient = await createPatient(owner.actor, hospital.id, "service-two-completion-race");
+    const patient = await createPatient(owner.actor, hospital.id, "goal-plan-completion-race");
     const goalProgram = await openPatientProgram(owner.actor, {
       patientHospitalRelationshipId: patient.relationshipId,
     });

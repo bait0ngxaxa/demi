@@ -12,7 +12,7 @@ export function serviceProcessNote(programsTotal: number): string {
   return `โปรแกรมหนึ่งรายการอาจมีบันทึกได้หลายประเภท จึงไม่ควรนำตัวเลขแต่ละแถวมารวมกัน · แถบแสดงสัดส่วนเทียบกับโปรแกรมทั้งหมด ${programsTotal.toLocaleString("th-TH")} รายการ`;
 }
 
-/** The four exact-Hospital record-presence counts, in the order the Service 1 report lists them. */
+/** The four exact-Hospital record-presence counts, in the order the tool report lists them. */
 export function serviceProcessCategories(summary: HospitalReportingServiceProcessSummary): readonly ReportingChartCategory[] {
   return [
     { key: "routine", axisLabel: "ตารางกิจวัตร", label: "โปรแกรมที่มีบันทึกตารางกิจวัตร (Routine)", value: countValue(summary.programsWithRoutineRecord.value) },

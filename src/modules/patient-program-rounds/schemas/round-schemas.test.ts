@@ -57,7 +57,7 @@ describe("round vitals request schema", () => {
   });
 });
 
-describe("round vitals clinical value limits (N3)", () => {
+describe("round vitals clinical value limits", () => {
   const fields = [
     ["weight", "weight"],
     ["heightCm", "height"],

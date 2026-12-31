@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * N3: plausibility limits for clinical measurements. Every schema, form input and bulk path that
+ * Plausibility limits for clinical measurements. Every schema, form input and bulk path that
  * stores one of these measurements takes its limits from here; no module keeps its own numbers.
  *
  * The limits are deliberately wide: they reject only values that cannot be real (a typo such as a

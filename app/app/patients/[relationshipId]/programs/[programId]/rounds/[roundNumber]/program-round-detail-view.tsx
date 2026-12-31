@@ -43,7 +43,7 @@ import type {
 import { ageInFullYears } from "@/shared/time/age";
 import { serviceDateWarnings } from "@/shared/time/service-date-warnings";
 
-import { ServiceOneToolStep, type ServiceOneToolKey } from "../../service-one-workspace";
+import { RoundToolStep, type RoundToolKey } from "../../round-tool-workspace";
 import { RoundAchieveScoreForm } from "./round-achieve-score-form";
 import { RoundReviewButton } from "./round-review-button";
 import { CompleteRoundControl, RoundProfileForm, SkipStepControl, UnskipStepControl } from "./round-step-controls";
@@ -65,7 +65,7 @@ const progressStatusLabels = {
   NOT_APPLICABLE: "ไม่เกี่ยวข้อง",
 } as const;
 
-const TOOL_KEYS: Partial<Record<RoundStepState["code"], ServiceOneToolKey>> = {
+const TOOL_KEYS: Partial<Record<RoundStepState["code"], RoundToolKey>> = {
   CONFIDENCE_RULER: "confidence",
   ROUTINE: "routine",
   FLOATING_CHART: "floatingChart",
@@ -273,14 +273,14 @@ function StepContent({ context, step }: { context: StepContext; step: RoundStepS
 
   if (toolKey) {
     return (
-      <ServiceOneToolStep
+      <RoundToolStep
         canManage={editable}
         submissionNonce={context.nonces.vitals}
         nextHref={nextHref}
         programId={detail.patientProgramId}
         relationshipId={detail.patientHospitalRelationshipId}
         roundNumber={detail.roundNumber}
-        serviceOne={detail.serviceOne}
+        roundTools={detail.roundTools}
         stickySubmit
         surface="nested"
         tool={toolKey}

@@ -55,7 +55,7 @@ function SimilarMatches({ row }: { row: HospitalBulkRegistrationPreviewRowState 
 }
 
 /**
- * O1-A: ADMIN imports Parent Hospitals from a UTF-8 CSV with one `name` column. Preview first; apply creates every row
+ * ADMIN imports Parent Hospitals from a UTF-8 CSV with one `name` column. Preview first; apply creates every row
  * as a pending Parent in one transaction or none. The server re-parses and re-evaluates the file at apply.
  */
 export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce: string }): React.JSX.Element {

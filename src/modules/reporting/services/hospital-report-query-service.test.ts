@@ -154,14 +154,14 @@ function programRecord(input: {
       confidenceScore: null,
       cvdRiskScore: null,
     } : input.baseline,
-    serviceOneRoutines: [],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundRoutines: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     finalAssessment: input.finalAssessment ?? null,
     roundVitals: input.roundVitals ?? [],
     screeningAssessments: input.screeningAssessments ?? [],
@@ -354,23 +354,23 @@ describe("Hospital reporting query service", () => {
   });
 
   describe("full-cohort dashboard aggregates", () => {
-    const serviceOneRelations = {
-      serviceOneRoutines: 1,
-      serviceOneFloatingCharts: 1,
-      serviceOneDreamCards: 3,
-      serviceOneConfidences: 1,
+    const roundToolRelations = {
+      roundRoutines: 1,
+      roundFloatingCharts: 1,
+      roundDreamCards: 3,
+      roundConfidences: 1,
     } as const;
-    type ServiceOneRelation = keyof typeof serviceOneRelations;
+    type RoundToolRelation = keyof typeof roundToolRelations;
 
     // Answers each Program count by the record relation its predicate names; other counts fall back.
     function stubProgramCounts(
       database: ReturnType<typeof createDatabase>,
-      values: Record<ServiceOneRelation, number>,
+      values: Record<RoundToolRelation, number>,
       fallback: { filtered: number; afterRecorded: number },
     ): ReturnType<typeof vi.fn> {
       const count = vi.fn(async (args: { where: unknown }) => {
         const serialized = JSON.stringify(args.where);
-        const relation = (Object.keys(serviceOneRelations) as ServiceOneRelation[])
+        const relation = (Object.keys(roundToolRelations) as RoundToolRelation[])
           .find((key) => serialized.includes(`"${key}"`));
         if (relation) return values[relation];
         return serialized.includes('"finalAssessment":{"isNot":null}') ? fallback.afterRecorded : fallback.filtered;
@@ -379,23 +379,23 @@ describe("Hospital reporting query service", () => {
       return count;
     }
 
-    function serviceOneCountWhere(relation: ServiceOneRelation, cohort: "ACTIVE" | "INCLUDE_ENDED"): unknown {
+    function roundToolCountWhere(relation: RoundToolRelation, cohort: "ACTIVE" | "INCLUDE_ENDED"): unknown {
       return { where: { AND: [
         {
           patientHospitalRelationship: { is: { hospitalId: hospitalAId, ...(cohort === "ACTIVE" ? { endedAt: null } : {}) } },
           status: { in: [PatientProgramStatus.ACTIVE, PatientProgramStatus.COMPLETED] },
         },
         // G-D7: the Before ruler is the earliest-round one, so any ruler counts.
-        { [relation]: { some: relation === "serviceOneConfidences" ? {} : { roundNumber: serviceOneRelations[relation] } } },
+        { [relation]: { some: relation === "roundConfidences" ? {} : { roundNumber: roundToolRelations[relation] } } },
       ] } };
     }
 
     it.each(["ACTIVE", "INCLUDE_ENDED"] as const)(
-      "counts Programs with each Service 1 record in the exact %s cohort",
+      "counts Programs with each round tool record in the exact %s cohort",
       async (cohort) => {
         const database = createDatabase();
         const count = stubProgramCounts(database, {
-          serviceOneRoutines: 3, serviceOneFloatingCharts: 2, serviceOneDreamCards: 0, serviceOneConfidences: 1,
+          roundRoutines: 3, roundFloatingCharts: 2, roundDreamCards: 0, roundConfidences: 1,
         }, { filtered: 2, afterRecorded: 0 });
 
         const result = await getHospitalReportingPage(actor, { hospitalId: hospitalAId, cohort }, { database });
@@ -407,20 +407,20 @@ describe("Hospital reporting query service", () => {
           programsWithDreamCardRecord: { grain: "PATIENT_PROGRAM", value: 0 },
           programsWithConfidenceRecord: { grain: "PATIENT_PROGRAM", value: 1 },
         });
-        for (const relation of Object.keys(serviceOneRelations) as ServiceOneRelation[]) {
-          expect(count).toHaveBeenCalledWith(serviceOneCountWhere(relation, cohort));
+        for (const relation of Object.keys(roundToolRelations) as RoundToolRelation[]) {
+          expect(count).toHaveBeenCalledWith(roundToolCountWhere(relation, cohort));
         }
       },
     );
 
     it("counts each Program once per record type even when its counts overlap across types", async () => {
-      // One Program holding every Service 1 record must appear in every bar, not be split between them.
+      // One Program holding every round tool record must appear in every bar, not be split between them.
       const database = createDatabase({
         programs: [programRecord({ id: programA1Id, status: PatientProgramStatus.ACTIVE })],
       });
       database.patientProgram.groupBy.mockResolvedValue([{ status: PatientProgramStatus.ACTIVE, _count: { _all: 1 } }]);
       stubProgramCounts(database, {
-        serviceOneRoutines: 1, serviceOneFloatingCharts: 1, serviceOneDreamCards: 1, serviceOneConfidences: 1,
+        roundRoutines: 1, roundFloatingCharts: 1, roundDreamCards: 1, roundConfidences: 1,
       }, { filtered: 1, afterRecorded: 0 });
 
       const result = await getHospitalReportingPage(actor, { hospitalId: hospitalAId }, { database });
@@ -430,7 +430,7 @@ describe("Hospital reporting query service", () => {
       expect(Math.max(...values)).toBeLessThanOrEqual(result.counts.programs.total);
     });
 
-    it("keeps summary, round progress and Service 1 counts independent of search, filters and pagination", async () => {
+    it("keeps summary, round progress and round tool counts independent of search, filters and pagination", async () => {
       const database = createDatabase({
         programs: [programRecord({ id: programA1Id, status: PatientProgramStatus.ACTIVE })],
       });
@@ -439,7 +439,7 @@ describe("Hospital reporting query service", () => {
         { status: PatientProgramStatus.COMPLETED, _count: { _all: 12 } },
       ]);
       const count = stubProgramCounts(database, {
-        serviceOneRoutines: 25, serviceOneFloatingCharts: 24, serviceOneDreamCards: 9, serviceOneConfidences: 20,
+        roundRoutines: 25, roundFloatingCharts: 24, roundDreamCards: 9, roundConfidences: 20,
       }, { filtered: 1, afterRecorded: 4 });
 
       const result = await getHospitalReportingPage(actor, {
@@ -485,7 +485,7 @@ describe("Hospital reporting query service", () => {
         { status: PatientProgramStatus.COMPLETED, _count: { _all: scenario.completed } },
       ]);
       stubProgramCounts(database, {
-        serviceOneRoutines: 0, serviceOneFloatingCharts: 0, serviceOneDreamCards: 0, serviceOneConfidences: 0,
+        roundRoutines: 0, roundFloatingCharts: 0, roundDreamCards: 0, roundConfidences: 0,
       }, { filtered: scenario.active + scenario.completed, afterRecorded: scenario.afterRecorded });
 
       const result = await getHospitalReportingPage(actor, { hospitalId: hospitalAId }, { database });
@@ -498,17 +498,17 @@ describe("Hospital reporting query service", () => {
         + result.roundProgress.afterRecorded + result.roundProgress.completed).toBe(result.counts.programs.total);
     });
 
-    it("returns the same exact-Hospital Service 1 counts to the Global ADMIN operation", async () => {
+    it("returns the same exact-Hospital round tool counts to the Global ADMIN operation", async () => {
       const database = createDatabase();
       const count = stubProgramCounts(database, {
-        serviceOneRoutines: 2, serviceOneFloatingCharts: 1, serviceOneDreamCards: 1, serviceOneConfidences: 0,
+        roundRoutines: 2, roundFloatingCharts: 1, roundDreamCards: 1, roundConfidences: 0,
       }, { filtered: 2, afterRecorded: 0 });
 
       const result = await getGlobalAdminHospitalReportingPage(globalActor, { hospitalId: hospitalAId }, { database });
 
       expect(result.serviceProcess.programsWithRoutineRecord.value).toBe(2);
       expect(result.serviceProcess.programsWithConfidenceRecord.value).toBe(0);
-      expect(count).toHaveBeenCalledWith(serviceOneCountWhere("serviceOneRoutines", "ACTIVE"));
+      expect(count).toHaveBeenCalledWith(roundToolCountWhere("roundRoutines", "ACTIVE"));
       expect(mockedResolveAccess).not.toHaveBeenCalled();
     });
   });

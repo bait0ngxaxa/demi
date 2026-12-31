@@ -22,7 +22,7 @@ vi.mock("./patient-evidence-access-service", () => ({
 
 import {
   PATIENT_EVIDENCE_ALREADY_REMOVED_MESSAGE,
-  PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE,
+  PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE,
   removePatientEvidenceArtifact,
 } from "./patient-evidence-service";
 
@@ -85,7 +85,7 @@ type ArtifactRow = {
   storageObjectKey: string;
   createdByUserId: string;
   removedAt: Date | null;
-  serviceOneArtifactAssociation: { id: string } | null;
+  roundToolArtifact: { id: string } | null;
 };
 
 function artifactRow(overrides: Partial<ArtifactRow> = {}): ArtifactRow {
@@ -94,7 +94,7 @@ function artifactRow(overrides: Partial<ArtifactRow> = {}): ArtifactRow {
     storageObjectKey: objectKey,
     createdByUserId: uploaderUserId,
     removedAt: null,
-    serviceOneArtifactAssociation: null,
+    roundToolArtifact: null,
     ...overrides,
   };
 }
@@ -125,7 +125,7 @@ function createStorage(): PatientEvidenceStorage & { removeObject: ReturnType<ty
 
 const input = { artifactId, relationshipId, reason: `  ${reason}  ` };
 
-describe("Patient Evidence removal service (N4)", () => {
+describe("Patient Evidence removal service (ADR-0034)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedRecordAuditEvent.mockResolvedValue(undefined);
@@ -237,16 +237,16 @@ describe("Patient Evidence removal service (N4)", () => {
     expect(database.$transaction).toHaveBeenCalledOnce();
   });
 
-  it("blocks removal of a photo attached to a Service 1 activity", async () => {
+  it("blocks removal of a photo attached to a round tool", async () => {
     const actor = hospitalActor(otherUserId, MembershipType.OWNER);
     mockedResolveAccess.mockResolvedValue(accessFor(actor));
     const { database, updateMany } = createDatabase({
-      row: artifactRow({ serviceOneArtifactAssociation: { id: "77777777-7777-4777-8777-777777777777" } }),
+      row: artifactRow({ roundToolArtifact: { id: "77777777-7777-4777-8777-777777777777" } }),
     });
     const storage = createStorage();
 
     await expect(removePatientEvidenceArtifact(actor, input, { database, storage }))
-      .rejects.toMatchObject({ code: "CONFLICT", message: PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE });
+      .rejects.toMatchObject({ code: "CONFLICT", message: PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE });
     expect(updateMany).not.toHaveBeenCalled();
     expect(storage.removeObject).not.toHaveBeenCalled();
   });

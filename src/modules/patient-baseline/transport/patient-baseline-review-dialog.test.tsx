@@ -156,7 +156,7 @@ describe("Patient Baseline review dialog", () => {
     expect(dialog()?.textContent).not.toMatch(/BMI|ดัชนีมวลกาย|ความเสี่ยงสูง|ปกติ/u);
   });
 
-  it("N3: shows a Thai field-level error for an out-of-range value and does not open the review", async () => {
+  it("shows a Thai field-level error for an out-of-range value and does not open the review", async () => {
     await type("baseline-recorded-on", "2026-10-30");
     await type("baseline-hba1c", "25");
     await openReview();

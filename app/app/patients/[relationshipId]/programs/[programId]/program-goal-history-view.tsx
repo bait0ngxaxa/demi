@@ -8,7 +8,7 @@ import { PersonNameText } from "@/components/ui/person-name-text";
 import type { GoalPlanProgramOverview } from "@/modules/goals/services/goal-query-service";
 import type { PatientProgramDetail } from "@/modules/patient-program/services/patient-program-query-service";
 
-import { GoalPlanHistoryList } from "./service-two-workspace";
+import { GoalPlanHistoryList } from "./program-goal-plan-section";
 
 export function ProgramGoalHistoryView({
   detail,

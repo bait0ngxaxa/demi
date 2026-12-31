@@ -15,11 +15,11 @@ import type { PatientSelfProgramRounds } from "@/modules/patient-self/services/p
 vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(), useActionState: (_action: unknown, initial: unknown) => [initial, vi.fn(), false] }));
 vi.mock("next/navigation", () => ({ usePathname: () => null, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), unstable_rethrow: vi.fn() }));
 vi.mock("@/modules/patient-program-rounds/transport/server-actions", () => ({ completePatientProgramRoundAction: vi.fn(), recordPatientProgramRoundProfileAction: vi.fn(), recordPatientProgramRoundReviewAction: vi.fn(), recordPatientProgramRoundVitalsAction: vi.fn(), skipPatientProgramRoundStepAction: vi.fn(), unskipPatientProgramRoundStepAction: vi.fn(), addRoundPlanItemAction: vi.fn(), removeRoundPlanItemAction: vi.fn(), markCustomItemDoneAction: vi.fn(), unmarkCustomItemDoneAction: vi.fn(), addProgramRoundAction: vi.fn() }));
-vi.mock("@/modules/patient-program/transport/patient-program-service-one-server-actions", () => ({ associatePatientProgramServiceOneArtifactAction: vi.fn(), recordPatientProgramServiceOneConfidenceAction: vi.fn(), recordPatientProgramServiceOneDreamCardAction: vi.fn(),
- recordPatientProgramServiceOneHealthChoiceAction: vi.fn(),
- recordPatientProgramServiceOneMicroHabitAction: vi.fn(),
- recordPatientProgramServiceOneMyChangeAction: vi.fn(),
- recordPatientProgramServiceOnePlanReviewAction: vi.fn(), recordPatientProgramServiceOneFloatingChartAction: vi.fn(), recordPatientProgramServiceOneRoutineAction: vi.fn() }));
+vi.mock("@/modules/patient-program/transport/patient-program-round-tool-server-actions", () => ({ associatePatientProgramRoundToolArtifactAction: vi.fn(), recordPatientProgramRoundToolConfidenceAction: vi.fn(), recordPatientProgramRoundToolDreamCardAction: vi.fn(),
+ recordPatientProgramRoundToolHealthChoiceAction: vi.fn(),
+ recordPatientProgramRoundToolMicroHabitAction: vi.fn(),
+ recordPatientProgramRoundToolMyChangeAction: vi.fn(),
+ recordPatientProgramRoundToolPlanReviewAction: vi.fn(), recordPatientProgramRoundToolFloatingChartAction: vi.fn(), recordPatientProgramRoundToolRoutineAction: vi.fn() }));
 vi.mock("@/modules/screening/transport/server-actions", () => ({ submitScreeningAction: vi.fn() }));
 
 import { PatientSelfProgramRoundsView } from "./patient-self-program-rounds-view";
@@ -61,8 +61,8 @@ const record = {
     { roundNumber: 3, planItemId: "plan-3-DREAM_CARD", stepCode: "DREAM_CARD", reasonCode: "PATIENT_DECLINED", note: null, createdAt: new Date("2026-10-20T00:00:00Z"), skippedByUser: recorder },
   ],
   screeningAssessments: [],
-  serviceOneRoutines: [],
-  serviceOneFloatingCharts: [
+  roundRoutines: [],
+  roundFloatingCharts: [
     {
       roundNumber: 1,
       summary: null,
@@ -76,7 +76,7 @@ const record = {
       travelScore: 0,
       exerciseScore: 1,
       wellbeingScore: 5,
-      serviceOneArtifactAssociation: null,
+      roundToolArtifact: null,
     },
     {
       roundNumber: 4,
@@ -91,15 +91,15 @@ const record = {
       travelScore: 0,
       exerciseScore: -1,
       wellbeingScore: -5,
-      serviceOneArtifactAssociation: null,
+      roundToolArtifact: null,
     },
   ],
-  serviceOneDreamCards: [],
-  serviceOneConfidences: [],
-  serviceOneHealthChoices: [],
-  serviceOneMicroHabits: [],
-  serviceOneMyChanges: [],
-  serviceOnePlanReviews: [],
+  roundDreamCards: [],
+  roundConfidences: [],
+  roundHealthChoices: [],
+  roundMicroHabits: [],
+  roundMyChanges: [],
+  roundPlanReviews: [],
   goalPlans: [],
   followups: [
     {
@@ -169,7 +169,7 @@ describe("Patient self recording UI (FR-4)", () => {
     rounds[0].planItems.push({ id: "dream-1", stepCode: "DREAM_CARD", customTitle: null, position: 9, removedAt: null, origin: "ADDED", doneAt: null, doneByUser: null, doneNote: null });
     // A staff-only item (a plan opened before G-D6 kept เส้นทางสุขภาพ).
     rounds[0].planItems.push({ id: "path-1", stepCode: "HEALTH_PATH", customTitle: null, position: 11, removedAt: null, origin: "GUIDELINE", doneAt: null, doneByUser: null, doneNote: null });
-    return { ...record, rounds, roundCompletions: [], roundStepSkips: [], followups: [], serviceOneFloatingCharts: [], serviceOneConfidences: [] };
+    return { ...record, rounds, roundCompletions: [], roundStepSkips: [], followups: [], roundFloatingCharts: [], roundConfidences: [] };
   }
   function render(program: ProgramRoundRecord, canSelfRecord: boolean): string {
     const options = { recorderNames: false };
@@ -201,7 +201,7 @@ describe("Patient self recording UI (FR-4)", () => {
   it("shows own provenance without ever exposing staff recorder names", () => {
     const program = currentProgram();
     program.patientHospitalRelationship = { ...program.patientHospitalRelationship, patientProfile: { person: { user: { id: "patient-user" } } } };
-    program.serviceOneHealthChoices = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: { id: "patient-user", person: { givenName: "ชื่อผู้ป่วย", familyName: null } }, choice: "B", importantNow: null, concerns: null, helperName: null, nextTalkDate: null, contactChannels: [], serviceOneArtifactAssociation: null }];
+    program.roundHealthChoices = [{ roundNumber: 1, recordedAt: new Date(), recordedByUser: { id: "patient-user", person: { givenName: "ชื่อผู้ป่วย", familyName: null } }, choice: "B", importantNow: null, concerns: null, helperName: null, nextTalkDate: null, contactChannels: [], roundToolArtifact: null }];
     const markup = render(program, true);
     expect(markup).toContain("คุณบันทึกแล้ว");
     expect(markup).not.toContain("ชื่อผู้ป่วย");

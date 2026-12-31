@@ -19,7 +19,7 @@ import type {
   ProgramReportPage,
   ProgramReportRoundVitals,
   ProgramReportRoundVitalsRecorder,
-  ProgramReportServiceOneActivity,
+  ProgramReportRoundToolActivity,
   ProgramReportingProjection,
   ReportFact,
 } from "@/modules/reporting/projections/program-report-projection";
@@ -434,11 +434,11 @@ function ScreeningSection({
   );
 }
 
-function ServiceOneActivityCard({
+function RoundToolActivityCard({
   activity,
   title,
 }: {
-  activity: ProgramReportServiceOneActivity;
+  activity: ProgramReportRoundToolActivity;
   title: string;
 }): React.JSX.Element {
   return (
@@ -480,28 +480,28 @@ function ServiceOneActivityCard({
   );
 }
 
-function ServiceOneSection({
+function RoundToolSection({
   report,
 }: {
   report: ProgramReportingProjection;
 }): React.JSX.Element {
   return (
     <ReportSection
-      description="กิจกรรม Service 1 ในโปรแกรมนี้"
-      id="program-report-service-one"
-      title="บริการครั้งที่ 1 (Service 1)"
+      description="เครื่องมือที่บันทึกในแต่ละครั้งของโปรแกรมนี้"
+      id="program-report-round-tools"
+      title="เครื่องมือรายครั้ง"
     >
-      <ul className="grid gap-4 lg:grid-cols-2" aria-label="ข้อมูลบริการครั้งที่ 1">
-        <ServiceOneActivityCard activity={report.serviceOne.routine} title="ตารางกิจวัตร (Routine)" />
-        <ServiceOneActivityCard
-          activity={report.serviceOne.floatingChart}
+      <ul className="grid gap-4 lg:grid-cols-2" aria-label="ข้อมูลเครื่องมือรายครั้ง">
+        <RoundToolActivityCard activity={report.roundTools.routine} title="ตารางกิจวัตร (Routine)" />
+        <RoundToolActivityCard
+          activity={report.roundTools.floatingChart}
           title="กราฟวัดลอยจม (Floating Chart)"
         />
-        <ServiceOneActivityCard activity={report.serviceOne.dreamCard} title="การ์ดความฝัน (Dream Card)" />
-        <ServiceOneActivityCard activity={report.serviceOne.confidence} title="ไม้บรรทัดวัดใจ (Confidence)" />
-        <ServiceOneActivityCard activity={report.serviceOne.healthChoice} title="ทางเลือกสุขภาพ (ครั้งที่ 1)" />
-        <ServiceOneActivityCard activity={report.serviceOne.microHabit} title="เป้าหมายพฤติกรรมเล็กๆ (ครั้งที่ 1)" />
-        <ServiceOneActivityCard activity={report.serviceOne.planReview} title="ทบทวนแผนสุขภาพ (ครั้งที่ 2)" />
+        <RoundToolActivityCard activity={report.roundTools.dreamCard} title="การ์ดความฝัน (Dream Card)" />
+        <RoundToolActivityCard activity={report.roundTools.confidence} title="ไม้บรรทัดวัดใจ (Confidence)" />
+        <RoundToolActivityCard activity={report.roundTools.healthChoice} title="ทางเลือกสุขภาพ (ครั้งที่ 1)" />
+        <RoundToolActivityCard activity={report.roundTools.microHabit} title="เป้าหมายพฤติกรรมเล็กๆ (ครั้งที่ 1)" />
+        <RoundToolActivityCard activity={report.roundTools.planReview} title="ทบทวนแผนสุขภาพ (ครั้งที่ 2)" />
       </ul>
     </ReportSection>
   );
@@ -916,7 +916,7 @@ export function ProgramReportView({
         <LinkedBaselineSection report={report} />
         <RoundVitalsSection report={report} />
         <ScreeningSection report={report} />
-        <ServiceOneSection report={report} />
+        <RoundToolSection report={report} />
         <GoalPlansSection
           currentCursors={currentCursors}
           programId={programId}

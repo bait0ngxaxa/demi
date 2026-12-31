@@ -74,7 +74,7 @@ const committedRecord = {
 function createDatabase(options: {
   transactionError?: unknown;
   artifactCreate?: (input: unknown) => Promise<unknown>;
-  /** N5: what the post-failure lookup finds; an Error makes the lookup itself fail. */
+  /** ADR-0034: what the post-failure lookup finds; an Error makes the lookup itself fail. */
   committedLookup?: typeof committedRecord | null | Error;
 } = {}): {
   database: PatientEvidenceDatabase;
@@ -300,7 +300,7 @@ describe("Patient Evidence creation service", () => {
   });
 });
 
-describe("Patient Evidence upload compensation after an unclear commit (N5)", () => {
+describe("Patient Evidence upload compensation after an unclear commit (ADR-0034)", () => {
   const input = {
     relationshipId,
     declaredMediaType: "image/jpeg",

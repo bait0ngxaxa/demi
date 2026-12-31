@@ -10,7 +10,7 @@ import { ServiceProgressCard, serviceNextLine } from "./service-progress-card";
 /** A read-only progress: round 1 in progress, the ruler recorded by the patient, a next appointment. */
 function readOnlyProgress(): ServiceProgress {
   const record = progressRelationship();
-  record.programs[0].serviceOneConfidences = [{ roundNumber: 1, recordedAt: new Date("2026-11-01T03:00:00.000Z"), recordedByUser: progressPatient, score: 8, improvementPlan: null }];
+  record.programs[0].roundConfidences = [{ roundNumber: 1, recordedAt: new Date("2026-11-01T03:00:00.000Z"), recordedByUser: progressPatient, score: 8, improvementPlan: null }];
   return buildServiceProgress(record, { scheduledAt: new Date("2026-11-20T03:00:00.000Z") }, { readOnly: true }).progress;
 }
 

@@ -83,7 +83,7 @@ export function ParentChildHospitalReportWorkspace({
             listLabel="จำนวนโปรแกรมที่มีบันทึกกิจกรรมแต่ละประเภท"
             note={serviceProcessNote(dashboard.programs.total)}
             scaleMax={dashboard.programs.total}
-            title="บันทึกกิจกรรมบริการ 1"
+            title="บันทึกเครื่องมือรายครั้ง"
           />
         </div>
 

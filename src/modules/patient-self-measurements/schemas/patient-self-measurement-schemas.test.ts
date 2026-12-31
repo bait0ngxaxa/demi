@@ -31,7 +31,7 @@ describe("Patient self-measurement input units", () => {
   });
 });
 
-describe("Patient self-measurement clinical value limits (N3)", () => {
+describe("Patient self-measurement clinical value limits", () => {
   const withUnit = { ...baseInput, bloodSugarUnit: "mg/dL" };
   const fields = [
     ["weight", "weight"],

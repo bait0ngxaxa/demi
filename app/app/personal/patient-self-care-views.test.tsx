@@ -116,7 +116,7 @@ const programDetail: PatientSelfProgramDetail = {
   relationship: ownRelationship,
   programId: "33333333-3333-4333-8333-333333333333",
   ...program,
-  serviceOne: [
+  roundTools: [
     { label: "Routine", recordedAt },
     { label: "Floating Chart", recordedAt: null },
     { label: "Dream Card", recordedAt },
@@ -415,7 +415,7 @@ describe("Patient Personal care read views", () => {
           relationship,
           programId,
           ...closed,
-          serviceOne: [],
+          roundTools: [],
           goalPlans: [],
           followups: [],
           historyPages: { goalPlans: { page: 1, hasMore: false }, followups: { page: 1, hasMore: false } },
@@ -713,7 +713,7 @@ describe("Patient Personal care read views", () => {
       status: PatientProgramStatus.ACTIVE,
       startedAt,
       completedAt: null,
-      serviceOne: [
+      roundTools: [
         { label: "Routine", recordedAt: null },
         { label: "Floating Chart", recordedAt: null },
         { label: "Dream Card", recordedAt: null },

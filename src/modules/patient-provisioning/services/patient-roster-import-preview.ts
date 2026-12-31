@@ -120,13 +120,13 @@ type BaselineImportState = {
   presentFields: readonly BaselineImportTargetField[];
   values: BaselineImportValues;
   /**
-   * The Thai field-level error of each value its shared rule rejects (N3 limits, the CVD
+   * The Thai field-level error of each value its shared rule rejects (the shared clinical limits, the CVD
    * percentage, then the blood-pressure order), in column order.
    */
   rangeErrors: readonly string[];
 };
 
-/** The shared rule of each Baseline column: N3 clinical limits, or the D7 CVD percentage. */
+/** The shared rule of each Baseline column: the shared clinical limits, or the D7 CVD percentage. */
 type BaselineImportValueRule =
   | { kind: "measurement"; measurement: ClinicalMeasurementKind }
   | { kind: "cvdRiskScore" };
@@ -314,8 +314,8 @@ export function readBaselineImportState(
 }
 
 /**
- * The row reason of a baseline state: an out-of-range value names its field and limits
- * (N3), every other state keeps its status reason.
+ * The row reason of a baseline state: an out-of-range value names its field and limits,
+ * every other state keeps its status reason.
  */
 export function baselineStateReason(state: BaselineImportState): string | null {
   return state.rangeErrors.length > 0

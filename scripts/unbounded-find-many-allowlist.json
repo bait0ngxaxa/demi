@@ -1561,9 +1561,9 @@
     "reason": "One round's own plan items."
   },
   {
-    "file": "src/modules/patient-program/services/patient-program-service-one-service.ts",
+    "file": "src/modules/patient-program/services/patient-program-round-tool-service.ts",
     "function": "recordRoutineInTransaction",
-    "target": "patientProgramServiceOneRoutine.entries",
+    "target": "patientProgramRoundRoutine.entries",
     "occurrence": 1,
     "reason": "One routine's own entries."
   },
@@ -1759,23 +1759,23 @@
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
     "function": "loadHospitalReportingPage",
-    "target": "patientProgram.serviceOneRoutines",
+    "target": "patientProgram.roundRoutines",
     "occurrence": 1,
-    "reason": "One Patient program's own Service One routines."
+    "reason": "One Patient program's own round routines."
   },
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
     "function": "loadHospitalReportingPage",
-    "target": "patientProgram.serviceOneFloatingCharts",
+    "target": "patientProgram.roundFloatingCharts",
     "occurrence": 1,
-    "reason": "One Patient program's own Service One floating charts."
+    "reason": "One Patient program's own round floating charts."
   },
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
     "function": "loadHospitalReportingPage",
-    "target": "patientProgram.serviceOneDreamCards",
+    "target": "patientProgram.roundDreamCards",
     "occurrence": 1,
-    "reason": "One Patient program's own Service One dream cards."
+    "reason": "One Patient program's own round dream cards."
   },
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
@@ -1815,23 +1815,23 @@
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
     "function": "loadExportProgramRecords",
-    "target": "patientProgram.serviceOneRoutines",
+    "target": "patientProgram.roundRoutines",
     "occurrence": 1,
-    "reason": "One Patient program's own Service One routines."
+    "reason": "One Patient program's own round routines."
   },
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
     "function": "loadExportProgramRecords",
-    "target": "patientProgram.serviceOneFloatingCharts",
+    "target": "patientProgram.roundFloatingCharts",
     "occurrence": 1,
-    "reason": "One Patient program's own Service One floating charts."
+    "reason": "One Patient program's own round floating charts."
   },
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",
     "function": "loadExportProgramRecords",
-    "target": "patientProgram.serviceOneDreamCards",
+    "target": "patientProgram.roundDreamCards",
     "occurrence": 1,
-    "reason": "One Patient program's own Service One dream cards."
+    "reason": "One Patient program's own round dream cards."
   },
   {
     "file": "src/modules/reporting/services/hospital-report-query-service.ts",

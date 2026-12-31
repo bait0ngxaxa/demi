@@ -16,7 +16,7 @@ export const GUIDELINE_ROUND_NUMBERS: readonly number[] = Array.from(
 );
 
 /** Default Before/home round for tools and screenings; active plans may place them later. */
-export const SERVICE_ONE_HOME_ROUND = 1;
+export const DEFAULT_TOOL_ROUND = 1;
 /** G-D2: ทางเลือกสุขภาพ is chosen in round 1 and chosen again in round 4 (OSM guide). */
 export const HEALTH_CHOICE_ROUNDS = [1, 4] as const;
 /** G-D13: การเปลี่ยนแปลงของฉัน: "ปัจจุบัน"/"อนาคต" in round 1, "3 เดือนต่อมา" in round 5 (DB CHECK). */
@@ -87,20 +87,20 @@ export const REVIEWABLE_TOOL_CODES = ["PAM", "PROMS", "HEALTH_PATH"] as const;
 
 export const MIN_HEALTH_PATH_REVIEW_ROUND = GUIDELINE_ROUND_COUNT;
 
-export const SERVICE_ONE_TOOL_LINKED_RECORD_TYPES: Readonly<
+export const ROUND_TOOL_LINKED_RECORD_TYPES: Readonly<
   Partial<Record<PatientProgramRoundToolCode, PatientProgramRoundLinkedRecordType>>
 > = {
   PAM: "SCREENING_ASSESSMENT",
   PROMS: "SCREENING_ASSESSMENT",
-  ROUTINE: "SERVICE_ONE_ROUTINE",
-  FLOATING_CHART: "SERVICE_ONE_FLOATING_CHART",
-  DREAM_CARD: "SERVICE_ONE_DREAM_CARD",
-  CONFIDENCE_RULER: "SERVICE_ONE_CONFIDENCE",
-  HEALTH_CHOICE: "SERVICE_ONE_HEALTH_CHOICE",
-  MICRO_HABIT: "SERVICE_ONE_MICRO_HABIT",
-  MY_CHANGE: "SERVICE_ONE_MY_CHANGE",
+  ROUTINE: "ROUTINE",
+  FLOATING_CHART: "FLOATING_CHART",
+  DREAM_CARD: "DREAM_CARD",
+  CONFIDENCE_RULER: "CONFIDENCE",
+  HEALTH_CHOICE: "HEALTH_CHOICE",
+  MICRO_HABIT: "MICRO_HABIT",
+  MY_CHANGE: "MY_CHANGE",
   // G-D4: the round-2 plan review record; rounds 3+ review the plan in their Follow-up (no ledger row).
-  HEALTH_PLAN_REVIEW: "SERVICE_ONE_PLAN_REVIEW",
+  HEALTH_PLAN_REVIEW: "PLAN_REVIEW",
 };
 
 /** A Program round number: an integer 1-12. */

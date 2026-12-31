@@ -235,7 +235,7 @@ const goalDetailSelect = {
   patientSignatureName: true,
   witnessSignatureName: true,
   sourceFollowup: { select: { roundNumber: true } },
-  serviceOneArtifactAssociation: {
+  roundToolArtifact: {
     select: {
       createdAt: true,
       patientEvidenceArtifact: { select: { id: true, mediaType: true, byteSize: true, createdAt: true } },
@@ -479,13 +479,13 @@ function toDetail(
         ? toProgramRoundNumber(record.sourceFollowup.roundNumber)
         : GOAL_PLAN_ROUND
       : null,
-    signedPageEvidence: record.serviceOneArtifactAssociation
+    signedPageEvidence: record.roundToolArtifact
       ? {
-          artifactId: record.serviceOneArtifactAssociation.patientEvidenceArtifact.id,
-          mediaType: record.serviceOneArtifactAssociation.patientEvidenceArtifact.mediaType,
-          byteSize: record.serviceOneArtifactAssociation.patientEvidenceArtifact.byteSize,
-          uploadedAt: record.serviceOneArtifactAssociation.patientEvidenceArtifact.createdAt,
-          associatedAt: record.serviceOneArtifactAssociation.createdAt,
+          artifactId: record.roundToolArtifact.patientEvidenceArtifact.id,
+          mediaType: record.roundToolArtifact.patientEvidenceArtifact.mediaType,
+          byteSize: record.roundToolArtifact.patientEvidenceArtifact.byteSize,
+          uploadedAt: record.roundToolArtifact.patientEvidenceArtifact.createdAt,
+          associatedAt: record.roundToolArtifact.createdAt,
         }
       : null,
   };

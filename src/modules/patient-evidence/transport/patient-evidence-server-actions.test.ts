@@ -33,7 +33,7 @@ function formWith(reason: string | null): FormData {
   return formData;
 }
 
-describe("Patient Evidence removal server action (N4)", () => {
+describe("Patient Evidence removal server action (ADR-0034)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedGetActor.mockResolvedValue(actor);

@@ -106,7 +106,7 @@ function pageArtifact(id: string, overrides: Partial<PatientEvidencePageArtifact
     caption: null,
     createdAt: new Date("2026-08-17T06:00:00.000Z"),
     creator: { id: actor.userId, displayName: "ผู้ บันทึก" },
-    serviceOneAssociated: false,
+    roundToolAssociated: false,
     canRemove: false,
     ...overrides,
   };
@@ -156,7 +156,7 @@ describe("Patient Evidence page workflow", () => {
     expect(containsString(readOnlyPage, "ไม่มีสิทธิ์เพิ่มรูปหลักฐาน")).toBe(false);
   });
 
-  it("shows the remove action only on photos the actor may remove (N4)", async () => {
+  it("shows the remove action only on photos the actor may remove (ADR-0034)", async () => {
     const removable = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const notRemovable = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const associated = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -165,7 +165,7 @@ describe("Patient Evidence page workflow", () => {
         artifacts: [
           pageArtifact(removable, { canRemove: true }),
           pageArtifact(notRemovable),
-          pageArtifact(associated, { serviceOneAssociated: true }),
+          pageArtifact(associated, { roundToolAssociated: true }),
         ],
       }),
     );
@@ -180,7 +180,7 @@ describe("Patient Evidence page workflow", () => {
     expect(removeControls(removable)[0]?.props).toMatchObject({ artifactId: removable, relationshipId });
     expect(removeControls(notRemovable)).toHaveLength(0);
     expect(removeControls(associated)).toHaveLength(0);
-    expect(containsString(cards.get(associated), "กิจกรรม Service 1")).toBe(true);
-    expect(containsString(cards.get(notRemovable), "กิจกรรม Service 1")).toBe(false);
+    expect(containsString(cards.get(associated), "เครื่องมือรายครั้ง")).toBe(true);
+    expect(containsString(cards.get(notRemovable), "เครื่องมือรายครั้ง")).toBe(false);
   });
 });

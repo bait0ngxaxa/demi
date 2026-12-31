@@ -123,7 +123,7 @@ function LatestGoalPlan({
   );
 }
 
-export function PatientProgramServiceTwoWorkspace({
+export function ProgramGoalPlanSection({
   detail,
   latestGoalPlan,
   overview,
@@ -138,11 +138,11 @@ export function PatientProgramServiceTwoWorkspace({
   const historyPreview = overview.items.slice(0, 4);
 
   return (
-    <section aria-labelledby="patient-program-service-two-heading">
+    <section aria-labelledby="program-goal-plan-heading">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-program-service-two-heading">
-            Service 2 — แผนสุขภาพและเป้าหมาย
+          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="program-goal-plan-heading">
+            แผนสุขภาพและเป้าหมาย
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
             แผนสุขภาพและกิจกรรมของโปรแกรมนี้เก็บเป็นรอบประวัติแยกกัน รอบใหม่จะไม่แก้ไขรอบเดิม
@@ -174,7 +174,7 @@ export function PatientProgramServiceTwoWorkspace({
         </div>
       ) : (
         <EmptyState className="mt-5" title="ยังไม่มีแผนสุขภาพในโปรแกรมนี้">
-          เมื่อพร้อม สามารถบันทึกแผนรอบแรกได้ แผนสุขภาพไม่จำเป็นต้องมีลำดับต่อจาก Service 1
+          เมื่อพร้อม สามารถบันทึกแผนรอบแรกได้
         </EmptyState>
       )}
 

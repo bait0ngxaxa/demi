@@ -150,7 +150,7 @@ function goldenProgram(): HospitalReportProgramRow {
         cvdRiskScore: { state: "RECORDED", value: 12.5 },
       },
     },
-    serviceOne: {
+    roundTools: {
       routine: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z" } },
       floatingChart: { state: "PRESENT", value: { recordedAt: "2026-07-02T03:00:00.000Z" } },
       dreamCard: { state: "MISSING" },
@@ -255,7 +255,7 @@ function dateToken(iso: string): string {
 
 const DASHBOARD_ROUND_LETTERS = ["Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG", "AH"] as const;
 
-// R24A-D11: round 1 = Service 1, round 2 = Goal Plan, rounds 3–6 = Follow-ups 1–4.
+// R24A-D11: round 1 = the round 1 tools, round 2 = Goal Plan, rounds 3–6 = Follow-ups 1–4.
 function dashboardRoundColumns(): ColumnContract[] {
   const followups = FOLLOWUPS.slice(0, 4);
   return DASHBOARD_ROUND_LETTERS.map((column, index): ColumnContract => {
@@ -787,7 +787,7 @@ describe("customer workbook golden columns for the staff-entered Achieve score (
   it("blanks every new Follow-up-derived cell of round 3 but keeps ความฝันของฉัน (V2-D9)", async () => {
     const program: HospitalReportProgramRow = {
       ...goldenProgram(),
-      serviceOne: { ...goldenProgram().serviceOne, dreamCard: { state: "PRESENT", value: { recordedAt: "2026-07-20T03:00:00.000Z" } } },
+      roundTools: { ...goldenProgram().roundTools, dreamCard: { state: "PRESENT", value: { recordedAt: "2026-07-20T03:00:00.000Z" } } },
       followups: { totalCount: 0, items: [], hasMore: false },
       rounds: [round(1, true, null, null), round(2, true, null, null), round(3, true, null, null)],
     };

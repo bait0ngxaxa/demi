@@ -1,18 +1,18 @@
-// Moved from patient-program-service-one-server-actions.ts: a "use server" module may export only async
+// Moved from patient-program-round-tool-server-actions.ts: a "use server" module may export only async
 // functions, and the form contract tests import these allow-lists and parsers
 // (tests/support/form-contract.ts). Each allow-list keeps the contents of the inline set it replaces.
-import { FLOATING_CHART_SCORE_FIELDS } from "../schemas/patient-program-service-one-schemas";
+import { FLOATING_CHART_SCORE_FIELDS } from "../schemas/patient-program-round-tool-schemas";
 
-export const SERVICE_ONE_ROUTINE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "routineDate", "entries"]);
-export const SERVICE_ONE_FLOATING_CHART_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "summary", ...FLOATING_CHART_SCORE_FIELDS]);
-export const SERVICE_ONE_DREAM_CARD_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "dream", "obstacle", "weeklyGoal"]);
-export const SERVICE_ONE_CONFIDENCE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "score", "improvementPlan"]);
-export const SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "choice", "importantNow", "concerns", "helperName", "nextTalkDate", "contactChannels"]);
-export const SERVICE_ONE_MICRO_HABIT_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "goal", "targetDate", "contractMade", "companionName"]);
+export const ROUND_TOOL_ROUTINE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "routineDate", "entries"]);
+export const ROUND_TOOL_FLOATING_CHART_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "summary", ...FLOATING_CHART_SCORE_FIELDS]);
+export const ROUND_TOOL_DREAM_CARD_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "dream", "obstacle", "weeklyGoal"]);
+export const ROUND_TOOL_CONFIDENCE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "score", "improvementPlan"]);
+export const ROUND_TOOL_HEALTH_CHOICE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "choice", "importantNow", "concerns", "helperName", "nextTalkDate", "contactChannels"]);
+export const ROUND_TOOL_MICRO_HABIT_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "goal", "targetDate", "contractMade", "companionName"]);
 /** G-D13: round 1 posts currentText and futureText; round 5 posts threeMonthsLaterText. */
-export const SERVICE_ONE_MY_CHANGE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "currentText", "futureText", "threeMonthsLaterText"]);
-export const SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "followedPlan", "whatHappened", "planAdjusted", "adjustmentNote"]);
-export const SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "activity", "patientEvidenceArtifactId"]);
+export const ROUND_TOOL_MY_CHANGE_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "currentText", "futureText", "threeMonthsLaterText"]);
+export const ROUND_TOOL_PLAN_REVIEW_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "submissionNonce", "followedPlan", "whatHappened", "planAdjusted", "adjustmentNote"]);
+export const ROUND_TOOL_ARTIFACT_ASSOCIATION_FORM_FIELDS: ReadonlySet<string> = new Set(["patientProgramId", "roundNumber", "activity", "patientEvidenceArtifactId"]);
 /** G-D2: "ทาง:" is a group of checkboxes, so this one field may repeat. */
 const CHECKBOX_GROUP_FIELDS: ReadonlySet<string> = new Set(["contactChannels"]);
 
@@ -92,7 +92,7 @@ function parseJsonField(formData: FormData, field: string): unknown {
 }
 
 export function buildRoutineInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_ROUTINE_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_ROUTINE_FORM_FIELDS)) {
     return null;
   }
 
@@ -109,7 +109,7 @@ export function buildFloatingChartInput(formData: FormData): unknown {
   if (
     hasUnexpectedOrDuplicateFields(
       formData,
-      SERVICE_ONE_FLOATING_CHART_FORM_FIELDS,
+      ROUND_TOOL_FLOATING_CHART_FORM_FIELDS,
     )
   ) {
     return null;
@@ -125,7 +125,7 @@ export function buildFloatingChartInput(formData: FormData): unknown {
 }
 
 export function buildDreamCardInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_DREAM_CARD_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_DREAM_CARD_FORM_FIELDS)) {
     return null;
   }
 
@@ -140,7 +140,7 @@ export function buildDreamCardInput(formData: FormData): unknown {
 }
 
 export function buildConfidenceInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_CONFIDENCE_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_CONFIDENCE_FORM_FIELDS)) {
     return null;
   }
 
@@ -154,7 +154,7 @@ export function buildConfidenceInput(formData: FormData): unknown {
 }
 
 export function buildArtifactAssociationInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_ARTIFACT_ASSOCIATION_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_ARTIFACT_ASSOCIATION_FORM_FIELDS)) {
     return null;
   }
 
@@ -167,7 +167,7 @@ export function buildArtifactAssociationInput(formData: FormData): unknown {
 }
 
 export function buildHealthChoiceInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_HEALTH_CHOICE_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_HEALTH_CHOICE_FORM_FIELDS)) {
     return null;
   }
 
@@ -185,7 +185,7 @@ export function buildHealthChoiceInput(formData: FormData): unknown {
 }
 
 export function buildMicroHabitInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_MICRO_HABIT_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_MICRO_HABIT_FORM_FIELDS)) {
     return null;
   }
 
@@ -201,7 +201,7 @@ export function buildMicroHabitInput(formData: FormData): unknown {
 }
 
 export function buildMyChangeInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_MY_CHANGE_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_MY_CHANGE_FORM_FIELDS)) {
     return null;
   }
 
@@ -216,7 +216,7 @@ export function buildMyChangeInput(formData: FormData): unknown {
 }
 
 export function buildPlanReviewInput(formData: FormData): unknown {
-  if (hasUnexpectedOrDuplicateFields(formData, SERVICE_ONE_PLAN_REVIEW_FORM_FIELDS)) {
+  if (hasUnexpectedOrDuplicateFields(formData, ROUND_TOOL_PLAN_REVIEW_FORM_FIELDS)) {
     return null;
   }
 

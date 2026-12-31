@@ -25,14 +25,14 @@ vi.mock("./patient-program-access-service", () => ({
 }));
 
 import {
-  recordPatientProgramServiceOneConfidence,
-  recordPatientProgramServiceOneFloatingChart,
-  recordPatientProgramServiceOneHealthChoice,
-  recordPatientProgramServiceOneMicroHabit,
-  recordPatientProgramServiceOnePlanReview,
-  recordPatientProgramServiceOneRoutine,
-  type PatientProgramServiceOneDatabase,
-} from "./patient-program-service-one-service";
+  recordPatientProgramRoundToolConfidence,
+  recordPatientProgramRoundToolFloatingChart,
+  recordPatientProgramRoundToolHealthChoice,
+  recordPatientProgramRoundToolMicroHabit,
+  recordPatientProgramRoundToolPlanReview,
+  recordPatientProgramRoundToolRoutine,
+  type PatientProgramRoundToolDatabase,
+} from "./patient-program-round-tool-service";
 
 const hospitalId = "11111111-1111-4111-8111-111111111111";
 const relationshipId = "22222222-2222-4222-8222-222222222222";
@@ -112,31 +112,31 @@ function createDatabase(input: {
   updateCount?: number;
   completedRounds?: number[];
 } = {}): {
-  database: PatientProgramServiceOneDatabase;
+  database: PatientProgramRoundToolDatabase;
   transaction: {
     patientProgram: {
       findFirst: ReturnType<typeof vi.fn>;
       updateMany: ReturnType<typeof vi.fn>;
     };
-    patientProgramServiceOneRoutine: {
+    patientProgramRoundRoutine: {
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
     };
-    patientProgramServiceOneFloatingChart: {
+    patientProgramRoundFloatingChart: {
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
     };
-    patientProgramServiceOneDreamCard: {
+    patientProgramRoundDreamCard: {
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
     };
-    patientProgramServiceOneConfidence: {
+    patientProgramRoundConfidence: {
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
     };
-    patientProgramServiceOneHealthChoice: BookletDelegate;
-    patientProgramServiceOneMicroHabit: BookletDelegate;
-    patientProgramServiceOnePlanReview: BookletDelegate;
+    patientProgramRoundHealthChoice: BookletDelegate;
+    patientProgramRoundMicroHabit: BookletDelegate;
+    patientProgramRoundPlanReview: BookletDelegate;
     patientProgramRoundActivity: {
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
@@ -151,7 +151,7 @@ function createDatabase(input: {
       findFirst: vi.fn().mockResolvedValue(input.program ?? activeProgram()),
       updateMany: vi.fn().mockResolvedValue({ count: input.updateCount ?? 1 }),
     },
-    patientProgramServiceOneRoutine: {
+    patientProgramRoundRoutine: {
       findUnique: vi.fn().mockResolvedValue(input.routine ?? null),
       create: vi.fn().mockResolvedValue({
         id: recordId,
@@ -161,7 +161,7 @@ function createDatabase(input: {
         recordedAt,
       }),
     },
-    patientProgramServiceOneFloatingChart: {
+    patientProgramRoundFloatingChart: {
       findUnique: vi.fn().mockResolvedValue(input.floatingChart ?? null),
       create: vi.fn().mockResolvedValue({
         id: recordId,
@@ -172,17 +172,17 @@ function createDatabase(input: {
         ...floatingChartScores,
       }),
     },
-    patientProgramServiceOneDreamCard: {
+    patientProgramRoundDreamCard: {
       findUnique: vi.fn().mockResolvedValue(null),
       create: vi.fn(),
     },
-    patientProgramServiceOneConfidence: {
+    patientProgramRoundConfidence: {
       findUnique: vi.fn().mockResolvedValue(null),
       create: vi.fn(),
     },
-    patientProgramServiceOneHealthChoice: bookletDelegate(),
-    patientProgramServiceOneMicroHabit: bookletDelegate(),
-    patientProgramServiceOnePlanReview: bookletDelegate(),
+    patientProgramRoundHealthChoice: bookletDelegate(),
+    patientProgramRoundMicroHabit: bookletDelegate(),
+    patientProgramRoundPlanReview: bookletDelegate(),
     patientProgramRoundActivity: {
       findUnique: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: "77777777-7777-4777-8777-777777777777" }),
@@ -196,7 +196,7 @@ function createDatabase(input: {
     $transaction: vi.fn(async (operation: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
       operation(transaction as unknown as Prisma.TransactionClient),
     ),
-  } as unknown as PatientProgramServiceOneDatabase;
+  } as unknown as PatientProgramRoundToolDatabase;
 
   return { database, transaction };
 }
@@ -237,7 +237,7 @@ function routineInput(roundNumber: number): Record<string, unknown> {
   };
 }
 
-describe("Patient Program Service 1 service", () => {
+describe("Patient Program round tool service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedAudit.mockResolvedValue(undefined);
@@ -247,9 +247,9 @@ describe("Patient Program Service 1 service", () => {
   it("records the life table date and rows with the routine (R2-G)", async () => {
     const { database, transaction } = createDatabase();
 
-    await recordPatientProgramServiceOneRoutine(actor, routineInput(1), { database, now: () => recordedAt });
+    await recordPatientProgramRoundToolRoutine(actor, routineInput(1), { database, now: () => recordedAt });
 
-    expect(transaction.patientProgramServiceOneRoutine.create).toHaveBeenCalledWith(
+    expect(transaction.patientProgramRoundRoutine.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           routineDate: new Date("2026-08-21T00:00:00.000Z"),
@@ -272,18 +272,18 @@ describe("Patient Program Service 1 service", () => {
       },
     });
 
-    await expect(recordPatientProgramServiceOneRoutine(actor, routineInput(1), { database })).resolves.toMatchObject({
+    await expect(recordPatientProgramRoundToolRoutine(actor, routineInput(1), { database })).resolves.toMatchObject({
       operation: "ALREADY_RECORDED",
     });
     await expect(
-      recordPatientProgramServiceOneRoutine(actor, { ...routineInput(1), entries: [] }, { database }),
+      recordPatientProgramRoundToolRoutine(actor, { ...routineInput(1), entries: [] }, { database }),
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
   it("records routine once with server provenance and safe audit metadata", async () => {
     const { database, transaction } = createDatabase();
 
-    const result = await recordPatientProgramServiceOneRoutine(
+    const result = await recordPatientProgramRoundToolRoutine(
       actor,
       routineInput(1),
       { database, now: () => recordedAt },
@@ -299,7 +299,7 @@ describe("Patient Program Service 1 service", () => {
       recordedByUserId: actorUserId,
       recordedAt,
     });
-    expect(transaction.patientProgramServiceOneRoutine.create).toHaveBeenCalledWith({
+    expect(transaction.patientProgramRoundRoutine.create).toHaveBeenCalledWith({
       data: {
         patientProgramId: programId,
         roundNumber: 1,
@@ -320,7 +320,7 @@ describe("Patient Program Service 1 service", () => {
         // D2: ROUTINE is the whiteboard's round 1 "ตารางชีวิตของฉัน".
         source: "PLANNED",
         mode: "RECORDED",
-        linkedRecordType: "SERVICE_ONE_ROUTINE",
+        linkedRecordType: "ROUTINE",
         linkedRecordId: recordId,
         recordedByUserId: actorUserId,
         performedAt: recordedAt,
@@ -329,8 +329,8 @@ describe("Patient Program Service 1 service", () => {
     });
     expect(mockedAudit).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: "patient_program.service_one.routine_recorded",
-        resourceType: "PatientProgramServiceOneRoutine",
+        action: "patient_program.round_tool.routine_recorded",
+        resourceType: "PatientProgramRoundRoutine",
         metadata: {
           patientProgramId: programId,
           patientHospitalRelationshipId: relationshipId,
@@ -355,7 +355,7 @@ describe("Patient Program Service 1 service", () => {
     };
     const { database, transaction } = createDatabase({ floatingChart: existing });
 
-    const result = await recordPatientProgramServiceOneFloatingChart(
+    const result = await recordPatientProgramRoundToolFloatingChart(
       actor,
       { patientProgramId: programId, roundNumber: 1, ...floatingChartScores, summary: "  สรุป  " },
       { database, now: () => new Date("2026-08-21T05:00:00.000Z") },
@@ -363,7 +363,7 @@ describe("Patient Program Service 1 service", () => {
 
     expect(result.operation).toBe("ALREADY_RECORDED");
     expect(result.recordedAt).toBe(recordedAt);
-    expect(transaction.patientProgramServiceOneFloatingChart.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundFloatingChart.create).not.toHaveBeenCalled();
     expect(transaction.patientProgramRoundActivity.create).not.toHaveBeenCalled();
     expect(mockedAudit).not.toHaveBeenCalled();
   });
@@ -380,13 +380,13 @@ describe("Patient Program Service 1 service", () => {
     const { database, transaction } = createDatabase({ floatingChart: existing });
 
     await expect(
-      recordPatientProgramServiceOneFloatingChart(
+      recordPatientProgramRoundToolFloatingChart(
         actor,
         { patientProgramId: programId, roundNumber: 1, ...floatingChartScores, summary: "ข้อมูลใหม่" },
         { database },
       ),
     ).rejects.toBeInstanceOf(ConflictError);
-    expect(transaction.patientProgramServiceOneFloatingChart.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundFloatingChart.create).not.toHaveBeenCalled();
     expect(mockedAudit).not.toHaveBeenCalled();
   });
 
@@ -403,16 +403,16 @@ describe("Patient Program Service 1 service", () => {
     const { database, transaction } = createDatabase({ floatingChart: existing });
 
     await expect(
-      recordPatientProgramServiceOneFloatingChart(
+      recordPatientProgramRoundToolFloatingChart(
         actor,
         { patientProgramId: programId, roundNumber: 1, ...floatingChartScores, wellbeingScore: 4 },
         { database },
       ),
     ).rejects.toBeInstanceOf(ConflictError);
-    expect(transaction.patientProgramServiceOneFloatingChart.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundFloatingChart.create).not.toHaveBeenCalled();
   });
 
-  it("rejects Service 1 writes after Program completion and on a completion race", async () => {
+  it("rejects round tool writes after Program completion and on a completion race", async () => {
     const completedDatabase = createDatabase({
       program: activeProgram({
         status: PatientProgramStatus.COMPLETED,
@@ -421,7 +421,7 @@ describe("Patient Program Service 1 service", () => {
     });
 
     await expect(
-      recordPatientProgramServiceOneRoutine(
+      recordPatientProgramRoundToolRoutine(
         actor,
         routineInput(1),
         { database: completedDatabase.database },
@@ -431,51 +431,51 @@ describe("Patient Program Service 1 service", () => {
 
     const raceDatabase = createDatabase({ updateCount: 0 });
     await expect(
-      recordPatientProgramServiceOneRoutine(
+      recordPatientProgramRoundToolRoutine(
         actor,
         routineInput(1),
         { database: raceDatabase.database, transactionRetries: 0 },
       ),
     ).rejects.toBeInstanceOf(ConflictError);
-    expect(raceDatabase.transaction.patientProgramServiceOneRoutine.create).not.toHaveBeenCalled();
+    expect(raceDatabase.transaction.patientProgramRoundRoutine.create).not.toHaveBeenCalled();
   });
 
-  it("keeps authorization failure before the Service 1 write", async () => {
+  it("keeps authorization failure before the round tool write", async () => {
     mockedProgramAccess.mockRejectedValueOnce(new ForbiddenError());
     const { database, transaction } = createDatabase();
 
     await expect(
-      recordPatientProgramServiceOneConfidence(
+      recordPatientProgramRoundToolConfidence(
         actor,
         { patientProgramId: programId, roundNumber: 1, score: 5 },
         { database },
       ),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(transaction.patientProgram.findFirst).not.toHaveBeenCalled();
-    expect(transaction.patientProgramServiceOneConfidence.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundConfidence.create).not.toHaveBeenCalled();
   });
 
   it("refuses a round 2 result until round 1 is completed, and any write to a completed round (SR-D5)", async () => {
     const locked = createDatabase();
     await expect(
-      recordPatientProgramServiceOneConfidence(actor, { patientProgramId: programId, roundNumber: 2, score: 5 }, { database: locked.database }),
+      recordPatientProgramRoundToolConfidence(actor, { patientProgramId: programId, roundNumber: 2, score: 5 }, { database: locked.database }),
     ).rejects.toMatchObject({ name: "RoundConflictError", message: "ต้องจบบริการครั้งที่ 1 ก่อน จึงจะบันทึกครั้งที่ 2 ได้" });
-    expect(locked.transaction.patientProgramServiceOneConfidence.create).not.toHaveBeenCalled();
+    expect(locked.transaction.patientProgramRoundConfidence.create).not.toHaveBeenCalled();
 
     const completed = createDatabase({ completedRounds: [1] });
     await expect(
-      recordPatientProgramServiceOneRoutine(actor, routineInput(1), { database: completed.database }),
+      recordPatientProgramRoundToolRoutine(actor, routineInput(1), { database: completed.database }),
     ).rejects.toMatchObject({ name: "RoundConflictError" });
-    expect(completed.transaction.patientProgramServiceOneRoutine.create).not.toHaveBeenCalled();
+    expect(completed.transaction.patientProgramRoundRoutine.create).not.toHaveBeenCalled();
 
     const open = createDatabase({ completedRounds: [1] });
-    open.transaction.patientProgramServiceOneConfidence.create.mockResolvedValue({
+    open.transaction.patientProgramRoundConfidence.create.mockResolvedValue({
       id: recordId, patientProgramId: programId, roundNumber: 2, recordedByUserId: actorUserId, recordedAt, score: 5, improvementPlan: null,
     });
     await expect(
-      recordPatientProgramServiceOneConfidence(actor, { patientProgramId: programId, roundNumber: 2, score: 5 }, { database: open.database }),
+      recordPatientProgramRoundToolConfidence(actor, { patientProgramId: programId, roundNumber: 2, score: 5 }, { database: open.database }),
     ).resolves.toMatchObject({ operation: "RECORDED", roundNumber: 2 });
-    expect(open.transaction.patientProgramServiceOneConfidence.findUnique).toHaveBeenCalledWith(
+    expect(open.transaction.patientProgramRoundConfidence.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { patientProgramId_roundNumber: { patientProgramId: programId, roundNumber: 2 } } }),
     );
   });
@@ -484,11 +484,11 @@ describe("Patient Program Service 1 service", () => {
     const { database, transaction } = createDatabase({ completedRounds: [1, 2] });
 
     await expect(
-      recordPatientProgramServiceOneRoutine(actor, routineInput(3), { database }),
+      recordPatientProgramRoundToolRoutine(actor, routineInput(3), { database }),
     ).rejects.toThrow(new RoundConflictError("รายการนี้ไม่อยู่ในแผนของครั้งที่ 3"));
-    expect(transaction.patientProgramServiceOneRoutine.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundRoutine.create).not.toHaveBeenCalled();
     await expect(
-      recordPatientProgramServiceOneRoutine(actor, routineInput(13), { database }),
+      recordPatientProgramRoundToolRoutine(actor, routineInput(13), { database }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
@@ -496,7 +496,7 @@ describe("Patient Program Service 1 service", () => {
     const { database, transaction } = createDatabase();
 
     await expect(
-      recordPatientProgramServiceOneConfidence(
+      recordPatientProgramRoundToolConfidence(
         actor,
         {
           patientProgramId: programId,
@@ -521,68 +521,68 @@ describe("booklet records (G-D2..G-D4)", () => {
   it("records ทางเลือกสุขภาพ in round 1 with its ledger link and audit", async () => {
     const { database, transaction } = createDatabase();
 
-    await expect(recordPatientProgramServiceOneHealthChoice(actor, {
+    await expect(recordPatientProgramRoundToolHealthChoice(actor, {
       patientProgramId: programId, roundNumber: 1, choice: "B", importantNow: "อยากเล่นกับหลาน", nextTalkDate: "2026-12-25", contactChannels: ["LINE"],
     }, { database })).resolves.toMatchObject({ activity: "HEALTH_CHOICE", operation: "RECORDED", roundNumber: 1, recordedByUserId: actorUserId });
-    expect(transaction.patientProgramServiceOneHealthChoice.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(transaction.patientProgramRoundHealthChoice.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         patientProgramId: programId, roundNumber: 1, choice: "B", nextTalkDate: new Date("2026-12-25T00:00:00.000Z"), contactChannels: ["LINE"], recordedByUserId: actorUserId,
       }),
     }));
     expect(transaction.patientProgramRoundActivity.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ toolCode: "HEALTH_CHOICE", source: "PLANNED", linkedRecordType: "SERVICE_ONE_HEALTH_CHOICE", linkedRecordId: recordId }),
+      data: expect.objectContaining({ toolCode: "HEALTH_CHOICE", source: "PLANNED", linkedRecordType: "HEALTH_CHOICE", linkedRecordId: recordId }),
     }));
-    expect(mockedAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "patient_program.service_one.health_choice_recorded" }), expect.anything());
+    expect(mockedAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "patient_program.round_tool.health_choice_recorded" }), expect.anything());
   });
 
   it("refuses ทางเลือกสุขภาพ in a round whose plan does not list it", async () => {
     const { database, transaction } = createDatabase({ completedRounds: [1] });
 
-    await expect(recordPatientProgramServiceOneHealthChoice(actor, { patientProgramId: programId, roundNumber: 2, choice: "A", contactChannels: [] }, { database }))
+    await expect(recordPatientProgramRoundToolHealthChoice(actor, { patientProgramId: programId, roundNumber: 2, choice: "A", contactChannels: [] }, { database }))
       .rejects.toThrow(new RoundConflictError("รายการนี้ไม่อยู่ในแผนของครั้งที่ 2"));
-    expect(transaction.patientProgramServiceOneHealthChoice.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundHealthChoice.create).not.toHaveBeenCalled();
   });
 
   it("records เป้าหมายพฤติกรรมเล็กๆ in rounds 1-4 and refuses a different answer without a new request", async () => {
     const { database, transaction } = createDatabase({ completedRounds: [1, 2] });
 
-    await expect(recordPatientProgramServiceOneMicroHabit(actor, {
+    await expect(recordPatientProgramRoundToolMicroHabit(actor, {
       patientProgramId: programId, roundNumber: 3, goal: "ดื่มกาแฟดำ", targetDate: "2026-09-01", contractMade: true,
     }, { database })).resolves.toMatchObject({ activity: "MICRO_HABIT", operation: "RECORDED", roundNumber: 3 });
-    expect(transaction.patientProgramServiceOneMicroHabit.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(transaction.patientProgramRoundMicroHabit.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ goal: "ดื่มกาแฟดำ", targetDate: new Date("2026-09-01T00:00:00.000Z"), contractMade: true, companionName: null }),
     }));
 
     const recorded = createDatabase();
-    recorded.transaction.patientProgramServiceOneMicroHabit.findUnique.mockResolvedValue({
+    recorded.transaction.patientProgramRoundMicroHabit.findUnique.mockResolvedValue({
       id: recordId, patientProgramId: programId, roundNumber: 1, recordedByUserId: actorUserId, recordedAt,
       goal: "ดื่มกาแฟดำ", targetDate: new Date("2026-09-01T00:00:00.000Z"), contractMade: false, companionName: null,
     });
-    await expect(recordPatientProgramServiceOneMicroHabit(actor, { patientProgramId: programId, roundNumber: 1, goal: "ดื่มกาแฟดำ", targetDate: "2026-09-01" }, { database: recorded.database }))
+    await expect(recordPatientProgramRoundToolMicroHabit(actor, { patientProgramId: programId, roundNumber: 1, goal: "ดื่มกาแฟดำ", targetDate: "2026-09-01" }, { database: recorded.database }))
       .resolves.toMatchObject({ operation: "ALREADY_RECORDED" });
-    await expect(recordPatientProgramServiceOneMicroHabit(actor, { patientProgramId: programId, roundNumber: 1, goal: "เดิน", targetDate: "2026-09-01" }, { database: recorded.database }))
+    await expect(recordPatientProgramRoundToolMicroHabit(actor, { patientProgramId: programId, roundNumber: 1, goal: "เดิน", targetDate: "2026-09-01" }, { database: recorded.database }))
       .rejects.toBeInstanceOf(ConflictError);
-    expect(recorded.transaction.patientProgramServiceOneMicroHabit.create).not.toHaveBeenCalled();
+    expect(recorded.transaction.patientProgramRoundMicroHabit.create).not.toHaveBeenCalled();
   });
 
   it("records the round-2 plan review and links it as round 2's ทบทวนแผนสุขภาพ", async () => {
     const { database, transaction } = createDatabase({ completedRounds: [1] });
 
-    await expect(recordPatientProgramServiceOnePlanReview(actor, {
+    await expect(recordPatientProgramRoundToolPlanReview(actor, {
       patientProgramId: programId, roundNumber: 2, followedPlan: true, whatHappened: "ทำได้บ้างบางวัน", planAdjusted: true, adjustmentNote: "ลดหวาน",
     }, { database })).resolves.toMatchObject({ activity: "PLAN_REVIEW", operation: "RECORDED", roundNumber: 2 });
     expect(transaction.patientProgramRoundActivity.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ toolCode: "HEALTH_PLAN_REVIEW", source: "PLANNED", linkedRecordType: "SERVICE_ONE_PLAN_REVIEW" }),
+      data: expect.objectContaining({ toolCode: "HEALTH_PLAN_REVIEW", source: "PLANNED", linkedRecordType: "PLAN_REVIEW" }),
     }));
   });
 
   it("refuses the plan review outside round 2", async () => {
     const { database, transaction } = createDatabase({ completedRounds: [1, 2] });
 
-    await expect(recordPatientProgramServiceOnePlanReview(actor, {
+    await expect(recordPatientProgramRoundToolPlanReview(actor, {
       patientProgramId: programId, roundNumber: 3, followedPlan: false, whatHappened: "ไม่ได้ทำ", planAdjusted: false,
     }, { database })).rejects.toBeInstanceOf(ValidationError);
-    expect(transaction.patientProgramServiceOnePlanReview.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundPlanReview.create).not.toHaveBeenCalled();
   });
 
   it("never falls back to Patient self-recording for the plan review (staff and assigned อสม. only)", async () => {
@@ -590,10 +590,10 @@ describe("booklet records (G-D2..G-D4)", () => {
     const patient: ActorContext = { ...actor, roles: [Role.PATIENT], hospitalMemberships: [], osmHospitalRelationships: [] };
     const { database, transaction } = createDatabase({ completedRounds: [1] });
 
-    await expect(recordPatientProgramServiceOnePlanReview(patient, {
+    await expect(recordPatientProgramRoundToolPlanReview(patient, {
       patientProgramId: programId, roundNumber: 2, followedPlan: true, whatHappened: "ทำได้", planAdjusted: false,
     }, { database })).rejects.toBeInstanceOf(ForbiddenError);
     expect(transaction.patientProgram.findFirst).not.toHaveBeenCalled();
-    expect(transaction.patientProgramServiceOnePlanReview.create).not.toHaveBeenCalled();
+    expect(transaction.patientProgramRoundPlanReview.create).not.toHaveBeenCalled();
   });
 });

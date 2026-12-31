@@ -19,30 +19,30 @@ import { getEvidenceImageOptimizationErrorMessage } from "@/modules/patient-evid
 import { replacePatientEvidenceFile } from "@/modules/patient-evidence/client/patient-evidence-upload-payload";
 import { PATIENT_EVIDENCE_FILE_ACCEPT } from "@/modules/patient-evidence/policies/patient-evidence-image-policy";
 import {
-  associatePatientProgramServiceOneArtifactAction,
-  recordPatientProgramServiceOneConfidenceAction,
-  recordPatientProgramServiceOneDreamCardAction,
-  recordPatientProgramServiceOneFloatingChartAction,
-  recordPatientProgramServiceOneHealthChoiceAction,
-  recordPatientProgramServiceOneMicroHabitAction,
-  recordPatientProgramServiceOneMyChangeAction,
-  recordPatientProgramServiceOnePlanReviewAction,
-  recordPatientProgramServiceOneRoutineAction,
-} from "@/modules/patient-program/transport/patient-program-service-one-server-actions";
+  associatePatientProgramRoundToolArtifactAction,
+  recordPatientProgramRoundToolConfidenceAction,
+  recordPatientProgramRoundToolDreamCardAction,
+  recordPatientProgramRoundToolFloatingChartAction,
+  recordPatientProgramRoundToolHealthChoiceAction,
+  recordPatientProgramRoundToolMicroHabitAction,
+  recordPatientProgramRoundToolMyChangeAction,
+  recordPatientProgramRoundToolPlanReviewAction,
+  recordPatientProgramRoundToolRoutineAction,
+} from "@/modules/patient-program/transport/patient-program-round-tool-server-actions";
 import {
-  initialPatientProgramServiceOneActionState,
-  type PatientProgramServiceOneActionState,
-  type PatientProgramServiceOneEvidenceActionState,
-} from "@/modules/patient-program/transport/patient-program-service-one-action-state";
+  initialPatientProgramRoundToolActionState,
+  type PatientProgramRoundToolActionState,
+  type PatientProgramRoundToolEvidenceActionState,
+} from "@/modules/patient-program/transport/patient-program-round-tool-action-state";
 import type {
   PatientProgramDetail,
 } from "@/modules/patient-program/services/patient-program-query-service";
 import type {
-  PatientProgramServiceOneActivityProjection,
-  PatientProgramServiceOneEvidenceProjection,
-  PatientProgramServiceOneProjection,
-  PatientProgramServiceOneRoundProjection,
-} from "@/modules/patient-program/services/patient-program-service-one-query-service";
+  PatientProgramRoundToolActivityProjection,
+  PatientProgramRoundToolEvidenceProjection,
+  PatientProgramRoundToolProjection,
+  PatientProgramRoundToolsProjection,
+} from "@/modules/patient-program/services/patient-program-round-tool-query-service";
 import {
   BOOKLET_NAME_MAX_LENGTH,
   BOOKLET_TEXT_MAX_LENGTH,
@@ -52,10 +52,10 @@ import {
   MICRO_HABIT_GOAL_MAX_LENGTH,
   MY_CHANGE_TEXT_MAX_LENGTH,
   ROUTINE_MAX_ENTRIES,
-  type PatientProgramServiceOneActivity,
-  type PatientProgramServiceOneArtifactActivity,
-  type PatientProgramServiceOneFloatingChartScores,
-} from "@/modules/patient-program/schemas/patient-program-service-one-schemas";
+  type PatientProgramRoundToolActivity,
+  type PatientProgramRoundToolArtifactActivity,
+  type PatientProgramRoundToolFloatingChartScores,
+} from "@/modules/patient-program/schemas/patient-program-round-tool-schemas";
 
 import {
   FloatingChartComparison,
@@ -82,9 +82,9 @@ import {
   PLAN_REVIEW_GUIDANCE,
 } from "@/modules/patient-program/presentation/booklet-texts";
 
-type ServiceOneActivityKey = PatientProgramServiceOneActivity;
+type RoundToolActivityKey = PatientProgramRoundToolActivity;
 
-type ServiceOneActivity = PatientProgramServiceOneActivityProjection;
+type RoundToolActivity = PatientProgramRoundToolActivityProjection;
 
 type UploadPayload = {
   artifactId?: unknown;
@@ -145,7 +145,7 @@ function getUploadErrorMessage(payload: unknown): string {
   return "บันทึกหลักฐานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
 }
 
-function getAssociationErrorMessage(state: PatientProgramServiceOneEvidenceActionState): string {
+function getAssociationErrorMessage(state: PatientProgramRoundToolEvidenceActionState): string {
   if (state.status === "ERROR") {
     return `อัปโหลดรูปแล้ว แต่ยังแนบกับกิจกรรมไม่สำเร็จ: ${state.message} รูปยังอยู่ในรายการหลักฐานของผู้ป่วย และจะไม่แสดงเป็นหลักฐานของกิจกรรมจนกว่าจะเชื่อมโยงสำเร็จ`;
   }
@@ -154,7 +154,7 @@ function getAssociationErrorMessage(state: PatientProgramServiceOneEvidenceActio
 }
 
 type UploadAndAssociateEvidenceOptions = {
-  activityKey: PatientProgramServiceOneArtifactActivity;
+  activityKey: PatientProgramRoundToolArtifactActivity;
   formData: FormData;
   programId: string;
   roundNumber: number;
@@ -162,7 +162,7 @@ type UploadAndAssociateEvidenceOptions = {
   fetcher?: typeof fetch;
   associateAction?: (
     formData: FormData,
-  ) => Promise<PatientProgramServiceOneEvidenceActionState>;
+  ) => Promise<PatientProgramRoundToolEvidenceActionState>;
   refresh?: () => void;
 };
 
@@ -173,7 +173,7 @@ async function uploadAndAssociateEvidence({
   roundNumber,
   relationshipId,
   fetcher = fetch,
-  associateAction = associatePatientProgramServiceOneArtifactAction,
+  associateAction = associatePatientProgramRoundToolArtifactAction,
   refresh,
 }: UploadAndAssociateEvidenceOptions): Promise<EvidenceFeedback> {
   const response = await fetcher(
@@ -203,7 +203,7 @@ async function uploadAndAssociateEvidence({
   associationFormData.append("activity", activityKey);
   associationFormData.append("patientEvidenceArtifactId", payload.artifactId);
 
-  let associationState: PatientProgramServiceOneEvidenceActionState;
+  let associationState: PatientProgramRoundToolEvidenceActionState;
 
   try {
     associationState = await associateAction(associationFormData);
@@ -231,7 +231,7 @@ async function uploadAndAssociateEvidence({
   };
 }
 
-function ActionFeedback({ state }: { state: PatientProgramServiceOneActionState }): React.JSX.Element | null {
+function ActionFeedback({ state }: { state: PatientProgramRoundToolActionState }): React.JSX.Element | null {
   if (state.status === "IDLE") {
     return null;
   }
@@ -253,7 +253,7 @@ function ActionFeedback({ state }: { state: PatientProgramServiceOneActionState 
   );
 }
 
-function RecordedMeta({ activity }: { activity: ServiceOneActivity }): React.JSX.Element {
+function RecordedMeta({ activity }: { activity: RoundToolActivity }): React.JSX.Element {
   return (
     <dl className="mt-4 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
       <div>
@@ -273,7 +273,7 @@ function EvidencePreview({
   label,
   relationshipId,
 }: {
-  evidence: PatientProgramServiceOneEvidenceProjection;
+  evidence: PatientProgramRoundToolEvidenceProjection;
   label: string;
   relationshipId: string;
 }): React.JSX.Element {
@@ -320,9 +320,9 @@ export function EvidenceAttachmentControl({
   relationshipId,
   roundNumber,
 }: {
-  activityKey: PatientProgramServiceOneArtifactActivity;
+  activityKey: PatientProgramRoundToolArtifactActivity;
   canManage: boolean;
-  evidence: PatientProgramServiceOneEvidenceProjection | null;
+  evidence: PatientProgramRoundToolEvidenceProjection | null;
   label: string;
   programId: string;
   recorded: boolean;
@@ -411,13 +411,13 @@ export function EvidenceAttachmentControl({
             </p>
           </div>
           <form className="mt-4 space-y-4" ref={formRef} onSubmit={handleSubmit}>
-            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={`service-one-${activityKey.toLowerCase()}-file`}>
+            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={`round-tool-${activityKey.toLowerCase()}-file`}>
               <span>รูปภาพ</span>
               <FileInput
                 accept={PATIENT_EVIDENCE_FILE_ACCEPT}
                 capture="environment"
                 disabled={pending}
-                id={`service-one-${activityKey.toLowerCase()}-file`}
+                id={`round-tool-${activityKey.toLowerCase()}-file`}
                 name="file"
               />
               <span className="text-xs font-normal leading-5 text-text-muted">
@@ -460,18 +460,18 @@ function ActivityCard({
   surface = "card",
   title,
 }: {
-  activity: ServiceOneActivity;
+  activity: RoundToolActivity;
   children: React.ReactNode;
   description: string;
-  id: ServiceOneActivityKey;
+  id: RoundToolActivityKey;
   surface?: SurfaceMode;
   title: string;
 }): React.JSX.Element {
   return (
-    <article aria-labelledby={`service-one-${id.toLowerCase()}-heading`} className={classNames("rounded-panel border border-border bg-surface p-5 sm:p-6", surface === "nested" && SURFACE_NESTED_BELOW_LG_CLASS_NAME)}>
+    <article aria-labelledby={`round-tool-${id.toLowerCase()}-heading`} className={classNames("rounded-panel border border-border bg-surface p-5 sm:p-6", surface === "nested" && SURFACE_NESTED_BELOW_LG_CLASS_NAME)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 className="text-lg font-semibold tracking-[-0.02em] text-text" id={`service-one-${id.toLowerCase()}-heading`}>
+          <h3 className="text-lg font-semibold tracking-[-0.02em] text-text" id={`round-tool-${id.toLowerCase()}-heading`}>
             {title}
           </h3>
           <p className="mt-1 text-sm leading-6 text-text-muted">{description}</p>
@@ -497,7 +497,7 @@ function formatServiceDate(value: Date): string {
 }
 
 /** R2-G: the recorded life table (read only). */
-function RoutineEntriesView({ activity }: { activity: PatientProgramServiceOneProjection["routine"] }): React.JSX.Element | null {
+function RoutineEntriesView({ activity }: { activity: PatientProgramRoundToolProjection["routine"] }): React.JSX.Element | null {
   if (activity.routineDate === null) {
     return null;
   }
@@ -559,7 +559,7 @@ function RoutineCard({
   relationshipId,
   roundNumber,
 }: {
-  activity: PatientProgramServiceOneProjection["routine"];
+  activity: PatientProgramRoundToolProjection["routine"];
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
@@ -571,9 +571,9 @@ function RoutineCard({
   roundNumber: number;
 }): React.JSX.Element {
   const router = useRouter();
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramServiceOneActionState, FormData>(
-    recordPatientProgramServiceOneRoutineAction,
-    initialPatientProgramServiceOneActionState,
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundToolActionState, FormData>(
+    recordPatientProgramRoundToolRoutineAction,
+    initialPatientProgramRoundToolActionState,
   );
   const [routineDate, setRoutineDate] = useState(activity.routineDate?.toISOString().slice(0, 10) ?? "");
   const [entries, setEntries] = useState<RoutineEntryDraft[]>(() => activity.entries.length ? activity.entries.map((entry, index) => ({ key: `routine-${index}`, timeText: entry.timeText ?? "", activity: entry.activity, adjustment: entry.adjustment ?? "" })) : [emptyRoutineEntry()]);
@@ -617,12 +617,12 @@ function RoutineCard({
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
           <input name="entries" type="hidden" value={JSON.stringify(serializedEntries)} />
-          <label className="block max-w-xs space-y-2 text-sm font-semibold text-text" htmlFor="service-one-routine-date">
+          <label className="block max-w-xs space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-routine-date">
             <span>วัน เดือน ปี</span>
             <input
               className={inputClassName}
               disabled={locked}
-              id="service-one-routine-date"
+              id="round-tool-routine-date"
               name="routineDate"
               onChange={(event) => setRoutineDate(event.target.value)}
               required
@@ -729,7 +729,7 @@ function FloatingChartCard({
   relationshipId,
   roundNumber,
 }: {
-  activity: PatientProgramServiceOneProjection["floatingChart"];
+  activity: PatientProgramRoundToolProjection["floatingChart"];
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
@@ -741,7 +741,7 @@ function FloatingChartCard({
   roundNumber: number;
 }): React.JSX.Element {
   const router = useRouter();
-  const [scores, setScores] = useState<PatientProgramServiceOneFloatingChartScores>(activity.scores ?? {
+  const [scores, setScores] = useState<PatientProgramRoundToolFloatingChartScores>(activity.scores ?? {
     familyScore: 0,
     eatingScore: 0,
     workScore: 0,
@@ -751,9 +751,9 @@ function FloatingChartCard({
     exerciseScore: 0,
     wellbeingScore: 0,
   });
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramServiceOneActionState, FormData>(
-    recordPatientProgramServiceOneFloatingChartAction,
-    initialPatientProgramServiceOneActionState,
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundToolActionState, FormData>(
+    recordPatientProgramRoundToolFloatingChartAction,
+    initialPatientProgramRoundToolActionState,
   );
 
   useEffect(() => {
@@ -789,7 +789,7 @@ function FloatingChartCard({
             <fieldset className="min-w-0 space-y-4">
               <legend className="mb-3 wrap-anywhere text-sm font-semibold leading-6 text-text">ให้คะแนนชีวิตแต่ละด้านของตัวเองในตอนนี้หน่อย</legend>
               {FLOATING_CHART_DIMENSIONS.map(({ field, label }) => {
-                const id = `service-one-floating-${roundNumber}-${field}`;
+                const id = `round-tool-floating-${roundNumber}-${field}`;
 
                 return (
                   <div className="border-b border-border pb-3 last:border-0" key={field}>
@@ -831,12 +831,12 @@ function FloatingChartCard({
                 <span className="col-start-6"><RulerFace mood="neutral" /></span>
                 <span className="col-start-11 justify-self-end"><RulerFace mood="happy" /></span>
               </div>
-              <label className="sr-only" htmlFor={`service-one-floating-${roundNumber}-wellbeingScore`}>ไม้บรรทัดวัดทุกข์สุข</label>
+              <label className="sr-only" htmlFor={`round-tool-floating-${roundNumber}-wellbeingScore`}>ไม้บรรทัดวัดทุกข์สุข</label>
               <input
                 aria-valuetext={`${scores.wellbeingScore} คะแนน`}
                 className="h-11 w-full cursor-pointer accent-brand-strong focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
                 disabled={pending || unknownOutcome}
-                id={`service-one-floating-${roundNumber}-wellbeingScore`}
+                id={`round-tool-floating-${roundNumber}-wellbeingScore`}
                 max={5}
                 min={-5}
                 name="wellbeingScore"
@@ -859,12 +859,12 @@ function FloatingChartCard({
               <FloatingChartVisualization scores={scores} />
             </div>
 
-            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={`service-one-floating-${roundNumber}-summary`}>
+            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={`round-tool-floating-${roundNumber}-summary`}>
               <span>สรุป (ไม่บังคับ)</span>
               <textarea
                 className={`${inputClassName} min-h-28 py-3`}
                 disabled={pending || unknownOutcome}
-                id={`service-one-floating-${roundNumber}-summary`}
+                id={`round-tool-floating-${roundNumber}-summary`}
                 maxLength={2000}
                 defaultValue={activity.summary ?? ""}
                 name="summary"
@@ -982,7 +982,7 @@ function DreamCard({
   relationshipId,
   roundNumber,
 }: {
-  activity: PatientProgramServiceOneProjection["dreamCard"];
+  activity: PatientProgramRoundToolProjection["dreamCard"];
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
@@ -994,9 +994,9 @@ function DreamCard({
   roundNumber: number;
 }): React.JSX.Element {
   const router = useRouter();
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramServiceOneActionState, FormData>(
-    recordPatientProgramServiceOneDreamCardAction,
-    initialPatientProgramServiceOneActionState,
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundToolActionState, FormData>(
+    recordPatientProgramRoundToolDreamCardAction,
+    initialPatientProgramRoundToolActionState,
   );
 
   useEffect(() => {
@@ -1019,7 +1019,7 @@ function DreamCard({
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
           {DREAM_CARD_FIELDS.map((field) => (
-            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={`service-one-dream-${field.name}`} key={field.name}>
+            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={`round-tool-dream-${field.name}`} key={field.name}>
               <span>
                 {field.label}
                 {field.required ? "" : " (ไม่บังคับ)"}
@@ -1027,7 +1027,7 @@ function DreamCard({
               <textarea
                 className={`${inputClassName} min-h-24 py-3`}
                 disabled={pending || unknownOutcome}
-                id={`service-one-dream-${field.name}`}
+                id={`round-tool-dream-${field.name}`}
                 maxLength={1000}
                 defaultValue={activity[field.name] ?? ""}
                 name={field.name}
@@ -1091,7 +1091,7 @@ function ConfidenceCard({
   programId,
   roundNumber,
 }: {
-  activity: PatientProgramServiceOneProjection["confidence"];
+  activity: PatientProgramRoundToolProjection["confidence"];
   canManage: boolean;
   patientMode?: boolean;
   stickySubmit?: boolean;
@@ -1102,9 +1102,9 @@ function ConfidenceCard({
   roundNumber: number;
 }): React.JSX.Element {
   const router = useRouter();
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramServiceOneActionState, FormData>(
-    recordPatientProgramServiceOneConfidenceAction,
-    initialPatientProgramServiceOneActionState,
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<PatientProgramRoundToolActionState, FormData>(
+    recordPatientProgramRoundToolConfidenceAction,
+    initialPatientProgramRoundToolActionState,
   );
 
   useEffect(() => {
@@ -1139,12 +1139,12 @@ function ConfidenceCard({
               ))}
             </div>
           </fieldset>
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-confidence-plan">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-confidence-plan">
             <span>การสะท้อนผลหรือแผนพัฒนา (ไม่บังคับ)</span>
             <textarea
               className={`${inputClassName} min-h-28 py-3`}
               disabled={pending || unknownOutcome}
-              id="service-one-confidence-plan"
+              id="round-tool-confidence-plan"
               maxLength={2000}
               defaultValue={activity.improvementPlan ?? ""}
               name="improvementPlan"
@@ -1185,14 +1185,14 @@ const choiceRowClassName =
   "flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-text transition-colors hover:border-action-primary hover:bg-brand-soft has-[:checked]:border-action-primary has-[:checked]:bg-brand-soft has-[:checked]:text-brand-strong has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-focus-ring";
 const choiceInputClassName = "size-4 shrink-0 accent-action-primary";
 
-function useServiceOneAction(
-  serverAction: (state: PatientProgramServiceOneActionState, formData: FormData) => Promise<PatientProgramServiceOneActionState>,
+function useRoundToolAction(
+  serverAction: (state: PatientProgramRoundToolActionState, formData: FormData) => Promise<PatientProgramRoundToolActionState>,
   nextHref: string | null | undefined,
 ) {
   const router = useRouter();
-  const result = useMutationActionState<PatientProgramServiceOneActionState, FormData>(
+  const result = useMutationActionState<PatientProgramRoundToolActionState, FormData>(
     serverAction,
-    initialPatientProgramServiceOneActionState,
+    initialPatientProgramRoundToolActionState,
   );
   const [state] = result;
 
@@ -1278,7 +1278,7 @@ export function HealthChoiceComparison(): React.JSX.Element {
 }
 
 /** G-D2: the recorded ทางเลือกสุขภาพ, read only (staff, patient and report views). */
-export function healthChoiceRows(activity: PatientProgramServiceOneProjection["healthChoice"]): { label: string; value: string | null }[] {
+export function healthChoiceRows(activity: PatientProgramRoundToolProjection["healthChoice"]): { label: string; value: string | null }[] {
   return [
     { label: HEALTH_CHOICE_FIELD_LABELS.choice, value: activity.choice ? HEALTH_CHOICE_OPTION_LABELS[activity.choice] : null },
     { label: HEALTH_CHOICE_FIELD_LABELS.importantNow, value: activity.importantNow },
@@ -1315,8 +1315,8 @@ function HealthChoiceCard({
   programId,
   relationshipId,
   roundNumber,
-}: BookletCardProps & { activity: PatientProgramServiceOneProjection["healthChoice"] }): React.JSX.Element {
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOneHealthChoiceAction, nextHref);
+}: BookletCardProps & { activity: PatientProgramRoundToolProjection["healthChoice"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundToolAction(recordPatientProgramRoundToolHealthChoiceAction, nextHref);
   const disabled = pending || unknownOutcome;
 
   return (
@@ -1327,9 +1327,9 @@ function HealthChoiceCard({
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-important">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-health-choice-important">
             <span>{HEALTH_CHOICE_FIELD_LABELS.importantNow} (ไม่บังคับ)</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.importantNow ?? ""} disabled={disabled} id="service-one-health-choice-important" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="importantNow" rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.importantNow ?? ""} disabled={disabled} id="round-tool-health-choice-important" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="importantNow" rows={3} />
           </label>
           <fieldset>
             <legend className="text-sm font-semibold text-text">{HEALTH_CHOICE_FIELD_LABELS.choice}</legend>
@@ -1342,18 +1342,18 @@ function HealthChoiceCard({
               ))}
             </div>
           </fieldset>
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-concerns">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-health-choice-concerns">
             <span>{HEALTH_CHOICE_FIELD_LABELS.concerns} (ไม่บังคับ)</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.concerns ?? ""} disabled={disabled} id="service-one-health-choice-concerns" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="concerns" rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.concerns ?? ""} disabled={disabled} id="round-tool-health-choice-concerns" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="concerns" rows={3} />
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-helper">
+            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-health-choice-helper">
               <span>{HEALTH_CHOICE_FIELD_LABELS.helperName} (ไม่บังคับ)</span>
-              <input className={inputClassName} defaultValue={activity.helperName ?? ""} disabled={disabled} id="service-one-health-choice-helper" maxLength={BOOKLET_NAME_MAX_LENGTH} name="helperName" type="text" />
+              <input className={inputClassName} defaultValue={activity.helperName ?? ""} disabled={disabled} id="round-tool-health-choice-helper" maxLength={BOOKLET_NAME_MAX_LENGTH} name="helperName" type="text" />
             </label>
-            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-health-choice-next">
+            <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-health-choice-next">
               <span>{HEALTH_CHOICE_FIELD_LABELS.nextTalkDate} (ไม่บังคับ)</span>
-              <input className={inputClassName} defaultValue={activity.nextTalkDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="service-one-health-choice-next" name="nextTalkDate" type="date" />
+              <input className={inputClassName} defaultValue={activity.nextTalkDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="round-tool-health-choice-next" name="nextTalkDate" type="date" />
             </label>
           </div>
           <fieldset>
@@ -1394,7 +1394,7 @@ function HealthChoiceCard({
 }
 
 /** G-D3: the recorded เป้าหมายพฤติกรรมเล็กๆ, read only. */
-export function microHabitRows(activity: PatientProgramServiceOneProjection["microHabit"]): { label: string; value: string | null }[] {
+export function microHabitRows(activity: PatientProgramRoundToolProjection["microHabit"]): { label: string; value: string | null }[] {
   return [
     { label: MICRO_HABIT_FIELD_LABELS.goal, value: activity.goal },
     { label: MICRO_HABIT_FIELD_LABELS.targetDate, value: formatDateOnly(activity.targetDate) },
@@ -1414,8 +1414,8 @@ function MicroHabitCard({
   programId,
   relationshipId,
   roundNumber,
-}: BookletCardProps & { activity: PatientProgramServiceOneProjection["microHabit"] }): React.JSX.Element {
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOneMicroHabitAction, nextHref);
+}: BookletCardProps & { activity: PatientProgramRoundToolProjection["microHabit"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundToolAction(recordPatientProgramRoundToolMicroHabitAction, nextHref);
   const disabled = pending || unknownOutcome;
 
   return (
@@ -1425,22 +1425,22 @@ function MicroHabitCard({
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-micro-habit-goal">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-micro-habit-goal">
             <span>{MICRO_HABIT_FIELD_LABELS.goal}</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.goal ?? ""} disabled={disabled} id="service-one-micro-habit-goal" maxLength={MICRO_HABIT_GOAL_MAX_LENGTH} name="goal" required rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.goal ?? ""} disabled={disabled} id="round-tool-micro-habit-goal" maxLength={MICRO_HABIT_GOAL_MAX_LENGTH} name="goal" required rows={3} />
             <span className="block text-xs font-normal leading-5 text-text-muted">ตัวอย่าง: {MICRO_HABIT_EXAMPLES.join(" · ")}</span>
           </label>
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-micro-habit-date">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-micro-habit-date">
             <span>{MICRO_HABIT_FIELD_LABELS.targetDate}</span>
-            <input className={inputClassName} defaultValue={activity.targetDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="service-one-micro-habit-date" name="targetDate" required type="date" />
+            <input className={inputClassName} defaultValue={activity.targetDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="round-tool-micro-habit-date" name="targetDate" required type="date" />
           </label>
           <label className={choiceRowClassName}>
             <input className={choiceInputClassName} defaultChecked={activity.contractMade === true} disabled={disabled} name="contractMade" type="checkbox" value="true" />
             <span>{MICRO_HABIT_FIELD_LABELS.contractMade}</span>
           </label>
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-micro-habit-companion">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-micro-habit-companion">
             <span>{MICRO_HABIT_FIELD_LABELS.companionName} (ไม่บังคับ)</span>
-            <input className={inputClassName} defaultValue={activity.companionName ?? ""} disabled={disabled} id="service-one-micro-habit-companion" maxLength={BOOKLET_NAME_MAX_LENGTH} name="companionName" type="text" />
+            <input className={inputClassName} defaultValue={activity.companionName ?? ""} disabled={disabled} id="round-tool-micro-habit-companion" maxLength={BOOKLET_NAME_MAX_LENGTH} name="companionName" type="text" />
           </label>
           <ToolSubmitRow sticky={stickySubmit}>
             <Button disabled={disabled} loading={pending} size="compact" type="submit">
@@ -1471,7 +1471,7 @@ function MicroHabitCard({
 type MyChangeField = keyof typeof MY_CHANGE_FIELDS;
 
 /** G-D13: the recorded การเปลี่ยนแปลงของฉัน of this round, read only. */
-export function myChangeRows(activity: PatientProgramServiceOneProjection["myChange"]): { label: string; value: string | null }[] {
+export function myChangeRows(activity: PatientProgramRoundToolProjection["myChange"]): { label: string; value: string | null }[] {
   return [
     { label: MY_CHANGE_FIELDS.currentText.label, value: activity.currentText },
     { label: MY_CHANGE_FIELDS.futureText.label, value: activity.futureText },
@@ -1480,7 +1480,7 @@ export function myChangeRows(activity: PatientProgramServiceOneProjection["myCha
 }
 
 /** G-D13: round 5 reads round 1's "ปัจจุบัน" and "อนาคต" above its own entry, as one journey. */
-function MyChangeRoundOneContext({ roundOne }: { roundOne: PatientProgramServiceOneProjection["myChange"]["roundOne"] }): React.JSX.Element | null {
+function MyChangeRoundOneContext({ roundOne }: { roundOne: PatientProgramRoundToolProjection["myChange"]["roundOne"] }): React.JSX.Element | null {
   if (!roundOne) {
     return null;
   }
@@ -1509,8 +1509,8 @@ function MyChangeCard({
   programId,
   relationshipId,
   roundNumber,
-}: BookletCardProps & { activity: PatientProgramServiceOneProjection["myChange"] }): React.JSX.Element {
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOneMyChangeAction, nextHref);
+}: BookletCardProps & { activity: PatientProgramRoundToolProjection["myChange"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundToolAction(recordPatientProgramRoundToolMyChangeAction, nextHref);
   const disabled = pending || unknownOutcome;
   // Round 1 records ปัจจุบัน and อนาคต; round 5 records 3 เดือนต่อมา (MY_CHANGE_ROUNDS).
   const fields: readonly MyChangeField[] = activity.roundOne ? ["threeMonthsLaterText"] : ["currentText", "futureText"];
@@ -1524,7 +1524,7 @@ function MyChangeCard({
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
           {fields.map((field) => {
-            const id = `service-one-my-change-${field}`;
+            const id = `round-tool-my-change-${field}`;
 
             return (
               <label className="block space-y-2 text-sm font-semibold text-text" htmlFor={id} key={field}>
@@ -1572,7 +1572,7 @@ function MyChangeCard({
 }
 
 /** G-D4: the recorded round-2 plan review, read only. */
-export function planReviewRows(activity: PatientProgramServiceOneProjection["planReview"]): { label: string; value: string | null }[] {
+export function planReviewRows(activity: PatientProgramRoundToolProjection["planReview"]): { label: string; value: string | null }[] {
   return [
     { label: PLAN_REVIEW_FIELD_LABELS.followedPlan, value: activity.followedPlan === null ? null : PLAN_REVIEW_FOLLOWED_LABELS[`${activity.followedPlan}`] },
     { label: PLAN_REVIEW_FIELD_LABELS.whatHappened, value: activity.whatHappened },
@@ -1582,7 +1582,7 @@ export function planReviewRows(activity: PatientProgramServiceOneProjection["pla
 }
 
 /** G-D4: the round-1 plan round 2 reviews (micro-habit and routine adjustments), read only. */
-function RoundOnePlanContext({ plan }: { plan: PatientProgramServiceOneProjection["planReview"]["roundOnePlan"] }): React.JSX.Element | null {
+function RoundOnePlanContext({ plan }: { plan: PatientProgramRoundToolProjection["planReview"]["roundOnePlan"] }): React.JSX.Element | null {
   if (!plan) {
     return null;
   }
@@ -1625,8 +1625,8 @@ function PlanReviewCard({
   programId,
   relationshipId,
   roundNumber,
-}: BookletCardProps & { activity: PatientProgramServiceOneProjection["planReview"] }): React.JSX.Element {
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useServiceOneAction(recordPatientProgramServiceOnePlanReviewAction, nextHref);
+}: BookletCardProps & { activity: PatientProgramRoundToolProjection["planReview"] }): React.JSX.Element {
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundToolAction(recordPatientProgramRoundToolPlanReviewAction, nextHref);
   const disabled = pending || unknownOutcome;
   const answers = [
     { name: "followedPlan", legend: PLAN_REVIEW_FIELD_LABELS.followedPlan, labels: PLAN_REVIEW_FOLLOWED_LABELS, value: activity.followedPlan, hint: PLAN_REVIEW_FOLLOWED_HINT },
@@ -1641,9 +1641,9 @@ function PlanReviewCard({
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-plan-review-what">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-plan-review-what">
             <span>{PLAN_REVIEW_FIELD_LABELS.whatHappened}</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.whatHappened ?? ""} disabled={disabled} id="service-one-plan-review-what" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="whatHappened" required rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.whatHappened ?? ""} disabled={disabled} id="round-tool-plan-review-what" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="whatHappened" required rows={3} />
           </label>
           {answers.map((answer) => (
             <fieldset key={answer.name}>
@@ -1659,9 +1659,9 @@ function PlanReviewCard({
               </div>
             </fieldset>
           ))}
-          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="service-one-plan-review-note">
+          <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-plan-review-note">
             <span>{PLAN_REVIEW_FIELD_LABELS.adjustmentNote} (ไม่บังคับ)</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.adjustmentNote ?? ""} disabled={disabled} id="service-one-plan-review-note" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="adjustmentNote" rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.adjustmentNote ?? ""} disabled={disabled} id="round-tool-plan-review-note" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="adjustmentNote" rows={3} />
           </label>
           <ToolSubmitRow sticky={stickySubmit}>
             <Button disabled={disabled} loading={pending} size="compact" type="submit">
@@ -1689,10 +1689,10 @@ function PlanReviewCard({
   );
 }
 
-export type ServiceOneToolKey = "routine" | "floatingChart" | "dreamCard" | "confidence" | "healthChoice" | "microHabit" | "myChange" | "planReview";
+export type RoundToolKey = "routine" | "floatingChart" | "dreamCard" | "confidence" | "healthChoice" | "microHabit" | "myChange" | "planReview";
 
-/** One per-round Service 1 tool, embedded as a step of the round stepper. */
-export function ServiceOneToolStep({
+/** One round tool, embedded as a step of the round stepper. */
+export function RoundToolStep({
   canManage,
   patientMode = false,
   submissionNonce,
@@ -1700,7 +1700,7 @@ export function ServiceOneToolStep({
   programId,
   relationshipId,
   roundNumber,
-  serviceOne,
+  roundTools,
   stickySubmit = false,
   surface,
   tool,
@@ -1716,12 +1716,12 @@ export function ServiceOneToolStep({
   programId: string;
   relationshipId: string;
   roundNumber: number;
-  serviceOne: PatientProgramServiceOneProjection;
-  tool: ServiceOneToolKey;
+  roundTools: PatientProgramRoundToolProjection;
+  tool: RoundToolKey;
 }): React.JSX.Element {
   const [editing, setEditing] = useState(false);
   const shared = { canManage, nextHref, programId, roundNumber, patientMode, stickySubmit, submissionNonce, surface };
-  const display: PatientProgramServiceOneProjection = (editing || patientMode) && canManage ? { ...serviceOne, [tool]: { ...serviceOne[tool], recorded: false } } : serviceOne;
+  const display: PatientProgramRoundToolProjection = (editing || patientMode) && canManage ? { ...roundTools, [tool]: { ...roundTools[tool], recorded: false } } : roundTools;
   let form: React.JSX.Element;
 
   switch (tool) {
@@ -1750,10 +1750,10 @@ export function ServiceOneToolStep({
       form = <PlanReviewCard {...shared} activity={display.planReview} relationshipId={relationshipId} />;
       break;
   }
-  return <div className="space-y-4">{canManage && !patientMode && serviceOne[tool].recorded && !editing ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>บันทึกใหม่</Button> : null}{form}</div>;
+  return <div className="space-y-4">{canManage && !patientMode && roundTools[tool].recorded && !editing ? <Button type="button" variant="secondary" onClick={() => setEditing(true)}>บันทึกใหม่</Button> : null}{form}</div>;
 }
 
-const TOOL_LABELS: Readonly<Record<ServiceOneToolKey, string>> = {
+const TOOL_LABELS: Readonly<Record<RoundToolKey, string>> = {
   routine: "ตารางชีวิตของฉัน",
   floatingChart: "กราฟวัดลอยจม",
   dreamCard: "ความฝันของฉัน",
@@ -1764,7 +1764,7 @@ const TOOL_LABELS: Readonly<Record<ServiceOneToolKey, string>> = {
   planReview: "ทบทวนแผนสุขภาพ",
 };
 
-function toolDetail(round: PatientProgramServiceOneRoundProjection, tool: ServiceOneToolKey): string | null {
+function toolDetail(round: PatientProgramRoundToolsProjection, tool: RoundToolKey): string | null {
   if (tool === "confidence") {
     return round.confidence.score === null ? null : `${round.confidence.score} / 10`;
   }
@@ -1793,10 +1793,10 @@ function toolDetail(round: PatientProgramServiceOneRoundProjection, tool: Servic
 }
 
 /**
- * SR-D8: Service 1 results are recorded per round inside the round stepper; the Program page lists
+ * SR-D8: round tool results are recorded per round inside the round stepper; the Program page lists
  * them read-only by round.
  */
-export function PatientProgramServiceOneWorkspace({
+export function PatientProgramRoundToolWorkspace({
   detail,
 }: {
   detail: PatientProgramDetail;
@@ -1805,11 +1805,11 @@ export function PatientProgramServiceOneWorkspace({
   const roundsPath = `/app/patients/${encodeURIComponent(relationshipId)}/programs/${encodeURIComponent(detail.programId)}/rounds`;
 
   return (
-    <section aria-labelledby="patient-program-service-one-heading">
+    <section aria-labelledby="patient-program-round-tools-heading">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-program-service-one-heading">
-            เครื่องมือ Service 1 รายครั้ง
+          <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-program-round-tools-heading">
+            เครื่องมือรายครั้ง
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
             บันทึกผ่านการจัดบริการรายครั้ง
@@ -1821,7 +1821,7 @@ export function PatientProgramServiceOneWorkspace({
       </div>
 
       <ul className="mt-6 grid gap-4 lg:grid-cols-2">
-        {detail.serviceOne.map((round) => (
+        {detail.roundTools.map((round) => (
           <li className="rounded-panel border border-border bg-surface p-5" key={round.roundNumber}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-semibold text-text">ครั้งที่ {round.roundNumber}</h3>
@@ -1866,6 +1866,6 @@ export function PatientProgramServiceOneWorkspace({
   );
 }
 
-export const patientProgramServiceOneWorkspaceInternals = {
+export const patientProgramRoundToolWorkspaceInternals = {
   uploadAndAssociateEvidence,
 };

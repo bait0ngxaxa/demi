@@ -25,7 +25,7 @@ export type ClinicalRangeErrors = {
 };
 
 /**
- * N3: number inputs of clinical measurements take `min`/`max` from the shared clinical limits.
+ * Number inputs of clinical measurements take `min`/`max` from the shared clinical limits.
  * When native validation finds a value out of range, the browser bubble is replaced by a Thai
  * field-level error (for example `น้ำหนักต้องอยู่ระหว่าง 1–500 กก.`) and submission stays blocked.
  * Other validity failures keep the browser's own message.

@@ -75,7 +75,7 @@ function program(id: string, status: PatientProgramStatus): HospitalReportProgra
         cvdRiskScore: { state: "RECORDED", value: 12.5 },
       },
     },
-    serviceOne: {
+    roundTools: {
       routine: { state: "PRESENT", value: { recordedAt: "2026-08-18T05:00:00.000Z" } },
       floatingChart: { state: "MISSING" },
       dreamCard: { state: "MISSING" },
@@ -285,9 +285,9 @@ describe("Hospital reporting dashboard presentation", () => {
   it("shows service presence, recorded targets and all progress facts without claiming delivery or success", () => {
     const markup = render("service", [program("33333333-3333-4333-8333-333333333333", PatientProgramStatus.ACTIVE)]);
 
-    expect(markup).toContain("บริการ 1 · รู้จักตัวเอง");
-    expect(markup).toContain("บริการ 2 · ทำแผนสุขภาพ");
-    expect(markup).toContain("บริการ 3 เป็นต้นไป · การติดตามผลและความคืบหน้า");
+    expect(markup).toContain("เครื่องมือรายครั้ง");
+    expect(markup).toContain("แผนสุขภาพและเป้าหมาย");
+    expect(markup).toContain("การติดตามผลและความคืบหน้า");
     expect(markup).toContain("มีบันทึก");
     expect(markup).toContain("ไม่มีบันทึกในโปรแกรมนี้");
     expect(markup).toContain("เดินออกกำลังกาย");

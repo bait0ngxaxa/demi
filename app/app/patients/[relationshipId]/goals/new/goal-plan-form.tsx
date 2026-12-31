@@ -435,7 +435,7 @@ export function GoalPlanForm({
         actions={
           <StatusBadge variant="info">
             {scope.kind === "program"
-              ? "Service 2 — แผนสุขภาพและเป้าหมาย"
+              ? "แผนสุขภาพและเป้าหมาย"
               : "แผนสุขภาพ"}
           </StatusBadge>
         }

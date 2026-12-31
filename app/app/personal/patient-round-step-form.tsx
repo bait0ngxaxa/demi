@@ -9,14 +9,14 @@ import type { PatientSelfRelationshipContext } from "@/modules/patient-self/serv
 import { toServiceDateOnly } from "@/shared/time/service-date";
 import { ScreeningForm } from "../patients/[relationshipId]/screenings/new/screening-form";
 import {
-  ServiceOneToolStep,
-  type ServiceOneToolKey,
-} from "../patients/[relationshipId]/programs/[programId]/service-one-workspace";
+  RoundToolStep,
+  type RoundToolKey,
+} from "../patients/[relationshipId]/programs/[programId]/round-tool-workspace";
 import { RoundVitalsForm } from "../patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]/round-vitals-form";
 import { RoundProfileForm } from "../patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]/round-step-controls";
 import { CustomItemDoneForm } from "../patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]/round-plan-editor";
 
-const TOOL_KEYS: Partial<Record<RoundStepState["code"], ServiceOneToolKey>> = {
+const TOOL_KEYS: Partial<Record<RoundStepState["code"], RoundToolKey>> = {
   CONFIDENCE_RULER: "confidence",
   ROUTINE: "routine",
   FLOATING_CHART: "floatingChart",
@@ -57,7 +57,7 @@ export function PatientRoundStepForm({
 
   if (tool) {
     return (
-      <ServiceOneToolStep
+      <RoundToolStep
         canManage
         patientMode
         stickySubmit
@@ -66,7 +66,7 @@ export function PatientRoundStepForm({
         programId={target.patientProgramId}
         relationshipId={target.patientHospitalRelationshipId}
         roundNumber={round.roundNumber}
-        serviceOne={round.serviceOne}
+        roundTools={round.roundTools}
         tool={tool}
       />
     );

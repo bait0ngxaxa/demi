@@ -497,7 +497,7 @@ export async function declineChildOwnerInvitationAction(
   );
 }
 
-// O1-A: Platform ADMIN registers Parent Hospitals from a CSV file (preview, then apply).
+// Platform ADMIN registers Parent Hospitals from a CSV file (preview, then apply).
 
 const bulkFileErrorCopy = {
   EMPTY: "ไม่พบข้อมูลในไฟล์",

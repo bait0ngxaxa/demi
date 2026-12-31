@@ -7,7 +7,7 @@ import type { RoundStepState } from "@/modules/patient-program-rounds/domain/rou
 import type { ProgramRoundDetail } from "@/modules/patient-program-rounds/services/round-query-service";
 import type { PatientSelfRelationshipContext } from "@/modules/patient-self/services/patient-self-query-service";
 
-import { ServiceOneToolStep } from "../patients/[relationshipId]/programs/[programId]/service-one-workspace";
+import { RoundToolStep } from "../patients/[relationshipId]/programs/[programId]/round-tool-workspace";
 import { RoundProfileForm } from "../patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]/round-step-controls";
 import { RoundVitalsForm } from "../patients/[relationshipId]/programs/[programId]/rounds/[roundNumber]/round-vitals-form";
 import { PatientRoundStepForm } from "./patient-round-step-form";
@@ -25,7 +25,7 @@ const round = {
   patientHospitalRelationshipId: "11111111-1111-4111-8111-111111111111",
   patientProgramId: "22222222-2222-4222-8222-222222222222",
   roundNumber: 1,
-  serviceOne: {},
+  roundTools: {},
   vitalsForm: { latestHeightCm: 160, heightEditable: true },
   patient: { occupation: null, preferredName: null, profileVersion: 1 },
 } as unknown as ProgramRoundDetail;
@@ -36,7 +36,7 @@ function step(code: RoundStepState["code"]): RoundStepState {
 
 describe("PatientRoundStepForm", () => {
   it.each([
-    ["ROUTINE", ServiceOneToolStep],
+    ["ROUTINE", RoundToolStep],
     ["VITALS", RoundVitalsForm],
     ["KNOW_SELF", RoundProfileForm],
   ] as const)("%s: composes the form in patientMode with a pinned submit and the return path", (code, component) => {

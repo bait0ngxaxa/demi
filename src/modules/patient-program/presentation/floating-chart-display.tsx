@@ -1,8 +1,8 @@
 import { ScrollRegion } from "@/components/ui/scroll-region";
 import {
   FLOATING_CHART_DIMENSIONS,
-  type PatientProgramServiceOneFloatingChartScores,
-} from "@/modules/patient-program/schemas/patient-program-service-one-schemas";
+  type PatientProgramRoundToolFloatingChartScores,
+} from "@/modules/patient-program/schemas/patient-program-round-tool-schemas";
 
 const WELLBEING_LABEL = "ไม้บรรทัดวัดทุกข์สุข";
 
@@ -87,14 +87,14 @@ function areaSegments(points: readonly ChartPoint[]): { above: string[]; below: 
   return result;
 }
 
-function scoreRows(scores: PatientProgramServiceOneFloatingChartScores) {
+function scoreRows(scores: PatientProgramRoundToolFloatingChartScores) {
   return CHART_ROWS.map(({ field, label }) => ({ label, score: scores[field] }));
 }
 
 export function FloatingChartScoreTable({
   scores,
 }: {
-  scores: PatientProgramServiceOneFloatingChartScores;
+  scores: PatientProgramRoundToolFloatingChartScores;
 }): React.JSX.Element {
   return (
     <table className="w-full border-collapse text-left text-sm">
@@ -121,8 +121,8 @@ export function FloatingChartComparison({
   currentScores,
   roundOneScores,
 }: {
-  currentScores: PatientProgramServiceOneFloatingChartScores;
-  roundOneScores: PatientProgramServiceOneFloatingChartScores | null;
+  currentScores: PatientProgramRoundToolFloatingChartScores;
+  roundOneScores: PatientProgramRoundToolFloatingChartScores | null;
 }): React.JSX.Element {
   return (
     <section aria-labelledby="floating-chart-comparison-heading" className="space-y-3 border-t border-border pt-4">
@@ -166,7 +166,7 @@ export function FloatingChartComparison({
 export function FloatingChartVisualization({
   scores,
 }: {
-  scores: PatientProgramServiceOneFloatingChartScores | null;
+  scores: PatientProgramRoundToolFloatingChartScores | null;
 }): React.JSX.Element {
   if (!scores) {
     return <p className="text-sm leading-6 text-text-muted">บันทึกครั้งนี้ยังไม่มีคะแนนจากแบบฟอร์มนี้</p>;

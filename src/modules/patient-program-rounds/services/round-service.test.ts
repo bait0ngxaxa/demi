@@ -137,14 +137,14 @@ function programRecord(overrides: Record<string, unknown> = {}, completedRounds:
     roundCompletions: [],
     roundStepSkips: [],
     screeningAssessments: [],
-    serviceOneRoutines: [],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundRoutines: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     goalPlans: [],
     followups: [],
     finalAssessment: null,
@@ -394,7 +394,7 @@ describe("round vitals and the round 1 profile fields", () => {
     ).rejects.toMatchObject({ name: "RoundConflictError" });
   });
 
-  it("N3: keeps systolic above diastolic when a write merges into values recorded earlier", async () => {
+  it("keeps systolic above diastolic when a write merges into values recorded earlier", async () => {
     const supplemented = createDatabase({ vitalsForRound: storedVitals({ systolicBloodPressure: 90 }) });
     await expect(
       recordPatientProgramRoundVitals(actor, vitalsInput({ diastolicBloodPressure: 95 }), deps(supplemented.database)),
@@ -686,7 +686,7 @@ describe("round completion (SR-D1/SR-D4)", () => {
   it("completes with database time, the actor and an audit of counts only", async () => {
     const { database, transaction } = createDatabase({
       completedRounds: before,
-      program: { roundCompletions: before.map((roundNumber) => ({ roundNumber, completedAt: now, completedByUser: recorder })), roundStepSkips: allSkipped, serviceOneRoutines: [{ roundNumber: 5, recordedAt: now, recordedByUser: recorder, routineDate: null }] },
+      program: { roundCompletions: before.map((roundNumber) => ({ roundNumber, completedAt: now, completedByUser: recorder })), roundStepSkips: allSkipped, roundRoutines: [{ roundNumber: 5, recordedAt: now, recordedByUser: recorder, routineDate: null }] },
     });
 
     await expect(completePatientProgramRound(actor, completion, deps(database))).resolves.toMatchObject({ operation: "RECORDED" });
@@ -743,7 +743,7 @@ describe("round completion (SR-D1/SR-D4)", () => {
       program: {
         roundCompletions: earlier.map((roundNumber) => ({ roundNumber, completedAt: now, completedByUser: recorder })),
         roundStepSkips: roundSixSkips,
-        serviceOneConfidences: [{ roundNumber: 6, recordedAt: now, recordedByUser: recorder }],
+        roundConfidences: [{ roundNumber: 6, recordedAt: now, recordedByUser: recorder }],
       },
     });
 

@@ -74,7 +74,7 @@ describe("Hospital governance directory views", () => {
     expect(markup).toContain("โรงพยาบาล pending");
     expect(markup).toContain(`<input type="hidden" name="submissionNonce" value="${nonce}"/>`);
     expect(markup).toContain("ถอนแล้ว");
-    // O1-A: the file import renders with its own per-request nonce.
+    // The file import renders with its own per-request nonce.
     expect(markup).toContain("นำเข้าโรงพยาบาลแม่ข่ายจากไฟล์");
     expect(markup).toContain(`<input type="hidden" name="submissionNonce" value="${bulkNonce}"/>`);
     expect(markup).toContain('name="file"');

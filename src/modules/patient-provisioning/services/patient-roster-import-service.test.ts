@@ -348,7 +348,7 @@ describe("Patient roster import: new patients only", () => {
     expect(getPatientImportClassificationReason(invalidClassification)).toBe(invalidClassification.reason);
   });
 
-  it("rejects a baseline value outside its clinical limits and names the row and field (N3)", () => {
+  it("rejects a baseline value outside its clinical limits and names the row and field", () => {
     const outOfRange = compose(createCandidate({ rowNumber: 7, weight: 650, height: 170, hba1c: 1.5 }), undefined);
 
     expect(outOfRange).toMatchObject({

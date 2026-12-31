@@ -1,10 +1,10 @@
 import type {
-  PatientProgramServiceOneArtifactAssociationResult,
-  PatientProgramServiceOneActivity,
-  PatientProgramServiceOneMutationResult,
-} from "../services/patient-program-service-one-service";
+  PatientProgramRoundToolArtifactAssociationResult,
+  PatientProgramRoundToolActivity,
+  PatientProgramRoundToolMutationResult,
+} from "../services/patient-program-round-tool-service";
 
-export type PatientProgramServiceOneActionState =
+export type PatientProgramRoundToolActionState =
   | { status: "IDLE" }
   | {
       status: "ERROR";
@@ -14,19 +14,19 @@ export type PatientProgramServiceOneActionState =
   | {
       status: "SUCCESS";
       result: {
-        activity: PatientProgramServiceOneActivity;
-        operation: PatientProgramServiceOneMutationResult["operation"];
+        activity: PatientProgramRoundToolActivity;
+        operation: PatientProgramRoundToolMutationResult["operation"];
         patientProgramId: string;
         patientHospitalRelationshipId: string;
         recordedAt: string;
       };
     };
 
-export const initialPatientProgramServiceOneActionState: PatientProgramServiceOneActionState = {
+export const initialPatientProgramRoundToolActionState: PatientProgramRoundToolActionState = {
   status: "IDLE",
 };
 
-export type PatientProgramServiceOneEvidenceActionState =
+export type PatientProgramRoundToolEvidenceActionState =
   | { status: "IDLE" }
   | {
       status: "ERROR";
@@ -36,7 +36,7 @@ export type PatientProgramServiceOneEvidenceActionState =
   | {
       status: "SUCCESS";
       result: Pick<
-        PatientProgramServiceOneArtifactAssociationResult,
+        PatientProgramRoundToolArtifactAssociationResult,
         "activity" | "operation" | "patientProgramId" | "patientHospitalRelationshipId" | "artifactId"
       > & {
         associatedAt: string;

@@ -82,7 +82,7 @@ export type HospitalReportFollowup = {
   }[];
 };
 
-export type HospitalReportServiceOneActivity = HospitalReportRecord<{ recordedAt: string }>;
+export type HospitalReportRoundToolActivity = HospitalReportRecord<{ recordedAt: string }>;
 
 export type HospitalReportProgramRow = {
   rounds: readonly RoundReport[];
@@ -119,10 +119,10 @@ export type HospitalReportProgramRow = {
     cvdRiskScore: HospitalReportFact<number>;
   }>;
   /** R1-E: round-1 results ("Before"); the dream card is round 3 (SR-D11). A skipped tool is MISSING. */
-  serviceOne: {
-    routine: HospitalReportServiceOneActivity;
-    floatingChart: HospitalReportServiceOneActivity;
-    dreamCard: HospitalReportServiceOneActivity;
+  roundTools: {
+    routine: HospitalReportRoundToolActivity;
+    floatingChart: HospitalReportRoundToolActivity;
+    dreamCard: HospitalReportRoundToolActivity;
     /** D8 + G-D7: 0-10 score of the Program's earliest-round ไม้บรรทัดวัดใจ (round 2 by the booklet guideline). */
     confidence: HospitalReportRecord<{ recordedAt: string; score: number; roundNumber: number }>;
   };
@@ -134,7 +134,7 @@ export type HospitalReportProgramRow = {
       round4: HospitalReportRecord<{ recordedAt: string; choice: PatientProgramHealthChoiceOption }>;
     };
     /** เป้าหมายพฤติกรรมเล็กๆ of round 1 (Z–AA, presence). */
-    microHabit: HospitalReportServiceOneActivity;
+    microHabit: HospitalReportRoundToolActivity;
     /** Round-2 ทบทวนแผนสุขภาพ (AB–AC, its planAdjusted). */
     planReview: HospitalReportRecord<{ recordedAt: string; planAdjusted: boolean }>;
   };
@@ -236,7 +236,7 @@ export type ParentChildHospitalReportingSection<T> = {
 };
 
 /**
- * Programs with the Service 1 result the workbook reports (round 1; dream card round 3). The four counts
+ * Programs with the round tool result the workbook reports (round 1; dream card round 3). The four counts
  * overlap: one Program can hold several records, so they must never be summed.
  */
 export type HospitalReportingServiceProcessSummary = {
@@ -322,7 +322,7 @@ export const HOSPITAL_REPORT_UNAVAILABLE_FIELDS = {
   },
   baselineConfidence: {
     coverage: "SOURCE_BACKED_APPROVED_D8",
-    source: "PatientProgramServiceOneConfidence.score of the Program's earliest round with a ruler (G-D7)",
+    source: "PatientProgramRoundConfidence.score of the Program's earliest round with a ruler (G-D7)",
     limitation:
       "Confidence ruler approved as a 0-10 score (customer decision D8). The Before column is the earliest-round ruler: round 2 by the booklet guideline (2026-12-11), round 1 for Programs that recorded it there; a Program without any ruler shows as not recorded. PatientBaseline.confidenceScore is not reported.",
   },
@@ -350,10 +350,10 @@ export const HOSPITAL_REPORT_UNAVAILABLE_FIELDS = {
     limitation:
       "Self-reported by the Patient (ผู้ป่วยบันทึกเอง), not a clinical measurement; entries without a duration are not counted. Supersedes Wellness Q79 for this aggregate only (D9, WB-DF-16). Disclosure basis: Patient consent confirmed by the Product Owner 2026-10-16; the entries belong to the Patient profile, so every Hospital related to the Patient gets the same aggregate.",
   },
-  serviceOne: {
+  roundTools: {
     coverage: "SOURCE_BACKED_RECORD_PRESENCE",
     source:
-      "Per-round Service 1 records (SR-D8): round 1 for กราฟวัดลอยจม / ตารางชีวิตของฉัน, round 3 for ความฝันของฉัน",
+      "Per-round tool records (SR-D8): round 1 for กราฟวัดลอยจม / ตารางชีวิตของฉัน, round 3 for ความฝันของฉัน",
     limitation:
       "Record presence does not prove service delivery or outcome. A step skipped with a reason has no record and reports as ไม่ทำ.",
   },
@@ -421,12 +421,12 @@ export const HOSPITAL_REPORT_UNAVAILABLE_FIELDS = {
   },
   healthChoice: {
     coverage: "SOURCE_BACKED_NEW_RECORDS",
-    source: "PatientProgramServiceOneHealthChoice.choice of rounds 1 (W–Y) and 4 (BF–BH) (G-D2, G-D8)",
+    source: "PatientProgramRoundHealthChoice.choice of rounds 1 (W–Y) and 4 (BF–BH) (G-D2, G-D8)",
     limitation: "✓ in the chosen path's column; ขอไปคิด/ปรึกษาครอบครัวก่อน or no record leaves all three empty.",
   },
   smallHealthGoal: {
     coverage: "SOURCE_BACKED_RECORD_PRESENCE",
-    source: "PatientProgramServiceOneMicroHabit of round 1 (G-D3, G-D8)",
+    source: "PatientProgramRoundMicroHabit of round 1 (G-D3, G-D8)",
     limitation: "BR-02 presence: a record is ทำ, none is ไม่ทำ; the Program's first row only.",
   },
   patientClassificationCounts: {
@@ -438,7 +438,7 @@ export const HOSPITAL_REPORT_UNAVAILABLE_FIELDS = {
   },
   goalPlanAdjustment: {
     coverage: "SOURCE_BACKED_NEW_RECORDS",
-    source: "PatientProgramServiceOnePlanReview.planAdjusted of round 2 (G-D4, G-D8)",
+    source: "PatientProgramRoundPlanReview.planAdjusted of round 2 (G-D4, G-D8)",
     limitation: "No round-2 review leaves both columns empty.",
   },
 } as const;

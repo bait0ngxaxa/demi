@@ -81,11 +81,11 @@ function coreRecord(overrides: Record<string, unknown> = {}): Record<string, unk
     completedAt,
     createdAt: startedAt,
     createdByUser: { id: recorderId, person: person("ผู้สร้าง", "รายงาน") },
-    serviceOneRoutines: [{
+    roundRoutines: [{
       roundNumber: 1,
       recordedAt,
       recordedByUser: { person: person("ผู้บันทึก", "Service") },
-      serviceOneArtifactAssociation: {
+      roundToolArtifact: {
         createdAt: new Date("2026-08-20T06:00:00.000Z"),
         patientEvidenceArtifact: {
           id: "88888888-8888-4888-8888-888888888888",
@@ -95,13 +95,13 @@ function coreRecord(overrides: Record<string, unknown> = {}): Record<string, unk
         },
       },
     }],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     ...overrides,
   };
 }
@@ -286,7 +286,7 @@ describe("Program reporting query service", () => {
         waistCircumference: { state: "NOT_RECORDED" },
       },
     });
-    expect(projection.serviceOne).toMatchObject({
+    expect(projection.roundTools).toMatchObject({
       routine: {
         state: "PRESENT",
         recorded: true,

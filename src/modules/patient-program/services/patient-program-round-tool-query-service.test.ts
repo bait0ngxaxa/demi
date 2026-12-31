@@ -1,16 +1,16 @@
 import { roundGuideline } from "@/modules/patient-program-rounds/domain/round-steps";
 import { describe, expect, it } from "vitest";
 
-import { emptyBookletProjection } from "../../../../tests/support/service-one-booklet";
+import { emptyBookletProjection } from "../../../../tests/support/round-tool-booklet";
 
 import {
   earliestConfidenceRound,
-  toPatientProgramServiceOneProjection,
-  toPatientProgramServiceOneReportProjection,
-  toPatientProgramServiceOneRounds,
-  withoutPatientProgramServiceOneRecorders,
-  type PatientProgramServiceOneRecord,
-} from "./patient-program-service-one-query-service";
+  toPatientProgramRoundToolProjection,
+  toPatientProgramRoundToolReportProjection,
+  toPatientProgramRoundToolRounds,
+  withoutPatientProgramRoundToolRecorders,
+  type PatientProgramRoundToolRecord,
+} from "./patient-program-round-tool-query-service";
 
 const recordedAt = new Date("2026-08-20T05:00:00.000Z");
 const artifactUploadedAt = new Date("2026-08-21T01:00:00.000Z");
@@ -44,16 +44,16 @@ const roundFourScores = {
   wellbeingScore: -5,
 };
 
-function record(overrides: Partial<PatientProgramServiceOneRecord> = {}): PatientProgramServiceOneRecord {
+function record(overrides: Partial<PatientProgramRoundToolRecord> = {}): PatientProgramRoundToolRecord {
   return {
-    serviceOneRoutines: [],
-    serviceOneFloatingCharts: [],
-    serviceOneDreamCards: [],
-    serviceOneConfidences: [],
-    serviceOneHealthChoices: [],
-    serviceOneMicroHabits: [],
-    serviceOneMyChanges: [],
-    serviceOnePlanReviews: [],
+    roundRoutines: [],
+    roundFloatingCharts: [],
+    roundDreamCards: [],
+    roundConfidences: [],
+    roundHealthChoices: [],
+    roundMicroHabits: [],
+    roundMyChanges: [],
+    roundPlanReviews: [],
     ...overrides,
   };
 }
@@ -66,9 +66,9 @@ const confidence = (roundNumber: number, score: number) => ({
   improvementPlan: "แผนสะท้อนผล",
 });
 
-describe("Patient Program Service 1 read projection (SR-D8)", () => {
+describe("Patient Program round tool read projection (SR-D8)", () => {
   it("returns empty structural progress before any activity is recorded", () => {
-    expect(toPatientProgramServiceOneProjection(record(), 1)).toEqual({
+    expect(toPatientProgramRoundToolProjection(record(), 1)).toEqual({
       routine: { recorded: false, recordedAt: null, recordedBy: null, routineDate: null, entries: [], evidence: null },
       floatingChart: {
         recorded: false,
@@ -96,20 +96,20 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
 
   it("projects only the requested round, so a later round never overwrites round 1", () => {
     const source = record({
-      serviceOneRoutines: [
+      roundRoutines: [
         {
           roundNumber: 1,
           recordedAt,
           recordedByUser,
           routineDate: new Date("2026-08-16T00:00:00.000Z"),
           entries: [{ timeText: "06:00", activity: "ตื่นนอน", adjustment: null }],
-          serviceOneArtifactAssociation: null,
+          roundToolArtifact: null,
         },
       ],
-      serviceOneConfidences: [confidence(1, 3), confidence(2, 8)],
+      roundConfidences: [confidence(1, 3), confidence(2, 8)],
     });
 
-    expect(toPatientProgramServiceOneProjection(source, 1)).toMatchObject({
+    expect(toPatientProgramRoundToolProjection(source, 1)).toMatchObject({
       routine: {
         recorded: true,
         recordedBy: { displayName: "สมชาย ผู้บันทึก" },
@@ -117,20 +117,20 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
       },
       confidence: { recorded: true, score: 3 },
     });
-    expect(toPatientProgramServiceOneProjection(source, 2)).toMatchObject({
+    expect(toPatientProgramRoundToolProjection(source, 2)).toMatchObject({
       routine: { recorded: false },
       confidence: { recorded: true, score: 8 },
     });
   });
 
   it("uses each opened active plan, including round 7 and removed guideline tools", () => {
-    const rounds = toPatientProgramServiceOneRounds(record(), [{ roundNumber: 1, planItems: [{ stepCode: "ROUTINE" }] }, { roundNumber: 7, planItems: [{ stepCode: "FLOATING_CHART" }, { stepCode: "CONFIDENCE_RULER" }] }]);
+    const rounds = toPatientProgramRoundToolRounds(record(), [{ roundNumber: 1, planItems: [{ stepCode: "ROUTINE" }] }, { roundNumber: 7, planItems: [{ stepCode: "FLOATING_CHART" }, { stepCode: "CONFIDENCE_RULER" }] }]);
     expect(rounds.map((round) => [round.roundNumber, round.listedTools])).toEqual([[1, ["routine"]], [7, ["floatingChart", "confidence"]]]);
-    expect(toPatientProgramServiceOneRounds(record(), [{ roundNumber: 8, planItems: [] }])).toEqual([]);
+    expect(toPatientProgramRoundToolRounds(record(), [{ roundNumber: 8, planItems: [] }])).toEqual([]);
   });
 
   it("lists only the tools each round's checklist names", () => {
-    const rounds = toPatientProgramServiceOneRounds(record(), Array.from({ length: 6 }, (_, index) => ({ roundNumber: index + 1, planItems: roundGuideline(index + 1).map((step) => ({ stepCode: step.code })) })));
+    const rounds = toPatientProgramRoundToolRounds(record(), Array.from({ length: 6 }, (_, index) => ({ roundNumber: index + 1, planItems: roundGuideline(index + 1).map((step) => ({ stepCode: step.code })) })));
 
     expect(rounds.map((round) => [round.roundNumber, round.listedTools])).toEqual([
       [1, ["routine", "floatingChart", "healthChoice", "microHabit", "myChange"]],
@@ -152,7 +152,7 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
         { timeText: "06:00", activity: "ตื่นนอน", adjustment: "แกว่งแขน 15 นาที" },
         { timeText: null, activity: "ทานข้าว", adjustment: null },
       ],
-      serviceOneArtifactAssociation: null,
+      roundToolArtifact: null,
     };
     const microHabit = {
       roundNumber: 1,
@@ -162,24 +162,24 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
       targetDate: new Date("2026-09-01T00:00:00.000Z"),
       contractMade: true,
       companionName: "ลูกสาว",
-      serviceOneArtifactAssociation: null,
+      roundToolArtifact: null,
     };
     const source = record({
-      serviceOneRoutines: [routine],
-      serviceOneMicroHabits: [microHabit],
-      serviceOneHealthChoices: [{
+      roundRoutines: [routine],
+      roundMicroHabits: [microHabit],
+      roundHealthChoices: [{
         roundNumber: 4, recordedAt, recordedByUser, choice: "C", importantNow: null, concerns: "กลัวน้ำตาลต่ำ", helperName: null,
-        nextTalkDate: null, contactChannels: ["LINE", "OSM"], serviceOneArtifactAssociation: null,
+        nextTalkDate: null, contactChannels: ["LINE", "OSM"], roundToolArtifact: null,
       }],
     });
 
-    expect(toPatientProgramServiceOneProjection(source, 1)).toMatchObject({
+    expect(toPatientProgramRoundToolProjection(source, 1)).toMatchObject({
       microHabit: { recorded: true, goal: "ดื่มกาแฟดำ", contractMade: true, companionName: "ลูกสาว" },
       healthChoice: { recorded: false },
       planReview: { recorded: false, roundOnePlan: null },
     });
-    expect(toPatientProgramServiceOneProjection(source, 4).healthChoice).toMatchObject({ recorded: true, choice: "C", contactChannels: ["LINE", "OSM"] });
-    expect(toPatientProgramServiceOneProjection(source, 2).planReview.roundOnePlan).toEqual({
+    expect(toPatientProgramRoundToolProjection(source, 4).healthChoice).toMatchObject({ recorded: true, choice: "C", contactChannels: ["LINE", "OSM"] });
+    expect(toPatientProgramRoundToolProjection(source, 2).planReview.roundOnePlan).toEqual({
       microHabitGoal: "ดื่มกาแฟดำ",
       microHabitTargetDate: new Date("2026-09-01T00:00:00.000Z"),
       routineAdjustments: [{ timeText: "06:00", activity: "ตื่นนอน", adjustment: "แกว่งแขน 15 นาที" }],
@@ -188,20 +188,20 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
 
   it("finds the earliest ruler round, the one the report's Before uses (G-D7)", () => {
     expect(earliestConfidenceRound(record())).toBeNull();
-    expect(earliestConfidenceRound(record({ serviceOneConfidences: [confidence(3, 4), confidence(2, 7)] }))).toBe(2);
-    expect(earliestConfidenceRound(record({ serviceOneConfidences: [confidence(1, 5), confidence(2, 7)] }))).toBe(1);
+    expect(earliestConfidenceRound(record({ roundConfidences: [confidence(3, 4), confidence(2, 7)] }))).toBe(2);
+    expect(earliestConfidenceRound(record({ roundConfidences: [confidence(1, 5), confidence(2, 7)] }))).toBe(1);
   });
 
   it("projects a round 4 chart beside round 1 scores without merging the wellbeing ruler", () => {
     const source = record({
-      serviceOneFloatingCharts: [
+      roundFloatingCharts: [
         {
           roundNumber: 1,
           summary: null,
           recordedAt,
           recordedByUser,
           ...roundOneScores,
-          serviceOneArtifactAssociation: null,
+          roundToolArtifact: null,
         },
         {
           roundNumber: 4,
@@ -209,23 +209,23 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
           recordedAt,
           recordedByUser,
           ...roundFourScores,
-          serviceOneArtifactAssociation: null,
+          roundToolArtifact: null,
         },
       ],
     });
 
-    expect(toPatientProgramServiceOneProjection(source, 4).floatingChart).toMatchObject({
+    expect(toPatientProgramRoundToolProjection(source, 4).floatingChart).toMatchObject({
       recorded: true,
       scores: roundFourScores,
       roundOneScores,
     });
-    expect(toPatientProgramServiceOneProjection(source, 1).floatingChart.roundOneScores).toBeNull();
+    expect(toPatientProgramRoundToolProjection(source, 1).floatingChart.roundOneScores).toBeNull();
   });
 
   it("keeps a legacy summary-only chart recorded with no score data", () => {
-    const projection = toPatientProgramServiceOneProjection(
+    const projection = toPatientProgramRoundToolProjection(
       record({
-        serviceOneFloatingCharts: [{
+        roundFloatingCharts: [{
           roundNumber: 1,
           summary: "สรุปเดิม",
           recordedAt,
@@ -238,7 +238,7 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
           travelScore: null,
           exerciseScore: null,
           wellbeingScore: null,
-          serviceOneArtifactAssociation: null,
+          roundToolArtifact: null,
         }],
       }),
       1,
@@ -247,32 +247,32 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
     expect(projection.floatingChart).toMatchObject({ recorded: true, summary: "สรุปเดิม", scores: null });
   });
 
-  it("hides Service 1 recorder names while preserving the patient-readable scores", () => {
-    const projection = toPatientProgramServiceOneProjection(
+  it("hides round tool recorder names while preserving the patient-readable scores", () => {
+    const projection = toPatientProgramRoundToolProjection(
       record({
-        serviceOneFloatingCharts: [{
+        roundFloatingCharts: [{
           roundNumber: 1,
           summary: null,
           recordedAt,
           recordedByUser,
           ...roundOneScores,
-          serviceOneArtifactAssociation: null,
+          roundToolArtifact: null,
         }],
       }),
       1,
     );
 
-    expect(withoutPatientProgramServiceOneRecorders(projection).floatingChart).toMatchObject({
+    expect(withoutPatientProgramRoundToolRecorders(projection).floatingChart).toMatchObject({
       recordedBy: null,
       scores: roundOneScores,
     });
   });
 
   it("reports round 1 for the Before columns, the earliest ruler (G-D7) and round 3 for the dream card (R1-E)", () => {
-    const projection = toPatientProgramServiceOneReportProjection(
+    const projection = toPatientProgramRoundToolReportProjection(
       record({
-        serviceOneConfidences: [confidence(1, 0), confidence(3, 9)],
-        serviceOneDreamCards: [
+        roundConfidences: [confidence(1, 0), confidence(3, 9)],
+        roundDreamCards: [
           {
             roundNumber: 3,
             recordedAt,
@@ -281,7 +281,7 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
             dream: "ความฝัน",
             obstacle: null,
             weeklyGoal: "เดินวันละ 10 นาที",
-            serviceOneArtifactAssociation: null,
+            roundToolArtifact: null,
           },
         ],
       }),
@@ -296,16 +296,16 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
 
   it("projects an attached artifact without exposing its storage key", () => {
     const artifactId = "66666666-6666-4666-8666-666666666666";
-    const projection = toPatientProgramServiceOneProjection(
+    const projection = toPatientProgramRoundToolProjection(
       record({
-        serviceOneRoutines: [
+        roundRoutines: [
           {
             roundNumber: 2,
             recordedAt,
             recordedByUser,
             routineDate: null,
             entries: [],
-            serviceOneArtifactAssociation: {
+            roundToolArtifact: {
               createdAt: evidenceAssociatedAt,
               patientEvidenceArtifact: {
                 id: artifactId,
@@ -333,8 +333,8 @@ describe("Patient Program Service 1 read projection (SR-D8)", () => {
 
 describe("report Before ruler (G-D7)", () => {
   it("reads the round-2 ruler for a booklet-guideline Program and the round-1 ruler for an older one", () => {
-    expect(toPatientProgramServiceOneReportProjection(record({ serviceOneConfidences: [confidence(2, 7), confidence(3, 9)] })).confidence).toMatchObject({ recorded: true, score: 7 });
-    expect(toPatientProgramServiceOneReportProjection(record({ serviceOneConfidences: [confidence(1, 2), confidence(2, 7)] })).confidence).toMatchObject({ recorded: true, score: 2 });
-    expect(toPatientProgramServiceOneReportProjection(record()).confidence.recorded).toBe(false);
+    expect(toPatientProgramRoundToolReportProjection(record({ roundConfidences: [confidence(2, 7), confidence(3, 9)] })).confidence).toMatchObject({ recorded: true, score: 7 });
+    expect(toPatientProgramRoundToolReportProjection(record({ roundConfidences: [confidence(1, 2), confidence(2, 7)] })).confidence).toMatchObject({ recorded: true, score: 2 });
+    expect(toPatientProgramRoundToolReportProjection(record()).confidence.recorded).toBe(false);
   });
 });

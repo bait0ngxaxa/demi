@@ -995,7 +995,7 @@ export type HospitalBulkRegistrationResult = { hospitals: HospitalGovernanceProj
 
 const BLOCKING_ROW_STATUSES: readonly HospitalBulkRowStatus[] = ["INVALID"];
 
-/** O1-A: nothing was registered. `rows` is the re-evaluated preview; `fileError` a file-level problem. */
+/** Parent Hospital CSV import: nothing was registered. `rows` is the re-evaluated preview; `fileError` a file-level problem. */
 export class HospitalBulkRegistrationRejectedError extends ValidationError {
   readonly rows: readonly HospitalBulkPreviewRow[];
   readonly fileError: HospitalRegistrationCsvError | null;
@@ -1074,7 +1074,7 @@ async function evaluateRegistrationRows(
 }
 
 /**
- * O1-A idempotency without a second token framework: row `index` of batch `nonce` is stored as an N1
+ * Parent Hospital CSV import: idempotency without a second token framework: row `index` of batch `nonce` is stored as an N1
  * `registrationNonce` derived deterministically (RFC 9562 version-8 layout of a SHA-256 digest).
  */
 export function deriveBulkRegistrationRowNonce(batchNonce: string, index: number): string {
@@ -1114,7 +1114,7 @@ async function findReplayedBulkRegistration(
   return matched.flatMap((hospital) => (hospital ? [toProjection(hospital)] : []));
 }
 
-/** O1-A preview: parses and evaluates the file; nothing is written. */
+/** Preview of a Parent Hospital CSV import: parses and evaluates the file; nothing is written. */
 export async function previewHospitalBulkRegistration(
   actor: ActorContext | null | undefined,
   input: unknown,
@@ -1144,7 +1144,7 @@ export async function previewHospitalBulkRegistration(
 }
 
 /**
- * O1-A apply: every row becomes a PENDING_VERIFICATION Hospital with network role PARENT in ONE serializable
+ * Applies a Parent Hospital CSV import: every row becomes a PENDING_VERIFICATION Hospital with network role PARENT in ONE serializable
  * transaction, all-or-nothing. Rows are re-evaluated here; a blocking row or an unconfirmed similar name rejects the
  * whole file. One `hospital.created` per row plus one `hospital.bulk_registered` summary (row count only).
  */

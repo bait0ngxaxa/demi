@@ -33,8 +33,8 @@ import {
   GUIDELINE_ROUND_COUNT,
   MIN_HEALTH_PATH_REVIEW_ROUND,
   isValidRoundNumber,
-  SERVICE_ONE_HOME_ROUND,
-  SERVICE_ONE_TOOL_LINKED_RECORD_TYPES,
+  DEFAULT_TOOL_ROUND,
+  ROUND_TOOL_LINKED_RECORD_TYPES,
 } from "../domain/round-catalog";
 import { RoundConflictError } from "../domain/round-conflict-error";
 import {
@@ -238,7 +238,7 @@ type PersistedRoundVitals = Prisma.PatientProgramRoundVitalsGetPayload<{
 }>;
 
 /**
- * N3: a write that merges into the round's existing row keeps systolic above diastolic, also when
+ * A write that merges into the round's existing row keeps systolic above diastolic, also when
  * one of the two was recorded earlier. `written` holds only the fields the write sets.
  */
 function assertMergedBloodPressureOrder(
@@ -302,7 +302,7 @@ async function resolveRoundProfileFields(
     await assertActivePlanItem(
       transaction,
       context.program.id,
-      context.recordingRoundNumber ?? SERVICE_ONE_HOME_ROUND,
+      context.recordingRoundNumber ?? DEFAULT_TOOL_ROUND,
       "KNOW_SELF",
     );
   }
@@ -369,14 +369,14 @@ async function writeRoundProfileFields(
       resourceType: "PatientHospitalProfile",
       resourceId: relationshipId,
       metadata: {
-        ...auditMetadata(context, context.recordingRoundNumber ?? SERVICE_ONE_HOME_ROUND),
+        ...auditMetadata(context, context.recordingRoundNumber ?? DEFAULT_TOOL_ROUND),
         fields: Object.keys(data).join(","),
       },
     },
     transaction,
   );
   if (preferredName) {
-    const roundNumber = context.recordingRoundNumber ?? SERVICE_ONE_HOME_ROUND;
+    const roundNumber = context.recordingRoundNumber ?? DEFAULT_TOOL_ROUND;
     await recordRoundLedgerEvidence(transaction, {
       patientProgramId: context.program.id,
       patientHospitalRelationshipId: relationshipId,
@@ -602,7 +602,7 @@ async function recordVitalsInTransaction(
     return reRecordVitalsInTransaction(transaction, context, existing, input, now);
   }
 
-  if (input.roundNumber === SERVICE_ONE_HOME_ROUND) {
+  if (input.roundNumber === DEFAULT_TOOL_ROUND) {
     // The profile refusals come before the confirmation step, so a confirmed save is not refused afterwards.
     await resolveRoundProfileFields(transaction, context, input);
   }
@@ -634,7 +634,7 @@ async function recordVitalsInTransaction(
     select: roundVitalsSelect,
   });
 
-  if (input.roundNumber === SERVICE_ONE_HOME_ROUND) {
+  if (input.roundNumber === DEFAULT_TOOL_ROUND) {
     await writeRoundProfileFields(transaction, context, input, now);
   }
 
@@ -756,7 +756,7 @@ async function recordReviewInTransaction(
     throw new ValidationError("The health path review requires round 6 or later");
   }
 
-  if (input.toolCode !== "HEALTH_PATH" && roundNumber === SERVICE_ONE_HOME_ROUND) {
+  if (input.toolCode !== "HEALTH_PATH" && roundNumber === DEFAULT_TOOL_ROUND) {
     throw new RoundConflictError("เครื่องมือนี้บันทึกในครั้งที่ 1 ไม่ต้องทบทวนซ้ำในครั้งเดียวกัน");
   }
 
@@ -777,7 +777,7 @@ async function recordReviewInTransaction(
   await assertRoundWritable(transaction, program.id, roundNumber);
 
   const linkedRecordType = target.linkedRecordId
-    ? (SERVICE_ONE_TOOL_LINKED_RECORD_TYPES[input.toolCode] ?? null)
+    ? (ROUND_TOOL_LINKED_RECORD_TYPES[input.toolCode] ?? null)
     : null;
   const { entry, created } = await ensureRoundLedgerEntry(transaction, {
     patientProgramId: program.id,

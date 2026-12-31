@@ -57,7 +57,7 @@ export type NormalizedPatientEvidenceCreateInput = z.output<
 export const patientEvidenceRelationshipIdSchema = z.string().uuid();
 export const patientEvidenceArtifactIdSchema = z.string().uuid();
 
-/** N4: the reason is required, trimmed, 1-500 characters after trimming. */
+/** ADR-0034: the reason is required, trimmed, 1-500 characters after trimming. */
 export const patientEvidenceRemoveInputSchema = z
   .object({
     artifactId: patientEvidenceArtifactIdSchema,

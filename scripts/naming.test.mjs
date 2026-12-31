@@ -16,6 +16,14 @@ const PHASE_LABEL = /\bPhase (?:LINE-QA\.C3|VI|[0-9]+[A-Z]?|[A-Z][0-9]?[a-z]?)(?
 /** Exactly two digits: `H-001` and `H-1` are Hospital codes. */
 const TICKET = /(?<![\w-])H-\d{2}(?![\w-])/gu;
 
+/** "Service 1" and "Service 2" are retired names of the round tools and of the Goal Plan section, in any spelling. */
+const RETIRED_SERVICE_NAME = /service[-_ ]?(?:one|two)|\bservice [12]\b/giu;
+/** The only files that may hold a retired service name, each with its reason. */
+const RETIRED_SERVICE_NAME_ALLOWED = new Map([
+  ["tests/integration/floating-chart-scores-migration.integration.test.ts", "replays an old migration, which names the old table"],
+  ["scripts/naming.test.mjs", "defines and tests this rule"],
+]);
+
 /** Tracked paths that are still in the working tree, always with "/". */
 function trackedFiles(...pathspecs) {
   const output = execFileSync("git", ["ls-files", "-z", "--", ...pathspecs], { cwd: repositoryRoot, encoding: "utf8", maxBuffer: 64 * MIB });
@@ -157,6 +165,15 @@ function phaseLabels(path, text) {
   return parts.flatMap((part) => [...part.text.matchAll(PHASE_LABEL)].map((match) => `${path}:${lineAt(text, part.index + match.index)} -> ${match[0]}`));
 }
 
+/** Checks the path and the whole text, strings included. */
+function retiredServiceNames(path, text) {
+  if (path.startsWith("prisma/migrations/") || RETIRED_SERVICE_NAME_ALLOWED.has(path)) return [];
+  return [
+    ...[...path.matchAll(RETIRED_SERVICE_NAME)].map((match) => `${path} -> ${match[0]}`),
+    ...[...text.matchAll(RETIRED_SERVICE_NAME)].map((match) => `${path}:${lineAt(text, match.index)} -> ${match[0]}`),
+  ];
+}
+
 function deadCitations(path, text, prefixes, defined) {
   return commentsAndTitles(text).flatMap((part) => [
     ...[...part.text.matchAll(TICKET)].map((match) => ({ id: match[0], index: match.index })),
@@ -177,6 +194,19 @@ describe("naming", () => {
   it("has no phase label in code", () => {
     expect(sources.length).toBeGreaterThan(0);
     expect(sources.flatMap(({ path, text }) => phaseLabels(path, text)), "Remove the phase label and keep the rule: say what is tested or why the code exists (AGENTS.md §4, Naming).").toEqual([]);
+  });
+
+  it("has no retired name of the round tools or the Goal Plan section in a path or in code", () => {
+    const code = new Map(sources.map(({ path, text }) => [path, text]));
+    for (const path of trackedFiles("scripts/*.json")) code.set(path, readText(path));
+
+    expect(
+      trackedFiles().flatMap((path) => retiredServiceNames(path, code.get(path) ?? "")),
+      "Say \"round tool\" (เครื่องมือรายครั้ง) or \"goal plan\" (แผนสุขภาพและเป้าหมาย): see docs/CONTEXT.md, Domain vocabulary.",
+    ).toEqual([]);
+    for (const [path, reason] of RETIRED_SERVICE_NAME_ALLOWED) {
+      expect(readText(path).search(RETIRED_SERVICE_NAME), `Remove ${path} from the allowed files: it no longer ${reason}.`).not.toBe(-1);
+    }
   });
 
   it("cites only decision IDs that a document defines, and no ticket", () => {
@@ -217,6 +247,23 @@ describe("naming rules", () => {
       expect(phaseLabels("src/a.ts", allowed), allowed).toEqual([]);
     }
     for (const name of ["VI.8", "F", "N1", "R2b", "17I.4A", "LINE-QA.C3"]) expect(phaseLabels("prisma/schema.prisma", `// Phase ${name}: x`), name).toHaveLength(1);
+  });
+
+  it("reports every spelling of a retired service name in a path or a text", () => {
+    for (const name of ["ServiceOne", "serviceOne", "ServiceTwo", "SERVICE_ONE", "service_one", "service-one", "service-two", "Service 1", "Service 2"]) {
+      expect(retiredServiceNames("src/a.ts", `const a = 1;\nsave("${name}");`), name).toEqual([`src/a.ts:2 -> ${name}`]);
+    }
+    expect(retiredServiceNames("src/service-one-form.ts", "")).toEqual(["src/service-one-form.ts -> service-one"]);
+    for (const allowed of ["บริการครั้งที่ 1", "Service 10", "services 1", "RoundTool", "serviceDate", "microservice 1"]) {
+      expect(retiredServiceNames("src/a.ts", allowed), allowed).toEqual([]);
+    }
+  });
+
+  it("allows a retired service name only in a migration and in the listed files", () => {
+    for (const path of ["prisma/migrations/1_service_one/migration.sql", ...RETIRED_SERVICE_NAME_ALLOWED.keys()]) {
+      expect(retiredServiceNames(path, "ServiceOne"), path).toEqual([]);
+    }
+    expect(retiredServiceNames("tests/integration/other.integration.test.ts", "ServiceOne")).toHaveLength(1);
   });
 
   it("reads comments and test titles, and no other string", () => {

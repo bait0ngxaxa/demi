@@ -78,7 +78,7 @@ function program(input: { id: string; status: PatientProgramStatus; followups?: 
         cvdRiskScore: { state: "NOT_RECORDED" },
       },
     },
-    serviceOne: {
+    roundTools: {
       routine: { state: "PRESENT", value: { recordedAt: "2026-08-18T05:00:00.000Z" } },
       floatingChart: { state: "MISSING" },
       dreamCard: { state: "MISSING" },
@@ -371,7 +371,7 @@ describe("Hospital reporting workbook blanks", () => {
       currentRelationshipOsmAssignment: { state: "MISSING" },
       baseline: { state: "MISSING" },
       finalAssessment: { state: "MISSING" },
-      serviceOne: { ...record.serviceOne, confidence: { state: "MISSING" } },
+      roundTools: { ...record.roundTools, confidence: { state: "MISSING" } },
       goalPlans: { totalCount: 0, hasMore: false, items: [] },
       rounds: [
         { roundNumber: 5, title: "ครั้งที่ 5", completed: true, vitals: null, doneItems: 0, plannedItems: 0, skippedItems: 0, notDoneAtCloseItems: 0, patientRecordedItems: 0, achieveScore: null, followup: null },
@@ -471,7 +471,7 @@ describe("Hospital reporting workbook check marks and explanation sheet", () => 
       return [service.getCell(`${left}9`).value ?? null, service.getCell(`${right}9`).value ?? null];
     };
 
-    // Service 1 presence (BR-02): routine recorded; floating chart and dream card (round-3 block) not recorded.
+    // Round tool presence (BR-02): routine recorded; floating chart and dream card (round-3 block) not recorded.
     expect(pair("S")).toEqual([null, CHECK]);
     expect(pair("U")).toEqual([CHECK, null]);
     expect(pair("AO")).toEqual([null, CHECK]);
@@ -668,7 +668,7 @@ describe("Hospital reporting workbook booklet columns (G-D7, G-D8)", () => {
 
   it("writes the Before ruler (M) from the earliest-round ruler the query selected", async () => {
     const record = program({ id: activeProgramId, status: PatientProgramStatus.ACTIVE });
-    const cell = await serviceRow({ ...record, serviceOne: { ...record.serviceOne, confidence: { state: "PRESENT", value: { recordedAt, score: 3, roundNumber: 2 } } } });
+    const cell = await serviceRow({ ...record, roundTools: { ...record.roundTools, confidence: { state: "PRESENT", value: { recordedAt, score: 3, roundNumber: 2 } } } });
 
     expect(cell("M9")).toBe(3);
   });

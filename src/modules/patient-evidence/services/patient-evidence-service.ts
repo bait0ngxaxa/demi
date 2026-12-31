@@ -64,9 +64,9 @@ export type PatientEvidenceRemoveResult = {
   removedAt: Date;
 };
 
-/** N4 (ADR-0034): Service 1 completeness reads the associated photo, and the activity photo cannot be replaced. */
-export const PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE =
-  "รูปนี้แนบเป็นหลักฐานของกิจกรรม Service 1 แล้ว จึงลบจากหน้านี้ไม่ได้";
+/** ADR-0034: Round tool completeness reads the associated photo, and the activity photo cannot be replaced. */
+export const PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE =
+  "รูปนี้แนบเป็นหลักฐานของเครื่องมือรายครั้งแล้ว จึงลบจากหน้านี้ไม่ได้";
 export const PATIENT_EVIDENCE_ALREADY_REMOVED_MESSAGE = "รูปหลักฐานนี้ถูกลบไปแล้ว";
 export const PATIENT_EVIDENCE_REMOVAL_CHANGED_MESSAGE = "รูปหลักฐานนี้มีการเปลี่ยนแปลง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง";
 
@@ -256,7 +256,7 @@ export async function createPatientEvidenceArtifact(
       ),
     );
   } catch (error: unknown) {
-    // N5: the transaction may have committed even though the client saw an error (for example a connection lost
+    // ADR-0034: the transaction may have committed even though the client saw an error (for example a connection lost
     // at commit). Look the row up before compensating, so a committed row never loses its object.
     let committed: PatientEvidenceMutationRecord | null;
 
@@ -320,7 +320,7 @@ async function removeInTransaction(
       storageObjectKey: true,
       createdByUserId: true,
       removedAt: true,
-      serviceOneArtifactAssociation: { select: { id: true } },
+      roundToolArtifact: { select: { id: true } },
     },
   });
 
@@ -342,8 +342,8 @@ async function removeInTransaction(
     throw new ConflictError(PATIENT_EVIDENCE_ALREADY_REMOVED_MESSAGE);
   }
 
-  if (artifact.serviceOneArtifactAssociation !== null) {
-    throw new ConflictError(PATIENT_EVIDENCE_SERVICE_ONE_ASSOCIATED_MESSAGE);
+  if (artifact.roundToolArtifact !== null) {
+    throw new ConflictError(PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE);
   }
 
   const updated = await transaction.patientEvidenceArtifact.updateMany({
@@ -385,7 +385,7 @@ async function removeInTransaction(
 }
 
 /**
- * N4 (ADR-0034): soft-removes one evidence photo, then deletes its storage object. The row is kept for attribution
+ * ADR-0034: soft-removes one evidence photo, then deletes its storage object. The row is kept for attribution
  * and hidden from every read path. A storage deletion failure after commit is logged and still answers success,
  * because the photo is already hidden; the leftover object is documented in ADR-0034.
  */

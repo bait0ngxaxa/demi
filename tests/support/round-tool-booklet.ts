@@ -1,9 +1,9 @@
-import type { PatientProgramServiceOneProjection } from "@/modules/patient-program/services/patient-program-service-one-query-service";
+import type { PatientProgramRoundToolProjection } from "@/modules/patient-program/services/patient-program-round-tool-query-service";
 
 const unrecorded = { recorded: false, recordedAt: null, recordedBy: null } as const;
 
 /** G-D2/G-D3/G-D4/G-D13: the booklet records of a round with none of them recorded. */
-export function emptyBookletProjection(): Pick<PatientProgramServiceOneProjection, "healthChoice" | "microHabit" | "myChange" | "planReview"> {
+export function emptyBookletProjection(): Pick<PatientProgramRoundToolProjection, "healthChoice" | "microHabit" | "myChange" | "planReview"> {
   return {
     healthChoice: {
       ...unrecorded,

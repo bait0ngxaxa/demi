@@ -147,7 +147,7 @@ describe("Patient Baseline schemas", () => {
   });
 });
 
-describe("Patient Baseline clinical value limits (N3)", () => {
+describe("Patient Baseline clinical value limits", () => {
   const fields = [
     ["weight", "weight"],
     ["heightCm", "height"],
