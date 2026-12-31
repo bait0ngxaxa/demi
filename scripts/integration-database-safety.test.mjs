@@ -134,13 +134,13 @@ describe("integration reset safety", () => {
     const target = url.replace("postgresql:", "https:");
     const result = spawnSync(process.execPath, [
       "node_modules/vitest/vitest.mjs", "run", "--config", "vitest.integration.config.mts",
-      "tests/integration/foundation.integration.test.ts",
+      "tests/integration/identity-constraints.integration.test.ts",
     ], {
       env: { ...process.env, ...environment, DATABASE_URL: target, DIRECT_URL: target, DEMI_TEST_DATABASE_URL: target },
       encoding: "utf8", windowsHide: true,
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("committed disposable integration target");
-    expect(result.stdout).not.toContain("tests/integration/foundation.integration.test.ts (");
+    expect(result.stdout).not.toContain("tests/integration/identity-constraints.integration.test.ts (");
   });
 });
