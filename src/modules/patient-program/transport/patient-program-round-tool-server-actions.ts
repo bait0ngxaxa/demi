@@ -56,7 +56,7 @@ function mapRoundToolError(error: unknown): {
     if (error.code === "VALIDATION") {
       return {
         code: "INVALID_INPUT",
-        message: "กรุณาตรวจสอบข้อมูลกิจกรรม Service 1 ก่อนบันทึกอีกครั้ง",
+        message: "กรุณาตรวจสอบข้อมูลเครื่องมือรายครั้งก่อนบันทึกอีกครั้ง",
       };
     }
 
@@ -90,7 +90,7 @@ function mapRoundToolError(error: unknown): {
 
   return {
     code: "UNAVAILABLE",
-    message: "ระบบไม่พร้อมบันทึกกิจกรรม Service 1 ในขณะนี้ กรุณาลองใหม่อีกครั้ง",
+    message: "ระบบไม่พร้อมบันทึกเครื่องมือรายครั้งในขณะนี้ กรุณาลองใหม่อีกครั้ง",
   };
 }
 
@@ -115,7 +115,7 @@ function mapRoundToolEvidenceError(error: unknown): {
     if (error.code === "VALIDATION") {
       return {
         code: "INVALID_INPUT",
-        message: "กรุณาตรวจสอบข้อมูลหลักฐาน Service 1 ก่อนบันทึกอีกครั้ง",
+        message: "กรุณาตรวจสอบข้อมูลหลักฐานก่อนบันทึกอีกครั้ง",
       };
     }
 
@@ -149,7 +149,7 @@ function mapRoundToolEvidenceError(error: unknown): {
 
   return {
     code: "UNAVAILABLE",
-    message: "ระบบไม่พร้อมแนบหลักฐาน Service 1 ในขณะนี้ กรุณาลองใหม่อีกครั้ง",
+    message: "ระบบไม่พร้อมแนบหลักฐานในขณะนี้ กรุณาลองใหม่อีกครั้ง",
   };
 }
 

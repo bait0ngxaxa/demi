@@ -269,11 +269,11 @@ function normalizeDatabaseError(error: unknown): ApplicationError {
   }
 
   if (isTransactionConflictError(error)) {
-    return new ConflictError("กิจกรรม Service 1 ถูกบันทึกพร้อมกับคำขออื่น กรุณาตรวจสอบข้อมูลล่าสุด");
+    return new ConflictError("เครื่องมือรายครั้งถูกบันทึกพร้อมกับคำขออื่น กรุณาตรวจสอบข้อมูลล่าสุด");
   }
 
   if (isKnownRequestError(error, "P2003")) {
-    return new ConflictError("ข้อมูลความสัมพันธ์ของกิจกรรม Service 1 ไม่สอดคล้องกัน");
+    return new ConflictError("ข้อมูลความสัมพันธ์ของเครื่องมือรายครั้งไม่สอดคล้องกัน");
   }
 
   return toInfrastructureError("patient-program.patient-program-round-tool-service", error, "Round tool could not be saved");
@@ -552,7 +552,7 @@ async function associateArtifactInTransaction(
     const existingActivity = getArtifactAssociationActivity(existingByArtifact);
 
     if (existingByArtifact.patientProgramId !== patientProgramId) {
-      throw new ConflictError("หลักฐานรูปนี้ถูกผูกกับโปรแกรม Service 1 อื่นแล้ว");
+      throw new ConflictError("หลักฐานรูปนี้ถูกผูกกับโปรแกรมอื่นแล้ว");
     }
 
     if (existingActivity === input.activity) {
@@ -564,14 +564,14 @@ async function associateArtifactInTransaction(
       );
     }
 
-    throw new ConflictError("หลักฐานรูปนี้ถูกผูกกับกิจกรรม Service 1 อื่นแล้ว");
+    throw new ConflictError("หลักฐานรูปนี้ถูกผูกกับเครื่องมืออื่นแล้ว");
   }
 
   assertArtifactActivityInRound(input.activity, input.roundNumber);
   const activityRecord = await findActivityRecord(transaction, input.activity, patientProgramId, input.roundNumber);
 
   if (!activityRecord) {
-    throw new ConflictError("กรุณาบันทึกกิจกรรม Service 1 ก่อนแนบหลักฐานรูป");
+    throw new ConflictError("กรุณาบันทึกเครื่องมือนี้ก่อนแนบหลักฐานรูป");
   }
 
   const existingForActivity = await transaction.patientProgramRoundToolArtifact.findFirst({

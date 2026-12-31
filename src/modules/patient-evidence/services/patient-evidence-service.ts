@@ -66,7 +66,7 @@ export type PatientEvidenceRemoveResult = {
 
 /** N4 (ADR-0034): Round tool completeness reads the associated photo, and the activity photo cannot be replaced. */
 export const PATIENT_EVIDENCE_ROUND_TOOL_ASSOCIATED_MESSAGE =
-  "รูปนี้แนบเป็นหลักฐานของกิจกรรม Service 1 แล้ว จึงลบจากหน้านี้ไม่ได้";
+  "รูปนี้แนบเป็นหลักฐานของเครื่องมือรายครั้งแล้ว จึงลบจากหน้านี้ไม่ได้";
 export const PATIENT_EVIDENCE_ALREADY_REMOVED_MESSAGE = "รูปหลักฐานนี้ถูกลบไปแล้ว";
 export const PATIENT_EVIDENCE_REMOVAL_CHANGED_MESSAGE = "รูปหลักฐานนี้มีการเปลี่ยนแปลง กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง";
 

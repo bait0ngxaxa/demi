@@ -145,7 +145,7 @@ describe("Patient Evidence remove control (N4)", () => {
     const removeAction = vi.fn<RemoveAction>(async () => ({
       status: "ERROR",
       code: "CONFLICT",
-      message: "รูปนี้แนบเป็นหลักฐานของกิจกรรม Service 1 แล้ว จึงลบจากหน้านี้ไม่ได้",
+      message: "รูปนี้แนบเป็นหลักฐานของเครื่องมือรายครั้งแล้ว จึงลบจากหน้านี้ไม่ได้",
     }));
     await mount(removeAction);
 
@@ -153,7 +153,7 @@ describe("Patient Evidence remove control (N4)", () => {
     await typeReason("ผิดคน");
     await confirm();
 
-    expect(dialog().querySelector("[role='alert']")?.textContent).toContain("Service 1");
+    expect(dialog().querySelector("[role='alert']")?.textContent).toContain("เครื่องมือรายครั้ง");
     expect(mocks.refresh).not.toHaveBeenCalled();
   });
 

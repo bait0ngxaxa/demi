@@ -108,7 +108,7 @@ export function PatientSelfProgramDetailView({
 
         <section aria-labelledby="patient-self-round-tools-heading">
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-self-round-tools-heading">
-            ความคืบหน้ากิจกรรม Service 1
+            ความคืบหน้าเครื่องมือรายครั้ง
           </h2>
           <ul className="mt-4 divide-y divide-border border-y border-border">
             {detail.roundTools.map((activity) => (

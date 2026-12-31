@@ -1809,7 +1809,7 @@ export function PatientProgramRoundToolWorkspace({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-xl font-semibold tracking-[-0.02em] text-text" id="patient-program-round-tools-heading">
-            เครื่องมือ Service 1 รายครั้ง
+            เครื่องมือรายครั้ง
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
             บันทึกผ่านการจัดบริการรายครั้ง

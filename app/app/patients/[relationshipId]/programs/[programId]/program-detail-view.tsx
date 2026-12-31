@@ -165,7 +165,7 @@ export function PatientProgramDetailView({
           </p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {[
-              ["program-round-tools", "เครื่องมือ Service 1 รายครั้ง", roundToolRecorded ? "มีบันทึกกิจกรรม" : "ยังไม่มีบันทึกกิจกรรม"],
+              ["program-round-tools", "เครื่องมือรายครั้ง", roundToolRecorded ? "มีบันทึกกิจกรรม" : "ยังไม่มีบันทึกกิจกรรม"],
               ["program-goals", "แผนสุขภาพ", goalPlanOverview.latest ? "มีแผนสุขภาพ" : "ยังไม่มีแผนสุขภาพ"],
               ["program-followups", "การติดตามผล", followupHistory.totalCount > 0 ? "มีบันทึกการติดตามผล" : "ยังไม่มีบันทึกการติดตามผล"],
               ["program-final", "การประเมินสุดท้ายและจบโปรแกรม", finalAssessment.finalAssessment ? "มีบันทึกการประเมินสุดท้าย" : "ยังไม่มีบันทึกการประเมินสุดท้าย"],
@@ -216,7 +216,7 @@ export function PatientProgramDetailView({
         <details className="border-t border-border pt-5">
           <summary className="min-h-11 cursor-pointer content-center font-semibold text-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring">ขอบเขตของโปรแกรม</summary>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
-            โปรแกรมเป็นช่วงการเข้าร่วมหนึ่งรอบ ข้อมูล Service 1 แผนสุขภาพ และการติดตามผลที่บันทึกผ่านเส้นทางนี้
+            โปรแกรมเป็นช่วงการเข้าร่วมหนึ่งรอบ ข้อมูลเครื่องมือรายครั้ง แผนสุขภาพ และการติดตามผลที่บันทึกผ่านเส้นทางนี้
             อยู่ภายใต้โปรแกรมรอบนี้ ข้อมูลผู้ป่วย หลักฐานทั่วไป การประเมิน และนัดหมายยังเป็นข้อมูลคนละขอบเขต
           </p>
         </details>

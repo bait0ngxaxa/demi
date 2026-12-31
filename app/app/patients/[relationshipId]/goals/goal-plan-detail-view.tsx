@@ -80,7 +80,7 @@ export function GoalPlanDetailView({
       <PageHeader
         actions={
           <StatusBadge variant="info">
-            {isProgramRoute ? "Service 2 — แผนสุขภาพและเป้าหมาย" : "แผนสุขภาพ"}
+            {isProgramRoute ? "แผนสุขภาพและเป้าหมาย" : "แผนสุขภาพ"}
           </StatusBadge>
         }
         back={back}

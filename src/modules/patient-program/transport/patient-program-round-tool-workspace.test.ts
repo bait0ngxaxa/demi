@@ -223,7 +223,7 @@ describe("Round tool steps (SR-D8)", () => {
       }),
     );
 
-    expect(markup).toContain("เครื่องมือ Service 1 รายครั้ง");
+    expect(markup).toContain("เครื่องมือรายครั้ง");
     expect(markup).toContain("ครั้งที่ 1");
     expect(markup).toContain("6 / 10");
     expect(markup).toContain(`/app/patients/${relationshipId}/programs/${programId}/rounds/1`);

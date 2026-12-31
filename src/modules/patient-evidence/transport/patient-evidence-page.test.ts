@@ -180,7 +180,7 @@ describe("Patient Evidence page workflow", () => {
     expect(removeControls(removable)[0]?.props).toMatchObject({ artifactId: removable, relationshipId });
     expect(removeControls(notRemovable)).toHaveLength(0);
     expect(removeControls(associated)).toHaveLength(0);
-    expect(containsString(cards.get(associated), "กิจกรรม Service 1")).toBe(true);
-    expect(containsString(cards.get(notRemovable), "กิจกรรม Service 1")).toBe(false);
+    expect(containsString(cards.get(associated), "เครื่องมือรายครั้ง")).toBe(true);
+    expect(containsString(cards.get(notRemovable), "เครื่องมือรายครั้ง")).toBe(false);
   });
 });

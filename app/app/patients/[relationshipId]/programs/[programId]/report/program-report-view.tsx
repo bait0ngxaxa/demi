@@ -487,11 +487,11 @@ function RoundToolSection({
 }): React.JSX.Element {
   return (
     <ReportSection
-      description="กิจกรรม Service 1 ในโปรแกรมนี้"
+      description="เครื่องมือที่บันทึกในแต่ละครั้งของโปรแกรมนี้"
       id="program-report-round-tools"
-      title="บริการครั้งที่ 1 (Service 1)"
+      title="เครื่องมือรายครั้ง"
     >
-      <ul className="grid gap-4 lg:grid-cols-2" aria-label="ข้อมูลบริการครั้งที่ 1">
+      <ul className="grid gap-4 lg:grid-cols-2" aria-label="ข้อมูลเครื่องมือรายครั้ง">
         <RoundToolActivityCard activity={report.roundTools.routine} title="ตารางกิจวัตร (Routine)" />
         <RoundToolActivityCard
           activity={report.roundTools.floatingChart}

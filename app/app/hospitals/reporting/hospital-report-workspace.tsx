@@ -420,12 +420,12 @@ function ServiceProgramBody({
         </section>
 
         <section aria-labelledby={`round-tools-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5 @5xl/workspace:border-l @5xl/workspace:border-t-0 @5xl/workspace:pl-6 @5xl/workspace:pt-0">
-          <h3 className="mb-3 font-semibold text-text" id={`round-tools-${program.patientProgramId}`}>บริการ 1 · รู้จักตัวเอง</h3>
+          <h3 className="mb-3 font-semibold text-text" id={`round-tools-${program.patientProgramId}`}>เครื่องมือรายครั้ง</h3>
           <RoundTool program={program} />
         </section>
 
         <section aria-labelledby={`service-goal-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5">
-          <h3 className="mb-3 font-semibold text-text" id={`service-goal-${program.patientProgramId}`}>บริการ 2 · ทำแผนสุขภาพ</h3>
+          <h3 className="mb-3 font-semibold text-text" id={`service-goal-${program.patientProgramId}`}>แผนสุขภาพและเป้าหมาย</h3>
           {goalPlans.length === 0 ? <p className="text-sm text-text-muted">ไม่มีแผนสุขภาพที่ผูกกับโปรแกรมนี้</p> : (
             <ol className="space-y-4">
               {goalPlans.map((plan) => (
@@ -450,7 +450,7 @@ function ServiceProgramBody({
         </section>
 
         <section aria-labelledby={`service-followup-${program.patientProgramId}`} className="min-w-0 border-t border-border pt-5">
-          <h3 className="mb-3 font-semibold text-text" id={`service-followup-${program.patientProgramId}`}>บริการ 3 เป็นต้นไป · การติดตามผลและความคืบหน้า</h3>
+          <h3 className="mb-3 font-semibold text-text" id={`service-followup-${program.patientProgramId}`}>การติดตามผลและความคืบหน้า</h3>
           {program.followups.items.length === 0 ? <p className="text-sm text-text-muted">ยังไม่มีบันทึกติดตามผลในโปรแกรมนี้</p> : <ol><>{program.followups.items.map((followup) => <ServiceFollowup followup={followup} key={followup.id} />)}</></ol>}
           <FollowupsNotShown allowProgramDetail={allowProgramDetail} program={program} />
         </section>
@@ -690,7 +690,7 @@ export function HospitalReportWorkspace({
             listLabel="จำนวนโปรแกรมที่มีบันทึกกิจกรรมแต่ละประเภท"
             note={serviceProcessNote(page.counts.programs.total)}
             scaleMax={page.counts.programs.total}
-            title="บันทึกกิจกรรมบริการ 1"
+            title="บันทึกเครื่องมือรายครั้ง"
           />
         </div>
         <div className="mt-4">
