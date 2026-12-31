@@ -39,6 +39,8 @@ Professional classifications remain specific: `DOCTOR` → แพทย์, `NUR
 | Patient–OSM assignment | ผู้รับผิดชอบผู้ป่วย / การมอบหมาย อสม. | A change unless the relevant service confirms it. |
 | `PatientProgram` / Program | โปรแกรม | A care-program record groups its existing service and follow-up records; its status does not prove clinical success or completed service. |
 | Goal Plan / `PatientGoalPlan` | แผนสุขภาพ | WB-D4 approves this name for Goal Plan. Do not infer that separately named health-plan artifacts are the same record. |
+| Goal Plan section of a Program | แผนสุขภาพและเป้าหมาย | A second service. Approved by the Product Owner on 2026-12-31; it replaces “Service 2”. |
+| Round tools / `RoundTool` | เครื่องมือรายครั้ง | That every tool belongs to ครั้งที่ 1: each is recorded in the round whose plan lists it. Approved by the Product Owner on 2026-12-31; it replaces “Service 1”. |
 | Caregiver connection | ผู้ดูแลที่เชื่อมไว้ / การเชื่อมต่อกับผู้ดูแล | A data grant. State each accepted sharing permission separately. |
 | Appointment/resource sharing | สิทธิ์ดูนัดหมาย / สิทธิ์ดูข้อมูล [รายการ] | The end of the caregiver connection or access to all clinical information. |
 | Parent/Child Hospital | โรงพยาบาลแม่ข่าย / โรงพยาบาลลูกข่าย | Clinical or patient access beyond the accepted network policy. |
@@ -83,7 +85,6 @@ The following are not resolved by style preference and must not be inferred from
 
 - `PatientGoalPlan` is presented as “แผนสุขภาพ” for the Goal Plan workflow under WB-D4 in `docs/requirements/WB_ALIGNMENT_DECISIONS.md`. This does not resolve whether separately named artifacts such as “แผนสุขภาพดีของฉัน” or health-plan review are the same artifact; do not collapse them without a newer decision.
 - Validated Thai wording and semantics for PAM/PROMs and other clinical instruments, including questions, scales, scoring, and classifications.
-- Approved names for Service 2 and other service artifacts whose meaning is still open in the current canonical requirements.
 - Legal wording supplied by the responsible agency. ADR-0028 describes versioned documents but does not make placeholder legal copy final.
 
 For Baseline and existing Patient classification, retain the current approved field labels and meanings. Do not invent a broader diagnosis or clinical interpretation.

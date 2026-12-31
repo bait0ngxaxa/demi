@@ -51,6 +51,7 @@ Delivery status:
 - **Program:** one course of care on a patient relationship, `ACTIVE` or `COMPLETED`.
 - **Round** (ครั้งที่ N): one service round of a Program. Rounds 1–6 follow the customer's booklet guideline; staff may add rounds up to 12 (`src/modules/patient-program-rounds/domain/round-catalog.ts`).
 - **Plan item:** one task of a round's stored plan: a guideline step or a custom item. It is done, skipped with a reason, or removed softly ([ADR-0022](./adr/0022-plan-driven-service-rounds.md)).
+- **Round tool** (เครื่องมือรายครั้ง, `RoundTool`): one of the eight booklet tools, recorded in the round whose plan lists it. "Service 1" is its retired name.
 - **Follow-up** (การติดตาม, `PatientFollowup`): the measured result against a Goal Plan. Inside a Program it belongs to rounds 3 and later, and Follow-up 1 is round 3 (`toProgramRoundNumber`).
 - **Baseline / Final Assessment:** the starting and closing state of a Program.
 - **Three services:** คัดกรอง, ติดตาม and เสริมพลังใจ. They are native to DEMI, and a patient may request each at any ACTIVE Hospital that cares for them ([ADR-0029](./adr/0029-native-patient-services.md)).
