@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getServerEnv } from "@/lib/env/server";
 import { ValidationError } from "@/shared/errors/application-error";
 
-import { workforceContactPhoneSchema } from "../schemas/workforce-schemas";
+import { workforceContactPhoneSchema } from "../schemas/workforce-person-schemas";
 
 import type { WorkforceBulkProvisionInput } from "../schemas/workforce-schemas";
 

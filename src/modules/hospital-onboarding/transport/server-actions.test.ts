@@ -16,6 +16,7 @@ import {
   initialHospitalOnboardingReviewActionState,
   initialHospitalOnboardingSubmitActionState,
 } from "./action-state";
+import { PASSWORD_BLOCKLISTED_MESSAGE } from "@/modules/auth/domain/password-policy-copy";
 import { OnboardingHospitalSearchRateLimitedError } from "../services/onboarding-hospital-service";
 import { HospitalOnboardingSubmissionRateLimitedError } from "../services/hospital-onboarding-service";
 import {
@@ -216,6 +217,14 @@ describe("hospital onboarding Server Action", () => {
       },
     });
     expect(mocks.submit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a common password", { password: "password123", passwordConfirmation: "password123" }, { password: PASSWORD_BLOCKLISTED_MESSAGE }],
+    ["a common password in the confirmation only", { passwordConfirmation: "password123" }, { passwordConfirmation: "กรุณายืนยันรหัสผ่านให้ตรงกัน" }],
+  ])("keeps the password wording for %s", async (_case, values, fieldErrors) => {
+    expect(await submitHospitalOnboardingAction(initialHospitalOnboardingSubmitActionState, createSubmissionFormData(values)))
+      .toMatchObject({ status: "ERROR", code: "INVALID_INPUT", fieldErrors });
   });
 });
 

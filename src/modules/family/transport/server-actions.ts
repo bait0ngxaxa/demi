@@ -21,12 +21,11 @@ import {
   withdrawOwnCaregiverRelationship,
 } from "../services/caregiver-relationship-service";
 import {
-  ADD_CAREGIVER_VISIBLE_FIELDS,
   addCaregiverFormSchema,
   caregiverInvitationIdSchema,
-  caregiverInvitationTokenSchema,
   caregiverRelationshipIdSchema,
 } from "../schemas/caregiver-relationship-schemas";
+import { ADD_CAREGIVER_VISIBLE_FIELDS, caregiverInvitationTokenSchema } from "../schemas/caregiver-form-schemas";
 import type {
   CaregiverInvitationPreviewActionState,
   CreateCaregiverInvitationActionState,

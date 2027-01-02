@@ -43,9 +43,9 @@ import {
   caregiverInvitationIdSchema,
   caregiverRelationshipIdSchema,
   createCaregiverInvitationInputSchema,
-  caregiverInvitationTokenSchema,
   updateCaregiverRelationshipLabelInputSchema,
 } from "../schemas/caregiver-relationship-schemas";
+import { caregiverInvitationTokenSchema } from "../schemas/caregiver-form-schemas";
 import {
   activatableInvitationSelect,
   activateCaregiverRelationship,

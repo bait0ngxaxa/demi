@@ -14,7 +14,7 @@ import { Select } from "@/components/ui/select";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { ActivationPresentation } from "@/components/workforce/activation-presentation";
 import { thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
-import { hospitalMemberProvisionSchema } from "@/modules/workforce/schemas/workforce-schemas";
+import { hospitalMemberProvisionSchema } from "@/modules/workforce/schemas/workforce-person-schemas";
 import type { WorkforceHospital } from "@/modules/workforce/services/workforce-service";
 import {
   initialWorkforceActivationActionState,
@@ -171,6 +171,7 @@ export function WorkforceNewWorkspace({
   /** Changes whenever the running check no longer matches the screen, so its answer is dropped. */
   const checkRef = useRef(0);
   const [delivery, setDelivery] = useState<Delivery>("REMOTE");
+  /** The person of the national ID in `draft`, kept while that ID, the kind and the Hospital stay the same. */
   const [created, setCreated] = useState<WorkforceProvisionResultState | null>(null);
   const [outcome, setOutcome] = useState<"LATER" | "INVITED" | "EXISTING" | null>(null);
   const [handoff, setHandoff] = useState<Handoff | null>(null);
@@ -233,24 +234,38 @@ export function WorkforceNewWorkspace({
         setOutcome("EXISTING");
         return;
       }
-      if (result.accountStatus === "ACTIVE" || result.accountStatus === "INVITED" || result.relationshipStatus === "INVITED") {
-        setOutcome("INVITED");
-        return;
-      }
-      if (formString(formData, "delivery") === "LATER") {
-        setOutcome("LATER");
-        return;
-      }
-
-      const mode = formString(formData, "delivery") === "ASSISTED" ? "ASSISTED" : "REMOTE";
-      handoffContext.current = { maskedName: maskName(draft) };
-      const activationForm = new FormData();
-      activationForm.set("userId", result.userId);
-      activationForm.set("targetHospitalId", result.hospitalId);
-      activationForm.set("kind", result.kind);
-      (mode === "ASSISTED" ? assisted.action : remote.action)(activationForm);
+      deliver(result, formData);
     },
   });
+
+  /** Shows the result for a person whom this screen added, or issues the chosen link. Nothing is added here. */
+  function deliver(result: WorkforceProvisionResultState, formData: FormData): void {
+    if (result.accountStatus === "ACTIVE" || result.accountStatus === "INVITED" || result.relationshipStatus === "INVITED") {
+      setOutcome("INVITED");
+      return;
+    }
+    if (formString(formData, "delivery") === "LATER") {
+      setOutcome("LATER");
+      return;
+    }
+
+    const mode = formString(formData, "delivery") === "ASSISTED" ? "ASSISTED" : "REMOTE";
+    handoffContext.current = { maskedName: maskName(draft) };
+    const activationForm = new FormData();
+    activationForm.set("userId", result.userId);
+    activationForm.set("targetHospitalId", result.hospitalId);
+    activationForm.set("kind", result.kind);
+    (mode === "ASSISTED" ? assisted.action : remote.action)(activationForm);
+  }
+
+  /** After a refused link, the person is already added: only the delivery is repeated. */
+  function submitDelivery(formData: FormData): void {
+    if (created && created.hospitalId === selectedHospitalId && created.kind === kind) {
+      if (!provisionSession.locked && !activationSession.locked) deliver(created, formData);
+      return;
+    }
+    provision.action(formData);
+  }
 
   function dropCheck(): void {
     checkRef.current += 1;
@@ -314,14 +329,18 @@ export function WorkforceNewWorkspace({
   function updateDraft(field: keyof Draft, value: string): void {
     setDraft((current) => ({ ...current, [field]: value }));
     setDetailErrors((current) => ({ ...current, [field]: undefined }));
-    if (field === "nationalId") setExistingHref(null);
+    if (field === "nationalId") {
+      setExistingHref(null);
+      setCreated(null);
+    }
   }
 
-  // Another Hospital, or leaving the page, makes the running check meaningless.
+  // Another Hospital, or leaving the page, makes the running check and the added person meaningless.
   useEffect(() => {
     return () => {
       checkRef.current += 1;
       setChecking(false);
+      setCreated(null);
     };
   }, [selectedHospitalId]);
 
@@ -337,7 +356,9 @@ export function WorkforceNewWorkspace({
     : `/app/workforce?hospitalId=${encodeURIComponent(selectedHospitalId)}&tab=pending`;
   // A refusal of the details is shown at their fields in step 2.
   const failureState = provision.state.status === "ERROR" && !detailErrorsOf(provision.state) ? provision.state : null;
-  const activationFailure = remote.state.status === "ERROR" ? remote.state : assisted.state.status === "ERROR" ? assisted.state : null;
+  // The latest attempt only: a retry may use the other delivery choice.
+  const activationState = activationSession.latest?.state;
+  const activationFailure = activationState?.status === "ERROR" ? activationState : null;
   const readyForProvision = kind !== null && Object.keys(findDetailErrors(kind, draft)).length === 0;
 
   return (
@@ -407,7 +428,7 @@ export function WorkforceNewWorkspace({
               <legend className="text-lg font-semibold">เลือกประเภทผู้ปฏิบัติงาน</legend>
               {([ ["HOSPITAL_MEMBER", "เจ้าหน้าที่โรงพยาบาล"], ["OSM", "อสม."] ] as const).map(([value, label]) => (
                 <label className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-control border px-4 py-3 ${kind === value ? "border-action-primary bg-brand-soft" : "border-border bg-surface"}`} key={value}>
-                  <input checked={kind === value} name="workforce-kind" onChange={() => setKind(value)} type="radio" value={value} />
+                  <input checked={kind === value} name="workforce-kind" onChange={() => { setKind(value); setCreated(null); }} type="radio" value={value} />
                   <span className="font-semibold">{label}</span>
                 </label>
               ))}
@@ -452,7 +473,7 @@ export function WorkforceNewWorkspace({
             <div className="mt-5">
               <h2 className="text-lg font-semibold">เลือกวิธีส่งมอบ</h2>
               <p className="mt-1 text-sm text-muted">{maskName(draft)}</p>
-              <form action={provision.action} className="mt-4 space-y-3" onSubmit={submitPreservingInput(provision.action)}>
+              <form action={submitDelivery} className="mt-4 space-y-3" onSubmit={(event) => submitPreservingInput(submitDelivery)(event)}>
                 <input name="targetHospitalId" type="hidden" value={selectedHospitalId} />
                 <input name="kind" type="hidden" value={kind ?? ""} />
                 <input name="givenName" type="hidden" value={draft.givenName} />

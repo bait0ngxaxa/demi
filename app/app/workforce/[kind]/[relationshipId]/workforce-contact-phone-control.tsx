@@ -10,7 +10,7 @@ import { dispatchFormDataPreservingInput } from "@/components/ui/mutation-action
 import { Panel } from "@/components/ui/panel";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { useDialogFormDraft } from "@/components/ui/use-dialog-form-draft";
-import { workforceContactPhoneSchema } from "@/modules/workforce/schemas/workforce-schemas";
+import { workforceContactPhoneSchema } from "@/modules/workforce/schemas/workforce-person-schemas";
 import { updateWorkforceContactPhoneAction, type WorkforceContactPhoneActionState } from "@/modules/workforce/transport/server-actions";
 import { classifyWorkforceState, formString, standardNotice, useScopedMutation, useScopedMutationSession, workforceStateMessage } from "../../scoped-mutation";
 

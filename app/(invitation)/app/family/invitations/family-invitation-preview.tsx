@@ -23,7 +23,7 @@ import {
   caregiverAccountClaimResponseSchema,
   caregiverInvitationTokenSchema,
   type CaregiverAccountClaimShapeField,
-} from "@/modules/family/schemas/caregiver-relationship-schemas";
+} from "@/modules/family/schemas/caregiver-form-schemas";
 import {
   acceptCaregiverInvitationAction,
   previewCaregiverInvitationAction,

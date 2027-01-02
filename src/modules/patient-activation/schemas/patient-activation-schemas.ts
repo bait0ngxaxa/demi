@@ -9,9 +9,9 @@ import {
 } from "@/modules/legal/schemas/legal-schemas";
 import { textMaxLengthMessage } from "@/shared/forms/field-errors";
 
+import { PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH, PATIENT_ACTIVATION_NAME_MAX_LENGTH } from "./patient-activation-limits";
+
 export const patientActivationTokenSchema = z.string().trim().min(1).max(256);
-export const PATIENT_ACTIVATION_NAME_MAX_LENGTH = 120;
-export const PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH = 64;
 
 export const patientActivationRequestSchema = z
   .object({

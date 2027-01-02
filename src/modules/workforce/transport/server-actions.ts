@@ -24,13 +24,11 @@ import {
 
 import { WorkforceAlreadyInHospitalError } from "../domain/workforce-already-in-hospital-error";
 import {
-  hospitalMemberProvisionSchema,
   workforceContactPhoneUpdateSchema,
   hospitalMembershipProfessionUpdateSchema,
   hospitalMembershipTransitionSchema,
   hospitalOwnerGovernanceMutationSchema,
   osmRelationshipTransitionSchema,
-  osmProvisionSchema,
   workforceActivationCompletionSchema,
   workforceCredentialCompletionSchema,
   workforceExistingCheckSchema,
@@ -38,10 +36,14 @@ import {
   workforceKindSchema,
   workforcePasswordResetRequestSchema,
   WORKFORCE_BULK_MAX_ROWS,
-  WORKFORCE_PERSON_FIELDS,
   type WorkforceExistingCheckInput,
   type WorkforceKind,
 } from "../schemas/workforce-schemas";
+import {
+  hospitalMemberProvisionSchema,
+  osmProvisionSchema,
+  WORKFORCE_PERSON_FIELDS,
+} from "../schemas/workforce-person-schemas";
 import {
   completeWorkforceActivation,
   completeWorkforcePasswordReset,

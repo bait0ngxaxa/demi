@@ -9,10 +9,18 @@ vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "Mozilla/5.0", "x-real-ip": "203.0.113.7" }) }));
+vi.mock("@/modules/legal/transport/legal-request", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/legal/transport/legal-request")>()),
+  getRequestLegalChannel: async () => "FAX",
+}));
 vi.mock("@/modules/hospital-onboarding/transport/server-actions", () => ({
   submitHospitalOnboardingAction: vi.fn(),
   searchOnboardingHospitalsAction: vi.fn(),
 }));
+
+import { MALFORMED_FORM_MESSAGE } from "@/shared/forms/field-errors";
+import { MALFORMED_FORM_EVENT } from "@/shared/forms/invalid-form-refusal";
 
 import { HospitalOnboardingForm } from "./onboarding-form";
 import type { OnboardingHospitalOption } from "./hospital-groups";
@@ -354,5 +362,24 @@ describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(message);
     expect(container.querySelector<HTMLInputElement>('[name="givenName"]')?.value).toBe("สมชาย");
     expect(container.querySelector("form")).not.toBeNull();
+  });
+
+  it("says that the system is at fault when the server refuses something that is not on the form", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const actual = await vi.importActual<typeof import("@/modules/hospital-onboarding/transport/server-actions")>(
+      "@/modules/hospital-onboarding/transport/server-actions",
+    );
+    vi.mocked(submitHospitalOnboardingAction).mockImplementation(actual.submitHospitalOnboardingAction);
+    renderForm(hospitalOptions());
+    await fillValidOnboardingForm();
+
+    await submitOnboardingForm();
+    await vi.waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain(MALFORMED_FORM_MESSAGE));
+
+    expect(container.querySelector('[aria-invalid="true"]')).toBeNull();
+    expect(log.mock.calls).toEqual([
+      [MALFORMED_FORM_EVENT, { scope: "hospital-onboarding.submit", issues: [{ code: "invalid_value", path: "channel" }] }],
+    ]);
+    log.mockRestore();
   });
 });

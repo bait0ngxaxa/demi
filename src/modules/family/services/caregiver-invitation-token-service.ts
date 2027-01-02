@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { ValidationError } from "@/shared/errors/application-error";
 
-import { caregiverInvitationTokenSchema } from "../schemas/caregiver-relationship-schemas";
+import { caregiverInvitationTokenSchema } from "../schemas/caregiver-form-schemas";
 
 export type CaregiverInvitationCredential = {
   plaintextToken: string;

@@ -11,7 +11,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
 import { isPasswordPolicyIssueCode, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
 import { PASSWORD_POLICY_HINT, PASSWORD_PROVIDER_POLICY_MESSAGE, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
-import { accountRecoveryTokenSchema } from "@/modules/account-security/schemas/account-security-schemas";
+import { accountRecoveryTokenSchema } from "@/modules/account-security/schemas/account-recovery-token-schema";
 import { initializeLineAccountLiff } from "../line-recovery-panel";
 import { PasswordInput } from "@/components/ui/password-input";
 
