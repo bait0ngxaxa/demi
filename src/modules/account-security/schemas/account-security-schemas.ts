@@ -4,6 +4,8 @@ import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema"
 import { passwordLoginIdentifierSchema } from "@/modules/auth/schemas/login-schema";
 import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
 
+import { accountRecoveryTokenSchema } from "./account-recovery-token-schema";
+
 export const authenticatedPasswordChangeSchema = z
   .object({
     currentPassword: z.string().min(1).max(128),
@@ -37,11 +39,6 @@ export const accountRecoveryIssueSchema = z
       });
     }
   });
-
-export const accountRecoveryTokenSchema = z
-  .string()
-  .length(43)
-  .regex(/^[A-Za-z0-9_-]{43}$/u);
 
 export const mediatedPasswordResetModeSchema = z.enum(["IN_PERSON", "ONLINE"]);
 export const storedCredentialRecoveryVerificationMethodSchema = z.enum([

@@ -6,7 +6,8 @@ import {
   appointmentCreateRequestSchema,
   appointmentRescheduleRequestSchema,
 } from "@/modules/appointments/schemas/appointment-schemas";
-import { ADD_CAREGIVER_VISIBLE_FIELDS, addCaregiverFormSchema } from "@/modules/family/schemas/caregiver-relationship-schemas";
+import { addCaregiverFormSchema } from "@/modules/family/schemas/caregiver-relationship-schemas";
+import { ADD_CAREGIVER_VISIBLE_FIELDS } from "@/modules/family/schemas/caregiver-form-schemas";
 import {
   followupCreateRequestSchema,
   followupProgramCreateRequestSchema,
@@ -43,7 +44,11 @@ import {
   PATIENT_SERVICE_REQUEST_CONFIRM_FIELDS,
   patientServiceRequestConfirmSchema,
 } from "@/modules/patient-service-requests/schemas/patient-service-request-schemas";
-import { hospitalMemberProvisionSchema, osmProvisionSchema, WORKFORCE_PERSON_FIELDS } from "@/modules/workforce/schemas/workforce-schemas";
+import {
+  hospitalMemberProvisionSchema,
+  osmProvisionSchema,
+  WORKFORCE_PERSON_FIELDS,
+} from "@/modules/workforce/schemas/workforce-person-schemas";
 import { FieldValidationError, ValidationError } from "@/shared/errors/application-error";
 
 import {

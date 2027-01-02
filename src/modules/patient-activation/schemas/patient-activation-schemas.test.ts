@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH,
-  PATIENT_ACTIVATION_NAME_MAX_LENGTH,
   patientActivationLookupSchema,
 } from "./patient-activation-schemas";
+import { PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH, PATIENT_ACTIVATION_NAME_MAX_LENGTH } from "./patient-activation-limits";
 
 const targetHospitalId = "11111111-1111-4111-8111-111111111111";
 

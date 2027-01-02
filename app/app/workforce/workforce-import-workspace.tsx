@@ -19,7 +19,12 @@ import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
-import { PROFESSION_MISSING_MESSAGE, WORKFORCE_CONTACT_PHONE_MISSING_MESSAGE, WORKFORCE_PERSON_FIELDS, workforceContactPhoneSchema } from "@/modules/workforce/schemas/workforce-schemas";
+import {
+  PROFESSION_MISSING_MESSAGE,
+  WORKFORCE_CONTACT_PHONE_MISSING_MESSAGE,
+  WORKFORCE_PERSON_FIELDS,
+  workforceContactPhoneSchema,
+} from "@/modules/workforce/schemas/workforce-person-schemas";
 import { initialWorkforceBulkActionState, type WorkforceBulkActionState } from "@/modules/workforce/transport/action-state";
 import { provisionWorkforceBulkAction } from "@/modules/workforce/transport/server-actions";
 import type { WorkforceHospital, WorkforceListResult, WorkforceListRow } from "@/modules/workforce/services/workforce-service";

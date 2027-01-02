@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { caregiverAccountClaimResponseSchema } from "@/modules/family/schemas/caregiver-relationship-schemas";
+import { caregiverAccountClaimResponseSchema } from "@/modules/family/schemas/caregiver-form-schemas";
 import { UnauthenticatedError } from "@/shared/errors/application-error";
 
 const mocks = vi.hoisted(() => ({ actor: vi.fn(), create: vi.fn() }));

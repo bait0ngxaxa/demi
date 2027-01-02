@@ -2,7 +2,7 @@ import type { CaregiverInvitationStatus, CaregiverResource } from "@prisma/clien
 
 import type { FieldErrors } from "@/shared/forms/field-errors";
 
-import type { AddCaregiverField } from "../schemas/caregiver-relationship-schemas";
+import type { AddCaregiverField } from "../schemas/caregiver-form-schemas";
 
 /** AF-5: what accepting will share; hospital names only for the signed-in, identity-matched invitee. */
 export type CaregiverInvitationRequestedSharingView = {

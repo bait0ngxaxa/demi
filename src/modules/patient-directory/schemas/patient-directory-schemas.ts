@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { selfRegistrationListFilterSchema } from "@/modules/self-registration/domain/self-registration-schemas";
+import { selfRegistrationListFilterSchema } from "@/modules/self-registration/domain/self-registration-list-filter";
 
 export const PATIENT_DIRECTORY_PAGE_SIZE = 25;
 export const PATIENT_DIRECTORY_NAME_MAX_LENGTH = 120;

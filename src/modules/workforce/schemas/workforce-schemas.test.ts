@@ -3,13 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { legalAcceptanceFixture } from "../../../../tests/support/legal-fixtures";
 
+import { workforceReleaseSchema, workforceActivationCompletionSchema } from "./workforce-schemas";
 import {
   hospitalMemberProvisionSchema,
-  workforceReleaseSchema,
   workforceContactPhoneSchema,
   osmProvisionSchema,
-  workforceActivationCompletionSchema,
-} from "./workforce-schemas";
+} from "./workforce-person-schemas";
 
 const targetHospitalId = "11111111-1111-4111-8111-111111111111";
 const checksumInvalidNationalId = "1111111111111";

@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import { getPrisma } from "@/lib/db/prisma";
 import { getLineLiffId, isLineFlexMessagesEnabled } from "@/lib/env/server";
-import { accountRecoveryTokenSchema, linePasswordRecoveryRequestSchema } from "@/modules/account-security/schemas/account-security-schemas";
+import { accountRecoveryTokenSchema } from "@/modules/account-security/schemas/account-recovery-token-schema";
+import { linePasswordRecoveryRequestSchema } from "@/modules/account-security/schemas/account-security-schemas";
 import {
   completeLinePasswordRecovery,
   confirmLinePasswordRecoveryDelivery,

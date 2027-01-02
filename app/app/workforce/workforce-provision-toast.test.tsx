@@ -513,3 +513,92 @@ describe("a national ID that is already on the list of this Hospital", () => {
     expect(mocks.assistedAction).not.toHaveBeenCalled();
   });
 });
+
+describe("a refused link for a person whom this screen has just added", () => {
+  const refusal = { status: "ERROR", code: "CONFIGURATION", message: "ไม่สามารถสร้างลิงก์เปิดใช้งานได้ในขณะนี้" };
+  const assistedRefusal = { status: "ERROR", code: "CONFLICT", message: "เริ่มการช่วยเปิดใช้งานไม่ได้" };
+
+  async function addWithRefusedLink(): Promise<void> {
+    mocks.remoteAction.mockResolvedValueOnce(refusal);
+    render();
+    await stepToDelivery();
+    await submitDelivery();
+    expect(mocks.staffAction).toHaveBeenCalledOnce();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(refusal.message);
+  }
+
+  it("repeats only the link, for the added person", async () => {
+    await addWithRefusedLink();
+    await submitDelivery();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    expect(mocks.staffAction).toHaveBeenCalledOnce();
+    expect(mocks.remoteAction).toHaveBeenCalledTimes(2);
+    const form = mocks.remoteAction.mock.calls[1]?.[1] as FormData;
+    expect(Object.fromEntries(form)).toEqual({ userId: USER_ID, targetHospitalId: HOSPITAL_ID, kind: "HOSPITAL_MEMBER" });
+    expect(document.querySelector<HTMLInputElement>("dialog[open] input[readonly]")?.value).toBe(ACTIVATION_URL);
+    expect(container.textContent).not.toContain("ไม่ได้เพิ่มซ้ำ");
+  });
+
+  it("follows another delivery choice and shows only its own refusal", async () => {
+    await addWithRefusedLink();
+    mocks.assistedAction.mockResolvedValueOnce(assistedRefusal);
+    await chooseDelivery("ASSISTED");
+    await submitDelivery();
+    expect(mocks.assistedAction).toHaveBeenCalledOnce();
+    expect([...container.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent)).toEqual([assistedRefusal.message]);
+
+    await chooseDelivery("LATER");
+    await submitDelivery();
+    expect(container.textContent).toContain("เพิ่มรายชื่อแล้ว · รอเปิดใช้งาน");
+    expect(mocks.staffAction).toHaveBeenCalledOnce();
+    expect(mocks.remoteAction).toHaveBeenCalledOnce();
+  });
+
+  it("stays locked when the outcome of the link is unknown", async () => {
+    mocks.remoteAction.mockResolvedValueOnce({ status: "ERROR", code: "UNAVAILABLE", message: "ระบบไม่พร้อม" });
+    render();
+    await stepToDelivery();
+    await submitDelivery();
+    expect(button("ยืนยันและดำเนินการ").disabled).toBe(true);
+
+    const form = container.querySelector("form");
+    await act(async () => { form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(mocks.staffAction).toHaveBeenCalledOnce();
+    expect(mocks.remoteAction).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain("ยังยืนยันผลการออกลิงก์ไม่ได้");
+  });
+
+  it("adds a new person after the national ID changes", async () => {
+    await addWithRefusedLink();
+    await act(async () => button("ย้อนกลับ").click());
+    await act(async () => setValue(inputFor("เลขบัตรประชาชน"), "1101700203450"));
+    await act(async () => button("ถัดไป").click());
+    await submitDelivery();
+
+    expect(mocks.staffAction).toHaveBeenCalledTimes(2);
+    expect((mocks.staffAction.mock.calls[1]?.[1] as FormData).get("nationalId")).toBe("1101700203450");
+  });
+
+  it("adds a new person after the kind changes", async () => {
+    await addWithRefusedLink();
+    await act(async () => button("ย้อนกลับ").click());
+    await act(async () => button("ย้อนกลับ").click());
+    await act(async () => container.querySelector<HTMLInputElement>('input[value="OSM"]')?.click());
+    await act(async () => button("ถัดไป").click());
+    await act(async () => button("ถัดไป").click());
+    await submitDelivery();
+    expect(mocks.osmAction).toHaveBeenCalledOnce();
+  });
+
+  it("adds a new person after the Hospital changes", async () => {
+    await addWithRefusedLink();
+    const other = { ...hospital, id: "44444444-4444-4444-8444-444444444444", name: "โรงพยาบาลอื่น" };
+    await act(async () => root.render(
+      <WorkforceNewWorkspace hospitals={[hospital, other]} selectedHospitalId={other.id} initialKind={null} initialStep={1} />,
+    ));
+    await submitDelivery();
+    expect(mocks.staffAction).toHaveBeenCalledTimes(2);
+    expect((mocks.staffAction.mock.calls[1]?.[1] as FormData).get("targetHospitalId")).toBe(other.id);
+  });
+});

@@ -57,7 +57,6 @@ import {
   replacePasswordAndRevokeRecoverySessions,
 } from "../adapters/supabase-account-security-provider";
 import {
-  accountRecoveryTokenSchema,
   mediatedPasswordResetCompletionSchema,
   mediatedPasswordResetIssueSchema,
   mediatedPasswordResetSearchSchema,
@@ -67,6 +66,7 @@ import {
   type MediatedPasswordResetTargetContext,
   type MediatedPasswordResetTargetKind,
 } from "../schemas/account-security-schemas";
+import { accountRecoveryTokenSchema } from "../schemas/account-recovery-token-schema";
 import { createAccountRecoveryToken, hashAccountRecoveryToken } from "./account-recovery-token-service";
 import { notifyPasswordChangeLineBindings } from "./password-change-notification";
 import {

@@ -1,8 +1,5 @@
-import type {
-  HospitalMemberProvisionInput,
-  WorkforceActivationMode,
-  WorkforceKind,
-} from "../schemas/workforce-schemas";
+import type { WorkforceActivationMode, WorkforceKind } from "../schemas/workforce-schemas";
+import type { HospitalMemberProvisionInput } from "../schemas/workforce-person-schemas";
 
 export type WorkforceProvisionResultState = {
   kind: WorkforceKind;

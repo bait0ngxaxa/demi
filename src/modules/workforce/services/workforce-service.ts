@@ -94,15 +94,12 @@ import {
 import {
   workforceReleaseSchema,
   workforceContactPhoneUpdateSchema,
-  hospitalMemberProvisionSchema,
-  osmProvisionSchema,
   workforceExistingCheckSchema,
   workforceActivationCompletionSchema,
   workforceActivationRequestSchema,
   workforceActivationSlipRequestSchema,
   workforceActivationTokenSchema,
   workforceBulkProvisionSchema,
-  workforceTargetHospitalIdSchema,
   workforcePasswordResetRequestSchema,
   workforceDetailRequestSchema,
   hospitalMembershipProfessionUpdateSchema,
@@ -110,12 +107,10 @@ import {
   hospitalOwnerGovernanceMutationSchema,
   osmRelationshipTransitionSchema,
   workforceListSchema,
-  type HospitalMemberProvisionInput,
   type HospitalMembershipProfessionUpdateInput,
   type HospitalMembershipTransitionInput,
   type HospitalOwnerGovernanceMutationInput,
   type OsmRelationshipTransitionInput,
-  type OsmProvisionInput,
   type WorkforceActivationCompletionInput,
   type WorkforceCredentialCompletionInput,
   type WorkforceActivationRequestInput,
@@ -126,6 +121,13 @@ import {
   type WorkforceKind,
   type WorkforceListInput,
 } from "../schemas/workforce-schemas";
+import {
+  hospitalMemberProvisionSchema,
+  osmProvisionSchema,
+  workforceTargetHospitalIdSchema,
+  type HospitalMemberProvisionInput,
+  type OsmProvisionInput,
+} from "../schemas/workforce-person-schemas";
 import {
   generateWorkforceActivationCredential,
   getWorkforceActivationExpiry,

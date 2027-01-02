@@ -9,6 +9,7 @@ import { passwordIssueMessage, passwordPolicyMessage } from "@/modules/auth/doma
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import { trustedClientIpAddress } from "@/shared/http/trusted-client-ip";
 import type { ServerSearchPageResult } from "@/shared/search/server-search-result";
 import {
@@ -203,11 +204,16 @@ export async function submitHospitalOnboardingAction(
   });
 
   if (!parsed.success) {
+    const fieldErrors = getSubmissionFieldErrors(parsed.error.issues);
+    // Nothing on the form is wrong, so the request itself was built wrong: say so and log it.
+    if (Object.keys(fieldErrors).length === 0) {
+      return { status: "ERROR", ...toInvalidFormRefusal("hospital-onboarding.submit", parsed.error, []) };
+    }
     return {
       status: "ERROR",
       code: "INVALID_INPUT",
       message: "กรุณาตรวจสอบข้อมูลที่กรอกให้ถูกต้อง",
-      fieldErrors: getSubmissionFieldErrors(parsed.error.issues),
+      fieldErrors,
     };
   }
 

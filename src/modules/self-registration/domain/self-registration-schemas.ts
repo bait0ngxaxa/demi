@@ -5,7 +5,6 @@ import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schema
 import { legalAcceptanceInputSchema, legalChannelSchema } from "@/modules/legal/schemas/legal-schemas";
 
 export const SELF_REGISTRATION_CAPABILITY_TTL_MS = 10 * 60 * 1000;
-export const selfRegistrationListFilterSchema = z.enum(["ALL", "SELF_REGISTERED"]);
 
 export const selfRegistrationRelationshipSchema = z.object({
   kind: z.enum(["HOSPITAL_MEMBER", "OSM", "PATIENT"]),

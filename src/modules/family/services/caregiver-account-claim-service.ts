@@ -48,11 +48,11 @@ import {
   type PublicSelfRegistrationRateLimiter,
 } from "@/modules/self-registration/services/public-self-registration-rate-limit";
 
+import { caregiverAccountClaimInputSchema } from "../schemas/caregiver-relationship-schemas";
 import {
-  caregiverAccountClaimInputSchema,
   caregiverAccountClaimShapeFieldSchema,
   type CaregiverAccountClaimShapeField,
-} from "../schemas/caregiver-relationship-schemas";
+} from "../schemas/caregiver-form-schemas";
 import { FAMILY_DELEGATION_ACCEPTANCE_CONTRACT_VERSION } from "./caregiver-relationship-service";
 import { hashCaregiverInvitationToken } from "./caregiver-invitation-token-service";
 import {

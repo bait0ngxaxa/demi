@@ -23,7 +23,7 @@ import type { PatientActivationScope } from "@/modules/patient-activation/servic
 import {
   PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH,
   PATIENT_ACTIVATION_NAME_MAX_LENGTH,
-} from "@/modules/patient-activation/schemas/patient-activation-schemas";
+} from "@/modules/patient-activation/schemas/patient-activation-limits";
 import {
   findPatientActivationCandidatesAction,
 } from "@/modules/patient-activation/transport/server-actions";

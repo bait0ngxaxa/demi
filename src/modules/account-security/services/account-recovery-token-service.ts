@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 
-import { accountRecoveryTokenSchema } from "../schemas/account-security-schemas";
+import { accountRecoveryTokenSchema } from "../schemas/account-recovery-token-schema";
 
 export function createAccountRecoveryToken(): string {
   const token = randomBytes(32).toString("base64url");

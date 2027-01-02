@@ -56,7 +56,7 @@ import {
   RELATIONSHIP_LABEL_MISSING_MESSAGE,
   RELATIONSHIP_LABEL_OTHER_MISSING_MESSAGE,
   type AddCaregiverField,
-} from "@/modules/family/schemas/caregiver-relationship-schemas";
+} from "@/modules/family/schemas/caregiver-form-schemas";
 import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
 
 import { familyHealthSummaryHref } from "./members/family-health-summary-href";
