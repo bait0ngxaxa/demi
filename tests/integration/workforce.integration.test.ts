@@ -1192,7 +1192,7 @@ describe("Workforce workflow (PostgreSQL)", () => {
 });
 
 describe("A national ID already on the list of the Hospital (PostgreSQL)", () => {
-  const nationalId = nationalIds.lifecycleProjection;
+  const nationalId = nationalIds.staff;
   const statuses = [MembershipStatus.PROVISIONED, MembershipStatus.INVITED, MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED];
   const accountOf = (status: MembershipStatus): UserStatus => status === MembershipStatus.PROVISIONED ? UserStatus.PROVISIONED : UserStatus.ACTIVE;
   const staffInput = (hospitalId: string) => ({
