@@ -53,8 +53,8 @@ Nothing.
 
 ## Watch list
 
-- **H-43, Hospital bulk registration:** it queries row by row inside a 5-second transaction. Keep files at 30 rows or fewer; a failure saves nothing. Fix only when an operator needs larger files.
-- **H-44, patient import:** one request handles the whole file. Keep files at 50 rows or fewer; after a timeout the same file can be sent again, and saved rows are reported as existing. Fix only when an operator needs larger files.
+- **H-43, Hospital bulk registration:** it queries row by row inside a 5-second transaction. Keep files at 30 rows or fewer, which the page recommends but does not enforce; a failure saves nothing. Fix only when an operator needs larger files.
+- **H-44, patient import:** one request handles the whole file. Keep files at 50 rows or fewer, which the page recommends but does not enforce; after a timeout the same file can be sent again, and saved rows are reported as existing. Fix only when an operator needs larger files.
 - **Care-tracking list at 1024–1279 px:** the status column is about 80 px wide, so badges can stack up to four lines (`app/app/services/care-tracking-workspace-view.tsx`). Fix only if staff report it.
 - **TypeScript stays on 5.x:** the installed `typescript-eslint` accepts versions below 6.1, and the AST guard tests import the compiler API. Try 7.x only when both support it.
 - **Intermittent test failures:** integration `P2028` in the 500-patient assignment test and "Worker forks emitted error" in `assets.test.ts`. Capture the exit code and log if either returns.

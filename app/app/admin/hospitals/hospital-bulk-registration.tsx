@@ -20,6 +20,10 @@ import { ScrollRegion } from "@/components/ui/scroll-region";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import {
+  HOSPITAL_BULK_REGISTRATION_LIMIT,
+  HOSPITAL_BULK_REGISTRATION_RECOMMENDED_ROWS,
+} from "@/modules/hospital-governance/domain/hospital-registration-limits";
+import {
   initialHospitalBulkRegistrationActionState,
   type HospitalBulkRegistrationActionState,
   type HospitalBulkRegistrationPreviewRowState,
@@ -159,7 +163,10 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
     <Panel aria-labelledby="bulk-hospital-heading">
       <h2 className="text-xl font-semibold tracking-[-0.02em]" id="bulk-hospital-heading">นำเข้าโรงพยาบาลแม่ข่ายจากไฟล์</h2>
       <p className="mt-2 text-sm leading-6 text-text-muted">
-        ทุกรายการจะเป็นแม่ข่ายในสถานะรอขึ้นทะเบียน นำเข้าได้ครั้งละไม่เกิน 200 รายการ รพ.สต. และหน่วยบริการลูกข่ายให้แม่ข่ายสร้างเอง
+        ทุกรายการจะเป็นแม่ข่ายในสถานะรอขึ้นทะเบียน รพ.สต. และหน่วยบริการลูกข่ายให้แม่ข่ายสร้างเอง
+      </p>
+      <p className="mt-1 text-sm leading-6 text-text-muted">
+        {`รองรับสูงสุด ${HOSPITAL_BULK_REGISTRATION_LIMIT} แห่งต่อไฟล์ แนะนำให้นำเข้าครั้งละไม่เกิน ${HOSPITAL_BULK_REGISTRATION_RECOMMENDED_ROWS} แห่ง เพื่อลดโอกาสที่การนำเข้าจะใช้เวลานานเกินไป`}
       </p>
       <div className="mt-4 rounded-control border border-border bg-surface-muted/50 p-4 text-sm leading-6 text-text">
         <p className="font-semibold">วิธีเตรียมไฟล์</p>

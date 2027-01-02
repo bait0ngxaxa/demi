@@ -51,6 +51,8 @@ import {
 import {
   createPatientImportTemplateDownloadPath,
   createPatientImportTemplateFilename,
+  PATIENT_IMPORT_RECOMMENDED_ROWS,
+  PATIENT_IMPORT_TEMPLATE_MAX_DATA_ROWS,
   PATIENT_IMPORT_TEMPLATE_MISMATCH_MESSAGE,
 } from "@/modules/patient-provisioning/import/patient-import-template-contract";
 import {
@@ -1376,7 +1378,9 @@ export function PatientProvisioningWorkspace({
                   </Button>
                 ) : null}
               </div>
-              <p className="text-xs text-muted">รองรับสูงสุด 500 รายการต่อไฟล์</p>
+              <p className="text-xs leading-5 text-muted">
+                {`รองรับสูงสุด ${PATIENT_IMPORT_TEMPLATE_MAX_DATA_ROWS} รายการต่อไฟล์ แนะนำให้นำเข้าครั้งละไม่เกิน ${PATIENT_IMPORT_RECOMMENDED_ROWS} รายการ เพื่อให้ตรวจสอบผลได้สะดวกและลดโอกาสหมดเวลา`}
+              </p>
             </div>
           </div>
         ) : null}

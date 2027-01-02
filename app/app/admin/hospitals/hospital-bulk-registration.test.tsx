@@ -376,3 +376,21 @@ describe("a finished registration", () => {
     expect(container.textContent).not.toContain(successText);
   });
 });
+
+describe("the size of a Hospital file", () => {
+  it("shows the limit and the recommended size before a file is chosen", () => {
+    render();
+    expect(container.textContent).toContain("รองรับสูงสุด 200 แห่งต่อไฟล์");
+    expect(container.textContent).toContain("แนะนำให้นำเข้าครั้งละไม่เกิน 30 แห่ง");
+  });
+
+  it("does not refuse a valid file above the recommended size", async () => {
+    render();
+    const rows = Array.from({ length: 31 }, (_, index) => ({ ...okRow(`โรงพยาบาล ${index + 1}`), rowNumber: index + 2 }));
+    await chooseAndCheck(previewOf("31 rows", rows));
+    expect(findButton(container, "เพิ่ม 31 แห่ง").disabled).toBe(false);
+    mocks.register.mockResolvedValueOnce(appliedWith(firstNonce, 31));
+    await register();
+    expect(container.textContent).toContain(`31 ${successText}`);
+  });
+});
