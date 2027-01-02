@@ -138,6 +138,8 @@ Operator CLI ────────────────────┘
 
 - `runSerializableTransaction` is the only Serializable runner and `src/lib/db/transaction-error.ts` the only classifier ([ADR-0043](./adr/0043-transaction-retry-policy.md)). Read authority and state inside the callback, and write the audit event in the same transaction.
 - A user-visible create carries a submission nonce, so that a retry returns the first result.
+- **Outcome of a write:** a validation, permission, session, conflict or not-found error saved nothing. An infrastructure or unknown error proves nothing (`isUnconfirmedOutcome`): the answer is `UNAVAILABLE` and the page shows an unknown outcome, never a failure. A cache refresh that fails after a commit leaves the save confirmed (`refreshAfterCommit`). H-54 in the [HANDOFF](./HANDOFF.md) lists what does not follow this yet.
+- **Feedback belongs to its submission.** Messages, confirmations and the resend describe the request they came from, and disappear when the user starts another one. An unresolved request keeps its payload and nonce and locks the form until an answer proves the result. A late answer never replaces a newer draft.
 - History is ended, removed softly or superseded, not deleted. Database triggers guard append-only and frozen records.
 - Audit metadata, logs and LINE payloads carry no national ID, password, token, phone number, free-text reason or health value.
 - Row Level Security is on for every table and has no policies: only the server's database role reads data.

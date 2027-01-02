@@ -41,8 +41,10 @@ export type HospitalBulkRegistrationPreviewRowState = {
 
 export type HospitalBulkRegistrationActionState =
   | { status: "IDLE" }
-  | { status: "ERROR"; message: string }
+  /** UNAVAILABLE, from a registration: the Hospitals may have been saved. */
+  | { status: "ERROR"; message: string; code?: Extract<HospitalNetworkActionState, { status: "ERROR" }>["code"] }
   | { status: "PREVIEW"; csvText: string; submissionNonce: string; rows: HospitalBulkRegistrationPreviewRowState[]; message: string | null }
-  | { status: "APPLIED"; submissionNonce: string; count: number; replayed: boolean; completedAt: number };
+  /** `refreshFailed`: saved, but the page may still show the old list and nonce. */
+  | { status: "APPLIED"; submissionNonce: string; count: number; replayed: boolean; completedAt: number; refreshFailed?: true };
 
 export const initialHospitalBulkRegistrationActionState: HospitalBulkRegistrationActionState = { status: "IDLE" };

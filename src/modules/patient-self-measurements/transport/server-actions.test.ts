@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ConflictError, FieldValidationError, ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, FieldValidationError, ForbiddenError, InfrastructureError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 
 const mocked = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -162,5 +162,52 @@ describe("a refused self-measurement names the field", () => {
     expect(log).toHaveBeenCalledOnce();
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/ค่าลับ|71\.25/u);
     log.mockRestore();
+  });
+});
+
+describe("the outcome of a self-measurement write", () => {
+  const actions = [
+    ["create", createOwnPatientSelfMeasurementAction, mocked.create, "บันทึกแล้ว"],
+    ["delete", deleteOwnPatientSelfMeasurementAction, mocked.remove, "ลบรายการแล้ว"],
+  ] as const;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocked.actor.mockResolvedValue({ userId: "patient" });
+    mocked.create.mockResolvedValue({ outcome: "CREATED" });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(actions)("a failed refresh after a confirmed %s stays a success, and the write runs once", async (_name, action, service, message) => {
+    mocked.revalidate.mockImplementation(() => { throw new Error("cache failure"); });
+    expect(await action({ status: "IDLE" }, measurementForm)).toEqual({ status: "SUCCESS", message, refreshFailed: true });
+    expect(service).toHaveBeenCalledOnce();
+    expect(console.error).toHaveBeenCalledOnce();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("cache failure");
+  });
+
+  it("says that a replayed entry was already saved", async () => {
+    mocked.create.mockResolvedValue({ outcome: "REPLAY" });
+    expect(await createOwnPatientSelfMeasurementAction({ status: "IDLE" }, measurementForm)).toEqual({ status: "SUCCESS", message: "บันทึกรายการนี้ไว้แล้ว" });
+  });
+
+  it.each(actions.flatMap(([name, action, service]) => [
+    [name, "an infrastructure error", action, service, new InfrastructureError()],
+    [name, "an unknown error", action, service, new Error("private detail")],
+  ] as const))("%s with %s is open, and never called a failure", async (_operation, _name, action, service, error) => {
+    service.mockRejectedValue(error);
+    const result = await action({ status: "IDLE" }, measurementForm);
+    expect(result).toMatchObject({ status: "ERROR", code: "UNAVAILABLE", message: expect.stringContaining("ยังยืนยันผล") });
+    expect(JSON.stringify(result)).not.toMatch(/ลองใหม่|private detail/u);
+    expect(mocked.revalidate).not.toHaveBeenCalled();
+  });
+
+  it.each(actions)("a known refusal of %s is not open", async (_name, action, service) => {
+    for (const error of [new ConflictError(), new ForbiddenError(), new UnauthenticatedError(), new ValidationError()]) {
+      service.mockRejectedValueOnce(error);
+      expect(await action({ status: "IDLE" }, measurementForm)).not.toMatchObject({ code: "UNAVAILABLE" });
+    }
   });
 });

@@ -11,7 +11,9 @@ import {
   dispatchFormDataPreservingInput,
   useMutationActionState,
   withConnectionFailure,
+  withUnavailableAsUnknown,
 } from "@/components/ui/mutation-action-state";
+import { InPlaceRefreshButton } from "@/components/ui/in-place-refresh";
 import { notify } from "@/components/ui/notify";
 import { Panel } from "@/components/ui/panel";
 import { ScrollRegion } from "@/components/ui/scroll-region";
@@ -38,6 +40,8 @@ const previewFile = withConnectionFailure<HospitalBulkRegistrationActionState, F
   () => ({ status: "ERROR", message: connectionFailureMessage }),
 );
 
+const registerFile = withUnavailableAsUnknown(applyHospitalBulkRegistrationAction);
+
 const BLOCKING = new Set<HospitalBulkRegistrationPreviewRowState["status"]>(["INVALID"]);
 
 function SimilarMatches({ row }: { row: HospitalBulkRegistrationPreviewRowState }): React.JSX.Element | null {
@@ -58,6 +62,11 @@ function SimilarMatches({ row }: { row: HospitalBulkRegistrationPreviewRowState 
 type CheckedFile = { fileName: string | null; answer: HospitalBulkRegistrationActionState };
 /** The answer to registering one checked file. */
 type Registration = { file: CheckedFile | null; answer: HospitalBulkRegistrationActionState };
+
+/** An ended session or a missing permission is answered before the server looks for the saved registration. */
+function provesNothing({ answer }: Registration): boolean {
+  return answer.status === "ERROR" && answer.code === "FORBIDDEN";
+}
 
 const noFile: CheckedFile = { fileName: null, answer: initialHospitalBulkRegistrationActionState };
 const noRegistration: Registration = { file: null, answer: initialHospitalBulkRegistrationActionState };
@@ -93,12 +102,13 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
   const [registration, registerDispatch, registering, unresolved, resendRegistration] = useMutationActionState(
     async (_previous: Registration, { file, formData }: { file: CheckedFile; formData: FormData }): Promise<Registration> => {
       try {
-        return { file, answer: await applyHospitalBulkRegistrationAction(initialHospitalBulkRegistrationActionState, formData) };
+        return { file, answer: await registerFile(initialHospitalBulkRegistrationActionState, formData) };
       } finally {
         inFlight.current = false;
       }
     },
     noRegistration,
+    { provesNothing },
   );
 
   useEffect(() => {
@@ -233,7 +243,7 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
               {registering ? "กำลังเพิ่ม..." : `เพิ่ม ${rows.length.toLocaleString("th-TH")} แห่ง`}
             </Button>
           </fieldset>
-          {outcome?.status === "ERROR" && !locked ? <Alert className="mt-3" role="alert" variant="danger">{outcome.message}</Alert> : null}
+          {outcome?.status === "ERROR" && (!locked || (unresolved && !registering && outcome.code === "FORBIDDEN")) ? <Alert className="mt-3" role="alert" variant="danger">{outcome.message}</Alert> : null}
           <UnknownOutcomeAlert active={unresolved} className="mt-3" recovery={{ kind: "resend", onResend: resendRegistration, resending: registering }} />
         </form>
       ) : null}
@@ -246,7 +256,12 @@ export function HospitalBulkRegistration({ submissionNonce }: { submissionNonce:
               ? "ไฟล์นี้ถูกนำเข้าไปแล้ว ระบบไม่ได้เพิ่มซ้ำ"
               : `เพิ่มโรงพยาบาลแม่ข่าย ${outcome.count.toLocaleString("th-TH")} แห่งแล้ว ผู้รับผิดชอบสมัครใช้งานผ่านหน้าขึ้นทะเบียนได้ทันที`}
           </p>
-          {nonceUsed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
+          {nonceUsed && outcome.refreshFailed ? (
+            <>
+              <p className="mt-1">ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาโหลดข้อมูลก่อนนำเข้าไฟล์ถัดไป</p>
+              <InPlaceRefreshButton className="mt-3" size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
+            </>
+          ) : nonceUsed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
         </Alert>
       ) : null}
     </Panel>

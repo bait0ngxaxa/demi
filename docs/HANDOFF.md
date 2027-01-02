@@ -42,6 +42,7 @@ Nothing.
 | H-35 | Decide on column-level encryption for LINE user IDs, free-text notes, phone, address and birth date. | Supabase already encrypts at rest. | Product Owner |
 | H-37 | Keep or delete `BUSINESS_FLOW_GAP_CANONICAL.md` (295 KB). | Undecided whether it is delivery evidence. | Product Owner |
 | H-48 | Decide whether a form must survive "sign out all other devices". Today that device goes to `/login` on the next save and loses the form; nothing is saved. | Browser check in PR #162, follow-up and goal plan forms: the provider session is gone, the Supabase client deletes the cookies inside the action, and Next.js re-renders the page. Affects any Server Action form. A single revoked device or deleted cookies keep the form. | Engineering |
+| H-54 | Use `refreshAfterCommit` and `isUnconfirmedOutcome` in the other Server Actions. | About 30 action files still refresh the cache inside the `try` of the write, for example `run` in `hospital-service-areas/transport/server-actions.ts`. A refresh that fails after the commit is then answered as an error, in some of them with "try again". Found by reading; no case is recorded. | Engineering |
 
 ## Waiting on others
 

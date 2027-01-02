@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConflictError, ForbiddenError, InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { UNCONFIRMED_SAVE_MESSAGE } from "@/shared/errors/unconfirmed-outcome";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
 const { getActor, saveEmail, setAppointmentPreference, setMedicationPreference } = vi.hoisted(() => ({
@@ -23,7 +24,9 @@ vi.mock("../services/contact-setting-service", () => ({ updateOwnContactEmail: s
 import { saveOwnContactEmailAction, setAppointmentLineNotificationsAction, setMedicationLineRemindersAction } from "./server-actions";
 
 const actor = { userId: "synthetic-user" };
-const genericMessage = "บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่";
+const refusedMessage = "บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่";
+// The preference may have been saved: the answer never says that it was not.
+const unconfirmed = { status: "ERROR", code: "UNAVAILABLE", message: UNCONFIRMED_SAVE_MESSAGE };
 
 const actions = [
   {
@@ -79,29 +82,35 @@ describe.each(actions)("$scope", ({ action, service, scope, lineMessage }) => {
 
   it("sanitizes and reports a raw database failure under the action scope", async () => {
     service.mockRejectedValue(new Error("sensitive database detail"));
-    expect(await action(false)).toEqual({ status: "ERROR", message: genericMessage });
+    expect(await action(false)).toEqual(unconfirmed);
     expect(console.error).toHaveBeenCalledOnce();
     expect(console.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ scope }));
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("sensitive database detail");
   });
 
-  it("uses the generic message for an infrastructure error", async () => {
+  it("leaves the outcome of an infrastructure error open", async () => {
     service.mockRejectedValue(new InfrastructureError("sensitive infrastructure detail"));
-    expect(await action(true)).toEqual({ status: "ERROR", message: genericMessage });
+    expect(await action(true)).toEqual(unconfirmed);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("answers a conflict, which saved nothing, as an ordinary refusal", async () => {
+    service.mockRejectedValue(new ConflictError());
+    expect(await action(true)).toEqual({ status: "ERROR", message: refusedMessage });
     expect(console.error).not.toHaveBeenCalled();
   });
 
   it("does not report a service-converted infrastructure failure twice", async () => {
     const error = toInfrastructureError("preference-service", new Error("sensitive database detail"));
     service.mockRejectedValue(error);
-    expect(await action(true)).toEqual({ status: "ERROR", message: genericMessage });
+    expect(await action(true)).toEqual(unconfirmed);
     expect(console.error).toHaveBeenCalledOnce();
     expect(console.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ scope: "preference-service" }));
   });
 
   it("sanitizes and reports an unexpected authentication lookup failure", async () => {
     getActor.mockRejectedValue(new Error("sensitive auth provider detail"));
-    expect(await action(true)).toEqual({ status: "ERROR", message: genericMessage });
+    expect(await action(true)).toEqual(unconfirmed);
     expect(service).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledOnce();
     expect(console.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ scope }));

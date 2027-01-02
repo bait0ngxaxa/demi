@@ -12,6 +12,7 @@ type ContactResult =
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn<(input: ContactInput) => Promise<ContactResult>>(),
+  setReminders: vi.fn(),
   notify: {
     success: vi.fn<(message: string) => void>(),
     error: vi.fn<(message: string) => void>(),
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/modules/account-settings/transport/server-actions", () => ({
   saveOwnContactEmailAction: mocks.save,
+  setMedicationLineRemindersAction: mocks.setReminders,
 }));
 vi.mock("@/components/ui/notify", () => ({ notify: mocks.notify }));
 
@@ -338,5 +340,33 @@ describe("ContactSettingsForm keeps the draft and the answer together", () => {
     expect(email().value).toBe("draft@example.test");
     expect(mocks.notify.success).not.toHaveBeenCalled();
     expect(mocks.notify.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("the medication reminder preference", () => {
+  const section = (): HTMLElement => query<HTMLElement>('[aria-labelledby="medication-line-reminder-heading"]');
+  async function turnOn(): Promise<void> {
+    act(() => root.render(createElement(ContactSettingsForm, {
+      initial: { email: null, version: 0 },
+      patient: { appointment: { enabled: false, canEnable: true }, medication: { enabled: false, canEnable: true } },
+    })));
+    await act(async () => section().querySelector("button")?.click());
+  }
+
+  it("asks for a reload, and offers no other try, when the outcome is open", async () => {
+    mocks.setReminders.mockResolvedValue({ status: "ERROR", code: "UNAVAILABLE", message: "ข้อความจากระบบ" });
+    await turnOn();
+    expect(section().textContent).toContain("ยังยืนยันผลรายการนี้ไม่ได้");
+    expect(section().textContent).not.toContain("ข้อความจากระบบ");
+    expect(section().textContent).toContain("สถานะ: ปิด");
+    expect(section().querySelectorAll<HTMLButtonElement>("button")[1]?.disabled).toBe(true);
+  });
+
+  it("shows a known refusal and allows another try", async () => {
+    mocks.setReminders.mockResolvedValue({ status: "ERROR", message: "กรุณาตรวจสอบการเชื่อม LINE" });
+    await turnOn();
+    expect(section().textContent).toContain("กรุณาตรวจสอบการเชื่อม LINE");
+    expect(section().textContent).not.toContain("ยังยืนยันผลรายการนี้ไม่ได้");
+    expect(section().querySelector<HTMLButtonElement>("button")?.disabled).toBe(false);
   });
 });

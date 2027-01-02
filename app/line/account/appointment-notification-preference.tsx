@@ -1,15 +1,16 @@
 "use client";
 
-import { useMutationActionState } from "@/components/ui/mutation-action-state";
+import { useState } from "react";
+
+import { useMutationActionState, withUnavailableAsUnknown } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
-
-
 import {
   setAppointmentLineNotificationPreferenceAction,
   type AppointmentLineNotificationPreferenceActionState,
 } from "@/modules/appointments/transport/appointment-line-notification-actions";
 
 const initialState: AppointmentLineNotificationPreferenceActionState = { status: "IDLE" };
+const savePreference = withUnavailableAsUnknown(setAppointmentLineNotificationPreferenceAction);
 
 export type AppointmentNotificationPreferenceView = {
   enabled: boolean;
@@ -21,12 +22,17 @@ export function AppointmentNotificationPreference({
 }: {
   initial: AppointmentNotificationPreferenceView;
 }): React.JSX.Element {
+  // The last confirmed answer: a later refusal must not bring back the value from before it.
+  const [confirmed, setConfirmed] = useState<AppointmentNotificationPreferenceView | null>(null);
   const [state, formAction, pending, unknownOutcome] = useMutationActionState(
-    setAppointmentLineNotificationPreferenceAction,
+    async (previous: AppointmentLineNotificationPreferenceActionState, formData: FormData) => {
+      const answer = await savePreference(previous, formData);
+      if (answer.status === "SUCCESS") setConfirmed({ enabled: answer.enabled, canEnable: answer.canEnable });
+      return answer;
+    },
     initialState,
   );
-  const enabled = state.status === "SUCCESS" ? state.enabled : initial.enabled;
-  const canEnable = state.status === "SUCCESS" ? state.canEnable : initial.canEnable;
+  const { enabled, canEnable } = confirmed ?? initial;
 
   return (
     <section
@@ -48,12 +54,12 @@ export function AppointmentNotificationPreference({
           เชื่อมบัญชี LINE ก่อน จึงจะเปิดการแจ้งเตือนได้
         </p>
       ) : null}
-      {state.status === "ERROR" ? (
+      {state.status === "ERROR" && !unknownOutcome ? (
         <p className="mt-4 rounded-control bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
           {state.message}
         </p>
       ) : null}
-      {state.status === "SUCCESS" ? (
+      {state.status === "SUCCESS" && !unknownOutcome ? (
         <p className="mt-4 text-sm text-success" role="status" aria-live="polite">
           {state.enabled ? "เปิดการแจ้งเตือนแล้ว" : "ปิดการแจ้งเตือนแล้ว"}
         </p>

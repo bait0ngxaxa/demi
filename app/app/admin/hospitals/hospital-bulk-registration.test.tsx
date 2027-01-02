@@ -250,6 +250,32 @@ describe("a registration with an unknown outcome", () => {
     expect(fileInput().disabled).toBe(false);
   });
 
+  it("covers an UNAVAILABLE answer, which does not prove that nothing was saved", async () => {
+    render();
+    await chooseAndCheck(fileA);
+    mocks.register.mockResolvedValueOnce({ status: "ERROR", code: "UNAVAILABLE", message: "ข้อความจากระบบ" });
+    await register();
+    expect(container.textContent).toContain(unknownHeading);
+    expect(container.textContent).not.toContain("ข้อความจากระบบ");
+    expect(fileInput().disabled).toBe(true);
+  });
+
+  it("stays unknown when the resend meets an ended session, and says so", async () => {
+    await loseAnswer();
+    mocks.register.mockResolvedValueOnce({ status: "ERROR", code: "FORBIDDEN", message: "หมดเวลาเข้าสู่ระบบ" });
+    clickButton(container, "ตรวจสอบผลของรายการ");
+    await settleForm();
+    expect(container.textContent).toContain("หมดเวลาเข้าสู่ระบบ");
+    expect(container.textContent).toContain(unknownHeading);
+    expect(fileInput().disabled).toBe(true);
+
+    mocks.register.mockResolvedValueOnce(appliedWith(firstNonce, 1, true));
+    clickButton(container, "ตรวจสอบผลของรายการ");
+    await settleForm();
+    expect(sent(2)).toEqual(sent(0));
+    expect(container.textContent).not.toContain(unknownHeading);
+  });
+
   it("does not repeat an earlier refusal next to the unknown outcome", async () => {
     render();
     await chooseAndCheck(fileA);
@@ -321,6 +347,22 @@ describe("a finished registration", () => {
     await register();
     expect(sent(1)).toEqual([["csvText", "name\nโรงพยาบาล ข\n"], ["submissionNonce", secondNonce]]);
     expect(mocks.notify.success).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers a refresh when the saved Hospitals could not be loaded", async () => {
+    render();
+    await chooseAndCheck(fileA);
+    mocks.register.mockResolvedValueOnce({ ...appliedWith(firstNonce, 1), refreshFailed: true } as HospitalBulkRegistrationActionState);
+    await register();
+    expect(container.textContent).toContain(successText);
+    expect(container.textContent).toContain("ยังโหลดข้อมูลล่าสุดไม่ได้");
+    expect(fileInput().disabled).toBe(true);
+    clickButton(container, "โหลดข้อมูลล่าสุด");
+    expect(mocks.refresh).toHaveBeenCalledTimes(2);
+
+    render(secondNonce);
+    expect(container.textContent).not.toContain("ยังโหลดข้อมูลล่าสุดไม่ได้");
+    expect(fileInput().disabled).toBe(false);
   });
 
   it("does not describe a later file that could not be read", async () => {

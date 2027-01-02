@@ -19,10 +19,14 @@ export const connectionFailureMessage = "เชื่อมต่อระบบ
  * `resendUnconfirmed` dispatches the exact payload of the unconfirmed request again, so its
  * submission identity (nonce, expected version, natural key) is unchanged. It is only offered
  * where the server deduplicates that identity; it never runs on its own.
+ *
+ * `provesNothing` names the answers the server gives before it looks for the saved result, such as an ended session.
+ * After a resend they say nothing about the first request, so the state is shown and the outcome stays unknown.
  */
 export function useMutationActionState<State, Payload>(
   action: (state: Awaited<State>, payload: Payload) => State | Promise<State>,
   initialState: Awaited<State>,
+  options: { provesNothing?: (state: Awaited<State>) => boolean } = {},
 ): [
   state: Awaited<State>,
   dispatch: (payload: Payload) => void,
@@ -35,6 +39,7 @@ export function useMutationActionState<State, Payload>(
   const [state, dispatch, pending] = useActionState<State, Payload>(async (previous, payload): Promise<Awaited<State>> => {
     try {
       const next = await action(previous, payload);
+      if (unconfirmedPayload.current?.payload === payload && options.provesNothing?.(next)) return next;
       unconfirmedPayload.current = null;
       setUnknownOutcome(false);
       return next;

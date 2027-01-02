@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
@@ -8,8 +8,9 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, inputClassName } from "@/components/ui/input";
+import { InPlaceRefreshButton } from "@/components/ui/in-place-refresh";
 import { PageHeader } from "@/components/ui/page-header";
-import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState, withUnavailableAsUnknown } from "@/components/ui/mutation-action-state";
 import { clinicalFieldRule, FormErrorSummary, useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PatientSelfSessionExpiredAlert } from "../patient-self-session-expired-alert";
@@ -28,6 +29,13 @@ import {
 import { PatientSelfMeasurementRecordCard } from "./patient-self-measurement-values";
 
 const idle: PatientSelfMeasurementActionState = { status: "IDLE" };
+const createMeasurement = withUnavailableAsUnknown(createOwnPatientSelfMeasurementAction);
+const deleteMeasurement = withUnavailableAsUnknown(deleteOwnPatientSelfMeasurementAction);
+
+/** An ended session, a missing permission or a conflict is answered without looking at the first request. */
+function provesNothing(state: PatientSelfMeasurementActionState): boolean {
+  return state.status === "ERROR" && state.recovery === "CRITICAL";
+}
 
 const NUMBER_FIELDS = [
   { name: "weight", kind: "weight", label: "น้ำหนัก (กก.)", step: "0.1" },
@@ -72,7 +80,7 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
     formData: FormData,
   ): Promise<PatientSelfMeasurementActionState> => {
     try {
-      const result = await createOwnPatientSelfMeasurementAction(previous, formData);
+      const result = await createMeasurement(previous, formData);
       const submissionId = activeSubmissionId.current;
       if (submissionId !== null && result.status !== "IDLE") setSettledResult({ submissionId, result });
       if (result.status === "SUCCESS") {
@@ -85,7 +93,7 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       requestInFlight.current = false;
     }
   }, []);
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState(trackedAction, idle);
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState(trackedAction, idle, { provesNothing });
   const fieldErrors = useFieldErrors<PatientSelfMeasurementVisibleField>({
     atLeastOne: VALUE_FIELDS,
     bloodPressure: { systolic: "systolicBloodPressure", diastolic: "diastolicBloodPressure" },
@@ -96,11 +104,14 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
   const currentOutcome = currentSubmissionId === null || (
     settledResult?.submissionId === currentSubmissionId && settledResult.result === state
   );
-  const currentError = state.status === "ERROR" && currentOutcome ? state : null;
+  // The conflict answer says that nothing was saved, which a resend cannot know.
+  const currentError = state.status === "ERROR" && currentOutcome && !(unknownOutcome && state.code === "CONFLICT") ? state : null;
   const currentSuccess = state.status === "SUCCESS" && currentOutcome && (
     currentSubmissionId === null || draftSignature === confirmedPayload
   ) ? state : null;
   const nonceConsumed = consumedNonce === nonce;
+  // Saved, but no new nonce arrived with the answer: the next record needs a refresh of the page.
+  const needsRefresh = nonceConsumed && state.status === "SUCCESS" && state.refreshFailed === true;
   const sameConfirmedDraft = Boolean(
     currentSuccess && currentSubmissionId !== null && draftSignature === confirmedPayload,
   );
@@ -191,7 +202,12 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
         <div role="status">
           <Alert role="none" variant="success">
             <p>{currentSuccess?.message ?? "บันทึกข้อมูลที่ส่งก่อนหน้าแล้ว"}</p>
-            {nonceConsumed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
+            {needsRefresh ? (
+              <>
+                <p className="mt-1">ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาโหลดข้อมูลก่อนบันทึกรายการถัดไป</p>
+                <InPlaceRefreshButton className="mt-3" size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
+              </>
+            ) : nonceConsumed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
           </Alert>
         </div>
       ) : null}
@@ -200,7 +216,7 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
         <Button onClick={startNewRecord} type="button" variant="ghost">เริ่มบันทึกครั้งใหม่</Button>
       ) : (
         <Button disabled={pending || unknownOutcome || nonceConsumed || sameConfirmedDraft} loading={pending} type="submit">
-          {pending ? "กำลังบันทึก..." : nonceConsumed ? "กำลังเตรียมรายการถัดไป..." : "บันทึก"}
+          {pending ? "กำลังบันทึก..." : nonceConsumed && !needsRefresh ? "กำลังเตรียมรายการถัดไป..." : "บันทึก"}
         </Button>
       )}
     </form>
@@ -208,7 +224,24 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
 }
 
 function DeleteForm({ measurementId }: { measurementId: string }): React.JSX.Element {
-  const [state, action, pending] = useMutationActionState(deleteOwnPatientSelfMeasurementAction, idle);
+  const [state, action, pending] = useMutationActionState(deleteMeasurement, idle);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const refreshFailed = state.status === "SUCCESS" && state.refreshFailed === true;
+
+  useEffect(() => {
+    if (refreshFailed) resultRef.current?.focus();
+  }, [refreshFailed]);
+
+  // The refreshed list no longer has this record. Until it arrives, the record cannot be deleted again.
+  if (state.status === "SUCCESS") {
+    return (
+      <div className="focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" ref={resultRef} role="status" tabIndex={-1}>
+        <p className="text-sm text-text">{refreshFailed ? `${state.message} แต่ยังโหลดข้อมูลล่าสุดไม่ได้` : state.message}</p>
+        {refreshFailed ? <InPlaceRefreshButton className="mt-3" size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton> : null}
+      </div>
+    );
+  }
+
   return (
     <ConfirmableActionForm
       action={action}
@@ -217,7 +250,7 @@ function DeleteForm({ measurementId }: { measurementId: string }): React.JSX.Ele
         description: "ลบได้ภายใน 24 ชั่วโมงหลังบันทึก",
         confirmLabel: "ลบรายการ",
       }}
-      outcome={state.status === "SUCCESS" ? "success" : state.status === "ERROR" ? "error" : "idle"}
+      outcome={state.status === "ERROR" ? "error" : "idle"}
       pending={pending}
       resultKey={state}
     >

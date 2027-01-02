@@ -86,6 +86,26 @@ describe("explicit appointment notification consent", () => {
     expect(container.querySelector('button[type="submit"]')?.getAttribute("disabled")).not.toBeNull();
   });
 
+  it("treats an UNAVAILABLE answer as an open outcome, not as a failed save", async () => {
+    mocks.save.mockResolvedValue({ status: "ERROR", code: "UNAVAILABLE", message: "ข้อความจากระบบ" });
+    await act(async () => root.render(<AppointmentNotificationPreference initial={{ enabled: false, canEnable: true }} />));
+    await act(async () => container.querySelector("button")?.click());
+    expect(container.textContent).toContain("ยังยืนยันผลรายการนี้ไม่ได้");
+    expect(container.textContent).not.toContain("ข้อความจากระบบ");
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  });
+
+  it("keeps the confirmed preference when the next change is refused", async () => {
+    mocks.save.mockResolvedValueOnce({ status: "SUCCESS", enabled: true, canEnable: true });
+    mocks.save.mockResolvedValueOnce({ status: "ERROR", message: "บันทึกไม่สำเร็จ" });
+    await act(async () => root.render(<AppointmentNotificationPreference initial={{ enabled: false, canEnable: true }} />));
+    await act(async () => container.querySelector("button")?.click());
+    await act(async () => container.querySelector("button")?.click());
+    expect(mocks.save.mock.calls[1]?.[1].get("enabled")).toBe("false");
+    expect(container.textContent).toContain("สถานะ: เปิด");
+    expect(container.querySelector<HTMLInputElement>('input[name="enabled"]')?.value).toBe("false");
+  });
+
   it("does not allow enabling without an eligible binding", async () => {
     await act(async () => root.render(<AppointmentNotificationPreference initial={{ enabled: false, canEnable: false }} />));
     expect(container.querySelector("button")?.disabled).toBe(true);

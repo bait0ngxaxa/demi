@@ -41,6 +41,7 @@ function MedicationReminderPreference({ initial }: { initial: OwnMedicationLineR
         return;
       }
       if (result.status === "SUCCESS") setEnabled(result.enabled);
+      else if (result.code === "UNAVAILABLE") setUnknownOutcome(true);
       else setMessage(result.message);
     });
   }

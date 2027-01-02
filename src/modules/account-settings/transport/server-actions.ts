@@ -5,6 +5,7 @@ import { setOwnAppointmentLineNotificationPreference } from "@/modules/appointme
 import { setOwnMedicationLineReminderPreference } from "@/modules/medications/services/medication-line-reminder-preference-service";
 import { ApplicationError, ConflictError, ForbiddenError, ValidationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { isUnconfirmedOutcome, UNCONFIRMED_SAVE_MESSAGE } from "@/shared/errors/unconfirmed-outcome";
 import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import { MALFORMED_FORM_MESSAGE, type FieldErrors } from "@/shared/forms/field-errors";
 import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
@@ -29,28 +30,44 @@ export async function saveOwnContactEmailAction(input: unknown): Promise<Contact
     if (error instanceof ConflictError) return { status: "ERROR", code: "CONFLICT", message: "ยังไม่ได้บันทึก เพราะอีเมลติดต่อถูกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนแก้ไขอีกครั้ง" };
     if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
     if (error instanceof ForbiddenError) return { status: "ERROR", code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า" };
-    return { status: "ERROR", code: "UNAVAILABLE", message: "บันทึกข้อมูลติดต่อไม่สำเร็จ กรุณาลองใหม่" };
+    reportUnexpectedError("account-settings.saveOwnContactEmailAction", error);
+    return { status: "ERROR", code: "UNAVAILABLE", message: UNCONFIRMED_SAVE_MESSAGE };
   }
 }
 
-export async function setAppointmentLineNotificationsAction(enabled: boolean): Promise<{ status: "SUCCESS"; enabled: boolean } | { status: "ERROR"; message: string }> {
+/** `UNAVAILABLE`: the preference may have been saved, so the page asks for a reload instead of another try. */
+export type LineReminderSettingResult =
+  | { status: "SUCCESS"; enabled: boolean }
+  | { status: "ERROR"; message: string; code?: "UNAVAILABLE" };
+
+function toPreferenceError(scope: string, error: unknown, refusedMessage: string): LineReminderSettingResult {
+  if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") return { status: "ERROR", message: SESSION_EXPIRED_MESSAGE };
+  if (error instanceof ForbiddenError) return { status: "ERROR", message: refusedMessage };
+  if (isUnconfirmedOutcome(error)) {
+    reportUnexpectedError(scope, error);
+    return { status: "ERROR", code: "UNAVAILABLE", message: UNCONFIRMED_SAVE_MESSAGE };
+  }
+  return { status: "ERROR", message: "บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่" };
+}
+
+export async function setAppointmentLineNotificationsAction(enabled: boolean): Promise<LineReminderSettingResult> {
   if (typeof enabled !== "boolean") return { status: "ERROR", message: "ข้อมูลการแจ้งเตือนไม่ถูกต้อง" };
-  try { const actor = await getProtectedApplicationActor(); const preference = await setOwnAppointmentLineNotificationPreference(actor, enabled); return { status: "SUCCESS", enabled: preference.enabled }; }
-  catch (error: unknown) {
-    if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") return { status: "ERROR", message: SESSION_EXPIRED_MESSAGE };
-    if (error instanceof ForbiddenError) return { status: "ERROR", message: "บันทึกการแจ้งเตือนนัดหมายไม่สำเร็จ กรุณาตรวจสอบการเชื่อม LINE" };
-    reportUnexpectedError("account-settings.setAppointmentLineNotificationsAction", error);
-    return { status: "ERROR", message: "บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่" };
+  try {
+    const actor = await getProtectedApplicationActor();
+    const preference = await setOwnAppointmentLineNotificationPreference(actor, enabled);
+    return { status: "SUCCESS", enabled: preference.enabled };
+  } catch (error: unknown) {
+    return toPreferenceError("account-settings.setAppointmentLineNotificationsAction", error, "บันทึกการแจ้งเตือนนัดหมายไม่สำเร็จ กรุณาตรวจสอบการเชื่อม LINE");
   }
 }
 
-export async function setMedicationLineRemindersAction(enabled: boolean): Promise<{ status: "SUCCESS"; enabled: boolean } | { status: "ERROR"; message: string }> {
+export async function setMedicationLineRemindersAction(enabled: boolean): Promise<LineReminderSettingResult> {
   if (typeof enabled !== "boolean") return { status: "ERROR", message: "ข้อมูลการแจ้งเตือนไม่ถูกต้อง" };
-  try { const actor = await getProtectedApplicationActor(); const preference = await setOwnMedicationLineReminderPreference(actor, enabled); return { status: "SUCCESS", enabled: preference.enabled }; }
-  catch (error: unknown) {
-    if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") return { status: "ERROR", message: SESSION_EXPIRED_MESSAGE };
-    if (error instanceof ForbiddenError) return { status: "ERROR", message: "บันทึกการแจ้งเตือนยาไม่สำเร็จ กรุณาตรวจสอบการเชื่อม LINE" };
-    reportUnexpectedError("account-settings.setMedicationLineRemindersAction", error);
-    return { status: "ERROR", message: "บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่" };
+  try {
+    const actor = await getProtectedApplicationActor();
+    const preference = await setOwnMedicationLineReminderPreference(actor, enabled);
+    return { status: "SUCCESS", enabled: preference.enabled };
+  } catch (error: unknown) {
+    return toPreferenceError("account-settings.setMedicationLineRemindersAction", error, "บันทึกการแจ้งเตือนยาไม่สำเร็จ กรุณาตรวจสอบการเชื่อม LINE");
   }
 }

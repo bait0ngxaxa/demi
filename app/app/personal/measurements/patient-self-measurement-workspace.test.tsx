@@ -7,18 +7,26 @@ import type { OwnPatientSelfMeasurement } from "@/modules/patient-self-measureme
 
 type ActionState =
   | { status: "IDLE" }
-  | { status: "SUCCESS"; message: string }
-  | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; loginHref?: string; fieldErrors?: Record<string, string> };
+  | { status: "SUCCESS"; message: string; refreshFailed?: true }
+  | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; code?: "CONFLICT" | "UNAVAILABLE"; loginHref?: string; fieldErrors?: Record<string, string> };
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn<(previous: ActionState, formData: FormData) => Promise<ActionState>>(),
   delete: vi.fn<(previous: ActionState, formData: FormData) => Promise<ActionState>>(),
+  refresh: vi.fn(),
+}));
+
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: mocks.refresh }),
 }));
 
 vi.mock("@/modules/patient-self-measurements/transport/server-actions", () => ({
   createOwnPatientSelfMeasurementAction: mocks.create,
   deleteOwnPatientSelfMeasurementAction: mocks.delete,
 }));
+
+import { clickButton, findButton, installFormContractEnvironment, settleForm } from "../../../../tests/support/form-contract";
 
 import { PatientSelfMeasurementWorkspace } from "./patient-self-measurement-workspace";
 
@@ -555,5 +563,95 @@ describe("PatientSelfMeasurementWorkspace field errors", () => {
     await save();
     expect(errorAt(field)).toBe(message);
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
+  const unknownHeading = "ยังยืนยันผลรายการนี้ไม่ได้";
+  const save = (): Promise<void> => act(async () => query<HTMLButtonElement>('button[type="submit"]').click());
+  const unavailable: ActionState = { status: "ERROR", code: "UNAVAILABLE", message: "ข้อความจากระบบ", recovery: "CRITICAL" };
+
+  beforeAll(() => installFormContractEnvironment());
+
+  it("treats an UNAVAILABLE answer as an open outcome and resends the original request", async () => {
+    mocks.create.mockResolvedValueOnce(unavailable).mockResolvedValueOnce({ status: "SUCCESS", message: "บันทึกรายการนี้ไว้แล้ว" });
+    mount();
+    setValue("weight", "70");
+    await save();
+    expect(container.textContent).toContain(unknownHeading);
+    expect(container.textContent).not.toContain("ข้อความจากระบบ");
+    expect(query<HTMLInputElement>('[name="weight"]').matches(":disabled")).toBe(true);
+
+    clickButton(container, "ตรวจสอบผลของรายการ");
+    await settleForm();
+    expect([...(mocks.create.mock.calls[1]?.[1].entries() ?? [])]).toEqual([...(mocks.create.mock.calls[0]?.[1].entries() ?? [])]);
+    expect(query('[role="status"]').textContent).toContain("บันทึกรายการนี้ไว้แล้ว");
+    expect(container.textContent).not.toContain(unknownHeading);
+  });
+
+  it.each([
+    ["an ended session", { status: "ERROR", recovery: "CRITICAL", message: "หมดเวลาเข้าสู่ระบบ", loginHref: "/login" }, true],
+    ["a conflict", { status: "ERROR", recovery: "CRITICAL", code: "CONFLICT", message: "ยังไม่ได้บันทึก" }, false],
+  ] as const)("keeps the outcome open when the resend meets %s", async (_name, answer, shown) => {
+    mocks.create.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(answer);
+    mount();
+    setValue("weight", "70");
+    await save();
+    clickButton(container, "ตรวจสอบผลของรายการ");
+    await settleForm();
+    expect(container.textContent).toContain(unknownHeading);
+    expect(container.textContent?.includes(answer.message)).toBe(shown);
+    expect(query<HTMLInputElement>('[name="weight"]').matches(":disabled")).toBe(true);
+    expect(findButton(container, "บันทึก").disabled).toBe(true);
+  });
+
+  it("offers a refresh when the saved record could not be loaded, and takes the next record only after it", async () => {
+    mocks.create.mockResolvedValue({ status: "SUCCESS", message: "บันทึกแล้ว", refreshFailed: true });
+    mount();
+    setValue("weight", "70");
+    await save();
+    expect(query('[role="status"]').textContent).toContain("บันทึกแล้ว");
+    expect(query('[role="status"]').textContent).toContain("ยังโหลดข้อมูลล่าสุดไม่ได้");
+
+    setValue("weight", "71");
+    await save();
+    expect(mocks.create).toHaveBeenCalledOnce();
+
+    clickButton(container, "โหลดข้อมูลล่าสุด");
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+    const refreshedNonce = "33333333-3333-4333-8333-333333333333";
+    rerender({ items: [partialMeasurement], nonce: refreshedNonce });
+    expect(container.textContent).not.toContain("ยังโหลดข้อมูลล่าสุดไม่ได้");
+    expect(query<HTMLInputElement>('[name="weight"]').value).toBe("71");
+    await save();
+    expect(mocks.create.mock.calls[1]?.[1].get("submissionNonce")).toBe(refreshedNonce);
+  });
+
+  async function confirmDelete(): Promise<void> {
+    mount({ items: [{ ...partialMeasurement, canDelete: true }] });
+    clickButton(query('ul[aria-label="ประวัติค่าวัดที่บันทึกเอง"]'), "ลบ");
+    clickButton(query("dialog[open]"), "ลบรายการ");
+    await settleForm();
+  }
+
+  it("a delete with an open outcome asks for the latest data and cannot be repeated", async () => {
+    mocks.delete.mockResolvedValue(unavailable);
+    await confirmDelete();
+    expect(mocks.delete).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain(unknownHeading);
+    expect(container.textContent).not.toContain("ลบรายการแล้ว");
+    expect(container.textContent).not.toContain("ข้อความจากระบบ");
+    expect(query<HTMLInputElement>('input[name="measurementId"]').matches(":disabled")).toBe(true);
+  });
+
+  it("a deleted record that is still listed cannot be deleted again", async () => {
+    mocks.delete.mockResolvedValue({ status: "SUCCESS", message: "ลบรายการแล้ว", refreshFailed: true });
+    await confirmDelete();
+    const list = query<HTMLElement>('ul[aria-label="ประวัติค่าวัดที่บันทึกเอง"]');
+    expect(list.textContent).toContain("ลบรายการแล้ว แต่ยังโหลดข้อมูลล่าสุดไม่ได้");
+    expect(list.querySelector("form")).toBeNull();
+    expect(document.activeElement).toBe(list.querySelector('[role="status"]'));
+    clickButton(list, "โหลดข้อมูลล่าสุด");
+    expect(mocks.refresh).toHaveBeenCalledOnce();
   });
 });
