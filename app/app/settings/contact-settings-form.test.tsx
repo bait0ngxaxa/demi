@@ -8,7 +8,7 @@ type ContactInput = { email: string; expectedVersion: number };
 type ContactResult =
   | { status: "IDLE" }
   | { status: "SUCCESS"; email: string | null; version: number }
-  | { status: "ERROR"; code: "VALIDATION" | "CONFLICT" | "FORBIDDEN" | "UNAVAILABLE"; message: string };
+  | { status: "ERROR"; code: "VALIDATION" | "CONFLICT" | "FORBIDDEN" | "UNAVAILABLE"; message: string; fieldErrors?: { email: string } };
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn<(input: ContactInput) => Promise<ContactResult>>(),
@@ -24,6 +24,8 @@ vi.mock("@/modules/account-settings/transport/server-actions", () => ({
   saveOwnContactEmailAction: mocks.save,
 }));
 vi.mock("@/components/ui/notify", () => ({ notify: mocks.notify }));
+
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
 import { ContactSettingsForm } from "./contact-settings-form";
 
@@ -233,5 +235,108 @@ describe("ContactSettingsForm email notifications", () => {
     });
 
     expect(mocks.notify.success).not.toHaveBeenCalled();
+  });
+});
+
+describe("ContactSettingsForm keeps the draft and the answer together", () => {
+  const email = (): HTMLInputElement => query<HTMLInputElement>("#contact-email");
+  const saveButton = (): HTMLButtonElement => query<HTMLButtonElement>('button[type="submit"]');
+  const emailError = (): string => (email().getAttribute("aria-describedby")?.split(" ") ?? [])
+    .map((id) => document.getElementById(id)).find((node) => node?.classList.contains("text-danger"))?.textContent ?? "";
+
+  it("locks the email while it is being saved, so the answer cannot replace a newer edit", async () => {
+    let resolveAction: ((result: ContactResult) => void) | undefined;
+    mocks.save.mockImplementation(() => new Promise((resolve) => { resolveAction = resolve; }));
+    mount();
+    changeEmail("a@example.test");
+    await submit();
+
+    expect(email().disabled).toBe(true);
+    expect(email().value).toBe("a@example.test");
+    expect(saveButton().textContent).toContain("กำลังบันทึก");
+
+    await act(async () => resolveAction?.({ status: "SUCCESS", email: "a@example.test", version: 4 }));
+    expect(email().disabled).toBe(false);
+    expect(saveButton().disabled).toBe(true);
+    await submit();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+
+    changeEmail("b@example.test");
+    expect(container.textContent).not.toContain("บันทึกอีเมลติดต่อแล้ว");
+    expect(email().value).toBe("b@example.test");
+  });
+
+  it("names a wrong email at the field without sending it, and sends the corrected one", async () => {
+    mocks.save.mockResolvedValue({ status: "SUCCESS", email: "name@example.test", version: 4 });
+    mount();
+    changeEmail("name@example");
+    await submit();
+
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(email().value).toBe("name@example");
+    expect(email().getAttribute("aria-invalid")).toBe("true");
+    expect(emailError()).toContain("อีเมลไม่ถูกต้อง");
+    expect(container.textContent).not.toContain("โหลดข้อมูลล่าสุด");
+
+    changeEmail("name@example.test");
+    expect(emailError()).toBe("");
+    await submit();
+    expect(mocks.save).toHaveBeenCalledWith({ email: "name@example.test", expectedVersion: 3 });
+  });
+
+  it("shows a refusal of the server at the field, unlocked and focused", async () => {
+    mocks.save.mockResolvedValueOnce({
+      status: "ERROR", code: "VALIDATION", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้", fieldErrors: { email: "อีเมลไม่ถูกต้อง" },
+    });
+    mount();
+    changeEmail("refused@example.test");
+    await submit();
+    expect(emailError()).toBe("อีเมลไม่ถูกต้อง");
+    expect(email().disabled).toBe(false);
+    expect(document.activeElement).toBe(email());
+    expect(query('[role="alert"]').textContent).toContain("ยังไม่ได้บันทึก");
+  });
+
+  it("clears the optional email", async () => {
+    mocks.save.mockResolvedValue({ status: "SUCCESS", email: null, version: 4 });
+    mount();
+    changeEmail("");
+    await submit();
+    expect(mocks.save).toHaveBeenCalledWith({ email: "", expectedVersion: 3 });
+    expect(email().value).toBe("");
+    expect(saveButton().disabled).toBe(true);
+    expect(container.textContent).toContain("บันทึกอีเมลติดต่อแล้ว");
+  });
+
+  it("offers a reload only for a conflict", async () => {
+    mocks.save.mockResolvedValue({ status: "ERROR", code: "CONFLICT", message: "อีเมลติดต่อถูกเปลี่ยนไปแล้ว" });
+    mount();
+    changeEmail("draft@example.test");
+    await submit();
+    const alert = query<HTMLElement>('[role="alert"]');
+    expect(alert.textContent).toContain("อีเมลติดต่อถูกเปลี่ยนไปแล้ว");
+    expect(alert.querySelector("button")?.textContent).toBe("โหลดข้อมูลล่าสุด");
+  });
+
+  it("keeps the email locked while the outcome is unknown", async () => {
+    mocks.save.mockRejectedValue(new TypeError("Failed to fetch"));
+    mount();
+    changeEmail("private@example.test");
+    await submit();
+    expect(email().disabled).toBe(true);
+    expect(email().value).toBe("private@example.test");
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it("explains an expired session without claiming a save or a missing permission", async () => {
+    mocks.save.mockResolvedValue({ status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE });
+    mount();
+    changeEmail("draft@example.test");
+    await submit();
+    expect(query('[role="alert"]').textContent).toBe(SESSION_EXPIRED_MESSAGE);
+    expect(container.textContent).not.toContain("บันทึกอีเมลติดต่อแล้ว");
+    expect(email().value).toBe("draft@example.test");
+    expect(mocks.notify.success).not.toHaveBeenCalled();
+    expect(mocks.notify.error).not.toHaveBeenCalled();
   });
 });

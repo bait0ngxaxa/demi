@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ForbiddenError, InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
+import { ConflictError, ForbiddenError, InfrastructureError, UnauthenticatedError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
-const { getActor, setAppointmentPreference, setMedicationPreference } = vi.hoisted(() => ({
+const { getActor, saveEmail, setAppointmentPreference, setMedicationPreference } = vi.hoisted(() => ({
   getActor: vi.fn(),
+  saveEmail: vi.fn(),
   setAppointmentPreference: vi.fn(),
   setMedicationPreference: vi.fn(),
 }));
@@ -17,9 +18,9 @@ vi.mock("@/modules/appointments/services/appointment-line-notification-preferenc
 vi.mock("@/modules/medications/services/medication-line-reminder-preference-service", () => ({
   setOwnMedicationLineReminderPreference: setMedicationPreference,
 }));
-vi.mock("../services/contact-setting-service", () => ({ updateOwnContactEmail: vi.fn() }));
+vi.mock("../services/contact-setting-service", () => ({ updateOwnContactEmail: saveEmail }));
 
-import { setAppointmentLineNotificationsAction, setMedicationLineRemindersAction } from "./server-actions";
+import { saveOwnContactEmailAction, setAppointmentLineNotificationsAction, setMedicationLineRemindersAction } from "./server-actions";
 
 const actor = { userId: "synthetic-user" };
 const genericMessage = "บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่";
@@ -104,5 +105,47 @@ describe.each(actions)("$scope", ({ action, service, scope, lineMessage }) => {
     expect(service).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledOnce();
     expect(console.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ scope }));
+  });
+});
+
+describe("saveOwnContactEmailAction", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    getActor.mockResolvedValue(actor);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("names a wrong email at its field and says nothing about reloading", async () => {
+    const result = await saveOwnContactEmailAction({ email: "name@example", expectedVersion: 3 });
+    expect(result).toMatchObject({ status: "ERROR", code: "VALIDATION", fieldErrors: { email: expect.stringContaining("อีเมลไม่ถูกต้อง") } });
+    expect(JSON.stringify(result)).not.toContain("โหลด");
+    expect(saveEmail).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("does not blame the email for a wrong version, and logs no value", async () => {
+    const result = await saveOwnContactEmailAction({ email: "private@example.test", expectedVersion: -1 });
+    expect(result).toMatchObject({ status: "ERROR", code: "VALIDATION", message: expect.stringContaining("เกิดจากระบบ") });
+    expect(result).not.toHaveProperty("fieldErrors");
+    expect(saveEmail).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledOnce();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("private@example.test");
+  });
+
+  it("accepts an empty email, which clears it", async () => {
+    saveEmail.mockResolvedValue({ email: null, version: 4 });
+    expect(await saveOwnContactEmailAction({ email: "", expectedVersion: 3 })).toEqual({ status: "SUCCESS", email: null, version: 4 });
+  });
+
+  it.each([
+    ["a conflict", new ConflictError(), "CONFLICT"],
+    ["a missing permission", new ForbiddenError(), "FORBIDDEN"],
+    ["an expired session", new UnauthenticatedError(), "FORBIDDEN"],
+    ["a failure that proves nothing", new InfrastructureError(), "UNAVAILABLE"],
+  ])("answers %s with its own code", async (_name, error, code) => {
+    saveEmail.mockRejectedValue(error);
+    expect(await saveOwnContactEmailAction({ email: "a@example.test", expectedVersion: 3 })).toMatchObject({ status: "ERROR", code });
   });
 });

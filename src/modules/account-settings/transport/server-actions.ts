@@ -6,18 +6,27 @@ import { setOwnMedicationLineReminderPreference } from "@/modules/medications/se
 import { ApplicationError, ConflictError, ForbiddenError, ValidationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
+import { MALFORMED_FORM_MESSAGE, type FieldErrors } from "@/shared/forms/field-errors";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
+import { CONTACT_EMAIL_VISIBLE_FIELDS, updateContactEmailSchema, type ContactEmailVisibleField } from "../schemas/contact-setting-schema";
 import { updateOwnContactEmail } from "../services/contact-setting-service";
 
-export type ContactEmailActionState = { status: "IDLE" } | { status: "SUCCESS"; email: string | null; version: number } | { status: "ERROR"; message: string; code: "VALIDATION" | "CONFLICT" | "FORBIDDEN" | "UNAVAILABLE" };
+export type ContactEmailActionState = { status: "IDLE" } | { status: "SUCCESS"; email: string | null; version: number } | { status: "ERROR"; message: string; code: "VALIDATION" | "CONFLICT" | "FORBIDDEN" | "UNAVAILABLE"; fieldErrors?: FieldErrors<ContactEmailVisibleField> };
 
 export async function saveOwnContactEmailAction(input: unknown): Promise<ContactEmailActionState> {
   try {
     const actor = await getProtectedApplicationActor();
+    const parsed = updateContactEmailSchema.safeParse(input);
+    if (!parsed.success) {
+      // A wrong email is the user's to fix; a wrong version is not, so it is never reported as an email error.
+      const { message, fieldErrors } = toInvalidFormRefusal("account-settings.contact-email", parsed.error, CONTACT_EMAIL_VISIBLE_FIELDS);
+      return { status: "ERROR", code: "VALIDATION", message, ...(fieldErrors ? { fieldErrors } : {}) };
+    }
     const updated = await updateOwnContactEmail(actor, input);
     return { status: "SUCCESS", ...updated };
   } catch (error: unknown) {
-    if (error instanceof ValidationError) return { status: "ERROR", code: "VALIDATION", message: "กรุณาตรวจสอบรูปแบบอีเมลและโหลดรุ่นล่าสุด" };
-    if (error instanceof ConflictError) return { status: "ERROR", code: "CONFLICT", message: "ข้อมูลติดต่อเปลี่ยนแปลงแล้ว กรุณาโหลดการตั้งค่าล่าสุด" };
+    if (error instanceof ValidationError) return { status: "ERROR", code: "VALIDATION", message: MALFORMED_FORM_MESSAGE };
+    if (error instanceof ConflictError) return { status: "ERROR", code: "CONFLICT", message: "ยังไม่ได้บันทึก เพราะอีเมลติดต่อถูกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนแก้ไขอีกครั้ง" };
     if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
     if (error instanceof ForbiddenError) return { status: "ERROR", code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า" };
     return { status: "ERROR", code: "UNAVAILABLE", message: "บันทึกข้อมูลติดต่อไม่สำเร็จ กรุณาลองใหม่" };
