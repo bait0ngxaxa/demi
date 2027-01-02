@@ -5,10 +5,11 @@ import {
   identityReferenceSchema,
   thaiNationalIdSchema,
 } from "@/modules/identity/schemas/identity-schemas";
+import { familyNameSchema, givenNameSchema } from "@/shared/forms/person-name-schema";
 
 import { PATIENT_IMPORT_CONTRACT_VERSION } from "../import/patient-import-contract";
 
-const personNameSchema = z.string().trim().min(1).max(120);
+export const PATIENT_HOSPITAL_NUMBER_MAX_LENGTH = 64;
 
 const optionalHospitalNumberSchema = z.preprocess(
   (value: unknown) => {
@@ -19,14 +20,14 @@ const optionalHospitalNumberSchema = z.preprocess(
     const normalized = value.trim();
     return normalized || undefined;
   },
-  z.string().max(64).optional(),
+  z.string().max(PATIENT_HOSPITAL_NUMBER_MAX_LENGTH).optional(),
 );
 
 export const patientProvisionInputSchema = z
   .object({
     identity: identityReferenceSchema,
-    givenName: personNameSchema,
-    familyName: personNameSchema,
+    givenName: givenNameSchema,
+    familyName: familyNameSchema,
     targetHospitalId: z.uuid(),
     hospitalNumber: optionalHospitalNumberSchema,
   })
@@ -35,8 +36,8 @@ export const patientProvisionInputSchema = z
 export const patientProvisionFormSchema = z
   .object({
     nationalId: thaiNationalIdSchema,
-    givenName: personNameSchema,
-    familyName: personNameSchema,
+    givenName: givenNameSchema,
+    familyName: familyNameSchema,
     targetHospitalId: z.uuid(),
     hospitalNumber: optionalHospitalNumberSchema,
   })

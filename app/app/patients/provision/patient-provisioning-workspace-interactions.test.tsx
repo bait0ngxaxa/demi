@@ -606,6 +606,34 @@ function confirmCall(index: number): FormData {
 const importFailureHeading = "นำเข้าไม่สำเร็จ";
 const importForbiddenToast = "ไม่มีสิทธิ์นำเข้าผู้ป่วยของโรงพยาบาลนี้";
 
+describe("Excel Patient import form errors", () => {
+  const field = (id: string): HTMLInputElement => {
+    const found = container?.querySelector<HTMLInputElement>(`#${id}`);
+    if (!found) throw new Error(`Missing ${id}`);
+    return found;
+  };
+  const errorAt = (id: string): string[] => (field(id).getAttribute("aria-describedby") ?? "").split(" ")
+    .flatMap((describedBy) => container?.querySelector(`[id="${describedBy}"].text-danger`)?.textContent ?? []);
+
+  it("names a future date and a missing file in Thai, once each, and sends nothing", async () => {
+    const mounted = container;
+    if (!mounted) throw new Error("Workspace is not mounted");
+    acknowledgePolicy(mounted);
+    const date = field("patient-import-effective-date");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(date, "2999-01-01");
+      date.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button(mounted, "ตรวจสอบและแสดงตัวอย่าง").click());
+
+    expect(mocks.previewImport).not.toHaveBeenCalled();
+    expect(errorAt("patient-import-effective-date")).toEqual(["วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต"]);
+    expect(errorAt("patient-import-file")).toEqual(["กรุณาเลือกไฟล์ Excel ก่อนตรวจสอบ"]);
+    expect(mounted.textContent?.split("กรุณาเลือกไฟล์ Excel ก่อนตรวจสอบ")).toHaveLength(2);
+    expect(mounted.querySelector("form [role='alert']")).toBeNull();
+  });
+});
+
 describe("Excel Patient import preview feedback", () => {
   it("opens the review dialog for a preview without a Toast", async () => {
     const mounted = await openReviewDialog();

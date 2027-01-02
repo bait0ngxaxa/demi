@@ -11,6 +11,7 @@ import {
   readPatientImportFile,
   type PatientImportUpload,
 } from "./excel-patient-import-adapter";
+import { describePatientImportColumnErrors } from "../import/patient-import-column-errors";
 import { PATIENT_IMPORT_FIELD_KEYS, type PatientImportFieldKey } from "../import/patient-import-contract";
 import {
   createPatientImportFailedRowsWorkbook,
@@ -583,11 +584,49 @@ describe("Strict hospital-bound patient import parser (template v4)", () => {
       expect(excelDate.canonicalRow.demographics.dateOfBirth).toBe("2010-01-02");
     });
 
+    it("lists every wrong column with its letter and what to do, and never a cell value", async () => {
+      const cells = {
+        nationalId: "1101700203451",
+        givenName: "ก".repeat(121),
+        familyName: { formula: "A1", result: "ความลับ" },
+        hospitalNumber: 12345,
+        phoneNumber: 812345678,
+        dateOfBirth: "31/02/2560",
+        road: { error: "#REF!" },
+        postalCode: "5020",
+        emergencyContactPhone: "โทรบ้าน",
+      } as const;
+      vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "false");
+      const candidate = await readSingleRow({ ...syntheticPatientValues(), ...cells } as SyntheticPatientValues);
+      vi.unstubAllEnvs();
+
+      expect(candidate.input).toBeNull();
+      expect(candidate.validationMessage?.split(" · ")).toEqual([
+        "เลขบัตรประชาชน (คอลัมน์ B): เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก",
+        "วันเกิด (คอลัมน์ C): ต้องเป็นวันที่แบบ วัน/เดือน/ปี",
+        "ชื่อ (คอลัมน์ D): ต้องไม่เกิน 120 ตัวอักษร",
+        "นามสกุล (คอลัมน์ E): เซลล์เป็นสูตร กรุณาวางเป็นค่าแทนสูตร",
+        "HN (คอลัมน์ F): กรุณาเปลี่ยนรูปแบบเซลล์เป็นข้อความ แล้วพิมพ์ค่าใหม่",
+        "เบอร์โทร (คอลัมน์ H): กรุณาเปลี่ยนรูปแบบเซลล์เป็นข้อความ แล้วพิมพ์ค่าใหม่",
+        "ถนน (คอลัมน์ V): เซลล์มีค่าผิดพลาดของ Excel กรุณาพิมพ์ค่าใหม่",
+        "รหัสไปรษณีย์ (คอลัมน์ Z): ต้องเป็นตัวเลข 5 หลัก",
+        "เบอร์โทร (คอลัมน์ AB): ต้องเป็นตัวเลขไม่เกิน 32 หลัก",
+      ]);
+      expect(candidate.validationMessage).not.toMatch(/1101700203451|ความลับ|12345|812345678|31\/02|#REF|5020|โทรบ้าน|กกก/u);
+    });
+
+    it("accepts spaces, hyphens and brackets in a phone number", async () => {
+      const candidate = await readSingleRow({ ...syntheticPatientValues(), phoneNumber: "(081) 234-5678" });
+
+      expect(candidate.validationMessage).toBeNull();
+      expect(describePatientImportColumnErrors(candidate.canonicalRow)).toEqual([]);
+    });
+
     it("flags a missing name instead of accepting the row", async () => {
       const candidate = await readSingleRow({ ...syntheticPatientValues(), givenName: null });
 
       expect(candidate.input).toBeNull();
-      expect(candidate.validationMessage).toBe("กรุณาระบุชื่อ");
+      expect(candidate.validationMessage).toBe("ชื่อ (คอลัมน์ D): ต้องกรอก");
     });
   });
 

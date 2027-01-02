@@ -35,10 +35,10 @@ import {
   provisionPatientInTransaction,
 } from "./patient-provisioning-transaction";
 import {
-  baselineImportReason,
   buildBaselineCreateInput,
   buildPreviewPersonSelect,
   classifyExistingPatient,
+  describeRefusedImportRow,
   getImportNow,
   hasInvalidPatientImportProfile,
   readValidImportedDateOfBirth,
@@ -534,10 +534,7 @@ export async function importPatientRoster(
           toImportResultRow(
             previewRow,
             "INVALID",
-            previewRow.baselineStatus === "BASELINE_DATA_INVALID" ||
-              previewRow.baselineStatus === "BASELINE_DATE_REQUIRED"
-              ? baselineImportReason(previewRow.baselineStatus) ?? "ข้อมูลแถวนี้ไม่ถูกต้อง"
-              : "ข้อมูลแถวนี้ไม่ถูกต้อง",
+            describeRefusedImportRow(candidate) ?? "ข้อมูลแถวนี้ไม่ถูกต้อง",
             previewRow.baselineStatus,
           ),
         );
