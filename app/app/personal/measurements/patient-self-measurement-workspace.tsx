@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -24,7 +25,9 @@ import type { ClinicalMeasurementKind } from "@/shared/clinical/clinical-value-l
 import {
   createOwnPatientSelfMeasurementAction,
   deleteOwnPatientSelfMeasurementAction,
+  refreshOwnPatientSelfMeasurementsAction,
   type PatientSelfMeasurementActionState,
+  type PatientSelfMeasurementRefreshResult,
 } from "@/modules/patient-self-measurements/transport/server-actions";
 
 import { PatientSelfMeasurementRecordCard } from "./patient-self-measurement-values";
@@ -111,7 +114,9 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
     result: state,
     rules: FIELD_RULES,
   });
-  const feedbackRef = useLostFocus(formRef, pending);
+  const [loadingLatest, startLoadingLatest] = useTransition();
+  const [loadFailure, setLoadFailure] = useState<{ message: string; loginHref?: string } | null>(null);
+  const feedbackRef = useLostFocus(formRef, pending || loadingLatest);
   const currentOutcome = currentSubmissionId === null || (
     settledResult?.submissionId === currentSubmissionId && settledResult.result === state
   );
@@ -131,6 +136,20 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
     currentSuccess && currentSubmissionId !== null && draftSignature === confirmedPayload,
   );
   const canStartNewRecord = sameConfirmedDraft && !nonceConsumed;
+  const loadLatest = (): void => {
+    if (loadingLatest) return;
+    setLoadFailure(null);
+    startLoadingLatest(async () => {
+      let result: PatientSelfMeasurementRefreshResult = { status: "ERROR", message: "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง" };
+      try {
+        result = await refreshOwnPatientSelfMeasurementsAction();
+      } catch (error) {
+        unstable_rethrow(error);
+      }
+      const failure = result.status === "ERROR" ? result : null;
+      startLoadingLatest(() => setLoadFailure(failure));
+    });
+  };
   const startNewRecord = (): void => {
     if (!canStartNewRecord || pending || unknownOutcome || requestInFlight.current) return;
     const form = formRef.current;
@@ -173,6 +192,7 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       activeSubmissionId.current = requestId;
       setCurrentSubmissionId(requestId);
       setSettledResult(null);
+      setLoadFailure(null);
       requestInFlight.current = true;
       onSubmissionStart();
       submitPreservingInput(action)(event);
@@ -215,7 +235,12 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
           <FormErrorSummary errors={fieldErrors} />
         ) : null}
         {showsUsedRefusal ? (
-          <InPlaceRefreshButton size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
+          <>
+            {loadFailure?.loginHref ? (
+              <PatientSelfSessionExpiredAlert href={loadFailure.loginHref} message={loadFailure.message} />
+            ) : loadFailure ? <Alert role="alert" variant="warning">{loadFailure.message}</Alert> : null}
+            <Button loading={loadingLatest} onClick={loadLatest} size="compact" type="button" variant="secondary">{loadingLatest ? "กำลังโหลด..." : "โหลดข้อมูลล่าสุด"}</Button>
+          </>
         ) : null}
         {currentSuccess || (nonceConsumed && !submissionUsed) ? (
           <div role="status">

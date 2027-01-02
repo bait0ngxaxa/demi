@@ -13,6 +13,7 @@ type ActionState =
 const mocks = vi.hoisted(() => ({
   create: vi.fn<(previous: ActionState, formData: FormData) => Promise<ActionState>>(),
   delete: vi.fn<(previous: ActionState, formData: FormData) => Promise<ActionState>>(),
+  loadLatest: vi.fn<() => Promise<{ status: "SUCCESS" } | { status: "ERROR"; message: string; loginHref?: string }>>(),
   refresh: vi.fn(),
 }));
 
@@ -24,6 +25,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 vi.mock("@/modules/patient-self-measurements/transport/server-actions", () => ({
   createOwnPatientSelfMeasurementAction: mocks.create,
   deleteOwnPatientSelfMeasurementAction: mocks.delete,
+  refreshOwnPatientSelfMeasurementsAction: mocks.loadLatest,
 }));
 
 import { clickButton, findButton, installFormContractEnvironment, settleForm } from "../../../../tests/support/form-contract";
@@ -639,8 +641,10 @@ describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
 
     await save();
     expect(mocks.create).toHaveBeenCalledOnce();
+    mocks.loadLatest.mockResolvedValueOnce({ status: "SUCCESS" });
     clickButton(container, "โหลดข้อมูลล่าสุด");
-    expect(mocks.refresh).toHaveBeenCalledOnce();
+    await settleForm();
+    expect(mocks.loadLatest).toHaveBeenCalledOnce();
 
     const refreshedNonce = "33333333-3333-4333-8333-333333333333";
     rerender({ items: [partialMeasurement], nonce: refreshedNonce });
@@ -698,8 +702,10 @@ describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
       await loseFirstAnswer();
       const field = weight();
       await resend(used);
+      mocks.loadLatest.mockResolvedValueOnce({ status: "SUCCESS" });
       clickButton(container, "โหลดข้อมูลล่าสุด");
-      expect(mocks.refresh).toHaveBeenCalledOnce();
+      await settleForm();
+      expect(mocks.loadLatest).toHaveBeenCalledOnce();
       rerender({ items: [partialMeasurement], nonce: refreshedNonce });
       expect(weight()).toBe(field);
       expect(weight().value).toBe("71");
@@ -720,16 +726,30 @@ describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
       expect(query('[role="status"]').textContent).toContain("บันทึกแล้ว");
     });
 
-    it("stays blocked and can be refreshed again when the refresh brings no new nonce", async () => {
+    it.each([
+      ["is lost", () => mocks.loadLatest.mockRejectedValueOnce(lost()), "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง"],
+      ["is refused", () => mocks.loadLatest.mockResolvedValueOnce({ status: "ERROR", message: "ข้อความจากระบบ" }), "ข้อความจากระบบ"],
+      ["meets an ended session", () => mocks.loadLatest.mockResolvedValueOnce({ status: "ERROR", message: "หมดเวลาเข้าสู่ระบบ", loginHref: "/login" }), "หมดเวลาเข้าสู่ระบบ"],
+      ["brings no new nonce", () => mocks.loadLatest.mockResolvedValueOnce({ status: "SUCCESS" }), null],
+    ])("stays on the page, blocked and with the draft, when the refresh %s", async (_name, answer, message) => {
       await loseFirstAnswer();
       await resend(used);
+      answer();
       clickButton(container, "โหลดข้อมูลล่าสุด");
+      await settleForm();
       rerender({ items: [], nonce });
       expectOnlyTheRefreshRecovery();
+      if (message) expect(container.textContent).toContain(message);
       await save();
       expect(mocks.create).toHaveBeenCalledTimes(2);
+
+      mocks.loadLatest.mockResolvedValueOnce({ status: "SUCCESS" });
       clickButton(container, "โหลดข้อมูลล่าสุด");
-      expect(mocks.refresh).toHaveBeenCalledTimes(2);
+      await settleForm();
+      expect(mocks.loadLatest).toHaveBeenCalledTimes(2);
+      if (message) expect(container.textContent).not.toContain(message);
+      // `router.refresh()` leaves the page when its request fails.
+      expect(mocks.refresh).not.toHaveBeenCalled();
     });
 
     it("keeps the original request through a second lost answer, and then settles", async () => {

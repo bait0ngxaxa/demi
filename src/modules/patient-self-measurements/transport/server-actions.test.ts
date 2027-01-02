@@ -23,6 +23,7 @@ import { SelfMeasurementSubmissionUsedError } from "../domain/submission-used-er
 import {
   createOwnPatientSelfMeasurementAction,
   deleteOwnPatientSelfMeasurementAction,
+  refreshOwnPatientSelfMeasurementsAction,
   type PatientSelfMeasurementActionState,
 } from "./server-actions";
 
@@ -219,5 +220,33 @@ describe("the outcome of a self-measurement write", () => {
       service.mockRejectedValueOnce(error);
       expect(await action({ status: "IDLE" }, measurementForm)).not.toMatchObject({ code: "UNAVAILABLE" });
     }
+  });
+});
+
+describe("refreshOwnPatientSelfMeasurementsAction", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocked.actor.mockResolvedValue({ userId: "patient" });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("sends the page again and writes nothing", async () => {
+    expect(await refreshOwnPatientSelfMeasurementsAction()).toEqual({ status: "SUCCESS" });
+    expect(mocked.revalidate).toHaveBeenCalledWith("/app/personal/measurements");
+    expect(mocked.create).not.toHaveBeenCalled();
+    expect(mocked.remove).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an ended session", new UnauthenticatedError(), { loginHref: expect.any(String), message: expect.stringContaining("หมดเวลาเข้าสู่ระบบ") }],
+    ["a missing permission", new ForbiddenError(), { message: "บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลนี้" }],
+    ["an unexpected failure", new Error("sensitive detail"), { message: "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง" }],
+  ])("answers %s without refreshing the page", async (_name, error, answer) => {
+    mocked.actor.mockRejectedValue(error);
+    expect(await refreshOwnPatientSelfMeasurementsAction()).toEqual({ status: "ERROR", ...answer });
+    expect(mocked.revalidate).not.toHaveBeenCalled();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("sensitive detail");
   });
 });

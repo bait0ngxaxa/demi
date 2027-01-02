@@ -42,6 +42,8 @@ export type PatientSelfMeasurementActionState =
     };
 
 const SCOPE = "patient-self-measurements";
+const PAGE_PATH = "/app/personal/measurements";
+const REFRESH_FAILED_MESSAGE = "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง";
 const UNCONFIRMED_MESSAGES = {
   create: UNCONFIRMED_SAVE_MESSAGE,
   delete: "ระบบยังยืนยันผลการลบไม่ได้ กรุณาโหลดข้อมูลล่าสุดก่อนทำรายการต่อ",
@@ -60,7 +62,7 @@ function errorMessage(error: unknown, operation: "create" | "delete"): string {
 }
 
 function confirmedState(operation: "create" | "delete", message: string): PatientSelfMeasurementActionState {
-  const refreshed = refreshAfterCommit(`${SCOPE}.${operation}`, () => revalidatePath("/app/personal/measurements"));
+  const refreshed = refreshAfterCommit(`${SCOPE}.${operation}`, () => revalidatePath(PAGE_PATH));
   return { status: "SUCCESS", message, ...(refreshed ? {} : { refreshFailed: true }) };
 }
 
@@ -90,7 +92,7 @@ async function errorState(error: unknown, operation: "create" | "delete"): Promi
   const recovery = error instanceof ApplicationError && error.code === "VALIDATION" ? "RECOVERABLE" : "CRITICAL";
 
   return error instanceof ApplicationError && error.code === "UNAUTHENTICATED"
-    ? { status: "ERROR", message, recovery: "CRITICAL", loginHref: getPatientSelfLoginHref("/app/personal/measurements") }
+    ? { status: "ERROR", message, recovery: "CRITICAL", loginHref: getPatientSelfLoginHref(PAGE_PATH) }
     : { status: "ERROR", message, recovery };
 }
 
@@ -128,5 +130,28 @@ export async function deleteOwnPatientSelfMeasurementAction(
     return confirmedState("delete", "ลบรายการแล้ว");
   } catch (error: unknown) {
     return errorState(error, "delete");
+  }
+}
+
+export type PatientSelfMeasurementRefreshResult =
+  | { status: "SUCCESS" }
+  | { status: "ERROR"; message: string; loginHref?: string };
+
+/**
+ * Sends the page again, with the latest list and a new nonce. Unlike `router.refresh()`, which leaves the page when its
+ * request fails, a failure comes back to the form, so the values that are not saved yet stay there.
+ */
+export async function refreshOwnPatientSelfMeasurementsAction(): Promise<PatientSelfMeasurementRefreshResult> {
+  try {
+    await getProtectedApplicationActor();
+    revalidatePath(PAGE_PATH);
+    return { status: "SUCCESS" };
+  } catch (error: unknown) {
+    if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE, loginHref: getPatientSelfLoginHref(PAGE_PATH) };
+    }
+    if (error instanceof ApplicationError && error.code === "FORBIDDEN") return { status: "ERROR", message: errorMessage(error, "create") };
+    reportUnexpectedError(`${SCOPE}.refresh`, error);
+    return { status: "ERROR", message: REFRESH_FAILED_MESSAGE };
   }
 }
