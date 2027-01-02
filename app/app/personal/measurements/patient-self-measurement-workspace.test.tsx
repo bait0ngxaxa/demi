@@ -651,6 +651,17 @@ describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
     expect(query('[role="status"]').textContent).toContain("บันทึกแล้ว");
   });
 
+  it("moves a focus that the lock took away to the answer", async () => {
+    mocks.create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mount();
+    setValue("weight", "70");
+    query<HTMLButtonElement>('button[type="submit"]').focus();
+    await save();
+    const region = document.activeElement;
+    expect(region?.textContent).toContain(unknownHeading);
+    expect(region?.contains(query('button[type="submit"]'))).toBe(false);
+  });
+
   it("a first attempt with a wrong time stays correctable", async () => {
     mocks.create
       .mockResolvedValueOnce({ status: "ERROR", recovery: "RECOVERABLE", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้", fieldErrors: { measuredAt: "วันและเวลาที่วัดต้องไม่เกิน 1 ปีย้อนหลัง" } })

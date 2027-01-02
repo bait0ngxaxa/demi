@@ -5,8 +5,9 @@ import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { UNCONFIRMED_SAVE_MESSAGE } from "@/shared/errors/unconfirmed-outcome";
 import { toInfrastructureError } from "@/shared/errors/unexpected-error-report";
 
-const { getActor, saveEmail, setAppointmentPreference, setMedicationPreference } = vi.hoisted(() => ({
+const { getActor, readEmail, saveEmail, setAppointmentPreference, setMedicationPreference } = vi.hoisted(() => ({
   getActor: vi.fn(),
+  readEmail: vi.fn(),
   saveEmail: vi.fn(),
   setAppointmentPreference: vi.fn(),
   setMedicationPreference: vi.fn(),
@@ -19,9 +20,9 @@ vi.mock("@/modules/appointments/services/appointment-line-notification-preferenc
 vi.mock("@/modules/medications/services/medication-line-reminder-preference-service", () => ({
   setOwnMedicationLineReminderPreference: setMedicationPreference,
 }));
-vi.mock("../services/contact-setting-service", () => ({ updateOwnContactEmail: saveEmail }));
+vi.mock("../services/contact-setting-service", () => ({ getOwnContactSetting: readEmail, updateOwnContactEmail: saveEmail }));
 
-import { saveOwnContactEmailAction, setAppointmentLineNotificationsAction, setMedicationLineRemindersAction } from "./server-actions";
+import { readOwnContactEmailAction, saveOwnContactEmailAction, setAppointmentLineNotificationsAction, setMedicationLineRemindersAction } from "./server-actions";
 
 const actor = { userId: "synthetic-user" };
 const refusedMessage = "บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่";
@@ -156,5 +157,38 @@ describe("saveOwnContactEmailAction", () => {
   ])("answers %s with its own code", async (_name, error, code) => {
     saveEmail.mockRejectedValue(error);
     expect(await saveOwnContactEmailAction({ email: "a@example.test", expectedVersion: 3 })).toMatchObject({ status: "ERROR", code });
+  });
+
+  it("does not say why a conflict happened, because two writes at the same moment answer the same", async () => {
+    saveEmail.mockRejectedValue(new ConflictError());
+    const result = await saveOwnContactEmailAction({ email: "a@example.test", expectedVersion: 3 });
+    expect(result).toMatchObject({ message: "ยังบันทึกไม่ได้ กรุณาโหลดข้อมูลล่าสุดเพื่อตรวจสอบก่อนบันทึกอีกครั้ง" });
+  });
+});
+
+describe("readOwnContactEmailAction", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    getActor.mockResolvedValue(actor);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("returns the saved email and version of the signed-in account, and nothing else", async () => {
+    readEmail.mockResolvedValue({ email: "saved@example.test", version: 4, userId: "synthetic-user" });
+    expect(await readOwnContactEmailAction()).toEqual({ status: "SUCCESS", email: "saved@example.test", version: 4 });
+    expect(readEmail).toHaveBeenCalledWith(actor);
+  });
+
+  it.each([
+    ["an expired session", new UnauthenticatedError(), SESSION_EXPIRED_MESSAGE, 0],
+    ["a missing permission", new ForbiddenError(), "บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า", 0],
+    ["a database failure", new Error("private@example.test"), "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง", 1],
+  ])("answers %s without a setting, and logs no value", async (_name, error, message, reports) => {
+    readEmail.mockRejectedValue(error);
+    expect(await readOwnContactEmailAction()).toEqual({ status: "ERROR", message });
+    expect(console.error).toHaveBeenCalledTimes(reports);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("private@example.test");
   });
 });

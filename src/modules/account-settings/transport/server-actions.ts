@@ -10,9 +10,26 @@ import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import { MALFORMED_FORM_MESSAGE, type FieldErrors } from "@/shared/forms/field-errors";
 import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import { CONTACT_EMAIL_VISIBLE_FIELDS, updateContactEmailSchema, type ContactEmailVisibleField } from "../schemas/contact-setting-schema";
-import { updateOwnContactEmail } from "../services/contact-setting-service";
+import { getOwnContactSetting, updateOwnContactEmail } from "../services/contact-setting-service";
 
 export type ContactEmailActionState = { status: "IDLE" } | { status: "SUCCESS"; email: string | null; version: number } | { status: "ERROR"; message: string; code: "VALIDATION" | "CONFLICT" | "FORBIDDEN" | "UNAVAILABLE"; fieldErrors?: FieldErrors<ContactEmailVisibleField> };
+
+export type ContactEmailReadResult = { status: "SUCCESS"; email: string | null; version: number } | { status: "ERROR"; message: string };
+
+const CONTACT_EMAIL_FORBIDDEN_MESSAGE = "บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า";
+
+/** The saved email and its version, so a refused save can be compared and sent again without losing what was entered. */
+export async function readOwnContactEmailAction(): Promise<ContactEmailReadResult> {
+  try {
+    const { email, version } = await getOwnContactSetting(await getProtectedApplicationActor());
+    return { status: "SUCCESS", email, version };
+  } catch (error: unknown) {
+    if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") return { status: "ERROR", message: SESSION_EXPIRED_MESSAGE };
+    if (error instanceof ForbiddenError) return { status: "ERROR", message: CONTACT_EMAIL_FORBIDDEN_MESSAGE };
+    reportUnexpectedError("account-settings.readOwnContactEmailAction", error);
+    return { status: "ERROR", message: "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง" };
+  }
+}
 
 export async function saveOwnContactEmailAction(input: unknown): Promise<ContactEmailActionState> {
   try {
@@ -27,9 +44,10 @@ export async function saveOwnContactEmailAction(input: unknown): Promise<Contact
     return { status: "SUCCESS", ...updated };
   } catch (error: unknown) {
     if (error instanceof ValidationError) return { status: "ERROR", code: "VALIDATION", message: MALFORMED_FORM_MESSAGE };
-    if (error instanceof ConflictError) return { status: "ERROR", code: "CONFLICT", message: "ยังไม่ได้บันทึก เพราะอีเมลติดต่อถูกเปลี่ยนไปแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนแก้ไขอีกครั้ง" };
+    // Another version, or two writes at the same moment: this answer cannot tell which, so it names neither.
+    if (error instanceof ConflictError) return { status: "ERROR", code: "CONFLICT", message: "ยังบันทึกไม่ได้ กรุณาโหลดข้อมูลล่าสุดเพื่อตรวจสอบก่อนบันทึกอีกครั้ง" };
     if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") return { status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE };
-    if (error instanceof ForbiddenError) return { status: "ERROR", code: "FORBIDDEN", message: "บัญชีนี้ไม่มีสิทธิ์แก้ไขการตั้งค่า" };
+    if (error instanceof ForbiddenError) return { status: "ERROR", code: "FORBIDDEN", message: CONTACT_EMAIL_FORBIDDEN_MESSAGE };
     reportUnexpectedError("account-settings.saveOwnContactEmailAction", error);
     return { status: "ERROR", code: "UNAVAILABLE", message: UNCONFIRMED_SAVE_MESSAGE };
   }

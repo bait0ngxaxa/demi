@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { submitPreservingInput, useMutationActionState, withUnavailableAsUnknown } from "@/components/ui/mutation-action-state";
 import { clinicalFieldRule, FormErrorSummary, useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { useLostFocus } from "@/components/ui/use-lost-focus";
 import { PatientSelfSessionExpiredAlert } from "../patient-self-session-expired-alert";
 import {
   PATIENT_SELF_MEASUREMENT_BLOOD_SUGAR_UNIT,
@@ -104,6 +105,7 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
     result: state,
     rules: FIELD_RULES,
   });
+  const feedbackRef = useLostFocus(formRef, pending);
   const currentOutcome = currentSubmissionId === null || (
     settledResult?.submissionId === currentSubmissionId && settledResult.result === state
   );
@@ -199,28 +201,30 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
         </div>
       </fieldset>
       <p className="text-sm text-text-muted">กรอกอย่างน้อยหนึ่งค่า</p>
-      {currentError?.loginHref ? (
-        <PatientSelfSessionExpiredAlert href={currentError.loginHref} message={currentError.message} />
-      ) : currentError || !fieldErrors.fromServer ? (
-        <FormErrorSummary errors={fieldErrors} />
-      ) : null}
-      {needsRefresh && submissionUsed ? (
-        <InPlaceRefreshButton size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
-      ) : null}
-      {currentSuccess || (nonceConsumed && !submissionUsed) ? (
-        <div role="status">
-          <Alert role="none" variant="success">
-            <p>{currentSuccess?.message ?? "บันทึกข้อมูลที่ส่งก่อนหน้าแล้ว"}</p>
-            {needsRefresh ? (
-              <>
-                <p className="mt-1">ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาโหลดข้อมูลก่อนบันทึกรายการถัดไป</p>
-                <InPlaceRefreshButton className="mt-3" size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
-              </>
-            ) : nonceConsumed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
-          </Alert>
-        </div>
-      ) : null}
-      <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      <div className="space-y-4 rounded-panel empty:hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" ref={feedbackRef} tabIndex={-1}>
+        {currentError?.loginHref ? (
+          <PatientSelfSessionExpiredAlert href={currentError.loginHref} message={currentError.message} />
+        ) : currentError || !fieldErrors.fromServer ? (
+          <FormErrorSummary errors={fieldErrors} />
+        ) : null}
+        {needsRefresh && submissionUsed ? (
+          <InPlaceRefreshButton size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
+        ) : null}
+        {currentSuccess || (nonceConsumed && !submissionUsed) ? (
+          <div role="status">
+            <Alert role="none" variant="success">
+              <p>{currentSuccess?.message ?? "บันทึกข้อมูลที่ส่งก่อนหน้าแล้ว"}</p>
+              {needsRefresh ? (
+                <>
+                  <p className="mt-1">ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาโหลดข้อมูลก่อนบันทึกรายการถัดไป</p>
+                  <InPlaceRefreshButton className="mt-3" size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
+                </>
+              ) : nonceConsumed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
+            </Alert>
+          </div>
+        ) : null}
+        <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      </div>
       {canStartNewRecord ? (
         <Button onClick={startNewRecord} type="button" variant="ghost">เริ่มบันทึกครั้งใหม่</Button>
       ) : (

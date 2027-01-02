@@ -10,6 +10,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/modules/auth/services/application-access-service", () => ({ getProtectedApplicationActor: session.actor }));
 
 import { getPrisma } from "@/lib/db/prisma";
+import { getOwnContactSetting, updateOwnContactEmail } from "@/modules/account-settings/services/contact-setting-service";
+import { readOwnContactEmailAction, saveOwnContactEmailAction } from "@/modules/account-settings/transport/server-actions";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import {
   PATIENT_SELF_MEASUREMENT_FUTURE_SKEW_MS,
@@ -39,6 +41,7 @@ beforeEach(() => session.actor.mockReset());
 afterEach(() => vi.useRealTimers());
 afterAll(async () => {
   await db.patientSelfMeasurement.deleteMany({ where: { patientProfile: { personId: { in: people } } } });
+  await db.userContactSetting.deleteMany({ where: { userId: { in: users } } });
   await db.auditEvent.deleteMany({ where: { actorUserId: { in: users } } });
   await db.patientProfile.deleteMany({ where: { personId: { in: people } } });
   await db.userRole.deleteMany({ where: { userId: { in: users } } });
@@ -156,5 +159,38 @@ describe("a self-measurement that is sent again", () => {
     for (const time of [sentAt, later(60_001)]) {
       await expect(createOwnPatientSelfMeasurement(owner, sent, at(time))).rejects.toMatchObject({ code: "FORBIDDEN" });
     }
+  });
+});
+
+describe("a contact email that changed on another device", () => {
+  const stored = (userId: string) => db.userContactSetting.findUnique({ where: { userId }, select: { email: true, version: true } });
+
+  it("refuses every save with the old version, and accepts one with the version that the page reads again", async () => {
+    const device = await account([Role.PATIENT]);
+    const otherDevice = await signedInActor({ ...device });
+    session.actor.mockResolvedValue(device);
+    await updateOwnContactEmail(device, { email: "first@example.test", expectedVersion: 0 });
+    const opened = await getOwnContactSetting(device);
+    expect(await getOwnContactSetting(otherDevice)).toEqual(opened);
+    expect(opened.version).toBe(1);
+
+    await updateOwnContactEmail(otherDevice, { email: "other-device@example.test", expectedVersion: opened.version });
+    expect(await stored(device.userId)).toEqual({ email: "other-device@example.test", version: 2 });
+
+    for (const email of ["draft@example.test", "edited-draft@example.test"]) {
+      expect(await saveOwnContactEmailAction({ email, expectedVersion: opened.version })).toMatchObject({ status: "ERROR", code: "CONFLICT" });
+      expect(await stored(device.userId)).toEqual({ email: "other-device@example.test", version: 2 });
+    }
+    const read = await readOwnContactEmailAction();
+    expect(read).toEqual({ status: "SUCCESS", email: "other-device@example.test", version: 2 });
+
+    // The other device saves once more between the read and the save.
+    await updateOwnContactEmail(otherDevice, { email: "other-again@example.test", expectedVersion: 2 });
+    expect(await saveOwnContactEmailAction({ email: "edited-draft@example.test", expectedVersion: 2 })).toMatchObject({ status: "ERROR", code: "CONFLICT" });
+    expect(await stored(device.userId)).toEqual({ email: "other-again@example.test", version: 3 });
+
+    expect(await readOwnContactEmailAction()).toEqual({ status: "SUCCESS", email: "other-again@example.test", version: 3 });
+    expect(await saveOwnContactEmailAction({ email: "edited-draft@example.test", expectedVersion: 3 }))
+      .toEqual({ status: "SUCCESS", email: "edited-draft@example.test", version: 4 });
   });
 });
