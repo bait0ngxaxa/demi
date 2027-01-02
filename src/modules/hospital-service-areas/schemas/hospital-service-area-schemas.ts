@@ -5,7 +5,8 @@ import { HOSPITAL_SEARCH_MAX_LENGTH, HOSPITAL_SEARCH_RESULT_LIMIT } from "@/shar
 
 import { hospitalNameSchema } from "@/modules/hospital-governance/schemas/hospital-governance-schemas";
 import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
-import { personNameSchema, workforceActivationModeSchema } from "@/modules/workforce/schemas/workforce-schemas";
+import { workforceActivationModeSchema } from "@/modules/workforce/schemas/workforce-schemas";
+import { familyNameSchema, givenNameSchema } from "@/shared/forms/person-name-schema";
 
 const id = z.string().uuid().transform((value) => value.toLowerCase());
 const reason = z.string().trim().min(1).max(500);
@@ -25,8 +26,8 @@ export const serviceAreaCandidatePageSchema = serviceAreaPageSchema.extend({
 // Parent OWNER Child facility onboarding (ADR-0018).
 const childOwnerInvitee = {
   nationalId: thaiNationalIdSchema,
-  givenName: personNameSchema,
-  familyName: personNameSchema,
+  givenName: givenNameSchema,
+  familyName: familyNameSchema,
   mode: workforceActivationModeSchema,
 };
 export const childFacilityCreateSchema = serviceAreaParentSchema.extend({

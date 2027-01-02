@@ -47,6 +47,8 @@ export type WorkforceBulkRowResultState =
       rowNumber: number;
       status: "invalid";
       reason: "INVALID_ROW" | "CONFLICT" | "ROLE_INCOMPATIBLE" | "UNAVAILABLE";
+      /** One reason for each wrong field of an INVALID_ROW; empty when the row itself is valid. */
+      fieldReasons?: string[];
     };
 
 export type WorkforceBulkResultState = {

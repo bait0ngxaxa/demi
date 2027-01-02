@@ -635,6 +635,40 @@ describe("workforce Server Actions", () => {
     expect(JSON.stringify(result)).not.toMatch(/token|userId|relationshipId/i);
   });
 
+  it("names the wrong fields of a refused row from the submitted row, and again for a replay", async () => {
+    vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "false");
+    mockedGetProtectedApplicationActor.mockResolvedValue({ userId: "owner-1" } as never);
+    // The service answers a replay from its receipts, so both answers are the same.
+    mockedProvisionWorkforceBulk.mockResolvedValue({
+      kind: "OSM",
+      hospitalId: "11111111-1111-4111-8111-111111111111",
+      rows: [
+        { rowNumber: 1, status: "created", userId: "u1", relationshipId: "r1", activationRequired: true },
+        { rowNumber: 2, status: "invalid", reason: "INVALID_ROW" },
+        { rowNumber: 3, status: "invalid", reason: "INVALID_ROW" },
+      ],
+    });
+    const formData = new FormData();
+    formData.set("kind", "OSM");
+    formData.set("targetHospitalId", "11111111-1111-4111-8111-111111111111");
+    for (const [nationalId, familyName] of [["1000000000009", "ข"], ["1101700203451", " "], ["1101700203450", "ง"]]) {
+      formData.append("nationalId", nationalId);
+      formData.append("givenName", "ก");
+      formData.append("familyName", familyName);
+      formData.append("contactPhone", "0812345678");
+    }
+
+    const first = await provisionWorkforceBulkAction({ status: "IDLE" }, formData);
+    expect(first).toMatchObject({ result: { rows: [
+      { rowNumber: 1, status: "created" },
+      { rowNumber: 2, fieldReasons: ["เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก", "กรุณากรอกนามสกุล"] },
+      { rowNumber: 3, fieldReasons: [] },
+    ] } });
+    expect(JSON.stringify(first)).not.toContain("1101700203451");
+    expect(await provisionWorkforceBulkAction({ status: "IDLE" }, formData)).toEqual(first);
+    vi.unstubAllEnvs();
+  });
+
   it("reports in-batch duplicate national IDs against the visible rows without saving", async () => {
     mockedGetProtectedApplicationActor.mockResolvedValue({ userId: "owner-1" } as never);
     mockedProvisionWorkforceBulk.mockRejectedValue(new WorkforceBulkDuplicateError([1, 2]));

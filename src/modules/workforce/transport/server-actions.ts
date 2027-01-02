@@ -14,6 +14,7 @@ import { WorkforceRelationshipConflictError } from "@/modules/identity/services/
 import { ApplicationError, isKnownRefusal } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
+import { summarizeFormIssues } from "@/shared/forms/field-errors";
 import {
   getRequestLegalChannel,
   legalAcceptanceRequiredError,
@@ -35,6 +36,8 @@ import {
   workforceKindSchema,
   workforcePasswordResetRequestSchema,
   WORKFORCE_BULK_MAX_ROWS,
+  WORKFORCE_PERSON_FIELDS,
+  type WorkforceKind,
 } from "../schemas/workforce-schemas";
 import {
   completeWorkforceActivation,
@@ -80,7 +83,7 @@ function getString(formData: FormData, field: string): string {
 }
 
 function mapFieldErrors(
-  issues: readonly { path: readonly unknown[] }[],
+  issues: readonly { path: readonly unknown[]; message: string }[],
 ): Partial<Record<WorkforceField, string>> {
   const fieldErrors: Partial<Record<WorkforceField, string>> = {};
 
@@ -89,12 +92,12 @@ function mapFieldErrors(
 
     if (typeof field === "string" && !fieldErrors[field as WorkforceField]) {
       const messages: Partial<Record<WorkforceField, string>> = {
-        nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง",
-        givenName: "กรุณากรอกชื่อ",
-        familyName: "กรุณากรอกนามสกุล",
+        nationalId: issue.message,
+        givenName: issue.message,
+        familyName: issue.message,
         targetHospitalId: "กรุณาเลือกโรงพยาบาลที่มีสิทธิ์จัดการ",
-        profession: "กรุณาเลือกวิชาชีพที่กำหนด",
-        contactPhone: "กรุณากรอกเบอร์ติดต่อไทยให้ถูกต้อง",
+        profession: issue.message,
+        contactPhone: issue.message,
         userId: "ไม่พบผู้ใช้งานที่ต้องการดำเนินการ",
         relationshipId: "ไม่พบข้อมูลการทำงานของเจ้าหน้าที่ที่ต้องการแก้ไข",
         expectedUpdatedAt: "ข้อมูลเจ้าหน้าที่เปลี่ยนแปลงแล้ว กรุณาโหลดข้อมูลล่าสุด",
@@ -775,7 +778,7 @@ function invalidCompletionInput(issues: readonly CompletionIssue[]): WorkforceCo
     const field = issue.path[0];
 
     if (field === "nationalId" && !fieldErrors.nationalId) {
-      fieldErrors.nationalId = "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง";
+      fieldErrors.nationalId = issue.message;
     }
 
     if (field === "password" && !fieldErrors.password) {
@@ -879,6 +882,17 @@ export async function issueWorkforcePasswordResetAction(
   }
 }
 
+/**
+ * The reasons of a refused row, read from the submitted row. The receipt does not hold them; its request fingerprint
+ * makes sure that a replay has the same rows.
+ */
+function bulkRowFieldReasons(kind: WorkforceKind, targetHospitalId: string, row: Record<string, string>): string[] {
+  const schema = kind === "OSM" ? osmProvisionSchema : hospitalMemberProvisionSchema;
+  const parsed = schema.safeParse({ ...row, targetHospitalId });
+
+  return Object.values(summarizeFormIssues(parsed.error?.issues ?? [], WORKFORCE_PERSON_FIELDS).fieldErrors);
+}
+
 export async function provisionWorkforceBulkAction(
   _previousState: WorkforceBulkActionState,
   formData: FormData,
@@ -949,7 +963,14 @@ export async function provisionWorkforceBulkAction(
           const rowNumber = rowNumbers[row.rowNumber - 1];
 
           return row.status === "invalid"
-            ? { rowNumber, status: row.status, reason: row.reason }
+            ? {
+                rowNumber,
+                status: row.status,
+                reason: row.reason,
+                ...(row.reason === "INVALID_ROW"
+                  ? { fieldReasons: bulkRowFieldReasons(kind.data, result.hospitalId, rows[row.rowNumber - 1]) }
+                  : {}),
+              }
             : { rowNumber, status: row.status, activationRequired: row.activationRequired };
         }),
       },

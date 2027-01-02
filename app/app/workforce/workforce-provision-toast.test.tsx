@@ -335,7 +335,7 @@ describe("the details step shows a refusal at its field (V10)", () => {
 
     expect(container.querySelector('input[name="delivery"]')).toBeNull();
     expect(idInput().getAttribute("aria-invalid")).toBe("true");
-    expect(errorOf(idInput())).toBe("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    expect(errorOf(idInput())).toBe("เลขบัตรประชาชนต้องขึ้นต้นด้วยเลข 1–8");
     expect(document.activeElement).toBe(idInput());
 
     await act(async () => setValue(idInput(), "1000000000009"));
@@ -344,8 +344,29 @@ describe("the details step shows a refusal at its field (V10)", () => {
     expect(container.querySelector('input[name="delivery"]')).not.toBeNull();
   });
 
+  it("names a wrong phone and an empty surname together, stays on the step and never moves the focus while typing", async () => {
+    render();
+    await stepToDelivery();
+    await act(async () => button("ย้อนกลับ").click());
+    await act(async () => {
+      setValue(inputFor("นามสกุล"), "");
+      setValue(inputFor("เบอร์ติดต่อ"), "08123456");
+    });
+    expect(button("ถัดไป").disabled).toBe(false);
+    await act(async () => button("ถัดไป").click());
+
+    expect(container.querySelector('input[name="delivery"]')).toBeNull();
+    expect(errorOf(inputFor("นามสกุล"))).toBe("กรุณากรอกนามสกุล");
+    expect(errorOf(inputFor("เบอร์ติดต่อ"))).toBe("กรุณากรอกเบอร์มือถือไทย 10 หลัก หรือเบอร์โทรศัพท์พื้นฐาน 9 หลัก");
+    expect(document.activeElement).toBe(inputFor("นามสกุล"));
+
+    inputFor("เบอร์ติดต่อ").focus();
+    await act(async () => setValue(inputFor("เบอร์ติดต่อ"), "081234567"));
+    expect(document.activeElement).toBe(inputFor("เบอร์ติดต่อ"));
+  });
+
   it("field errors of the server return to the details with what was entered, and leave no old error behind", async () => {
-    const message = "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง";
+    const message = "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก";
     mocks.staffAction.mockResolvedValueOnce({ status: "ERROR", code: "INVALID_INPUT", message: "กรุณาตรวจสอบข้อมูล", fieldErrors: { nationalId: message } });
     render();
     await stepToDelivery();

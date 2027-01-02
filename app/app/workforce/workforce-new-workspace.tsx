@@ -13,8 +13,8 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { ActivationPresentation } from "@/components/workforce/activation-presentation";
-import { thaiNationalIdFormatSchema } from "@/modules/identity/schemas/identity-schemas";
-import { workforceContactPhoneSchema } from "@/modules/workforce/schemas/workforce-schemas";
+import { thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
+import { hospitalMemberProvisionSchema } from "@/modules/workforce/schemas/workforce-schemas";
 import type { WorkforceHospital } from "@/modules/workforce/services/workforce-service";
 import {
   initialWorkforceActivationActionState,
@@ -29,6 +29,7 @@ import {
   regenerateWorkforceActivationAction,
   startAssistedWorkforceActivationAction,
 } from "@/modules/workforce/transport/server-actions";
+import { firstSchemaError } from "@/shared/forms/field-errors";
 import {
   classifyWorkforceState,
   formString,
@@ -69,6 +70,19 @@ function detailErrorsOf(state: WorkforceProvisionActionState): DetailErrors | nu
     if (state.fieldErrors[field]) errors[field] = state.fieldErrors[field];
   }
   return Object.keys(errors).length > 0 ? errors : null;
+}
+
+/** Every wrong field of step 2, from the schema of the server. The check digit of the national ID is left to the server. */
+function findDetailErrors(kind: ProvisionKind, draft: Draft): DetailErrors {
+  const errors: DetailErrors = {};
+  for (const field of detailFields) {
+    if (field === "profession" && kind === "OSM") continue;
+    const message = field === "nationalId"
+      ? thaiNationalIdFormatError(draft.nationalId)
+      : firstSchemaError(hospitalMemberProvisionSchema.shape[field], draft[field]);
+    if (message) errors[field] = message;
+  }
+  return errors;
 }
 
 function describeField(field: keyof Draft, error: string | undefined, hintId?: string): { "aria-describedby"?: string; "aria-invalid"?: true } {
@@ -130,6 +144,8 @@ export function WorkforceNewWorkspace({
   const [draft, setDraft] = useState<Draft>({ givenName: "", familyName: "", nationalId: "", profession: "", contactPhone: "" });
   const [detailErrors, setDetailErrors] = useState<DetailErrors>({});
   const detailsFormRef = useRef<HTMLFormElement>(null);
+  /** Set by a refusal only, so correcting one field never moves the focus to another one. */
+  const focusErrorRef = useRef(false);
   const [delivery, setDelivery] = useState<Delivery>("REMOTE");
   const [created, setCreated] = useState<WorkforceProvisionResultState | null>(null);
   const [outcome, setOutcome] = useState<"LATER" | "INVITED" | null>(null);
@@ -178,6 +194,7 @@ export function WorkforceNewWorkspace({
     onSettled: ({ state, verdict, formData, inScope }) => {
       const refusedDetails = inScope ? detailErrorsOf(state) : null;
       if (refusedDetails) {
+        focusErrorRef.current = true;
         setDetailErrors(refusedDetails);
         setRouteStep(2);
         return;
@@ -215,11 +232,12 @@ export function WorkforceNewWorkspace({
   function submitDetails(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!kind) return;
-    if (!thaiNationalIdFormatSchema.safeParse(draft.nationalId).success) {
-      setDetailErrors((current) => ({ ...current, nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" }));
+    const errors = findDetailErrors(kind, draft);
+    setDetailErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      focusErrorRef.current = true;
       return;
     }
-    setDetailErrors({});
     setRouteStep(3);
   }
 
@@ -229,7 +247,9 @@ export function WorkforceNewWorkspace({
   }
 
   useEffect(() => {
-    if (step === 2) detailsFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (step !== 2 || !focusErrorRef.current) return;
+    focusErrorRef.current = false;
+    detailsFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [detailErrors, step]);
 
   const relationshipHref = created
@@ -238,9 +258,7 @@ export function WorkforceNewWorkspace({
   // A refusal of the details is shown at their fields in step 2.
   const failureState = provision.state.status === "ERROR" && !detailErrorsOf(provision.state) ? provision.state : null;
   const activationFailure = remote.state.status === "ERROR" ? remote.state : assisted.state.status === "ERROR" ? assisted.state : null;
-  const detailsFilled = kind !== null && draft.givenName.trim().length > 0 && draft.familyName.trim().length > 0 &&
-    workforceContactPhoneSchema.safeParse(draft.contactPhone).success && draft.nationalId.length > 0 && (kind === "OSM" || Object.hasOwn(professionLabels, draft.profession));
-  const readyForProvision = detailsFilled && thaiNationalIdFormatSchema.safeParse(draft.nationalId).success;
+  const readyForProvision = kind !== null && Object.keys(findDetailErrors(kind, draft)).length === 0;
 
   return (
     <div className="content-workspace mx-auto max-w-3xl break-words">
@@ -311,7 +329,7 @@ export function WorkforceNewWorkspace({
           ) : null}
 
           {step === 2 ? (
-            <form className="mt-5 space-y-4" onSubmit={submitDetails} ref={detailsFormRef}>
+            <form className="mt-5 space-y-4" noValidate onSubmit={submitDetails} ref={detailsFormRef}>
               <h2 className="text-lg font-semibold">กรอกข้อมูล{kind === "OSM" ? " อสม." : "เจ้าหน้าที่โรงพยาบาล"}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-2 text-sm font-semibold"><span>ชื่อ</span><Input {...describeField("givenName", detailErrors.givenName)} autoComplete="given-name" maxLength={120} onChange={(event) => updateDraft("givenName", event.target.value)} required value={draft.givenName} /><DetailError field="givenName" message={detailErrors.givenName} /></label>
@@ -334,7 +352,7 @@ export function WorkforceNewWorkspace({
               ) : null}
               <div className="flex flex-wrap justify-between gap-3 pt-2">
                 <Button onClick={() => setRouteStep(1)} type="button" variant="secondary">ย้อนกลับ</Button>
-                <Button disabled={!detailsFilled} type="submit">ถัดไป</Button>
+                <Button type="submit">ถัดไป</Button>
               </div>
             </form>
           ) : null}
