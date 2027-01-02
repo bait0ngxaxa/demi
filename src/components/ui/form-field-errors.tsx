@@ -31,6 +31,8 @@ export type FieldRule = {
   range?: string;
   /** Replaces the sentence derived from the input's `step`. */
   step?: string;
+  /** The reason a text that is not blank is wrong, or null. Reuse the check of the server. */
+  check?: (value: string) => string | null;
 };
 
 /** Limits and wording of a clinical measurement, from the shared clinical limits. */
@@ -57,6 +59,8 @@ export type FormFieldErrors<Field extends string> = {
   renderError: (field: Field) => React.JSX.Element | null;
   /** Checks every field at once. When one is wrong it shows the errors, focuses the first one and returns false. */
   validate: (form: HTMLFormElement) => boolean;
+  /** Removes the error of a field whose value changed in React state, without an event of its `data-field` control. */
+  clear: (field: Field) => void;
   /** Messages for the summary alert: the server's answer, a rule across fields, or a field that is not on the screen. */
   summary: readonly string[];
   /** True while `summary` is the server's answer and not a check made on this page. */
@@ -113,6 +117,11 @@ function controlMessage(control: FormControl, rule: FieldRule): string | null {
   if (validity.valueMissing || (rule.required !== undefined && control.type !== "radio" && control.value.trim() === "")) {
     return rule.required ?? `กรุณากรอก${rule.label}`;
   }
+  const checked = rule.check && control.value.trim() !== "" ? rule.check(control.value) : null;
+
+  if (checked !== null) {
+    return checked;
+  }
   if (validity.valid) {
     return null;
   }
@@ -168,6 +177,7 @@ function viewOfResult(result: ActionResult, rules: Readonly<Record<string, Field
  */
 export function useFieldErrors<Field extends string>({
   atLeastOne,
+  atLeastOneMessage = AT_LEAST_ONE_VALUE_MESSAGE,
   bloodPressure,
   check,
   formRef,
@@ -176,12 +186,14 @@ export function useFieldErrors<Field extends string>({
 }: {
   /** At least one of these fields needs a value; the error goes to the summary. */
   atLeastOne?: readonly Field[];
+  /** Replaces the general sentence of `atLeastOne`. */
+  atLeastOneMessage?: string;
   /** The two fields whose order is checked when both have a value. */
   bloodPressure?: { systolic: Field; diastolic: Field };
   /** Further errors the owner computes from its own state. */
   check?: () => FieldErrors<Field>;
   formRef: RefObject<HTMLFormElement | null>;
-  /** The state of the server action; a new object is a new answer. */
+  /** The state of the server action; a new object is a new answer, so a form without one passes a module constant. */
   result: ActionResult;
   /** One rule for each field on the screen. */
   rules: Partial<Record<Field, FieldRule>>;
@@ -250,7 +262,7 @@ export function useFieldErrors<Field extends string>({
 
     setView((current) => ({
       errors: { ...current.errors, ...errors },
-      summary: nothingEntered ? [AT_LEAST_ONE_VALUE_MESSAGE] : [],
+      summary: nothingEntered ? [atLeastOneMessage] : [],
       fromServer: false,
     }));
     focusFirstField(form, wrongFields);
@@ -260,10 +272,12 @@ export function useFieldErrors<Field extends string>({
   function clearChangedField(event: FormEvent<HTMLFormElement>): void {
     const field = event.target instanceof HTMLElement ? event.target.dataset.field : undefined;
 
-    if (field === undefined) {
-      return;
+    if (field !== undefined) {
+      clearField(field);
     }
+  }
 
+  function clearField(field: string): void {
     setView((current) => {
       const errors = { ...current.errors };
       delete errors[field];
@@ -273,7 +287,7 @@ export function useFieldErrors<Field extends string>({
       }
 
       const settled = (message: string): boolean =>
-        message === AT_LEAST_ONE_VALUE_MESSAGE ||
+        message === atLeastOneMessage ||
         (message === FIELD_ERRORS_MESSAGE && Object.keys(errors).length === 0);
 
       return { ...current, errors, summary: current.summary.filter((message) => !settled(message)) };
@@ -316,6 +330,7 @@ export function useFieldErrors<Field extends string>({
       );
     },
     validate,
+    clear: clearField,
     summary: view.summary,
     fromServer: view.fromServer,
   };
