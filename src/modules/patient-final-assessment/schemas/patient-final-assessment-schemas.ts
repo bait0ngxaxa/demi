@@ -10,7 +10,7 @@ import {
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
 import { cvdRiskScoreSchema } from "@/shared/clinical/cvd-risk-score";
-import { addFormIssue, AT_LEAST_ONE_VALUE_MESSAGE } from "@/shared/forms/field-errors";
+import { addFormIssue } from "@/shared/forms/field-errors";
 import { confirmWarningsSchema } from "@/shared/save-warnings/save-warning";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
@@ -25,6 +25,10 @@ const measurementFieldNames = [
   "diastolicBloodPressure",
   "bloodSugar",
 ] as const;
+
+/** Names what counts, because the form also shows HbA1c and the CVD risk score. */
+export const FINAL_ASSESSMENT_AT_LEAST_ONE_MESSAGE =
+  "กรอกน้ำหนัก รอบเอว ความดัน หรือน้ำตาลอย่างน้อย 1 รายการ (HbA1c และ CVD risk score ไม่นับ)";
 
 /** The fields a user can see; every other posted field is built by the form. */
 export const FINAL_ASSESSMENT_VISIBLE_FIELDS = [
@@ -56,7 +60,7 @@ export const patientFinalAssessmentCreateRequestSchema = z
     const hasMeasurement = measurementFieldNames.some((fieldName) => input[fieldName] != null);
 
     if (!hasMeasurement) {
-      addFormIssue(context, AT_LEAST_ONE_VALUE_MESSAGE);
+      addFormIssue(context, FINAL_ASSESSMENT_AT_LEAST_ONE_MESSAGE);
     }
 
     refineBloodPressureOrder(

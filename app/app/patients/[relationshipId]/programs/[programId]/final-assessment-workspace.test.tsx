@@ -169,7 +169,7 @@ describe("Final Assessment field errors", () => {
     mount();
     setValue("hba1c", "6.5");
     await save();
-    expect(container.querySelector("[role='alert']")?.textContent).toBe("กรอกค่าอย่างน้อย 1 รายการ");
+    expect(container.querySelector("[role='alert']")?.textContent).toBe("กรอกน้ำหนัก รอบเอว ความดัน หรือน้ำตาลอย่างน้อย 1 รายการ (HbA1c และ CVD risk score ไม่นับ)");
     expect(mocks.create).not.toHaveBeenCalled();
   });
 

@@ -2,9 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { z } from "zod";
 
 import {
+  APPOINTMENT_VISIBLE_FIELDS,
+  appointmentCreateRequestSchema,
+  appointmentRescheduleRequestSchema,
+} from "@/modules/appointments/schemas/appointment-schemas";
+import { ADD_CAREGIVER_VISIBLE_FIELDS, addCaregiverFormSchema } from "@/modules/family/schemas/caregiver-relationship-schemas";
+import {
   followupCreateRequestSchema,
   followupProgramCreateRequestSchema,
 } from "@/modules/followups/schemas/followup-schemas";
+import { parentOwnerInviteeSchema } from "@/modules/hospital-onboarding/schemas/parent-owner-invitation-schemas";
+import { childFacilityCreateSchema, childOwnerInviteeSchema } from "@/modules/hospital-service-areas/schemas/hospital-service-area-schemas";
+import { OWNER_INVITATION_VISIBLE_FIELDS } from "@/modules/hospital-service-areas/transport/action-state";
 import {
   PATIENT_BASELINE_VISIBLE_FIELDS,
   patientBaselineCreateRequestSchema,
@@ -14,6 +23,8 @@ import {
   FINAL_ASSESSMENT_VISIBLE_FIELDS,
   patientFinalAssessmentCreateRequestSchema,
 } from "@/modules/patient-final-assessment/schemas/patient-final-assessment-schemas";
+import { HEALTH_HISTORY_VISIBLE_FIELDS, patientHealthHistorySchema } from "@/modules/patient-hospital-profile/schemas/patient-health-history-schemas";
+import { STAFF_PATIENT_PROFILE_FIELDS, staffPatientHospitalProfileUpdateSchema } from "@/modules/patient-hospital-profile/schemas/patient-hospital-profile-schemas";
 import {
   DREAM_CARD_VISIBLE_FIELDS,
   MICRO_HABIT_VISIBLE_FIELDS,
@@ -28,6 +39,11 @@ import {
   PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS,
   patientSelfMeasurementCreateSchema,
 } from "@/modules/patient-self-measurements/schemas/patient-self-measurement-schemas";
+import {
+  PATIENT_SERVICE_REQUEST_CONFIRM_FIELDS,
+  patientServiceRequestConfirmSchema,
+} from "@/modules/patient-service-requests/schemas/patient-service-request-schemas";
+import { hospitalMemberProvisionSchema, osmProvisionSchema, WORKFORCE_PERSON_FIELDS } from "@/modules/workforce/schemas/workforce-schemas";
 import { FieldValidationError, ValidationError } from "@/shared/errors/application-error";
 
 import {
@@ -147,6 +163,13 @@ const baselineFields = {
   recommendations: tooLong,
 };
 
+const person = { nationalId: "1101700203450", givenName: "สมชาย", familyName: "ตัวอย่าง" };
+const brokenPerson = { nationalId: "110170020345", givenName: " ", familyName: tooLong };
+const appointment = { patientHospitalRelationshipId: id, scheduledAt: "2026-10-14T09:00:00+07:00", type: "FOLLOW_UP" };
+const brokenAppointment = {
+  scheduledAt: "", responsibleUserId: "x", assignedOsmUserId: "x", durationMinutes: 4, locationDetail: tooLong, note: tooLong,
+};
+
 /** One broken value for each visible field; the field list of the schema must be covered completely. */
 const cases: readonly [string, z.ZodType, Record<string, unknown>, Record<string, unknown>, readonly string[]][] = [
   ["round vitals", roundVitalsRequestSchema, { ...roundTool, serviceDate: "2026-10-14", weight: 70 }, {
@@ -176,6 +199,33 @@ const cases: readonly [string, z.ZodType, Record<string, unknown>, Record<string
   ["plan review", patientProgramRoundToolPlanReviewRequestSchema, { ...roundTool, followedPlan: true, whatHappened: "ดี", planAdjusted: false }, { whatHappened: " ", followedPlan: undefined, planAdjusted: undefined, adjustmentNote: tooLong }, PLAN_REVIEW_VISIBLE_FIELDS],
   ["my change, round 1", patientProgramRoundToolMyChangeRequestSchema, { ...roundTool, currentText: "ก", futureText: "ข" }, { currentText: " ", futureText: tooLong }, ["currentText", "futureText"]],
   ["my change, round 5", patientProgramRoundToolMyChangeRequestSchema, { ...roundTool, roundNumber: 5, threeMonthsLaterText: "ค" }, { threeMonthsLaterText: " " }, ["threeMonthsLaterText"]],
+  ["Parent owner invitation", parentOwnerInviteeSchema, { ...person, hospitalId: id, mode: "REMOTE", submissionNonce: id }, brokenPerson, Object.keys(brokenPerson)],
+  ["Child owner invitation", childOwnerInviteeSchema, { ...person, parentHospitalId: id, childHospitalId: id, mode: "REMOTE" }, brokenPerson, Object.keys(brokenPerson)],
+  ["new Child facility", childFacilityCreateSchema, { ...person, name: "รพ.สต. ทดสอบ", parentHospitalId: id, mode: "REMOTE", submissionNonce: id }, { ...brokenPerson, name: "" }, OWNER_INVITATION_VISIBLE_FIELDS],
+  ["caregiver invitation", addCaregiverFormSchema, { nationalId: person.nationalId, relationshipLabel: "OTHER", relationshipLabelOther: "เพื่อน" }, {
+    nationalId: "x", relationshipLabel: "x", relationshipLabelOther: "",
+  }, ADD_CAREGIVER_VISIBLE_FIELDS],
+  ["staff member", hospitalMemberProvisionSchema, { ...person, contactPhone: "0812345678", profession: "NURSE", targetHospitalId: id }, {
+    ...brokenPerson, contactPhone: "08123456", profession: "",
+  }, WORKFORCE_PERSON_FIELDS],
+  ["อสม.", osmProvisionSchema, { ...person, contactPhone: "0812345678", targetHospitalId: id }, { ...brokenPerson, contactPhone: "" }, [...Object.keys(brokenPerson), "contactPhone"]],
+  ["patient profile", staffPatientHospitalProfileUpdateSchema, { expectedVersion: 1 }, Object.fromEntries(
+    Object.keys(STAFF_PATIENT_PROFILE_FIELDS).map((field) => [field, tooLong]),
+  ), Object.keys(STAFF_PATIENT_PROFILE_FIELDS)],
+  ["health history", patientHealthHistorySchema, {
+    expectedVersion: 0, diabetes: "YES", hypertension: "NO", familyHypertension: "UNKNOWN", familyDiabetes: "NO",
+    familyHeartDisease: "NO", familyStroke: "NO", otherConditions: null, diagnosisYear: 2560,
+  }, {
+    diabetes: "", hypertension: "", familyHypertension: "", familyDiabetes: "", familyHeartDisease: "", familyStroke: "",
+    otherConditions: tooLong, diagnosisYear: 2017,
+  }, HEALTH_HISTORY_VISIBLE_FIELDS],
+  ["new appointment", appointmentCreateRequestSchema, { ...appointment, submissionNonce: id }, brokenAppointment, APPOINTMENT_VISIBLE_FIELDS],
+  ["rescheduled appointment", appointmentRescheduleRequestSchema, {
+    ...appointment, appointmentId: id, expectedUpdatedAt: "2026-10-01T00:00:00.000Z",
+  }, brokenAppointment, APPOINTMENT_VISIBLE_FIELDS],
+  ["service request confirmation", patientServiceRequestConfirmSchema, {
+    requestId: id, submissionNonce: id, osmUserId: id, scheduledAt: "2026-10-14T09:00:00+07:00",
+  }, { osmUserId: "", scheduledAt: "", durationMinutes: Number.NaN, locationDetail: tooLong, note: tooLong }, PATIENT_SERVICE_REQUEST_CONFIRM_FIELDS],
 ];
 
 describe.each(cases)("%s: every visible field has a Thai reason", (_name, formSchema, valid, broken, visibleFields) => {

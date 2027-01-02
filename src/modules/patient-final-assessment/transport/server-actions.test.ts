@@ -232,7 +232,7 @@ describe("a refused Final Assessment names the field", () => {
 
   it("no values at all has its own message", async () => {
     const empty = { weight: "", systolicBloodPressure: "", diastolicBloodPressure: "", bloodSugar: "" };
-    expect(await submit(empty)).toMatchObject({ status: "ERROR", message: "กรอกค่าอย่างน้อย 1 รายการ" });
+    expect(await submit(empty)).toMatchObject({ status: "ERROR", message: "กรอกน้ำหนัก รอบเอว ความดัน หรือน้ำตาลอย่างน้อย 1 รายการ (HbA1c และ CVD risk score ไม่นับ)" });
   });
 });
 
