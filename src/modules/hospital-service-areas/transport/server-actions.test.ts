@@ -31,7 +31,55 @@ vi.mock("../services/hospital-service-area-service", () => ({
   endHospitalServiceArea: mocks.end,
 }));
 
+import { MALFORMED_FORM_MESSAGE } from "@/shared/forms/field-errors";
+
+import {
+  changeChildOwnerInviteeAction, createChildFacilityAction, inviteReplacementChildOwnerAction,
+} from "./server-actions";
+import { changeChildOwnerInvitee, createChildFacility, inviteReplacementChildOwner } from "../services/child-facility-service";
 import { attachServiceAreaAction, endServiceAreaAction, issueChildOwnerLinkAction, renameChildFacilityAction } from "./server-actions";
+
+describe("a refused Child OWNER invitee", () => {
+  const parentHospitalId = "11111111-1111-4111-8111-111111111111";
+  const form = (change: Record<string, string>): FormData => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries({
+      parentHospitalId, childHospitalId: parentHospitalId, submissionNonce: parentHospitalId, mode: "REMOTE",
+      name: "รพ.สต.", nationalId: "1101700203450", givenName: "ก", familyName: "ข", ...change,
+    })) data.set(name, value);
+    return data;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "false");
+  });
+
+  it.each([
+    ["create", createChildFacilityAction, createChildFacility],
+    ["change", changeChildOwnerInviteeAction, changeChildOwnerInvitee],
+    ["replace", inviteReplacementChildOwnerAction, inviteReplacementChildOwner],
+  ] as const)("names each wrong field before the service runs: %s", async (_name, action, service) => {
+    await expect(action({ status: "IDLE" }, form({ nationalId: "1101700203451", familyName: " " }))).resolves.toMatchObject({
+      status: "ERROR",
+      code: "INVALID_INPUT",
+      fieldErrors: { nationalId: "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก", familyName: "กรุณากรอกนามสกุล" },
+    });
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("names the facility name, and blames the system for a broken hidden field without logging a value", async () => {
+    await expect(createChildFacilityAction({ status: "IDLE" }, form({ name: "ก".repeat(201) }))).resolves.toMatchObject({
+      fieldErrors: { name: "ชื่อหน่วยบริการต้องไม่เกิน 200 ตัวอักษร" },
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(createChildFacilityAction({ status: "IDLE" }, form({ parentHospitalId: "ความลับ" })))
+      .resolves.toEqual({ status: "ERROR", code: "INVALID_INPUT", message: MALFORMED_FORM_MESSAGE });
+    expect(logged).toHaveBeenCalledOnce();
+    expect(JSON.stringify(logged.mock.calls)).not.toMatch(/ความลับ|1101700203450/u);
+    logged.mockRestore();
+  });
+});
 
 describe("Child OWNER invitation activation URL", () => {
   beforeEach(() => {

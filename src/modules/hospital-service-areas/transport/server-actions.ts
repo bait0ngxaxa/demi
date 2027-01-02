@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { ZodType } from "zod";
 
 import {
   createWorkforceActivationUrlBuilder,
@@ -22,6 +23,7 @@ import {
 } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { ApplicationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import type { ServerSearchPageResult } from "@/shared/search/server-search-result";
 
 import {
@@ -46,10 +48,12 @@ import {
 } from "../services/child-facility-service";
 import { attachHospitalServiceArea, endHospitalServiceArea } from "../services/hospital-service-area-service";
 import { DuplicateNetworkChildNameError } from "../services/network-child-names";
-import type {
-  ChildOwnerInvitationActionState,
-  HospitalBulkRegistrationActionState,
-  HospitalNetworkActionState,
+import { childFacilityCreateSchema, childOwnerInviteeSchema } from "../schemas/hospital-service-area-schemas";
+import {
+  OWNER_INVITATION_VISIBLE_FIELDS,
+  type ChildOwnerInvitationActionState,
+  type HospitalBulkRegistrationActionState,
+  type HospitalNetworkActionState,
 } from "./action-state";
 
 type ErrorCopy = Partial<Record<Extract<HospitalNetworkActionState, { status: "ERROR" }>["code"], string>>;
@@ -317,7 +321,6 @@ export async function adminEndServiceAreaAction(
 const NETWORK_PATHS = ["/app/hospitals/network", "/app/hospitals/reporting"] as const;
 
 const childOwnerInviteeCopy: ErrorCopy = {
-  INVALID_INPUT: "กรุณาตรวจสอบข้อมูล: ชื่อหน่วยบริการ (ไม่เกิน 200 ตัวอักษร) เลขบัตรประชาชน 13 หลัก และชื่อ–นามสกุลผู้ดูแล",
   CONFLICT: "ส่งคำเชิญไม่ได้ กรณีนี้ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบก่อน หรือข้อมูลอาจเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง",
   NOT_FOUND: "หน่วยบริการนี้ไม่ได้อยู่ในเครือข่ายของคุณแล้ว กรุณาโหลดหน้าใหม่",
 };
@@ -330,6 +333,15 @@ function inviteeInput(formData: FormData): Record<string, string> {
     familyName: getString(formData, "familyName"),
     mode: getString(formData, "mode") || "REMOTE",
   };
+}
+
+/** The reason at each wrong field. The service parses the input again with the same schema. */
+function refuseInvalidInvitee(scope: string, schema: ZodType, input: unknown): ChildOwnerInvitationActionState | null {
+  const parsed = schema.safeParse(input);
+
+  return parsed.success
+    ? null
+    : { status: "ERROR", ...toInvalidFormRefusal(`hospital-service-areas.${scope}`, parsed.error, OWNER_INVITATION_VISIBLE_FIELDS) };
 }
 
 async function runInvitation(
@@ -372,12 +384,16 @@ export async function createChildFacilityAction(
   _previous: ChildOwnerInvitationActionState,
   formData: FormData,
 ): Promise<ChildOwnerInvitationActionState> {
+  const input = {
+    ...inviteeInput(formData),
+    name: getString(formData, "name"),
+    submissionNonce: getString(formData, "submissionNonce"),
+  };
+  const refusal = refuseInvalidInvitee("create-child", childFacilityCreateSchema, input);
+  if (refusal) return refusal;
+
   return runInvitation(async (actor) => {
-    const result = await createChildFacility(actor, {
-      ...inviteeInput(formData),
-      name: getString(formData, "name"),
-      submissionNonce: getString(formData, "submissionNonce"),
-    });
+    const result = await createChildFacility(actor, input);
     return { invitation: result.invitation, message: `สร้าง ${result.child.name} ในเครือข่ายแล้ว · รอเปิดใช้งาน` };
   }, childOwnerInviteeCopy);
 }
@@ -400,8 +416,12 @@ export async function changeChildOwnerInviteeAction(
   _previous: ChildOwnerInvitationActionState,
   formData: FormData,
 ): Promise<ChildOwnerInvitationActionState> {
+  const input = { ...inviteeInput(formData), childHospitalId: getString(formData, "childHospitalId") };
+  const refusal = refuseInvalidInvitee("change-child-owner", childOwnerInviteeSchema, input);
+  if (refusal) return refusal;
+
   return runInvitation(async (actor) => ({
-    invitation: await changeChildOwnerInvitee(actor, { ...inviteeInput(formData), childHospitalId: getString(formData, "childHospitalId") }),
+    invitation: await changeChildOwnerInvitee(actor, input),
     message: "เปลี่ยนผู้ถูกเชิญแล้ว คำเชิญเดิมสิ้นสุดทันที",
   }), childOwnerInviteeCopy);
 }
@@ -410,8 +430,12 @@ export async function inviteReplacementChildOwnerAction(
   _previous: ChildOwnerInvitationActionState,
   formData: FormData,
 ): Promise<ChildOwnerInvitationActionState> {
+  const input = { ...inviteeInput(formData), childHospitalId: getString(formData, "childHospitalId") };
+  const refusal = refuseInvalidInvitee("replace-child-owner", childOwnerInviteeSchema, input);
+  if (refusal) return refusal;
+
   return runInvitation(async (actor) => ({
-    invitation: await inviteReplacementChildOwner(actor, { ...inviteeInput(formData), childHospitalId: getString(formData, "childHospitalId") }),
+    invitation: await inviteReplacementChildOwner(actor, input),
     message: "ส่งคำเชิญแอดมินโรงพยาบาลคนใหม่แล้ว",
   }), childOwnerInviteeCopy);
 }

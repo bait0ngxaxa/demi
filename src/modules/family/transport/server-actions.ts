@@ -6,6 +6,7 @@ import { createApplicationCredentialUrlBuilder } from "@/lib/env/server";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 
 import {
   acceptCaregiverInvitation,
@@ -20,10 +21,11 @@ import {
   withdrawOwnCaregiverRelationship,
 } from "../services/caregiver-relationship-service";
 import {
+  ADD_CAREGIVER_VISIBLE_FIELDS,
+  addCaregiverFormSchema,
   caregiverInvitationIdSchema,
   caregiverInvitationTokenSchema,
   caregiverRelationshipIdSchema,
-  createCaregiverInvitationInputSchema,
 } from "../schemas/caregiver-relationship-schemas";
 import type {
   CaregiverInvitationPreviewActionState,
@@ -76,7 +78,7 @@ export async function createCaregiverInvitationAction(
   formData: FormData,
 ): Promise<CreateCaregiverInvitationActionState> {
   const relationshipLabel = optionalFormString(formData, "relationshipLabel");
-  const parsed = createCaregiverInvitationInputSchema.safeParse({
+  const parsed = addCaregiverFormSchema.safeParse({
     nationalId: formString(formData, "nationalId"),
     relationshipLabel,
     relationshipLabelOther: relationshipLabel === "OTHER" ? optionalFormString(formData, "relationshipLabelOther") : undefined,
@@ -84,9 +86,8 @@ export async function createCaregiverInvitationAction(
     resources: formStrings(formData, "resources"),
   });
 
-  // AF-5: the add-caregiver form always names the relationship.
-  if (!parsed.success || !parsed.data.relationshipLabel) {
-    return { status: "ERROR", message: "กรุณาตรวจสอบเลขบัตรประชาชนและความสัมพันธ์ให้ถูกต้อง" };
+  if (!parsed.success) {
+    return { status: "ERROR", ...toInvalidFormRefusal("family.create-caregiver-invitation", parsed.error, ADD_CAREGIVER_VISIBLE_FIELDS) };
   }
 
   try {

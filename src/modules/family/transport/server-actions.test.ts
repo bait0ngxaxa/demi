@@ -31,6 +31,7 @@ vi.mock("../services/caregiver-relationship-service", () => ({
 }));
 
 import { ForbiddenError, ConflictError, InfrastructureError, NotFoundError, UnauthenticatedError } from "@/shared/errors/application-error";
+import { FIELD_ERRORS_MESSAGE, MALFORMED_FORM_MESSAGE } from "@/shared/forms/field-errors";
 
 import {
   acceptCaregiverInvitationAction,
@@ -130,14 +131,21 @@ describe("Family Server Actions", () => {
       createFormData({ nationalId: "not-an-id", relationshipLabel: "CHILD" }),
     );
 
-    expect(result).toEqual({ status: "ERROR", message: "กรุณาตรวจสอบเลขบัตรประชาชนและความสัมพันธ์ให้ถูกต้อง" });
+    expect(result).toMatchObject({ status: "ERROR", fieldErrors: { nationalId: "เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก" } });
     expect(mocks.getActor).not.toHaveBeenCalled();
     expect(mocks.createInvitation).not.toHaveBeenCalled();
   });
 
   it("AF-5: requires a relationship label and forwards exactly the chosen scopes", async () => {
     expect(await createCaregiverInvitationAction(initialCreateCaregiverInvitationActionState, createFormData({ nationalId: "1000000000009" })))
-      .toEqual({ status: "ERROR", message: "กรุณาตรวจสอบเลขบัตรประชาชนและความสัมพันธ์ให้ถูกต้อง" });
+      .toMatchObject({ status: "ERROR", fieldErrors: { relationshipLabel: "กรุณาเลือกความสัมพันธ์" } });
+    expect(await createCaregiverInvitationAction(initialCreateCaregiverInvitationActionState, createFormData({ nationalId: "1".repeat(33), relationshipLabel: "" })))
+      .toEqual({
+        status: "ERROR", code: "INVALID_INPUT", message: FIELD_ERRORS_MESSAGE,
+        fieldErrors: { nationalId: "เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก", relationshipLabel: "กรุณาเลือกความสัมพันธ์" },
+      });
+    expect(await createCaregiverInvitationAction(initialCreateCaregiverInvitationActionState, createFormData({ nationalId: "1000000000009", relationshipLabel: "OTHER", relationshipLabelOther: " " })))
+      .toMatchObject({ fieldErrors: { relationshipLabelOther: "กรุณาระบุความสัมพันธ์" } });
     expect(mocks.createInvitation).not.toHaveBeenCalled();
 
     mocks.createInvitation.mockResolvedValue({ plaintextToken: "a".repeat(43), expiresAt: new Date("2026-10-02T00:00:00.000Z") });
@@ -150,6 +158,17 @@ describe("Family Server Actions", () => {
       nationalId: "1000000000009", relationshipLabel: "OTHER", relationshipLabelOther: "เพื่อนบ้าน",
       appointmentRelationshipIds: ["33333333-3333-4333-8333-333333333333"], resources: ["PROFILE_SUMMARY"],
     });
+  });
+
+  it("blames the system for a scope the form built wrong and logs no value", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const form = createFormData({ nationalId: "1000000000009", relationshipLabel: "CHILD" });
+    form.append("resources", "ความลับ");
+    expect(await createCaregiverInvitationAction(initialCreateCaregiverInvitationActionState, form))
+      .toEqual({ status: "ERROR", code: "INVALID_INPUT", message: MALFORMED_FORM_MESSAGE });
+    expect(logged).toHaveBeenCalledOnce();
+    expect(JSON.stringify(logged.mock.calls)).not.toMatch(/ความลับ|1000000000009/u);
+    logged.mockRestore();
   });
 
   it("does not expose invite identifiers or secrets in preview results", async () => {

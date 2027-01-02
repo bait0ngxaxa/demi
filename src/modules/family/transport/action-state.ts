@@ -1,5 +1,9 @@
 import type { CaregiverInvitationStatus, CaregiverResource } from "@prisma/client";
 
+import type { FieldErrors } from "@/shared/forms/field-errors";
+
+import type { AddCaregiverField } from "../schemas/caregiver-relationship-schemas";
+
 /** AF-5: what accepting will share; hospital names only for the signed-in, identity-matched invitee. */
 export type CaregiverInvitationRequestedSharingView = {
   relationshipLabel: string | null;
@@ -13,7 +17,7 @@ export const CAREGIVER_INVITATION_UNAVAILABLE_MESSAGE = "ไม่พบคำ�
 export type CreateCaregiverInvitationActionState =
   | { status: "IDLE" }
   | { status: "SUCCESS"; invitationUrl: string; expiresAt: string }
-  | { status: "ERROR"; message: string };
+  | { status: "ERROR"; message: string; code?: "INVALID_INPUT"; fieldErrors?: FieldErrors<AddCaregiverField> };
 
 export type FamilyMutationActionState =
   | { status: "IDLE" }

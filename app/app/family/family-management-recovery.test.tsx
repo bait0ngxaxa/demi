@@ -87,6 +87,38 @@ function buttonByText(text: string): HTMLButtonElement {
   return button;
 }
 
+describe("adding a caregiver", () => {
+  it("names a wrong ID and a missing relationship at their fields, and sends nothing until both are right", async () => {
+    await act(async () => root.render(createElement(FamilyManagementWorkspace, { overview: emptyOverview })));
+    const field = (name: string): HTMLInputElement | HTMLSelectElement => {
+      const found = container.querySelector<HTMLInputElement | HTMLSelectElement>(`form [name="${name}"]`);
+      if (!found) throw new Error(`Missing ${name}`);
+      return found;
+    };
+    const errorAt = (name: string): string | undefined => field(name).getAttribute("aria-describedby")?.split(" ")
+      .map((id) => container.querySelector(`[id="${id}"].text-danger`)?.textContent).find(Boolean) ?? undefined;
+    const change = (name: string, value: string): void => {
+      const element = field(name);
+      const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(element, value);
+      element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+    };
+
+    await act(async () => change("nationalId", "9000000000009"));
+    await act(async () => buttonByText("สร้างลิงก์คำเชิญ").click());
+    expect(mocks.createInvitation).not.toHaveBeenCalled();
+    expect(errorAt("nationalId")).toBe("เลขบัตรประชาชนต้องขึ้นต้นด้วยเลข 1–8");
+    expect(errorAt("relationshipLabel")).toBe("กรุณาเลือกความสัมพันธ์");
+
+    await act(async () => change("nationalId", "1000000000009"));
+    await act(async () => change("relationshipLabel", "OTHER"));
+    await act(async () => buttonByText("สร้างลิงก์คำเชิญ").click());
+    expect(mocks.createInvitation).not.toHaveBeenCalled();
+    expect(errorAt("nationalId")).toBeUndefined();
+    expect(errorAt("relationshipLabelOther")).toBe("กรุณาระบุความสัมพันธ์");
+  });
+});
+
 function dialogButtonByText(text: string): HTMLButtonElement {
   const dialog = container.querySelector<HTMLDialogElement>("dialog[open]");
   const button = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
