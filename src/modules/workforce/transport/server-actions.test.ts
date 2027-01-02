@@ -8,10 +8,12 @@ import { signOutCurrentSession } from "@/modules/auth/services/authentication-se
 import { WorkforceRelationshipConflictError, WORKFORCE_COMPATIBILITY_UNAVAILABLE_MESSAGE } from "@/modules/identity/services/workforce-relationship-compatibility";
 import { ForbiddenError, ConflictError, InfrastructureError } from "@/shared/errors/application-error";
 
+import { WorkforceAlreadyInHospitalError } from "../domain/workforce-already-in-hospital-error";
 import {
   completeWorkforceActivation,
   completeWorkforcePasswordReset,
   demoteHospitalOwner,
+  findExistingWorkforcePerson,
   issueWorkforcePasswordReset,
   previewWorkforceActivation,
   promoteHospitalOwner,
@@ -36,6 +38,7 @@ import {
   initialWorkforceProvisionActionState,
 } from "./action-state";
 import {
+  checkExistingWorkforcePersonAction,
   completeWorkforceActivationAction,
   demoteHospitalOwnerAction,
   issueWorkforcePasswordResetAction,
@@ -68,6 +71,7 @@ vi.mock("../services/workforce-service", () => ({
   completeWorkforceActivation: vi.fn(),
   completeWorkforcePasswordReset: vi.fn(),
   demoteHospitalOwner: vi.fn(),
+  findExistingWorkforcePerson: vi.fn(),
   issueWorkforcePasswordReset: vi.fn(),
   previewWorkforceActivation: vi.fn(),
   promoteHospitalOwner: vi.fn(),
@@ -1004,4 +1008,48 @@ describe("WF-PHONE action", () => {
     for (const value of ["อสม.", "บุคลากรโรงพยาบาล", "1000000000009", "DOCTOR"]) expect(serialized).not.toContain(value);
   });
 
+  it.each(["OWNER", "INVITED", "SUSPENDED", "PROFESSION", "CONTACT_PHONE"] as const)("shows why the person of this Hospital cannot be reused at the national ID (%s)", async (cause) => {
+    const error = new WorkforceAlreadyInHospitalError(cause);
+    mockedProvisionHospitalMember.mockRejectedValue(error);
+    vi.mocked(provisionOsm).mockRejectedValue(error);
+    for (const action of [provisionHospitalMemberAction, provisionOsmAction]) {
+      expect(await action(initialWorkforceProvisionActionState, createStaffFormData())).toEqual({
+        status: "ERROR", code: "CONFLICT", message: error.message, fieldErrors: { nationalId: error.message },
+      });
+    }
+    expect(error.message).toContain("หน้ารายละเอียด");
+  });
+
+  it("never passes another conflict message through when a person is added", async () => {
+    mockedProvisionHospitalMember.mockRejectedValue(new ConflictError("บัญชีผู้ป่วยนี้ยังไม่เปิดใช้งาน"));
+    expect(await provisionHospitalMemberAction(initialWorkforceProvisionActionState, createStaffFormData())).toEqual({
+      status: "ERROR", code: "CONFLICT", message: WORKFORCE_COMPATIBILITY_UNAVAILABLE_MESSAGE,
+    });
+  });
+
+  describe("the check before the delivery step", () => {
+    const input = { kind: "OSM" as const, nationalId: "1101700203450", targetHospitalId: "11111111-1111-4111-8111-111111111111" };
+
+    it("refuses a wrong check digit at the ID without asking the service", async () => {
+      vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "false");
+      vi.mocked(findExistingWorkforcePerson).mockClear();
+      expect(await checkExistingWorkforcePersonAction({ ...input, nationalId: "1101700203451" })).toMatchObject({
+        status: "ERROR", code: "INVALID_INPUT", fieldErrors: { nationalId: "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก" },
+      });
+      expect(findExistingWorkforcePerson).not.toHaveBeenCalled();
+      vi.unstubAllEnvs();
+    });
+
+    it("passes the answer on, and never the ID when it fails", async () => {
+      vi.mocked(findExistingWorkforcePerson).mockResolvedValueOnce({ status: "CLEAR" });
+      expect(await checkExistingWorkforcePersonAction(input)).toEqual({ status: "CLEAR" });
+
+      vi.mocked(findExistingWorkforcePerson).mockRejectedValueOnce(new ForbiddenError());
+      expect(await checkExistingWorkforcePersonAction(input)).toMatchObject({ status: "ERROR", code: "FORBIDDEN" });
+      vi.mocked(findExistingWorkforcePerson).mockRejectedValueOnce(new InfrastructureError("secret"));
+      const failed = await checkExistingWorkforcePersonAction(input);
+      expect(failed).toMatchObject({ status: "ERROR", code: "UNAVAILABLE" });
+      expect(JSON.stringify(failed)).not.toMatch(/secret|1101700203450/u);
+    });
+  });
 });

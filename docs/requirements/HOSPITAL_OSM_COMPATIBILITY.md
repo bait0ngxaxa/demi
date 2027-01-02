@@ -16,6 +16,8 @@ This amendment supersedes older examples allowing simultaneous Hospital workforc
 
 The global compatibility predicate is independent of what an actor may learn about the conflicting relationship. Category-specific feedback requires a current persisted ACTIVE direct OWNER of the ACTIVE target Hospital and a non-ended opposite-category relationship in that Hospital. Missing or ambiguous authority, cross-Hospital-only conflicts, activation and invitation paths without that proof use generic feedback; no external Hospital, category, profession, status or identity detail is included.
 
+Before the last step of adding one person, a read-only check tells a current ACTIVE OWNER whether the national ID already has a non-ended staff or อสม. relationship in the target Hospital, with the stored name, category and status that the list of that Hospital already shows. It answers only for the target Hospital: an unknown ID, a person known only in another Hospital and a patient all give the same `CLEAR` answer. Provisioning stays the authority. It names the cause only for a relationship in the target Hospital (`WorkforceAlreadyInHospitalError`), and keeps the generic message for every other conflict.
+
 Bulk stores `ROLE_INCOMPATIBLE` only after the same local proof is rechecked in the failure-receipt transaction. Other conflicts use `CONFLICT`; invalid rows and transient failures retain `INVALID_ROW` and `UNAVAILABLE`. Receipts preserve the result established at submission time, including legacy reason values, and are replayed only after current OWNER authorization is rechecked. A single rejected row does not roll back successful rows.
 
 ## Read-only audit for authorized reviewers

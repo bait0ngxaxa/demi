@@ -49,6 +49,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/ui/notify", () => ({ notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/modules/workforce/transport/server-actions", () => ({
+  checkExistingWorkforcePersonAction: async () => ({ status: "CLEAR" }),
   provisionHospitalMemberAction: actions.provisionStaff,
   provisionOsmAction: vi.fn(),
   provisionWorkforceBulkAction: actions.bulkWorkforce,

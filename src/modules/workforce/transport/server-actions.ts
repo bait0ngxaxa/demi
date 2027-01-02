@@ -10,7 +10,7 @@ import { isPasswordPolicyIssueCode, PasswordPolicyRejectedError } from "@/module
 import { passwordIssueMessage, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { signOutCurrentSession } from "@/modules/auth/services/authentication-service";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
-import { WorkforceRelationshipConflictError } from "@/modules/identity/services/workforce-relationship-compatibility";
+import { WORKFORCE_COMPATIBILITY_UNAVAILABLE_MESSAGE, WorkforceRelationshipConflictError } from "@/modules/identity/services/workforce-relationship-compatibility";
 import { ApplicationError, isKnownRefusal } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
@@ -22,6 +22,7 @@ import {
   readLegalAcceptanceFromForm,
 } from "@/modules/legal/transport/legal-request";
 
+import { WorkforceAlreadyInHospitalError } from "../domain/workforce-already-in-hospital-error";
 import {
   hospitalMemberProvisionSchema,
   workforceContactPhoneUpdateSchema,
@@ -32,17 +33,20 @@ import {
   osmProvisionSchema,
   workforceActivationCompletionSchema,
   workforceCredentialCompletionSchema,
+  workforceExistingCheckSchema,
   workforceActivationRequestSchema,
   workforceKindSchema,
   workforcePasswordResetRequestSchema,
   WORKFORCE_BULK_MAX_ROWS,
   WORKFORCE_PERSON_FIELDS,
+  type WorkforceExistingCheckInput,
   type WorkforceKind,
 } from "../schemas/workforce-schemas";
 import {
   completeWorkforceActivation,
   completeWorkforcePasswordReset,
   demoteHospitalOwner,
+  findExistingWorkforcePerson,
   issueWorkforcePasswordReset,
   previewWorkforceActivation,
   promoteHospitalOwner,
@@ -65,6 +69,7 @@ import type {
   WorkforceActivationPreviewState,
   WorkforceBulkActionState,
   WorkforceCompletionActionState,
+  WorkforceExistingCheckState,
   WorkforcePasswordResetActionState,
   WorkforceField,
   WorkforceMembershipMutationActionState,
@@ -144,6 +149,21 @@ function mapWorkforceError(error: unknown): {
     code: "UNAVAILABLE",
     message: "ระบบไม่พร้อมดำเนินการในขณะนี้ กรุณาลองใหม่อีกครั้ง",
   };
+}
+
+/**
+ * Adding a person: only a conflict proven inside the OWNER's own Hospital says why. Every other conflict, such as a
+ * person of another Hospital or a patient, keeps one general message that reveals nothing.
+ */
+function mapProvisionError(error: unknown): Extract<WorkforceProvisionActionState, { status: "ERROR" }> {
+  if (error instanceof WorkforceAlreadyInHospitalError) {
+    return { status: "ERROR", code: "CONFLICT", message: error.message, fieldErrors: { nationalId: error.message } };
+  }
+
+  const mapped = mapWorkforceError(error);
+  return mapped.code === "CONFLICT" && !(error instanceof WorkforceRelationshipConflictError)
+    ? { status: "ERROR", code: "CONFLICT", message: WORKFORCE_COMPATIBILITY_UNAVAILABLE_MESSAGE }
+    : { status: "ERROR", ...mapped };
 }
 
 function mapCompletionError(error: unknown): {
@@ -365,6 +385,28 @@ function revalidateHospitalOwnerGovernance(relationshipId: string): void {
   revalidatePath(`/app/workforce/staff/${relationshipId}`);
 }
 
+/** Read-only. Called before the delivery step; `provision*Action` stays the authority. */
+export async function checkExistingWorkforcePersonAction(
+  input: WorkforceExistingCheckInput,
+): Promise<WorkforceExistingCheckState> {
+  const parsed = workforceExistingCheckSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return {
+      status: "ERROR",
+      code: "INVALID_INPUT",
+      message: "กรุณาตรวจสอบข้อมูลที่กรอกให้ถูกต้อง",
+      fieldErrors: mapFieldErrors(parsed.error.issues),
+    };
+  }
+
+  try {
+    return await findExistingWorkforcePerson(await getProtectedApplicationActor(), parsed.data);
+  } catch (error: unknown) {
+    return { status: "ERROR", ...mapWorkforceError(error) };
+  }
+}
+
 export async function provisionHospitalMemberAction(
   _previousState: WorkforceProvisionActionState,
   formData: FormData,
@@ -393,7 +435,7 @@ export async function provisionHospitalMemberAction(
     if (isConfiguredActivationOriginError(error)) {
       return { status: "ERROR", code: "CONFIGURATION", message: CONFIGURED_ACTIVATION_ORIGIN_MESSAGE };
     }
-    return { status: "ERROR", ...mapWorkforceError(error) };
+    return mapProvisionError(error);
   }
 }
 
@@ -431,7 +473,7 @@ export async function provisionOsmAction(
     if (isConfiguredActivationOriginError(error)) {
       return { status: "ERROR", code: "CONFIGURATION", message: CONFIGURED_ACTIVATION_ORIGIN_MESSAGE };
     }
-    return { status: "ERROR", ...mapWorkforceError(error) };
+    return mapProvisionError(error);
   }
 }
 

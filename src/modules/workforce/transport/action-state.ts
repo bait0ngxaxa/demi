@@ -97,6 +97,19 @@ export type WorkforceErrorCode =
   | "CONFIGURATION"
   | "UNAVAILABLE";
 
+/** The answer of the check before the delivery step; it saves nothing, so a failure is always safe to repeat. */
+export type WorkforceExistingCheckState =
+  | { status: "CLEAR" }
+  | {
+      status: "EXISTS";
+      kind: WorkforceKind;
+      relationshipId: string;
+      displayName: string;
+      accountStatus: WorkforceProvisionResultState["accountStatus"];
+      relationshipStatus: WorkforceProvisionResultState["relationshipStatus"];
+    }
+  | { status: "ERROR"; code: WorkforceErrorCode; message: string; fieldErrors?: Partial<Record<WorkforceField, string>> };
+
 export type WorkforceProvisionActionState =
   | { status: "IDLE" }
   | {

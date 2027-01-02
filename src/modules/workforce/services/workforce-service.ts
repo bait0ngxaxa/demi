@@ -77,6 +77,7 @@ import {
   ValidationError,
 } from "@/shared/errors/application-error";
 
+import { WorkforceAlreadyInHospitalError } from "../domain/workforce-already-in-hospital-error";
 import {
   assertWorkforceCredentialReplacementSupported,
   type WorkforceResetTargetKind,
@@ -95,6 +96,7 @@ import {
   workforceContactPhoneUpdateSchema,
   hospitalMemberProvisionSchema,
   osmProvisionSchema,
+  workforceExistingCheckSchema,
   workforceActivationCompletionSchema,
   workforceActivationRequestSchema,
   workforceActivationSlipRequestSchema,
@@ -120,6 +122,7 @@ import {
   type WorkforceActivationSlipRequestInput,
   type WorkforceActivationMode as WorkforceActivationModeValue,
   type WorkforceDetailKind,
+  type WorkforceExistingCheckInput,
   type WorkforceKind,
   type WorkforceListInput,
 } from "../schemas/workforce-schemas";
@@ -883,22 +886,22 @@ async function ensureHospitalMembership(
     return { ...created, created: true, changed: true };
   }
 
-  if (existing.contactPhone !== input.contactPhone) throw new ConflictError("เบอร์ติดต่อไม่ตรงกับรายการเดิม กรุณาแก้ไขในหน้ารายละเอียด");
-
   if (existing.membershipType === MembershipType.OWNER) {
-    throw new ConflictError("An existing Hospital Owner membership cannot be downgraded");
-  }
-
-  if (existing.profession && existing.profession !== input.profession) {
-    throw new ConflictError("The existing Hospital membership has a different profession");
+    throw new WorkforceAlreadyInHospitalError("OWNER");
   }
 
   if (
     existing.status === MembershipStatus.INVITED ||
     existing.status === MembershipStatus.SUSPENDED
   ) {
-    throw new ConflictError("The existing Hospital membership is not available for reuse");
+    throw new WorkforceAlreadyInHospitalError(existing.status);
   }
+
+  if (existing.profession && existing.profession !== input.profession) {
+    throw new WorkforceAlreadyInHospitalError("PROFESSION");
+  }
+
+  if (existing.contactPhone !== input.contactPhone) throw new WorkforceAlreadyInHospitalError("CONTACT_PHONE");
 
   if (existing.status === MembershipStatus.ACTIVE && input.userStatus !== UserStatus.ACTIVE) {
     throw new ConflictError("The existing Hospital membership is active before the account");
@@ -970,14 +973,14 @@ async function ensureOsmRelationship(
     return { ...created, created: true, changed: true };
   }
 
-  if (existing.contactPhone !== input.contactPhone) throw new ConflictError("เบอร์ติดต่อไม่ตรงกับรายการเดิม กรุณาแก้ไขในหน้ารายละเอียด");
-
   if (
     existing.status === MembershipStatus.INVITED ||
     existing.status === MembershipStatus.SUSPENDED
   ) {
-    throw new ConflictError("The existing OSM relationship is not available for reuse");
+    throw new WorkforceAlreadyInHospitalError(existing.status);
   }
+
+  if (existing.contactPhone !== input.contactPhone) throw new WorkforceAlreadyInHospitalError("CONTACT_PHONE");
 
   if (existing.status === MembershipStatus.ACTIVE && input.userStatus !== UserStatus.ACTIVE) {
     throw new ConflictError("The existing OSM relationship is active before the account");
@@ -1394,6 +1397,80 @@ export async function provisionOsm(
   }
 
   return provisionWorkforce(actor, "OSM", parsed.data, dependencies, options);
+}
+
+export type WorkforceExistingCheckResult =
+  | { status: "CLEAR" }
+  | {
+      status: "EXISTS";
+      kind: WorkforceKind;
+      relationshipId: string;
+      displayName: string;
+      accountStatus: UserStatus;
+      relationshipStatus: MembershipStatus;
+    };
+
+/**
+ * Whether a national ID already belongs to current staff or a current อสม. of the target Hospital. Read-only.
+ * CLEAR also covers a person known only in another Hospital or only as a patient, so it never reveals them;
+ * provisioning stays the authority and may still refuse.
+ */
+export async function findExistingWorkforcePerson(
+  actor: ActorContext | null | undefined,
+  input: WorkforceExistingCheckInput,
+  dependencies: WorkforceServiceDependencies = {},
+): Promise<WorkforceExistingCheckResult> {
+  const parsed = workforceExistingCheckSchema.safeParse(input);
+
+  if (!parsed.success) {
+    throw new ValidationError("Workforce check data is invalid");
+  }
+
+  const { kind, nationalId, targetHospitalId } = parsed.data;
+  assertActorPolicy(
+    actor,
+    kind === "OSM" ? WORKFORCE_CAPABILITIES.osmProvision : WORKFORCE_CAPABILITIES.create,
+    targetHospitalId,
+  );
+
+  try {
+    return await runSerializable(getDatabase(dependencies), async (transaction): Promise<WorkforceExistingCheckResult> => {
+      await assertRequiredActorSessionInTransaction(transaction, actor!);
+      await assertWorkforceProvisionerInDatabase(transaction, actor!.userId, targetHospitalId, kind);
+
+      const current = {
+        where: { hospitalId: targetHospitalId, status: { not: MembershipStatus.ENDED } },
+        select: { id: true, status: true },
+        take: 1,
+      };
+      const person = await transaction.person.findUnique({
+        where: { identityKeyHash: hashIdentityReference({ namespace: "thai-national-id", value: nationalId }) },
+        select: {
+          givenName: true,
+          familyName: true,
+          user: { select: { status: true, memberships: current, osmHospitalRelationships: current } },
+        },
+      });
+      const staff = person?.user?.memberships[0];
+      const osm = person?.user?.osmHospitalRelationships[0];
+      const relationship = staff ?? osm;
+
+      if (!person?.user || !relationship) {
+        return { status: "CLEAR" };
+      }
+
+      return {
+        status: "EXISTS",
+        kind: staff ? "HOSPITAL_MEMBER" : "OSM",
+        relationshipId: relationship.id,
+        displayName: toDisplayName(person.givenName, person.familyName),
+        accountStatus: person.user.status,
+        relationshipStatus: relationship.status,
+      };
+    }, dependencies.transactionRetries);
+  } catch (error: unknown) {
+    throw normalizeDatabaseError(error, "The workforce list could not be checked");
+  }
 }
 
 export async function listWorkforceHospitals(

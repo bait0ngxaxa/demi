@@ -9,7 +9,7 @@ import { Button, buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
-import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { TabLinks } from "@/components/ui/tab-links";
 import { SearchInput } from "@/components/ui/search-input";
 import { PersonNameText } from "@/components/ui/person-name-text";
@@ -18,6 +18,8 @@ import type {
   WorkforceListResult,
   WorkforceListRow,
 } from "@/modules/workforce/services/workforce-service";
+
+import { workforceStatuses } from "./workforce-status";
 
 export type WorkforceTab = "staff" | "osm" | "pending";
 
@@ -36,28 +38,6 @@ const kindName = (row: WorkforceListRow): string => row.kind === "OSM"
       COORDINATOR: "ผู้ประสานงาน",
       OTHER: "อื่น ๆ",
     }[row.profession] : "ยังไม่ระบุวิชาชีพ"}`;
-
-function statusFor(row: WorkforceListRow): { label: string; variant: StatusVariant }[] {
-  const statuses: { label: string; variant: StatusVariant }[] = [];
-  if (row.accountStatus === "SUSPENDED") statuses.push({ label: "บัญชีถูกระงับ", variant: "danger" });
-  if (row.relationshipStatus === "SUSPENDED") {
-    statuses.push({ label: row.kind === "OSM" ? "พักสิทธิ์ อสม. ในโรงพยาบาลนี้ชั่วคราว" : "พักสิทธิ์เจ้าหน้าที่ในโรงพยาบาลนี้ชั่วคราว", variant: "danger" });
-  } else if (row.relationshipStatus === "ENDED") {
-    statuses.push({ label: "สิ้นสุดการทำงานกับโรงพยาบาลนี้", variant: "neutral" });
-  }
-  if (statuses.length > 0) return statuses;
-
-  if (row.accountStatus === "ACTIVE" && row.relationshipStatus === "ACTIVE") {
-    return [{ label: "พร้อมใช้งาน", variant: "success" }];
-  }
-  if (row.accountStatus === "INVITED" || row.relationshipStatus === "INVITED") {
-    return [{ label: "รอตอบรับคำเชิญ", variant: "neutral" }];
-  }
-  if (row.activationStatus === "RECONCILIATION_REQUIRED") {
-    return [{ label: "ต้องให้ผู้ดูแลระบบ DEMI ตรวจสอบ", variant: "danger" }];
-  }
-  return [{ label: row.activationStatus === "IN_PROGRESS" ? "กำลังเปิดใช้งานบัญชี" : "รอเปิดใช้งานบัญชี", variant: "warning" }];
-}
 
 function directoryHref(
   selectedHospitalId: string,
@@ -202,7 +182,7 @@ export function WorkforceWorkspace({
           ) : (
             <ul>
               {rows.map((row) => {
-                const statuses = statusFor(row);
+                const statuses = workforceStatuses(row);
                 const kindPath = row.kind === "OSM" ? "osm" : "staff";
                 return (
                   <li className="border-t border-line px-4 py-4 first:border-t-0 sm:px-6" key={`${row.kind}-${row.id}`}>
