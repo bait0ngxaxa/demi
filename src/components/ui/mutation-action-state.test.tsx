@@ -10,10 +10,11 @@ import { UnknownOutcomeAlert, type UnknownOutcomeRecovery } from "./unknown-outc
 type State = { status: "IDLE" | "SUCCESS" | "ERROR"; message: string };
 type Runner = (formData: FormData) => Promise<State>;
 
-function Harness({ run, nonce = "nonce-1" }: { run: Runner; nonce?: string }): React.JSX.Element {
+function Harness({ run, nonce = "nonce-1", provesNothing }: { run: Runner; nonce?: string; provesNothing?: (state: State) => boolean }): React.JSX.Element {
   const [state, dispatch, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState<State, FormData>(
     async (_previous, formData) => run(formData),
     { status: "IDLE", message: "" },
+    { provesNothing },
   );
 
   return createElement(
@@ -348,5 +349,45 @@ describe("UnknownOutcomeAlert recovery contracts", () => {
 
     expect(container.querySelector("button")).toBeNull();
     expect(container.textContent).not.toContain("ทำรายการใหม่");
+  });
+});
+
+describe("an answer to a resend that proves nothing", () => {
+  const sessionEnded: State = { status: "ERROR", message: "หมดเวลาเข้าสู่ระบบ" };
+  const provesNothing = (state: State): boolean => state.message === sessionEnded.message;
+  const press = async (selector: string): Promise<void> => {
+    await act(async () => container.querySelector<HTMLButtonElement>(selector)?.click());
+  };
+  const shown = (): string | null | undefined => container.querySelector('[data-testid="status"]')?.textContent;
+
+  function mountWith(run: Runner): void {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    act(() => root.render(createElement(Harness, { run, provesNothing })));
+  }
+
+  it("is shown, keeps the outcome unknown, and keeps the original request for the next resend", async () => {
+    const run = vi.fn<Runner>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(sessionEnded)
+      .mockResolvedValueOnce({ status: "SUCCESS", message: "REPLAYED" });
+    mountWith(run);
+    await press('[data-testid="submit"]');
+    await press('[role="alert"] button');
+    expect(shown()).toBe("ERROR");
+    expect(container.querySelector('[role="alert"] button')).not.toBeNull();
+
+    await press('[role="alert"] button');
+    expect(run.mock.calls[2]?.[0]).toBe(run.mock.calls[0]?.[0]);
+    expect(shown()).toBe("SUCCESS");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("is an ordinary refusal when it answers a first request", async () => {
+    mountWith(vi.fn<Runner>().mockResolvedValue(sessionEnded));
+    await press('[data-testid="submit"]');
+    expect(shown()).toBe("ERROR");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });

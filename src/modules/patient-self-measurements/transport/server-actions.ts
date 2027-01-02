@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { refreshAfterCommit } from "@/shared/errors/refresh-after-commit";
+import { isUnconfirmedOutcome, UNCONFIRMED_SAVE_MESSAGE } from "@/shared/errors/unconfirmed-outcome";
+import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import { toFieldRefusal, type FieldErrors } from "@/shared/forms/field-errors";
 import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import {
@@ -11,6 +14,7 @@ import {
   PATIENT_SELF_SESSION_EXPIRED_MESSAGE,
 } from "@/modules/patient-self/transport/patient-self-session";
 
+import { SelfMeasurementSubmissionUsedError } from "../domain/submission-used-error";
 import {
   PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS,
   patientSelfMeasurementCreateSchema,
@@ -25,16 +29,27 @@ import { buildSelfMeasurementCreateInput, readSelfMeasurementId } from "./self-m
 
 export type PatientSelfMeasurementActionState =
   | { status: "IDLE" }
-  | { status: "SUCCESS"; message: string }
+  /** `refreshFailed`: saved, but the page may still show the old list and nonce. */
+  | { status: "SUCCESS"; message: string; refreshFailed?: true }
   | {
       status: "ERROR";
       message: string;
       recovery: "RECOVERABLE" | "CRITICAL";
+      /** UNAVAILABLE: the write may have been saved. SUBMISSION_USED: the nonce saved other values; a new one is needed. */
+      code?: "CONFLICT" | "SUBMISSION_USED" | "UNAVAILABLE";
       loginHref?: string;
       fieldErrors?: FieldErrors<PatientSelfMeasurementVisibleField>;
     };
 
-function errorMessage(error: unknown, operation: "create" | "delete", fallback: string): string {
+const SCOPE = "patient-self-measurements";
+const PAGE_PATH = "/app/personal/measurements";
+const REFRESH_FAILED_MESSAGE = "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง";
+const UNCONFIRMED_MESSAGES = {
+  create: UNCONFIRMED_SAVE_MESSAGE,
+  delete: "ระบบยังยืนยันผลการลบไม่ได้ กรุณาโหลดข้อมูลล่าสุดก่อนทำรายการต่อ",
+} as const;
+
+function errorMessage(error: unknown, operation: "create" | "delete"): string {
   if (error instanceof ApplicationError) {
     if (error.code === "VALIDATION") return "กรุณาตรวจสอบค่าที่บันทึกแล้วลองใหม่";
     if (error.code === "FORBIDDEN") return "บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลนี้";
@@ -43,20 +58,41 @@ function errorMessage(error: unknown, operation: "create" | "delete", fallback: 
     if (error.code === "CONFLICT" && operation === "create") return "ยังไม่ได้บันทึก เพราะมีการบันทึกอื่นพร้อมกัน กรุณาลองใหม่อีกครั้ง";
     if (error.code === "CONFLICT") return "รายการนี้ลบไม่ได้แล้ว (ลบได้ภายใน 24 ชั่วโมงหลังบันทึก)";
   }
-  return fallback;
+  return UNCONFIRMED_MESSAGES[operation];
 }
 
-async function errorState(error: unknown, operation: "create" | "delete", fallback: string): Promise<PatientSelfMeasurementActionState> {
+function confirmedState(operation: "create" | "delete", message: string): PatientSelfMeasurementActionState {
+  const refreshed = refreshAfterCommit(`${SCOPE}.${operation}`, () => revalidatePath(PAGE_PATH));
+  return { status: "SUCCESS", message, ...(refreshed ? {} : { refreshFailed: true }) };
+}
+
+async function errorState(error: unknown, operation: "create" | "delete"): Promise<PatientSelfMeasurementActionState> {
   const fieldRefusal = toFieldRefusal(error, PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS);
   if (fieldRefusal) {
     return { status: "ERROR", message: fieldRefusal.message, fieldErrors: fieldRefusal.fieldErrors, recovery: "RECOVERABLE" };
   }
 
-  const message = errorMessage(error, operation, fallback);
+  if (error instanceof SelfMeasurementSubmissionUsedError) {
+    return {
+      status: "ERROR",
+      code: "SUBMISSION_USED",
+      message: "ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก เพราะรายการก่อนหน้าบันทึกไปแล้วด้วยค่าเดิม กรุณาโหลดข้อมูลล่าสุดก่อนบันทึกเป็นรายการใหม่",
+      recovery: "CRITICAL",
+    };
+  }
+
+  const message = errorMessage(error, operation);
+  if (isUnconfirmedOutcome(error)) {
+    reportUnexpectedError(`${SCOPE}.${operation}`, error);
+    return { status: "ERROR", code: "UNAVAILABLE", message, recovery: "CRITICAL" };
+  }
+  if (error instanceof ApplicationError && error.code === "CONFLICT") {
+    return { status: "ERROR", code: "CONFLICT", message, recovery: "CRITICAL" };
+  }
   const recovery = error instanceof ApplicationError && error.code === "VALIDATION" ? "RECOVERABLE" : "CRITICAL";
 
   return error instanceof ApplicationError && error.code === "UNAUTHENTICATED"
-    ? { status: "ERROR", message, recovery: "CRITICAL", loginHref: getPatientSelfLoginHref("/app/personal/measurements") }
+    ? { status: "ERROR", message, recovery: "CRITICAL", loginHref: getPatientSelfLoginHref(PAGE_PATH) }
     : { status: "ERROR", message, recovery };
 }
 
@@ -78,10 +114,9 @@ export async function createOwnPatientSelfMeasurementAction(
     }
 
     const result = await createOwnPatientSelfMeasurement(actor, input);
-    revalidatePath("/app/personal/measurements");
-    return { status: "SUCCESS", message: result.outcome === "REPLAY" ? "บันทึกรายการนี้ไว้แล้ว" : "บันทึกแล้ว" };
+    return confirmedState("create", result.outcome === "REPLAY" ? "บันทึกรายการนี้ไว้แล้ว" : "บันทึกแล้ว");
   } catch (error: unknown) {
-    return errorState(error, "create", "บันทึกไม่ได้ กรุณาลองใหม่อีกครั้ง");
+    return errorState(error, "create");
   }
 }
 
@@ -92,9 +127,31 @@ export async function deleteOwnPatientSelfMeasurementAction(
   try {
     const actor = await getProtectedApplicationActor();
     await deleteOwnPatientSelfMeasurement(actor, readSelfMeasurementId(formData));
-    revalidatePath("/app/personal/measurements");
-    return { status: "SUCCESS", message: "ลบรายการแล้ว" };
+    return confirmedState("delete", "ลบรายการแล้ว");
   } catch (error: unknown) {
-    return errorState(error, "delete", "ลบไม่ได้ กรุณาลองใหม่อีกครั้ง");
+    return errorState(error, "delete");
+  }
+}
+
+export type PatientSelfMeasurementRefreshResult =
+  | { status: "SUCCESS" }
+  | { status: "ERROR"; message: string; loginHref?: string };
+
+/**
+ * Sends the page again, with the latest list and a new nonce. Unlike `router.refresh()`, which leaves the page when its
+ * request fails, a failure comes back to the form, so the values that are not saved yet stay there.
+ */
+export async function refreshOwnPatientSelfMeasurementsAction(): Promise<PatientSelfMeasurementRefreshResult> {
+  try {
+    await getProtectedApplicationActor();
+    revalidatePath(PAGE_PATH);
+    return { status: "SUCCESS" };
+  } catch (error: unknown) {
+    if (error instanceof ApplicationError && error.code === "UNAUTHENTICATED") {
+      return { status: "ERROR", message: PATIENT_SELF_SESSION_EXPIRED_MESSAGE, loginHref: getPatientSelfLoginHref(PAGE_PATH) };
+    }
+    if (error instanceof ApplicationError && error.code === "FORBIDDEN") return { status: "ERROR", message: errorMessage(error, "create") };
+    reportUnexpectedError(`${SCOPE}.refresh`, error);
+    return { status: "ERROR", message: REFRESH_FAILED_MESSAGE };
   }
 }

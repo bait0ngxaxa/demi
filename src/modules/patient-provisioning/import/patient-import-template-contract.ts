@@ -10,6 +10,8 @@ export const PATIENT_IMPORT_TEMPLATE_HEADER_ROW = 1 as const;
 export const PATIENT_IMPORT_TEMPLATE_SECONDARY_HEADER_ROW = 2 as const;
 export const PATIENT_IMPORT_TEMPLATE_DATA_START_ROW = 3 as const;
 export const PATIENT_IMPORT_TEMPLATE_MAX_DATA_ROWS = 500 as const;
+/** Advice shown next to the limit, never a check (HANDOFF watch list: one request handles the whole file). */
+export const PATIENT_IMPORT_RECOMMENDED_ROWS = 50 as const;
 export const PATIENT_IMPORT_TEMPLATE_DATA_END_ROW =
   PATIENT_IMPORT_TEMPLATE_DATA_START_ROW + PATIENT_IMPORT_TEMPLATE_MAX_DATA_ROWS - 1;
 export const PATIENT_IMPORT_TEMPLATE_MISMATCH_MESSAGE =

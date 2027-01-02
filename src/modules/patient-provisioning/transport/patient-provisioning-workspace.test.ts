@@ -103,6 +103,7 @@ describe("PatientProvisioningWorkspace form structure", () => {
     expect(markup).toContain("ดาวน์โหลดไฟล์ตัวอย่าง Excel ของ โรงพยาบาลทดสอบ");
     expect(markup).toContain("ใช้ไฟล์ตัวอย่าง Excel");
     expect(markup).toContain("รองรับสูงสุด 500 รายการต่อไฟล์");
+    expect(markup).toContain("แนะนำให้นำเข้าครั้งละไม่เกิน 50 รายการ");
     expect(markup).toContain("ไฟล์ตัวอย่างใช้ได้กับโรงพยาบาลนี้เท่านั้น");
     expect(markup).not.toContain("/templates/demi-patient-import-template");
     expect(markup).not.toContain("PATIENT_IMPORT_TEMPLATE_VERSION");

@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, inputClassName } from "@/components/ui/input";
+import { InPlaceRefreshButton } from "@/components/ui/in-place-refresh";
 import { PageHeader } from "@/components/ui/page-header";
-import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { submitPreservingInput, useMutationActionState, withUnavailableAsUnknown } from "@/components/ui/mutation-action-state";
 import { clinicalFieldRule, FormErrorSummary, useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
+import { useLostFocus } from "@/components/ui/use-lost-focus";
 import { PatientSelfSessionExpiredAlert } from "../patient-self-session-expired-alert";
 import {
   PATIENT_SELF_MEASUREMENT_BLOOD_SUGAR_UNIT,
@@ -22,12 +25,25 @@ import type { ClinicalMeasurementKind } from "@/shared/clinical/clinical-value-l
 import {
   createOwnPatientSelfMeasurementAction,
   deleteOwnPatientSelfMeasurementAction,
+  refreshOwnPatientSelfMeasurementsAction,
   type PatientSelfMeasurementActionState,
+  type PatientSelfMeasurementRefreshResult,
 } from "@/modules/patient-self-measurements/transport/server-actions";
 
 import { PatientSelfMeasurementRecordCard } from "./patient-self-measurement-values";
 
 const idle: PatientSelfMeasurementActionState = { status: "IDLE" };
+const createMeasurement = withUnavailableAsUnknown(createOwnPatientSelfMeasurementAction);
+const deleteMeasurement = withUnavailableAsUnknown(deleteOwnPatientSelfMeasurementAction);
+
+/**
+ * An ended session, a missing permission or a conflict is answered without looking at the first request. Two refusals
+ * do settle it, because the server has looked for the saved record: a field error, and a submission that saved other
+ * values. `recovery` says how serious the state is for the page, not whether the outcome is known.
+ */
+function provesNothing(state: PatientSelfMeasurementActionState): boolean {
+  return state.status === "ERROR" && state.recovery === "CRITICAL" && state.code !== "SUBMISSION_USED";
+}
 
 const NUMBER_FIELDS = [
   { name: "weight", kind: "weight", label: "น้ำหนัก (กก.)", step: "0.1" },
@@ -64,6 +80,8 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
   const [settledResult, setSettledResult] = useState<{ submissionId: number; result: PatientSelfMeasurementActionState } | null>(null);
   const [confirmedPayload, setConfirmedPayload] = useState<string | null>(null);
   const [consumedNonce, setConsumedNonce] = useState<string | null>(null);
+  /** The nonce on the page when a submission was refused as used. It can already differ from the one that was sent. */
+  const [nonceAtUsedRefusal, setNonceAtUsedRefusal] = useState<string | null>(null);
   const requestInFlight = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [draftSignature, setDraftSignature] = useState<string | null>(null);
@@ -72,20 +90,23 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
     formData: FormData,
   ): Promise<PatientSelfMeasurementActionState> => {
     try {
-      const result = await createOwnPatientSelfMeasurementAction(previous, formData);
+      const result = await createMeasurement(previous, formData);
       const submissionId = activeSubmissionId.current;
       if (submissionId !== null && result.status !== "IDLE") setSettledResult({ submissionId, result });
-      if (result.status === "SUCCESS") {
-        setConfirmedPayload(submissionPayloadSignature(formData));
+      if (result.status === "SUCCESS") setConfirmedPayload(submissionPayloadSignature(formData));
+      if (result.status === "SUCCESS" || (result.status === "ERROR" && result.code === "SUBMISSION_USED")) {
         const submittedNonce = formData.get("submissionNonce");
         if (typeof submittedNonce === "string") setConsumedNonce(submittedNonce);
+      }
+      if (result.status === "ERROR" && result.code === "SUBMISSION_USED") {
+        setNonceAtUsedRefusal(formRef.current?.querySelector<HTMLInputElement>('[name="submissionNonce"]')?.value ?? null);
       }
       return result;
     } finally {
       requestInFlight.current = false;
     }
   }, []);
-  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState(trackedAction, idle);
+  const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState(trackedAction, idle, { provesNothing });
   const fieldErrors = useFieldErrors<PatientSelfMeasurementVisibleField>({
     atLeastOne: VALUE_FIELDS,
     bloodPressure: { systolic: "systolicBloodPressure", diastolic: "diastolicBloodPressure" },
@@ -93,18 +114,42 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
     result: state,
     rules: FIELD_RULES,
   });
+  const [loadingLatest, startLoadingLatest] = useTransition();
+  const [loadFailure, setLoadFailure] = useState<{ message: string; loginHref?: string } | null>(null);
+  const feedbackRef = useLostFocus(formRef, pending || loadingLatest);
   const currentOutcome = currentSubmissionId === null || (
     settledResult?.submissionId === currentSubmissionId && settledResult.result === state
   );
-  const currentError = state.status === "ERROR" && currentOutcome ? state : null;
+  const nonceConsumed = consumedNonce === nonce;
+  const submissionUsed = state.status === "ERROR" && state.code === "SUBMISSION_USED";
+  // The conflict answer says that nothing was saved, which a resend cannot know. The refusal of a used submission goes
+  // when the page brings a new nonce after it.
+  const currentError = state.status === "ERROR" && currentOutcome
+    && !(unknownOutcome && state.code === "CONFLICT") && !(submissionUsed && nonceAtUsedRefusal !== nonce) ? state : null;
   const currentSuccess = state.status === "SUCCESS" && currentOutcome && (
     currentSubmissionId === null || draftSignature === confirmedPayload
   ) ? state : null;
-  const nonceConsumed = consumedNonce === nonce;
+  const showsUsedRefusal = submissionUsed && currentError !== null;
+  // Saved, but no new nonce arrived with the answer: the next record needs a refresh of the page.
+  const needsRefresh = showsUsedRefusal || (nonceConsumed && state.status === "SUCCESS" && state.refreshFailed === true);
   const sameConfirmedDraft = Boolean(
     currentSuccess && currentSubmissionId !== null && draftSignature === confirmedPayload,
   );
   const canStartNewRecord = sameConfirmedDraft && !nonceConsumed;
+  const loadLatest = (): void => {
+    if (loadingLatest) return;
+    setLoadFailure(null);
+    startLoadingLatest(async () => {
+      let result: PatientSelfMeasurementRefreshResult = { status: "ERROR", message: "ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาลองอีกครั้ง" };
+      try {
+        result = await refreshOwnPatientSelfMeasurementsAction();
+      } catch (error) {
+        unstable_rethrow(error);
+      }
+      const failure = result.status === "ERROR" ? result : null;
+      startLoadingLatest(() => setLoadFailure(failure));
+    });
+  };
   const startNewRecord = (): void => {
     if (!canStartNewRecord || pending || unknownOutcome || requestInFlight.current) return;
     const form = formRef.current;
@@ -147,6 +192,7 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       activeSubmissionId.current = requestId;
       setCurrentSubmissionId(requestId);
       setSettledResult(null);
+      setLoadFailure(null);
       requestInFlight.current = true;
       onSubmissionStart();
       submitPreservingInput(action)(event);
@@ -182,25 +228,40 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
         </div>
       </fieldset>
       <p className="text-sm text-text-muted">กรอกอย่างน้อยหนึ่งค่า</p>
-      {currentError?.loginHref ? (
-        <PatientSelfSessionExpiredAlert href={currentError.loginHref} message={currentError.message} />
-      ) : currentError || !fieldErrors.fromServer ? (
-        <FormErrorSummary errors={fieldErrors} />
-      ) : null}
-      {currentSuccess || nonceConsumed ? (
-        <div role="status">
-          <Alert role="none" variant="success">
-            <p>{currentSuccess?.message ?? "บันทึกข้อมูลที่ส่งก่อนหน้าแล้ว"}</p>
-            {nonceConsumed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
-          </Alert>
-        </div>
-      ) : null}
-      <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      <div className="space-y-4 rounded-panel empty:hidden focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" ref={feedbackRef} tabIndex={-1}>
+        {currentError?.loginHref ? (
+          <PatientSelfSessionExpiredAlert href={currentError.loginHref} message={currentError.message} />
+        ) : currentError || !fieldErrors.fromServer ? (
+          <FormErrorSummary errors={fieldErrors} />
+        ) : null}
+        {showsUsedRefusal ? (
+          <>
+            {loadFailure?.loginHref ? (
+              <PatientSelfSessionExpiredAlert href={loadFailure.loginHref} message={loadFailure.message} />
+            ) : loadFailure ? <Alert role="alert" variant="warning">{loadFailure.message}</Alert> : null}
+            <Button loading={loadingLatest} onClick={loadLatest} size="compact" type="button" variant="secondary">{loadingLatest ? "กำลังโหลด..." : "โหลดข้อมูลล่าสุด"}</Button>
+          </>
+        ) : null}
+        {currentSuccess || (nonceConsumed && !submissionUsed) ? (
+          <div role="status">
+            <Alert role="none" variant="success">
+              <p>{currentSuccess?.message ?? "บันทึกข้อมูลที่ส่งก่อนหน้าแล้ว"}</p>
+              {needsRefresh ? (
+                <>
+                  <p className="mt-1">ยังโหลดข้อมูลล่าสุดไม่ได้ กรุณาโหลดข้อมูลก่อนบันทึกรายการถัดไป</p>
+                  <InPlaceRefreshButton className="mt-3" size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
+                </>
+              ) : nonceConsumed ? <p className="mt-1">กำลังเตรียมรายการถัดไป</p> : null}
+            </Alert>
+          </div>
+        ) : null}
+        <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
+      </div>
       {canStartNewRecord ? (
         <Button onClick={startNewRecord} type="button" variant="ghost">เริ่มบันทึกครั้งใหม่</Button>
       ) : (
         <Button disabled={pending || unknownOutcome || nonceConsumed || sameConfirmedDraft} loading={pending} type="submit">
-          {pending ? "กำลังบันทึก..." : nonceConsumed ? "กำลังเตรียมรายการถัดไป..." : "บันทึก"}
+          {pending ? "กำลังบันทึก..." : nonceConsumed && !needsRefresh ? "กำลังเตรียมรายการถัดไป..." : "บันทึก"}
         </Button>
       )}
     </form>
@@ -208,7 +269,24 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
 }
 
 function DeleteForm({ measurementId }: { measurementId: string }): React.JSX.Element {
-  const [state, action, pending] = useMutationActionState(deleteOwnPatientSelfMeasurementAction, idle);
+  const [state, action, pending] = useMutationActionState(deleteMeasurement, idle);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const refreshFailed = state.status === "SUCCESS" && state.refreshFailed === true;
+
+  useEffect(() => {
+    if (refreshFailed) resultRef.current?.focus();
+  }, [refreshFailed]);
+
+  // The refreshed list no longer has this record. Until it arrives, the record cannot be deleted again.
+  if (state.status === "SUCCESS") {
+    return (
+      <div className="focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring" ref={resultRef} role="status" tabIndex={-1}>
+        <p className="text-sm text-text">{refreshFailed ? `${state.message} แต่ยังโหลดข้อมูลล่าสุดไม่ได้` : state.message}</p>
+        {refreshFailed ? <InPlaceRefreshButton className="mt-3" size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton> : null}
+      </div>
+    );
+  }
+
   return (
     <ConfirmableActionForm
       action={action}
@@ -217,7 +295,7 @@ function DeleteForm({ measurementId }: { measurementId: string }): React.JSX.Ele
         description: "ลบได้ภายใน 24 ชั่วโมงหลังบันทึก",
         confirmLabel: "ลบรายการ",
       }}
-      outcome={state.status === "SUCCESS" ? "success" : state.status === "ERROR" ? "error" : "idle"}
+      outcome={state.status === "ERROR" ? "error" : "idle"}
       pending={pending}
       resultKey={state}
     >

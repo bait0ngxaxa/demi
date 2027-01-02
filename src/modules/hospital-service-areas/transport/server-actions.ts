@@ -22,7 +22,10 @@ import {
   type HospitalRetirementIneligibility,
 } from "@/modules/hospital-governance/services/hospital-governance-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { refreshAfterCommit } from "@/shared/errors/refresh-after-commit";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { isUnconfirmedOutcome, UNCONFIRMED_SAVE_MESSAGE } from "@/shared/errors/unconfirmed-outcome";
+import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
 import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import type { ServerSearchPageResult } from "@/shared/search/server-search-result";
 
@@ -532,6 +535,8 @@ const bulkFileErrorCopy = {
   TOO_MANY_ROWS: "นำเข้าได้ครั้งละไม่เกิน 200 รายการ",
 } as const;
 
+const BULK_REGISTRATION_SCOPE = "hospital-service-areas.applyHospitalBulkRegistrationAction";
+
 async function readCsvFile(formData: FormData): Promise<string | null> {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0 || file.size > 256 * 1024) return null;
@@ -558,7 +563,9 @@ function toBulkErrorState(error: unknown, csvText: string, submissionNonce: stri
   const state = toErrorState(error, {
     CONFLICT: "ไฟล์นี้ถูกส่งไปแล้วด้วยข้อมูลอื่น หรือข้อมูลเปลี่ยนไประหว่างนำเข้า กรุณาโหลดหน้าใหม่แล้วตรวจสอบอีกครั้ง",
   });
-  return { status: "ERROR", message: state.status === "ERROR" ? state.message : "ระบบไม่พร้อมดำเนินการในขณะนี้" };
+  return state.status === "ERROR"
+    ? { status: "ERROR", code: state.code, message: state.message }
+    : { status: "ERROR", code: "UNAVAILABLE", message: "ระบบไม่พร้อมดำเนินการในขณะนี้" };
 }
 
 export async function previewHospitalBulkRegistrationAction(
@@ -590,9 +597,20 @@ export async function applyHospitalBulkRegistrationAction(
   try {
     const actor = await getProtectedApplicationActor();
     const result = await applyHospitalBulkRegistration(actor, { csvText, submissionNonce, confirmedRowNumbers });
-    revalidatePath("/app/admin/hospitals", "layout");
-    return { status: "APPLIED", submissionNonce, count: result.hospitals.length, replayed: result.replayed, completedAt: Date.now() };
+    const refreshed = refreshAfterCommit(BULK_REGISTRATION_SCOPE, () => revalidatePath("/app/admin/hospitals", "layout"));
+    return {
+      status: "APPLIED",
+      submissionNonce,
+      count: result.hospitals.length,
+      replayed: result.replayed,
+      completedAt: Date.now(),
+      ...(refreshed ? {} : { refreshFailed: true }),
+    };
   } catch (error: unknown) {
+    if (isUnconfirmedOutcome(error)) {
+      reportUnexpectedError(BULK_REGISTRATION_SCOPE, error);
+      return { status: "ERROR", code: "UNAVAILABLE", message: UNCONFIRMED_SAVE_MESSAGE };
+    }
     return toBulkErrorState(error, csvText, submissionNonce);
   }
 }

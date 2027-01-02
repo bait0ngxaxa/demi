@@ -30,6 +30,7 @@ import {
   type PatientSelfMeasurementDto,
   type PatientSelfMeasurementPage,
 } from "../domain/patient-self-measurement";
+import { SelfMeasurementSubmissionUsedError } from "../domain/submission-used-error";
 import {
   patientSelfMeasurementCreateSchema,
   patientSelfMeasurementIdSchema,
@@ -88,7 +89,24 @@ function normalizeError(error: unknown, message: string): Error {
   return toInfrastructureError("patient-self-measurements.patient-self-measurement-service", error, message);
 }
 
-/** Patient SELF create; a replayed submission nonce returns the first entry (idempotent). */
+type MeasurementValues = Pick<
+  PatientSelfMeasurementDto,
+  "measuredAt" | "weight" | "systolicBloodPressure" | "diastolicBloodPressure" | "bloodSugar" | "note"
+>;
+
+function isSameMeasurement(saved: MeasurementValues, sent: MeasurementValues): boolean {
+  return saved.measuredAt.getTime() === sent.measuredAt.getTime()
+    && saved.weight === sent.weight
+    && saved.systolicBloodPressure === sent.systolicBloodPressure
+    && saved.diastolicBloodPressure === sent.diastolicBloodPressure
+    && saved.bloodSugar === sent.bloodSugar
+    && saved.note === sent.note;
+}
+
+/**
+ * Patient SELF create. Sending the same submission again returns the first entry, also when its time has passed the
+ * age limit since: the limit applies to a new entry, and a saved one must never be answered as refused.
+ */
 export async function createOwnPatientSelfMeasurement(
   actor: ActorContext | null | undefined,
   input: unknown,
@@ -97,10 +115,6 @@ export async function createOwnPatientSelfMeasurement(
   const parsed = patientSelfMeasurementCreateSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError("Self measurement data is invalid");
   const now = serverNow(deps);
-  const timeRefusal = patientSelfMeasurementTimeRefusal(parsed.data.measuredAt, now);
-  if (timeRefusal !== null) {
-    throw new FieldValidationError("measuredAt", timeRefusal);
-  }
 
   try {
     return await runSerializableTransaction(deps.database ?? getPrisma(), async (transaction) => {
@@ -109,7 +123,13 @@ export async function createOwnPatientSelfMeasurement(
         where: { patientProfileId_submissionNonce: { patientProfileId, submissionNonce: parsed.data.submissionNonce } },
         select: measurementSelect,
       });
-      if (existing) return { outcome: "REPLAY" as const, item: toDto(existing) };
+      if (existing) {
+        if (!isSameMeasurement(existing, parsed.data)) throw new SelfMeasurementSubmissionUsedError();
+        return { outcome: "REPLAY" as const, item: toDto(existing) };
+      }
+
+      const timeRefusal = patientSelfMeasurementTimeRefusal(parsed.data.measuredAt, now);
+      if (timeRefusal !== null) throw new FieldValidationError("measuredAt", timeRefusal);
 
       const row = await transaction.patientSelfMeasurement.create({
         data: {

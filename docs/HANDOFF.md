@@ -42,6 +42,7 @@ Nothing.
 | H-35 | Decide on column-level encryption for LINE user IDs, free-text notes, phone, address and birth date. | Supabase already encrypts at rest. | Product Owner |
 | H-37 | Keep or delete `BUSINESS_FLOW_GAP_CANONICAL.md` (295 KB). | Undecided whether it is delivery evidence. | Product Owner |
 | H-48 | Decide whether a form must survive "sign out all other devices". Today that device goes to `/login` on the next save and loses the form; nothing is saved. | Browser check in PR #162, follow-up and goal plan forms: the provider session is gone, the Supabase client deletes the cookies inside the action, and Next.js re-renders the page. Affects any Server Action form. A single revoked device or deleted cookies keep the form. | Engineering |
+| H-54 | Use `refreshAfterCommit` and `isUnconfirmedOutcome` in the other Server Actions. | About 30 action files still refresh the cache inside the `try` of the write, for example `run` in `hospital-service-areas/transport/server-actions.ts`. A refresh that fails after the commit is then answered as an error, in some of them with "try again". Found by reading; no case is recorded. | Engineering |
 
 ## Waiting on others
 
@@ -52,8 +53,8 @@ Nothing.
 
 ## Watch list
 
-- **H-43, Hospital bulk registration:** it queries row by row inside a 5-second transaction. Keep files at 30 rows or fewer; a failure saves nothing. Fix only when an operator needs larger files.
-- **H-44, patient import:** one request handles the whole file. Keep files at 50 rows or fewer; after a timeout the same file can be sent again, and saved rows are reported as existing. Fix only when an operator needs larger files.
+- **H-43, Hospital bulk registration:** it queries row by row inside a 5-second transaction. Keep files at 30 rows or fewer, which the page recommends but does not enforce; a failure saves nothing. Fix only when an operator needs larger files.
+- **H-44, patient import:** one request handles the whole file. Keep files at 50 rows or fewer, which the page recommends but does not enforce; after a timeout the same file can be sent again, and saved rows are reported as existing. Fix only when an operator needs larger files.
 - **Care-tracking list at 1024–1279 px:** the status column is about 80 px wide, so badges can stack up to four lines (`app/app/services/care-tracking-workspace-view.tsx`). Fix only if staff report it.
 - **TypeScript stays on 5.x:** the installed `typescript-eslint` accepts versions below 6.1, and the AST guard tests import the compiler API. Try 7.x only when both support it.
 - **Intermittent test failures:** integration `P2028` in the 500-patient assignment test and "Worker forks emitted error" in `assets.test.ts`. Capture the exit code and log if either returns.
