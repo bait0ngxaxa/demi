@@ -41,7 +41,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
 import { PASSWORD_POLICY_HINT, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
-import { thaiNationalIdFormatSchema } from "@/modules/identity/schemas/identity-schemas";
+import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
 import { LegalAcceptanceFields, LegalDocumentsUnavailable } from "@/components/legal/legal-acceptance-fields";
 import { LEGAL_ACCEPTANCE_REQUIRED_MESSAGE } from "@/modules/legal/domain/legal-documents";
 import { LEGAL_FORM_FIELDS } from "@/modules/legal/domain/legal-form-fields";
@@ -114,7 +114,8 @@ type AccountClaimState =
   | { status: "ERROR"; message: string; legal?: "VERSION_CHANGED" };
 
 const claimShapeMessages: Record<CaregiverAccountClaimShapeField, string> = {
-  nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง",
+  // The form checks the format before it sends, so the server can only refuse the check digit.
+  nationalId: THAI_NATIONAL_ID_MESSAGES.checkDigit,
   givenName: "กรุณากรอกชื่อ",
   familyName: "กรุณากรอกนามสกุล",
   passwordConfirmation: "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน",
@@ -127,7 +128,8 @@ function claimFieldErrors(formData: FormData): ClaimFieldErrors {
     return typeof value === "string" ? value : "";
   };
   const errors: ClaimFieldErrors = {};
-  if (!thaiNationalIdFormatSchema.safeParse(text("nationalId")).success) errors.nationalId = claimShapeMessages.nationalId;
+  const nationalIdError = thaiNationalIdFormatError(text("nationalId"));
+  if (nationalIdError) errors.nationalId = nationalIdError;
   if (!text("givenName").trim()) errors.givenName = claimShapeMessages.givenName;
   if (!text("familyName").trim()) errors.familyName = claimShapeMessages.familyName;
   const passwordIssue = passwordLengthIssue(text("password"));

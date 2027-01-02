@@ -8,6 +8,7 @@ import { CredentialHandoffDialog } from "@/components/credential-handoff/credent
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
+import { FormErrorSummary, useFieldErrors, type FieldRule, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { MODULE_HEADER_ARTWORK } from "@/components/artwork/workspace-header-artwork";
 import { PageHeader } from "@/components/ui/page-header";
@@ -15,7 +16,7 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
-import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { SavedRecordActions, SavedRecordCard } from "../personal/saved-record-card";
@@ -51,6 +52,13 @@ import {
   initialFamilyMutationActionState,
 } from "@/modules/family/transport/action-state";
 
+import {
+  RELATIONSHIP_LABEL_MISSING_MESSAGE,
+  RELATIONSHIP_LABEL_OTHER_MISSING_MESSAGE,
+  type AddCaregiverField,
+} from "@/modules/family/schemas/caregiver-relationship-schemas";
+import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
+
 import { familyHealthSummaryHref } from "./members/family-health-summary-href";
 
 /** AF-5: what the Patient may choose to share in the one-step add. */
@@ -61,13 +69,21 @@ export type CaregiverSharingOptions = {
 
 const fieldClassName = "h-12 w-full rounded-control border border-border-strong bg-surface px-4 text-base text-text outline-none placeholder:text-text-subtle focus:border-action-primary focus:ring-4 focus:ring-focus-ring";
 
+const ADD_CAREGIVER_RULES: Record<AddCaregiverField, FieldRule> = {
+  nationalId: { label: "เลขบัตรประชาชน", required: THAI_NATIONAL_ID_MESSAGES.missing, check: thaiNationalIdFormatError },
+  relationshipLabel: { label: "ความสัมพันธ์", required: RELATIONSHIP_LABEL_MISSING_MESSAGE },
+  relationshipLabelOther: { label: "ความสัมพันธ์", required: RELATIONSHIP_LABEL_OTHER_MISSING_MESSAGE },
+};
+
 function RelationshipLabelFields({
+  errors,
   idPrefix,
   disabled,
   defaultLabel,
   defaultOther,
   selectRef,
 }: {
+  errors?: FormFieldErrors<AddCaregiverField>;
   idPrefix: string;
   disabled: boolean;
   defaultLabel?: CaregiverRelationshipLabel | null;
@@ -79,17 +95,19 @@ function RelationshipLabelFields({
     <>
       <div className="space-y-2">
         <label className="block text-sm font-semibold text-text" htmlFor={`${idPrefix}-label`}>ผู้ดูแลเกี่ยวข้องกับคุณอย่างไร</label>
-        <Select disabled={disabled} id={`${idPrefix}-label`} name="relationshipLabel" onChange={(event) => setKind(event.target.value)} ref={selectRef} required value={kind}>
+        <Select disabled={disabled} id={`${idPrefix}-label`} name="relationshipLabel" onChange={(event) => setKind(event.target.value)} ref={selectRef} required value={kind} {...errors?.inputProps("relationshipLabel")}>
           <option disabled value="">เลือกความสัมพันธ์</option>
           {(Object.keys(CAREGIVER_RELATIONSHIP_LABELS) as CaregiverRelationshipLabel[]).map((value) => (
             <option key={value} value={value}>{CAREGIVER_RELATIONSHIP_LABELS[value]}</option>
           ))}
         </Select>
+        {errors?.renderError("relationshipLabel")}
       </div>
       {kind === "OTHER" ? (
         <div className="space-y-2">
           <label className="block text-sm font-semibold text-text" htmlFor={`${idPrefix}-label-other`}>ระบุความสัมพันธ์</label>
-          <input autoComplete="off" className={fieldClassName} defaultValue={defaultOther ?? ""} disabled={disabled} id={`${idPrefix}-label-other`} maxLength={CAREGIVER_RELATIONSHIP_LABEL_OTHER_MAX} name="relationshipLabelOther" required type="text" />
+          <input autoComplete="off" className={fieldClassName} defaultValue={defaultOther ?? ""} disabled={disabled} id={`${idPrefix}-label-other`} maxLength={CAREGIVER_RELATIONSHIP_LABEL_OTHER_MAX} name="relationshipLabelOther" required type="text" {...errors?.inputProps("relationshipLabelOther")} />
+          {errors?.renderError("relationshipLabelOther")}
         </div>
       ) : null}
     </>
@@ -184,15 +202,27 @@ function CreateCaregiverInvitationForm({ sharingOptions }: { sharingOptions: Car
     createCaregiverInvitationAction,
     initialCreateCaregiverInvitationActionState,
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  const errors = useFieldErrors<AddCaregiverField>({ formRef, result: state, rules: ADD_CAREGIVER_RULES });
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    if (!errors.validate(event.currentTarget)) {
+      event.preventDefault();
+      return;
+    }
+    dispatchFormDataPreservingInput(event, formAction);
+  }
 
   return (
     <Panel className="mt-4">
       <h3 className="text-lg font-semibold text-text">เพิ่มผู้ดูแล</h3>
       <form
+        {...errors.formProps}
         action={formAction}
         className="mt-5 space-y-4"
         key={state.status === "SUCCESS" ? `issued-${state.expiresAt}` : "new-invitation"}
-        onSubmit={submitPreservingInput(formAction)}
+        onSubmit={handleSubmit}
+        ref={formRef}
       >
         <div className="space-y-2">
           <label className="block text-sm font-semibold text-text" htmlFor="caregiver-national-id">
@@ -209,13 +239,14 @@ function CreateCaregiverInvitationForm({ sharingOptions }: { sharingOptions: Car
             pattern="[0-9]{13}"
             required
             type="text"
-            aria-describedby="caregiver-national-id-help"
+            {...errors.inputProps("nationalId", "caregiver-national-id-help")}
           />
+          {errors.renderError("nationalId")}
           <p className="text-sm text-text-muted" id="caregiver-national-id-help">ผู้รับต้องเข้าสู่ระบบด้วยเลขบัตรประชาชนนี้จึงตอบรับได้</p>
         </div>
-        <RelationshipLabelFields disabled={pending || unknownOutcome} idPrefix="caregiver-invitation" />
+        <RelationshipLabelFields disabled={pending || unknownOutcome} errors={errors} idPrefix="caregiver-invitation" />
         <SharingScopeFields disabled={pending || unknownOutcome} options={sharingOptions} />
-        {state.status === "ERROR" ? <Alert variant="danger">{state.message}</Alert> : null}
+        <FormErrorSummary errors={errors} />
         <UnknownOutcomeAlert
           active={unknownOutcome}
           className="mt-2"

@@ -565,6 +565,11 @@ function RoutineEntriesView({ activity }: { activity: PatientProgramRoundToolPro
   );
 }
 
+const ROUTINE_RULES: Record<"routineDate" | "entries", FieldRule> = {
+  routineDate: { label: "วัน เดือน ปี", required: "กรุณาเลือกวัน เดือน ปี" },
+  entries: { label: "กิจวัตรประจำวัน" },
+};
+
 function RoutineCard({
   activity,
   canManage,
@@ -598,6 +603,14 @@ function RoutineCard({
   const filledEntries = entries.filter((entry) => entry.activity.trim() !== "");
   // R2-G: a table saved without rows still needs its photo, so the stepper stays on this step.
   const awaitsPhoto = filledEntries.length === 0;
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors({
+    // Staff may save the date alone and attach a photo of the paper page; a patient cannot.
+    check: () => (patientMode && awaitsPhoto ? { entries: "กรอกกิจวัตรประจำวันอย่างน้อย 1 แถว" } : {}),
+    formRef,
+    result: state,
+    rules: ROUTINE_RULES,
+  });
 
   useEffect(() => {
     // SR-D7: inside the round stepper a saved result moves on to the next step.
@@ -630,7 +643,16 @@ function RoutineCard({
           <RoutineEntriesView activity={activity} />
         </>
       ) : canManage ? (
-        <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
+        <form
+          className="mt-5 space-y-5"
+          action={action}
+          onSubmit={(event) => {
+            if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+            else event.preventDefault();
+          }}
+          ref={formRef}
+          {...fieldErrors.formProps}
+        >
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
@@ -646,7 +668,9 @@ function RoutineCard({
               required
               type="date"
               value={routineDate}
+              {...fieldErrors.inputProps("routineDate")}
             />
+            {fieldErrors.renderError("routineDate")}
           </label>
           <fieldset className="space-y-4" disabled={locked}>
             <legend className="text-sm font-semibold text-text">รายการ ({entries.length}/{ROUTINE_MAX_ENTRIES})</legend>
@@ -671,6 +695,7 @@ function RoutineCard({
                     onChange={(event) => updateEntry(index, { activity: event.target.value })}
                     type="text"
                     value={entry.activity}
+                    {...fieldErrors.inputProps("entries")}
                   />
                 </label>
                 <label className="block space-y-1 text-xs font-semibold text-text">
@@ -694,6 +719,7 @@ function RoutineCard({
                 </Button>
               </div>
             ))}
+            {fieldErrors.renderError("entries")}
             <Button
               disabled={entries.length >= ROUTINE_MAX_ENTRIES}
               onClick={() => setEntries((current) => [...current, emptyRoutineEntry()])}
@@ -708,7 +734,7 @@ function RoutineCard({
             {patientMode ? "กรอกกิจวัตรประจำวันอย่างน้อย 1 แถว แถวที่ไม่มีกิจวัตรจะไม่ถูกบันทึก" : "กรอก “กิจวัตรประจำวัน” อย่างน้อย 1 แถว หรือบันทึกเฉพาะวันที่แล้วแนบรูปหน้ากระดาษ แถวที่ไม่มีกิจวัตรจะไม่ถูกบันทึก"}
           </p>
           <ToolSubmitRow sticky={stickySubmit}>
-            <Button disabled={locked || routineDate === "" || (patientMode && filledEntries.length === 0)} loading={pending} size="compact" type="submit">
+            <Button disabled={locked} loading={pending} size="compact" type="submit">
               {pending ? "กำลังบันทึก…" : patientMode || filledEntries.length > 0 ? "บันทึกตารางชีวิต" : "บันทึกวันที่ แล้วแนบรูป"}
             </Button>
           </ToolSubmitRow>

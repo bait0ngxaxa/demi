@@ -1,22 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, type ButtonVariant } from "@/components/ui/button";
 import { ConfirmableActionForm } from "@/components/ui/confirmable-action-form";
+import { FormErrorSummary, useFieldErrors, type FieldRule, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { Input } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { dispatchFormDataPreservingInput, submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
 import { notify } from "@/components/ui/notify";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { useDialogFormDraft } from "@/components/ui/use-dialog-form-draft";
 import { ActivationPresentation } from "@/components/workforce/activation-presentation";
+import { HOSPITAL_NAME_MISSING_MESSAGE } from "@/modules/hospital-governance/schemas/hospital-governance-schemas";
 import {
   initialChildOwnerInvitationActionState,
+  OWNER_INVITATION_VISIBLE_FIELDS,
   type ChildOwnerInvitationActionState,
+  type OwnerInvitationField,
 } from "@/modules/hospital-service-areas/transport/action-state";
+import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
+import { FAMILY_NAME_MISSING_MESSAGE, GIVEN_NAME_MISSING_MESSAGE } from "@/shared/forms/person-name-schema";
 
 type InvitationAction = (previous: ChildOwnerInvitationActionState, formData: FormData) => Promise<ChildOwnerInvitationActionState>;
 
@@ -36,8 +42,30 @@ const resultCopy: Record<OwnerInvitationAudience, { heldForReset: string; awaiti
   },
 };
 
+const FIELD_RULES: Record<OwnerInvitationField, FieldRule> = {
+  name: { label: "ชื่อหน่วยบริการ", required: HOSPITAL_NAME_MISSING_MESSAGE },
+  nationalId: { label: "เลขบัตรประชาชน", required: THAI_NATIONAL_ID_MESSAGES.missing, check: thaiNationalIdFormatError },
+  givenName: { label: "ชื่อ", required: GIVEN_NAME_MISSING_MESSAGE },
+  familyName: { label: "นามสกุล", required: FAMILY_NAME_MISSING_MESSAGE },
+};
+
+/** The inputs are children from a Server Component, so the form hands them its errors through this context. */
+const InvitationErrorsContext = createContext<FormFieldErrors<OwnerInvitationField> | null>(null);
+
+export function ChildFacilityNameField(): React.JSX.Element {
+  const errors = useContext(InvitationErrorsContext);
+  return (
+    <div className="max-w-xl min-w-0">
+      <label className="text-sm font-semibold text-text" htmlFor="create-child-name">ชื่อหน่วยบริการ</label>
+      <Input className="mt-2" id="create-child-name" maxLength={200} name="name" required {...errors?.inputProps("name")} />
+      {errors?.renderError("name")}
+    </div>
+  );
+}
+
 /** National ID, names and delivery mode of a Child OWNER invitee (ADR-0018 O-D6). */
 export function ChildOwnerInviteeFields({ idPrefix, nationalIdRef }: { idPrefix: string; nationalIdRef?: RefObject<HTMLInputElement | null> }): React.JSX.Element {
+  const errors = useContext(InvitationErrorsContext);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="min-w-0 sm:col-span-2">
@@ -52,15 +80,19 @@ export function ChildOwnerInviteeFields({ idPrefix, nationalIdRef }: { idPrefix:
           pattern="[0-9]{13}"
           required
           ref={nationalIdRef}
+          {...errors?.inputProps("nationalId")}
         />
+        {errors?.renderError("nationalId")}
       </div>
       <div className="min-w-0">
         <label className="text-sm font-semibold text-text" htmlFor={`${idPrefix}-given-name`}>ชื่อ</label>
-        <Input className="mt-2" id={`${idPrefix}-given-name`} maxLength={120} name="givenName" required />
+        <Input className="mt-2" id={`${idPrefix}-given-name`} maxLength={120} name="givenName" required {...errors?.inputProps("givenName")} />
+        {errors?.renderError("givenName")}
       </div>
       <div className="min-w-0">
         <label className="text-sm font-semibold text-text" htmlFor={`${idPrefix}-family-name`}>นามสกุล</label>
-        <Input className="mt-2" id={`${idPrefix}-family-name`} maxLength={120} name="familyName" required />
+        <Input className="mt-2" id={`${idPrefix}-family-name`} maxLength={120} name="familyName" required {...errors?.inputProps("familyName")} />
+        {errors?.renderError("familyName")}
       </div>
       <ChildOwnerDeliveryModeField idPrefix={idPrefix} />
     </div>
@@ -197,6 +229,8 @@ export function ChildOwnerInvitationForm({
   const visibleTaskDialogOpen = taskDialogOpen && !taskDialogSucceeded;
   const taskDialogContextChanged = Boolean(taskDialogOpen && dialogHidden && dialogHidden.contextKey !== taskDialogContextKey);
   const { formRef, preserveDraft, clearDraft } = useDialogFormDraft(visibleTaskDialogOpen, taskDialogContextKey);
+  const pageFormRef = useRef<HTMLFormElement>(null);
+  const errors = useFieldErrors<OwnerInvitationField>({ formRef: taskDialog ? formRef : pageFormRef, result: state, rules: FIELD_RULES });
 
   useEffect(() => {
     if (state === handled.current) return;
@@ -221,12 +255,26 @@ export function ChildOwnerInvitationForm({
       event.preventDefault();
       return;
     }
+    // Before the flight lock: a refused check sends nothing, so nothing would release it.
+    if (!errors.validate(event.currentTarget)) {
+      event.preventDefault();
+      return;
+    }
     taskFlightRef.current = true;
     taskResultAtSubmitRef.current = state;
     setTaskDialogBaseline(state);
     dispatchFormDataPreservingInput(event, dispatch);
   }
 
+  function handlePageSubmit(event: React.FormEvent<HTMLFormElement>): void {
+    if (!errors.validate(event.currentTarget)) {
+      event.preventDefault();
+      return;
+    }
+    dispatchFormDataPreservingInput(event, dispatch);
+  }
+
+  const resultConflicts = state.status === "ERROR" && (state.code === "CONFLICT" || state.code === "NOT_FOUND");
   const formContents = (
     <>
       {Object.entries(hidden).map(([name, value]) => <input key={name} name={name} type="hidden" value={value} />)}
@@ -250,7 +298,10 @@ export function ChildOwnerInvitationForm({
   if (taskDialog) {
     const closeTaskDialog = (): void => {
       if (!pending) {
-        if (taskDialogContextChanged || !preserveDraft()) clearDraft();
+        if (taskDialogContextChanged || !preserveDraft()) {
+          clearDraft();
+          OWNER_INVITATION_VISIBLE_FIELDS.forEach(errors.clear);
+        }
         setDialogHidden(null);
         setTaskDialogOpen(false);
       }
@@ -299,10 +350,10 @@ export function ChildOwnerInvitationForm({
             size={taskDialog.size ?? "fullscreen"}
             title={taskDialog.title}
           >
-            <form action={dispatch} id={formId} onSubmit={handleTaskSubmit} ref={formRef}>
+            <form {...errors.formProps} action={dispatch} id={formId} onSubmit={handleTaskSubmit} ref={formRef}>
               {Object.entries(dialogHidden?.values ?? hidden).map(([name, value]) => <input key={name} name={name} type="hidden" value={value} />)}
               <fieldset className="m-0 min-w-0 border-0 p-0" disabled={pending || unknownOutcome || taskDialogContextChanged}>
-                {children}
+                <InvitationErrorsContext value={errors}>{children}</InvitationErrorsContext>
               </fieldset>
             </form>
             {taskDialogContextChanged ? (
@@ -310,11 +361,7 @@ export function ChildOwnerInvitationForm({
                 ข้อมูลคำเชิญเปลี่ยนแล้ว ปิดหน้าต่างนี้แล้วเปิดอีกครั้งเพื่อตรวจสอบข้อมูลล่าสุดก่อนบันทึก
               </Alert>
             ) : null}
-            {state.status === "ERROR" ? (
-              <Alert className="mt-3" role="alert" variant={state.code === "CONFLICT" || state.code === "NOT_FOUND" ? "warning" : "danger"}>
-                {state.message}
-              </Alert>
-            ) : null}
+            <FormErrorSummary className="mt-3" conflict={resultConflicts} errors={errors} />
             <UnknownOutcomeAlert
               active={unknownOutcome}
               className="mt-3"
@@ -322,7 +369,7 @@ export function ChildOwnerInvitationForm({
             />
           </ModalDialog>
         ) : null}
-        {!taskDialogOpen && state.status === "ERROR" ? (
+        {!taskDialogOpen && state.status === "ERROR" && !state.fieldErrors ? (
           <Alert className="mt-3" role="alert" variant={state.code === "CONFLICT" || state.code === "NOT_FOUND" ? "warning" : "danger"}>
             {state.message}
           </Alert>
@@ -365,14 +412,12 @@ export function ChildOwnerInvitationForm({
           {fields}
         </ConfirmableActionForm>
       ) : (
-        <form action={dispatch} onSubmit={submitPreservingInput(dispatch)}>{fields}</form>
+        <form {...errors.formProps} action={dispatch} onSubmit={handlePageSubmit} ref={pageFormRef}>
+          <InvitationErrorsContext value={errors}>{fields}</InvitationErrorsContext>
+        </form>
       )}
       {state.status === "SUCCESS" && !onSuccess ? <InvitationResult audience={audience} state={state} /> : null}
-      {state.status === "ERROR" ? (
-        <Alert className="mt-3" role="alert" variant={state.code === "CONFLICT" || state.code === "NOT_FOUND" ? "warning" : "danger"}>
-          {state.message}
-        </Alert>
-      ) : null}
+      <FormErrorSummary className="mt-3" conflict={resultConflicts} errors={errors} />
       {confirmation ? null : (
         <UnknownOutcomeAlert
           active={unknownOutcome}

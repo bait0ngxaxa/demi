@@ -29,6 +29,13 @@ export function textMaxLengthMessage(label: string, maxLength: number): string {
   return `${thaiFieldSubject(label)}ต้องไม่เกิน ${maxLength.toLocaleString("en-US")} ตัวอักษร`;
 }
 
+/** The first reason a schema refuses one value, or null. */
+export function firstSchemaError(schema: z.ZodType, value: unknown): string | null {
+  const parsed = schema.safeParse(value);
+
+  return parsed.success ? null : parsed.error.issues[0]?.message ?? MALFORMED_FORM_MESSAGE;
+}
+
 type FormIssue = {
   readonly code?: string;
   readonly message: string;

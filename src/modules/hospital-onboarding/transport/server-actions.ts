@@ -52,11 +52,11 @@ function getSubmissionFieldErrors(
     if (field === "hospitalCode" && !fieldErrors.hospitalCode) {
       fieldErrors.hospitalCode = "กรุณาเลือกโรงพยาบาลจากรายการ";
     } else if (field === "nationalId" && !fieldErrors.nationalId) {
-      fieldErrors.nationalId = "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง";
+      fieldErrors.nationalId = issue.message;
     } else if (field === "givenName" && !fieldErrors.givenName) {
-      fieldErrors.givenName = "กรุณากรอกชื่อ";
+      fieldErrors.givenName = issue.message;
     } else if (field === "familyName" && !fieldErrors.familyName) {
-      fieldErrors.familyName = "กรุณากรอกนามสกุล";
+      fieldErrors.familyName = issue.message;
     } else if (field === "password" && !fieldErrors.password) {
       fieldErrors.password = passwordIssueMessage(issue);
     } else if (

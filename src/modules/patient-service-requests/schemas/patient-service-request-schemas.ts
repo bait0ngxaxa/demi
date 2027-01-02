@@ -7,14 +7,14 @@ import { assigneeSearchTermSchema } from "@/shared/search/assignee-search";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
 import {
-  APPOINTMENT_LOCATION_DETAIL_MAX_LENGTH,
-  APPOINTMENT_MAX_DURATION_MINUTES,
-  APPOINTMENT_MIN_DURATION_MINUTES,
-  APPOINTMENT_NOTE_MAX_LENGTH,
-  appointmentScheduledAtSchema,
+  appointmentDurationSchema,
+  appointmentLocationDetailSchema,
+  appointmentNoteSchema,
+  appointmentVisitTimeSchema,
 } from "@/modules/appointments/schemas/appointment-schemas";
 
 import {
+  PATIENT_SERVICE_REQUEST_CONFIRM_OSM_MESSAGE,
   PATIENT_SERVICE_REQUEST_NOTE_MAX_LENGTH,
   PATIENT_SERVICE_REQUEST_REJECTION_REASON_MAX_LENGTH,
 } from "../domain/patient-service-definitions";
@@ -44,21 +44,25 @@ export const patientServiceRequestIdSchema = z
   .object({ requestId: z.uuid() })
   .strict();
 
+/** The fields of the confirm dialog, each with its own reason. */
+export const PATIENT_SERVICE_REQUEST_CONFIRM_FIELDS = [
+  "osmUserId",
+  "scheduledAt",
+  "durationMinutes",
+  "locationDetail",
+  "note",
+] as const;
+export type PatientServiceRequestConfirmField = (typeof PATIENT_SERVICE_REQUEST_CONFIRM_FIELDS)[number];
+
 /** ADR-0023 SR-D1: staff confirm a request by booking its appointment; the nonce makes a retry idempotent. */
 export const patientServiceRequestConfirmSchema = z
   .object({
     requestId: z.uuid(),
-    scheduledAt: appointmentScheduledAtSchema,
-    durationMinutes: z
-      .number()
-      .int()
-      .min(APPOINTMENT_MIN_DURATION_MINUTES)
-      .max(APPOINTMENT_MAX_DURATION_MINUTES)
-      .nullable()
-      .optional(),
-    locationDetail: z.string().trim().max(APPOINTMENT_LOCATION_DETAIL_MAX_LENGTH).nullable().optional(),
-    osmUserId: z.uuid(),
-    note: z.string().trim().max(APPOINTMENT_NOTE_MAX_LENGTH).nullable().optional(),
+    scheduledAt: appointmentVisitTimeSchema,
+    durationMinutes: appointmentDurationSchema,
+    locationDetail: appointmentLocationDetailSchema,
+    osmUserId: z.uuid(PATIENT_SERVICE_REQUEST_CONFIRM_OSM_MESSAGE),
+    note: appointmentNoteSchema,
     submissionNonce: z.uuid(),
     confirmWarnings: confirmWarningsSchema,
   })

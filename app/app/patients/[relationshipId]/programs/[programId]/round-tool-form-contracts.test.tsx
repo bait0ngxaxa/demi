@@ -199,6 +199,42 @@ describe("Round tool forms ↔ round tool server actions", () => {
     })).toMatchObject({ roundNumber: 1 });
   });
 
+  it.each([
+    ["a patient", true, ["กรุณาเลือกวัน เดือน ปี", "กรอกกิจวัตรประจำวันอย่างน้อย 1 แถว"]],
+    ["staff", false, ["กรุณาเลือกวัน เดือน ปี"]],
+  ])("routine tells %s what is missing and sends nothing", async (_who, patientMode, reasons) => {
+    await interactWithForm({
+      render: () => (
+        <RoundToolStep
+          canManage
+          nextHref={null}
+          patientMode={patientMode}
+          programId={ids.program}
+          relationshipId={ids.relationship}
+          roundNumber={1}
+          roundTools={roundTools}
+          submissionNonce={ids.nonce}
+          tool="routine"
+        />
+      ),
+      interact: async (container) => {
+        const save = container.querySelector('form button[type="submit"]');
+        const shown = () => [...container.querySelectorAll("form .text-danger")].map((error) => error.textContent);
+        clickElement(save);
+        await settleForm();
+        expect(shown()).toEqual(reasons);
+        const date = container.querySelector('[name="routineDate"]');
+        expect(document.activeElement).toBe(date);
+
+        // Staff may save the date alone and attach a photo; a patient still needs one row.
+        setFieldValue(date, "2026-10-20");
+        clickElement(save);
+        await settleForm();
+        expect(actions.routine).toHaveBeenCalledTimes(patientMode ? 0 : 1);
+      },
+    });
+  });
+
   it("floating chart posts every score and the summary", async () => {
     const payload = await captureSubmittedFormData({
       render: () => renderTool("floatingChart"),

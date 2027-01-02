@@ -1,5 +1,7 @@
+import type { FieldErrors } from "@/shared/forms/field-errors";
 import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
 
+import type { AppointmentVisibleField } from "../schemas/appointment-schemas";
 import type { AppointmentMutationResult } from "../services/appointment-service";
 
 export type AppointmentActionState =
@@ -9,6 +11,8 @@ export type AppointmentActionState =
       status: "ERROR";
       code: "INVALID_INPUT" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "UNAVAILABLE";
       message: string;
+      /** From the create and reschedule forms only. */
+      fieldErrors?: FieldErrors<AppointmentVisibleField>;
     }
   | {
       status: "SUCCESS";

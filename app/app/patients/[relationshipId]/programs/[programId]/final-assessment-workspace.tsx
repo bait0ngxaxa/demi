@@ -26,7 +26,10 @@ import {
   type PatientFinalAssessmentActionState,
 } from "@/modules/patient-final-assessment/transport/action-state";
 import type { PatientProgramDetail } from "@/modules/patient-program/services/patient-program-query-service";
-import type { FinalAssessmentVisibleField } from "@/modules/patient-final-assessment/schemas/patient-final-assessment-schemas";
+import {
+  FINAL_ASSESSMENT_AT_LEAST_ONE_MESSAGE,
+  type FinalAssessmentVisibleField,
+} from "@/modules/patient-final-assessment/schemas/patient-final-assessment-schemas";
 import type { ClinicalMeasurementKind } from "@/shared/clinical/clinical-value-limits";
 import { CVD_RISK_SCORE_RANGE_MESSAGE } from "@/shared/clinical/cvd-risk-score";
 import { SERVICE_DATE_FUTURE_MESSAGE } from "@/shared/time/service-date";
@@ -129,6 +132,7 @@ function FinalAssessmentForm({
   const formRef = useRef<HTMLFormElement>(null);
   const fieldErrors = useFieldErrors<FinalAssessmentVisibleField>({
     atLeastOne: standaloneMeasurements,
+    atLeastOneMessage: FINAL_ASSESSMENT_AT_LEAST_ONE_MESSAGE,
     bloodPressure: { systolic: "systolicBloodPressure", diastolic: "diastolicBloodPressure" },
     formRef,
     result: state,
@@ -157,7 +161,7 @@ function FinalAssessmentForm({
           บันทึกค่าดิบของ Final Assessment
         </h3>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
-          กรอกค่าที่มี อย่างน้อย 1 รายการ บันทึกแล้วแก้ไขไม่ได้
+          {FINAL_ASSESSMENT_AT_LEAST_ONE_MESSAGE} บันทึกแล้วแก้ไขไม่ได้
         </p>
       </div>
 

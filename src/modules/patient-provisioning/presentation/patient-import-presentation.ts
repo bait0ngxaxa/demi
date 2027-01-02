@@ -175,6 +175,11 @@ export function getPatientImportAttentionReason(row: PatientImportPreviewRow): s
     return "พบเลขบัตรประชาชนซ้ำในไฟล์เดียวกัน";
   }
 
+  // The server names every wrong column of a refused row; the fixed sentences below cover a row without a reason.
+  if (row.classification === "INVALID" && row.reason !== null) {
+    return row.reason;
+  }
+
   return (
     getPatientImportBaselineReason(row) ??
     getPatientImportClassificationReason(row) ??

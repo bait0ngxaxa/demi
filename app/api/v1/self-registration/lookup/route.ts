@@ -1,3 +1,4 @@
+import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdError } from "@/modules/identity/schemas/identity-schemas";
 import { InfrastructureError, ValidationError } from "@/shared/errors/application-error";
 import {
   lookupPublicSelfRegistration,
@@ -10,6 +11,13 @@ import {
   readBoundedJsonBody,
 } from "@/modules/self-registration/transport/http-response";
 
+/** The reason the number has the wrong shape; it never depends on whether a person or an account exists. */
+function nationalIdMessage(body: unknown): string {
+  const nationalId = typeof body === "object" && body !== null && "nationalId" in body ? body.nationalId : undefined;
+
+  return thaiNationalIdError(nationalId) ?? THAI_NATIONAL_ID_MESSAGES.length;
+}
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,10 +27,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     body = await readBoundedJsonBody(request);
   } catch {
-    return publicSelfRegistrationJson(
-      { message: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" },
-      400,
-    );
+    return publicSelfRegistrationJson({ message: THAI_NATIONAL_ID_MESSAGES.missing }, 400);
   }
 
   try {
@@ -36,10 +41,7 @@ export async function POST(request: Request): Promise<Response> {
       return publicSelfRegistrationJson({ outcome: "RETRY", message: SELF_REGISTRATION_RETRY_MESSAGE }, 429);
     }
     if (error instanceof ValidationError) {
-      return publicSelfRegistrationJson(
-        { message: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" },
-        400,
-      );
+      return publicSelfRegistrationJson({ message: nationalIdMessage(body) }, 400);
     }
     if (error instanceof InfrastructureError) {
       return publicSelfRegistrationJson({ outcome: "RETRY", message: SELF_REGISTRATION_RETRY_MESSAGE }, 503);

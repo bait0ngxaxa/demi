@@ -4,7 +4,7 @@ import { act, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ChildOwnerInvitationForm, ChildOwnerInviteeFields, InvitationResult } from "./child-owner-invitation-form";
+import { ChildFacilityNameField, ChildOwnerInvitationForm, ChildOwnerInviteeFields, InvitationResult } from "./child-owner-invitation-form";
 import type { ChildOwnerInvitationActionState } from "@/modules/hospital-service-areas/transport/action-state";
 
 const mocks = vi.hoisted(() => ({ refresh: vi.fn(), success: vi.fn(), unstableRethrow: vi.fn() }));
@@ -191,6 +191,70 @@ describe("ChildOwnerInvitationForm task dialog", () => {
     } finally {
       if (original) Object.defineProperty(window, "location", original);
     }
+  });
+
+  const conflict = { status: "ERROR", code: "CONFLICT", message: "ข้อมูลเปลี่ยนไปแล้ว" } as const;
+  const type = (scope: ParentNode, name: string, value: string): void => act(() => {
+    const input = scope.querySelector<HTMLInputElement>(`input[name='${name}']`);
+    if (!input) throw new Error(`Missing ${name}`);
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const errorAt = (scope: ParentNode, name: string): string | null => {
+    const id = scope.querySelector(`input[name='${name}']`)?.getAttribute("aria-describedby");
+    return id ? scope.querySelector(`[id="${id}"]`)?.textContent ?? null : null;
+  };
+
+  it("names a wrong ID and an empty name in the dialog, and sends the correction", async () => {
+    const action = vi.fn<Action>(async () => conflict);
+    render(action);
+    act(() => button("ระบุข้อมูลผู้ดูแล").click());
+    const dialog = container.querySelector("dialog");
+    if (!dialog) throw new Error("Missing owner invitation dialog");
+    fillInvitee(dialog);
+    type(dialog, "nationalId", "9234567890123");
+    type(dialog, "familyName", " ");
+    await act(async () => button("ส่งคำเชิญ", dialog).click());
+
+    expect(action).not.toHaveBeenCalled();
+    expect(errorAt(dialog, "nationalId")).toBe("เลขบัตรประชาชนต้องขึ้นต้นด้วยเลข 1–8");
+    expect(errorAt(dialog, "familyName")).toBe("กรุณากรอกนามสกุล");
+    expect(document.activeElement).toBe(dialog.querySelector("input[name='nationalId']"));
+
+    type(dialog, "nationalId", "1234567890123");
+    type(dialog, "familyName", "ผู้ดูแล");
+    await act(async () => button("ส่งคำเชิญ", dialog).click());
+    expect(action).toHaveBeenCalledOnce();
+  });
+
+  it("shows the server's answer at the field of the create form, keeps the input and sends again", async () => {
+    const action = vi.fn<Action>()
+      .mockResolvedValueOnce({
+        status: "ERROR", code: "INVALID_INPUT", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+        fieldErrors: { nationalId: "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก" },
+      })
+      .mockResolvedValue(conflict);
+    act(() => root.render(
+      <ChildOwnerInvitationForm action={action} hidden={{ parentHospitalId: "hospital-1" }} submitLabel="สร้างลูกข่าย">
+        <ChildFacilityNameField />
+        <ChildOwnerInviteeFields idPrefix="create" />
+      </ChildOwnerInvitationForm>,
+    ));
+    await act(async () => button("สร้างลูกข่าย").click());
+    expect(action).not.toHaveBeenCalled();
+    expect(errorAt(container, "name")).toBe("กรุณากรอกชื่อหน่วยบริการ");
+    expect(errorAt(container, "nationalId")).toBe("กรุณากรอกเลขบัตรประชาชน");
+
+    type(container, "name", "รพ.สต. ทดสอบ");
+    type(container, "nationalId", "1234567890123");
+    type(container, "givenName", "สมหญิง");
+    type(container, "familyName", "ผู้ดูแล");
+    await act(async () => button("สร้างลูกข่าย").click());
+    expect(errorAt(container, "nationalId")).toBe("เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก");
+    expect(container.querySelector<HTMLInputElement>("input[name='name']")?.value).toBe("รพ.สต. ทดสอบ");
+
+    await act(async () => button("สร้างลูกข่าย").click());
+    expect(action).toHaveBeenCalledTimes(2);
   });
 
   it("resends the exact nonce and invitee payload after an unknown outcome", async () => {

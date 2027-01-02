@@ -22,6 +22,7 @@ export const PATIENT_SERVICE_REQUEST_SLOT_LABELS: Record<PatientServiceRequestSl
   ANY: "ตามสะดวก",
 };
 
+export const PATIENT_SERVICE_REQUEST_CONFIRM_OSM_MESSAGE = "กรุณาเลือก อสม. ผู้ไปเยี่ยม";
 export const PATIENT_SERVICE_REQUEST_NOTE_MAX_LENGTH = 500;
 export const PATIENT_SERVICE_REQUEST_REJECTION_REASON_MAX_LENGTH = 500;
 export const PREFERRED_DATE_MAX_DAYS_AHEAD = 60;

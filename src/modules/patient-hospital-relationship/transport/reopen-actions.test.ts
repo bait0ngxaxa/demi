@@ -8,6 +8,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "@/shared/errors/application-error";
+import { MALFORMED_FORM_MESSAGE } from "@/shared/forms/field-errors";
 
 import {
   PatientHospitalRelationshipReopenHospitalInactiveError,
@@ -79,6 +80,19 @@ describe("patient care reopen actions", () => {
 
     expect(await reopenPatientCareAction(hospitalId, { status: "IDLE" }, form()))
       .toEqual({ status: "REOPENED", patientAccount, message });
+  });
+
+  it.each([
+    [{ nationalId: "1101700203450", reopenReason: " " }, "กรุณาระบุเหตุผลที่เปิดการดูแลกลับมา"],
+    [{ nationalId: "9101700203450" }, "เลขบัตรประชาชนต้องขึ้นต้นด้วยเลข 1–8"],
+    [{ nationalId: "", reopenReason: "ก".repeat(501) }, "กรุณากรอกเลขบัตรประชาชน เหตุผลต้องไม่เกิน 500 ตัวอักษร"],
+    [{ expectedEndedAt: "x" }, MALFORMED_FORM_MESSAGE],
+  ])("names only what is wrong in %o", async (change, message) => {
+    vi.mocked(reopenPatientHospitalRelationship).mockRejectedValueOnce(new ValidationError());
+    const data = form();
+    for (const [name, value] of Object.entries(change)) data.set(name, value);
+
+    expect(await reopenPatientCareAction(hospitalId, { status: "IDLE" }, data)).toEqual({ status: "ERROR", code: "INVALID_INPUT", message });
   });
 
   it.each([

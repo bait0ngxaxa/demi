@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { PageNumberPagination } from "@/components/ui/page-number-pagination";
+import type { FieldErrorInputProps } from "@/components/ui/form-field-errors";
 import { useServerSearch } from "@/components/search/use-server-search";
 import {
   ASSIGNEE_SEARCH_MAX_LENGTH,
@@ -67,6 +68,9 @@ export type AssigneeSearchPickerProps = {
    * that form (the chosen value travels in the parent's hidden input) and Enter in the search box does not submit it.
    */
   formId?: string;
+  /** From `useFieldErrors` of the parent form: the search box stands for the choice and takes the focus. */
+  fieldProps?: FieldErrorInputProps;
+  error?: React.ReactNode;
 };
 
 function optionLabel(option: AssigneeOption): string {
@@ -90,6 +94,8 @@ export function AssigneeSearchPicker({
   inputName = variant === "osm" ? "osm-candidate" : "staff-candidate",
   searchLabel,
   formId,
+  fieldProps,
+  error,
 }: AssigneeSearchPickerProps): React.JSX.Element {
   const copy = COPY[variant];
   const state = useServerSearch<AssigneeOption>({
@@ -164,8 +170,10 @@ export function AssigneeSearchPicker({
           maxLength={ASSIGNEE_SEARCH_MAX_LENGTH}
           onChange={(event) => state.setQuery(event.target.value)}
           value={state.query}
+          {...fieldProps}
         />
       </label>
+      {error}
       <div aria-busy={!answered}>
         {fixedOptions.length > 0 || (!loading && results.length > 0) ? (
           <ul

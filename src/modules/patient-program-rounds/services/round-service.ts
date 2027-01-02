@@ -241,8 +241,8 @@ type PersistedRoundVitals = Prisma.PatientProgramRoundVitalsGetPayload<{
 /**
  * A write that merges into the round's existing row keeps systolic above diastolic, also when
  * one of the two was recorded earlier. `written` holds only the fields the write sets.
+ * The error is at a value the user just entered. When the other value was recorded earlier, the message names it.
  */
-/** The error is at a value the user just entered. When the other value was recorded earlier, the message names it. */
 function assertMergedBloodPressureOrder(
   existing: PersistedRoundVitals,
   written: Partial<Record<VitalsMeasurement, number | null>>,

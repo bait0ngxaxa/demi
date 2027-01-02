@@ -3,14 +3,22 @@ import { z } from "zod";
 import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
 import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema";
 import { legalAcceptanceInputSchema, legalChannelSchema } from "@/modules/legal/schemas/legal-schemas";
+import { textMaxLengthMessage } from "@/shared/forms/field-errors";
 
 import { CAREGIVER_RELATIONSHIP_LABEL_OTHER_MAX } from "../domain/caregiver-sharing-contract";
 
 export const caregiverInvitationTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
 
-export const caregiverRelationshipLabelSchema = z.enum(["SPOUSE", "CHILD", "PARENT", "SIBLING", "GRANDCHILD", "RELATIVE", "OTHER"]);
+export const RELATIONSHIP_LABEL_MISSING_MESSAGE = "กรุณาเลือกความสัมพันธ์";
+export const RELATIONSHIP_LABEL_OTHER_MISSING_MESSAGE = "กรุณาระบุความสัมพันธ์";
+
+export const caregiverRelationshipLabelSchema = z.enum(["SPOUSE", "CHILD", "PARENT", "SIBLING", "GRANDCHILD", "RELATIVE", "OTHER"], RELATIONSHIP_LABEL_MISSING_MESSAGE);
 export const caregiverResourceSchema = z.enum(["PROFILE_SUMMARY", "HEALTH_PLAN", "MEDICATION"]);
-const relationshipLabelOtherSchema = z.string().trim().min(1).max(CAREGIVER_RELATIONSHIP_LABEL_OTHER_MAX);
+const relationshipLabelOtherSchema = z
+  .string(RELATIONSHIP_LABEL_OTHER_MISSING_MESSAGE)
+  .trim()
+  .min(1, RELATIONSHIP_LABEL_OTHER_MISSING_MESSAGE)
+  .max(CAREGIVER_RELATIONSHIP_LABEL_OTHER_MAX, textMaxLengthMessage("ความสัมพันธ์", CAREGIVER_RELATIONSHIP_LABEL_OTHER_MAX));
 const scopeIdSchema = z.uuid().transform((id) => id.toLowerCase());
 
 function refineLabel(
@@ -18,7 +26,7 @@ function refineLabel(
   context: z.RefinementCtx,
 ): void {
   if ((input.relationshipLabel === "OTHER") !== (input.relationshipLabelOther !== undefined)) {
-    context.addIssue({ code: "custom", path: ["relationshipLabelOther"], message: "A custom label is required only for OTHER" });
+    context.addIssue({ code: "custom", path: ["relationshipLabelOther"], message: RELATIONSHIP_LABEL_OTHER_MISSING_MESSAGE });
   }
 }
 
@@ -56,6 +64,16 @@ export const createCaregiverInvitationInputSchema = z
     refineUnique(input.appointmentRelationshipIds, "appointmentRelationshipIds", context);
     refineUnique(input.resources, "resources", context);
   });
+
+export const ADD_CAREGIVER_VISIBLE_FIELDS = ["nationalId", "relationshipLabel", "relationshipLabelOther"] as const;
+export type AddCaregiverField = (typeof ADD_CAREGIVER_VISIBLE_FIELDS)[number];
+
+/** AF-5: the add-caregiver form always names the relationship. */
+export const addCaregiverFormSchema = createCaregiverInvitationInputSchema.superRefine((input, context) => {
+  if (input.relationshipLabel === undefined) {
+    context.addIssue({ code: "custom", path: ["relationshipLabel"], message: RELATIONSHIP_LABEL_MISSING_MESSAGE });
+  }
+});
 
 export const updateCaregiverRelationshipLabelInputSchema = z
   .object({

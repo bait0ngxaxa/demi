@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConflictError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
+import { FIELD_ERRORS_MESSAGE, MALFORMED_FORM_MESSAGE } from "@/shared/forms/field-errors";
 
 const mocks = vi.hoisted(() => ({
   actor: vi.fn(), confirm: vi.fn(), reject: vi.fn(), create: vi.fn(), revalidate: vi.fn(),
@@ -12,7 +13,7 @@ vi.mock("../services/patient-service-request-service", () => ({
   rejectPatientServiceRequest: mocks.reject,
   createPatientServiceRequest: mocks.create,
 }));
-import { APPOINTMENT_TIME_NOT_FUTURE_ERROR } from "@/modules/appointments/domain/appointment-definitions";
+import { APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR, APPOINTMENT_TIME_NOT_FUTURE_ERROR } from "@/modules/appointments/domain/appointment-definitions";
 import {
   confirmPatientServiceRequestAction,
   createPatientServiceRequestAction,
@@ -72,7 +73,34 @@ describe("Hospital confirm action (ADR-0023 SR-D1)", () => {
   it("tells the reviewer that the appointment time must be in the future", async () => {
     mocks.confirm.mockRejectedValue(new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR));
     expect(await confirmPatientServiceRequestAction({ status: "IDLE" }, confirmForm()))
-      .toEqual({ status: "ERROR", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" });
+      .toEqual({ status: "ERROR", message: FIELD_ERRORS_MESSAGE, fieldErrors: { scheduledAt: "วันเวลานัดต้องเป็นเวลาในอนาคต" } });
+  });
+
+  it("names an อสม. who may no longer take the visit", async () => {
+    mocks.confirm.mockRejectedValue(new ValidationError(APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR));
+    expect(await confirmPatientServiceRequestAction({ status: "IDLE" }, confirmForm())).toEqual({
+      status: "ERROR", message: FIELD_ERRORS_MESSAGE,
+      fieldErrors: { osmUserId: "อสม. ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือก อสม. ใหม่" },
+    });
+  });
+
+  it("names every wrong field, and blames the system for a hidden one without logging its value", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await confirmPatientServiceRequestAction({ status: "IDLE" }, confirmForm({ osmUserId: "", scheduledAt: "", durationMinutes: "abc" }))).toEqual({
+      status: "ERROR", message: FIELD_ERRORS_MESSAGE,
+      fieldErrors: {
+        osmUserId: "กรุณาเลือก อสม. ผู้ไปเยี่ยม",
+        scheduledAt: "กรุณาเลือกวันและเวลานัดหมาย",
+        durationMinutes: "ระยะเวลาต้องเป็นจำนวนเต็ม 5–480 นาที",
+      },
+    });
+    expect(consoleError).not.toHaveBeenCalled();
+
+    expect(await confirmPatientServiceRequestAction({ status: "IDLE" }, confirmForm({ submissionNonce: "ความลับ" })))
+      .toMatchObject({ status: "ERROR", message: MALFORMED_FORM_MESSAGE });
+    expect(consoleError).toHaveBeenCalledOnce();
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain("ความลับ");
+    consoleError.mockRestore();
   });
 
   it("refreshes persisted status on a concurrent/repeated mutation conflict", async () => {

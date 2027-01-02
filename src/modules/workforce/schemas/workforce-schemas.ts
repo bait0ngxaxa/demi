@@ -5,16 +5,19 @@ import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema"
 import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
 import { selfRegistrationListFilterSchema } from "@/modules/self-registration/domain/self-registration-schemas";
 import { legalAcceptanceInputSchema, legalChannelSchema } from "@/modules/legal/schemas/legal-schemas";
+import { familyNameSchema, givenNameSchema } from "@/shared/forms/person-name-schema";
+
+export const WORKFORCE_CONTACT_PHONE_MISSING_MESSAGE = "กรุณากรอกเบอร์ติดต่อ";
+export const PROFESSION_MISSING_MESSAGE = "กรุณาเลือกวิชาชีพที่กำหนด";
 
 // Validate raw characters before removing separators (hospital-contact guard style).
 // An ASCII allowlist also rejects controls, invisible characters and unpaired surrogates.
-export const workforceContactPhoneSchema = z.string({ error: "กรุณากรอกเบอร์ติดต่อ" })
+export const workforceContactPhoneSchema = z.string({ error: WORKFORCE_CONTACT_PHONE_MISSING_MESSAGE })
+  .min(1, WORKFORCE_CONTACT_PHONE_MISSING_MESSAGE)
   .max(32, "เบอร์ติดต่อยาวเกินกำหนด")
   .regex(/^[0-9 -]+$/u, "เบอร์ติดต่อใช้ได้เฉพาะตัวเลข เว้นวรรค และขีด")
   .transform((value) => value.replace(/[ -]/gu, ""))
   .pipe(z.string().regex(/^(?:0[689][0-9]{8}|0[2-57][0-9]{7})$/u, "กรุณากรอกเบอร์มือถือไทย 10 หลัก หรือเบอร์โทรศัพท์พื้นฐาน 9 หลัก"));
-
-export const personNameSchema = z.string().trim().min(1).max(120);
 
 export const workforceKindSchema = z.enum(["HOSPITAL_MEMBER", "OSM"]);
 export const workforceDetailKindSchema = z.enum(["staff", "osm"]);
@@ -27,10 +30,10 @@ export const hospitalMemberProvisionSchema = z
   .object({
     nationalId: thaiNationalIdSchema,
     contactPhone: workforceContactPhoneSchema,
-    givenName: personNameSchema,
-    familyName: personNameSchema,
+    givenName: givenNameSchema,
+    familyName: familyNameSchema,
     targetHospitalId: workforceTargetHospitalIdSchema,
-    profession: z.nativeEnum(Profession),
+    profession: z.nativeEnum(Profession, PROFESSION_MISSING_MESSAGE),
   })
   .strict();
 
@@ -38,11 +41,14 @@ export const osmProvisionSchema = z
   .object({
     nationalId: thaiNationalIdSchema,
     contactPhone: workforceContactPhoneSchema,
-    givenName: personNameSchema,
-    familyName: personNameSchema,
+    givenName: givenNameSchema,
+    familyName: familyNameSchema,
     targetHospitalId: workforceTargetHospitalIdSchema,
   })
   .strict();
+
+/** The fields of one person, in screen order. */
+export const WORKFORCE_PERSON_FIELDS = ["nationalId", "givenName", "familyName", "contactPhone", "profession"] as const;
 
 export const workforceListSchema = z
   .object({
@@ -78,7 +84,7 @@ export const workforceContactPhoneUpdateSchema = z.object({
 export const hospitalMembershipProfessionUpdateSchema = z
   .object({
     ...hospitalMembershipLifecycleFields,
-    profession: z.nativeEnum(Profession),
+    profession: z.nativeEnum(Profession, PROFESSION_MISSING_MESSAGE),
   })
   .strict();
 

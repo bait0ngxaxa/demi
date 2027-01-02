@@ -41,11 +41,15 @@ async function send(nationalId: string): Promise<void> {
 }
 
 describe("LINE password recovery request (V11)", () => {
-  it.each(["", "123", "0101700203450"])("%j is refused at the field, before any request", async (nationalId) => {
+  it.each([
+    ["", "กรุณากรอกเลขบัตรประชาชน"],
+    ["123", "เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก"],
+    ["0101700203450", "เลขบัตรประชาชนต้องขึ้นต้นด้วยเลข 1–8"],
+  ])("%j is refused at the field, before any request", async (nationalId, message) => {
     await send(nationalId);
     expect(fetcher).not.toHaveBeenCalled();
     expect(input().getAttribute("aria-invalid")).toBe("true");
-    expect(container.querySelector(`[id="${input().getAttribute("aria-describedby")}"]`)?.textContent).toBe("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    expect(container.querySelector(`[id="${input().getAttribute("aria-describedby")}"]`)?.textContent).toBe(message);
     expect(document.activeElement).toBe(input());
     expect(input().value).toBe(nationalId);
   });

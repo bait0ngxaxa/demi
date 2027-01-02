@@ -121,7 +121,7 @@ describe("completing a password reset names the real cause", () => {
 
   it.each([
     ["passwords that differ", { passwordConfirmation: "another long password" }, { passwordConfirmation: "รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน" }],
-    ["an ID number with an invalid check digit", { nationalId: "1101700203451" }, { nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" }],
+    ["an ID number with an invalid check digit", { nationalId: "1101700203451" }, { nationalId: "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก" }],
     ["a short password", { newPassword: "short", passwordConfirmation: "short" }, { newPassword: "รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร" }],
   ])("%s: answers at the field without using the link or counting an attempt", async (_name, values, fieldErrors) => {
     const result = await complete(values);

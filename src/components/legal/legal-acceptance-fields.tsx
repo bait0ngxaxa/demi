@@ -1,3 +1,4 @@
+import type { FormFieldErrors } from "@/components/ui/form-field-errors";
 import {
   CONSENT_SUMMARIES,
   LEGAL_TERMS_ACCEPTANCE_LABEL,
@@ -14,6 +15,8 @@ export type LegalAcceptanceFieldsProps = {
   legal: AccountCreationLegalView;
   /** Field error from the server action (e.g. the box was left unchecked). */
   error?: string;
+  /** Replaces `error` in a form that checks its fields with `useFieldErrors`. */
+  fieldErrors?: Pick<FormFieldErrors<"acceptLegal">, "inputProps" | "renderError">;
   disabled?: boolean;
   idPrefix: string;
 };
@@ -23,7 +26,7 @@ export type LegalAcceptanceFieldsProps = {
  * hidden fields; PATIENT screens add the two optional consents, unchecked by default. Links open in a new tab so the
  * form keeps what was typed. Re-mount (key by version ids) to clear the choices after a newer version is published.
  */
-export function LegalAcceptanceFields({ legal, error, disabled = false, idPrefix }: LegalAcceptanceFieldsProps): React.JSX.Element {
+export function LegalAcceptanceFields({ legal, error, fieldErrors, disabled = false, idPrefix }: LegalAcceptanceFieldsProps): React.JSX.Element {
   const errorId = `${idPrefix}-legal-error`;
   return (
     <fieldset className="space-y-3 border-t border-border pt-5">
@@ -41,6 +44,7 @@ export function LegalAcceptanceFields({ legal, error, disabled = false, idPrefix
           name={LEGAL_FORM_FIELDS.accept}
           required
           type="checkbox"
+          {...fieldErrors?.inputProps("acceptLegal")}
         />
         <div className="min-w-0 text-sm leading-6 text-text">
           <label className="cursor-pointer" htmlFor={`${idPrefix}-accept-legal`}>{LEGAL_TERMS_ACCEPTANCE_LABEL}</label>
@@ -55,6 +59,7 @@ export function LegalAcceptanceFields({ legal, error, disabled = false, idPrefix
         </div>
       </div>
       {error ? <p className="text-sm leading-6 text-danger" id={errorId}>{error}</p> : null}
+      {fieldErrors?.renderError("acceptLegal")}
 
       {legal.consents.length > 0 ? (
         <div className="space-y-3 rounded-panel border border-border bg-surface-muted px-4 py-4">

@@ -38,6 +38,11 @@ import {
   ValidationError,
 } from "@/shared/errors/application-error";
 
+import {
+  describePatientImportCellError,
+  describePatientImportColumnErrors,
+  PATIENT_IMPORT_REASON_SEPARATOR,
+} from "../import/patient-import-column-errors";
 import { validatePatientImportProfile } from "../import/patient-import-profile";
 import {
   PATIENT_IMPORT_CLASSIFICATION_INVALID_MESSAGE,
@@ -121,10 +126,10 @@ type BaselineImportState = {
   presentFields: readonly BaselineImportTargetField[];
   values: BaselineImportValues;
   /**
-   * The Thai field-level error of each value its shared rule rejects (the shared clinical limits, the CVD
-   * percentage, then the blood-pressure order), in column order.
+   * The Thai error of each column that is not a number or whose value its shared rule rejects (the shared
+   * clinical limits or the CVD percentage), in column order, then the blood-pressure order.
    */
-  rangeErrors: readonly string[];
+  columnErrors: readonly string[];
 };
 
 /** The shared rule of each Baseline column: the shared clinical limits, or the D7 CVD percentage. */
@@ -266,8 +271,7 @@ export function readBaselineImportState(
   const clinical = candidate.canonicalRow.clinicalCandidates;
   const values = { ...emptyBaselineImportValues };
   const presentFields: BaselineImportTargetField[] = [];
-  const rangeErrors: string[] = [];
-  let invalid = false;
+  const columnErrors: string[] = [];
 
   for (const sourceField of PATIENT_IMPORT_BASELINE_FIELD_KEYS) {
     const targetField = baselineImportFieldMap[sourceField];
@@ -277,19 +281,17 @@ export function readBaselineImportState(
       continue;
     }
 
-    if (
-      candidate.canonicalRow.fieldAssessments[sourceField].diagnostics.length > 0 ||
-      value === null
-    ) {
-      invalid = true;
+    const { diagnostics } = candidate.canonicalRow.fieldAssessments[sourceField];
+
+    if (diagnostics.length > 0 || value === null) {
+      columnErrors.push(describePatientImportCellError(sourceField, diagnostics, "ต้องเป็นตัวเลข"));
       continue;
     }
 
     const valueError = baselineImportValueError(baselineImportValueRules[sourceField], value);
 
     if (valueError !== null) {
-      invalid = true;
-      rangeErrors.push(valueError);
+      columnErrors.push(valueError);
       continue;
     }
 
@@ -298,13 +300,12 @@ export function readBaselineImportState(
   }
 
   if (!isBloodPressureOrderValid(values.bloodPressureSystolic, values.bloodPressureDiastolic)) {
-    invalid = true;
-    rangeErrors.push(BLOOD_PRESSURE_ORDER_MESSAGE);
+    columnErrors.push(BLOOD_PRESSURE_ORDER_MESSAGE);
   }
 
-  const state = { effectiveDate, presentFields, values, rangeErrors };
+  const state = { effectiveDate, presentFields, values, columnErrors };
 
-  if (invalid) {
+  if (columnErrors.length > 0) {
     return { status: "BASELINE_DATA_INVALID", ...state };
   }
 
@@ -320,12 +321,12 @@ export function readBaselineImportState(
 }
 
 /**
- * The row reason of a baseline state: an out-of-range value names its field and limits,
+ * The row reason of a baseline state: a refused value names its column or its limits,
  * every other state keeps its status reason.
  */
 export function baselineStateReason(state: BaselineImportState): string | null {
-  return state.rangeErrors.length > 0
-    ? state.rangeErrors.join(" ")
+  return state.columnErrors.length > 0
+    ? state.columnErrors.join(PATIENT_IMPORT_REASON_SEPARATOR)
     : baselineImportReason(state.status);
 }
 
@@ -439,6 +440,22 @@ export function healthHistoryImportReason(state: HealthHistoryImportState): stri
 
   const columns = state.invalidHeaders.length > 0 ? ` (คอลัมน์ ${state.invalidHeaders.join(", ")})` : "";
   return `ประวัติโรคหรือประวัติครอบครัวไม่ถูกต้อง${columns} กรุณาพิมพ์ ${PATIENT_IMPORT_TEMPLATE_HEALTH_HISTORY_ANSWER_WORDS} และระบุโรคอื่นไม่เกิน 1,000 ตัวอักษร`;
+}
+
+/**
+ * The one reason of a refused row: every wrong column, so the user repairs the file once. Null when no column is wrong.
+ * It names columns and instructions only, never a cell value.
+ */
+export function describeRefusedImportRow(candidate: PatientProvisioningImportCandidate): string | null {
+  const classification = readPatientClassificationImportState(candidate, null);
+  const reasons = [
+    ...describePatientImportColumnErrors(candidate.canonicalRow),
+    ...readBaselineImportState(candidate, null).columnErrors,
+    classification.status === "CLASSIFICATION_DATA_INVALID" ? classificationImportReason(classification) : null,
+    healthHistoryImportReason(readHealthHistoryImportState(candidate)),
+  ].filter((reason) => reason !== null);
+
+  return reasons.length > 0 ? reasons.join(PATIENT_IMPORT_REASON_SEPARATOR) : null;
 }
 
 export function buildBaselineCreateInput(
@@ -668,8 +685,10 @@ export function composePatientRosterPreviewRow(input: {
   existing: PreviewPerson | undefined;
   effectiveDate: string | null;
 }): PatientImportPreviewRow {
+  const refusal = describeRefusedImportRow(input.candidate);
+
   if (!input.candidate.input) {
-    return toPreviewRow(input.candidate, "INVALID", input.candidate.validationMessage);
+    return toPreviewRow(input.candidate, "INVALID", refusal ?? input.candidate.validationMessage);
   }
 
   if (input.hash && input.duplicateCount > 1) {
@@ -691,7 +710,7 @@ export function composePatientRosterPreviewRow(input: {
   }
 
   if (hasInvalidPatientImportProfile(input.candidate)) {
-    return toPreviewRow(input.candidate, "INVALID", "ข้อมูลโปรไฟล์ในแถวนี้ไม่ถูกต้อง กรุณาตรวจสอบวันเกิด ข้อมูลติดต่อ และที่อยู่");
+    return toPreviewRow(input.candidate, "INVALID", refusal);
   }
 
   const patientClassification = readPatientClassificationImportState(
@@ -707,7 +726,10 @@ export function composePatientRosterPreviewRow(input: {
     return toPreviewRow(
       input.candidate,
       "INVALID",
-      baselineStateReason(baselineState),
+      // The missing date is asked for once for the whole file, so a wrong column is named with it.
+      baselineState.status === "BASELINE_DATE_REQUIRED" && refusal !== null
+        ? [refusal, baselineStateReason(baselineState)].join(PATIENT_IMPORT_REASON_SEPARATOR)
+        : refusal ?? baselineStateReason(baselineState),
       baselineState.status,
       patientClassification,
     );
@@ -717,7 +739,7 @@ export function composePatientRosterPreviewRow(input: {
     return toPreviewRow(
       input.candidate,
       "INVALID",
-      classificationImportReason(patientClassification),
+      refusal,
       baselineState.status,
       patientClassification,
     );
@@ -729,7 +751,7 @@ export function composePatientRosterPreviewRow(input: {
     return toPreviewRow(
       input.candidate,
       "INVALID",
-      healthHistoryImportReason(healthHistoryState),
+      refusal,
       baselineState.status,
       patientClassification,
     );

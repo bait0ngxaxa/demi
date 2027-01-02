@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FileInput } from "@/components/ui/file-input";
+import { useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { Input } from "@/components/ui/input";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { connectionFailureMessage } from "@/components/ui/mutation-action-state";
@@ -18,6 +19,7 @@ import { Panel } from "@/components/ui/panel";
 import { ScrollRegion } from "@/components/ui/scroll-region";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
+import { PATIENT_BASELINE_FUTURE_DATE_MESSAGE } from "@/modules/patient-baseline/domain/patient-baseline-date";
 import { getPatientClassificationLabel } from "@/modules/patient-classification/presentation/patient-classification-labels";
 import type {
   PatientImportClassification,
@@ -87,6 +89,15 @@ type ImportDialogReturnFocus = "PREVIEW_SUBMIT" | "FILE_INPUT" | "EFFECTIVE_DATE
 
 const PATIENT_IMPORT_FILE_INPUT_ID = "patient-import-file";
 const PATIENT_IMPORT_EFFECTIVE_DATE_INPUT_ID = "patient-import-effective-date";
+
+type PatientImportFormField = "file" | "effectiveDate";
+
+const PATIENT_IMPORT_FORM_RULES: Record<PatientImportFormField, FieldRule> = {
+  file: { label: "ไฟล์ Excel" },
+  effectiveDate: { label: "วันที่ข้อมูลตั้งต้น", range: PATIENT_BASELINE_FUTURE_DATE_MESSAGE },
+};
+/** The answer of the preview is about the file as a whole and has its own alert. */
+const NO_FIELD_RESULT = { status: "IDLE" } as const;
 
 const classificationLabels: Record<PatientImportClassification, string> = {
   READY: "ผู้ป่วยใหม่",
@@ -985,6 +996,13 @@ export function PatientProvisioningWorkspace({
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [effectiveDate, setEffectiveDate] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
+  const previewFormRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors<PatientImportFormField>({
+    check: () => (selectedFile ? {} : { file: "กรุณาเลือกไฟล์ Excel ก่อนตรวจสอบ" }),
+    formRef: previewFormRef,
+    result: NO_FIELD_RESULT,
+    rules: PATIENT_IMPORT_FORM_RULES,
+  });
   const [previewPending, startPreviewTransition] = useTransition();
   const [importPending, startImportTransition] = useTransition();
   const [hospitalSwitching, startHospitalSwitch] = useTransition();
@@ -1115,18 +1133,14 @@ export function PatientProvisioningWorkspace({
 
   function handlePreview(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    invalidateImportPreview();
 
     const file = selectedFile;
 
-    if (!file) {
-      setPreviewState({
-        status: "ERROR",
-        code: "INVALID_INPUT",
-        message: "กรุณาเลือกไฟล์ Excel ก่อนตรวจสอบ",
-      });
+    if (!fieldErrors.validate(event.currentTarget) || !file) {
       return;
     }
+
+    invalidateImportPreview();
 
     const requestVersion = importContextVersion.current;
     const targetHospitalId = selectedHospitalId;
@@ -1378,7 +1392,7 @@ export function PatientProvisioningWorkspace({
                 <PatientImportUploadGuidance />
               </div>
 
-              <form className="mt-6 space-y-4" encType="multipart/form-data" onSubmit={handlePreview}>
+              <form {...fieldErrors.formProps} className="mt-6 space-y-4" encType="multipart/form-data" onSubmit={handlePreview} ref={previewFormRef}>
                 <input name="targetHospitalId" type="hidden" value={selectedHospitalId} />
 
                 <label className="block space-y-2 text-sm font-semibold" htmlFor={PATIENT_IMPORT_FILE_INPUT_ID}>
@@ -1390,8 +1404,9 @@ export function PatientProvisioningWorkspace({
                     key={fileInputKey}
                     name="file"
                     onChange={handleFileChange}
-                    required
+                    {...fieldErrors.inputProps("file")}
                   />
+                  {fieldErrors.renderError("file")}
                 </label>
 
                 {selectedFile ? (
@@ -1418,7 +1433,6 @@ export function PatientProvisioningWorkspace({
                 >
                   <span>ข้อมูลตั้งต้น ณ วันที่</span>
                   <Input
-                    aria-describedby="patient-import-effective-date-help"
                     disabled={previewPending || importLocked}
                     id={PATIENT_IMPORT_EFFECTIVE_DATE_INPUT_ID}
                     max={toServiceDateOnly(new Date())}
@@ -1426,7 +1440,9 @@ export function PatientProvisioningWorkspace({
                     onChange={(event) => changeEffectiveDate(event.target.value)}
                     type="date"
                     value={effectiveDate}
+                    {...fieldErrors.inputProps("effectiveDate", "patient-import-effective-date-help")}
                   />
+                  {fieldErrors.renderError("effectiveDate")}
                   <span
                     className="text-xs font-normal leading-5 text-muted"
                     id="patient-import-effective-date-help"

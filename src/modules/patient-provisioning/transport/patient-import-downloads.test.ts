@@ -17,6 +17,8 @@ import {
   PATIENT_IMPORT_TEMPLATE_SHEET_NAME,
 } from "../import/patient-import-template-contract";
 import type { PatientImportFailedRowsInput } from "../schemas/patient-provisioning-schemas";
+import { getPatientImportAttentionReason } from "../presentation/patient-import-presentation";
+import { patientRosterImportPreviewInternals } from "../services/patient-roster-import-preview";
 import type { PatientImportPreview, PatientImportPreviewRow } from "../services/patient-roster-import-types";
 import {
   createPatientImportPreviewBinding,
@@ -182,6 +184,30 @@ describe("patient import failed-rows download", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedResolveTarget.mockResolvedValue(target);
+  });
+
+  it("writes the reason of every wrong column, as the preview shows it", async () => {
+    const source = await createSourceUpload(1);
+    const workbook = await loadWorkbook(Buffer.from(await source.arrayBuffer()));
+    const sheet = workbook.getWorksheet(PATIENT_IMPORT_TEMPLATE_SHEET_NAME);
+    if (!sheet) throw new Error("missing sheet");
+    sheet.getCell("B3").value = "1000000000009";
+    sheet.getCell("Z3").value = "5020";
+    sheet.getCell("AB3").value = "โทรบ้าน";
+    const bytes = Uint8Array.from(new Uint8Array(await workbook.xlsx.writeBuffer()));
+    const file: PatientImportUpload = { name: "patients.xlsx", size: bytes.byteLength, arrayBuffer: async () => bytes.slice().buffer as ArrayBuffer };
+    const [candidate] = await readPatientImportCandidates(file, target);
+    if (!candidate) throw new Error("missing row");
+    const row = patientRosterImportPreviewInternals.composePatientRosterPreviewRow({
+      candidate, hash: undefined, duplicateCount: 1, existing: undefined, effectiveDate: "2026-08-01",
+    });
+    const reason = "รหัสไปรษณีย์ (คอลัมน์ Z): ต้องเป็นตัวเลข 5 หลัก · เบอร์โทร (คอลัมน์ AB): ต้องเป็นตัวเลขไม่เกิน 32 หลัก";
+    expect(getPatientImportAttentionReason(row)).toBe(reason);
+
+    mockedPreview.mockResolvedValue(previewOf([row]));
+    const download = await createPatientImportFailedRowsDownload(actor, await requestFor(file), file);
+    const failedRows = (await loadWorkbook(download.buffer)).getWorksheet(PATIENT_IMPORT_TEMPLATE_SHEET_NAME);
+    expect(failedRows?.getCell(`${PATIENT_IMPORT_FAILED_ROWS_REASON_COLUMN}3`).text).toBe(reason);
   });
 
   it("exports INVALID, CONFLICT and DUPLICATE rows with original values and reasons, never ALREADY_EXISTS", async () => {

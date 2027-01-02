@@ -236,7 +236,7 @@ describe("public self-registration form", () => {
     setInput(idInput, "5".repeat(13));
     await submitForm();
 
-    expect(container.textContent).not.toContain("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    expect(container.textContent).not.toContain("เลขบัตรประชาชนไม่ถูกต้อง");
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/self-registration/lookup",
       expect.objectContaining({
@@ -250,7 +250,7 @@ describe("public self-registration form", () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,
-      json: async () => ({ message: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" }),
+      json: async () => ({ message: "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก" }),
     });
     vi.stubGlobal("fetch", fetchMock);
     await render();
@@ -261,7 +261,10 @@ describe("public self-registration form", () => {
     await submitForm();
 
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(container.textContent).toContain("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    expect(idInput.getAttribute("aria-invalid")).toBe("true");
+    expect(container.querySelector(`[id="${idInput.getAttribute("aria-describedby")}"]`)?.textContent).toContain("เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก");
+    expect(document.activeElement).toBe(idInput);
+    expect(container.textContent).not.toContain("กรุณารอสักครู่แล้วลองอีกครั้ง");
   });
 
   it("shows only a masked name before password entry", async () => {

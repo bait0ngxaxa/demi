@@ -3,6 +3,7 @@ import { z } from "zod";
 import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema";
 import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
 import { legalAcceptanceInputSchema, legalChannelSchema } from "@/modules/legal/schemas/legal-schemas";
+import { familyNameSchema, givenNameSchema } from "@/shared/forms/person-name-schema";
 
 export const hospitalCodeSchema = z
   .string()
@@ -10,14 +11,12 @@ export const hospitalCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z0-9][A-Z0-9_-]{0,31}$/, "Hospital code is invalid");
 
-const personNameSchema = z.string().trim().min(1).max(120);
-
 export const hospitalOnboardingSubmissionSchema = z
   .object({
     hospitalCode: hospitalCodeSchema,
     nationalId: thaiNationalIdSchema,
-    givenName: personNameSchema,
-    familyName: personNameSchema,
+    givenName: givenNameSchema,
+    familyName: familyNameSchema,
     password: userOwnedPasswordSchema,
     passwordConfirmation: userOwnedPasswordSchema,
     /** LG-D4: required Terms + Privacy acceptance; an OWNER applicant is offered no consents (LG-D6). */

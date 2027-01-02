@@ -9,6 +9,7 @@ import type { PatientServiceCode, Profession } from "@prisma/client";
 import { AssigneeSearchPicker, type AssigneeOption } from "@/components/assignee/assignee-search-picker";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FormErrorSummary, useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { SaveWarningDialog } from "@/components/ui/save-warning-dialog";
@@ -20,14 +21,17 @@ import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import {
   APPOINTMENT_DEFAULT_DURATION_MINUTES,
+  APPOINTMENT_DURATION_MESSAGE,
   APPOINTMENT_LOCATION_LABELS,
   APPOINTMENT_LOCATION_VALUES,
+  APPOINTMENT_TIME_MISSING_MESSAGE,
   APPOINTMENT_TYPE_LABELS,
   APPOINTMENT_TYPE_VALUES,
   type AppointmentLocationValue,
   type AppointmentTypeValue,
 } from "@/modules/appointments/domain/appointment-definitions";
 import { SERVICE_APPOINTMENT_TYPE } from "@/modules/appointments/domain/appointment-service-definitions";
+import type { AppointmentVisibleField } from "@/modules/appointments/schemas/appointment-schemas";
 import { staffProfessionLabel } from "@/modules/appointments/domain/appointment-people";
 import { PATIENT_SERVICE_LABELS } from "@/modules/patient-service-requests/domain/patient-service-definitions";
 import {
@@ -100,6 +104,15 @@ const ASSIGNEE_KIND_LABELS: Record<AssigneeKind, string> = {
   STAFF: "เจ้าหน้าที่",
   CURRENT_OSM: "อสม. ผู้ดูแล",
   OTHER_OSM: "อสม. คนอื่นของโรงพยาบาล",
+};
+
+const FIELD_RULES: Record<AppointmentVisibleField, FieldRule> = {
+  scheduledAt: { label: "วันและเวลานัดหมาย", required: APPOINTMENT_TIME_MISSING_MESSAGE },
+  responsibleUserId: { label: "เจ้าหน้าที่" },
+  assignedOsmUserId: { label: "อสม." },
+  durationMinutes: { label: "ระยะเวลา", range: APPOINTMENT_DURATION_MESSAGE, step: APPOINTMENT_DURATION_MESSAGE },
+  locationDetail: { label: "รายละเอียดสถานที่" },
+  note: { label: "หมายเหตุ" },
 };
 
 const ASSIGNEE_KINDS = Object.keys(ASSIGNEE_KIND_LABELS) as AssigneeKind[];
@@ -179,19 +192,6 @@ function initialAssigneeKind(props: AppointmentFormProps): AssigneeKind {
     : "NONE";
 }
 
-function ActionFeedback({ state }: { state: AppointmentActionState }): React.JSX.Element | null {
-  if (state.status !== "ERROR") {
-    return null;
-  }
-
-  return (
-    <Alert className="mt-5" variant={state.code === "CONFLICT" ? "warning" : "danger"}>
-      <p className="font-semibold">บันทึกนัดหมายไม่สำเร็จ</p>
-      <p className="mt-1">{state.message}</p>
-    </Alert>
-  );
-}
-
 export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -234,6 +234,20 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
   const state = props.mode === "create" ? createState : rescheduleState;
   const pending = props.mode === "create" ? createPending : reschedulePending;
   const unknownOutcome = props.mode === "create" ? createUnknown : rescheduleUnknown;
+  const fieldErrors = useFieldErrors<AppointmentVisibleField>({
+    // Only this form knows that a kind was chosen; an appointment without a responsible person is valid.
+    check: () => ({
+      ...(assigneeKind === "STAFF" && !responsibleUserId
+        ? { responsibleUserId: `กรุณาเลือกเจ้าหน้าที่ หรือเลือก “${ASSIGNEE_KIND_LABELS.NONE}”` }
+        : {}),
+      ...(assigneeKind === "OTHER_OSM" && !assignedOsmUserId
+        ? { assignedOsmUserId: `กรุณาเลือก อสม. หรือเลือก “${ASSIGNEE_KIND_LABELS.NONE}”` }
+        : {}),
+    }),
+    formRef,
+    result: state,
+    rules: FIELD_RULES,
+  });
   const serviceType = serviceCode ? SERVICE_APPOINTMENT_TYPE[serviceCode] : null;
   const resendUnconfirmed = props.mode === "create" ? resendCreate : resendReschedule;
   const formAction = props.mode === "create" ? createAction : rescheduleAction;
@@ -274,7 +288,10 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
         title={title}
       />
 
-      <form action={formAction} className="space-y-6 pt-8" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
+      <form action={formAction} className="space-y-6 pt-8" onSubmit={(event) => {
+          if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(formAction)(event);
+          else event.preventDefault();
+        }} ref={formRef} {...fieldErrors.formProps}>
         {props.rescheduleRequestId ? <><input name="rescheduleRequestId" type="hidden" value={props.rescheduleRequestId} /><Alert variant="info">กำลังพิจารณาคำขอเลื่อนนัด คำขอจะปิดเมื่อบันทึกวันเวลาใหม่สำเร็จ
           <p className="mt-2 break-words">เหตุผล: {props.rescheduleReason}</p>
           <ul className="mt-2 list-inside list-disc">{props.reschedulePreferredDates?.map((date) => <li key={date}>{new Date(date).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</li>)}</ul>
@@ -336,7 +353,9 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
                 required
                 type="datetime-local"
                 value={scheduledAtLocal}
+                {...fieldErrors.inputProps("scheduledAt")}
               />
+              {fieldErrors.renderError("scheduledAt")}
               <span className="text-xs font-normal leading-5 text-text-muted">
                 กรุณาเลือกวันและเวลาในเขตเวลาไทย
               </span>
@@ -398,9 +417,14 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
                           // The choice travels in the hidden fields above, never as its own form field.
                           form={detachedFormId}
                           name="appointment-assignee-kind"
-                          onChange={() => setAssigneeKind(kind)}
+                          onChange={() => {
+                            setAssigneeKind(kind);
+                            fieldErrors.clear("responsibleUserId");
+                            fieldErrors.clear("assignedOsmUserId");
+                          }}
                           type="radio"
                           value={kind}
+                          {...(kind === "CURRENT_OSM" && assigneeKind === kind ? fieldErrors.inputProps("assignedOsmUserId") : {})}
                         />
                         <span className="min-w-0 break-words">
                           {kind === "CURRENT_OSM"
@@ -417,9 +441,14 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
               {assigneeKind === "STAFF" && !props.homeVisitOnly ? (
                 <AssigneeSearchPicker
                   disabled={false}
+                  error={fieldErrors.renderError("responsibleUserId")}
+                  fieldProps={fieldErrors.inputProps("responsibleUserId")}
                   formId={detachedFormId}
                   hospitalId={props.patient.hospital.id}
-                  onSelect={setSelectedStaff}
+                  onSelect={(option) => {
+                    setSelectedStaff(option);
+                    fieldErrors.clear("responsibleUserId");
+                  }}
                   search={(query, page) => searchAppointmentResponsibleMembersAction(props.relationshipId, query, page)}
                   selected={selectedStaff}
                   variant="staff"
@@ -428,15 +457,21 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
               {assigneeKind === "OTHER_OSM" && !props.homeVisitOnly ? (
                 <AssigneeSearchPicker
                   disabled={false}
+                  error={fieldErrors.renderError("assignedOsmUserId")}
                   excludeUserId={props.currentOsmAssignee?.userId ?? null}
                   formId={detachedFormId}
                   hospitalId={props.patient.hospital.id}
-                  onSelect={setSelectedOtherOsm}
+                  fieldProps={fieldErrors.inputProps("assignedOsmUserId")}
+                  onSelect={(option) => {
+                    setSelectedOtherOsm(option);
+                    fieldErrors.clear("assignedOsmUserId");
+                  }}
                   search={(query, page) => searchAppointmentOsmCandidatesAction(props.relationshipId, query, page)}
                   selected={selectedOtherOsm}
                   variant="osm"
                 />
               ) : null}
+              {assigneeKind === "CURRENT_OSM" ? fieldErrors.renderError("assignedOsmUserId") : null}
               <p className="text-xs font-normal leading-5 text-text-muted" id="appointment-responsible-help">
                 {props.homeVisitOnly
                   ? `นัดนี้มอบหมายให้คุณ${props.currentOsmAssignee ? ` · ${props.currentOsmAssignee.displayName}` : ""} และระบบบันทึกการตอบรับให้แล้ว`
@@ -457,7 +492,9 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
                 onChange={(event) => setDurationMinutes(event.target.value)}
                 type="number"
                 value={durationMinutes}
+                {...fieldErrors.inputProps("durationMinutes")}
               />
+              {fieldErrors.renderError("durationMinutes")}
               <span className="text-xs font-normal leading-5 text-text-muted">
                 ค่าเริ่มต้น 30 นาที
               </span>
@@ -490,7 +527,9 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
                 placeholder="เช่น อาคารหรือห้องตรวจ"
                 type="text"
                 value={locationDetail}
+                {...fieldErrors.inputProps("locationDetail")}
               />
+              {fieldErrors.renderError("locationDetail")}
             </label>
 
             <label className={`${labelClassName} sm:col-span-2`} htmlFor="appointment-note">
@@ -502,7 +541,9 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="บันทึกเฉพาะรายละเอียดการนัดหมายที่จำเป็น"
                 value={note}
+                {...fieldErrors.inputProps("note")}
               />
+              {fieldErrors.renderError("note")}
             </label>
           </fieldset>
         </Panel>
@@ -512,7 +553,7 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
           <p className="mt-2 text-sm leading-6 text-text-muted">
             นัดหมายนี้จะผูกกับผู้ป่วยและผู้รับผิดชอบในโรงพยาบาลที่เลือก
           </p>
-          <ActionFeedback state={state} />
+          <FormErrorSummary className="mt-5" conflict={state.status === "ERROR" && state.code === "CONFLICT"} errors={fieldErrors} title="บันทึกนัดหมายไม่สำเร็จ" />
           <UnknownOutcomeAlert active={unknownOutcome} className="mt-5" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
           {state.status === "SUCCESS" ? (
             <Alert className="mt-5" variant="success">บันทึกแล้ว กำลังเปิดรายการที่บันทึก...</Alert>
@@ -521,7 +562,7 @@ export function AppointmentForm(props: AppointmentFormProps): React.JSX.Element 
 
         {/* The form's last child, so below lg the actions stick across every panel above. */}
         <StickyActionBar className="lg:mt-6 lg:flex lg:items-center lg:gap-3">
-          <Button disabled={pending || unknownOutcome || state.status === "SUCCESS" || !scheduledAtLocal} loading={pending} type="submit">
+          <Button disabled={pending || unknownOutcome || state.status === "SUCCESS"} loading={pending} type="submit">
             {pending ? "กำลังตรวจสอบและบันทึก..." : props.mode === "create" ? "บันทึกนัดหมาย" : "บันทึกการเลื่อนนัดหมาย"}
           </Button>
           <Link

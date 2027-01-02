@@ -28,6 +28,10 @@ import type {
   PatientImportFileMetadata,
   PatientProvisioningImportCandidate,
 } from "../import/patient-import-contract";
+import {
+  describePatientImportColumnErrors,
+  PATIENT_IMPORT_REASON_SEPARATOR,
+} from "../import/patient-import-column-errors";
 import { PATIENT_IMPORT_TEMPLATE_COLUMNS } from "../import/patient-import-template-contract";
 import { patientImportProfileSchema } from "../import/patient-import-profile";
 import {
@@ -483,33 +487,6 @@ function readCanonicalRow(worksheet: Worksheet, rowNumber: number): CanonicalPat
   };
 }
 
-function mapValidationMessage(
-  issues: readonly { path: readonly unknown[] }[],
-  canonicalRow: CanonicalPatientImportRow,
-): string {
-  const fields = new Set(issues.map((issue) => issue.path[0]));
-
-  if (fields.has("nationalId")) {
-    return canonicalRow.diagnostics.some(({ code }) => code === "LOSSY_EXCEL_VALUE")
-      ? "เลขบัตรประชาชนในไฟล์อาจสูญเสียข้อมูลจากการจัดรูปแบบ Excel กรุณาแก้เป็นข้อความแล้วตรวจสอบใหม่"
-      : "เลขบัตรประชาชนไม่ถูกต้อง";
-  }
-
-  if (fields.has("givenName")) {
-    return "กรุณาระบุชื่อ";
-  }
-
-  if (fields.has("familyName")) {
-    return "กรุณาระบุนามสกุล";
-  }
-
-  if (fields.has("hospitalNumber")) {
-    return "HN ยาวเกินจำนวนที่รองรับ";
-  }
-
-  return "ข้อมูลแถวนี้ไม่ถูกต้อง";
-}
-
 function buildCandidate(
   worksheet: Worksheet,
   rowNumber: number,
@@ -558,8 +535,9 @@ function buildCandidate(
     givenName: canonicalRow.identity.givenName ?? "",
     familyName: canonicalRow.identity.familyName ?? "",
     hospitalNumber: canonicalRow.organizationCandidates.hospitalNumber,
-    validationMessage: !parsedRow.success ? mapValidationMessage(parsedRow.error.issues, canonicalRow)
-      : invalidIdentity ? "ข้อมูลแถวนี้ไม่ถูกต้อง" : null,
+    validationMessage: parsedRow.success && !invalidIdentity
+      ? null
+      : describePatientImportColumnErrors(canonicalRow).join(PATIENT_IMPORT_REASON_SEPARATOR) || "ข้อมูลแถวนี้ไม่ถูกต้อง",
     canonicalRow,
     fileMetadata,
   };

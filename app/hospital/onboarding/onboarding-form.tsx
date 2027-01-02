@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
+import { useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { Input, inputClassName } from "@/components/ui/input";
 import {
   PublicFormShell, PublicFormStatus, PublicFormTitle, publicFormLabelClassName, publicFormLinkClassName, type PublicFormStep,
@@ -14,6 +15,7 @@ import { submitPreservingInput, useMutationActionState } from "@/components/ui/m
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import {
   initialHospitalOnboardingSubmitActionState,
+  type HospitalOnboardingField,
   type HospitalOnboardingSubmitActionState,
 } from "@/modules/hospital-onboarding/transport/action-state";
 import {
@@ -35,9 +37,12 @@ import {
 import { hospitalDisplayNames } from "@/modules/hospital-hierarchy/presentation/hospital-display-names";
 import { PasswordInput } from "@/components/ui/password-input";
 import { SearchInput } from "@/components/ui/search-input";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/modules/auth/domain/password-policy";
-import { PASSWORD_POLICY_HINT } from "@/modules/auth/domain/password-policy-copy";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
+import { PASSWORD_POLICY_HINT, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
 import { LegalAcceptanceFields } from "@/components/legal/legal-acceptance-fields";
+import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
+import { LEGAL_ACCEPTANCE_REQUIRED_MESSAGE } from "@/modules/legal/domain/legal-documents";
+import { FAMILY_NAME_MISSING_MESSAGE, GIVEN_NAME_MISSING_MESSAGE } from "@/shared/forms/person-name-schema";
 import type { AccountCreationLegalView } from "@/modules/legal/domain/legal-views";
 
 type HospitalOnboardingFormProps = {
@@ -45,6 +50,23 @@ type HospitalOnboardingFormProps = {
 };
 
 const HOSPITAL_SEARCH_ERROR = "ไม่สามารถค้นหาโรงพยาบาลได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง";
+
+const HOSPITAL_MISSING_MESSAGE = "กรุณาเลือกโรงพยาบาลจากรายการ";
+
+function passwordLengthError(value: string): string | null {
+  const issue = passwordLengthIssue(value);
+  return issue ? passwordPolicyMessage(issue) : null;
+}
+
+const FIELD_RULES: Record<HospitalOnboardingField, FieldRule> = {
+  hospitalCode: { label: "โรงพยาบาล" },
+  givenName: { label: "ชื่อ", required: GIVEN_NAME_MISSING_MESSAGE },
+  familyName: { label: "นามสกุล", required: FAMILY_NAME_MISSING_MESSAGE },
+  nationalId: { label: "เลขบัตรประชาชน", required: THAI_NATIONAL_ID_MESSAGES.missing, check: thaiNationalIdFormatError },
+  password: { label: "รหัสผ่าน", required: "กรุณากรอกรหัสผ่าน", check: passwordLengthError },
+  passwordConfirmation: { label: "ยืนยันรหัสผ่าน", required: "กรุณายืนยันรหัสผ่าน", check: passwordLengthError },
+  acceptLegal: { label: "ข้อกำหนด", required: LEGAL_ACCEPTANCE_REQUIRED_MESSAGE },
+};
 
 const ONBOARDING_STEPS: readonly PublicFormStep[] = [
   { label: "ส่งคำขอ" },
@@ -89,10 +111,16 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
   const selectedHospitalContext = selectedHospital ? hospitalRoleLabel(selectedHospital) : null;
   const selectedHospitalStatus = selectedHospital
     ? `เลือกแล้ว: ${selectedLabel ?? selectedHospital.name}${selectedHospitalContext ? ` ${selectedHospitalContext}` : ""}`
-    : "กรุณาเลือกโรงพยาบาลจากรายการ";
+    : HOSPITAL_MISSING_MESSAGE;
   const hasVisibleHospitals = visibleSelectionGroups.length > 0;
   const errorMessage = state.status === "ERROR" ? state.message : undefined;
-  const fieldErrors = state.status === "ERROR" ? state.fieldErrors ?? {} : {};
+  const fieldErrors = useFieldErrors<HospitalOnboardingField>({
+    check: () => (selectedHospital ? {} : { hospitalCode: HOSPITAL_MISSING_MESSAGE }),
+    formRef,
+    result: state,
+    rules: FIELD_RULES,
+  });
+  const hospitalError = fieldErrors.renderError("hospitalCode");
 
   // A newer Terms/Privacy version was published meanwhile: reload the versions and ask again.
   const legalVersionChanged = state.status === "ERROR" && state.code === "LEGAL_VERSION_CHANGED";
@@ -105,6 +133,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
     setSelectedHospital(hospital);
     setSelectedLabel(optionNames.get(hospital.id) ?? hospital.name);
     hospitalSearch.setQuery("");
+    fieldErrors.clear("hospitalCode");
   }
 
   useEffect(() => {
@@ -114,19 +143,6 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
     if (focusTarget === "change") changeHospitalButtonRef.current?.focus();
     if (focusTarget === "search") searchInputRef.current?.focus();
   }, [selectedHospitalId]);
-
-  useEffect(() => {
-    if (state.status !== "ERROR" || !state.fieldErrors) {
-      return;
-    }
-
-    if (state.fieldErrors.hospitalCode) {
-      (selectedHospital ? changeHospitalButtonRef.current : searchInputRef.current)?.focus();
-      return;
-    }
-
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [selectedHospital, state]);
 
   useEffect(() => {
     if (state.status === "SUCCESS") {
@@ -149,17 +165,16 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
   }
 
   return onboardingShell(
-    <form action={formAction} className="space-y-7" onSubmit={submitPreservingInput(formAction)} ref={formRef}>
+    <form action={formAction} className="space-y-7" onSubmit={(event) => {
+      if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(formAction)(event);
+      else event.preventDefault();
+    }} ref={formRef} {...fieldErrors.formProps}>
       <div>
         <PublicFormTitle>ส่งคำขอ</PublicFormTitle>
         <p className="mt-2 text-base leading-7 text-text-muted">เข้าสู่ระบบได้หลังคำขอได้รับอนุมัติ</p>
       </div>
 
-      <fieldset
-        aria-invalid={fieldErrors.hospitalCode ? true : undefined}
-        aria-describedby={fieldErrors.hospitalCode ? "hospitalCode-error" : undefined}
-        className="space-y-4"
-      >
+      <fieldset className="space-y-4">
         <legend className="text-lg font-semibold text-text">โรงพยาบาล</legend>
         {selectedHospital ? (
           <div className="flex items-start justify-between gap-4 rounded-panel border border-brand bg-brand-soft p-4">
@@ -176,6 +191,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
               className="shrink-0"
               disabled={pending}
               ref={changeHospitalButtonRef}
+              {...fieldErrors.inputProps("hospitalCode")}
               size="compact"
               variant="secondary"
               onClick={() => {
@@ -202,13 +218,14 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
                 placeholder="เช่น โรงพยาบาลแก่งคอย"
                 ref={searchInputRef}
                 value={hospitalSearch.query}
+                {...fieldErrors.inputProps("hospitalCode")}
               />
+              {hospitalError}
               <p className="text-sm leading-6 text-text-muted">พิมพ์อย่างน้อย {ONBOARDING_HOSPITAL_SEARCH_MIN_LENGTH} ตัวอักษร ระบบแสดงไม่เกิน {HOSPITAL_SEARCH_RESULT_LIMIT} แห่งที่ตรงกัน</p>
             </div>
 
             <div
               aria-label="รายการโรงพยาบาลที่เลือกได้"
-              aria-describedby={fieldErrors.hospitalCode ? "hospitalCode-error" : undefined}
               className="max-h-80 min-w-0 space-y-3 overflow-y-auto rounded-panel border border-border bg-canvas p-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
               role="region"
               tabIndex={0}
@@ -279,13 +296,9 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
 
         <input name="hospitalCode" type="hidden" value={selectedHospital?.hospitalCode ?? ""} />
         <p className="min-h-6 text-sm leading-6 text-text-muted" aria-live="polite" role="status">
-          {selectedHospitalStatus}
+          {hospitalError && !selectedHospital ? null : selectedHospitalStatus}
         </p>
-        {fieldErrors.hospitalCode ? (
-          <p className="text-sm leading-6 text-danger" id="hospitalCode-error">
-            {fieldErrors.hospitalCode}
-          </p>
-        ) : null}
+        {selectedHospital ? hospitalError : null}
       </fieldset>
 
       {/* The line is on a wrapper: a legend would sit on top of its own fieldset border. */}
@@ -299,8 +312,6 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
                 ชื่อ
               </label>
               <Input
-                aria-describedby={fieldErrors.givenName ? "givenName-error" : undefined}
-                aria-invalid={fieldErrors.givenName ? true : undefined}
                 autoComplete="given-name"
                 disabled={pending}
                 id="givenName"
@@ -308,20 +319,15 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
                 name="givenName"
                 required
                 type="text"
+                {...fieldErrors.inputProps("givenName")}
               />
-              {fieldErrors.givenName ? (
-                <p className="text-sm leading-6 text-danger" id="givenName-error">
-                  {fieldErrors.givenName}
-                </p>
-              ) : null}
+              {fieldErrors.renderError("givenName")}
             </div>
             <div className="space-y-2">
               <label className={publicFormLabelClassName} htmlFor="familyName">
                 นามสกุล
               </label>
               <Input
-                aria-describedby={fieldErrors.familyName ? "familyName-error" : undefined}
-                aria-invalid={fieldErrors.familyName ? true : undefined}
                 autoComplete="family-name"
                 disabled={pending}
                 id="familyName"
@@ -329,12 +335,9 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
                 name="familyName"
                 required
                 type="text"
+                {...fieldErrors.inputProps("familyName")}
               />
-              {fieldErrors.familyName ? (
-                <p className="text-sm leading-6 text-danger" id="familyName-error">
-                  {fieldErrors.familyName}
-                </p>
-              ) : null}
+              {fieldErrors.renderError("familyName")}
             </div>
           </div>
 
@@ -343,8 +346,6 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
               เลขบัตรประชาชน
             </label>
             <Input
-              aria-describedby={fieldErrors.nationalId ? "nationalId-error" : undefined}
-              aria-invalid={fieldErrors.nationalId ? true : undefined}
               autoCapitalize="none"
               autoComplete="username"
               disabled={pending}
@@ -357,12 +358,9 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
               required
               spellCheck={false}
               type="text"
+              {...fieldErrors.inputProps("nationalId")}
             />
-            {fieldErrors.nationalId ? (
-              <p className="text-sm leading-6 text-danger" id="nationalId-error">
-                {fieldErrors.nationalId}
-              </p>
-            ) : null}
+            {fieldErrors.renderError("nationalId")}
           </div>
         </fieldset>
       </div>
@@ -375,8 +373,6 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
               รหัสผ่าน
             </label>
             <PasswordInput
-              aria-describedby={fieldErrors.password ? "password-error" : "password-hint"}
-              aria-invalid={fieldErrors.password ? true : undefined}
               autoComplete="new-password"
               className={inputClassName}
               disabled={pending}
@@ -385,16 +381,12 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
               maxLength={PASSWORD_MAX_LENGTH}
               name="password"
               required
+              {...fieldErrors.inputProps("password", "password-hint")}
             />
-            {fieldErrors.password ? (
-              <p className="text-sm leading-6 text-danger" id="password-error">
-                {fieldErrors.password}
-              </p>
-            ) : (
-              <p className="text-sm leading-6 text-text-muted" id="password-hint">
-                {PASSWORD_POLICY_HINT}
-              </p>
-            )}
+            {fieldErrors.renderError("password")}
+            <p className="text-sm leading-6 text-text-muted" id="password-hint">
+              {PASSWORD_POLICY_HINT}
+            </p>
           </div>
 
           <div className="space-y-2">
@@ -402,10 +394,6 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
               ยืนยันรหัสผ่าน
             </label>
             <PasswordInput
-              aria-describedby={
-                fieldErrors.passwordConfirmation ? "passwordConfirmation-error" : undefined
-              }
-              aria-invalid={fieldErrors.passwordConfirmation ? true : undefined}
               autoComplete="new-password"
               className={inputClassName}
               disabled={pending}
@@ -414,28 +402,22 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
               maxLength={PASSWORD_MAX_LENGTH}
               name="passwordConfirmation"
               required
+              {...fieldErrors.inputProps("passwordConfirmation")}
             />
-            {fieldErrors.passwordConfirmation ? (
-              <p
-                className="text-sm leading-6 text-danger"
-                id="passwordConfirmation-error"
-              >
-                {fieldErrors.passwordConfirmation}
-              </p>
-            ) : null}
+            {fieldErrors.renderError("passwordConfirmation")}
           </div>
         </fieldset>
       </div>
 
       <LegalAcceptanceFields
         disabled={pending}
-        error={fieldErrors.acceptLegal}
+        fieldErrors={fieldErrors}
         idPrefix="hospital-onboarding"
         key={`${legal.terms.id}:${legal.privacy.id}`}
         legal={legal}
       />
 
-      {state.status === "ERROR" && errorMessage && !Object.keys(fieldErrors).length ? (
+      {state.status === "ERROR" && errorMessage && !state.fieldErrors ? (
         <Alert role="alert" variant={state.code === "UNAVAILABLE" || state.code === "LEGAL_VERSION_CHANGED" ? "warning" : "danger"}>
           {errorMessage}
         </Alert>
@@ -444,7 +426,7 @@ export function HospitalOnboardingForm({ legal }: HospitalOnboardingFormProps): 
       <UnknownOutcomeAlert active={unknownOutcome} recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
 
       <div className="space-y-2">
-        <Button className="w-full" disabled={unknownOutcome || !selectedHospital} loading={pending} type="submit">
+        <Button className="w-full" disabled={unknownOutcome} loading={pending} type="submit">
           {pending ? "กำลังส่งคำขอ..." : "ส่งคำขอ"}
         </Button>
         <p className="text-center text-sm text-text-muted">

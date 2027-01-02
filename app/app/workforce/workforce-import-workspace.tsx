@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { dispatchFormDataPreservingInput } from "@/components/ui/mutation-action-state";
@@ -17,9 +18,13 @@ import { Panel } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PersonNameText } from "@/components/ui/person-name-text";
+import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
+import { PROFESSION_MISSING_MESSAGE, WORKFORCE_CONTACT_PHONE_MISSING_MESSAGE, WORKFORCE_PERSON_FIELDS, workforceContactPhoneSchema } from "@/modules/workforce/schemas/workforce-schemas";
 import { initialWorkforceBulkActionState, type WorkforceBulkActionState } from "@/modules/workforce/transport/action-state";
 import { provisionWorkforceBulkAction } from "@/modules/workforce/transport/server-actions";
 import type { WorkforceHospital, WorkforceListResult, WorkforceListRow } from "@/modules/workforce/services/workforce-service";
+import { firstSchemaError } from "@/shared/forms/field-errors";
+import { FAMILY_NAME_MISSING_MESSAGE, GIVEN_NAME_MISSING_MESSAGE } from "@/shared/forms/person-name-schema";
 import {
   classifyWorkforceState,
   formString,
@@ -46,6 +51,31 @@ const bulkReasonLabels = {
   ROLE_INCOMPATIBLE: "เพิ่มบุคคลเดียวกันเป็นเจ้าหน้าที่โรงพยาบาลและ อสม. พร้อมกันไม่ได้",
   UNAVAILABLE: "ระบบไม่พร้อม ลองใหม่ได้",
 } as const;
+
+type BulkField = (typeof WORKFORCE_PERSON_FIELDS)[number];
+type BulkRow = Record<BulkField, string>;
+/** Unique on the page; the posted name of a column is the same in every row. */
+type BulkFieldName = `${BulkField}-${number}`;
+
+const bulkFieldRules: Record<BulkField, FieldRule> = {
+  nationalId: { label: "เลขบัตรประชาชน", required: THAI_NATIONAL_ID_MESSAGES.missing, check: thaiNationalIdFormatError },
+  givenName: { label: "ชื่อ", required: GIVEN_NAME_MISSING_MESSAGE },
+  familyName: { label: "นามสกุล", required: FAMILY_NAME_MISSING_MESSAGE },
+  contactPhone: {
+    label: "เบอร์ติดต่อ",
+    required: WORKFORCE_CONTACT_PHONE_MISSING_MESSAGE,
+    check: (value) => firstSchemaError(workforceContactPhoneSchema, value),
+  },
+  profession: { label: "วิชาชีพ", required: PROFESSION_MISSING_MESSAGE },
+};
+
+/** The refusals of a row are in the result list, so the inputs have no server answer. */
+const NO_FIELD_RESULT = { status: "IDLE" } as const;
+
+/** The server skips the same rows. */
+function isBlankRow(row: BulkRow): boolean {
+  return WORKFORCE_PERSON_FIELDS.every((field) => (field === "contactPhone" ? row[field] : row[field].trim()) === "");
+}
 
 type WorkforceImportWorkspaceProps = {
   hospitals: WorkforceHospital[];
@@ -104,6 +134,13 @@ function BulkAddPanel({
   const [submissionId, setSubmissionId] = useState("");
   const [showOutcome, setShowOutcome] = useState(true);
   const clock = useRef({ serverTime, receivedAt: 0 });
+  const formRef = useRef<HTMLFormElement>(null);
+  const rules: Partial<Record<BulkFieldName, FieldRule>> = Object.fromEntries(
+    formRows.flatMap((row, index) => isBlankRow(row)
+      ? []
+      : WORKFORCE_PERSON_FIELDS.map((field) => [`${field}-${index + 1}`, bulkFieldRules[field]])),
+  );
+  const errors = useFieldErrors<BulkFieldName>({ formRef, result: NO_FIELD_RESULT, rules });
   const storageKey = `demi:workforce-bulk:${hospitalId}:${kind}`;
 
   useEffect(() => {
@@ -122,8 +159,20 @@ function BulkAddPanel({
     return () => { active = false; };
   }, [serverTime, storageKey]);
 
-  function updateRow(index: number, field: keyof (typeof formRows)[number], value: string): void {
+  function updateRow(index: number, field: BulkField, value: string): void {
+    const changed = { ...formRows[index], [field]: value };
     setFormRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row));
+    // A row that is blank again is not sent, so none of its fields is wrong.
+    if (isBlankRow(changed)) WORKFORCE_PERSON_FIELDS.forEach((name) => errors.clear(`${name}-${index + 1}`));
+  }
+
+  function submitRows(event: React.FormEvent<HTMLFormElement>): void {
+    if (!errors.validate(event.currentTarget)) {
+      event.preventDefault();
+      return;
+    }
+    setShowOutcome(true);
+    dispatchFormDataPreservingInput(event, action);
   }
 
   function startNewSubmission(): void {
@@ -151,7 +200,7 @@ function BulkAddPanel({
           ครั้งละไม่เกิน {MAX_BULK_ROWS} คน ประเภทเดียว เลขบัตรประชาชนต้องไม่ซ้ำกัน
           หลังบันทึกให้พิมพ์ใบเปิดใช้งานจากส่วน &quot;รอเปิดใช้งาน&quot;
         </p>
-        <form action={action} className="mt-6 space-y-4" onSubmit={(event) => { setShowOutcome(true); dispatchFormDataPreservingInput(event, action); }}>
+        <form {...errors.formProps} action={action} className="mt-6 space-y-4" noValidate onSubmit={submitRows} ref={formRef}>
           {kind === "OSM" ? <p className="text-sm text-muted" id="bulk-osm-phone-help">เบอร์นี้จะแสดงให้ผู้ป่วยที่ อสม. ดูแลเห็น</p> : null}
           <input name="submissionId" type="hidden" value={submissionId} />
           <input name="targetHospitalId" type="hidden" value={hospitalId} />
@@ -172,27 +221,32 @@ function BulkAddPanel({
               <div className={`grid gap-3 rounded-control border p-3 sm:grid-cols-2 ${duplicateRows.has(index + 1) ? "border-danger" : "border-border"} ${kind === "HOSPITAL_MEMBER" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`} key={index}>
                 <label className="space-y-1 text-xs font-semibold">
                   <span>แถว {index + 1} · เลขบัตรประชาชน</span>
-                  <Input disabled={pending} value={formRows[index].nationalId} onChange={(event) => updateRow(index, "nationalId", event.target.value)} inputMode="numeric" maxLength={13} name="nationalId" pattern="[0-9]{13}" type="text" />
+                  <Input disabled={pending} value={formRows[index].nationalId} onChange={(event) => updateRow(index, "nationalId", event.target.value)} inputMode="numeric" maxLength={13} name="nationalId" type="text" {...errors.inputProps(`nationalId-${index + 1}`)} />
+                  {errors.renderError(`nationalId-${index + 1}`)}
                 </label>
                 <label className="space-y-1 text-xs font-semibold">
                   <span>ชื่อ</span>
-                  <Input disabled={pending} value={formRows[index].givenName} onChange={(event) => updateRow(index, "givenName", event.target.value)} maxLength={120} name="givenName" type="text" />
+                  <Input disabled={pending} value={formRows[index].givenName} onChange={(event) => updateRow(index, "givenName", event.target.value)} maxLength={120} name="givenName" type="text" {...errors.inputProps(`givenName-${index + 1}`)} />
+                  {errors.renderError(`givenName-${index + 1}`)}
                 </label>
                 <label className="space-y-1 text-xs font-semibold">
                   <span>นามสกุล</span>
-                  <Input disabled={pending} value={formRows[index].familyName} onChange={(event) => updateRow(index, "familyName", event.target.value)} maxLength={120} name="familyName" type="text" />
+                  <Input disabled={pending} value={formRows[index].familyName} onChange={(event) => updateRow(index, "familyName", event.target.value)} maxLength={120} name="familyName" type="text" {...errors.inputProps(`familyName-${index + 1}`)} />
+                  {errors.renderError(`familyName-${index + 1}`)}
                 </label>
                 <label className="space-y-1 text-xs font-semibold">
                   <span>เบอร์ติดต่อ</span>
-                  <Input disabled={pending} value={formRows[index].contactPhone} onChange={(event) => updateRow(index, "contactPhone", event.target.value)} inputMode="tel" autoComplete="tel" maxLength={32} name="contactPhone" required={Boolean(formRows[index].nationalId || formRows[index].givenName || formRows[index].familyName || formRows[index].profession)} aria-describedby={kind === "OSM" ? "bulk-osm-phone-help" : undefined} />
+                  <Input disabled={pending} value={formRows[index].contactPhone} onChange={(event) => updateRow(index, "contactPhone", event.target.value)} inputMode="tel" autoComplete="tel" maxLength={32} name="contactPhone" {...errors.inputProps(`contactPhone-${index + 1}`, kind === "OSM" ? "bulk-osm-phone-help" : undefined)} />
+                  {errors.renderError(`contactPhone-${index + 1}`)}
                 </label>
                 {kind === "HOSPITAL_MEMBER" ? (
                   <label className="space-y-1 text-xs font-semibold">
                     <span>วิชาชีพ</span>
-                    <Select disabled={pending} value={formRows[index].profession} onChange={(event) => updateRow(index, "profession", event.target.value)} name="profession">
+                    <Select disabled={pending} value={formRows[index].profession} onChange={(event) => updateRow(index, "profession", event.target.value)} name="profession" {...errors.inputProps(`profession-${index + 1}`)}>
                       <option value="">เลือกวิชาชีพ</option>
                       {Object.entries(professionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </Select>
+                    {errors.renderError(`profession-${index + 1}`)}
                   </label>
                 ) : null}
               </div>
@@ -204,8 +258,11 @@ function BulkAddPanel({
             <Alert variant={counts.invalid > 0 ? "warning" : "success"}>
               <p className="font-semibold">สร้างใหม่ {counts.created} · มีอยู่แล้ว {counts.existing} · ไม่สำเร็จ {counts.invalid}</p>
               <ul className="mt-2 space-y-1 text-sm">
-                {result.rows.map((row) => <li key={row.rowNumber}>แถว {row.rowNumber}: {row.status === "invalid" ? `ไม่สำเร็จ · ${bulkReasonLabels[row.reason]}` : row.status === "created" ? "สร้างแล้ว" : "มีอยู่ในโรงพยาบาลนี้แล้ว"}</li>)}
+                {result.rows.map((row) => <li key={row.rowNumber}>แถว {row.rowNumber}: {row.status === "invalid" ? `ไม่สำเร็จ · ${row.fieldReasons?.join(" · ") || bulkReasonLabels[row.reason]}` : row.status === "created" ? "สร้างแล้ว" : "มีอยู่ในโรงพยาบาลนี้แล้ว"}</li>)}
               </ul>
+              {result.rows.some((row) => row.status === "invalid" && row.reason === "INVALID_ROW") ? (
+                <p className="mt-2 text-sm">แก้แถวที่แจ้งแล้ว กด “เริ่มรายการใหม่หลังแก้ข้อมูล” ก่อนบันทึก</p>
+              ) : null}
             </Alert>
           ) : null}
           <details className="text-sm leading-6 text-muted">

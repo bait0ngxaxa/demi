@@ -21,7 +21,7 @@ import { ForbiddenError, UnauthenticatedError } from "@/shared/errors/applicatio
 import { hospitalDisplayNames } from "@/modules/hospital-hierarchy/presentation/hospital-display-names";
 
 import { ChildFacilityPanel } from "./child-facility-panel";
-import { ChildOwnerInvitationForm, ChildOwnerInviteeFields } from "./child-owner-invitation-form";
+import { ChildFacilityNameField, ChildOwnerInvitationForm, ChildOwnerInviteeFields } from "./child-owner-invitation-form";
 
 export const metadata: Metadata = { title: "จัดการลูกข่าย" };
 
@@ -129,10 +129,7 @@ export default async function HospitalNetworkPage({
                 submitLabel="สร้างลูกข่ายและเชิญแอดมินโรงพยาบาล"
                 submitVariant="primary"
               >
-                <div className="max-w-xl min-w-0">
-                  <label className="text-sm font-semibold text-text" htmlFor="create-child-name">ชื่อหน่วยบริการ</label>
-                  <Input className="mt-2" id="create-child-name" maxLength={200} name="name" required />
-                </div>
+                <ChildFacilityNameField />
                 <h3 className="mt-6 text-base font-semibold text-text">แอดมินโรงพยาบาลคนแรก</h3>
                 <div className="mt-3">
                   <ChildOwnerInviteeFields idPrefix="create-child" />

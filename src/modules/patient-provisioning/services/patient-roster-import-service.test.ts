@@ -357,7 +357,7 @@ describe("Patient roster import: new patients only", () => {
       rowNumber: 7,
       classification: "INVALID",
       baselineStatus: "BASELINE_DATA_INVALID",
-      reason: "น้ำหนักต้องอยู่ระหว่าง 1–500 กก. HbA1c ต้องอยู่ระหว่าง 2–20%",
+      reason: "น้ำหนักต้องอยู่ระหว่าง 1–500 กก. · HbA1c ต้องอยู่ระหว่าง 2–20%",
     });
     expect(getPatientImportAttentionReason(outOfRange)).toBe(outOfRange.reason);
 
@@ -402,6 +402,39 @@ describe("Patient roster import: new patients only", () => {
     expect(invalid.reason).toBe(
       "ประวัติโรคหรือประวัติครอบครัวไม่ถูกต้อง (คอลัมน์ ญาติสายตรง: โรคหัวใจ) กรุณาพิมพ์ มี ไม่มี หรือ ไม่ทราบ และระบุโรคอื่นไม่เกิน 1,000 ตัวอักษร",
     );
+  });
+
+  it("names a baseline cell that is not a number together with one outside its limits", () => {
+    const row = compose(createCandidate({
+      weight: 650,
+      assessments: { height: { ...emptyAssessment, present: true, status: "INVALID", diagnostics: ["INVALID_VALUE"] } },
+    }), undefined);
+
+    expect(row.reason).toBe("น้ำหนักต้องอยู่ระหว่าง 1–500 กก. · ส่วนสูง (คอลัมน์ J): ต้องเป็นตัวเลข");
+    expect(getPatientImportAttentionReason(row)).toBe(row.reason);
+  });
+
+  it("names a wrong column together with the missing date of the file", () => {
+    const row = compose(createCandidate({
+      weight: 70,
+      assessments: { diabetesClassification: { ...emptyAssessment, present: true, status: "INVALID", diagnostics: ["CLASSIFICATION_DATA_INVALID"] } },
+    }), undefined, { effectiveDate: null });
+
+    expect(row.baselineStatus).toBe("BASELINE_DATE_REQUIRED");
+    expect(getPatientImportAttentionReason(row)).toBe(
+      "ประเภทเบาหวานไม่ถูกต้อง กรุณาพิมพ์ กลุ่มเสี่ยง หรือ เบาหวาน · ต้องระบุวันที่ข้อมูลตั้งต้นก่อนยืนยันนำเข้า",
+    );
+  });
+
+  it("keeps an existing patient as existing when a profile column is wrong", () => {
+    const postalCode = { postalCode: { ...emptyAssessment, present: true, status: "INVALID" as const, diagnostics: ["INVALID_VALUE" as const] } };
+
+    expect(compose(createCandidate({ assessments: postalCode }), undefined)).toMatchObject({
+      classification: "INVALID", reason: "รหัสไปรษณีย์ (คอลัมน์ Z): ต้องเป็นตัวเลข 5 หลัก",
+    });
+    expect(compose(createCandidate({ assessments: postalCode }), existingPerson({ relationship: { hospitalNumber: "HN-001" }, roles: [Role.PATIENT] }))).toMatchObject({
+      classification: "ALREADY_EXISTS", reason: "มีผู้ป่วยรายนี้ในโรงพยาบาลแล้ว ระบบไม่เปลี่ยนแปลงข้อมูลเดิม",
+    });
   });
 
   it("keeps invalid and duplicate precedence before anything else", () => {
@@ -585,7 +618,7 @@ describe("Patient roster import: baseline and classification state readers", () 
     );
 
     expect(state.status).toBe("BASELINE_DATA_INVALID");
-    expect(state.rangeErrors).toEqual([message]);
+    expect(state.columnErrors).toEqual([message]);
     expect(patientRosterImportInternals.baselineStateReason(state)).toBe(message);
   });
 

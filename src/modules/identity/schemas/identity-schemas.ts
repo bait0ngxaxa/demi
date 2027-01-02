@@ -1,9 +1,19 @@
 import { z } from "zod";
 
+import { firstSchemaError } from "@/shared/forms/field-errors";
+
 const optionalPersonName = z.string().trim().min(1).max(120).optional();
 
 export const THAI_NATIONAL_IDENTITY_NAMESPACE = "thai-national-id";
 export const TEST_NATIONAL_ID_ENVIRONMENT_VARIABLE = "DEMI_ALLOW_TEST_NATIONAL_IDS";
+
+/** One message for each reason. They describe the number only, never whether a person or an account exists. */
+export const THAI_NATIONAL_ID_MESSAGES = {
+  missing: "กรุณากรอกเลขบัตรประชาชน",
+  length: "เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก",
+  category: "เลขบัตรประชาชนต้องขึ้นต้นด้วยเลข 1–8",
+  checkDigit: "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก",
+} as const;
 
 export type IdentityEnvironment = {
   allowTestNationalIds?: string;
@@ -36,17 +46,19 @@ function hasValidThaiNationalIdChecksum(nationalId: string): boolean {
   return digits[12] === expectedCheckDigit;
 }
 
+/** The first issue is the reason to show: every check runs, so one value can have several. */
 export const thaiNationalIdFormatSchema = z
-  .string()
-  .max(32)
+  .string(THAI_NATIONAL_ID_MESSAGES.missing)
+  .max(32, THAI_NATIONAL_ID_MESSAGES.length)
   .transform((value) => value.trim())
   .pipe(
     z
       .string()
-      .regex(/^\d{13}$/, "Thai National ID must contain exactly 13 digits")
+      .min(1, THAI_NATIONAL_ID_MESSAGES.missing)
+      .regex(/^\d{13}$/, THAI_NATIONAL_ID_MESSAGES.length)
       .refine(
         (nationalId) => /^[1-8]/.test(nationalId),
-        "Thai National ID category digit is invalid",
+        THAI_NATIONAL_ID_MESSAGES.category,
       ),
   );
 
@@ -57,11 +69,21 @@ export function createThaiNationalIdSchema(
     (nationalId) =>
       isTestNationalIdBypassEnabled(environment) ||
       hasValidThaiNationalIdChecksum(nationalId),
-    "Thai National ID checksum is invalid",
+    THAI_NATIONAL_ID_MESSAGES.checkDigit,
   );
 }
 
 export const thaiNationalIdSchema = createThaiNationalIdSchema();
+
+/** For the browser: the format only, because the browser cannot know whether the check digit is enforced. */
+export function thaiNationalIdFormatError(value: unknown): string | null {
+  return firstSchemaError(thaiNationalIdFormatSchema, value);
+}
+
+/** For the server: the format and the check digit. */
+export function thaiNationalIdError(value: unknown): string | null {
+  return firstSchemaError(thaiNationalIdSchema, value);
+}
 
 export const identityReferenceSchema = z
   .object({

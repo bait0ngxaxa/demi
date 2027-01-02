@@ -14,6 +14,7 @@ import {
   captureSubmittedFormData,
   expectFormContract,
   installFormContractEnvironment,
+  interactWithForm,
   setFieldValue,
   submitForm,
 } from "../../../../tests/support/form-contract";
@@ -68,6 +69,21 @@ describe("Staff patient edit form ↔ hospital patient edit actions", () => {
       parse: buildStaffPatientProfileInput,
       schema: staffPatientHospitalProfileUpdateSchema,
     })).toMatchObject({ expectedVersion: 3, houseNumber: "99/1", postalCode: "50200", province: "เชียงใหม่" });
+  });
+
+  it("names a postal code with 4 digits at its field and sends nothing", async () => {
+    await interactWithForm({
+      render: () => <HospitalPatientEditForm health={false} relationshipId={relationshipId} values={{}} version={3} />,
+      interact: (container) => {
+        const postalCode = container.querySelector<HTMLInputElement>('[name="postalCode"]');
+        setFieldValue(postalCode, "5020");
+        submit(container);
+        expect(container.querySelector(`[id="${postalCode?.getAttribute("aria-describedby")}"]`)?.textContent).toBe("รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก");
+        expect(container.textContent).not.toContain("พ.ศ.");
+        expect(document.activeElement).toBe(postalCode);
+      },
+    });
+    expect(actions.profile).not.toHaveBeenCalled();
   });
 
   it("health history posts every answer, other conditions and the diagnosis year", async () => {

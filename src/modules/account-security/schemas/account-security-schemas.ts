@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema";
 import { passwordLoginIdentifierSchema } from "@/modules/auth/schemas/login-schema";
-import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
+import { THAI_NATIONAL_ID_MESSAGES, thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
 
 export const authenticatedPasswordChangeSchema = z
   .object({
@@ -96,7 +96,7 @@ export const mediatedPasswordResetCompletionSchema = z
       context.addIssue({
         code: "custom",
         path: ["nationalId"],
-        message: "Exactly one account identity confirmation is required",
+        message: THAI_NATIONAL_ID_MESSAGES.missing,
       });
     }
     if (input.newPassword !== input.passwordConfirmation) {

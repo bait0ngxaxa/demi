@@ -7,13 +7,15 @@ import {
   isApplicationPublicOriginConfigurationError,
 } from "@/lib/env/server";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
-import type {
-  ChildOwnerInvitationActionState,
-  HospitalNetworkActionState,
+import {
+  OWNER_INVITATION_VISIBLE_FIELDS,
+  type ChildOwnerInvitationActionState,
+  type HospitalNetworkActionState,
 } from "@/modules/hospital-service-areas/transport/action-state";
 import type { HospitalOwnerInvitationIssue } from "@/modules/workforce/services/hospital-owner-invitation";
 import { ApplicationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 
 import {
   cancelParentOwnerInvitation,
@@ -22,6 +24,7 @@ import {
   issueParentOwnerLink,
   revokeParentOwnerLink,
 } from "../services/parent-owner-invitation-service";
+import { parentOwnerInviteeSchema } from "../schemas/parent-owner-invitation-schemas";
 
 // ADR-0024: platform ADMIN invites the first or replacement OWNER of a Parent Hospital. The invitation result reuses
 // the Child OWNER invitation action state, so the same form and one-time result components render it.
@@ -62,7 +65,6 @@ function revalidateAdminHospitals(): void {
 }
 
 const inviteeCopy: ErrorCopy = {
-  INVALID_INPUT: "กรุณาตรวจสอบเลขบัตรประชาชน 13 หลักและชื่อ–นามสกุลของผู้ถูกเชิญ",
   CONFLICT: "ส่งคำเชิญไม่ได้ อาจมีคำขอขึ้นทะเบียนรอพิจารณา มีแอดมินโรงพยาบาลที่ใช้งานอยู่ บัญชีของผู้ถูกเชิญต้องตรวจสอบก่อน หรือข้อมูลเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่",
 };
 
@@ -75,6 +77,15 @@ function inviteeInput(formData: FormData): Record<string, string> {
     mode: getString(formData, "mode") || "REMOTE",
     submissionNonce: getString(formData, "submissionNonce"),
   };
+}
+
+/** The reason at each wrong field. The service parses the input again with the same schema. */
+function refuseInvalidInvitee(scope: string, input: unknown): ChildOwnerInvitationActionState | null {
+  const parsed = parentOwnerInviteeSchema.safeParse(input);
+
+  return parsed.success
+    ? null
+    : { status: "ERROR", ...toInvalidFormRefusal(`hospital-onboarding.${scope}`, parsed.error, OWNER_INVITATION_VISIBLE_FIELDS) };
 }
 
 async function runInvitation(
@@ -116,8 +127,12 @@ export async function inviteParentOwnerAction(
   _previous: ChildOwnerInvitationActionState,
   formData: FormData,
 ): Promise<ChildOwnerInvitationActionState> {
+  const input = inviteeInput(formData);
+  const refusal = refuseInvalidInvitee("invite-parent-owner", input);
+  if (refusal) return refusal;
+
   return runInvitation(
-    async () => inviteParentOwner(await getProtectedApplicationActor(), inviteeInput(formData)),
+    async () => inviteParentOwner(await getProtectedApplicationActor(), input),
     "ส่งคำเชิญแอดมินโรงพยาบาลแล้ว",
     inviteeCopy,
   );
@@ -127,8 +142,12 @@ export async function changeParentOwnerInviteeAction(
   _previous: ChildOwnerInvitationActionState,
   formData: FormData,
 ): Promise<ChildOwnerInvitationActionState> {
+  const input = inviteeInput(formData);
+  const refusal = refuseInvalidInvitee("change-parent-owner", input);
+  if (refusal) return refusal;
+
   return runInvitation(
-    async () => changeParentOwnerInvitee(await getProtectedApplicationActor(), inviteeInput(formData)),
+    async () => changeParentOwnerInvitee(await getProtectedApplicationActor(), input),
     "เปลี่ยนผู้ถูกเชิญแล้ว คำเชิญเดิมสิ้นสุดทันที",
     inviteeCopy,
   );

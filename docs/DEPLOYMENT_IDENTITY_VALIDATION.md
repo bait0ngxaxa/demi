@@ -4,6 +4,8 @@
 
 When the variable is absent, `false`, or invalid, DEMI enforces the Thai National ID checksum. Only the exact value `true` bypasses that checksum. DEMI still requires exactly 13 numeric digits and a valid category digit, and it continues all identity conflict, uniqueness, ownership, authorization, relationship, audit, and database integrity checks. This is not an authentication or authorization bypass.
 
+The browser checks only the format: 13 digits and a valid category digit. The server alone checks the check digit, because only it knows whether the exception is on. A wrong check digit is therefore reported after the form is sent.
+
 The variable must never be exposed through `NEXT_PUBLIC_*` and is never enabled automatically. Keep it `false` when using real patient identities. Any deployment that enables it must use a separate database and authentication environment containing synthetic data only; a hostname, project name, or production build is not evidence that test identities are safe.
 
 Examples:

@@ -160,6 +160,9 @@ async function fillRow(index: number, nationalId = NATIONAL_ID): Promise<void> {
     setControlled(nationalIds[index]!, nationalId);
     setControlled(givenNames[index]!, GIVEN_NAME);
     setControlled(familyNames[index]!, "นามสกุลลับ");
+    setControlled(form.querySelectorAll<HTMLInputElement>('input[name="contactPhone"]')[index]!, "081-234-5678");
+    const profession = form.querySelectorAll<HTMLSelectElement>('select[name="profession"]')[index];
+    if (profession) setControlled(profession, "NURSE");
   });
 }
 
@@ -179,6 +182,66 @@ function submittedKey(callIndex: number): string {
 function toastCalls(): unknown[][] {
   return [...mocks.success.mock.calls, ...mocks.warning.mock.calls, ...mocks.error.mock.calls];
 }
+
+describe("the wrong rows of a bulk submission", () => {
+  const input = (name: string, row: number): HTMLInputElement | HTMLSelectElement => {
+    const found = bulkForm().querySelector<HTMLInputElement | HTMLSelectElement>(`[data-field="${name}-${row}"]`);
+    if (!found) throw new Error(`Missing ${name} of row ${row}`);
+    return found;
+  };
+  const errorAt = (name: string, row: number): string | null => {
+    const id = input(name, row).getAttribute("aria-describedby");
+    return id ? container.querySelector(`[id="${id}"]`)?.textContent ?? null : null;
+  };
+
+  it("names a wrong phone in row 3 at its input, sends nothing, and ignores blank rows", async () => {
+    await renderWorkspace();
+    await fillRow(0);
+    await fillRow(2, "1101700203450");
+    await act(async () => setControlled(input("contactPhone", 3), "08123456"));
+    await act(async () => submitBulk());
+
+    expect(mocks.bulkAction).not.toHaveBeenCalled();
+    expect(errorAt("contactPhone", 3)).toBe("กรุณากรอกเบอร์มือถือไทย 10 หลัก หรือเบอร์โทรศัพท์พื้นฐาน 9 หลัก");
+    expect(document.activeElement).toBe(input("contactPhone", 3));
+    expect(bulkForm().querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+
+    await act(async () => setControlled(input("contactPhone", 3), "0812345678"));
+    await act(async () => submitBulk());
+    expect(mocks.bulkAction).toHaveBeenCalledOnce();
+  });
+
+  it("names every missing field of a started row, and none once the row is blank again", async () => {
+    await renderWorkspace();
+    await fillRow(0);
+    await act(async () => setControlled(input("nationalId", 2), "123"));
+    await act(async () => submitBulk());
+
+    expect(errorAt("nationalId", 2)).toBe("เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก");
+    expect(errorAt("givenName", 2)).toBe("กรุณากรอกชื่อ");
+    expect(errorAt("familyName", 2)).toBe("กรุณากรอกนามสกุล");
+    expect(errorAt("contactPhone", 2)).toBe("กรุณากรอกเบอร์ติดต่อ");
+    expect(errorAt("profession", 2)).toBe("กรุณาเลือกวิชาชีพที่กำหนด");
+
+    await act(async () => setControlled(input("nationalId", 2), ""));
+    expect(bulkForm().querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+  });
+
+  it("names the wrong fields of a refused row and says how to send the correction", async () => {
+    const instruction = "แก้แถวที่แจ้งแล้ว กด “เริ่มรายการใหม่หลังแก้ข้อมูล” ก่อนบันทึก";
+    mocks.bulkAction
+      .mockResolvedValueOnce(bulkResult([created(1), { rowNumber: 2, status: "invalid", reason: "INVALID_ROW", fieldReasons: ["เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก"] }]))
+      .mockResolvedValueOnce(bulkResult([{ rowNumber: 1, status: "invalid", reason: "CONFLICT" }]));
+    await renderWorkspace();
+    await fillRow(0);
+    await act(async () => submitBulk());
+    expect(container.textContent).toContain("แถว 2: ไม่สำเร็จ · เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก");
+    expect(container.textContent).toContain(instruction);
+
+    await act(async () => submitBulk());
+    expect(container.textContent).not.toContain(instruction);
+  });
+});
 
 describe("Workforce bulk provisioning Toasts", () => {
   it.each([
