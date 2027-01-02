@@ -15,9 +15,11 @@ import { authenticateWithPassword } from "@/modules/auth/services/authentication
 import { PasswordAuthProvisioningProviderRejectedError, PasswordAuthProvisioningReconciliationError } from "@/modules/auth/services/password-auth-provisioning-service";
 import {
   completeWorkforceActivation,
+  findExistingWorkforcePerson,
   getWorkforceDetail,
   provisionHospitalMember,
   provisionOsm,
+  provisionWorkforceBulk,
   regenerateWorkforceActivation,
   revokeWorkforceActivation,
   restoreHospitalMembership,
@@ -1186,5 +1188,128 @@ describe("Workforce workflow (PostgreSQL)", () => {
     });
     expect(ownerDetail.membershipType).toBe(MembershipType.OWNER);
     expect(ownerDetail.actions).toEqual({ updateProfession: false, suspend: false, restore: false, resetPassword: false });
+  });
+});
+
+describe("A national ID already on the list of the Hospital (PostgreSQL)", () => {
+  const nationalId = nationalIds.staff;
+  const statuses = [MembershipStatus.PROVISIONED, MembershipStatus.INVITED, MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED];
+  const accountOf = (status: MembershipStatus): UserStatus => status === MembershipStatus.PROVISIONED ? UserStatus.PROVISIONED : UserStatus.ACTIVE;
+  const staffInput = (hospitalId: string) => ({
+    nationalId, givenName: "ชื่อ", familyName: "ที่พิมพ์", contactPhone: "0812345678", targetHospitalId: hospitalId, profession: "DOCTOR" as const,
+  });
+  const check = (owner: { actor: ActorContext }, hospitalId: string, kind: "OSM" | "HOSPITAL_MEMBER" = "OSM", id = nationalId) =>
+    findExistingWorkforcePerson(owner.actor, { kind, nationalId: id, targetHospitalId: hospitalId });
+
+  async function createOsm(hospitalId: string, status: MembershipStatus) {
+    const person = await prisma.person.create({
+      data: { identityKeyHash: hashIdentityReference({ namespace: "thai-national-id", value: nationalId }), givenName: "สมหญิง", familyName: "ตัวจริง" },
+      select: { id: true },
+    });
+    const accountStatus = accountOf(status);
+    const user = await prisma.user.create({
+      data: { personId: person.id, status: accountStatus, authSubject: accountStatus === UserStatus.PROVISIONED ? null : randomUUID() },
+      select: { id: true },
+    });
+    await prisma.userRole.create({ data: { userId: user.id, role: Role.OSM } });
+    return prisma.osmHospitalRelationship.create({ data: { userId: user.id, hospitalId, status, contactPhone: "0812345678" }, select: { id: true } });
+  }
+
+  async function rowCounts(): Promise<number[]> {
+    return Promise.all([
+      prisma.person.count(), prisma.user.count(), prisma.userRole.count(), prisma.hospitalMembership.count(), prisma.osmHospitalRelationship.count(),
+      prisma.workforceActivation.count(), prisma.auditEvent.count(), prisma.personNationalIdentity.count(),
+    ]);
+  }
+
+  beforeAll(clearDatabase);
+  afterEach(clearDatabase);
+
+  it.each(statuses)("finds current staff and a current อสม. (%s) whichever kind is being added, and writes nothing", async (status) => {
+    const owner = await createOwner();
+    const staff = await createStaffRelationship({ hospitalId: owner.hospitalId, nationalId, membershipStatus: status, userStatus: accountOf(status) });
+    const before = await rowCounts();
+    for (const kind of ["OSM", "HOSPITAL_MEMBER"] as const) {
+      expect(await check(owner, owner.hospitalId, kind)).toEqual({
+        status: "EXISTS", kind: "HOSPITAL_MEMBER", relationshipId: staff.membershipId, displayName: "สมชาย บุคลากรต้นแบบ",
+        accountStatus: accountOf(status), relationshipStatus: status,
+      });
+    }
+    expect(await rowCounts()).toEqual(before);
+
+    await clearDatabase();
+    const other = await createOwner();
+    const osm = await createOsm(other.hospitalId, status);
+    expect(await check(other, other.hospitalId)).toMatchObject({
+      status: "EXISTS", kind: "OSM", relationshipId: osm.id, displayName: "สมหญิง ตัวจริง", relationshipStatus: status,
+    });
+  });
+
+  it("gives one answer for an unknown ID, an ended relationship, another Hospital and a patient, and logs no ID", async () => {
+    const logs = (["log", "info", "warn", "error"] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => undefined));
+    const owner = await createOwner();
+    const elsewhere = await createOwner("INTEGRATION-WF-2");
+    const clear = { status: "CLEAR" };
+    expect(await check(owner, owner.hospitalId)).toEqual(clear);
+
+    const staff = await createStaffRelationship({ hospitalId: elsewhere.hospitalId, nationalId });
+    expect(await check(owner, owner.hospitalId)).toEqual(clear);
+    expect(await check(elsewhere, elsewhere.hospitalId)).toMatchObject({ status: "EXISTS" });
+
+    await prisma.hospitalMembership.update({ where: { id: staff.membershipId }, data: { status: MembershipStatus.ENDED } });
+    expect(await check(elsewhere, elsewhere.hospitalId)).toEqual(clear);
+
+    await prisma.patientProfile.create({ data: { personId: staff.personId } });
+    await prisma.userRole.create({ data: { userId: staff.userId, role: Role.PATIENT } });
+    expect(await check(owner, owner.hospitalId)).toEqual(clear);
+    expect(JSON.stringify(logs.map((log) => log.mock.calls))).not.toContain(nationalId);
+    for (const log of logs) log.mockRestore();
+  });
+
+  it("refuses a MEMBER, the OWNER of another Hospital and an OWNER who lost the role", async () => {
+    const owner = await createOwner();
+    const elsewhere = await createOwner("INTEGRATION-WF-2");
+    await createStaffRelationship({ hospitalId: owner.hospitalId, nationalId });
+    await expect(check(elsewhere, owner.hospitalId)).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    await prisma.hospitalMembership.updateMany({ where: { userId: owner.actor.userId }, data: { membershipType: MembershipType.MEMBER } });
+    await expect(check(owner, owner.hospitalId)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const member = { actor: { ...owner.actor, hospitalMemberships: owner.actor.hospitalMemberships.map((item) => ({ ...item, membershipType: MembershipType.MEMBER })) } };
+    await expect(check(member, owner.hospitalId)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it.each([
+    ["another phone", { contactPhone: "0899999999" }, "เบอร์ติดต่อไม่ตรง"],
+    ["another profession", { profession: "NURSE" as const }, "วิชาชีพไม่ตรง"],
+    ["an OWNER", { membershipType: MembershipType.OWNER }, "แอดมิน"],
+    ["an invited person", { status: MembershipStatus.INVITED }, "รอตอบรับคำเชิญ"],
+    ["a suspended person", { status: MembershipStatus.SUSPENDED }, "พักสิทธิ์"],
+  ])("names the cause when the list already holds %s, and changes nothing", async (_cause, data, message) => {
+    const owner = await createOwner();
+    const staff = await createStaffRelationship({ hospitalId: owner.hospitalId, nationalId });
+    // An active account needs a real provider subject before the relationship is looked at.
+    await prisma.user.update({ where: { id: staff.userId }, data: { authSubject: randomUUID() } });
+    const before = await prisma.hospitalMembership.update({ where: { id: staff.membershipId }, data: { contactPhone: "0812345678", ...data } });
+    await expect(provisionHospitalMember(owner.actor, staffInput(owner.hospitalId))).rejects.toMatchObject({
+      name: "WorkforceAlreadyInHospitalError", code: "CONFLICT", message: expect.stringContaining(message),
+    });
+    expect(await prisma.hospitalMembership.findUnique({ where: { id: staff.membershipId } })).toEqual(before);
+
+    const bulk = { kind: "HOSPITAL_MEMBER" as const, targetHospitalId: owner.hospitalId, submissionId: `${Date.now()}.${randomUUID()}`, rows: [
+      { nationalId, givenName: "ชื่อ", familyName: "ที่พิมพ์", contactPhone: "0812345678", profession: "DOCTOR" },
+    ] };
+    const expected = { rowNumber: 1, status: "invalid", reason: "CONFLICT" };
+    expect((await provisionWorkforceBulk(owner.actor, bulk)).rows).toEqual([expected]);
+    expect(await prisma.workforceBulkRowReceipt.findFirst({ where: { submissionId: bulk.submissionId }, select: { result: true } })).toEqual({ result: expected });
+    await prisma.workforceBulkSubmission.deleteMany();
+  });
+
+  it("adding the same pending person again adds nobody and keeps the link that was handed over", async () => {
+    const owner = await createOwner();
+    const first = await provisionHospitalMember(owner.actor, staffInput(owner.hospitalId));
+    const again = await provisionHospitalMember(owner.actor, staffInput(owner.hospitalId), {}, { issueInitialActivation: false });
+    expect(again).toMatchObject({ idempotent: true, relationshipId: first.relationshipId, activationToken: null });
+    expect(await prisma.workforceActivation.findMany({ where: { userId: first.userId }, select: { tokenHash: true, revokedAt: true } }))
+      .toEqual([{ tokenHash: hashWorkforceActivationToken(first.activationToken!), revokedAt: null }]);
   });
 });

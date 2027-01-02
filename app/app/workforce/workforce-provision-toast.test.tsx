@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  checkAction: vi.fn(),
   staffAction: vi.fn(),
   osmAction: vi.fn(),
   remoteAction: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/ui/notify", () => ({ notify: { success: mocks.success, warning: mocks.warning, error: mocks.error, info: mocks.info } }));
 vi.mock("@/modules/workforce/transport/server-actions", () => ({
+  checkExistingWorkforcePersonAction: mocks.checkAction,
   provisionHospitalMemberAction: mocks.staffAction,
   provisionOsmAction: mocks.osmAction,
   regenerateWorkforceActivationAction: mocks.remoteAction,
@@ -98,6 +100,7 @@ beforeAll(() => {
 let originalLocationDescriptor: PropertyDescriptor | undefined;
 
 beforeEach(() => {
+  mocks.checkAction.mockReset().mockResolvedValue({ status: "CLEAR" });
   mocks.staffAction.mockReset().mockResolvedValue(provisionResult());
   mocks.osmAction.mockReset().mockResolvedValue({ ...provisionResult(), result: { ...provisionResult().result, kind: "OSM" } });
   mocks.remoteAction.mockReset().mockResolvedValue(activationResult());
@@ -388,5 +391,125 @@ describe("the details step shows a refusal at its field (V10)", () => {
     await submitDelivery();
     expect(container.textContent).toContain(SESSION_EXPIRED_MESSAGE);
     expect(mocks.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("a national ID that is already on the list of this Hospital", () => {
+  const idInput = (): HTMLInputElement => inputFor("เลขบัตรประชาชน");
+  const errorOf = (input: HTMLInputElement): string | null => container.querySelector(`[id="${input.getAttribute("aria-describedby")}"]`)?.textContent ?? null;
+  const detailsLink = (): string | null | undefined => [...container.querySelectorAll("a")].find((link) => link.textContent === "ดูรายละเอียด")?.getAttribute("href");
+  const onDeliveryStep = (): boolean => container.querySelector('input[name="delivery"]') !== null;
+  const existing = {
+    status: "EXISTS", kind: "OSM", relationshipId: RELATIONSHIP_ID, displayName: "สมหญิง ตัวจริง", accountStatus: "PROVISIONED", relationshipStatus: "PROVISIONED",
+  };
+
+  it.each([
+    [existing, "เลขบัตรนี้มีอยู่ในโรงพยาบาลนี้แล้ว: สมหญิง ตัวจริง (อสม. · รอเปิดใช้งานบัญชี)", `/app/workforce/osm/${RELATIONSHIP_ID}`],
+    [{ ...existing, kind: "HOSPITAL_MEMBER", accountStatus: "ACTIVE", relationshipStatus: "ACTIVE" }, "เลขบัตรนี้มีอยู่ในโรงพยาบาลนี้แล้ว: สมหญิง ตัวจริง (เจ้าหน้าที่ · พร้อมใช้งาน)", `/app/workforce/staff/${RELATIONSHIP_ID}`],
+  ])("is named in the details step with a link, until the ID changes", async (answer, message, href) => {
+    mocks.checkAction.mockResolvedValueOnce(answer);
+    render();
+    await stepToDelivery("OSM");
+
+    expect(mocks.checkAction).toHaveBeenCalledExactlyOnceWith({ kind: "OSM", nationalId: "1000000000009", targetHospitalId: HOSPITAL_ID });
+    expect(onDeliveryStep()).toBe(false);
+    expect(errorOf(idInput())).toBe(message);
+    expect(document.activeElement).toBe(idInput());
+    expect(detailsLink()).toBe(href);
+
+    await act(async () => setValue(idInput(), "1101700203450"));
+    expect(idInput().getAttribute("aria-invalid")).toBeNull();
+    expect(detailsLink()).toBeUndefined();
+    await act(async () => button("ถัดไป").click());
+    expect(onDeliveryStep()).toBe(true);
+    expect(mocks.osmAction).not.toHaveBeenCalled();
+  });
+
+  it("locks the fields while the check runs and shows a wrong check digit at the ID", async () => {
+    const answer = deferred<unknown>();
+    mocks.checkAction.mockReturnValueOnce(answer.promise);
+    render();
+    await stepToDelivery();
+    expect(button("กำลังตรวจสอบ...").disabled).toBe(true);
+    expect(idInput().closest("fieldset")?.disabled).toBe(true);
+
+    await act(async () => answer.resolve({ status: "ERROR", code: "INVALID_INPUT", message: "ตรวจสอบ", fieldErrors: { nationalId: "เลขบัตรประชาชนไม่ถูกต้อง" } }));
+    expect(errorOf(idInput())).toBe("เลขบัตรประชาชนไม่ถูกต้อง");
+    expect(document.activeElement).toBe(idInput());
+  });
+
+  it.each([
+    ["the network", () => Promise.reject(new TypeError("Failed to fetch")), "ตรวจสอบรายชื่อเดิมไม่สำเร็จ"],
+    ["the server", () => Promise.resolve({ status: "ERROR", code: "UNAVAILABLE", message: "ระบบไม่พร้อม" }), "ตรวจสอบรายชื่อเดิมไม่สำเร็จ"],
+    ["an expired session", () => Promise.resolve({ status: "ERROR", code: "FORBIDDEN", message: SESSION_EXPIRED_MESSAGE }), SESSION_EXPIRED_MESSAGE],
+  ])("stays on the step when the check fails because of %s, and can be repeated", async (_cause, fail, message) => {
+    mocks.checkAction.mockImplementationOnce(fail);
+    render();
+    await stepToDelivery();
+
+    expect(onDeliveryStep()).toBe(false);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(message);
+    expect(container.textContent).not.toContain("อาจบันทึกแล้ว");
+    await act(async () => button("ถัดไป").click());
+    expect(onDeliveryStep()).toBe(true);
+  });
+
+  it("ignores an answer that arrives after the kind changed", async () => {
+    const answer = deferred<unknown>();
+    mocks.checkAction.mockReturnValueOnce(answer.promise);
+    render();
+    await stepToDelivery("OSM");
+    await act(async () => button("ย้อนกลับ").click());
+    await act(async () => container.querySelector<HTMLInputElement>('input[value="HOSPITAL_MEMBER"]')?.click());
+    await act(async () => button("ถัดไป").click());
+    await act(async () => answer.resolve(existing));
+
+    expect(container.textContent).not.toContain("สมหญิง");
+    expect(onDeliveryStep()).toBe(false);
+    expect(button("ถัดไป").disabled).toBe(false);
+  });
+
+  it("returns a refusal of the last step to the ID, without a Toast", async () => {
+    const message = "บุคคลนี้อยู่ในโรงพยาบาลนี้แล้ว แต่เบอร์ติดต่อไม่ตรงกับรายการเดิม";
+    mocks.staffAction.mockResolvedValueOnce({ status: "ERROR", code: "CONFLICT", message, fieldErrors: { nationalId: message } });
+    render();
+    await stepToDelivery();
+    await submitDelivery();
+
+    expect(errorOf(idInput())).toBe(message);
+    expect(mocks.warning).not.toHaveBeenCalled();
+    expect(mocks.remoteAction).not.toHaveBeenCalled();
+  });
+
+  it("keeps a refusal without a reason general, on the page and in the Toast", async () => {
+    const message = "ไม่สามารถเพิ่มบุคคลนี้ได้ กรุณาตรวจสอบข้อมูลหรือติดต่อผู้ดูแลระบบ DEMI";
+    mocks.staffAction.mockResolvedValueOnce({ status: "ERROR", code: "CONFLICT", message });
+    render();
+    await stepToDelivery();
+    await submitDelivery();
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(message);
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith("ไม่สามารถเพิ่มบุคคลนี้ได้ กรุณาตรวจสอบข้อมูล");
+  });
+
+  it.each(["REMOTE", "ASSISTED", "LATER"] as const)("says that nobody was added and issues no link (%s)", async (delivery) => {
+    for (const accountStatus of ["PROVISIONED", "ACTIVE"] as const) {
+      const answer = provisionResult(accountStatus);
+      mocks.staffAction.mockResolvedValueOnce({ ...answer, result: { ...answer.result, idempotent: true } });
+      render();
+      await stepToDelivery();
+      await chooseDelivery(delivery);
+      await submitDelivery();
+
+      expect(container.textContent).toContain("มีรายชื่อนี้ในโรงพยาบาลนี้แล้ว ไม่ได้เพิ่มซ้ำ");
+      expect(container.textContent).not.toMatch(/ส่งคำเชิญแล้ว|เพิ่มรายชื่อแล้ว|ส\*\*\*/u);
+      expect(detailsLink()).toBe(`/app/workforce/staff/${RELATIONSHIP_ID}`);
+      expect(mocks.success).not.toHaveBeenCalled();
+      expect(mocks.warning).toHaveBeenLastCalledWith("มีรายชื่อนี้ในโรงพยาบาลนี้แล้ว ไม่ได้เพิ่มซ้ำ");
+      act(() => root.unmount());
+      root = createRoot(container);
+    }
+    expect(mocks.remoteAction).not.toHaveBeenCalled();
+    expect(mocks.assistedAction).not.toHaveBeenCalled();
   });
 });

@@ -47,6 +47,15 @@ export const osmProvisionSchema = z
   })
   .strict();
 
+/** Asks whether a national ID is already on the list of one Hospital, before anything is saved. */
+export const workforceExistingCheckSchema = z
+  .object({
+    kind: workforceKindSchema,
+    targetHospitalId: workforceTargetHospitalIdSchema,
+    nationalId: thaiNationalIdSchema,
+  })
+  .strict();
+
 /** The fields of one person, in screen order. */
 export const WORKFORCE_PERSON_FIELDS = ["nationalId", "givenName", "familyName", "contactPhone", "profession"] as const;
 
@@ -220,6 +229,7 @@ export type WorkforceBulkProvisionInput = z.infer<typeof workforceBulkProvisionS
 export type WorkforceActivationSlipRequestInput = z.infer<
   typeof workforceActivationSlipRequestSchema
 >;
+export type WorkforceExistingCheckInput = z.infer<typeof workforceExistingCheckSchema>;
 export type WorkforceKind = z.infer<typeof workforceKindSchema>;
 export type WorkforceActivationMode = z.infer<typeof workforceActivationModeSchema>;
 export type WorkforceDetailKind = z.infer<typeof workforceDetailKindSchema>;

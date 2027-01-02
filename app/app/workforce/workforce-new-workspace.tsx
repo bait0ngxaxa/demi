@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { startTransition, useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClassName } from "@/components/ui/button";
@@ -20,10 +20,12 @@ import {
   initialWorkforceActivationActionState,
   initialWorkforceProvisionActionState,
   type WorkforceActivationActionState,
+  type WorkforceExistingCheckState,
   type WorkforceProvisionActionState,
   type WorkforceProvisionResultState,
 } from "@/modules/workforce/transport/action-state";
 import {
+  checkExistingWorkforcePersonAction,
   provisionHospitalMemberAction,
   provisionOsmAction,
   regenerateWorkforceActivationAction,
@@ -39,6 +41,7 @@ import {
   type MutationNotice,
   type MutationVerdict,
 } from "./scoped-mutation";
+import { workforceStatuses } from "./workforce-status";
 
 type ProvisionKind = "HOSPITAL_MEMBER" | "OSM";
 type Delivery = "REMOTE" | "ASSISTED" | "LATER";
@@ -93,6 +96,19 @@ function DetailError({ field, message }: { field: keyof Draft; message?: string 
   return message ? <span className="block text-sm font-normal text-danger" id={`workforce-${field}-error`}>{message}</span> : null;
 }
 
+const ALREADY_LISTED_MESSAGE = "มีรายชื่อนี้ในโรงพยาบาลนี้แล้ว ไม่ได้เพิ่มซ้ำ";
+const CHECK_FAILED_MESSAGE = "ตรวจสอบรายชื่อเดิมไม่สำเร็จ ยังไม่ได้บันทึกข้อมูล กรุณากด “ถัดไป” อีกครั้ง";
+
+function personHref(kind: ProvisionKind, relationshipId: string): string {
+  return `/app/workforce/${kind === "OSM" ? "osm" : "staff"}/${encodeURIComponent(relationshipId)}`;
+}
+
+/** The stored name, not the typed one: a wrong ID may belong to somebody else on the list. */
+function existingPersonMessage(person: Extract<WorkforceExistingCheckState, { status: "EXISTS" }>): string {
+  const status = workforceStatuses(person).map(({ label }) => label).join(" · ");
+  return `เลขบัตรนี้มีอยู่ในโรงพยาบาลนี้แล้ว: ${person.displayName} (${person.kind === "OSM" ? "อสม." : "เจ้าหน้าที่"} · ${status})`;
+}
+
 const professionLabels = {
   DOCTOR: "แพทย์",
   NURSE: "พยาบาล",
@@ -113,9 +129,11 @@ function provisionMatches(state: WorkforceProvisionActionState, formData: FormDa
 
 function provisionNotice(verdict: MutationVerdict, state: WorkforceProvisionActionState): MutationNotice | null {
   if (verdict === "SUCCESS" && state.status === "SUCCESS") {
+    if (state.result.idempotent) return { level: "warning", message: ALREADY_LISTED_MESSAGE };
     return { level: "success", message: state.result.kind === "OSM" ? "เพิ่มข้อมูล อสม. แล้ว" : "เพิ่มข้อมูลเจ้าหน้าที่แล้ว" };
   }
-  if (verdict === "CONFLICT") return { level: "warning", message: "ไม่สามารถเพิ่มรายการได้ กรุณาตรวจสอบรายชื่อล่าสุด" };
+  // A conflict about the details is shown at its field in step 2.
+  if (verdict === "CONFLICT") return detailErrorsOf(state) ? null : { level: "warning", message: "ไม่สามารถเพิ่มบุคคลนี้ได้ กรุณาตรวจสอบข้อมูล" };
   if (verdict === "FORBIDDEN") return { level: "error", message: "ไม่มีสิทธิ์เพิ่มเจ้าหน้าที่หรือ อสม. ในโรงพยาบาลนี้" };
   return null;
 }
@@ -146,9 +164,15 @@ export function WorkforceNewWorkspace({
   const detailsFormRef = useRef<HTMLFormElement>(null);
   /** Set by a refusal only, so correcting one field never moves the focus to another one. */
   const focusErrorRef = useRef(false);
+  /** The page of the person that the national ID error names. */
+  const [existingHref, setExistingHref] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  /** Changes whenever the running check no longer matches the screen, so its answer is dropped. */
+  const checkRef = useRef(0);
   const [delivery, setDelivery] = useState<Delivery>("REMOTE");
   const [created, setCreated] = useState<WorkforceProvisionResultState | null>(null);
-  const [outcome, setOutcome] = useState<"LATER" | "INVITED" | null>(null);
+  const [outcome, setOutcome] = useState<"LATER" | "INVITED" | "EXISTING" | null>(null);
   const [handoff, setHandoff] = useState<Handoff | null>(null);
   const handoffContext = useRef<{ maskedName: string } | null>(null);
   const navigatedAssistedUrls = useRef<Set<string>>(new Set());
@@ -196,6 +220,7 @@ export function WorkforceNewWorkspace({
       if (refusedDetails) {
         focusErrorRef.current = true;
         setDetailErrors(refusedDetails);
+        setExistingHref(null);
         setRouteStep(2);
         return;
       }
@@ -203,6 +228,11 @@ export function WorkforceNewWorkspace({
       const result = state.result;
       setCreated(result);
 
+      // Nobody was added. A new link would revoke one that may already be handed over, so none is issued from here.
+      if (result.idempotent) {
+        setOutcome("EXISTING");
+        return;
+      }
       if (result.accountStatus === "ACTIVE" || result.accountStatus === "INVITED" || result.relationshipStatus === "INVITED") {
         setOutcome("INVITED");
         return;
@@ -222,7 +252,14 @@ export function WorkforceNewWorkspace({
     },
   });
 
+  function dropCheck(): void {
+    checkRef.current += 1;
+    setChecking(false);
+    setCheckError(null);
+  }
+
   function setRouteStep(nextStep: Step, nextKind = kind): void {
+    dropCheck();
     setStep(nextStep);
     const params = new URLSearchParams({ hospitalId: selectedHospitalId, step: String(nextStep) });
     if (nextKind) params.set("kind", nextKind);
@@ -233,27 +270,70 @@ export function WorkforceNewWorkspace({
     event.preventDefault();
     if (!kind) return;
     const errors = findDetailErrors(kind, draft);
+    showDetailErrors(errors);
+    if (Object.keys(errors).length === 0) checkExistingPerson(kind);
+  }
+
+  function showDetailErrors(errors: DetailErrors, href: string | null = null): void {
+    focusErrorRef.current = Object.keys(errors).length > 0;
     setDetailErrors(errors);
-    if (Object.keys(errors).length > 0) {
-      focusErrorRef.current = true;
-      return;
-    }
-    setRouteStep(3);
+    setExistingHref(href);
+  }
+
+  /** Only an answer that nobody is on the list opens the next step. Nothing is saved here, so a failure can be repeated. */
+  function checkExistingPerson(checkedKind: ProvisionKind): void {
+    dropCheck();
+    const check = checkRef.current;
+    setChecking(true);
+    startTransition(async () => {
+      let answer: WorkforceExistingCheckState | null = null;
+      try {
+        answer = await checkExistingWorkforcePersonAction({
+          kind: checkedKind,
+          nationalId: draft.nationalId,
+          targetHospitalId: selectedHospitalId,
+        });
+      } catch (error) {
+        unstable_rethrow(error);
+      }
+      if (check !== checkRef.current) return;
+      setChecking(false);
+
+      if (answer?.status === "CLEAR") {
+        setRouteStep(3);
+      } else if (answer?.status === "EXISTS") {
+        showDetailErrors({ nationalId: existingPersonMessage(answer) }, personHref(answer.kind, answer.relationshipId));
+      } else if (answer?.status === "ERROR" && answer.fieldErrors?.nationalId) {
+        showDetailErrors({ nationalId: answer.fieldErrors.nationalId });
+      } else {
+        setCheckError(answer?.status === "ERROR" && answer.code === "FORBIDDEN" ? answer.message : CHECK_FAILED_MESSAGE);
+      }
+    });
   }
 
   function updateDraft(field: keyof Draft, value: string): void {
     setDraft((current) => ({ ...current, [field]: value }));
     setDetailErrors((current) => ({ ...current, [field]: undefined }));
+    if (field === "nationalId") setExistingHref(null);
   }
 
+  // Another Hospital, or leaving the page, makes the running check meaningless.
   useEffect(() => {
-    if (step !== 2 || !focusErrorRef.current) return;
+    return () => {
+      checkRef.current += 1;
+      setChecking(false);
+    };
+  }, [selectedHospitalId]);
+
+  useEffect(() => {
+    // A locked field cannot take the focus.
+    if (step !== 2 || checking || !focusErrorRef.current) return;
     focusErrorRef.current = false;
     detailsFormRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [detailErrors, step]);
+  }, [checking, detailErrors, step]);
 
   const relationshipHref = created
-    ? `/app/workforce/${created.kind === "OSM" ? "osm" : "staff"}/${encodeURIComponent(created.relationshipId)}`
+    ? personHref(created.kind, created.relationshipId)
     : `/app/workforce?hospitalId=${encodeURIComponent(selectedHospitalId)}&tab=pending`;
   // A refusal of the details is shown at their fields in step 2.
   const failureState = provision.state.status === "ERROR" && !detailErrorsOf(provision.state) ? provision.state : null;
@@ -303,10 +383,17 @@ export function WorkforceNewWorkspace({
         </div>
       ) : outcome ? (
         <Panel className="mt-6">
-          <Alert variant="success">
-            <p className="font-semibold">{outcome === "LATER" ? "เพิ่มรายชื่อแล้ว · รอเปิดใช้งาน" : "ส่งคำเชิญแล้ว ผู้ใช้ต้องเข้าสู่ระบบเพื่อยอมรับ"}</p>
-            <p className="mt-1">{maskName(draft)}</p>
-          </Alert>
+          {outcome === "EXISTING" ? (
+            <Alert variant="warning">
+              <p className="font-semibold">{ALREADY_LISTED_MESSAGE}</p>
+              <p className="mt-1">ระบบไม่ได้ออกลิงก์เปิดใช้งานใหม่ หากต้องส่งลิงก์ ให้ออกในหน้ารายละเอียด</p>
+            </Alert>
+          ) : (
+            <Alert variant="success">
+              <p className="font-semibold">{outcome === "LATER" ? "เพิ่มรายชื่อแล้ว · รอเปิดใช้งาน" : "ส่งคำเชิญแล้ว ผู้ใช้ต้องเข้าสู่ระบบเพื่อยอมรับ"}</p>
+              <p className="mt-1">{maskName(draft)}</p>
+            </Alert>
+          )}
           <div className="mt-4 flex flex-wrap gap-3">
             <Link className={buttonClassName({ variant: "primary" })} href={relationshipHref}>ดูรายละเอียด</Link>
             <Link className={buttonClassName({ variant: "secondary" })} href={`/app/workforce?hospitalId=${encodeURIComponent(selectedHospitalId)}&tab=pending`}>กลับรายชื่อ</Link>
@@ -331,11 +418,13 @@ export function WorkforceNewWorkspace({
           {step === 2 ? (
             <form className="mt-5 space-y-4" noValidate onSubmit={submitDetails} ref={detailsFormRef}>
               <h2 className="text-lg font-semibold">กรอกข้อมูล{kind === "OSM" ? " อสม." : "เจ้าหน้าที่โรงพยาบาล"}</h2>
+              <fieldset className="min-w-0 space-y-4" disabled={checking}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-2 text-sm font-semibold"><span>ชื่อ</span><Input {...describeField("givenName", detailErrors.givenName)} autoComplete="given-name" maxLength={120} onChange={(event) => updateDraft("givenName", event.target.value)} required value={draft.givenName} /><DetailError field="givenName" message={detailErrors.givenName} /></label>
                 <label className="space-y-2 text-sm font-semibold"><span>นามสกุล</span><Input {...describeField("familyName", detailErrors.familyName)} autoComplete="family-name" maxLength={120} onChange={(event) => updateDraft("familyName", event.target.value)} required value={draft.familyName} /><DetailError field="familyName" message={detailErrors.familyName} /></label>
               </div>
               <label className="block space-y-2 text-sm font-semibold"><span>เลขบัตรประชาชน</span><Input {...describeField("nationalId", detailErrors.nationalId)} autoComplete="off" inputMode="numeric" maxLength={13} onChange={(event) => updateDraft("nationalId", event.target.value)} required value={draft.nationalId} /><DetailError field="nationalId" message={detailErrors.nationalId} /></label>
+              {detailErrors.nationalId && existingHref ? <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" href={existingHref}>ดูรายละเอียด</Link> : null}
               <label className="block space-y-2 text-sm font-semibold"><span>เบอร์ติดต่อ</span>
                 <Input autoComplete="tel" inputMode="tel" maxLength={32} required value={draft.contactPhone} onChange={(event) => updateDraft("contactPhone", event.target.value)} {...describeField("contactPhone", detailErrors.contactPhone, kind === "OSM" ? "osm-phone-help" : undefined)} />
                 <DetailError field="contactPhone" message={detailErrors.contactPhone} />
@@ -350,9 +439,11 @@ export function WorkforceNewWorkspace({
                   <DetailError field="profession" message={detailErrors.profession} />
                 </label>
               ) : null}
+              </fieldset>
+              {checkError ? <Alert role="alert" variant="danger">{checkError}</Alert> : null}
               <div className="flex flex-wrap justify-between gap-3 pt-2">
                 <Button onClick={() => setRouteStep(1)} type="button" variant="secondary">ย้อนกลับ</Button>
-                <Button type="submit">ถัดไป</Button>
+                <Button loading={checking} type="submit">{checking ? "กำลังตรวจสอบ..." : "ถัดไป"}</Button>
               </div>
             </form>
           ) : null}
