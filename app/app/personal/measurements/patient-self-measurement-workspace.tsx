@@ -32,7 +32,10 @@ const idle: PatientSelfMeasurementActionState = { status: "IDLE" };
 const createMeasurement = withUnavailableAsUnknown(createOwnPatientSelfMeasurementAction);
 const deleteMeasurement = withUnavailableAsUnknown(deleteOwnPatientSelfMeasurementAction);
 
-/** An ended session, a missing permission or a conflict is answered without looking at the first request. */
+/**
+ * An ended session, a missing permission or a conflict is answered without looking at the first request. A field error
+ * is not one of them: the server looks for the saved record before it judges a value that can expire, such as the time.
+ */
 function provesNothing(state: PatientSelfMeasurementActionState): boolean {
   return state.status === "ERROR" && state.recovery === "CRITICAL";
 }
@@ -83,8 +86,8 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       const result = await createMeasurement(previous, formData);
       const submissionId = activeSubmissionId.current;
       if (submissionId !== null && result.status !== "IDLE") setSettledResult({ submissionId, result });
-      if (result.status === "SUCCESS") {
-        setConfirmedPayload(submissionPayloadSignature(formData));
+      if (result.status === "SUCCESS") setConfirmedPayload(submissionPayloadSignature(formData));
+      if (result.status === "SUCCESS" || (result.status === "ERROR" && result.code === "SUBMISSION_USED")) {
         const submittedNonce = formData.get("submissionNonce");
         if (typeof submittedNonce === "string") setConsumedNonce(submittedNonce);
       }
@@ -104,14 +107,17 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
   const currentOutcome = currentSubmissionId === null || (
     settledResult?.submissionId === currentSubmissionId && settledResult.result === state
   );
-  // The conflict answer says that nothing was saved, which a resend cannot know.
-  const currentError = state.status === "ERROR" && currentOutcome && !(unknownOutcome && state.code === "CONFLICT") ? state : null;
+  const nonceConsumed = consumedNonce === nonce;
+  const submissionUsed = state.status === "ERROR" && state.code === "SUBMISSION_USED";
+  // The conflict answer says that nothing was saved, which a resend cannot know. A used submission is settled as soon
+  // as the page brings a new nonce.
+  const currentError = state.status === "ERROR" && currentOutcome
+    && !(unknownOutcome && state.code === "CONFLICT") && !(submissionUsed && !nonceConsumed) ? state : null;
   const currentSuccess = state.status === "SUCCESS" && currentOutcome && (
     currentSubmissionId === null || draftSignature === confirmedPayload
   ) ? state : null;
-  const nonceConsumed = consumedNonce === nonce;
   // Saved, but no new nonce arrived with the answer: the next record needs a refresh of the page.
-  const needsRefresh = nonceConsumed && state.status === "SUCCESS" && state.refreshFailed === true;
+  const needsRefresh = nonceConsumed && (submissionUsed || (state.status === "SUCCESS" && state.refreshFailed === true));
   const sameConfirmedDraft = Boolean(
     currentSuccess && currentSubmissionId !== null && draftSignature === confirmedPayload,
   );
@@ -198,7 +204,10 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       ) : currentError || !fieldErrors.fromServer ? (
         <FormErrorSummary errors={fieldErrors} />
       ) : null}
-      {currentSuccess || nonceConsumed ? (
+      {needsRefresh && submissionUsed ? (
+        <InPlaceRefreshButton size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
+      ) : null}
+      {currentSuccess || (nonceConsumed && !submissionUsed) ? (
         <div role="status">
           <Alert role="none" variant="success">
             <p>{currentSuccess?.message ?? "บันทึกข้อมูลที่ส่งก่อนหน้าแล้ว"}</p>

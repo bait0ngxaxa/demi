@@ -14,6 +14,7 @@ import {
   PATIENT_SELF_SESSION_EXPIRED_MESSAGE,
 } from "@/modules/patient-self/transport/patient-self-session";
 
+import { SelfMeasurementSubmissionUsedError } from "../domain/submission-used-error";
 import {
   PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS,
   patientSelfMeasurementCreateSchema,
@@ -34,8 +35,8 @@ export type PatientSelfMeasurementActionState =
       status: "ERROR";
       message: string;
       recovery: "RECOVERABLE" | "CRITICAL";
-      /** UNAVAILABLE: the write may have been saved. */
-      code?: "CONFLICT" | "UNAVAILABLE";
+      /** UNAVAILABLE: the write may have been saved. SUBMISSION_USED: the nonce saved other values; a new one is needed. */
+      code?: "CONFLICT" | "SUBMISSION_USED" | "UNAVAILABLE";
       loginHref?: string;
       fieldErrors?: FieldErrors<PatientSelfMeasurementVisibleField>;
     };
@@ -67,6 +68,15 @@ async function errorState(error: unknown, operation: "create" | "delete"): Promi
   const fieldRefusal = toFieldRefusal(error, PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS);
   if (fieldRefusal) {
     return { status: "ERROR", message: fieldRefusal.message, fieldErrors: fieldRefusal.fieldErrors, recovery: "RECOVERABLE" };
+  }
+
+  if (error instanceof SelfMeasurementSubmissionUsedError) {
+    return {
+      status: "ERROR",
+      code: "SUBMISSION_USED",
+      message: "ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก เพราะรายการก่อนหน้าบันทึกไปแล้วด้วยค่าเดิม กรุณาโหลดข้อมูลล่าสุดก่อนบันทึกเป็นรายการใหม่",
+      recovery: "CRITICAL",
+    };
   }
 
   const message = errorMessage(error, operation);

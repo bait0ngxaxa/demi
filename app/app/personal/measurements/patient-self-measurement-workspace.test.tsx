@@ -8,7 +8,7 @@ import type { OwnPatientSelfMeasurement } from "@/modules/patient-self-measureme
 type ActionState =
   | { status: "IDLE" }
   | { status: "SUCCESS"; message: string; refreshFailed?: true }
-  | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; code?: "CONFLICT" | "UNAVAILABLE"; loginHref?: string; fieldErrors?: Record<string, string> };
+  | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; code?: "CONFLICT" | "SUBMISSION_USED" | "UNAVAILABLE"; loginHref?: string; fieldErrors?: Record<string, string> };
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn<(previous: ActionState, formData: FormData) => Promise<ActionState>>(),
@@ -625,6 +625,44 @@ describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
     expect(query<HTMLInputElement>('[name="weight"]').value).toBe("71");
     await save();
     expect(mocks.create.mock.calls[1]?.[1].get("submissionNonce")).toBe(refreshedNonce);
+  });
+
+  it("says that edited values were not saved when the submission already saved others, and keeps them for a new record", async () => {
+    mocks.create.mockResolvedValue({ status: "ERROR", code: "SUBMISSION_USED", message: "ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก", recovery: "CRITICAL" });
+    mount();
+    setValue("weight", "71");
+    await save();
+    expect(query('[role="alert"]').textContent).toContain("ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก");
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    expect(container.textContent).not.toContain(unknownHeading);
+
+    await save();
+    expect(mocks.create).toHaveBeenCalledOnce();
+    clickButton(container, "โหลดข้อมูลล่าสุด");
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+
+    const refreshedNonce = "33333333-3333-4333-8333-333333333333";
+    rerender({ items: [partialMeasurement], nonce: refreshedNonce });
+    expect(container.textContent).not.toContain("ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก");
+    expect(query<HTMLInputElement>('[name="weight"]').value).toBe("71");
+    mocks.create.mockResolvedValue({ status: "SUCCESS", message: "บันทึกแล้ว" });
+    await save();
+    expect(mocks.create.mock.calls[1]?.[1].get("submissionNonce")).toBe(refreshedNonce);
+    expect(query('[role="status"]').textContent).toContain("บันทึกแล้ว");
+  });
+
+  it("a first attempt with a wrong time stays correctable", async () => {
+    mocks.create
+      .mockResolvedValueOnce({ status: "ERROR", recovery: "RECOVERABLE", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้", fieldErrors: { measuredAt: "วันและเวลาที่วัดต้องไม่เกิน 1 ปีย้อนหลัง" } })
+      .mockResolvedValueOnce({ status: "SUCCESS", message: "บันทึกแล้ว" });
+    mount();
+    setValue("weight", "70");
+    await save();
+    expect(query<HTMLInputElement>('[name="measuredAt"]').getAttribute("aria-invalid")).toBe("true");
+    expect(query<HTMLInputElement>('[name="measuredAt"]').matches(":disabled")).toBe(false);
+    setValue("measuredAt", "2026-10-16T11:00");
+    await save();
+    expect(query('[role="status"]').textContent).toContain("บันทึกแล้ว");
   });
 
   async function confirmDelete(): Promise<void> {

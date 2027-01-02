@@ -18,6 +18,8 @@ vi.mock("../services/patient-self-measurement-service", () => ({
   deleteOwnPatientSelfMeasurement: mocked.remove,
 }));
 
+import { SelfMeasurementSubmissionUsedError } from "../domain/submission-used-error";
+
 import {
   createOwnPatientSelfMeasurementAction,
   deleteOwnPatientSelfMeasurementAction,
@@ -186,6 +188,14 @@ describe("the outcome of a self-measurement write", () => {
     expect(service).toHaveBeenCalledOnce();
     expect(console.error).toHaveBeenCalledOnce();
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("cache failure");
+  });
+
+  it("does not confirm edited values when the submission already saved others", async () => {
+    mocked.create.mockRejectedValue(new SelfMeasurementSubmissionUsedError());
+    expect(await createOwnPatientSelfMeasurementAction({ status: "IDLE" }, measurementForm)).toMatchObject({
+      status: "ERROR", code: "SUBMISSION_USED", recovery: "CRITICAL", message: expect.stringContaining("ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก"),
+    });
+    expect(mocked.revalidate).not.toHaveBeenCalled();
   });
 
   it("says that a replayed entry was already saved", async () => {
