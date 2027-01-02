@@ -8,7 +8,7 @@ import type { OwnPatientSelfMeasurement } from "@/modules/patient-self-measureme
 type ActionState =
   | { status: "IDLE" }
   | { status: "SUCCESS"; message: string }
-  | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; loginHref?: string };
+  | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; loginHref?: string; fieldErrors?: Record<string, string> };
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn<(previous: ActionState, formData: FormData) => Promise<ActionState>>(),
@@ -192,6 +192,7 @@ describe("PatientSelfMeasurementWorkspace unknown outcome recovery", () => {
     mocks.create.mockReturnValue(new Promise((done) => { resolve = done; }));
     mocks.delete.mockResolvedValue({ status: "IDLE" });
     mount({ items: [partialMeasurement] });
+    setValue("weight", "70");
 
     await act(async () => query<HTMLButtonElement>('button[type="submit"]').click());
     expect(disclosure().open).toBe(true);
@@ -479,6 +480,7 @@ describe("PatientSelfMeasurementWorkspace unknown outcome recovery", () => {
     });
     mocks.delete.mockResolvedValue({ status: "IDLE" });
     mount({ items: [partialMeasurement] });
+    setValue("weight", "70");
 
     await act(async () => query<HTMLButtonElement>('button[type="submit"]').click());
     expect(disclosure().open).toBe(true);
@@ -497,5 +499,61 @@ describe("PatientSelfMeasurementWorkspace unknown outcome recovery", () => {
     expect(container.querySelector('[role="alert"] a')).toBeNull();
     act(() => query<HTMLElement>("summary").click());
     expect(disclosure().open).toBe(true);
+  });
+});
+
+describe("PatientSelfMeasurementWorkspace field errors", () => {
+  const save = (): Promise<void> => act(async () => query<HTMLButtonElement>('button[type="submit"]').click());
+  const errorAt = (name: string): string => {
+    const ids = query(`[name="${name}"]`).getAttribute("aria-describedby")?.split(" ") ?? [];
+    return ids.map((errorId) => document.getElementById(errorId)).find((node) => node?.classList.contains("text-danger"))?.textContent ?? "";
+  };
+
+  it("shows 80/120 at the systolic field without sending, and clears it when either value changes", async () => {
+    mount();
+    setValue("weight", "70");
+    setValue("systolicBloodPressure", "80");
+    setValue("diastolicBloodPressure", "120");
+    await save();
+
+    expect(errorAt("systolicBloodPressure")).toBe("ความดันตัวบนต้องมากกว่าความดันตัวล่าง");
+    expect(document.activeElement).toBe(query('[name="systolicBloodPressure"]'));
+    expect(query<HTMLInputElement>('[name="weight"]').value).toBe("70");
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    setValue("diastolicBloodPressure", "70");
+    expect(errorAt("systolicBloodPressure")).toBe("");
+  });
+
+  it("asks for at least one value in the summary", async () => {
+    mount();
+    await save();
+    expect(query('[role="alert"]').textContent).toBe("กรอกค่าอย่างน้อย 1 รายการ");
+    expect(container.querySelector('[aria-invalid="true"]')).toBeNull();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("shows a refused time at the time field and focuses it", async () => {
+    mocks.create.mockResolvedValue({
+      status: "ERROR", recovery: "RECOVERABLE", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+      fieldErrors: { measuredAt: "วันและเวลาที่วัดต้องไม่เป็นเวลาในอนาคต" },
+    });
+    mount();
+    setValue("weight", "70");
+    await save();
+    expect(errorAt("measuredAt")).toBe("วันและเวลาที่วัดต้องไม่เป็นเวลาในอนาคต");
+    expect(document.activeElement).toBe(query('[name="measuredAt"]'));
+  });
+
+  it.each([
+    ["an empty time", "measuredAt", "", "กรุณาเลือกวันและเวลาที่วัด"],
+    ["a wrong step", "bloodSugar", "99.5", "น้ำตาลในเลือดต้องเป็นจำนวนเต็ม"],
+  ])("replaces the browser's words for %s", async (_name, field, value, message) => {
+    mount();
+    setValue("weight", "70");
+    setValue(field, value);
+    await save();
+    expect(errorAt(field)).toBe(message);
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 });

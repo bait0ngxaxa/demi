@@ -1,7 +1,9 @@
 import { ApplicationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { toFieldRefusal, type FieldErrors } from "@/shared/forms/field-errors";
 
 import { PATIENT_BASELINE_LOCKED_NOTICE, PATIENT_BASELINE_LOCKED_MESSAGE } from "../domain/patient-baseline-edit-lock";
+import { PATIENT_BASELINE_VISIBLE_FIELDS, type PatientBaselineVisibleField } from "../schemas/patient-baseline-schemas";
 
 export const PATIENT_BASELINE_FORM_FIELDS: ReadonlySet<string> = new Set([
   "patientHospitalRelationshipId",
@@ -124,10 +126,18 @@ export function buildUpdateSubmissionInput(formData: FormData): unknown {
   return { ...readBaselineFields(formData), expectedUpdatedAt: getSingleString(formData, "expectedUpdatedAt") };
 }
 
-export function mapPatientBaselineError(error: unknown): {
+type PatientBaselineActionError = {
   code: "INVALID_INPUT" | "FORBIDDEN" | "CONFLICT" | "UNAVAILABLE";
   message: string;
-} {
+  fieldErrors?: FieldErrors<PatientBaselineVisibleField>;
+};
+
+export function mapPatientBaselineError(error: unknown): PatientBaselineActionError {
+  const fieldRefusal = toFieldRefusal(error, PATIENT_BASELINE_VISIBLE_FIELDS);
+  if (fieldRefusal) {
+    return fieldRefusal;
+  }
+
   if (error instanceof ApplicationError) {
     if (error.code === "VALIDATION") {
       return {
@@ -161,10 +171,8 @@ export function mapPatientBaselineError(error: unknown): {
   };
 }
 
-type PatientBaselineErrorCode = "INVALID_INPUT" | "FORBIDDEN" | "CONFLICT" | "UNAVAILABLE";
-
 /** An edit refused because a Program now links the Baseline, or because it changed meanwhile. */
-export function mapPatientBaselineUpdateError(error: unknown): { code: PatientBaselineErrorCode; message: string } {
+export function mapPatientBaselineUpdateError(error: unknown): PatientBaselineActionError {
   if (error instanceof ApplicationError && error.code === "CONFLICT") {
     return {
       code: "CONFLICT",

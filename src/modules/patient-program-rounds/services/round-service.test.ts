@@ -398,13 +398,21 @@ describe("round vitals and the round 1 profile fields", () => {
     const supplemented = createDatabase({ vitalsForRound: storedVitals({ systolicBloodPressure: 90 }) });
     await expect(
       recordPatientProgramRoundVitals(actor, vitalsInput({ diastolicBloodPressure: 95 }), deps(supplemented.database)),
-    ).rejects.toMatchObject({ name: "ValidationError", message: "ความดันตัวบนต้องมากกว่าความดันตัวล่าง" });
+    ).rejects.toMatchObject({
+      code: "VALIDATION",
+      field: "diastolicBloodPressure",
+      message: "ความดันตัวล่างต้องน้อยกว่าความดันตัวบนที่บันทึกไว้แล้ว",
+    });
     expect(supplemented.transaction.patientProgramRoundVitals.updateMany).not.toHaveBeenCalled();
 
     const reRecorded = createDatabase({ vitalsForRound: storedVitals({ diastolicBloodPressure: 100 }) });
     await expect(
       recordPatientProgramRoundVitals(actor, vitalsInput({ weight: 71, systolicBloodPressure: 95 }), deps(reRecorded.database)),
-    ).rejects.toBeInstanceOf(ValidationError);
+    ).rejects.toMatchObject({
+      code: "VALIDATION",
+      field: "systolicBloodPressure",
+      message: "ความดันตัวบนต้องมากกว่าความดันตัวล่างที่บันทึกไว้แล้ว",
+    });
     expect(reRecorded.transaction.patientProgramRoundVitals.update).not.toHaveBeenCalled();
 
     const valid = createDatabase({ vitalsForRound: storedVitals({ systolicBloodPressure: 130 }) });

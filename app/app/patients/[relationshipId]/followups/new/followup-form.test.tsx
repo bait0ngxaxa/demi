@@ -802,3 +802,69 @@ describe("Follow-up form ↔ server action contract", () => {
       .toMatchObject({ patientHospitalRelationshipId: ids.relationship, weight: 70, planAdjusted: false, hasObstacle: false });
   });
 });
+
+describe("follow-up field errors", () => {
+  const errorAt = (selector: string): string | null | undefined => {
+    const errorId = container.querySelector(selector)?.getAttribute("aria-describedby")?.split(" ").at(-1);
+    return errorId ? document.getElementById(errorId)?.textContent : null;
+  };
+
+  it.each([
+    ["Program", () => { mountProgram(); fillProgramRequiredFields(); }],
+    ["non-Program", () => { mountRelationship(); fillRelationshipRequiredFields(); }],
+  ])("%s: 80/120 is refused before the review opens", (_name, prepare) => {
+    prepare();
+    setValue("#followup-weight", "70");
+    setValue("#followup-systolic", "80");
+    setValue("#followup-diastolic", "120");
+    openReview();
+
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(errorAt("#followup-systolic")).toBe("ความดันตัวบนต้องมากกว่าความดันตัวล่าง");
+    expect(document.activeElement).toBe(container.querySelector("#followup-systolic"));
+    expect(container.querySelector<HTMLInputElement>("#followup-weight")?.value).toBe("70");
+
+    setValue("#followup-diastolic", "70");
+    openReview();
+    expect(container.querySelector("dialog")).not.toBeNull();
+  });
+
+  it("refuses “เกิดอะไรขึ้นบ้าง?” with only spaces before the review opens, and keeps the text as typed", () => {
+    mountProgram();
+    fillProgramRequiredFields();
+    setValue("#followup-reflection", "   ");
+    openReview();
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(errorAt("#followup-reflection")).toBe("กรุณากรอก “เกิดอะไรขึ้นบ้าง?”");
+    expect(container.querySelector<HTMLTextAreaElement>("#followup-reflection")?.value).toBe("   ");
+  });
+
+  it("names every unanswered choice", () => {
+    mountProgram();
+    openReview();
+    for (const message of ["กรุณาเลือกว่าทำตามแผนได้หรือไม่", "กรุณาเลือกว่าปรับแผนหรือไม่", "กรุณาเลือกว่ามีอุปสรรคหรือไม่", "กรุณาเลือกสถานะของกิจกรรมนี้"]) {
+      expect(container.textContent).toContain(message);
+    }
+    chooseRadio("planAdjustedChoice", "true");
+    expect(container.textContent).not.toContain("กรุณาเลือกว่าปรับแผนหรือไม่");
+  });
+
+  it("closes the review on a field the server refuses, focuses it and keeps every value", async () => {
+    actions.createFollowupAction.mockResolvedValueOnce({
+      status: "ERROR", code: "INVALID_INPUT", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+      fieldErrors: { serviceDate: "วันที่ต้องไม่เป็นวันในอนาคต" },
+    });
+    mountRelationship();
+    fillRelationshipRequiredFields();
+    setValue("#followup-weight", "64.2");
+    openReview();
+    click("บันทึกต่อ", container.querySelector("dialog") ?? container);
+    await settle();
+
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(errorAt("#followup-service-date")).toBe("วันที่ต้องไม่เป็นวันในอนาคต");
+    expect(document.activeElement).toBe(container.querySelector("#followup-service-date"));
+    expect(container.querySelector("#followup-action-feedback")?.textContent).toContain("กรุณาแก้ช่องที่แจ้งไว้");
+    expect(container.querySelector<HTMLInputElement>("#followup-weight")?.value).toBe("64.2");
+  });
+});

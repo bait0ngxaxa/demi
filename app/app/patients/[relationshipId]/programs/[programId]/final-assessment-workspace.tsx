@@ -10,7 +10,12 @@ import { Panel } from "@/components/ui/panel";
 import { SaveWarningDialog } from "@/components/ui/save-warning-dialog";
 import { StatusBadge, type StatusVariant } from "@/components/ui/status-badge";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
-import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
+import {
+  clinicalFieldRule,
+  FormErrorSummary,
+  useFieldErrors,
+  type FieldRule,
+} from "@/components/ui/form-field-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import type { PatientFinalAssessmentProjection } from "@/modules/patient-final-assessment/services/patient-final-assessment-query-service";
 import {
@@ -21,7 +26,10 @@ import {
   type PatientFinalAssessmentActionState,
 } from "@/modules/patient-final-assessment/transport/action-state";
 import type { PatientProgramDetail } from "@/modules/patient-program/services/patient-program-query-service";
+import type { FinalAssessmentVisibleField } from "@/modules/patient-final-assessment/schemas/patient-final-assessment-schemas";
 import type { ClinicalMeasurementKind } from "@/shared/clinical/clinical-value-limits";
+import { CVD_RISK_SCORE_RANGE_MESSAGE } from "@/shared/clinical/cvd-risk-score";
+import { SERVICE_DATE_FUTURE_MESSAGE } from "@/shared/time/service-date";
 
 type MeasurementKey = keyof NonNullable<PatientFinalAssessmentProjection["finalAssessment"]>["measurements"];
 
@@ -43,6 +51,23 @@ const measurementDefinitions: readonly MeasurementDefinition[] = [
   // D7: staff-entered percentage 0-100, one decimal; not a measurement, so it keeps its own bounds.
   { key: "cvdRiskScore", label: "CVD risk score", currentLabel: "%", kind: null },
 ];
+
+const fieldRules: Partial<Record<FinalAssessmentVisibleField, FieldRule>> = {
+  serviceDate: { label: "วันที่ประเมิน", range: SERVICE_DATE_FUTURE_MESSAGE, required: "กรุณาเลือกวันที่ประเมิน" },
+  ...Object.fromEntries(
+    measurementDefinitions.map(({ key, kind, label }) => [
+      key,
+      kind === null
+        ? { label, max: 100, min: 0, range: CVD_RISK_SCORE_RANGE_MESSAGE, step: CVD_RISK_SCORE_RANGE_MESSAGE }
+        : clinicalFieldRule(kind),
+    ]),
+  ),
+};
+
+/** HbA1c and the CVD risk score do not count, as in the request schema. */
+const standaloneMeasurements = measurementDefinitions
+  .map(({ key }) => key)
+  .filter((key) => key !== "hba1c" && key !== "cvdRiskScore");
 
 function formatDateTime(value: Date): string {
   return new Intl.DateTimeFormat("th-TH", {
@@ -75,16 +100,8 @@ function ActionFeedback({
 }: {
   state: PatientFinalAssessmentActionState;
 }): React.JSX.Element | null {
-  if (state.status === "IDLE" || state.status === "NEEDS_CONFIRMATION") {
+  if (state.status !== "SUCCESS") {
     return null;
-  }
-
-  if (state.status === "ERROR") {
-    return (
-      <Alert className="mt-5" variant={state.code === "CONFLICT" ? "warning" : "danger"}>
-        {state.message}
-      </Alert>
-    );
   }
 
   return (
@@ -110,7 +127,13 @@ function FinalAssessmentForm({
   >(createPatientFinalAssessmentAction, initialPatientFinalAssessmentActionState);
 
   const formRef = useRef<HTMLFormElement>(null);
-  const rangeErrors = useClinicalRangeErrors();
+  const fieldErrors = useFieldErrors<FinalAssessmentVisibleField>({
+    atLeastOne: standaloneMeasurements,
+    bloodPressure: { systolic: "systolicBloodPressure", diastolic: "diastolicBloodPressure" },
+    formRef,
+    result: state,
+    rules: fieldRules,
+  });
 
   useEffect(() => {
     if (state.status === "SUCCESS") {
@@ -138,7 +161,16 @@ function FinalAssessmentForm({
         </p>
       </div>
 
-      <form action={action} className="mt-6" onSubmit={submitPreservingInput(action)} ref={formRef}>
+      <form
+        action={action}
+        className="mt-6"
+        onSubmit={(event) => {
+          if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+          else event.preventDefault();
+        }}
+        ref={formRef}
+        {...fieldErrors.formProps}
+      >
         <input
           name="patientHospitalRelationshipId"
           type="hidden"
@@ -150,7 +182,6 @@ function FinalAssessmentForm({
           <label className="block max-w-sm space-y-2 text-sm font-semibold text-text" htmlFor="final-assessment-service-date">
             <span>วันที่ประเมิน</span>
             <input
-              aria-describedby="final-assessment-service-date-help"
               className={inputClassName}
               defaultValue={todayServiceDate}
               id="final-assessment-service-date"
@@ -158,7 +189,9 @@ function FinalAssessmentForm({
               name="serviceDate"
               required
               type="date"
+              {...fieldErrors.inputProps("serviceDate", "final-assessment-service-date-help")}
             />
+            {fieldErrors.renderError("serviceDate")}
             <span className="block text-xs font-normal leading-5 text-text-subtle" id="final-assessment-service-date-help">
               วันที่ประเมินจริง เลือกย้อนหลังได้แต่เลือกวันในอนาคตไม่ได้
             </span>
@@ -182,15 +215,11 @@ function FinalAssessmentForm({
                     id={inputId}
                     inputMode="decimal"
                     name={measurement.key}
+                    step={measurement.kind === null ? 0.1 : "any"}
                     type="number"
-                    {...(measurement.kind === null
-                      ? { "aria-describedby": `${inputId}-help`, max: 100, min: 0, step: 0.1 }
-                      : {
-                          ...rangeErrors.inputProps(measurement.key, measurement.kind, `${inputId}-help`),
-                          step: "any",
-                        })}
+                    {...fieldErrors.inputProps(measurement.key, `${inputId}-help`)}
                   />
-                  {rangeErrors.renderError(measurement.key)}
+                  {fieldErrors.renderError(measurement.key)}
                   <span className="block text-xs font-normal leading-5 text-text-subtle" id={`${inputId}-help`}>
                     เว้นว่างได้ หากไม่มีค่ารายการนี้
                   </span>
@@ -201,6 +230,7 @@ function FinalAssessmentForm({
         </fieldset>
 
         {pending ? <Alert className="mt-5" variant="info">กำลังบันทึก Final Assessment…</Alert> : null}
+        <FormErrorSummary className="mt-5" conflict={state.status === "ERROR" && state.code === "CONFLICT"} errors={fieldErrors} />
         <ActionFeedback state={state} />
 
         <UnknownOutcomeAlert active={unknownOutcome} className="mt-5" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { patientSelfMeasurementCreateSchema } from "../schemas/patient-self-measurement-schemas";
 import {
   canDeletePatientSelfMeasurement,
-  isAcceptablePatientSelfMeasurementTime,
+  patientSelfMeasurementTimeRefusal,
 } from "./patient-self-measurement";
 
 const now = new Date("2026-10-16T05:00:00.000Z");
@@ -17,9 +17,9 @@ describe("E5 patient self-measurement rules", () => {
   });
 
   it("accepts a measurement time from the past year up to a small clock skew", () => {
-    expect(isAcceptablePatientSelfMeasurementTime(new Date(now.getTime() + 60_000), now)).toBe(true);
-    expect(isAcceptablePatientSelfMeasurementTime(new Date(now.getTime() + hours(1)), now)).toBe(false);
-    expect(isAcceptablePatientSelfMeasurementTime(new Date(now.getTime() - hours(24 * 367)), now)).toBe(false);
+    expect(patientSelfMeasurementTimeRefusal(new Date(now.getTime() + 60_000), now)).toBeNull();
+    expect(patientSelfMeasurementTimeRefusal(new Date(now.getTime() + hours(1)), now)).toBe("วันและเวลาที่วัดต้องไม่เป็นเวลาในอนาคต");
+    expect(patientSelfMeasurementTimeRefusal(new Date(now.getTime() - hours(24 * 367)), now)).toBe("วันและเวลาที่วัดต้องไม่เกิน 1 ปีย้อนหลัง");
   });
 
   it("requires at least one value within the PatientFollowup range", () => {

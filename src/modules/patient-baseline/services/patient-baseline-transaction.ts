@@ -6,6 +6,7 @@ import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { recordAuditEvent } from "@/modules/audit/services/audit-service";
 import { ConflictError, NotFoundError } from "@/shared/errors/application-error";
 
+import { assertPatientBaselineDateNotInFuture } from "../domain/patient-baseline-date";
 import {
   PATIENT_BASELINE_LOCKED_MESSAGE,
   PATIENT_BASELINE_STALE_MESSAGE,
@@ -127,6 +128,8 @@ export async function createPatientBaselineInTransaction(
   if (existing) {
     throw new ConflictError("ข้อมูลตั้งต้นของความสัมพันธ์ผู้ป่วยนี้มีอยู่แล้ว");
   }
+
+  assertPatientBaselineDateNotInFuture(input.recordedOn, now);
 
   const baseline = await transaction.patientBaseline.create({
     data: {
@@ -342,6 +345,8 @@ export async function updatePatientBaselineInTransaction(
     // Nothing to write; a resend after an unconfirmed save that already applied lands here too.
     return unchanged;
   }
+
+  assertPatientBaselineDateNotInFuture(input.recordedOn, now);
 
   // Strictly increasing, so two edits in the same millisecond still get distinct versions.
   const updatedAt = new Date(Math.max(now.getTime(), current.updatedAt.getTime() + 1));

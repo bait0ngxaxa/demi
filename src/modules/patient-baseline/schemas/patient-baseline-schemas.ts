@@ -6,8 +6,11 @@ import {
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
 import { cvdRiskScoreSchema } from "@/shared/clinical/cvd-risk-score";
+import { textMaxLengthMessage } from "@/shared/forms/field-errors";
 
 export const PATIENT_BASELINE_TEXT_MAX_LENGTH = 2_000;
+export const PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE = "คะแนนความมั่นใจต้องเป็นจำนวนเต็ม 0–10";
+const BASELINE_DATE_INVALID_MESSAGE = "กรุณาระบุวันที่ให้ถูกต้อง";
 
 export const patientBaselineRelationshipIdSchema = z.string().uuid();
 
@@ -18,21 +21,25 @@ function isValidDateOnly(value: string): boolean {
 }
 
 export const patientBaselineDateOnlySchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/u)
-  .refine(isValidDateOnly, "The Baseline recorded date is invalid");
+  .string({ error: BASELINE_DATE_INVALID_MESSAGE })
+  .regex(/^\d{4}-\d{2}-\d{2}$/u, BASELINE_DATE_INVALID_MESSAGE)
+  .refine(isValidDateOnly, BASELINE_DATE_INVALID_MESSAGE);
 
 function optionalMeasurementSchema(kind: ClinicalMeasurementKind) {
   return clinicalMeasurementSchema(kind).nullable().optional();
 }
 
-const optionalTextSchema = z
-  .string()
-  .trim()
-  .max(PATIENT_BASELINE_TEXT_MAX_LENGTH)
-  .nullable()
-  .optional()
-  .transform((value) => value?.trim() || null);
+function optionalTextSchema(label: string) {
+  const message = textMaxLengthMessage(label, PATIENT_BASELINE_TEXT_MAX_LENGTH);
+
+  return z
+    .string({ error: message })
+    .trim()
+    .max(PATIENT_BASELINE_TEXT_MAX_LENGTH, message)
+    .nullable()
+    .optional()
+    .transform((value) => value?.trim() || null);
+}
 
 /** The editable Baseline fields: create and edit take exactly the same set and rules. */
 const patientBaselineFieldsShape = {
@@ -46,14 +53,28 @@ const patientBaselineFieldsShape = {
   bloodSugarDtx: optionalMeasurementSchema("bloodSugar"),
   hba1c: optionalMeasurementSchema("hba1c"),
   cvdRiskScore: cvdRiskScoreSchema,
-  adaptationSummary: optionalTextSchema,
-  adaptationObstacles: optionalTextSchema,
-  adaptationOpportunities: optionalTextSchema,
-  confidenceScore: z.number().int().min(0).max(10).nullable().optional(),
-  confidenceImprovementPlan: optionalTextSchema,
-  summary: optionalTextSchema,
-  recommendations: optionalTextSchema,
+  adaptationSummary: optionalTextSchema("สรุปการปรับตัว"),
+  adaptationObstacles: optionalTextSchema("อุปสรรค"),
+  adaptationOpportunities: optionalTextSchema("โอกาส / ปัจจัยสนับสนุน"),
+  confidenceScore: z
+    .number({ error: PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE })
+    .int(PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE)
+    .min(0, PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE)
+    .max(10, PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE)
+    .nullable()
+    .optional(),
+  confidenceImprovementPlan: optionalTextSchema("แนวทางเพิ่มความมั่นใจ"),
+  summary: optionalTextSchema("สรุปข้อมูลตั้งต้น"),
+  recommendations: optionalTextSchema("คำแนะนำ"),
 };
+
+type PatientBaselineFieldName = keyof typeof patientBaselineFieldsShape;
+export type PatientBaselineVisibleField = Exclude<PatientBaselineFieldName, "patientHospitalRelationshipId">;
+
+/** The fields a user can see; every other posted field is built by the form. */
+export const PATIENT_BASELINE_VISIBLE_FIELDS = (
+  Object.keys(patientBaselineFieldsShape) as PatientBaselineFieldName[]
+).filter((field): field is PatientBaselineVisibleField => field !== "patientHospitalRelationshipId");
 
 function refinePatientBaselineFields(
   input: { bloodPressureSystolic?: number | null; bloodPressureDiastolic?: number | null },

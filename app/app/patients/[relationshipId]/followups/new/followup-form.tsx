@@ -16,7 +16,14 @@ import { SAVE_WARNING_BACK_LABEL, SaveWarningList } from "@/components/ui/save-w
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { dispatchFormDataPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
-import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
+import {
+  clinicalFieldRule,
+  firstFieldControl,
+  FormErrorSummary,
+  useFieldErrors,
+  type FieldRule,
+  type FormFieldErrors,
+} from "@/components/ui/form-field-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
 import { isSessionExpired } from "@/shared/errors/session-expired";
@@ -41,6 +48,15 @@ import {
   type FollowupProgressStatus,
 } from "@/modules/followups/domain/followup-definitions";
 import {
+  FOLLOWUP_ACHIEVED_DAYS_MESSAGE,
+  FOLLOWUP_CONFIDENCE_SCORE_MESSAGE,
+  FOLLOWUP_FOLLOWED_PLAN_MESSAGE,
+  FOLLOWUP_GOAL_PLAN_MESSAGE,
+  FOLLOWUP_HAS_OBSTACLE_MESSAGE,
+  FOLLOWUP_PLAN_ADJUSTED_MESSAGE,
+  FOLLOWUP_REFLECTION_REQUIRED_MESSAGE,
+} from "@/modules/followups/schemas/followup-schemas";
+import {
   initialFollowupActionState,
   type FollowupActionState,
 } from "@/modules/followups/transport/action-state";
@@ -48,6 +64,7 @@ import {
   createFollowupAction,
   createFollowupForProgramAction,
 } from "@/modules/followups/transport/server-actions";
+import { SERVICE_DATE_FUTURE_MESSAGE } from "@/shared/time/service-date";
 
 type PatientContext = {
   patientHospitalRelationshipId: string;
@@ -149,7 +166,7 @@ type FollowupFormProps = {
 };
 
 const inputClassName =
-  "min-h-12 w-full rounded-control border border-border bg-surface px-4 py-2.5 text-base font-normal text-text outline-none transition-[border-color,box-shadow] placeholder:text-text-subtle focus:border-action-primary focus:ring-4 focus:ring-focus-ring disabled:cursor-not-allowed disabled:bg-surface-muted";
+  "min-h-12 w-full rounded-control border border-border bg-surface px-4 py-2.5 text-base font-normal text-text outline-none transition-[border-color,box-shadow] placeholder:text-text-subtle focus:border-action-primary focus:ring-4 focus:ring-focus-ring disabled:cursor-not-allowed disabled:bg-surface-muted aria-invalid:border-danger aria-invalid:ring-danger";
 
 const labelClassName = "block space-y-2 text-sm font-semibold text-text";
 
@@ -206,6 +223,9 @@ function checkProgressRows(goalPlan: GoalPlanOption, progress: Record<string, Pr
   });
 }
 
+const progressStatusField = (activityCode: string): string => `progress-status-${activityCode}`;
+const progressDaysField = (activityCode: string): string => `progress-achieved-days-${activityCode}`;
+
 function latestGoalPlanId(goalPlans: readonly GoalPlanOption[]): string | null {
   return goalPlans.reduce<GoalPlanOption | null>(
     (latest, plan) => (latest === null || plan.roundNumber > latest.roundNumber ? plan : latest),
@@ -235,7 +255,7 @@ function ProgressAchievementStatus({
   return <FollowupAchievementSummary achievement={achievement} />;
 }
 
-function ActionFeedback({ state }: { state: FollowupActionState }): React.JSX.Element {
+function ActionFeedback({ errors, state }: { errors: FormFieldErrors<string>; state: FollowupActionState }): React.JSX.Element {
   return (
     <div
       aria-label="ผลการบันทึกการติดตามผล"
@@ -243,12 +263,11 @@ function ActionFeedback({ state }: { state: FollowupActionState }): React.JSX.El
       id="followup-action-feedback"
       tabIndex={-1}
     >
-      {state.status === "ERROR" ? (
-        <Alert variant={state.code === "CONFLICT" ? "warning" : "danger"}>
-          <p className="font-semibold">บันทึกการติดตามผลไม่สำเร็จ</p>
-          <p className="mt-1">{state.message}</p>
-        </Alert>
-      ) : null}
+      <FormErrorSummary
+        conflict={state.status === "ERROR" && state.code === "CONFLICT"}
+        errors={errors}
+        title="บันทึกการติดตามผลไม่สำเร็จ"
+      />
     </div>
   );
 }
@@ -284,7 +303,7 @@ function ProgressEditor({
   onChange,
   dateLabel,
   requireAll,
-  errors,
+  fieldErrors,
 }: {
   activity: GoalPlanActivityOption;
   draft: ProgressDraft;
@@ -293,10 +312,11 @@ function ProgressEditor({
   dateLabel: string;
   /** D1: a Program Follow-up records every activity. */
   requireAll: boolean;
-  errors: { status: boolean; achievedDays: boolean } | null;
+  fieldErrors: FormFieldErrors<string>;
 }): React.JSX.Element {
-  const statusErrorId = `progress-status-error-${activity.activityCode}`;
-  const daysErrorId = `progress-achieved-days-error-${activity.activityCode}`;
+  const statusField = progressStatusField(activity.activityCode);
+  const daysField = progressDaysField(activity.activityCode);
+  const daysDisabled = disabled || !draft.status || draft.status === "NOT_APPLICABLE";
 
   return (
     <li className="border-t border-border pt-5 first:border-t-0 first:pt-0">
@@ -310,8 +330,6 @@ function ProgressEditor({
         <label className={labelClassName} htmlFor={`progress-status-${activity.activityCode}`}>
           <span>สถานะความคืบหน้า{requireAll ? "" : " (ไม่บังคับ)"}</span>
           <Select
-            aria-describedby={errors?.status ? statusErrorId : undefined}
-            aria-invalid={errors?.status ? true : undefined}
             aria-required={requireAll ? true : undefined}
             disabled={disabled}
             id={`progress-status-${activity.activityCode}`}
@@ -324,6 +342,7 @@ function ProgressEditor({
               });
             }}
             value={draft.status}
+            {...fieldErrors.inputProps(statusField)}
           >
             <option value="">กรุณาเลือกสถานะ</option>
             {FOLLOWUP_PROGRESS_STATUS_VALUES.map((status) => (
@@ -332,19 +351,13 @@ function ProgressEditor({
               </option>
             ))}
           </Select>
-          {errors?.status ? (
-            <span className="block text-sm font-normal text-danger" id={statusErrorId}>
-              กรุณาเลือกสถานะของกิจกรรมนี้
-            </span>
-          ) : null}
+          {fieldErrors.renderError(statusField)}
         </label>
         <label className={labelClassName} htmlFor={`progress-achieved-days-${activity.activityCode}`}>
           <span>จำนวนวันที่ทำได้ (0–{FOLLOWUP_ACHIEVED_DAYS_MAX} วัน)</span>
           <input
-            aria-describedby={errors?.achievedDays ? daysErrorId : undefined}
-            aria-invalid={errors?.achievedDays ? true : undefined}
             className={inputClassName}
-            disabled={disabled || !draft.status || draft.status === "NOT_APPLICABLE"}
+            disabled={daysDisabled}
             id={`progress-achieved-days-${activity.activityCode}`}
             inputMode="numeric"
             max={FOLLOWUP_ACHIEVED_DAYS_MAX}
@@ -354,12 +367,9 @@ function ProgressEditor({
             step={1}
             type="number"
             value={draft.achievedDays}
+            {...(daysDisabled ? {} : fieldErrors.inputProps(daysField))}
           />
-          {errors?.achievedDays ? (
-            <span className="block text-sm font-normal text-danger" id={daysErrorId}>
-              กรุณากรอกจำนวนวันที่ทำได้ 0–{FOLLOWUP_ACHIEVED_DAYS_MAX} วัน
-            </span>
-          ) : null}
+          {daysDisabled ? null : fieldErrors.renderError(daysField)}
           <span className="text-xs font-normal leading-5 text-text-muted">
             นับในช่วง 7 วันก่อน{dateLabel} เทียบกับเป้าหมาย {activity.targetDays} วัน/สัปดาห์
           </span>
@@ -414,7 +424,6 @@ export function FollowupForm({
   const formRef = useRef<HTMLFormElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const reviewValidationTargetRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null);
-  const reportReviewValidationRef = useRef(false);
   const actionStateRef = useRef<FollowupActionState>(initialFollowupActionState);
   const [submissionLocked, setSubmissionLocked] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -460,7 +469,8 @@ export function FollowupForm({
     }
 
     if (actionStateRef.current.status === "ERROR") {
-      return document.getElementById("followup-action-feedback");
+      return firstFieldControl(formRef.current, Object.keys(actionStateRef.current.fieldErrors ?? {})) ??
+        document.getElementById("followup-action-feedback");
     }
 
     return actionStateRef.current.status === "SUCCESS"
@@ -468,21 +478,10 @@ export function FollowupForm({
       : saveButtonRef.current;
   }
 
-  useEffect(() => {
-    if (reviewOpen || !reportReviewValidationRef.current) {
-      return;
-    }
-
-    reportReviewValidationRef.current = false;
-    formRef.current?.reportValidity();
-  }, [reviewOpen]);
-
   const [appointmentId, setAppointmentId] = useState(selectedAppointmentId ?? "");
   // D2: a Program Follow-up always reports on a plan; default to the Program's latest one.
   const defaultGoalPlanId = selectedGoalPlanId ?? (scope.kind === "program" ? latestGoalPlanId(goalPlans) : null);
   const [goalPlanId, setGoalPlanId] = useState(defaultGoalPlanId ?? "");
-  const [progressErrorsVisible, setProgressErrorsVisible] = useState(false);
-  const rangeErrors = useClinicalRangeErrors();
   const [weight, setWeight] = useState("");
   const [waistCircumference, setWaistCircumference] = useState("");
   const [systolicBloodPressure, setSystolicBloodPressure] = useState("");
@@ -569,6 +568,69 @@ export function FollowupForm({
     ? computeFollowupAchievement(serializedProgress, selectedGoalPlan.items)
     : null;
   const serviceDateLabel = programId ? "วันที่ติดตาม" : "วันที่ให้บริการ";
+  const rules: Record<string, FieldRule> = {
+    serviceDate: {
+      label: serviceDateLabel,
+      range: SERVICE_DATE_FUTURE_MESSAGE,
+      required: `กรุณาเลือก${serviceDateLabel}`,
+    },
+    appointmentId: { label: "นัดหมายที่อ้างอิง" },
+    sourceGoalPlanId: {
+      label: "แผนสุขภาพที่อ้างอิง",
+      ...(programId ? { required: FOLLOWUP_GOAL_PLAN_MESSAGE } : {}),
+    },
+    weight: clinicalFieldRule("weight"),
+    waistCircumference: clinicalFieldRule("waistCircumference"),
+    systolicBloodPressure: clinicalFieldRule("systolicBloodPressure"),
+    diastolicBloodPressure: clinicalFieldRule("diastolicBloodPressure"),
+    bloodSugar: clinicalFieldRule("bloodSugar"),
+    planAdjusted: { label: "การปรับแผน", required: FOLLOWUP_PLAN_ADJUSTED_MESSAGE },
+    hasObstacle: { label: "อุปสรรค", required: FOLLOWUP_HAS_OBSTACLE_MESSAGE },
+    generalNote: { label: "หมายเหตุทั่วไป" },
+    ...(hasObstacle === "true" ? { obstacleNote: { label: "รายละเอียดอุปสรรค" } } : {}),
+    ...(programId
+      ? {
+          heightCm: clinicalFieldRule("height"),
+          followedPlan: { label: "การทำตามแผน", required: FOLLOWUP_FOLLOWED_PLAN_MESSAGE },
+          reflectionNote: { label: "เกิดอะไรขึ้นบ้าง?", required: FOLLOWUP_REFLECTION_REQUIRED_MESSAGE },
+          expertAdvice: { label: "คำแนะนำจากผู้เชี่ยวชาญ" },
+        }
+      : {
+          confidenceScore: {
+            label: "คะแนนความมั่นใจ",
+            max: 10,
+            min: 0,
+            range: FOLLOWUP_CONFIDENCE_SCORE_MESSAGE,
+            step: FOLLOWUP_CONFIDENCE_SCORE_MESSAGE,
+          },
+          reflectionNote: { label: "สิ่งที่ต้องการสะท้อน" },
+          confidencePlan: { label: "แผนต่อเนื่อง" },
+        }),
+    ...Object.fromEntries(
+      progressChecks.flatMap(({ activityCode }) => [
+        [progressStatusField(activityCode), { label: "สถานะความคืบหน้า" }],
+        [progressDaysField(activityCode), {
+          label: "จำนวนวันที่ทำได้",
+          range: FOLLOWUP_ACHIEVED_DAYS_MESSAGE,
+          required: FOLLOWUP_ACHIEVED_DAYS_MESSAGE,
+          step: FOLLOWUP_ACHIEVED_DAYS_MESSAGE,
+        }],
+      ]),
+    ),
+  };
+  const fieldErrors = useFieldErrors<string>({
+    bloodPressure: { systolic: "systolicBloodPressure", diastolic: "diastolicBloodPressure" },
+    // D1: a Program Follow-up reports every activity of its plan.
+    check: () => requireAllProgress
+      ? Object.fromEntries(progressChecks.flatMap((row) => [
+          ...(row.statusMissing ? [[progressStatusField(row.activityCode), "กรุณาเลือกสถานะของกิจกรรมนี้"]] : []),
+          ...(row.achievedDaysMissing ? [[progressDaysField(row.activityCode), FOLLOWUP_ACHIEVED_DAYS_MESSAGE]] : []),
+        ]))
+      : {},
+    formRef,
+    result: state,
+    rules,
+  });
   // D2: a Program without a Goal Plan cannot record a Follow-up; the form explains instead of offering a save.
   const noGoalPlan = scope.kind === "program" && goalPlans.length === 0;
   const measurements: readonly [string, string][] = [
@@ -589,7 +651,7 @@ export function FollowupForm({
   ];
   const missingReviewMeasurements = reviewMeasurements.filter(([, value]) => value === "").map(([label]) => label);
 
-  // The browser runs native validation before this handler. Opening review never submits the form.
+  // Native validation has passed here; `validate` adds the checks across fields. Opening review never submits the form.
   function handleFormSubmit(event: FormEvent<HTMLFormElement>): void {
     if (reviewConfirmedRef.current) {
       reviewConfirmedRef.current = false;
@@ -608,17 +670,12 @@ export function FollowupForm({
       return;
     }
 
+    if (!fieldErrors.validate(event.currentTarget)) {
+      return;
+    }
+
     if (requireAllProgress && !progressComplete) {
-      setProgressErrorsVisible(true);
-      const firstIncomplete = progressChecks.find((row) => row.statusMissing || row.achievedDaysMissing);
-      const target = firstIncomplete
-        ? document.getElementById(
-            firstIncomplete.statusMissing
-              ? `progress-status-${firstIncomplete.activityCode}`
-              : `progress-achieved-days-${firstIncomplete.activityCode}`,
-          )
-        : document.getElementById("followup-goal-plan");
-      target?.focus();
+      document.getElementById("followup-goal-plan")?.focus();
       return;
     }
 
@@ -649,7 +706,6 @@ export function FollowupForm({
     reviewValidationTargetRef.current = form.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       "input:invalid, select:invalid, textarea:invalid",
     );
-    reportReviewValidationRef.current = true;
     setSaveWarnings([]);
     setReviewOpen(false);
     return false;
@@ -746,7 +802,7 @@ export function FollowupForm({
         </div>
       ) : (
         <>
-          <form className="space-y-6 pt-8" onSubmit={handleFormSubmit} ref={formRef}>
+          <form className="space-y-6 pt-8" onSubmit={handleFormSubmit} ref={formRef} {...fieldErrors.formProps}>
             {scope.kind === "program" ? (
               <input name="patientProgramId" type="hidden" value={scope.patientProgramId} />
             ) : (
@@ -815,7 +871,9 @@ export function FollowupForm({
                     required
                     type="date"
                     value={serviceDate}
+                    {...fieldErrors.inputProps("serviceDate")}
                   />
+                  {fieldErrors.renderError("serviceDate")}
                 </label>
               </fieldset>
             </Panel>
@@ -836,6 +894,7 @@ export function FollowupForm({
                     id="followup-appointment"
                     onChange={(event) => setAppointmentId(event.target.value)}
                     value={appointmentId}
+                    {...fieldErrors.inputProps("appointmentId")}
                   >
                     <option value="">ไม่เชื่อมโยงนัดหมาย</option>
                     {appointments.map((appointment) => (
@@ -844,6 +903,7 @@ export function FollowupForm({
                       </option>
                     ))}
                   </Select>
+                  {fieldErrors.renderError("appointmentId")}
                   <span className="text-xs font-normal leading-5 text-text-muted">
                 เฉพาะนัดหมายที่เสร็จสิ้นแล้ว
                   </span>
@@ -855,7 +915,6 @@ export function FollowupForm({
                     onChange={(event) => {
                       const nextGoalPlanId = event.target.value;
                       setGoalPlanId(nextGoalPlanId);
-                      setProgressErrorsVisible(false);
                       setProgress(
                         getInitialProgress(
                           goalPlans.find((plan) => plan.goalPlanId === nextGoalPlanId) ?? null,
@@ -864,6 +923,7 @@ export function FollowupForm({
                     }}
                     required={scope.kind === "program"}
                     value={goalPlanId}
+                    {...fieldErrors.inputProps("sourceGoalPlanId")}
                   >
                     {scope.kind === "program" ? null : <option value="">ไม่เชื่อมโยงแผนสุขภาพ</option>}
                     {goalPlans.map((plan) => (
@@ -872,6 +932,7 @@ export function FollowupForm({
                       </option>
                     ))}
                   </Select>
+                  {fieldErrors.renderError("sourceGoalPlanId")}
                   <span className="text-xs font-normal leading-5 text-text-muted">
                     {scope.kind === "program"
                       ? "50 รอบล่าสุดของโปรแกรมนี้"
@@ -896,9 +957,9 @@ export function FollowupForm({
                     step="any"
                     type="number"
                     value={weight}
-                    {...rangeErrors.inputProps("weight", "weight")}
+                    {...fieldErrors.inputProps("weight")}
                   />
-                  {rangeErrors.renderError("weight")}
+                  {fieldErrors.renderError("weight")}
                 </label>
                 <label className={labelClassName} htmlFor="followup-waist">
                   <span>รอบเอว (cm)</span>
@@ -909,9 +970,9 @@ export function FollowupForm({
                     step="any"
                     type="number"
                     value={waistCircumference}
-                    {...rangeErrors.inputProps("waistCircumference", "waistCircumference")}
+                    {...fieldErrors.inputProps("waistCircumference")}
                   />
-                  {rangeErrors.renderError("waistCircumference")}
+                  {fieldErrors.renderError("waistCircumference")}
                 </label>
                 <label className={labelClassName} htmlFor="followup-systolic">
                   <span>ความดันตัวบน (mmHg)</span>
@@ -922,9 +983,9 @@ export function FollowupForm({
                     step="any"
                     type="number"
                     value={systolicBloodPressure}
-                    {...rangeErrors.inputProps("systolicBloodPressure", "systolicBloodPressure")}
+                    {...fieldErrors.inputProps("systolicBloodPressure")}
                   />
-                  {rangeErrors.renderError("systolicBloodPressure")}
+                  {fieldErrors.renderError("systolicBloodPressure")}
                 </label>
                 <label className={labelClassName} htmlFor="followup-diastolic">
                   <span>ความดันตัวล่าง (mmHg)</span>
@@ -935,9 +996,9 @@ export function FollowupForm({
                     step="any"
                     type="number"
                     value={diastolicBloodPressure}
-                    {...rangeErrors.inputProps("diastolicBloodPressure", "diastolicBloodPressure")}
+                    {...fieldErrors.inputProps("diastolicBloodPressure")}
                   />
-                  {rangeErrors.renderError("diastolicBloodPressure")}
+                  {fieldErrors.renderError("diastolicBloodPressure")}
                 </label>
                 <label className={labelClassName} htmlFor="followup-blood-sugar">
                   <span>น้ำตาลในเลือด / DTX (DTX / mg%)</span>
@@ -948,9 +1009,9 @@ export function FollowupForm({
                     step="any"
                     type="number"
                     value={bloodSugar}
-                    {...rangeErrors.inputProps("bloodSugar", "bloodSugar")}
+                    {...fieldErrors.inputProps("bloodSugar")}
                   />
-                  {rangeErrors.renderError("bloodSugar")}
+                  {fieldErrors.renderError("bloodSugar")}
                 </label>
                 {programId ? (
                   <label className={labelClassName} htmlFor="followup-height">
@@ -962,9 +1023,9 @@ export function FollowupForm({
                       step="any"
                       type="number"
                       value={heightCm}
-                      {...rangeErrors.inputProps("heightCm", "height", "followup-height-help")}
+                      {...fieldErrors.inputProps("heightCm", "followup-height-help")}
                     />
-                    {rangeErrors.renderError("heightCm")}
+                    {fieldErrors.renderError("heightCm")}
                     <span className="text-xs font-normal leading-5 text-text-muted" id="followup-height-help">
                       เติมค่าล่าสุดให้แล้ว แก้ไขได้หากวัดใหม่
                     </span>
@@ -989,10 +1050,12 @@ export function FollowupForm({
                           required
                           type="radio"
                           value={value}
+                          {...fieldErrors.inputProps("followedPlan")}
                         />
                         {label}
                       </label>
                     ))}
+                    {fieldErrors.renderError("followedPlan")}
                   </fieldset>
                   <label className={labelClassName} htmlFor="followup-reflection">
                     <span>เกิดอะไรขึ้นบ้าง?</span>
@@ -1004,7 +1067,9 @@ export function FollowupForm({
                       onChange={(event) => setReflectionNote(event.target.value)}
                       required
                       value={reflectionNote}
+                      {...fieldErrors.inputProps("reflectionNote")}
                     />
+                    {fieldErrors.renderError("reflectionNote")}
                   </label>
                   <label className={labelClassName} htmlFor="followup-expert-advice">
                     <span>คำแนะนำจากผู้เชี่ยวชาญ (ไม่บังคับ)</span>
@@ -1015,7 +1080,9 @@ export function FollowupForm({
                       maxLength={1_000}
                       onChange={(event) => setExpertAdvice(event.target.value)}
                       value={expertAdvice}
+                      {...fieldErrors.inputProps("expertAdvice")}
                     />
+                    {fieldErrors.renderError("expertAdvice")}
                   </label>
                 </div>
               </Panel>
@@ -1036,17 +1103,13 @@ export function FollowupForm({
                 </div>
                 <ul className="mt-6 space-y-5">
                   {selectedGoalPlan.items.map((activity) => {
-                    const check = progressChecks.find((row) => row.activityCode === activity.activityCode);
-
                     return (
                       <ProgressEditor
                         activity={activity}
                         dateLabel={serviceDateLabel}
                         disabled={busy || state.status === "SUCCESS"}
                         draft={progress[activity.activityCode] ?? { status: "", achievedDays: "", note: "" }}
-                        errors={requireAllProgress && progressErrorsVisible && check
-                          ? { status: check.statusMissing, achievedDays: check.achievedDaysMissing }
-                          : null}
+                        fieldErrors={fieldErrors}
                         key={activity.activityCode}
                         onChange={(draft) =>
                           setProgress((current) => ({ ...current, [activity.activityCode]: draft }))
@@ -1079,10 +1142,12 @@ export function FollowupForm({
                         required
                         type="radio"
                         value={value}
+                        {...fieldErrors.inputProps("planAdjusted")}
                       />
                       {label}
                     </label>
                   ))}
+                  {fieldErrors.renderError("planAdjusted")}
                   {planAdjusted === "true" ? (
                     <p className="text-sm leading-6 text-text-muted">
                       {scope.kind === "program"
@@ -1103,10 +1168,12 @@ export function FollowupForm({
                         required
                         type="radio"
                         value={value}
+                        {...fieldErrors.inputProps("hasObstacle")}
                       />
                       {label}
                     </label>
                   ))}
+                  {fieldErrors.renderError("hasObstacle")}
                   {hasObstacle === "true" ? (
                     <label className={labelClassName} htmlFor="followup-obstacle-note">
                       <span>รายละเอียดอุปสรรค (ไม่บังคับ)</span>
@@ -1117,7 +1184,9 @@ export function FollowupForm({
                         onChange={(event) => setObstacleNote(event.target.value)}
                         placeholder="อุปสรรคที่พบ"
                         value={obstacleNote}
+                        {...fieldErrors.inputProps("obstacleNote")}
                       />
+                      {fieldErrors.renderError("obstacleNote")}
                     </label>
                   ) : null}
                 </fieldset>
@@ -1136,13 +1205,13 @@ export function FollowupForm({
                   <input
                     className={inputClassName}
                     id="followup-confidence-score"
-                    max={10}
-                    min={0}
                     onChange={(event) => setConfidenceScore(event.target.value)}
                     step={1}
                     type="number"
                     value={confidenceScore}
+                    {...fieldErrors.inputProps("confidenceScore")}
                   />
+                  {fieldErrors.renderError("confidenceScore")}
                 </label>
                 </>
                 )}
@@ -1156,7 +1225,9 @@ export function FollowupForm({
                     onChange={(event) => setReflectionNote(event.target.value)}
                     placeholder="สิ่งที่ผู้ป่วยหรือทีมต้องการสะท้อนในรอบนี้"
                     value={reflectionNote}
+                    {...fieldErrors.inputProps("reflectionNote")}
                   />
+                  {fieldErrors.renderError("reflectionNote")}
                 </label>
                 )}
                 {programId ? null : (
@@ -1169,7 +1240,9 @@ export function FollowupForm({
                     onChange={(event) => setConfidencePlan(event.target.value)}
                     placeholder="แผนหรือสิ่งที่ต้องการติดตามต่อ"
                     value={confidencePlan}
+                    {...fieldErrors.inputProps("confidencePlan")}
                   />
+                  {fieldErrors.renderError("confidencePlan")}
                 </label>
                 )}
                 <label className={`${labelClassName} sm:col-span-2`} htmlFor="followup-general-note">
@@ -1181,7 +1254,9 @@ export function FollowupForm({
                     onChange={(event) => setGeneralNote(event.target.value)}
                     placeholder="บันทึกทั่วไปที่จำเป็น"
                     value={generalNote}
+                    {...fieldErrors.inputProps("generalNote")}
                   />
+                  {fieldErrors.renderError("generalNote")}
                 </label>
               </fieldset>
             </Panel>
@@ -1209,7 +1284,7 @@ export function FollowupForm({
                   <dd className="mt-1 font-semibold text-text">กรอกแล้ว {measurementCount} รายการ</dd>
                 </div>
               </dl>
-              <ActionFeedback state={state} />
+              <ActionFeedback errors={fieldErrors} state={state} />
               <UnknownOutcomeAlert active={unknownOutcome} className="mt-5" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
               {state.status === "SUCCESS" ? (
                 <Alert className="mt-5" variant="success">บันทึกแล้ว กำลังเปิดรายการที่บันทึก...</Alert>

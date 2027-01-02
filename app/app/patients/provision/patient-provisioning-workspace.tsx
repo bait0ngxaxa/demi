@@ -64,6 +64,7 @@ import {
 } from "@/modules/patient-provisioning/transport/action-state";
 import { downloadPatientImportFailedRows } from "@/modules/patient-provisioning/transport/patient-import-failed-rows-client";
 import { SESSION_EXPIRED_MESSAGE, isSessionExpired } from "@/shared/errors/session-expired";
+import { toServiceDateOnly } from "@/shared/time/service-date";
 
 import { PatientImportPolicyDialog } from "./patient-import-policy-dialog";
 
@@ -1420,6 +1421,7 @@ export function PatientProvisioningWorkspace({
                     aria-describedby="patient-import-effective-date-help"
                     disabled={previewPending || importLocked}
                     id={PATIENT_IMPORT_EFFECTIVE_DATE_INPUT_ID}
+                    max={toServiceDateOnly(new Date())}
                     name="effectiveDate"
                     onChange={(event) => changeEffectiveDate(event.target.value)}
                     type="date"

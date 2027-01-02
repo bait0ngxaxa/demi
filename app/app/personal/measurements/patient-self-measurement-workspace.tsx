@@ -10,13 +10,14 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input, inputClassName } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
-import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
+import { clinicalFieldRule, FormErrorSummary, useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PatientSelfSessionExpiredAlert } from "../patient-self-session-expired-alert";
 import {
   PATIENT_SELF_MEASUREMENT_BLOOD_SUGAR_UNIT,
 } from "@/modules/patient-self-measurements/domain/patient-self-measurement";
 import type { OwnPatientSelfMeasurement } from "@/modules/patient-self-measurements/services/patient-self-measurement-service";
+import type { PatientSelfMeasurementVisibleField } from "@/modules/patient-self-measurements/schemas/patient-self-measurement-schemas";
 import type { ClinicalMeasurementKind } from "@/shared/clinical/clinical-value-limits";
 import {
   createOwnPatientSelfMeasurementAction,
@@ -35,6 +36,13 @@ const NUMBER_FIELDS = [
   { name: "diastolicBloodPressure", kind: "diastolicBloodPressure", label: "ความดันตัวล่าง (mmHg)", step: "1" },
 ] as const satisfies readonly { name: string; kind: ClinicalMeasurementKind; label: string; step: string }[];
 
+const FIELD_RULES: Partial<Record<PatientSelfMeasurementVisibleField, FieldRule>> = {
+  measuredAt: { label: "วันและเวลาที่วัด", required: "กรุณาเลือกวันและเวลาที่วัด" },
+  ...Object.fromEntries(NUMBER_FIELDS.map(({ kind, name }) => [name, clinicalFieldRule(kind)])),
+  note: { label: "บันทึกเพิ่มเติม" },
+};
+const VALUE_FIELDS = NUMBER_FIELDS.map(({ name }) => name);
+
 function submissionPayloadSignature(formData: FormData): string {
   return JSON.stringify(
     Array.from(formData.entries())
@@ -50,7 +58,6 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
   onAttentionChange: (requiresAttention: boolean) => void;
 }): React.JSX.Element {
   const prefix = useId();
-  const rangeErrors = useClinicalRangeErrors();
   const nextSubmissionId = useRef(0);
   const activeSubmissionId = useRef<number | null>(null);
   const [currentSubmissionId, setCurrentSubmissionId] = useState<number | null>(null);
@@ -79,6 +86,13 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
     }
   }, []);
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useMutationActionState(trackedAction, idle);
+  const fieldErrors = useFieldErrors<PatientSelfMeasurementVisibleField>({
+    atLeastOne: VALUE_FIELDS,
+    bloodPressure: { systolic: "systolicBloodPressure", diastolic: "diastolicBloodPressure" },
+    formRef,
+    result: state,
+    rules: FIELD_RULES,
+  });
   const currentOutcome = currentSubmissionId === null || (
     settledResult?.submissionId === currentSubmissionId && settledResult.result === state
   );
@@ -125,6 +139,10 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
         event.preventDefault();
         return;
       }
+      if (!fieldErrors.validate(event.currentTarget)) {
+        event.preventDefault();
+        return;
+      }
       const requestId = ++nextSubmissionId.current;
       activeSubmissionId.current = requestId;
       setCurrentSubmissionId(requestId);
@@ -132,7 +150,8 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       requestInFlight.current = true;
       onSubmissionStart();
       submitPreservingInput(action)(event);
-    }} onChange={(event) => {
+    }} {...fieldErrors.formProps} onChange={(event) => {
+      fieldErrors.formProps.onChange(event);
       setDraftSignature(submissionPayloadSignature(new FormData(event.currentTarget)));
     }} ref={formRef}>
       <input name="submissionNonce" type="hidden" value={nonce} />
@@ -140,15 +159,16 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       <fieldset className="space-y-4" disabled={pending || unknownOutcome}>
         <div className="space-y-2">
           <label className="block text-sm font-medium" htmlFor={`${prefix}-time`}>วันและเวลาที่วัด</label>
-          <Input defaultValue={defaultMeasuredAt} id={`${prefix}-time`} name="measuredAt" required type="datetime-local" />
-          <p className="text-sm text-text-muted">ไม่เกินเวลาปัจจุบัน</p>
+          <Input defaultValue={defaultMeasuredAt} id={`${prefix}-time`} name="measuredAt" required type="datetime-local" {...fieldErrors.inputProps("measuredAt", `${prefix}-time-help`)} />
+          {fieldErrors.renderError("measuredAt")}
+          <p className="text-sm text-text-muted" id={`${prefix}-time-help`}>ไม่เกินเวลาปัจจุบัน</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {NUMBER_FIELDS.map((field) => (
             <div className="space-y-2" key={field.name}>
               <label className="block text-sm font-medium" htmlFor={`${prefix}-${field.name}`}>{field.label}</label>
-              <Input id={`${prefix}-${field.name}`} inputMode="decimal" name={field.name} step={field.step} type="number" {...rangeErrors.inputProps(field.name, field.kind)} />
-              {rangeErrors.renderError(field.name)}
+              <Input id={`${prefix}-${field.name}`} inputMode="decimal" name={field.name} step={field.step} type="number" {...fieldErrors.inputProps(field.name)} />
+              {fieldErrors.renderError(field.name)}
               {field.name === "bloodSugar" ? (
                 <p className="text-sm text-text-muted">กรอกค่าหน่วย mg/dL เท่านั้น ถ้าเครื่องแสดง mmol/L ให้สอบถามเจ้าหน้าที่</p>
               ) : null}
@@ -157,11 +177,16 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
         </div>
         <div className="space-y-2">
           <label className="block text-sm font-medium" htmlFor={`${prefix}-note`}>บันทึกเพิ่มเติม (ไม่บังคับ)</label>
-          <textarea className={`${inputClassName} py-3`} id={`${prefix}-note`} maxLength={1000} name="note" rows={3} />
+          <textarea className={`${inputClassName} py-3`} id={`${prefix}-note`} maxLength={1000} name="note" rows={3} {...fieldErrors.inputProps("note")} />
+          {fieldErrors.renderError("note")}
         </div>
       </fieldset>
       <p className="text-sm text-text-muted">กรอกอย่างน้อยหนึ่งค่า</p>
-      {currentError ? currentError.loginHref ? <PatientSelfSessionExpiredAlert href={currentError.loginHref} message={currentError.message} /> : <Alert role="alert" variant="danger">{currentError.message}</Alert> : null}
+      {currentError?.loginHref ? (
+        <PatientSelfSessionExpiredAlert href={currentError.loginHref} message={currentError.message} />
+      ) : currentError || !fieldErrors.fromServer ? (
+        <FormErrorSummary errors={fieldErrors} />
+      ) : null}
       {currentSuccess || nonceConsumed ? (
         <div role="status">
           <Alert role="none" variant="success">

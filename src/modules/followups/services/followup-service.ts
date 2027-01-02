@@ -28,10 +28,11 @@ import {
   ConflictError,
   ForbiddenError,
   InfrastructureError,
+  FieldValidationError,
   ValidationError,
 } from "@/shared/errors/application-error";
 import { confirmedWarningsMetadata } from "@/shared/save-warnings/save-warning";
-import { isServiceDateAfter, serviceDateToUtcDate } from "@/shared/time/service-date";
+import { isServiceDateAfter, SERVICE_DATE_FUTURE_MESSAGE, serviceDateToUtcDate } from "@/shared/time/service-date";
 
 import type { FollowupProgressStatus } from "../domain/followup-definitions";
 import {
@@ -406,7 +407,7 @@ async function createInTransaction(
   }
 
   if (isServiceDateAfter(normalized.serviceDate, now)) {
-    throw new ValidationError("The Follow-up service date cannot be in the future");
+    throw new FieldValidationError("serviceDate", SERVICE_DATE_FUTURE_MESSAGE);
   }
 
   if (normalized.appointmentId) {

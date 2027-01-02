@@ -18,6 +18,8 @@ vi.mock("@/modules/patient-baseline/transport/server-actions", () => ({
   createPatientBaselineAction: mocks.create,
 }));
 
+import { toServiceDateOnly } from "@/shared/time/service-date";
+
 import { PatientBaselineForm } from "../../../../app/app/patients/[relationshipId]/baseline/baseline-form";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
@@ -311,5 +313,50 @@ describe("Patient Baseline review dialog", () => {
     expect(mocks.create.mock.calls[1][1]).toBe(mocks.create.mock.calls[0][1]);
     expect(dialog()?.textContent).toContain("ตรวจสอบผลของรายการ");
     expect(button("ตรวจสอบผลของรายการ", dialog() ?? container).disabled).toBe(false);
+  });
+});
+
+describe("Patient Baseline field errors", () => {
+  const errorAt = (id: string): string | null | undefined => {
+    const errorId = field(id).getAttribute("aria-describedby");
+    return errorId ? document.getElementById(errorId)?.textContent : null;
+  };
+
+  it("refuses 80/120 before the review opens", async () => {
+    await type("baseline-weight", "68");
+    await type("baseline-blood-pressure-systolic", "80");
+    await type("baseline-blood-pressure-diastolic", "120");
+    await openReview();
+    expect(dialog()).toBeNull();
+    expect(errorAt("baseline-blood-pressure-systolic")).toBe("ความดันตัวบนต้องมากกว่าความดันตัวล่าง");
+    expect(document.activeElement).toBe(field("baseline-blood-pressure-systolic"));
+    expect(field("baseline-weight").value).toBe("68");
+  });
+
+  it("refuses tomorrow in Bangkok before the review opens and accepts today", async () => {
+    const today = (field("baseline-recorded-on") as HTMLInputElement).max;
+    expect(today).toBe(toServiceDateOnly(new Date()));
+    await type("baseline-recorded-on", toServiceDateOnly(new Date(Date.parse(`${today}T12:00:00+07:00`) + 86_400_000)));
+    await openReview();
+    expect(dialog()).toBeNull();
+    expect(errorAt("baseline-recorded-on")).toBe("วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต");
+
+    await type("baseline-recorded-on", today);
+    await openReview();
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("closes the review on a field the server refuses, focuses it and keeps every value", async () => {
+    mocks.create.mockResolvedValue({
+      status: "ERROR", code: "INVALID_INPUT", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+      fieldErrors: { recordedOn: "วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต" },
+    });
+    await type("baseline-weight", "68");
+    await openReview();
+    await confirm();
+    expect(dialog()).toBeNull();
+    expect(errorAt("baseline-recorded-on")).toBe("วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต");
+    expect(document.activeElement).toBe(field("baseline-recorded-on"));
+    expect(field("baseline-weight").value).toBe("68");
   });
 });

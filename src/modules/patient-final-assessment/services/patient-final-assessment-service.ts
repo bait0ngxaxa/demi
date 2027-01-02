@@ -16,10 +16,11 @@ import {
   ForbiddenError,
   InfrastructureError,
   NotFoundError,
+  FieldValidationError,
   ValidationError,
 } from "@/shared/errors/application-error";
 import { confirmedWarningsMetadata } from "@/shared/save-warnings/save-warning";
-import { isServiceDateAfter, serviceDateToUtcDate } from "@/shared/time/service-date";
+import { isServiceDateAfter, SERVICE_DATE_FUTURE_MESSAGE, serviceDateToUtcDate } from "@/shared/time/service-date";
 
 import {
   patientFinalAssessmentCreateRequestSchema,
@@ -153,7 +154,7 @@ async function createInTransaction(
   const normalized = normalizeInput(input);
 
   if (isServiceDateAfter(normalized.serviceDate, now)) {
-    throw new ValidationError("The Final Assessment service date cannot be in the future");
+    throw new FieldValidationError("serviceDate", SERVICE_DATE_FUTURE_MESSAGE);
   }
 
   const locked = await lockActivePatientProgram(

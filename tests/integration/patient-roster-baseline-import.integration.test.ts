@@ -1000,7 +1000,7 @@ describe("Patient roster import (template v2, new patients only) PostgreSQL work
         hospital.id,
         await readTemplateCandidates(hospital, [...changedExisting, ...appended]),
         importDependencies(),
-        { effectiveDate: "2026-09-01" },
+        { effectiveDate: "2026-08-20" },
       );
 
       expect(secondSummary).toMatchObject({

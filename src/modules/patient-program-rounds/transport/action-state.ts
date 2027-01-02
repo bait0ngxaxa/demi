@@ -1,4 +1,7 @@
+import type { FieldErrors } from "@/shared/forms/field-errors";
 import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
+
+import type { RoundVitalsVisibleField } from "../schemas/round-schemas";
 
 export type PatientProgramRoundActionErrorCode =
   | "INVALID_INPUT"
@@ -15,6 +18,7 @@ export type PatientProgramRoundActionState =
       status: "ERROR";
       code: PatientProgramRoundActionErrorCode;
       message: string;
+      fieldErrors?: FieldErrors<RoundVitalsVisibleField>;
     }
   | {
       status: "SUCCESS";

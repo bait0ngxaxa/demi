@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ConflictError, ForbiddenError } from "@/shared/errors/application-error";
+import { ConflictError, FieldValidationError, ForbiddenError } from "@/shared/errors/application-error";
 
 const mockedActor = vi.hoisted(() => vi.fn());
 const mockedVitals = vi.hoisted(() => vi.fn());
@@ -227,3 +227,40 @@ describe("Program round Server Actions", () => {
     expect(JSON.stringify(unavailable)).not.toContain("exploded");
   });
 });
+
+describe("a refused vitals save names the field", () => {
+  it("80/120 is an error at the systolic field", async () => {
+    const state = await submitVitals({ systolicBloodPressure: "80", diastolicBloodPressure: "120" });
+    expect(state).toMatchObject({
+      status: "ERROR",
+      code: "INVALID_INPUT",
+      message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+      fieldErrors: { systolicBloodPressure: "ความดันตัวบนต้องมากกว่าความดันตัวล่าง" },
+    });
+  });
+
+  it("an unexpected form field is the system's fault, and the record holds neither its name nor a value", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const state = await submitVitals({ unknownField: "ค่าลับ", weight: "71.25" });
+    expect(state).toMatchObject({ status: "ERROR", message: expect.stringContaining("เกิดจากระบบ") });
+    expect(state).not.toHaveProperty("fieldErrors");
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/unknownField|ค่าลับ|71\.25/u);
+    log.mockRestore();
+  });
+
+  it("no values at all has its own message", async () => {
+    expect(await submitVitals({ weight: "", heightCm: "" })).toEqual({
+      status: "ERROR", code: "INVALID_INPUT", message: "กรอกค่าอย่างน้อย 1 รายการ",
+    });
+  });
+
+  it("passes the service's refusal of one field through", async () => {
+    mockedVitals.mockRejectedValueOnce(new FieldValidationError("serviceDate", "วันที่ต้องไม่เป็นวันในอนาคต"));
+    expect(await submitVitals({})).toMatchObject({ fieldErrors: { serviceDate: "วันที่ต้องไม่เป็นวันในอนาคต" } });
+  });
+});
+
+function submitVitals(fields: Record<string, string>) {
+  return recordPatientProgramRoundVitalsAction(initialPatientProgramRoundActionState, vitalsForm(fields));
+}

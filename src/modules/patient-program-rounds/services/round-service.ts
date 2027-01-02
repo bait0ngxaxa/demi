@@ -20,6 +20,7 @@ import {
   ConflictError,
   ForbiddenError,
   InfrastructureError,
+  FieldValidationError,
   ValidationError,
 } from "@/shared/errors/application-error";
 import {
@@ -27,7 +28,7 @@ import {
   isBloodPressureOrderValid,
 } from "@/shared/clinical/clinical-value-limits";
 import { confirmedWarningsMetadata } from "@/shared/save-warnings/save-warning";
-import { isServiceDateAfter, serviceDateToUtcDate } from "@/shared/time/service-date";
+import { isServiceDateAfter, SERVICE_DATE_FUTURE_MESSAGE, serviceDateToUtcDate } from "@/shared/time/service-date";
 
 import {
   GUIDELINE_ROUND_COUNT,
@@ -241,6 +242,7 @@ type PersistedRoundVitals = Prisma.PatientProgramRoundVitalsGetPayload<{
  * A write that merges into the round's existing row keeps systolic above diastolic, also when
  * one of the two was recorded earlier. `written` holds only the fields the write sets.
  */
+/** The error is at a value the user just entered. When the other value was recorded earlier, the message names it. */
 function assertMergedBloodPressureOrder(
   existing: PersistedRoundVitals,
   written: Partial<Record<VitalsMeasurement, number | null>>,
@@ -250,9 +252,20 @@ function assertMergedBloodPressureOrder(
   const diastolic =
     "diastolicBloodPressure" in written ? written.diastolicBloodPressure : existing.diastolicBloodPressure;
 
-  if (!isBloodPressureOrderValid(systolic, diastolic)) {
-    throw new ValidationError(BLOOD_PRESSURE_ORDER_MESSAGE);
+  if (isBloodPressureOrderValid(systolic, diastolic)) {
+    return;
   }
+
+  if (!("systolicBloodPressure" in written)) {
+    throw new FieldValidationError("diastolicBloodPressure", "ความดันตัวล่างต้องน้อยกว่าความดันตัวบนที่บันทึกไว้แล้ว");
+  }
+
+  throw new FieldValidationError(
+    "systolicBloodPressure",
+    "diastolicBloodPressure" in written
+      ? BLOOD_PRESSURE_ORDER_MESSAGE
+      : "ความดันตัวบนต้องมากกว่าความดันตัวล่างที่บันทึกไว้แล้ว",
+  );
 }
 
 function hasSameVitals(
@@ -546,7 +559,7 @@ async function recordVitalsInTransaction(
   now: Date,
 ): Promise<PatientProgramRoundVitalsResult> {
   if (isServiceDateAfter(input.serviceDate, now)) {
-    throw new ValidationError("The round service date cannot be in the future");
+    throw new FieldValidationError("serviceDate", SERVICE_DATE_FUTURE_MESSAGE);
   }
 
   const programId = input.patientProgramId.toLowerCase();

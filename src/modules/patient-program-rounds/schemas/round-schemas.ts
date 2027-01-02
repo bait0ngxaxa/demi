@@ -7,6 +7,7 @@ import {
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
 import { oneDecimalPercentSchema } from "@/shared/clinical/cvd-risk-score";
+import { addFormIssue, AT_LEAST_ONE_VALUE_MESSAGE, textMaxLengthMessage } from "@/shared/forms/field-errors";
 import { confirmWarningsSchema } from "@/shared/save-warnings/save-warning";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
@@ -26,11 +27,13 @@ function optionalMeasurementSchema(kind: ClinicalMeasurementKind) {
 }
 
 /** Trimmed optional text; blank becomes null. */
-function optionalTrimmedText(maxLength: number) {
+function optionalTrimmedText(maxLength: number, label: string) {
+  const message = textMaxLengthMessage(label, maxLength);
+
   return z
-    .string()
+    .string({ error: message })
     .trim()
-    .max(maxLength)
+    .max(maxLength, message)
     .nullable()
     .optional()
     .transform((value) => value?.trim() || null);
@@ -45,13 +48,22 @@ const vitalsMeasurementFieldNames = [
   "bloodSugar",
 ] as const;
 
+/** The fields of the vitals form a user can see; every other posted field is built by the form. */
+export const ROUND_VITALS_VISIBLE_FIELDS = [
+  "serviceDate",
+  ...vitalsMeasurementFieldNames,
+  "preferredName",
+  "occupation",
+] as const;
+export type RoundVitalsVisibleField = (typeof ROUND_VITALS_VISIBLE_FIELDS)[number];
+
 /**
  * SR-D12: round 1 also captures the preferred name and, when still empty, the occupation of the
  * hospital profile. `profileVersion` is the optimistic concurrency token (null = no profile row yet).
  */
 const roundProfileFieldsSchema = z.object({
-  preferredName: optionalTrimmedText(ROUND_PREFERRED_NAME_MAX_LENGTH),
-  occupation: optionalTrimmedText(ROUND_OCCUPATION_MAX_LENGTH),
+  preferredName: optionalTrimmedText(ROUND_PREFERRED_NAME_MAX_LENGTH, "ชื่อที่อยากให้เรียก"),
+  occupation: optionalTrimmedText(ROUND_OCCUPATION_MAX_LENGTH, "อาชีพ"),
   profileVersion: z.number().int().positive().nullable().optional(),
 });
 
@@ -73,18 +85,15 @@ export const roundVitalsRequestSchema = z
   .strict()
   .superRefine((input, context) => {
     if (!vitalsMeasurementFieldNames.some((fieldName) => input[fieldName] != null)) {
-      context.addIssue({
-        code: "custom",
-        message: "At least one round vitals measurement is required",
-        path: ["weight"],
-      });
+      addFormIssue(context, AT_LEAST_ONE_VALUE_MESSAGE);
     }
 
+    // No other round shows these fields, so this is a malformed request and not a user mistake.
     if (input.roundNumber !== 1 && (input.preferredName || input.occupation)) {
       context.addIssue({
         code: "custom",
         message: "Profile fields are captured in round 1 only",
-        path: ["preferredName"],
+        path: ["roundNumber"],
       });
     }
 
@@ -145,7 +154,7 @@ export const roundStepSkipRequestSchema = z
     roundNumber: roundNumberSchema,
     planItemId: roundPlanItemIdSchema,
     reasonCode: roundSkipReasonSchema,
-    note: optionalTrimmedText(ROUND_SKIP_NOTE_MAX_LENGTH),
+    note: optionalTrimmedText(ROUND_SKIP_NOTE_MAX_LENGTH, "รายละเอียด"),
   })
   .strict()
   .superRefine((input, context) => {

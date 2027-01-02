@@ -28,7 +28,10 @@ vi.mock("../services/patient-program-round-tool-service", () => ({
 }));
 
 import * as patientProgramRoundToolServerActions from "./patient-program-round-tool-server-actions";
-import { associatePatientProgramRoundToolArtifactAction } from "./patient-program-round-tool-server-actions";
+import {
+  associatePatientProgramRoundToolArtifactAction,
+  recordPatientProgramRoundToolDreamCardAction,
+} from "./patient-program-round-tool-server-actions";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
 const programId = "22222222-2222-4222-8222-222222222222";
@@ -117,5 +120,24 @@ describe("Patient Program round tool evidence server actions", () => {
       status: "ERROR",
       code: "CONFLICT",
     });
+  });
+});
+
+describe("a refused round tool names the field", () => {
+  const dreamCard = (fields: Record<string, string>) => {
+    const formData = new FormData();
+    for (const [name, value] of Object.entries({
+      patientProgramId: programId, roundNumber: "1", submissionNonce: artifactId, dream: "ไปทะเล", obstacle: "", weeklyGoal: "เดิน", ...fields,
+    })) formData.set(name, value);
+    return recordPatientProgramRoundToolDreamCardAction({ status: "IDLE" }, formData);
+  };
+
+  it("only spaces is an error at that field, and an unexpected field is the system's fault", async () => {
+    expect(await dreamCard({ dream: "  " })).toMatchObject({ fieldErrors: { dream: "กรุณากรอกความฝันของฉัน" } });
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await dreamCard({ unknownField: "ค่าลับ" })).toMatchObject({ message: expect.stringContaining("เกิดจากระบบ") });
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/unknownField|ค่าลับ|ไปทะเล/u);
+    log.mockRestore();
   });
 });

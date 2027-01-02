@@ -6,14 +6,16 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { inputClassName } from "@/components/ui/input";
 import { submitPreservingInput } from "@/components/ui/mutation-action-state";
-import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
+import { clinicalFieldRule, FormErrorSummary, useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { SaveWarningDialog } from "@/components/ui/save-warning-dialog";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { calculateBodyMassIndex } from "@/modules/patient-program-rounds/domain/body-mass-index";
 import type { VitalsMeasurement } from "@/modules/patient-program-rounds/domain/round-steps";
+import type { RoundVitalsVisibleField } from "@/modules/patient-program-rounds/schemas/round-schemas";
 import { recordPatientProgramRoundVitalsAction } from "@/modules/patient-program-rounds/transport/server-actions";
 import type { ClinicalMeasurementKind } from "@/shared/clinical/clinical-value-limits";
+import { SERVICE_DATE_FUTURE_MESSAGE } from "@/shared/time/service-date";
 
 import { useRoundWriteState } from "./round-writes";
 
@@ -99,12 +101,33 @@ export function RoundVitalsForm({
   const [weight, setWeight] = useState(initialValues?.weight == null ? "" : String(initialValues.weight));
   const [height, setHeight] = useState(initialValues?.heightCm != null ? String(initialValues.heightCm) : latestHeightCm === null ? "" : String(latestHeightCm));
   const bmi = calculateBodyMassIndex(parseOptionalNumber(weight), parseOptionalNumber(height));
-  const rangeErrors = useClinicalRangeErrors();
-
   const formRef = useRef<HTMLFormElement>(null);
   const fields = supplement
     ? fieldDefinitions.filter((field) => supplement.missing.includes(field.name))
     : fieldDefinitions;
+  const serviceDateLabel = patientMode ? "วันที่วัด" : "วันที่ให้บริการ";
+  const showProfileFields = profile !== null && !supplement && !patientMode;
+  const rules: Partial<Record<RoundVitalsVisibleField, FieldRule>> = Object.fromEntries(
+    fields.map((field) => [field.name, clinicalFieldRule(field.kind)]),
+  );
+  if (!supplement) {
+    rules.serviceDate = {
+      label: serviceDateLabel,
+      range: SERVICE_DATE_FUTURE_MESSAGE,
+      required: `กรุณาเลือก${serviceDateLabel}`,
+    };
+  }
+  if (showProfileFields) {
+    rules.preferredName = { label: "ชื่อที่อยากให้เรียก" };
+    if (!occupation) rules.occupation = { label: "อาชีพ" };
+  }
+  const fieldErrors = useFieldErrors<RoundVitalsVisibleField>({
+    atLeastOne: fields.map((field) => field.name),
+    bloodPressure: { systolic: "systolicBloodPressure", diastolic: "diastolicBloodPressure" },
+    formRef,
+    result: state,
+    rules,
+  });
 
   useEffect(() => {
     if (state.status === "SUCCESS") formRef.current?.reset();
@@ -120,7 +143,15 @@ export function RoundVitalsForm({
 
   return (
     <>
-    <form action={action} onSubmit={submitPreservingInput(action)} ref={formRef}>
+    <form
+      action={action}
+      onSubmit={(event) => {
+        if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+        else event.preventDefault();
+      }}
+      ref={formRef}
+      {...fieldErrors.formProps}
+    >
       <input name="patientHospitalRelationshipId" type="hidden" value={patientHospitalRelationshipId} />
       <input name="patientProgramId" type="hidden" value={patientProgramId} />
       <input name="roundNumber" type="hidden" value={roundNumber} />
@@ -142,12 +173,13 @@ export function RoundVitalsForm({
           )}
         </dl> : null}
 
-        {profile && !supplement && !patientMode ? (
+        {profile && showProfileFields ? (
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             {occupation ? null : (
               <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-1-occupation">
                 <span>อาชีพ (ยังไม่ได้บันทึก)</span>
-                <input className={inputClassName} id="round-1-occupation" maxLength={200} name="occupation" type="text" />
+                <input className={inputClassName} id="round-1-occupation" maxLength={200} name="occupation" type="text" {...fieldErrors.inputProps("occupation")} />
+                {fieldErrors.renderError("occupation")}
               </label>
             )}
             <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-1-preferred-name">
@@ -159,7 +191,9 @@ export function RoundVitalsForm({
                 maxLength={100}
                 name="preferredName"
                 type="text"
+                {...fieldErrors.inputProps("preferredName")}
               />
+              {fieldErrors.renderError("preferredName")}
             </label>
           </div>
         ) : null}
@@ -168,7 +202,7 @@ export function RoundVitalsForm({
           <input name="serviceDate" type="hidden" value={supplement.serviceDate} />
         ) : (
           <label className="mt-5 block max-w-sm space-y-2 text-sm font-semibold text-text" htmlFor={serviceDateFieldId}>
-            <span>{patientMode ? "วันที่วัด" : "วันที่ให้บริการ"}</span>
+            <span>{serviceDateLabel}</span>
             <input
               className={inputClassName}
               defaultValue={defaultServiceDate ?? todayServiceDate}
@@ -177,7 +211,9 @@ export function RoundVitalsForm({
               name="serviceDate"
               required
               type="date"
+              {...fieldErrors.inputProps("serviceDate")}
             />
+            {fieldErrors.renderError("serviceDate")}
           </label>
         )}
 
@@ -205,10 +241,10 @@ export function RoundVitalsForm({
                   readOnly={isHeight && !heightEditable}
                   step="any"
                   type="number"
-                  {...rangeErrors.inputProps(field.name, field.kind)}
+                  {...fieldErrors.inputProps(field.name)}
                   {...controlled}
                 />
-                {rangeErrors.renderError(field.name)}
+                {fieldErrors.renderError(field.name)}
                 {isHeight ? (
                   <span className="block text-xs font-normal leading-5 text-text-subtle">
                     {heightEditable
@@ -232,11 +268,7 @@ export function RoundVitalsForm({
         )}
       </fieldset>
 
-      {state.status === "ERROR" ? (
-        <Alert className="mt-5" variant={state.code === "CONFLICT" ? "warning" : "danger"}>
-          {state.message}
-        </Alert>
-      ) : null}
+      <FormErrorSummary className="mt-5" conflict={state.status === "ERROR" && state.code === "CONFLICT"} errors={fieldErrors} />
       {state.status === "SUCCESS" ? (
         <Alert className="mt-5" variant="success">
           บันทึกสัญญาณชีพแล้ว กำลังไปขั้นตอนถัดไป

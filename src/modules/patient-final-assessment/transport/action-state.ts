@@ -1,4 +1,7 @@
+import type { FieldErrors } from "@/shared/forms/field-errors";
 import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
+
+import type { FinalAssessmentVisibleField } from "../schemas/patient-final-assessment-schemas";
 
 export type PatientFinalAssessmentActionErrorCode =
   | "INVALID_INPUT"
@@ -15,6 +18,7 @@ export type PatientFinalAssessmentActionState =
       status: "ERROR";
       code: PatientFinalAssessmentActionErrorCode;
       message: string;
+      fieldErrors?: FieldErrors<FinalAssessmentVisibleField>;
     }
   | {
       status: "SUCCESS";

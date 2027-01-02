@@ -1,4 +1,7 @@
+import type { FieldErrors } from "@/shared/forms/field-errors";
 import type { NeedsConfirmationState } from "@/shared/save-warnings/save-warning";
+
+import type { FollowupVisibleField } from "../schemas/followup-schemas";
 
 export type FollowupActionState =
   | { status: "IDLE" }
@@ -7,6 +10,7 @@ export type FollowupActionState =
       status: "ERROR";
       code: "INVALID_INPUT" | "FORBIDDEN" | "CONFLICT" | "UNAVAILABLE";
       message: string;
+      fieldErrors?: FieldErrors<FollowupVisibleField>;
     }
   | {
       status: "SUCCESS";

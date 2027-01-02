@@ -4,11 +4,18 @@ import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { toFieldRefusal, type FieldErrors } from "@/shared/forms/field-errors";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import {
   getPatientSelfLoginHref,
   PATIENT_SELF_SESSION_EXPIRED_MESSAGE,
 } from "@/modules/patient-self/transport/patient-self-session";
 
+import {
+  PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS,
+  patientSelfMeasurementCreateSchema,
+  type PatientSelfMeasurementVisibleField,
+} from "../schemas/patient-self-measurement-schemas";
 import {
   createOwnPatientSelfMeasurement,
   deleteOwnPatientSelfMeasurement,
@@ -19,11 +26,17 @@ import { buildSelfMeasurementCreateInput, readSelfMeasurementId } from "./self-m
 export type PatientSelfMeasurementActionState =
   | { status: "IDLE" }
   | { status: "SUCCESS"; message: string }
-  | { status: "ERROR"; message: string; recovery: "RECOVERABLE" | "CRITICAL"; loginHref?: string };
+  | {
+      status: "ERROR";
+      message: string;
+      recovery: "RECOVERABLE" | "CRITICAL";
+      loginHref?: string;
+      fieldErrors?: FieldErrors<PatientSelfMeasurementVisibleField>;
+    };
 
 function errorMessage(error: unknown, operation: "create" | "delete", fallback: string): string {
   if (error instanceof ApplicationError) {
-    if (error.code === "VALIDATION") return "กรุณาตรวจสอบค่าที่บันทึกและวันเวลา หากบันทึกน้ำตาลให้ใช้หน่วย mg/dL (ไม่เป็นอนาคตและไม่เกิน 1 ปีย้อนหลัง)";
+    if (error.code === "VALIDATION") return "กรุณาตรวจสอบค่าที่บันทึกแล้วลองใหม่";
     if (error.code === "FORBIDDEN") return "บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลนี้";
     if (error.code === "UNAUTHENTICATED") return PATIENT_SELF_SESSION_EXPIRED_MESSAGE;
     if (error.code === "NOT_FOUND") return "ไม่พบรายการนี้";
@@ -34,6 +47,11 @@ function errorMessage(error: unknown, operation: "create" | "delete", fallback: 
 }
 
 async function errorState(error: unknown, operation: "create" | "delete", fallback: string): Promise<PatientSelfMeasurementActionState> {
+  const fieldRefusal = toFieldRefusal(error, PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS);
+  if (fieldRefusal) {
+    return { status: "ERROR", message: fieldRefusal.message, fieldErrors: fieldRefusal.fieldErrors, recovery: "RECOVERABLE" };
+  }
+
   const message = errorMessage(error, operation, fallback);
   const recovery = error instanceof ApplicationError && error.code === "VALIDATION" ? "RECOVERABLE" : "CRITICAL";
 
@@ -48,7 +66,18 @@ export async function createOwnPatientSelfMeasurementAction(
 ): Promise<PatientSelfMeasurementActionState> {
   try {
     const actor = await getProtectedApplicationActor();
-    const result = await createOwnPatientSelfMeasurement(actor, buildSelfMeasurementCreateInput(formData));
+    const input = buildSelfMeasurementCreateInput(formData);
+    const parsed = patientSelfMeasurementCreateSchema.safeParse(input);
+    if (!parsed.success) {
+      const { message, fieldErrors } = toInvalidFormRefusal(
+        "patient-self-measurements.create",
+        parsed.error,
+        PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS,
+      );
+      return { status: "ERROR", message, fieldErrors, recovery: "RECOVERABLE" };
+    }
+
+    const result = await createOwnPatientSelfMeasurement(actor, input);
     revalidatePath("/app/personal/measurements");
     return { status: "SUCCESS", message: result.outcome === "REPLAY" ? "บันทึกรายการนี้ไว้แล้ว" : "บันทึกแล้ว" };
   } catch (error: unknown) {

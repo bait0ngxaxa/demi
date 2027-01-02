@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureServerEntryExports } from "next/dist/build/webpack/loaders/next-flight-loader/action-validate";
 
-import { ConflictError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, FieldValidationError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
 
 const mockedActor = vi.hoisted(() => vi.fn());
 const mockedCreate = vi.hoisted(() => vi.fn());
@@ -20,7 +20,7 @@ vi.mock("next/cache", () => ({ revalidatePath: mockedRevalidatePath }));
 import { FollowupProgressIncompleteError } from "../domain/followup-progress-coverage";
 import { followupTransportInternals } from "./server-action-helpers";
 import * as followupServerActions from "./server-actions";
-import { createFollowupForProgramAction } from "./server-actions";
+import { createFollowupAction, createFollowupForProgramAction } from "./server-actions";
 import { initialFollowupActionState } from "./action-state";
 
 function validFormData(): FormData {
@@ -196,4 +196,39 @@ describe("Follow-up transport", () => {
       "secret path",
     );
   });
+});
+
+describe.each([["Program", true], ["non-Program", false]] as const)("%s Follow-up", (_name, program) => {
+  describe("a refused save names the field", () => {
+    it("80/120 is an error at the systolic field", async () => {
+      const state = await submit({ systolicBloodPressure: "80", diastolicBloodPressure: "120" });
+      expect(state).toMatchObject({
+        status: "ERROR",
+        code: "INVALID_INPUT",
+        message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+        fieldErrors: { systolicBloodPressure: "ความดันตัวบนต้องมากกว่าความดันตัวล่าง" },
+      });
+    });
+  
+    it("an unexpected form field is the system's fault, and the record holds neither its name nor a value", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const state = await submit({ unknownField: "ค่าลับ", weight: "71.25" });
+      expect(state).toMatchObject({ status: "ERROR", message: expect.stringContaining("เกิดจากระบบ") });
+      expect(state).not.toHaveProperty("fieldErrors");
+      expect(log).toHaveBeenCalledOnce();
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/unknownField|ค่าลับ|71\.25/u);
+      log.mockRestore();
+    });
+  
+    it("a future date the service refuses is an error at the date", async () => {
+      (program ? mockedCreateForProgram : mockedCreate).mockRejectedValueOnce(new FieldValidationError("serviceDate", "วันที่ต้องไม่เป็นวันในอนาคต"));
+      expect(await submit({})).toMatchObject({ fieldErrors: { serviceDate: "วันที่ต้องไม่เป็นวันในอนาคต" } });
+    });
+  });
+
+  function submit(fields: Record<string, string>) {
+    const formData = program ? validProgramFormData() : validFormData();
+    for (const [name, value] of Object.entries(fields)) formData.set(name, value);
+    return (program ? createFollowupForProgramAction : createFollowupAction)(initialFollowupActionState, formData);
+  }
 });

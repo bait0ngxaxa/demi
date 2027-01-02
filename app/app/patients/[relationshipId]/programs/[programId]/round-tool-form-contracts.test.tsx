@@ -43,6 +43,7 @@ import {
   clickElement,
   expectFormContract,
   installFormContractEnvironment,
+  interactWithForm,
   setFieldValue,
   settleForm,
   submitForm,
@@ -542,5 +543,24 @@ describe("layout contract — M6 one bordered surface below lg (DESIGN.md Panel)
     expect(cardClass(tool, "card")).toBe(CARD);
     // From lg the same card classes still apply.
     expect(cardClass(tool, "nested")).toBe(`${CARD} max-lg:border-0 max-lg:bg-transparent max-lg:p-0 sm:max-lg:p-0`);
+  });
+});
+
+describe("round tool field errors", () => {
+  it("names required text that holds only spaces and sends nothing", async () => {
+    await interactWithForm({
+      render: () => renderTool("dreamCard"),
+      interact: (container) => {
+        const dream = container.querySelector<HTMLTextAreaElement>('[name="dream"]');
+        setFieldValue(dream, "   ");
+        setFieldValue(container.querySelector('[name="weeklyGoal"]'), "เดินทุกวัน");
+        submitForm(container.querySelector("form"));
+
+        expect(document.getElementById(dream?.getAttribute("aria-describedby") ?? "")?.textContent).toBe("กรุณากรอกความฝันของฉัน");
+        expect(document.activeElement).toBe(dream);
+        expect(dream?.value).toBe("   ");
+      },
+    });
+    expect(actions.dream).not.toHaveBeenCalled();
   });
 });

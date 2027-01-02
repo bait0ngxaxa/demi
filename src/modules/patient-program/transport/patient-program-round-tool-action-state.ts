@@ -1,3 +1,6 @@
+import type { FieldErrors } from "@/shared/forms/field-errors";
+
+import type { RoundToolVisibleField } from "../schemas/patient-program-round-tool-schemas";
 import type {
   PatientProgramRoundToolArtifactAssociationResult,
   PatientProgramRoundToolActivity,
@@ -10,6 +13,7 @@ export type PatientProgramRoundToolActionState =
       status: "ERROR";
       code: "INVALID_INPUT" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "UNAVAILABLE";
       message: string;
+      fieldErrors?: FieldErrors<RoundToolVisibleField>;
     }
   | {
       status: "SUCCESS";

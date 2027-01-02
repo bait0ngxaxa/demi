@@ -1,6 +1,9 @@
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { toFieldRefusal, type FieldErrors } from "@/shared/forms/field-errors";
 import { CONFIRM_WARNINGS_FIELD, confirmWarningsInput } from "@/shared/save-warnings/save-warning";
+
+import { FINAL_ASSESSMENT_VISIBLE_FIELDS, type FinalAssessmentVisibleField } from "../schemas/patient-final-assessment-schemas";
 
 export const FINAL_ASSESSMENT_FORM_FIELDS = new Set([
   "patientHospitalRelationshipId",
@@ -91,7 +94,13 @@ export function buildCreateInput(formData: FormData): unknown {
 export function mapPatientFinalAssessmentError(error: unknown): {
   code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "UNAVAILABLE";
   message: string;
+  fieldErrors?: FieldErrors<FinalAssessmentVisibleField>;
 } {
+  const fieldRefusal = toFieldRefusal(error, FINAL_ASSESSMENT_VISIBLE_FIELDS);
+  if (fieldRefusal) {
+    return fieldRefusal;
+  }
+
   if (error instanceof ApplicationError) {
     if (error.code === "VALIDATION") {
       return {

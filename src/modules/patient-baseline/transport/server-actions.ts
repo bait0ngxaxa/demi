@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 
 import {
+  PATIENT_BASELINE_VISIBLE_FIELDS,
   patientBaselineCreateRequestSchema,
   patientBaselineUpdateRequestSchema,
 } from "../schemas/patient-baseline-schemas";
@@ -31,11 +33,7 @@ export async function createPatientBaselineAction(
   const parsed = patientBaselineCreateRequestSchema.safeParse(rawInput);
 
   if (!parsed.success) {
-    return {
-      status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบวันที่และข้อมูลตั้งต้นก่อนบันทึกอีกครั้ง",
-    };
+    return { status: "ERROR", ...toInvalidFormRefusal("patient-baseline.create", parsed.error, PATIENT_BASELINE_VISIBLE_FIELDS) };
   }
 
   try {
@@ -64,11 +62,7 @@ export async function updatePatientBaselineAction(
   const parsed = patientBaselineUpdateRequestSchema.safeParse(buildUpdateSubmissionInput(formData));
 
   if (!parsed.success) {
-    return {
-      status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบวันที่และข้อมูลตั้งต้นก่อนบันทึกอีกครั้ง",
-    };
+    return { status: "ERROR", ...toInvalidFormRefusal("patient-baseline.update", parsed.error, PATIENT_BASELINE_VISIBLE_FIELDS) };
   }
 
   try {

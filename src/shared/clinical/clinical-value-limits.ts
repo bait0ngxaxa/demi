@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { thaiFieldSubject } from "../forms/field-errors";
+
 /**
  * Plausibility limits for clinical measurements. Every schema, form input and bulk path that
  * stores one of these measurements takes its limits from here; no module keeps its own numbers.
@@ -42,15 +44,12 @@ export const CLINICAL_VALUE_LIMITS = {
 
 export const BLOOD_PRESSURE_ORDER_MESSAGE = "ความดันตัวบนต้องมากกว่าความดันตัวล่าง";
 
-const LATIN_OR_DIGIT_ENDING = /[A-Za-z0-9]$/u;
-
 /** The Thai field-level error, for example `น้ำหนักต้องอยู่ระหว่าง 1–500 กก.`. */
 export function clinicalValueRangeMessage(kind: ClinicalMeasurementKind): string {
   const limit: ClinicalValueLimit = CLINICAL_VALUE_LIMITS[kind];
-  const subject = LATIN_OR_DIGIT_ENDING.test(limit.labelTh) ? `${limit.labelTh} ` : limit.labelTh;
   const unit = limit.unitTh === "%" ? "%" : ` ${limit.unitTh}`;
 
-  return `${subject}ต้องอยู่ระหว่าง ${limit.min}–${limit.max}${unit}`;
+  return `${thaiFieldSubject(limit.labelTh)}ต้องอยู่ระหว่าง ${limit.min}–${limit.max}${unit}`;
 }
 
 export function isClinicalValueInRange(kind: ClinicalMeasurementKind, value: number): boolean {
@@ -64,7 +63,7 @@ export function clinicalMeasurementSchema(kind: ClinicalMeasurementKind): z.ZodN
   const limit: ClinicalValueLimit = CLINICAL_VALUE_LIMITS[kind];
   const message = clinicalValueRangeMessage(kind);
 
-  return z.number().finite().min(limit.min, message).max(limit.max, message);
+  return z.number({ error: message }).finite().min(limit.min, message).max(limit.max, message);
 }
 
 /** True unless both values are present and systolic is not greater than diastolic. */

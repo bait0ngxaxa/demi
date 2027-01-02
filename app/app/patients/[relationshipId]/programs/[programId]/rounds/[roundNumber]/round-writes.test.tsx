@@ -170,8 +170,8 @@ async function submitFirstForm(): Promise<void> {
 describe.each([
   ["skipping a step", mocks.skip, <SkipStepControl key="skip" nextHref={nextHref} planItemId="item" stepLabel="สัญญาณชีพ" target={target} />, submitSkip],
   ["reviewing the health path", mocks.review, <RoundReviewButton key="review" {...target} label="ยืนยัน" nextHref={nextHref} submissionNonce="nonce" toolCode="HEALTH_PATH" />, submitFirstForm],
-  ["the vitals", mocks.vitals, <RoundVitalsForm key="vitals" {...vitals} />, submitFirstForm],
-  ["the missing vitals", mocks.vitals, <RoundVitalsForm key="missing" {...vitals} supplement={{ serviceDate: "2026-12-30", missing: ["weight"] }} />, submitFirstForm],
+  ["the vitals", mocks.vitals, <RoundVitalsForm key="vitals" {...vitals} initialValues={{ weight: 60 }} />, submitFirstForm],
+  ["the missing vitals", mocks.vitals, <RoundVitalsForm key="missing" {...vitals} supplement={{ serviceDate: "2026-12-30", missing: ["weight"] }} initialValues={{ weight: 60 }} />, submitFirstForm],
   ["the vitals that replace the patient's own", mocks.vitals, <details key="replace" open><RoundVitalsForm {...vitals} initialValues={{ weight: 60 }} /></details>, submitFirstForm],
 ] as const)("%s", (_name, action, control, submit) => {
   it("goes on once although the revalidated page removes the control before the result arrives", async () => {

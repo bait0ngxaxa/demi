@@ -17,6 +17,7 @@ import {
   ForbiddenError,
   InfrastructureError,
   NotFoundError,
+  FieldValidationError,
   ValidationError,
 } from "@/shared/errors/application-error";
 
@@ -25,7 +26,7 @@ import {
   PATIENT_SELF_MEASUREMENT_DELETE_WINDOW_MS,
   PATIENT_SELF_MEASUREMENT_OWN_PAGE_SIZE,
   canDeletePatientSelfMeasurement,
-  isAcceptablePatientSelfMeasurementTime,
+  patientSelfMeasurementTimeRefusal,
   type PatientSelfMeasurementDto,
   type PatientSelfMeasurementPage,
 } from "../domain/patient-self-measurement";
@@ -96,8 +97,9 @@ export async function createOwnPatientSelfMeasurement(
   const parsed = patientSelfMeasurementCreateSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError("Self measurement data is invalid");
   const now = serverNow(deps);
-  if (!isAcceptablePatientSelfMeasurementTime(parsed.data.measuredAt, now)) {
-    throw new ValidationError("Self measurement time is outside the allowed range");
+  const timeRefusal = patientSelfMeasurementTimeRefusal(parsed.data.measuredAt, now);
+  if (timeRefusal !== null) {
+    throw new FieldValidationError("measuredAt", timeRefusal);
   }
 
   try {

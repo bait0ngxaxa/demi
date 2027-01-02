@@ -424,9 +424,10 @@ export async function previewPatientRosterImport(
   candidates: readonly PatientProvisioningImportCandidate[],
   database: PatientRosterImportDatabase = getPrisma(),
   options: PatientImportOptions = {},
+  now: Date = new Date(),
 ): Promise<PatientImportPreview> {
   const validatedTargetHospitalId = validateRosterImportTarget(actor, targetHospitalId);
-  const normalizedOptions = normalizeImportOptions(options);
+  const normalizedOptions = normalizeImportOptions(options, now);
   const normalizedCandidates = normalizeImportCandidates(
     candidates,
     validatedTargetHospitalId,
@@ -453,7 +454,7 @@ export async function importPatientRoster(
   options: PatientImportOptions = {},
 ): Promise<PatientImportResultSummary> {
   const validatedTargetHospitalId = validateRosterImportTarget(actor, targetHospitalId);
-  const normalizedOptions = normalizeImportOptions(options);
+  const normalizedOptions = normalizeImportOptions(options, getImportNow(dependencies));
   const normalizedCandidates = normalizeImportCandidates(
     candidates,
     validatedTargetHospitalId,

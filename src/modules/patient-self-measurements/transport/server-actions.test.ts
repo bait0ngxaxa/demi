@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ConflictError, ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, FieldValidationError, ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
 
 const mocked = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -71,7 +71,7 @@ describe("Patient self-measurement Server Actions", () => {
 
     expect(result).toEqual({
       status: "ERROR",
-      message: "กรุณาตรวจสอบค่าที่บันทึกและวันเวลา หากบันทึกน้ำตาลให้ใช้หน่วย mg/dL (ไม่เป็นอนาคตและไม่เกิน 1 ปีย้อนหลัง)",
+      message: "กรุณาตรวจสอบค่าที่บันทึกแล้วลองใหม่",
       recovery: "RECOVERABLE",
     });
   });
@@ -114,5 +114,53 @@ describe("Patient self-measurement Server Actions", () => {
       message: "บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลนี้",
       recovery: "CRITICAL",
     });
+  });
+});
+
+describe("a refused self-measurement names the field", () => {
+  const form = (fields: Record<string, string>): FormData => {
+    const data = new FormData();
+    for (const [name, value] of measurementForm.entries()) data.set(name, value);
+    for (const [name, value] of Object.entries(fields)) data.set(name, value);
+    return data;
+  };
+  const create = (fields: Record<string, string>) => createOwnPatientSelfMeasurementAction({ status: "IDLE" }, form(fields));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.actor.mockResolvedValue({ userId: "patient" });
+  });
+
+  it("80/120 is an error at the systolic field", async () => {
+    expect(await create({ systolicBloodPressure: "80", diastolicBloodPressure: "120" })).toMatchObject({
+      status: "ERROR",
+      recovery: "RECOVERABLE",
+      fieldErrors: { systolicBloodPressure: "ความดันตัวบนต้องมากกว่าความดันตัวล่าง" },
+    });
+    expect(mocked.create).not.toHaveBeenCalled();
+  });
+
+  it("no value at all has its own message", async () => {
+    expect(await create({ weight: "" })).toMatchObject({ message: "กรอกค่าอย่างน้อย 1 รายการ", fieldErrors: undefined });
+  });
+
+  it("a time the service refuses is an error at the time field", async () => {
+    mocked.create.mockRejectedValueOnce(new FieldValidationError("measuredAt", "วันและเวลาที่วัดต้องไม่เป็นเวลาในอนาคต"));
+    expect(await create({})).toMatchObject({
+      recovery: "RECOVERABLE",
+      fieldErrors: { measuredAt: "วันและเวลาที่วัดต้องไม่เป็นเวลาในอนาคต" },
+    });
+  });
+
+  // This action reads each field itself and has always ignored unknown ones, so a bad nonce stands for a malformed request.
+  it("a malformed request is the system's fault, and the record holds no value", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await create({ submissionNonce: "ค่าลับ", weight: "71.25" })).toMatchObject({
+      message: expect.stringContaining("เกิดจากระบบ"),
+      recovery: "RECOVERABLE",
+    });
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/ค่าลับ|71\.25/u);
+    log.mockRestore();
   });
 });
