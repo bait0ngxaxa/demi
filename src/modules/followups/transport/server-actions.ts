@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { toNeedsConfirmationState } from "@/shared/errors/application-error";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 
 import {
+  FOLLOWUP_VISIBLE_FIELDS,
   followupCreateRequestSchema,
   followupProgramCreateRequestSchema,
 } from "../schemas/followup-schemas";
@@ -43,11 +45,7 @@ export async function createFollowupAction(
   const parsed = followupCreateRequestSchema.safeParse(rawInput);
 
   if (!parsed.success) {
-    return {
-      status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบข้อมูลการติดตามผลก่อนส่งอีกครั้ง",
-    };
+    return { status: "ERROR", ...toInvalidFormRefusal("followups.create", parsed.error, FOLLOWUP_VISIBLE_FIELDS) };
   }
 
   try {
@@ -76,11 +74,7 @@ export async function createFollowupForProgramAction(
   const parsed = followupProgramCreateRequestSchema.safeParse(rawInput);
 
   if (!parsed.success) {
-    return {
-      status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบข้อมูลการติดตามผลก่อนส่งอีกครั้ง",
-    };
+    return { status: "ERROR", ...toInvalidFormRefusal("followups.create-for-program", parsed.error, FOLLOWUP_VISIBLE_FIELDS) };
   }
 
   try {

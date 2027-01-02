@@ -208,3 +208,36 @@ describe("Patient Final Assessment Server Action", () => {
     expect(mockedRevalidatePath).not.toHaveBeenCalled();
   });
 });
+
+describe("a refused Final Assessment names the field", () => {
+  it("80/120 is an error at the systolic field", async () => {
+    const state = await submit({ systolicBloodPressure: "80", diastolicBloodPressure: "120" });
+    expect(state).toMatchObject({
+      status: "ERROR",
+      code: "INVALID_INPUT",
+      message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+      fieldErrors: { systolicBloodPressure: "ความดันตัวบนต้องมากกว่าความดันตัวล่าง" },
+    });
+  });
+
+  it("an unexpected form field is the system's fault, and the record holds neither its name nor a value", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const state = await submit({ unknownField: "ค่าลับ", weight: "71.25" });
+    expect(state).toMatchObject({ status: "ERROR", message: expect.stringContaining("เกิดจากระบบ") });
+    expect(state).not.toHaveProperty("fieldErrors");
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/unknownField|ค่าลับ|71\.25/u);
+    log.mockRestore();
+  });
+
+  it("no values at all has its own message", async () => {
+    const empty = { weight: "", systolicBloodPressure: "", diastolicBloodPressure: "", bloodSugar: "" };
+    expect(await submit(empty)).toMatchObject({ status: "ERROR", message: "กรอกค่าอย่างน้อย 1 รายการ" });
+  });
+});
+
+function submit(fields: Record<string, string>) {
+  const formData = validFormData();
+  for (const [name, value] of Object.entries(fields)) formData.set(name, value);
+  return createPatientFinalAssessmentAction(initialPatientFinalAssessmentActionState, formData);
+}

@@ -39,6 +39,17 @@ export class ValidationError extends ApplicationError {
   }
 }
 
+/** The service refuses one identifiable field. `message` is fixed Thai text, shown to the user at that field. */
+export class FieldValidationError extends ValidationError {
+  readonly field: string;
+
+  constructor(field: string, message: string) {
+    super(message);
+    this.name = "FieldValidationError";
+    this.field = field;
+  }
+}
+
 /**
  * The save is allowed, but the user should confirm it first. Thrown before the first write, so nothing is saved.
  * A caller that does not know it reports an ordinary validation error.

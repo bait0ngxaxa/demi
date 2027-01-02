@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { z } from "zod";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { toNeedsConfirmationState } from "@/shared/errors/application-error";
+import type { InvalidInputRefusal } from "@/shared/forms/field-errors";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import {
   addRoundPlanItem, removeRoundPlanItem, markCustomItemDone, unmarkCustomItemDone, addProgramRound,
   addRoundPlanItemSchema, changeRoundPlanItemSchema, customItemDoneSchema, addProgramRoundSchema,
@@ -12,6 +15,7 @@ import {
 
 import { recordRoundAchieveScore } from "../services/round-achieve-score-service";
 import {
+  ROUND_VITALS_VISIBLE_FIELDS,
   roundAchieveScoreRequestSchema,
   roundCompletionRequestSchema,
   roundProfileRequestSchema,
@@ -19,6 +23,7 @@ import {
   roundStepSkipRequestSchema,
   roundStepUnskipRequestSchema,
   roundVitalsRequestSchema,
+  type RoundVitalsVisibleField,
 } from "../schemas/round-schemas";
 import {
   completePatientProgramRound,
@@ -52,12 +57,18 @@ function revalidateRoundPaths(relationshipId: string, programId: string): void {
 
 async function runRoundAction(
   input: unknown,
-  schema: { safeParse: (value: unknown) => { success: boolean } },
-  invalidMessage: string,
+  schema: z.ZodType,
+  /** One fixed sentence, or the answer that names each wrong field. */
+  invalid: string | ((error: z.ZodError) => InvalidInputRefusal<RoundVitalsVisibleField>),
   write: (actor: ActorContext, input: unknown) => Promise<PatientProgramRoundWriteResult>,
 ): Promise<PatientProgramRoundActionState> {
-  if (!schema.safeParse(input).success) {
-    return { status: "ERROR", code: "INVALID_INPUT", message: invalidMessage };
+  const parsed = schema.safeParse(input);
+
+  if (!parsed.success) {
+    return {
+      status: "ERROR",
+      ...(typeof invalid === "string" ? { code: "INVALID_INPUT", message: invalid } : invalid(parsed.error)),
+    };
   }
 
   try {
@@ -87,7 +98,7 @@ export async function recordPatientProgramRoundVitalsAction(
   return runRoundAction(
     buildVitalsInput(formData),
     roundVitalsRequestSchema,
-    "กรุณาตรวจสอบแบบฟอร์มสัญญาณชีพ และกรอกค่าอย่างน้อย 1 รายการก่อนบันทึก",
+    (error) => toInvalidFormRefusal("patient-program-rounds.record-vitals", error, ROUND_VITALS_VISIBLE_FIELDS),
     recordPatientProgramRoundVitals,
   );
 }

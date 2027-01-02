@@ -267,22 +267,24 @@ describe("Relationship-aware profile validation", () => {
 });
 
 describe("Patient roster import: option and candidate normalization", () => {
+  const now = new Date("2026-08-17T05:00:00.000Z");
+
   it("normalizes options once and accepts nothing but the effective date and contract version", () => {
-    expect(patientRosterImportInternals.normalizeImportOptions({})).toEqual({
+    expect(patientRosterImportInternals.normalizeImportOptions({}, now)).toEqual({
       effectiveDate: null,
       importContractVersion: PATIENT_IMPORT_CONTRACT_VERSION,
     });
-    expect(patientRosterImportInternals.normalizeImportOptions({ effectiveDate: "2026-08-01" })).toEqual({
+    expect(patientRosterImportInternals.normalizeImportOptions({ effectiveDate: "2026-08-01" }, now)).toEqual({
       effectiveDate: "2026-08-01",
       importContractVersion: PATIENT_IMPORT_CONTRACT_VERSION,
     });
     expect(() =>
-      patientRosterImportInternals.normalizeImportOptions({ effectiveDate: "01/08/2026" }),
+      patientRosterImportInternals.normalizeImportOptions({ effectiveDate: "01/08/2026" }, now),
     ).toThrow("วันที่ข้อมูลตั้งต้นไม่ถูกต้อง");
     expect(() =>
       patientRosterImportInternals.normalizeImportOptions({
         importContractVersion: "phase-16d4-osm-assignment-v2",
-      }),
+      }, now),
     ).toThrow("เวอร์ชันการนำเข้าไม่ถูกต้อง");
   });
 
@@ -1024,5 +1026,28 @@ describe("Patient roster import orchestration (re-validates and commits READY ro
     expect(preview.baselineDateRequired).toBe(false);
     expect(mocks.$transaction).not.toHaveBeenCalled();
     expect(provisionPatientInTransaction).not.toHaveBeenCalled();
+  });
+
+  describe("the Baseline date is not in the future", () => {
+    // 02:00 on 18 August in Bangkok, still 17 August in UTC.
+    const now = new Date("2026-08-17T19:00:00.000Z");
+    const refusal = { code: "VALIDATION", message: "วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต" };
+
+    it("refuses the whole file at preview and at confirmation, before any patient is created", async () => {
+      const { database, mocks } = createDatabase();
+      const future = { ...options, effectiveDate: "2026-08-19" };
+
+      await expect(previewPatientRosterImport(actor, targetHospitalId, [createCandidate()], database, future, now)).rejects.toMatchObject(refusal);
+      await expect(importPatientRoster(actor, targetHospitalId, [createCandidate()], { database, now: () => now }, future)).rejects.toMatchObject(refusal);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+      expect(provisionPatientInTransaction).not.toHaveBeenCalled();
+    });
+
+    it("accepts today in Bangkok", async () => {
+      const { database } = createDatabase();
+      await expect(
+        previewPatientRosterImport(actor, targetHospitalId, [createCandidate()], database, { ...options, effectiveDate: "2026-08-18" }, now),
+      ).resolves.toMatchObject({ effectiveDate: "2026-08-18" });
+    });
   });
 });

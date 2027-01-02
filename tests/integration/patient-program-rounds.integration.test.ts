@@ -2940,7 +2940,7 @@ describe("Confirm an unlikely service date before the save (PostgreSQL)", () => 
     const save = (overrides: Record<string, unknown>) =>
       recordPatientProgramRoundVitals(fixture.osm.actor, vitalsInput(fixture.programId, { ...old, ...overrides }), dependencies);
 
-    await expect(save({ serviceDate: "2026-12-26", confirmWarnings: true })).rejects.toMatchObject({ name: "ValidationError" });
+    await expect(save({ serviceDate: "2026-12-26", confirmWarnings: true })).rejects.toMatchObject({ code: "VALIDATION" });
     await expect(save({ roundNumber: 2 })).rejects.toBeInstanceOf(RoundConflictError);
     // A stale profile version is refused before the user is asked about the date.
     await expect(save({ preferredName: "ลุงชาย", profileVersion: 9 })).rejects.toBeInstanceOf(RoundConflictError);
@@ -2972,7 +2972,7 @@ describe("Confirm an unlikely service date before the save (PostgreSQL)", () => 
     expect(await warningsOf(createFollowupForProgram(fixture.osm.actor, input, dependencies))).toEqual(bothWarnings);
     expect(await written()).toEqual(before);
     await expect(createFollowupForProgram(fixture.osm.actor, { ...input, serviceDate: "2026-12-26", confirmWarnings: true }, dependencies))
-      .rejects.toMatchObject({ name: "ValidationError" });
+      .rejects.toMatchObject({ code: "VALIDATION" });
 
     const saved = await createFollowupForProgram(fixture.osm.actor, { ...input, confirmWarnings: true }, dependencies);
     for (const replay of [{ ...input, confirmWarnings: true }, input]) {
@@ -3023,7 +3023,7 @@ describe("Confirm an unlikely service date before the save (PostgreSQL)", () => 
     expect(await warningsOf(createPatientFinalAssessment(fixture.osm.actor, input, dependencies))).toEqual(bothWarnings);
     expect(await written()).toEqual(before);
     await expect(createPatientFinalAssessment(fixture.osm.actor, { ...input, serviceDate: "2026-12-26", confirmWarnings: true }, dependencies))
-      .rejects.toMatchObject({ name: "ValidationError" });
+      .rejects.toMatchObject({ code: "VALIDATION" });
 
     await createPatientFinalAssessment(fixture.osm.actor, { ...input, confirmWarnings: true }, dependencies);
     // A Final Assessment has no submission nonce: the Program's unique row answers a repeated save.

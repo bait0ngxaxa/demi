@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { toNeedsConfirmationState } from "@/shared/errors/application-error";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 
 import {
+  FINAL_ASSESSMENT_VISIBLE_FIELDS,
   patientFinalAssessmentCreateRequestSchema,
 } from "../schemas/patient-final-assessment-schemas";
 import { createPatientFinalAssessment } from "../services/patient-final-assessment-service";
@@ -33,8 +35,7 @@ export async function createPatientFinalAssessmentAction(
   if (!parsed.success) {
     return {
       status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบแบบฟอร์ม Final Assessment และกรอกข้อมูลอย่างน้อย 1 รายการก่อนบันทึก",
+      ...toInvalidFormRefusal("patient-final-assessment.create", parsed.error, FINAL_ASSESSMENT_VISIBLE_FIELDS),
     };
   }
 

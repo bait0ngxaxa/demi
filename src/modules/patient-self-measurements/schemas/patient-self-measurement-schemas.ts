@@ -10,6 +10,22 @@ import {
   isBloodPressureOrderValid,
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
+import { addFormIssue, AT_LEAST_ONE_VALUE_MESSAGE, textMaxLengthMessage } from "@/shared/forms/field-errors";
+
+const NOTE_MAX_LENGTH = 1000;
+const NOTE_MAX_LENGTH_MESSAGE = textMaxLengthMessage("บันทึกเพิ่มเติม", NOTE_MAX_LENGTH);
+const MEASURED_AT_INVALID_MESSAGE = "กรุณาระบุวันและเวลาที่วัดให้ถูกต้อง";
+
+/** The fields a user can see; every other posted field is built by the form. */
+export const PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS = [
+  "measuredAt",
+  "weight",
+  "bloodSugar",
+  "systolicBloodPressure",
+  "diastolicBloodPressure",
+  "note",
+] as const;
+export type PatientSelfMeasurementVisibleField = (typeof PATIENT_SELF_MEASUREMENT_VISIBLE_FIELDS)[number];
 
 // The shared clinical limits; the SQL CHECK stays a structural backstop.
 function optionalMeasurementSchema(kind: ClinicalMeasurementKind) {
@@ -19,19 +35,28 @@ function optionalMeasurementSchema(kind: ClinicalMeasurementKind) {
 export const patientSelfMeasurementCreateSchema = z
   .object({
     submissionNonce: z.string().uuid(),
-    measuredAt: z.string().datetime({ offset: true }).transform((value) => new Date(value)),
+    measuredAt: z
+      .string({ error: MEASURED_AT_INVALID_MESSAGE })
+      .datetime({ offset: true, error: MEASURED_AT_INVALID_MESSAGE })
+      .transform((value) => new Date(value)),
     weight: optionalMeasurementSchema("weight"),
     systolicBloodPressure: optionalMeasurementSchema("systolicBloodPressure"),
     diastolicBloodPressure: optionalMeasurementSchema("diastolicBloodPressure"),
     bloodSugar: optionalMeasurementSchema("bloodSugar"),
     bloodSugarUnit: z.literal(PATIENT_SELF_MEASUREMENT_BLOOD_SUGAR_UNIT).optional(),
-    note: z.string().trim().max(1000).transform((value) => value || null).nullable(),
+    note: z
+      .string({ error: NOTE_MAX_LENGTH_MESSAGE })
+      .trim()
+      .max(NOTE_MAX_LENGTH, NOTE_MAX_LENGTH_MESSAGE)
+      .transform((value) => value || null)
+      .nullable(),
   })
   .strict()
-  .refine(
-    (value) => [value.weight, value.systolicBloodPressure, value.diastolicBloodPressure, value.bloodSugar].some((item) => item !== null),
-    { message: "บันทึกค่าอย่างน้อยหนึ่งรายการ", path: ["weight"] },
-  )
+  .superRefine((value, context) => {
+    if ([value.weight, value.systolicBloodPressure, value.diastolicBloodPressure, value.bloodSugar].every((item) => item === null)) {
+      addFormIssue(context, AT_LEAST_ONE_VALUE_MESSAGE);
+    }
+  })
   .refine(
     (value) => value.bloodSugar === null || value.bloodSugarUnit === PATIENT_SELF_MEASUREMENT_BLOOD_SUGAR_UNIT,
     { message: "กรุณาระบุหน่วยน้ำตาลเป็น mg/dL", path: ["bloodSugarUnit"] },

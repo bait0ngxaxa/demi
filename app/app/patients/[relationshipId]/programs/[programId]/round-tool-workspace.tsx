@@ -13,6 +13,7 @@ import { SURFACE_NESTED_BELOW_LG_CLASS_NAME, type SurfaceMode } from "@/componen
 import { ScrollRegion } from "@/components/ui/scroll-region";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { submitPreservingInput, useMutationActionState } from "@/components/ui/mutation-action-state";
+import { FormErrorSummary, useFieldErrors, type FieldRule, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { getEvidenceImageOptimizationErrorMessage } from "@/modules/patient-evidence/client/patient-evidence-image-optimizer";
@@ -46,11 +47,15 @@ import type {
 import {
   BOOKLET_NAME_MAX_LENGTH,
   BOOKLET_TEXT_MAX_LENGTH,
+  DREAM_CARD_REQUIRED_MESSAGES,
   FLOATING_CHART_DIMENSIONS,
   HEALTH_CHOICE_CONTACT_CHANNELS,
   HEALTH_CHOICE_OPTIONS,
   MICRO_HABIT_GOAL_MAX_LENGTH,
+  MICRO_HABIT_REQUIRED_MESSAGES,
+  MY_CHANGE_REQUIRED_MESSAGES,
   MY_CHANGE_TEXT_MAX_LENGTH,
+  PLAN_REVIEW_REQUIRED_MESSAGES,
   ROUTINE_MAX_ENTRIES,
   type PatientProgramRoundToolActivity,
   type PatientProgramRoundToolArtifactActivity,
@@ -231,7 +236,20 @@ async function uploadAndAssociateEvidence({
   };
 }
 
-function ActionFeedback({ state }: { state: PatientProgramRoundToolActionState }): React.JSX.Element | null {
+/** `errors` belongs to the forms that show an error at each field. */
+function ActionFeedback({
+  errors,
+  state,
+}: {
+  errors?: Pick<FormFieldErrors<string>, "summary" | "fromServer">;
+  state: PatientProgramRoundToolActionState;
+}): React.JSX.Element | null {
+  if (errors && state.status !== "SUCCESS") {
+    return (
+      <FormErrorSummary className="mt-4" conflict={state.status === "ERROR" && state.code === "CONFLICT"} errors={errors} />
+    );
+  }
+
   if (state.status === "IDLE") {
     return null;
   }
@@ -970,6 +988,12 @@ const DREAM_CARD_FIELDS = [
   { name: "weeklyGoal", label: "เป้าหมายเล็ก ๆ สัปดาห์นี้ (หนึ่งก้าวเล็ก ๆ เพื่อไปสู่ความฝัน)", required: true },
 ] as const;
 
+const DREAM_CARD_RULES: Record<(typeof DREAM_CARD_FIELDS)[number]["name"], FieldRule> = {
+  dream: { label: "ความฝันของฉัน", required: DREAM_CARD_REQUIRED_MESSAGES.dream },
+  obstacle: { label: "อุปสรรค" },
+  weeklyGoal: { label: "เป้าหมายเล็ก ๆ สัปดาห์นี้", required: DREAM_CARD_REQUIRED_MESSAGES.weeklyGoal },
+};
+
 function DreamCard({
   activity,
   canManage,
@@ -998,6 +1022,8 @@ function DreamCard({
     recordPatientProgramRoundToolDreamCardAction,
     initialPatientProgramRoundToolActionState,
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors({ formRef, result: state, rules: DREAM_CARD_RULES });
 
   useEffect(() => {
     // SR-D7: inside the round stepper a saved result moves on to the next step.
@@ -1014,7 +1040,16 @@ function DreamCard({
   return (
     <ActivityCard activity={activity} description="บันทึกความฝันของฉัน อุปสรรค และเป้าหมายเล็ก ๆ สัปดาห์นี้" id="DREAM_CARD" surface={surface} title="ความฝันของฉัน">
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
-        <form className="mt-5 space-y-4" action={action} onSubmit={submitPreservingInput(action)}>
+        <form
+          className="mt-5 space-y-4"
+          action={action}
+          onSubmit={(event) => {
+            if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+            else event.preventDefault();
+          }}
+          ref={formRef}
+          {...fieldErrors.formProps}
+        >
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
@@ -1033,7 +1068,9 @@ function DreamCard({
                 name={field.name}
                 required={field.required}
                 rows={3}
+                {...fieldErrors.inputProps(field.name)}
               />
+              {fieldErrors.renderError(field.name)}
             </label>
           ))}
           <ToolSubmitRow sticky={stickySubmit}>
@@ -1064,7 +1101,7 @@ function DreamCard({
           ) : null}
         </dl>
       ) : null}
-      <ActionFeedback state={state} />
+      <ActionFeedback errors={fieldErrors} state={state} />
       <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
       {!patientMode ? <EvidenceAttachmentControl
         activityKey="DREAM_CARD"
@@ -1403,6 +1440,12 @@ export function microHabitRows(activity: PatientProgramRoundToolProjection["micr
   ];
 }
 
+const MICRO_HABIT_RULES: Record<"goal" | "targetDate" | "companionName", FieldRule> = {
+  goal: { label: "เป้าหมายของฉัน", required: MICRO_HABIT_REQUIRED_MESSAGES.goal },
+  targetDate: { label: MICRO_HABIT_FIELD_LABELS.targetDate, required: MICRO_HABIT_REQUIRED_MESSAGES.targetDate },
+  companionName: { label: MICRO_HABIT_FIELD_LABELS.companionName },
+};
+
 function MicroHabitCard({
   activity,
   canManage,
@@ -1417,22 +1460,35 @@ function MicroHabitCard({
 }: BookletCardProps & { activity: PatientProgramRoundToolProjection["microHabit"] }): React.JSX.Element {
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundToolAction(recordPatientProgramRoundToolMicroHabitAction, nextHref);
   const disabled = pending || unknownOutcome;
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors({ formRef, result: state, rules: MICRO_HABIT_RULES });
 
   return (
     <ActivityCard activity={activity} description={`${MICRO_HABIT_HEADING} · ${MICRO_HABIT_SUBHEADING}`} id="MICRO_HABIT" surface={surface} title="เป้าหมายพฤติกรรมเล็กๆ">
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
-        <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
+        <form
+          className="mt-5 space-y-5"
+          action={action}
+          onSubmit={(event) => {
+            if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+            else event.preventDefault();
+          }}
+          ref={formRef}
+          {...fieldErrors.formProps}
+        >
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
           <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-micro-habit-goal">
             <span>{MICRO_HABIT_FIELD_LABELS.goal}</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.goal ?? ""} disabled={disabled} id="round-tool-micro-habit-goal" maxLength={MICRO_HABIT_GOAL_MAX_LENGTH} name="goal" required rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.goal ?? ""} disabled={disabled} id="round-tool-micro-habit-goal" maxLength={MICRO_HABIT_GOAL_MAX_LENGTH} name="goal" required rows={3} {...fieldErrors.inputProps("goal")} />
+            {fieldErrors.renderError("goal")}
             <span className="block text-xs font-normal leading-5 text-text-muted">ตัวอย่าง: {MICRO_HABIT_EXAMPLES.join(" · ")}</span>
           </label>
           <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-micro-habit-date">
             <span>{MICRO_HABIT_FIELD_LABELS.targetDate}</span>
-            <input className={inputClassName} defaultValue={activity.targetDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="round-tool-micro-habit-date" name="targetDate" required type="date" />
+            <input className={inputClassName} defaultValue={activity.targetDate?.toISOString().slice(0, 10) ?? ""} disabled={disabled} id="round-tool-micro-habit-date" name="targetDate" required type="date" {...fieldErrors.inputProps("targetDate")} />
+            {fieldErrors.renderError("targetDate")}
           </label>
           <label className={choiceRowClassName}>
             <input className={choiceInputClassName} defaultChecked={activity.contractMade === true} disabled={disabled} name="contractMade" type="checkbox" value="true" />
@@ -1440,7 +1496,8 @@ function MicroHabitCard({
           </label>
           <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-micro-habit-companion">
             <span>{MICRO_HABIT_FIELD_LABELS.companionName} (ไม่บังคับ)</span>
-            <input className={inputClassName} defaultValue={activity.companionName ?? ""} disabled={disabled} id="round-tool-micro-habit-companion" maxLength={BOOKLET_NAME_MAX_LENGTH} name="companionName" type="text" />
+            <input className={inputClassName} defaultValue={activity.companionName ?? ""} disabled={disabled} id="round-tool-micro-habit-companion" maxLength={BOOKLET_NAME_MAX_LENGTH} name="companionName" type="text" {...fieldErrors.inputProps("companionName")} />
+            {fieldErrors.renderError("companionName")}
           </label>
           <ToolSubmitRow sticky={stickySubmit}>
             <Button disabled={disabled} loading={pending} size="compact" type="submit">
@@ -1452,7 +1509,7 @@ function MicroHabitCard({
         <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
       )}
       {activity.recorded ? <RecordedValues rows={microHabitRows(activity)} /> : null}
-      <ActionFeedback state={state} />
+      <ActionFeedback errors={fieldErrors} state={state} />
       <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
       {!patientMode ? <EvidenceAttachmentControl
         activityKey="MICRO_HABIT"
@@ -1512,14 +1569,31 @@ function MyChangeCard({
 }: BookletCardProps & { activity: PatientProgramRoundToolProjection["myChange"] }): React.JSX.Element {
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundToolAction(recordPatientProgramRoundToolMyChangeAction, nextHref);
   const disabled = pending || unknownOutcome;
+  const formRef = useRef<HTMLFormElement>(null);
   // Round 1 records ปัจจุบัน and อนาคต; round 5 records 3 เดือนต่อมา (MY_CHANGE_ROUNDS).
   const fields: readonly MyChangeField[] = activity.roundOne ? ["threeMonthsLaterText"] : ["currentText", "futureText"];
+  const fieldErrors = useFieldErrors<MyChangeField>({
+    formRef,
+    result: state,
+    rules: Object.fromEntries(
+      fields.map((field) => [field, { label: MY_CHANGE_FIELDS[field].label, required: MY_CHANGE_REQUIRED_MESSAGES[field] }]),
+    ),
+  });
 
   return (
     <ActivityCard activity={activity} description={MY_CHANGE_SUBTITLE} id="MY_CHANGE" surface={surface} title={MY_CHANGE_TITLE}>
       <MyChangeRoundOneContext roundOne={activity.roundOne} />
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
-        <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
+        <form
+          className="mt-5 space-y-5"
+          action={action}
+          onSubmit={(event) => {
+            if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+            else event.preventDefault();
+          }}
+          ref={formRef}
+          {...fieldErrors.formProps}
+        >
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
@@ -1531,7 +1605,6 @@ function MyChangeCard({
                 <span>{MY_CHANGE_FIELDS[field].label}</span>
                 <span className="block text-xs font-normal leading-5 text-text-muted" id={`${id}-hint`}>{MY_CHANGE_FIELDS[field].hint}</span>
                 <textarea
-                  aria-describedby={`${id}-hint`}
                   className={`${inputClassName} min-h-24 py-3`}
                   defaultValue={activity[field] ?? ""}
                   disabled={disabled}
@@ -1541,7 +1614,9 @@ function MyChangeCard({
                   placeholder={`เช่น ${MY_CHANGE_FIELDS[field].example}`}
                   required
                   rows={3}
+                  {...fieldErrors.inputProps(field, `${id}-hint`)}
                 />
+                {fieldErrors.renderError(field)}
               </label>
             );
           })}
@@ -1555,7 +1630,7 @@ function MyChangeCard({
         <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
       )}
       {activity.recorded ? <RecordedValues rows={myChangeRows(activity)} /> : null}
-      <ActionFeedback state={state} />
+      <ActionFeedback errors={fieldErrors} state={state} />
       <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
       {!patientMode ? <EvidenceAttachmentControl
         activityKey="MY_CHANGE"
@@ -1615,6 +1690,13 @@ function RoundOnePlanContext({ plan }: { plan: PatientProgramRoundToolProjection
   );
 }
 
+const PLAN_REVIEW_RULES: Record<keyof typeof PLAN_REVIEW_FIELD_LABELS, FieldRule> = {
+  whatHappened: { label: PLAN_REVIEW_FIELD_LABELS.whatHappened, required: PLAN_REVIEW_REQUIRED_MESSAGES.whatHappened },
+  followedPlan: { label: PLAN_REVIEW_FIELD_LABELS.followedPlan, required: PLAN_REVIEW_REQUIRED_MESSAGES.followedPlan },
+  planAdjusted: { label: PLAN_REVIEW_FIELD_LABELS.planAdjusted, required: PLAN_REVIEW_REQUIRED_MESSAGES.planAdjusted },
+  adjustmentNote: { label: PLAN_REVIEW_FIELD_LABELS.adjustmentNote },
+};
+
 function PlanReviewCard({
   activity,
   canManage,
@@ -1628,6 +1710,8 @@ function PlanReviewCard({
 }: BookletCardProps & { activity: PatientProgramRoundToolProjection["planReview"] }): React.JSX.Element {
   const [state, action, pending, unknownOutcome, resendUnconfirmed] = useRoundToolAction(recordPatientProgramRoundToolPlanReviewAction, nextHref);
   const disabled = pending || unknownOutcome;
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors({ formRef, result: state, rules: PLAN_REVIEW_RULES });
   const answers = [
     { name: "followedPlan", legend: PLAN_REVIEW_FIELD_LABELS.followedPlan, labels: PLAN_REVIEW_FOLLOWED_LABELS, value: activity.followedPlan, hint: PLAN_REVIEW_FOLLOWED_HINT },
     { name: "planAdjusted", legend: PLAN_REVIEW_FIELD_LABELS.planAdjusted, labels: PLAN_REVIEW_ADJUSTED_LABELS, value: activity.planAdjusted, hint: null },
@@ -1637,13 +1721,23 @@ function PlanReviewCard({
     <ActivityCard activity={activity} description={PLAN_REVIEW_GUIDANCE} id="PLAN_REVIEW" surface={surface} title="ทบทวนแผนสุขภาพ">
       <RoundOnePlanContext plan={activity.roundOnePlan} />
       {activity.recorded ? <RecordedMeta activity={activity} /> : canManage ? (
-        <form className="mt-5 space-y-5" action={action} onSubmit={submitPreservingInput(action)}>
+        <form
+          className="mt-5 space-y-5"
+          action={action}
+          onSubmit={(event) => {
+            if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+            else event.preventDefault();
+          }}
+          ref={formRef}
+          {...fieldErrors.formProps}
+        >
           <input name="patientProgramId" type="hidden" value={programId} />
           <input name="roundNumber" type="hidden" value={roundNumber} />
           {submissionNonce ? <input name="submissionNonce" type="hidden" value={submissionNonce} /> : null}
           <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-plan-review-what">
             <span>{PLAN_REVIEW_FIELD_LABELS.whatHappened}</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.whatHappened ?? ""} disabled={disabled} id="round-tool-plan-review-what" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="whatHappened" required rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.whatHappened ?? ""} disabled={disabled} id="round-tool-plan-review-what" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="whatHappened" required rows={3} {...fieldErrors.inputProps("whatHappened")} />
+            {fieldErrors.renderError("whatHappened")}
           </label>
           {answers.map((answer) => (
             <fieldset key={answer.name}>
@@ -1652,16 +1746,18 @@ function PlanReviewCard({
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {(["true", "false"] as const).map((value) => (
                   <label className={choiceRowClassName} key={value}>
-                    <input className={choiceInputClassName} defaultChecked={answer.value !== null && `${answer.value}` === value} disabled={disabled} name={answer.name} required type="radio" value={value} />
+                    <input className={choiceInputClassName} defaultChecked={answer.value !== null && `${answer.value}` === value} disabled={disabled} name={answer.name} required type="radio" value={value} {...fieldErrors.inputProps(answer.name)} />
                     <span>{answer.labels[value]}</span>
                   </label>
                 ))}
               </div>
+              {fieldErrors.renderError(answer.name)}
             </fieldset>
           ))}
           <label className="block space-y-2 text-sm font-semibold text-text" htmlFor="round-tool-plan-review-note">
             <span>{PLAN_REVIEW_FIELD_LABELS.adjustmentNote} (ไม่บังคับ)</span>
-            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.adjustmentNote ?? ""} disabled={disabled} id="round-tool-plan-review-note" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="adjustmentNote" rows={3} />
+            <textarea className={`${inputClassName} min-h-24 py-3`} defaultValue={activity.adjustmentNote ?? ""} disabled={disabled} id="round-tool-plan-review-note" maxLength={BOOKLET_TEXT_MAX_LENGTH} name="adjustmentNote" rows={3} {...fieldErrors.inputProps("adjustmentNote")} />
+            {fieldErrors.renderError("adjustmentNote")}
           </label>
           <ToolSubmitRow sticky={stickySubmit}>
             <Button disabled={disabled} loading={pending} size="compact" type="submit">
@@ -1673,7 +1769,7 @@ function PlanReviewCard({
         <p className="mt-5 text-sm text-text-muted">ยังไม่มีการบันทึกกิจกรรมนี้ในครั้งนี้</p>
       )}
       {activity.recorded ? <RecordedValues rows={planReviewRows(activity)} /> : null}
-      <ActionFeedback state={state} />
+      <ActionFeedback errors={fieldErrors} state={state} />
       <UnknownOutcomeAlert active={unknownOutcome} className="mt-4" recovery={{ kind: "resend", onResend: resendUnconfirmed, resending: pending }} />
       <EvidenceAttachmentControl
         activityKey="PLAN_REVIEW"

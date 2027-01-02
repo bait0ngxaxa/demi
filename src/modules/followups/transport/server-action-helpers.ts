@@ -1,9 +1,11 @@
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { toFieldRefusal, type FieldErrors } from "@/shared/forms/field-errors";
 import { CONFIRM_WARNINGS_FIELD, confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 
 import { FollowupProgressIncompleteError } from "../domain/followup-progress-coverage";
+import { FOLLOWUP_VISIBLE_FIELDS, type FollowupVisibleField } from "../schemas/followup-schemas";
 
 export const FOLLOWUP_FORM_FIELDS = new Set([
   "patientHospitalRelationshipId",
@@ -199,7 +201,13 @@ export function buildProgramSubmissionInput(formData: FormData): unknown {
 export function mapFollowupError(error: unknown): {
   code: "INVALID_INPUT" | "FORBIDDEN" | "CONFLICT" | "UNAVAILABLE";
   message: string;
+  fieldErrors?: FieldErrors<FollowupVisibleField>;
 } {
+  const fieldRefusal = toFieldRefusal(error, FOLLOWUP_VISIBLE_FIELDS);
+  if (fieldRefusal) {
+    return fieldRefusal;
+  }
+
   if (error instanceof FollowupProgressIncompleteError) {
     return { code: "INVALID_INPUT", message: error.message };
   }

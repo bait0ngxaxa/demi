@@ -13,9 +13,20 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useMutationActionState } from "@/components/ui/mutation-action-state";
-import { useClinicalRangeErrors } from "@/components/ui/clinical-range-errors";
+import {
+  clinicalFieldRule,
+  firstFieldControl,
+  FormErrorSummary,
+  useFieldErrors,
+  type FieldRule,
+} from "@/components/ui/form-field-errors";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
 import { PersonNameText } from "@/components/ui/person-name-text";
+import { PATIENT_BASELINE_FUTURE_DATE_MESSAGE } from "@/modules/patient-baseline/domain/patient-baseline-date";
+import {
+  PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE,
+  type PatientBaselineVisibleField,
+} from "@/modules/patient-baseline/schemas/patient-baseline-schemas";
 import type { PatientBaselinePatientSummary } from "@/modules/patient-baseline/services/patient-baseline-access-service";
 import type { PatientBaselineProjection } from "@/modules/patient-baseline/services/patient-baseline-query-service";
 import {
@@ -26,6 +37,8 @@ import {
   createPatientBaselineAction,
   updatePatientBaselineAction,
 } from "@/modules/patient-baseline/transport/server-actions";
+import { CVD_RISK_SCORE_RANGE_MESSAGE } from "@/shared/clinical/cvd-risk-score";
+import { toServiceDateOnly } from "@/shared/time/service-date";
 
 /** Edit mode: the stored Baseline prefills the form and a save replaces every value. */
 type PatientBaselineFormEdit = {
@@ -63,6 +76,41 @@ const baselineLabels = {
   recommendations: "คำแนะนำ",
 } as const;
 
+const baselineFieldRules: Record<PatientBaselineVisibleField, FieldRule> = {
+  recordedOn: {
+    label: baselineLabels.recordedOn,
+    range: PATIENT_BASELINE_FUTURE_DATE_MESSAGE,
+    required: "กรุณาเลือกวันที่บันทึก",
+  },
+  weight: clinicalFieldRule("weight"),
+  heightCm: clinicalFieldRule("height"),
+  waistCircumference: clinicalFieldRule("waistCircumference"),
+  bloodPressureSystolic: clinicalFieldRule("systolicBloodPressure"),
+  bloodPressureDiastolic: clinicalFieldRule("diastolicBloodPressure"),
+  bloodSugarDtx: clinicalFieldRule("bloodSugar"),
+  hba1c: clinicalFieldRule("hba1c"),
+  cvdRiskScore: {
+    label: "CVD risk score",
+    max: 100,
+    min: 0,
+    range: CVD_RISK_SCORE_RANGE_MESSAGE,
+    step: CVD_RISK_SCORE_RANGE_MESSAGE,
+  },
+  adaptationSummary: { label: baselineLabels.adaptationSummary },
+  adaptationObstacles: { label: baselineLabels.adaptationObstacles },
+  adaptationOpportunities: { label: baselineLabels.adaptationOpportunities },
+  confidenceScore: {
+    label: "คะแนนความมั่นใจ",
+    max: 10,
+    min: 0,
+    range: PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE,
+    step: PATIENT_BASELINE_CONFIDENCE_SCORE_MESSAGE,
+  },
+  confidenceImprovementPlan: { label: baselineLabels.confidenceImprovementPlan },
+  summary: { label: baselineLabels.summary },
+  recommendations: { label: baselineLabels.recommendations },
+};
+
 const baselineSectionTitles = {
   measurements: "ข้อมูลสุขภาพตั้งต้น",
   adaptation: "การปรับตัว / สภาพเริ่มต้น",
@@ -78,22 +126,6 @@ const editableUntilProgramCopy =
 type ReviewField = { label: string; value: string; multiline?: boolean };
 type ReviewSection = { title: string; fields: readonly ReviewField[] };
 
-function getTodayDateOnly(): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      day: "2-digit",
-      month: "2-digit",
-      timeZone: "Asia/Bangkok",
-      year: "numeric",
-    })
-      .formatToParts(new Date())
-      .filter((part) => part.type !== "literal")
-      .map((part) => [part.type, part.value]),
-  ) as Record<string, string>;
-
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
 function toInputValue(value: number | string | null): string {
   return value === null ? "" : String(value);
 }
@@ -101,7 +133,7 @@ function toInputValue(value: number | string | null): string {
 /** The stored values as form input strings; a value not recorded is an empty input. */
 function initialFormValues(baseline: PatientBaselineProjection | undefined): Record<keyof typeof baselineLabels, string> {
   return {
-    recordedOn: baseline ? baseline.recordedOn.toISOString().slice(0, 10) : getTodayDateOnly(),
+    recordedOn: baseline ? baseline.recordedOn.toISOString().slice(0, 10) : toServiceDateOnly(new Date()),
     weight: toInputValue(baseline?.measurements.weight ?? null),
     heightCm: toInputValue(baseline?.measurements.heightCm ?? null),
     waistCircumference: toInputValue(baseline?.measurements.waistCircumference ?? null),
@@ -118,25 +150,6 @@ function initialFormValues(baseline: PatientBaselineProjection | undefined): Rec
     summary: toInputValue(baseline?.summary ?? null),
     recommendations: toInputValue(baseline?.recommendations ?? null),
   };
-}
-
-function ActionFeedback({
-  editing,
-  state,
-}: {
-  editing: boolean;
-  state: PatientBaselineActionState;
-}): React.JSX.Element | null {
-  if (state.status !== "ERROR") {
-    return null;
-  }
-
-  return (
-    <Alert className="mt-5" variant={state.code === "CONFLICT" ? "warning" : "danger"}>
-      <p className="font-semibold">{editing ? "บันทึกการแก้ไขข้อมูลตั้งต้นไม่สำเร็จ" : "บันทึกข้อมูลตั้งต้นไม่สำเร็จ"}</p>
-      <p className="mt-1">{state.message}</p>
-    </Alert>
-  );
 }
 
 /**
@@ -189,6 +202,7 @@ export function PatientBaselineForm({
     initialPatientBaselineActionState,
   );
   const [initial] = useState(() => initialFormValues(edit?.baseline));
+  const today = toServiceDateOnly(new Date());
   const [recordedOn, setRecordedOn] = useState(initial.recordedOn);
   const [weight, setWeight] = useState(initial.weight);
   const [heightCm, setHeightCm] = useState(initial.heightCm);
@@ -217,7 +231,13 @@ export function PatientBaselineForm({
   const returnToEdit = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const errorFeedback = useRef<HTMLDivElement>(null);
-  const rangeErrors = useClinicalRangeErrors();
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors<PatientBaselineVisibleField>({
+    bloodPressure: { systolic: "bloodPressureSystolic", diastolic: "bloodPressureDiastolic" },
+    formRef,
+    result: state,
+    rules: baselineFieldRules,
+  });
   const succeeded = state.status === "SUCCESS";
   const reviewOpen = review !== null && (review.openedWith === state || pending || unknownOutcome || succeeded);
   const reviewLocked = pending || unknownOutcome || succeeded;
@@ -251,9 +271,9 @@ export function PatientBaselineForm({
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     if (!reviewOpen) {
-      // Native constraint validation already passed; opening the review never dispatches.
+      // Native validation has passed; `validate` adds the checks across fields. Opening the review never dispatches.
       event.preventDefault();
-      if (!reviewLocked) {
+      if (!reviewLocked && fieldErrors.validate(event.currentTarget)) {
         submittedFromReview.current = false;
         setReview({ openedWith: state });
       }
@@ -276,6 +296,16 @@ export function PatientBaselineForm({
     submissionLock.current = true;
     submittedFromReview.current = true;
     resendUnconfirmed();
+  }
+
+  /** After a refused save: the first wrong field, or the result above the buttons. */
+  function reviewReturnFocusTarget(): HTMLElement | null {
+    if (!submittedFromReview.current) {
+      return reviewTrigger.current;
+    }
+
+    const wrongFields = state.status === "ERROR" ? Object.keys(state.fieldErrors ?? {}) : [];
+    return firstFieldControl(formRef.current, wrongFields) ?? errorFeedback.current ?? reviewTrigger.current;
   }
 
   function closeReview(): void {
@@ -343,7 +373,7 @@ export function PatientBaselineForm({
         title={editing ? "แก้ไขข้อมูลตั้งต้น" : "ข้อมูลตั้งต้น"}
       />
 
-      <form action={action} className="space-y-6 pt-8" onSubmit={handleSubmit}>
+      <form action={action} className="space-y-6 pt-8" onSubmit={handleSubmit} ref={formRef} {...fieldErrors.formProps}>
         <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
         {expectedUpdatedAt ? <input name="expectedUpdatedAt" type="hidden" value={expectedUpdatedAt} /> : null}
 
@@ -384,13 +414,16 @@ export function PatientBaselineForm({
               <Input
                 aria-required="true"
                 id="baseline-recorded-on"
+                max={today}
                 name="recordedOn"
                 onChange={(event) => setRecordedOn(event.target.value)}
                 readOnly={pending}
                 required
                 type="date"
                 value={recordedOn}
+                {...fieldErrors.inputProps("recordedOn")}
               />
+              {fieldErrors.renderError("recordedOn")}
               <span className="text-xs font-normal leading-5 text-text-muted">
                 วันที่นี้คือวันที่ข้อมูลเริ่มต้นถูกบันทึกหรือใช้เป็นจุดอ้างอิง ไม่ใช่เวลาที่ระบบสร้างรายการ
               </span>
@@ -416,9 +449,9 @@ export function PatientBaselineForm({
                 step="any"
                 type="number"
                 value={weight}
-                {...rangeErrors.inputProps("weight", "weight")}
+                {...fieldErrors.inputProps("weight")}
               />
-              {rangeErrors.renderError("weight")}
+              {fieldErrors.renderError("weight")}
             </label>
             <label className={labelClassName} htmlFor="baseline-height-cm">
               <span>{baselineLabels.heightCm}</span>
@@ -432,9 +465,9 @@ export function PatientBaselineForm({
                 step="any"
                 type="number"
                 value={heightCm}
-                {...rangeErrors.inputProps("heightCm", "height")}
+                {...fieldErrors.inputProps("heightCm")}
               />
-              {rangeErrors.renderError("heightCm")}
+              {fieldErrors.renderError("heightCm")}
             </label>
             <label className={labelClassName} htmlFor="baseline-waist">
               <span>{baselineLabels.waistCircumference}</span>
@@ -448,9 +481,9 @@ export function PatientBaselineForm({
                 step="any"
                 type="number"
                 value={waistCircumference}
-                {...rangeErrors.inputProps("waistCircumference", "waistCircumference")}
+                {...fieldErrors.inputProps("waistCircumference")}
               />
-              {rangeErrors.renderError("waistCircumference")}
+              {fieldErrors.renderError("waistCircumference")}
             </label>
             <label className={labelClassName} htmlFor="baseline-blood-pressure-systolic">
               <span>{baselineLabels.bloodPressureSystolic}</span>
@@ -464,9 +497,9 @@ export function PatientBaselineForm({
                 step="any"
                 type="number"
                 value={bloodPressureSystolic}
-                {...rangeErrors.inputProps("bloodPressureSystolic", "systolicBloodPressure")}
+                {...fieldErrors.inputProps("bloodPressureSystolic")}
               />
-              {rangeErrors.renderError("bloodPressureSystolic")}
+              {fieldErrors.renderError("bloodPressureSystolic")}
             </label>
             <label className={labelClassName} htmlFor="baseline-blood-pressure-diastolic">
               <span>{baselineLabels.bloodPressureDiastolic}</span>
@@ -480,9 +513,9 @@ export function PatientBaselineForm({
                 step="any"
                 type="number"
                 value={bloodPressureDiastolic}
-                {...rangeErrors.inputProps("bloodPressureDiastolic", "diastolicBloodPressure")}
+                {...fieldErrors.inputProps("bloodPressureDiastolic")}
               />
-              {rangeErrors.renderError("bloodPressureDiastolic")}
+              {fieldErrors.renderError("bloodPressureDiastolic")}
             </label>
             <label className={labelClassName} htmlFor="baseline-blood-sugar-dtx">
               <span>{baselineLabels.bloodSugarDtx}</span>
@@ -496,9 +529,9 @@ export function PatientBaselineForm({
                 step="any"
                 type="number"
                 value={bloodSugarDtx}
-                {...rangeErrors.inputProps("bloodSugarDtx", "bloodSugar")}
+                {...fieldErrors.inputProps("bloodSugarDtx")}
               />
-              {rangeErrors.renderError("bloodSugarDtx")}
+              {fieldErrors.renderError("bloodSugarDtx")}
             </label>
             <label className={labelClassName} htmlFor="baseline-hba1c">
               <span>{baselineLabels.hba1c}</span>
@@ -512,17 +545,15 @@ export function PatientBaselineForm({
                 step="any"
                 type="number"
                 value={hba1c}
-                {...rangeErrors.inputProps("hba1c", "hba1c")}
+                {...fieldErrors.inputProps("hba1c")}
               />
-              {rangeErrors.renderError("hba1c")}
+              {fieldErrors.renderError("hba1c")}
             </label>
             <label className={labelClassName} htmlFor="baseline-cvd-risk-score">
               <span>{baselineLabels.cvdRiskScore}</span>
               <Input
                 id="baseline-cvd-risk-score"
                 inputMode="decimal"
-                max={100}
-                min={0}
                 name="cvdRiskScore"
                 onChange={(event) => setCvdRiskScore(event.target.value)}
                 placeholder="ไม่บังคับ · 0–100 ทศนิยม 1 ตำแหน่ง"
@@ -530,7 +561,9 @@ export function PatientBaselineForm({
                 step={0.1}
                 type="number"
                 value={cvdRiskScore}
+                {...fieldErrors.inputProps("cvdRiskScore")}
               />
+              {fieldErrors.renderError("cvdRiskScore")}
             </label>
           </div>
         </Panel>
@@ -549,7 +582,9 @@ export function PatientBaselineForm({
                 placeholder="บันทึกสภาพเริ่มต้นตามที่สังเกตหรือพูดคุย"
                 readOnly={pending}
                 value={adaptationSummary}
+                {...fieldErrors.inputProps("adaptationSummary")}
               />
+              {fieldErrors.renderError("adaptationSummary")}
             </label>
             <label className={labelClassName} htmlFor="baseline-adaptation-obstacles">
               <span>{baselineLabels.adaptationObstacles}</span>
@@ -562,7 +597,9 @@ export function PatientBaselineForm({
                 placeholder="สิ่งที่ทำให้การปรับตัวทำได้ยาก"
                 readOnly={pending}
                 value={adaptationObstacles}
+                {...fieldErrors.inputProps("adaptationObstacles")}
               />
+              {fieldErrors.renderError("adaptationObstacles")}
             </label>
             <label className={labelClassName} htmlFor="baseline-adaptation-opportunities">
               <span>{baselineLabels.adaptationOpportunities}</span>
@@ -575,7 +612,9 @@ export function PatientBaselineForm({
                 placeholder="ปัจจัยที่ช่วยสนับสนุนการดูแลต่อไป"
                 readOnly={pending}
                 value={adaptationOpportunities}
+                {...fieldErrors.inputProps("adaptationOpportunities")}
               />
+              {fieldErrors.renderError("adaptationOpportunities")}
             </label>
           </div>
         </Panel>
@@ -591,8 +630,6 @@ export function PatientBaselineForm({
               <Input
                 id="baseline-confidence-score"
                 inputMode="numeric"
-                max={10}
-                min={0}
                 name="confidenceScore"
                 onChange={(event) => setConfidenceScore(event.target.value)}
                 placeholder="ไม่บังคับ"
@@ -600,7 +637,9 @@ export function PatientBaselineForm({
                 step={1}
                 type="number"
                 value={confidenceScore}
+                {...fieldErrors.inputProps("confidenceScore")}
               />
+              {fieldErrors.renderError("confidenceScore")}
             </label>
             <label className={labelClassName} htmlFor="baseline-confidence-plan">
               <span>{baselineLabels.confidenceImprovementPlan}</span>
@@ -613,7 +652,9 @@ export function PatientBaselineForm({
                 placeholder="สิ่งที่อยากทดลองหรือสนับสนุนต่อ"
                 readOnly={pending}
                 value={confidenceImprovementPlan}
+                {...fieldErrors.inputProps("confidenceImprovementPlan")}
               />
+              {fieldErrors.renderError("confidenceImprovementPlan")}
             </label>
           </div>
         </Panel>
@@ -632,7 +673,9 @@ export function PatientBaselineForm({
                 placeholder="สรุปข้อมูลที่ต้องการเก็บไว้เป็นจุดอ้างอิง"
                 readOnly={pending}
                 value={summary}
+                {...fieldErrors.inputProps("summary")}
               />
+              {fieldErrors.renderError("summary")}
             </label>
             <label className={labelClassName} htmlFor="baseline-recommendations">
               <span>{baselineLabels.recommendations}</span>
@@ -645,7 +688,9 @@ export function PatientBaselineForm({
                 placeholder="ข้อความที่ต้องการบันทึกไว้ โดยไม่มีการสร้างคำแนะนำอัตโนมัติ"
                 readOnly={pending}
                 value={recommendations}
+                {...fieldErrors.inputProps("recommendations")}
               />
+              {fieldErrors.renderError("recommendations")}
             </label>
           </div>
         </Panel>
@@ -656,7 +701,14 @@ export function PatientBaselineForm({
             {editableUntilProgramCopy}
           </p>
           <div ref={errorFeedback} tabIndex={-1} className="focus-visible:outline-none">
-            {reviewOpen ? null : <ActionFeedback editing={editing} state={state} />}
+            {reviewOpen ? null : (
+              <FormErrorSummary
+                className="mt-5"
+                conflict={state.status === "ERROR" && state.code === "CONFLICT"}
+                errors={fieldErrors}
+                title={editing ? "บันทึกการแก้ไขข้อมูลตั้งต้นไม่สำเร็จ" : "บันทึกข้อมูลตั้งต้นไม่สำเร็จ"}
+              />
+            )}
           </div>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Button disabled={reviewLocked} ref={reviewTrigger} type="submit">
@@ -700,7 +752,7 @@ export function PatientBaselineForm({
             }
             initialFocusRef={returnToEdit}
             onRequestClose={closeReview}
-            returnFocusTarget={() => (submittedFromReview.current ? errorFeedback.current : null) ?? reviewTrigger.current}
+            returnFocusTarget={reviewReturnFocusTarget}
             size="fullscreen"
             title={editing ? "ตรวจสอบการแก้ไขข้อมูลตั้งต้นก่อนบันทึก" : "ตรวจสอบข้อมูลตั้งต้นก่อนบันทึก"}
           >

@@ -20,6 +20,7 @@ vi.mock("@/modules/audit/services/audit-service", () => ({
 
 import {
   createPatientBaseline,
+  updatePatientBaseline,
   type PatientBaselineDatabase,
 } from "./patient-baseline-service";
 import { createPatientBaselineInTransaction } from "./patient-baseline-transaction";
@@ -383,5 +384,59 @@ describe("Patient Baseline service", () => {
       ForbiddenError,
     );
     expect(transaction.patientBaseline.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("a Baseline date is not in the future (Asia/Bangkok)", () => {
+  // 02:00 on 18 August in Bangkok, still 17 August in UTC.
+  const earlyMorning = new Date("2026-08-17T19:00:00.000Z");
+  const refusal = { code: "VALIDATION", field: "recordedOn", message: "วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต" };
+
+  it.each([
+    ["at noon", now, "2026-08-17", "2026-08-18"],
+    ["between 00:00 and 07:00", earlyMorning, "2026-08-18", "2026-08-19"],
+  ])("create %s accepts today and refuses tomorrow", async (_name, clock, today, tomorrow) => {
+    const accepted = createDatabase();
+    await createPatientBaseline(hospitalActor, validInput({ recordedOn: today }), { database: accepted.database, now: () => clock });
+    expect(accepted.transaction.patientBaseline.create).toHaveBeenCalledOnce();
+
+    const refused = createDatabase();
+    await expect(
+      createPatientBaseline(hospitalActor, validInput({ recordedOn: tomorrow }), { database: refused.database, now: () => clock }),
+    ).rejects.toMatchObject(refusal);
+    expect(refused.transaction.patientBaseline.create).not.toHaveBeenCalled();
+  });
+
+  /** The stored row an edit loads; `recordedOn` is the only value the edits below change. */
+  function storedBaseline(recordedOn: string) {
+    const { patientHospitalRelationshipId: _relationship, ...values } = validInput();
+    void _relationship;
+    const stored = { ...values, cvdRiskScore: null, id: patientBaselineId, recordedOn: new Date(`${recordedOn}T00:00:00.000Z`), updatedAt: now };
+    const { database, transaction } = createDatabase({ existing: stored });
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+    Object.assign(transaction.patientBaseline, { updateMany });
+    return { database, updateMany };
+  }
+
+  const edit = (recordedOn: string) => validInput({ recordedOn, expectedUpdatedAt: now.toISOString() });
+
+  it.each([
+    ["at noon", now, "2026-08-17", "2026-08-18"],
+    ["between 00:00 and 07:00", earlyMorning, "2026-08-18", "2026-08-19"],
+  ])("edit %s accepts today and refuses tomorrow", async (_name, clock, today, tomorrow) => {
+    const accepted = storedBaseline("2026-08-01");
+    await expect(updatePatientBaseline(hospitalActor, edit(today), { database: accepted.database, now: () => clock }))
+      .resolves.toMatchObject({ outcome: "UPDATED", changedFields: ["recordedOn"] });
+
+    const refused = storedBaseline("2026-08-01");
+    await expect(updatePatientBaseline(hospitalActor, edit(tomorrow), { database: refused.database, now: () => clock }))
+      .rejects.toMatchObject(refusal);
+    expect(refused.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("a resend of a save that already applied still succeeds", async () => {
+    const applied = storedBaseline("2026-08-18");
+    await expect(updatePatientBaseline(hospitalActor, edit("2026-08-18"), { database: applied.database, now: () => now }))
+      .resolves.toMatchObject({ outcome: "UNCHANGED" });
   });
 });

@@ -34,7 +34,9 @@ export function canDeletePatientSelfMeasurement(createdAt: Date, now: Date): boo
   return age >= 0 && age < PATIENT_SELF_MEASUREMENT_DELETE_WINDOW_MS;
 }
 
-export function isAcceptablePatientSelfMeasurementTime(measuredAt: Date, now: Date): boolean {
+/** The Thai reason a measurement time is refused, or null when it is accepted. */
+export function patientSelfMeasurementTimeRefusal(measuredAt: Date, now: Date): string | null {
   const offset = now.getTime() - measuredAt.getTime();
-  return offset >= -PATIENT_SELF_MEASUREMENT_FUTURE_SKEW_MS && offset <= PATIENT_SELF_MEASUREMENT_MAX_AGE_MS;
+  if (offset < -PATIENT_SELF_MEASUREMENT_FUTURE_SKEW_MS) return "วันและเวลาที่วัดต้องไม่เป็นเวลาในอนาคต";
+  return offset > PATIENT_SELF_MEASUREMENT_MAX_AGE_MS ? "วันและเวลาที่วัดต้องไม่เกิน 1 ปีย้อนหลัง" : null;
 }

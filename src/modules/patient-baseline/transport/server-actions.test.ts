@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { ensureServerEntryExports } from "next/dist/build/webpack/loaders/next-flight-loader/action-validate";
 
-import { ConflictError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
+import { ConflictError, FieldValidationError, ForbiddenError, InfrastructureError, ValidationError } from "@/shared/errors/application-error";
 
 const mockedCreatePatientBaseline = vi.hoisted(() => vi.fn());
+const mockedUpdatePatientBaseline = vi.hoisted(() => vi.fn());
 const mockedGetProtectedApplicationActor = vi.hoisted(() => vi.fn());
 const mockedRevalidatePath = vi.hoisted(() => vi.fn());
 
@@ -17,12 +18,13 @@ vi.mock("@/modules/auth/services/application-access-service", () => ({
 
 vi.mock("../services/patient-baseline-service", () => ({
   createPatientBaseline: mockedCreatePatientBaseline,
+  updatePatientBaseline: mockedUpdatePatientBaseline,
 }));
 
 import { initialPatientBaselineActionState } from "./action-state";
 import { patientBaselineTransportInternals } from "./server-action-helpers";
 import * as patientBaselineServerActions from "./server-actions";
-import { createPatientBaselineAction } from "./server-actions";
+import { createPatientBaselineAction, updatePatientBaselineAction } from "./server-actions";
 
 const relationshipId = "11111111-1111-4111-8111-111111111111";
 const baselineId = "22222222-2222-4222-8222-222222222222";
@@ -167,4 +169,42 @@ describe("Patient Baseline transport", () => {
       code: "CONFLICT",
     });
   });
+});
+
+describe.each([["create", createPatientBaselineAction], ["edit", updatePatientBaselineAction]] as const)("Baseline %s", (name, action) => {
+  describe("a refused save names the field", () => {
+    it("80/120 is an error at the systolic field", async () => {
+      const state = await submit({ bloodPressureSystolic: "80", bloodPressureDiastolic: "120" });
+      expect(state).toMatchObject({
+        status: "ERROR",
+        code: "INVALID_INPUT",
+        message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+        fieldErrors: { bloodPressureSystolic: "ความดันตัวบนต้องมากกว่าความดันตัวล่าง" },
+      });
+    });
+  
+    it("an unexpected form field is the system's fault, and the record holds neither its name nor a value", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const state = await submit({ unknownField: "ค่าลับ", weight: "71.25" });
+      expect(state).toMatchObject({ status: "ERROR", message: expect.stringContaining("เกิดจากระบบ") });
+      expect(state).not.toHaveProperty("fieldErrors");
+      expect(log).toHaveBeenCalledOnce();
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/unknownField|ค่าลับ|71\.25/u);
+      log.mockRestore();
+    });
+  
+    it("a future date the service refuses is an error at the date", async () => {
+      mockedGetProtectedApplicationActor.mockResolvedValue(actor);
+      (name === "create" ? mockedCreatePatientBaseline : mockedUpdatePatientBaseline)
+        .mockRejectedValueOnce(new FieldValidationError("recordedOn", "วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต"));
+      expect(await submit({})).toMatchObject({ fieldErrors: { recordedOn: "วันที่ข้อมูลตั้งต้นต้องไม่เป็นวันในอนาคต" } });
+    });
+  });
+
+  function submit(fields: Record<string, string>) {
+    const formData = validFormData();
+    if (name === "edit") formData.set("expectedUpdatedAt", "2026-08-17T05:00:00.000Z");
+    for (const [field, value] of Object.entries(fields)) formData.set(field, value);
+    return action(initialPatientBaselineActionState, formData);
+  }
 });

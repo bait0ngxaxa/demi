@@ -31,7 +31,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function mount(): void {
+function mount(props: Partial<Parameters<typeof RoundVitalsForm>[0]> = {}): void {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -47,6 +47,7 @@ function mount(): void {
     roundNumber: 2,
     submissionNonce: "33333333-3333-4333-8333-333333333333",
     todayServiceDate: "2026-10-14",
+    ...props,
   })));
 }
 
@@ -181,5 +182,94 @@ describe("Round vitals form: confirm an unlikely service date", () => {
     expect(payload(2)).toEqual(payload(1));
     expect(payload(2)).toMatchObject({ confirmWarnings: "true" });
     expect(mocks.router.push).toHaveBeenCalledWith("/next");
+  });
+});
+
+describe("Round vitals form field errors", () => {
+  const errorAt = (name: string): string | null | undefined => {
+    const errorId = input(name).getAttribute("aria-describedby");
+    return errorId ? document.getElementById(errorId)?.textContent : null;
+  };
+  const alertText = (): string | undefined => container.querySelector("form [role='alert']")?.textContent;
+
+  it.each([["staff", false], ["patient", true]])("%s: shows 80/120 at the systolic field and sends nothing", async (_mode, patientMode) => {
+    mount({ patientMode });
+    setValue("weight", "68.5");
+    setValue("systolicBloodPressure", "80");
+    setValue("diastolicBloodPressure", "120");
+    await submit();
+
+    expect(errorAt("systolicBloodPressure")).toBe("ความดันตัวบนต้องมากกว่าความดันตัวล่าง");
+    expect(document.activeElement).toBe(input("systolicBloodPressure"));
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(input("weight").value).toBe("68.5");
+
+    setValue("diastolicBloodPressure", "70");
+    expect(errorAt("systolicBloodPressure")).toBeNull();
+  });
+
+  it("shows every wrong field at once and focuses the first one", async () => {
+    mount();
+    setValue("weight", "650");
+    setValue("systolicBloodPressure", "80");
+    setValue("diastolicBloodPressure", "120");
+    setValue("serviceDate", "2026-10-15");
+    await submit();
+
+    expect(errorAt("serviceDate")).toBe("วันที่ต้องไม่เป็นวันในอนาคต");
+    expect(errorAt("weight")).toBe("น้ำหนักต้องอยู่ระหว่าง 1–500 กก.");
+    expect(errorAt("systolicBloodPressure")).toBe("ความดันตัวบนต้องมากกว่าความดันตัวล่าง");
+    expect(document.activeElement).toBe(input("serviceDate"));
+  });
+
+  it("asks for at least one value in the summary until something is entered", async () => {
+    mount();
+    await submit();
+    expect(alertText()).toBe("กรอกค่าอย่างน้อย 1 รายการ");
+    expect(container.querySelector("[aria-invalid='true']")).toBeNull();
+    expect(mocks.record).not.toHaveBeenCalled();
+
+    setValue("weight", "68");
+    expect(alertText()).toBeUndefined();
+  });
+
+  it("names a half-typed number and an empty date in Thai", async () => {
+    mount();
+    setValue("weight", "68");
+    setValue("serviceDate", "");
+    const sugar = input("bloodSugar");
+    Object.defineProperty(sugar, "validity", { value: { valid: false, badInput: true } });
+    await submit();
+    expect(errorAt("serviceDate")).toBe("กรุณาเลือกวันที่ให้บริการ");
+    expect(errorAt("bloodSugar")).toBe("น้ำตาลในเลือดต้องเป็นตัวเลข");
+  });
+
+  const supplement = { serviceDate: "2026-10-14", missing: ["diastolicBloodPressure"] } as const;
+
+  it("supplement: shows a conflict with the recorded value at the field on the screen", async () => {
+    const message = "ความดันตัวล่างต้องน้อยกว่าความดันตัวบนที่บันทึกไว้แล้ว";
+    mocks.record.mockResolvedValue({
+      status: "ERROR", code: "INVALID_INPUT", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+      fieldErrors: { diastolicBloodPressure: message },
+    });
+    mount({ supplement });
+    setValue("diastolicBloodPressure", "95");
+    await submit();
+
+    expect(errorAt("diastolicBloodPressure")).toBe(message);
+    expect(document.activeElement).toBe(input("diastolicBloodPressure"));
+    expect(alertText()).toBe("ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้");
+    expect(input("diastolicBloodPressure").value).toBe("95");
+  });
+
+  it("supplement: shows an error of a field that is not on the screen in the summary", async () => {
+    mocks.record.mockResolvedValue({
+      status: "ERROR", code: "INVALID_INPUT", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้",
+      fieldErrors: { systolicBloodPressure: "ความดันตัวบนต้องมากกว่าความดันตัวล่าง" },
+    });
+    mount({ supplement });
+    setValue("diastolicBloodPressure", "95");
+    await submit();
+    expect(alertText()).toBe("ความดันตัวบนต้องมากกว่าความดันตัวล่าง");
   });
 });

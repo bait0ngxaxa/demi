@@ -19,10 +19,13 @@ function isValidDateOnly(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+const SERVICE_DATE_INVALID_MESSAGE = "กรุณาระบุวันที่ให้ถูกต้อง";
+export const SERVICE_DATE_FUTURE_MESSAGE = "วันที่ต้องไม่เป็นวันในอนาคต";
+
 export const serviceDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/u)
-  .refine(isValidDateOnly, "The service date is invalid");
+  .string({ error: SERVICE_DATE_INVALID_MESSAGE })
+  .regex(/^\d{4}-\d{2}-\d{2}$/u, SERVICE_DATE_INVALID_MESSAGE)
+  .refine(isValidDateOnly, SERVICE_DATE_INVALID_MESSAGE);
 
 /** Calendar date (YYYY-MM-DD) of an instant in Asia/Bangkok. */
 export function toServiceDateOnly(instant: Date): string {

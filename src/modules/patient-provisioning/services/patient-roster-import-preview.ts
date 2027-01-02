@@ -19,6 +19,7 @@ import {
   importedPatientHealthHistorySchema,
   type ImportedPatientHealthHistory,
 } from "@/modules/patient-hospital-profile/schemas/patient-health-history-schemas";
+import { assertPatientBaselineDateNotInFuture } from "@/modules/patient-baseline/domain/patient-baseline-date";
 import {
   BLOOD_PRESSURE_ORDER_MESSAGE,
   clinicalValueRangeMessage,
@@ -225,7 +226,8 @@ export function getImportNow(dependencies: PatientRosterImportServiceDependencie
   return copy;
 }
 
-export function normalizeImportOptions(options: PatientImportOptions): {
+/** Refuses the whole file, before any row is read or written. */
+export function normalizeImportOptions(options: PatientImportOptions, now: Date): {
   effectiveDate: string | null;
   importContractVersion: typeof PATIENT_IMPORT_CONTRACT_VERSION;
 } {
@@ -233,6 +235,10 @@ export function normalizeImportOptions(options: PatientImportOptions): {
 
   if (effectiveDate !== null && !patientBaselineDateOnlySchema.safeParse(effectiveDate).success) {
     throw new ValidationError("วันที่ข้อมูลตั้งต้นไม่ถูกต้อง");
+  }
+
+  if (effectiveDate !== null) {
+    assertPatientBaselineDateNotInFuture(effectiveDate, now);
   }
 
   const importContractVersion = options.importContractVersion ?? PATIENT_IMPORT_CONTRACT_VERSION;

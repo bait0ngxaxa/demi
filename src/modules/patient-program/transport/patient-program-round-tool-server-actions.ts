@@ -5,9 +5,14 @@ import { revalidatePath } from "next/cache";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { roundConflictMessage } from "@/modules/patient-program-rounds/domain/round-conflict-error";
 import { ApplicationError } from "@/shared/errors/application-error";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import { PATIENT_SELF_SESSION_EXPIRED_MESSAGE } from "@/modules/patient-self/transport/patient-self-session";
 
 import {
+  DREAM_CARD_VISIBLE_FIELDS,
+  MICRO_HABIT_VISIBLE_FIELDS,
+  MY_CHANGE_VISIBLE_FIELDS,
+  PLAN_REVIEW_VISIBLE_FIELDS,
   patientProgramRoundToolConfidenceRequestSchema,
   patientProgramRoundToolArtifactAssociationRequestSchema,
   patientProgramRoundToolDreamCardRequestSchema,
@@ -239,7 +244,7 @@ export async function recordPatientProgramRoundToolDreamCardAction(
   );
 
   if (!parsed.success) {
-    return { status: "ERROR", ...mapRoundToolError(new ApplicationError("VALIDATION", "invalid")) };
+    return { status: "ERROR", ...toInvalidFormRefusal("patient-program.round-tool.dream-card", parsed.error, DREAM_CARD_VISIBLE_FIELDS) };
   }
 
   try {
@@ -310,7 +315,7 @@ export async function recordPatientProgramRoundToolMicroHabitAction(
   const parsed = patientProgramRoundToolMicroHabitRequestSchema.safeParse(buildMicroHabitInput(formData));
 
   if (!parsed.success) {
-    return { status: "ERROR", ...mapRoundToolError(new ApplicationError("VALIDATION", "invalid")) };
+    return { status: "ERROR", ...toInvalidFormRefusal("patient-program.round-tool.micro-habit", parsed.error, MICRO_HABIT_VISIBLE_FIELDS) };
   }
 
   try {
@@ -333,7 +338,7 @@ export async function recordPatientProgramRoundToolMyChangeAction(
   const parsed = patientProgramRoundToolMyChangeRequestSchema.safeParse(buildMyChangeInput(formData));
 
   if (!parsed.success) {
-    return { status: "ERROR", ...mapRoundToolError(new ApplicationError("VALIDATION", "invalid")) };
+    return { status: "ERROR", ...toInvalidFormRefusal("patient-program.round-tool.my-change", parsed.error, MY_CHANGE_VISIBLE_FIELDS) };
   }
 
   try {
@@ -356,7 +361,7 @@ export async function recordPatientProgramRoundToolPlanReviewAction(
   const parsed = patientProgramRoundToolPlanReviewRequestSchema.safeParse(buildPlanReviewInput(formData));
 
   if (!parsed.success) {
-    return { status: "ERROR", ...mapRoundToolError(new ApplicationError("VALIDATION", "invalid")) };
+    return { status: "ERROR", ...toInvalidFormRefusal("patient-program.round-tool.plan-review", parsed.error, PLAN_REVIEW_VISIBLE_FIELDS) };
   }
 
   try {

@@ -146,3 +146,38 @@ describe("Final Assessment form: confirm an unlikely service date", () => {
     expect(container.querySelector("dialog")).toBeNull();
   });
 });
+
+describe("Final Assessment field errors", () => {
+  const save = (): Promise<void> => act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
+  const errorAt = (name: string): string | undefined =>
+    (input(name).getAttribute("aria-describedby") ?? "").split(" ")
+      .map((errorId) => document.getElementById(errorId))
+      .find((node) => node?.classList.contains("text-danger"))?.textContent ?? undefined;
+
+  it("shows 80/120 at the systolic field, sends nothing and keeps the other values", async () => {
+    mount();
+    setValue("weight", "70");
+    setValue("systolicBloodPressure", "80");
+    setValue("diastolicBloodPressure", "120");
+    await save();
+    expect(errorAt("systolicBloodPressure")).toBe("ความดันตัวบนต้องมากกว่าความดันตัวล่าง");
+    expect(input("weight").value).toBe("70");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("does not count HbA1c as a value", async () => {
+    mount();
+    setValue("hba1c", "6.5");
+    await save();
+    expect(container.querySelector("[role='alert']")?.textContent).toBe("กรอกค่าอย่างน้อย 1 รายการ");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("names a CVD risk score with two decimals", async () => {
+    mount();
+    setValue("weight", "70");
+    setValue("cvdRiskScore", "12.34");
+    await save();
+    expect(errorAt("cvdRiskScore")).toBe("CVD risk score ต้องอยู่ระหว่าง 0–100% และมีทศนิยมไม่เกิน 1 ตำแหน่ง");
+  });
+});

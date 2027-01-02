@@ -6,6 +6,7 @@ import {
 } from "@/modules/patient-program-rounds/domain/round-catalog";
 
 import { patientEvidenceArtifactIdSchema } from "@/modules/patient-evidence/schemas/patient-evidence-schemas";
+import { textMaxLengthMessage } from "@/shared/forms/field-errors";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
 import { patientProgramIdSchema } from "./patient-program-schemas";
@@ -100,11 +101,52 @@ export type PatientProgramRoundToolArtifactActivity = z.output<
   typeof patientProgramRoundToolArtifactActivitySchema
 >;
 
-function optionalTrimmedText(max: number) {
+/** The reason at each required field of the booklet forms; the forms show the same text before sending. */
+export const DREAM_CARD_REQUIRED_MESSAGES = {
+  dream: "กรุณากรอกความฝันของฉัน",
+  weeklyGoal: "กรุณากรอกเป้าหมายเล็ก ๆ สัปดาห์นี้",
+} as const;
+export const MICRO_HABIT_REQUIRED_MESSAGES = {
+  goal: "กรุณากรอกเป้าหมายของฉัน",
+  targetDate: "กรุณาเลือกวันที่ในช่อง “จะทำให้ได้ถึงวันที่”",
+} as const;
+export const PLAN_REVIEW_REQUIRED_MESSAGES = {
+  whatHappened: "กรุณากรอก “เกิดอะไรขึ้นบ้าง?”",
+  followedPlan: "กรุณาเลือกว่าทำตามแผนได้หรือไม่",
+  planAdjusted: "กรุณาเลือกว่าปรับแผนหรือไม่",
+} as const;
+export const MY_CHANGE_REQUIRED_MESSAGES = {
+  currentText: "กรุณากรอก “ปัจจุบัน”",
+  futureText: "กรุณากรอก “อนาคต”",
+  threeMonthsLaterText: "กรุณากรอก “3 เดือนต่อมา”",
+} as const;
+
+/** The fields a user can see; every other posted field is built by the form. */
+export const DREAM_CARD_VISIBLE_FIELDS = ["dream", "obstacle", "weeklyGoal"] as const;
+export const MICRO_HABIT_VISIBLE_FIELDS = ["goal", "targetDate", "companionName"] as const;
+export const PLAN_REVIEW_VISIBLE_FIELDS = ["whatHappened", "followedPlan", "planAdjusted", "adjustmentNote"] as const;
+export const MY_CHANGE_VISIBLE_FIELDS = ["currentText", "futureText", "threeMonthsLaterText"] as const;
+export type RoundToolVisibleField =
+  | (typeof DREAM_CARD_VISIBLE_FIELDS)[number]
+  | (typeof MICRO_HABIT_VISIBLE_FIELDS)[number]
+  | (typeof PLAN_REVIEW_VISIBLE_FIELDS)[number]
+  | (typeof MY_CHANGE_VISIBLE_FIELDS)[number];
+
+function requiredTrimmedText(max: number, label: string, requiredMessage: string) {
   return z
-    .string()
+    .string({ error: requiredMessage })
     .trim()
-    .max(max)
+    .min(1, requiredMessage)
+    .max(max, textMaxLengthMessage(label, max));
+}
+
+function optionalTrimmedText(max: number, label = "ข้อความ") {
+  const message = textMaxLengthMessage(label, max);
+
+  return z
+    .string({ error: message })
+    .trim()
+    .max(max, message)
     .nullable()
     .optional()
     .transform((value) => value || null);
@@ -148,9 +190,9 @@ export const patientProgramRoundToolDreamCardRequestSchema = z
     patientProgramId: patientProgramIdSchema,
     roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
-    dream: z.string().trim().min(1).max(DREAM_CARD_FIELD_MAX_LENGTH),
-    obstacle: optionalTrimmedText(DREAM_CARD_FIELD_MAX_LENGTH),
-    weeklyGoal: z.string().trim().min(1).max(DREAM_CARD_FIELD_MAX_LENGTH),
+    dream: requiredTrimmedText(DREAM_CARD_FIELD_MAX_LENGTH, "ความฝันของฉัน", DREAM_CARD_REQUIRED_MESSAGES.dream),
+    obstacle: optionalTrimmedText(DREAM_CARD_FIELD_MAX_LENGTH, "อุปสรรค"),
+    weeklyGoal: requiredTrimmedText(DREAM_CARD_FIELD_MAX_LENGTH, "เป้าหมายเล็ก ๆ สัปดาห์นี้", DREAM_CARD_REQUIRED_MESSAGES.weeklyGoal),
   })
   .strict();
 
@@ -189,10 +231,10 @@ export const patientProgramRoundToolMicroHabitRequestSchema = z
     patientProgramId: patientProgramIdSchema,
     roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
-    goal: z.string().trim().min(1).max(MICRO_HABIT_GOAL_MAX_LENGTH),
+    goal: requiredTrimmedText(MICRO_HABIT_GOAL_MAX_LENGTH, "เป้าหมายของฉัน", MICRO_HABIT_REQUIRED_MESSAGES.goal),
     targetDate: serviceDateSchema,
     contractMade: z.boolean().default(false),
-    companionName: optionalTrimmedText(BOOKLET_NAME_MAX_LENGTH),
+    companionName: optionalTrimmedText(BOOKLET_NAME_MAX_LENGTH, "ผู้ร่วมทาง"),
   })
   .strict();
 
@@ -202,10 +244,10 @@ export const patientProgramRoundToolPlanReviewRequestSchema = z
     patientProgramId: patientProgramIdSchema,
     roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
-    followedPlan: z.boolean(),
-    whatHappened: z.string().trim().min(1).max(BOOKLET_TEXT_MAX_LENGTH),
-    planAdjusted: z.boolean(),
-    adjustmentNote: optionalTrimmedText(BOOKLET_TEXT_MAX_LENGTH),
+    followedPlan: z.boolean({ error: PLAN_REVIEW_REQUIRED_MESSAGES.followedPlan }),
+    whatHappened: requiredTrimmedText(BOOKLET_TEXT_MAX_LENGTH, "เกิดอะไรขึ้นบ้าง?", PLAN_REVIEW_REQUIRED_MESSAGES.whatHappened),
+    planAdjusted: z.boolean({ error: PLAN_REVIEW_REQUIRED_MESSAGES.planAdjusted }),
+    adjustmentNote: optionalTrimmedText(BOOKLET_TEXT_MAX_LENGTH, "พูดคุย ให้ความรู้ ปรับแผน"),
   })
   .strict();
 
@@ -218,19 +260,27 @@ export const patientProgramRoundToolMyChangeRequestSchema = z
     patientProgramId: patientProgramIdSchema,
     roundNumber: roundToolRoundNumberSchema,
     submissionNonce: z.string().uuid().optional(),
-    currentText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
-    futureText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
-    threeMonthsLaterText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH),
+    currentText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH, "ปัจจุบัน"),
+    futureText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH, "อนาคต"),
+    threeMonthsLaterText: optionalTrimmedText(MY_CHANGE_TEXT_MAX_LENGTH, "3 เดือนต่อมา"),
   })
   .strict()
   .superRefine((value, context) => {
-    const valid = value.roundNumber === MY_CHANGE_FIRST_ROUND
-      ? value.currentText !== null && value.futureText !== null && value.threeMonthsLaterText === null
-      : value.roundNumber === MY_CHANGE_LATER_ROUND
-        ? value.currentText === null && value.futureText === null && value.threeMonthsLaterText !== null
-        : false;
+    const required: readonly (typeof MY_CHANGE_VISIBLE_FIELDS)[number][] =
+      value.roundNumber === MY_CHANGE_FIRST_ROUND
+        ? ["currentText", "futureText"]
+        : value.roundNumber === MY_CHANGE_LATER_ROUND
+          ? ["threeMonthsLaterText"]
+          : [];
 
-    if (!valid) {
+    for (const field of required) {
+      if (value[field] === null) {
+        context.addIssue({ code: "custom", message: MY_CHANGE_REQUIRED_MESSAGES[field], path: [field] });
+      }
+    }
+
+    // The form never shows a text of another round, so this is a malformed request and not a user mistake.
+    if (required.length === 0 || MY_CHANGE_VISIBLE_FIELDS.some((field) => !required.includes(field) && value[field] !== null)) {
       context.addIssue({ code: "custom", message: "การเปลี่ยนแปลงของฉันไม่ตรงกับครั้งบริการ", path: ["roundNumber"] });
     }
   });

@@ -10,7 +10,9 @@ The only handoff file in this repository. Overwrite it in place: correct, add or
 
 ## In progress
 
-Nothing.
+| ID | What | Status |
+| --- | --- | --- |
+| H-52 | A refused save names each wrong field. | PR 1, the care recording forms and the Baseline date rule: in review. PR 2, still to do: patient profile edit, the row and column messages of the Excel import, workforce, invitations, national ID wording and appointments. |
 
 ## Open items
 

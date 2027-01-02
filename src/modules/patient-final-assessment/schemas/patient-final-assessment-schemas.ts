@@ -10,6 +10,7 @@ import {
   type ClinicalMeasurementKind,
 } from "@/shared/clinical/clinical-value-limits";
 import { cvdRiskScoreSchema } from "@/shared/clinical/cvd-risk-score";
+import { addFormIssue, AT_LEAST_ONE_VALUE_MESSAGE } from "@/shared/forms/field-errors";
 import { confirmWarningsSchema } from "@/shared/save-warnings/save-warning";
 import { serviceDateSchema } from "@/shared/time/service-date";
 
@@ -24,6 +25,15 @@ const measurementFieldNames = [
   "diastolicBloodPressure",
   "bloodSugar",
 ] as const;
+
+/** The fields a user can see; every other posted field is built by the form. */
+export const FINAL_ASSESSMENT_VISIBLE_FIELDS = [
+  "serviceDate",
+  ...measurementFieldNames,
+  "hba1c",
+  "cvdRiskScore",
+] as const;
+export type FinalAssessmentVisibleField = (typeof FINAL_ASSESSMENT_VISIBLE_FIELDS)[number];
 
 export const patientFinalAssessmentCreateRequestSchema = z
   .object({
@@ -46,11 +56,7 @@ export const patientFinalAssessmentCreateRequestSchema = z
     const hasMeasurement = measurementFieldNames.some((fieldName) => input[fieldName] != null);
 
     if (!hasMeasurement) {
-      context.addIssue({
-        code: "custom",
-        message: "At least one Final Assessment measurement is required",
-        path: ["weight"],
-      });
+      addFormIssue(context, AT_LEAST_ONE_VALUE_MESSAGE);
     }
 
     refineBloodPressureOrder(
