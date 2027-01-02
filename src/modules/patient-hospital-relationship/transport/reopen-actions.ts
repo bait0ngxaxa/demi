@@ -11,7 +11,12 @@ import {
   ValidationError,
 } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { MALFORMED_FORM_MESSAGE, summarizeFormIssues } from "@/shared/forms/field-errors";
 
+import {
+  patientHospitalRelationshipReopenLookupSchema,
+  patientHospitalRelationshipReopenSchema,
+} from "../schemas/patient-hospital-relationship-reopen-schemas";
 import {
   PatientHospitalRelationshipReopenHospitalInactiveError,
   previewPatientHospitalRelationshipReopen,
@@ -55,9 +60,19 @@ function reopenedMessage(maskedName: string, patientAccount: PatientHospitalRela
   }
 }
 
-function toErrorState(error: unknown, unavailableMessage: string): { status: "ERROR"; code: PatientCareReopenErrorCode; message: string } {
+/** The reason of each wrong field of a request that the service refused, read from the schema the service uses. */
+function invalidInputMessage(
+  schema: typeof patientHospitalRelationshipReopenLookupSchema | typeof patientHospitalRelationshipReopenSchema,
+  input: unknown,
+): string {
+  const { fieldErrors } = summarizeFormIssues(schema.safeParse(input).error?.issues ?? [], ["nationalId", "reopenReason"]);
+
+  return Object.values(fieldErrors).join(" ") || MALFORMED_FORM_MESSAGE;
+}
+
+function toErrorState(error: unknown, unavailableMessage: string, invalidInput: () => string): { status: "ERROR"; code: PatientCareReopenErrorCode; message: string } {
   if (error instanceof ValidationError) {
-    return { status: "ERROR", code: "INVALID_INPUT", message: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง และระบุเหตุผล (ไม่เกิน 500 ตัวอักษร)" };
+    return { status: "ERROR", code: "INVALID_INPUT", message: invalidInput() };
   }
   if (error instanceof NotFoundError) {
     return { status: "ERROR", code: "NOT_FOUND", message: "ไม่พบการดูแลที่สิ้นสุดแล้วของเลขบัตรประชาชนนี้ในโรงพยาบาลนี้" };
@@ -83,15 +98,14 @@ export async function previewPatientCareReopenAction(
   _state: PatientCareReopenPreviewState,
   formData: FormData,
 ): Promise<PatientCareReopenPreviewState> {
+  const input = { hospitalId, nationalId: formData.get("nationalId") };
+
   try {
     const actor = await getProtectedApplicationActor();
-    const preview = await previewPatientHospitalRelationshipReopen(actor, {
-      hospitalId,
-      nationalId: formData.get("nationalId"),
-    });
+    const preview = await previewPatientHospitalRelationshipReopen(actor, input);
     return { status: "FOUND", maskedName: preview.maskedName, endedAt: preview.endedAt.toISOString() };
   } catch (error: unknown) {
-    return toErrorState(error, "ค้นหาไม่ได้ กรุณาลองใหม่อีกครั้ง");
+    return toErrorState(error, "ค้นหาไม่ได้ กรุณาลองใหม่อีกครั้ง", () => invalidInputMessage(patientHospitalRelationshipReopenLookupSchema, input));
   }
 }
 
@@ -100,14 +114,16 @@ export async function reopenPatientCareAction(
   _state: PatientCareReopenState,
   formData: FormData,
 ): Promise<PatientCareReopenState> {
+  const input = {
+    hospitalId,
+    nationalId: formData.get("nationalId"),
+    reopenReason: formData.get("reopenReason"),
+    expectedEndedAt: formData.get("expectedEndedAt"),
+  };
+
   try {
     const actor = await getProtectedApplicationActor();
-    const result = await reopenPatientHospitalRelationship(actor, {
-      hospitalId,
-      nationalId: formData.get("nationalId"),
-      reopenReason: formData.get("reopenReason"),
-      expectedEndedAt: formData.get("expectedEndedAt"),
-    });
+    const result = await reopenPatientHospitalRelationship(actor, input);
     revalidatePath("/app/patients", "layout");
     revalidatePath(`/app/admin/hospitals/${result.hospitalId}`);
     return {
@@ -116,6 +132,10 @@ export async function reopenPatientCareAction(
       message: reopenedMessage(result.maskedName, result.patientAccount),
     };
   } catch (error: unknown) {
-    return toErrorState(error, "ยังยืนยันผลไม่ได้ กรุณาค้นหาผู้ป่วยอีกครั้งเพื่อตรวจสอบสถานะก่อนลองใหม่");
+    return toErrorState(
+      error,
+      "ยังยืนยันผลไม่ได้ กรุณาค้นหาผู้ป่วยอีกครั้งเพื่อตรวจสอบสถานะก่อนลองใหม่",
+      () => invalidInputMessage(patientHospitalRelationshipReopenSchema, input),
+    );
   }
 }

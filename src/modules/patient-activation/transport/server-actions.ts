@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { z } from "zod";
 
 import { createApplicationCredentialUrlBuilder } from "@/lib/env/server";
 import { isPasswordPolicyIssueCode, PasswordPolicyRejectedError } from "@/modules/auth/domain/password-policy";
@@ -9,6 +10,8 @@ import { getProtectedApplicationActor } from "@/modules/auth/services/applicatio
 import { ApplicationError, isKnownRefusal } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 import { reportUnexpectedError } from "@/shared/errors/unexpected-error-report";
+import type { InvalidInputRefusal } from "@/shared/forms/field-errors";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import {
   getRequestLegalChannel,
   legalAcceptanceRequiredError,
@@ -104,6 +107,13 @@ function getLookupAmbiguityMessage(
   }
 
   return "พบข้อมูลผู้ป่วยหลายรายการที่ต้องตรวจสอบ กรุณาติดต่อแอดมินโรงพยาบาล";
+}
+
+/** The form has one input, so its reason is the message itself. */
+function toInvalidLookupRefusal(error: z.ZodError): InvalidInputRefusal<"value"> {
+  const refusal = toInvalidFormRefusal("patient-activation.lookup", error, ["value"]);
+
+  return { code: "INVALID_INPUT", message: refusal.fieldErrors?.value ?? refusal.message };
 }
 
 function mapLookupError(
@@ -204,11 +214,7 @@ export async function findPatientActivationCandidatesAction(
   });
 
   if (!parsed.success) {
-    return {
-      status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบข้อมูลค้นหาให้ถูกต้อง",
-    };
+    return { status: "ERROR", ...toInvalidLookupRefusal(parsed.error) };
   }
 
   try {

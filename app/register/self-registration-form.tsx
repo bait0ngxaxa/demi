@@ -12,7 +12,7 @@ import { Input, inputClassName } from "@/components/ui/input";
 import {
   PublicFormShell, PublicFormStatus, PublicFormTitle, publicFormLabelClassName, publicFormLinkClassName, type PublicFormStep,
 } from "@/components/public-form/public-form-shell";
-import { thaiNationalIdFormatSchema } from "@/modules/identity/schemas/identity-schemas";
+import { thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordLengthIssue } from "@/modules/auth/domain/password-policy";
 import { PASSWORD_POLICY_HINT, passwordPolicyMessage } from "@/modules/auth/domain/password-policy-copy";
@@ -22,7 +22,7 @@ import { LEGAL_FORM_FIELDS } from "@/modules/legal/domain/legal-form-fields";
 import type { AccountCreationLegalView } from "@/modules/legal/domain/legal-views";
 
 const lookupValidationErrorSchema = z.object({
-  message: z.literal("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง"),
+  message: z.string().min(1),
 }).strict();
 
 const lookupResponseSchema = z.discriminatedUnion("outcome", [
@@ -143,10 +143,10 @@ export function SelfRegistrationForm({ legal, lineAccountUrl }: { legal: Account
   }
 
   async function lookupNationalId(): Promise<void> {
-    const parsedNationalId = thaiNationalIdFormatSchema.safeParse(nationalId);
-    if (!parsedNationalId.success) {
+    const nationalIdError = thaiNationalIdFormatError(nationalId);
+    if (nationalIdError) {
       focusErrorsRef.current = true;
-      setFieldErrors({ nationalId: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" });
+      setFieldErrors({ nationalId: nationalIdError });
       return;
     }
 
@@ -167,7 +167,7 @@ export function SelfRegistrationForm({ legal, lineAccountUrl }: { legal: Account
         credentials: "omit",
         referrerPolicy: "no-referrer",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nationalId: parsedNationalId.data }),
+        body: JSON.stringify({ nationalId: nationalId.trim() }),
       });
 
       if (response.status === 429 || response.status >= 500 || !response.ok) {

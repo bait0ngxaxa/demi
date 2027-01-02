@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { connectionFailureMessage } from "@/components/ui/mutation-action-state";
-import { thaiNationalIdFormatSchema } from "@/modules/identity/schemas/identity-schemas";
+import { thaiNationalIdFormatError } from "@/modules/identity/schemas/identity-schemas";
 import { LINE_PASSWORD_RECOVERY_REQUEST_RESPONSE } from "@/modules/line/domain/line-password-recovery-copy";
 
 export function LinePasswordRecoveryRequestForm(): React.JSX.Element {
@@ -20,8 +20,9 @@ export function LinePasswordRecoveryRequestForm(): React.JSX.Element {
     const nationalId = formData.get("nationalId");
     setMessage("");
     setFailure("");
-    if (!thaiNationalIdFormatSchema.safeParse(nationalId).success) {
-      setFieldError("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    const nationalIdError = thaiNationalIdFormatError(nationalId);
+    if (nationalIdError) {
+      setFieldError(nationalIdError);
       inputRef.current?.focus();
       return;
     }

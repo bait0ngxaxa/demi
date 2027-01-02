@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createThaiNationalIdSchema,
   isTestNationalIdBypassEnabled,
+  THAI_NATIONAL_ID_MESSAGES,
+  thaiNationalIdError,
+  thaiNationalIdFormatError,
   thaiNationalIdSchema,
 } from "./identity-schemas";
 
@@ -59,6 +62,35 @@ describe("Thai National ID validation", () => {
 
     vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "true");
     expect(thaiNationalIdSchema.safeParse(checksumInvalidNationalId).success).toBe(true);
+  });
+
+  it.each([
+    ["", THAI_NATIONAL_ID_MESSAGES.missing],
+    ["   ", THAI_NATIONAL_ID_MESSAGES.missing],
+    [null, THAI_NATIONAL_ID_MESSAGES.missing],
+    ["123", THAI_NATIONAL_ID_MESSAGES.length],
+    ["100000000000a", THAI_NATIONAL_ID_MESSAGES.length],
+    ["1".repeat(33), THAI_NATIONAL_ID_MESSAGES.length],
+    ["9000000000000", THAI_NATIONAL_ID_MESSAGES.category],
+    [checksumInvalidNationalId, THAI_NATIONAL_ID_MESSAGES.checkDigit],
+  ])("gives the first reason for %j", (value, message) => {
+    vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "false");
+    expect(thaiNationalIdError(value)).toBe(message);
+  });
+
+  it("orders the issues of one value from the format to the check digit", () => {
+    const schema = createThaiNationalIdSchema({ allowTestNationalIds: "false" });
+    const messages = (value: string) => schema.safeParse(value).error?.issues.map(({ message }) => message);
+
+    expect(messages("")).toEqual(Object.values(THAI_NATIONAL_ID_MESSAGES));
+    expect(messages("9000000000000")?.[0]).toBe(THAI_NATIONAL_ID_MESSAGES.category);
+  });
+
+  it("leaves the check digit to the server, where the override decides", () => {
+    expect(thaiNationalIdFormatError(checksumInvalidNationalId)).toBeNull();
+    vi.stubEnv("DEMI_ALLOW_TEST_NATIONAL_IDS", "true");
+    expect(thaiNationalIdError(checksumInvalidNationalId)).toBeNull();
+    expect(thaiNationalIdError("9000000000000")).toBe(THAI_NATIONAL_ID_MESSAGES.category);
   });
 
   it("always rejects invalid length, non-numeric IDs, and category digits", () => {

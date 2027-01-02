@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 import { userOwnedPasswordSchema } from "@/modules/auth/schemas/password-schema";
-import { thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
+import { thaiNationalIdError, thaiNationalIdSchema } from "@/modules/identity/schemas/identity-schemas";
 import {
   accountCreationConsentsSchema,
   legalAcceptanceInputSchema,
   legalChannelSchema,
 } from "@/modules/legal/schemas/legal-schemas";
+import { textMaxLengthMessage } from "@/shared/forms/field-errors";
 
 export const patientActivationTokenSchema = z.string().trim().min(1).max(256);
 export const PATIENT_ACTIVATION_NAME_MAX_LENGTH = 120;
@@ -43,34 +44,33 @@ export const patientActivationLookupTypeSchema = z.enum([
   "HOSPITAL_NUMBER",
 ]);
 
+function lookupValueError(lookupType: z.infer<typeof patientActivationLookupTypeSchema>, value: string): string | null {
+  switch (lookupType) {
+    case "NATIONAL_ID":
+      return thaiNationalIdError(value);
+    case "HOSPITAL_NUMBER":
+      if (value === "") return "กรุณากรอก HN ของผู้ป่วย";
+      return value.length > PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH ? "HN ยาวเกินจำนวนที่รองรับ" : null;
+    case "NAME":
+      if (value === "") return "กรุณากรอกชื่อผู้ป่วย";
+      return value.length > PATIENT_ACTIVATION_NAME_MAX_LENGTH
+        ? textMaxLengthMessage("ชื่อผู้ป่วย", PATIENT_ACTIVATION_NAME_MAX_LENGTH)
+        : null;
+  }
+}
+
 export const patientActivationLookupSchema = z
   .object({
     targetHospitalId: z.uuid(),
     lookupType: patientActivationLookupTypeSchema,
-    value: z.string().trim().min(1).max(PATIENT_ACTIVATION_NAME_MAX_LENGTH),
+    value: z.string().trim(),
   })
   .strict()
   .superRefine((input, context) => {
-    if (
-      input.lookupType === "HOSPITAL_NUMBER" &&
-      input.value.length > PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH
-    ) {
-      context.addIssue({
-        code: "too_big",
-        maximum: PATIENT_ACTIVATION_HOSPITAL_NUMBER_MAX_LENGTH,
-        origin: "string",
-        inclusive: true,
-        path: ["value"],
-        message: "HN ยาวเกินจำนวนที่รองรับ",
-      });
-    }
+    const message = lookupValueError(input.lookupType, input.value);
 
-    if (input.lookupType === "NATIONAL_ID" && !thaiNationalIdSchema.safeParse(input.value).success) {
-      context.addIssue({
-        code: "custom",
-        path: ["value"],
-        message: "เลขบัตรประชาชนไม่ถูกต้อง",
-      });
+    if (message !== null) {
+      context.addIssue({ code: "custom", path: ["value"], message });
     }
   });
 

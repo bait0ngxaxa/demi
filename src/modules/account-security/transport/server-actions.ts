@@ -76,7 +76,7 @@ function resetFieldErrors(issues: readonly SchemaIssue[]): NonNullable<AccountRe
   for (const issue of issues) {
     switch (issue.path[0]) {
       case "nationalId":
-        errors.nationalId ??= "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง";
+        errors.nationalId ??= issue.message;
         break;
       case "platformAdminIdentifier":
         errors.platformAdminIdentifier ??= "กรุณากรอกรหัสเข้าสู่ระบบให้ถูกต้อง";

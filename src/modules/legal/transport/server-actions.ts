@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
+import { thaiNationalIdError } from "@/modules/identity/schemas/identity-schemas";
 import { ApplicationError } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
 
@@ -130,9 +131,11 @@ export async function publishLegalVersionAction(input: unknown): Promise<LegalAc
 
 /** ADMIN: one User's legal history by exact national ID (DPO request); every lookup is audited by the service. */
 export async function lookupUserLegalHistoryAction(_previous: UserLegalHistoryState, formData: FormData): Promise<UserLegalHistoryState> {
+  const nationalId = formString(formData, "nationalId").replace(/[\s-]/gu, "");
+
   try {
     const actor = await getProtectedApplicationActor();
-    const history = await getUserLegalHistory(actor, { nationalId: formString(formData, "nationalId").replace(/[\s-]/gu, "") });
+    const history = await getUserLegalHistory(actor, { nationalId });
     if (!history) return { status: "NOT_FOUND" };
     return {
       status: "FOUND",
@@ -155,9 +158,8 @@ export async function lookupUserLegalHistoryAction(_previous: UserLegalHistorySt
       })),
     };
   } catch (error: unknown) {
-    if (error instanceof ApplicationError && error.code === "VALIDATION") {
-      return { status: "ERROR", message: "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง" };
-    }
+    const nationalIdError = error instanceof ApplicationError && error.code === "VALIDATION" ? thaiNationalIdError(nationalId) : null;
+    if (nationalIdError) return { status: "ERROR", message: nationalIdError };
     const mapped = mapLegalActionError(error, "ค้นหาไม่สำเร็จ กรุณาลองใหม่");
     return { status: "ERROR", message: mapped.status === "ERROR" ? mapped.message : "ค้นหาไม่สำเร็จ กรุณาลองใหม่" };
   }

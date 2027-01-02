@@ -277,7 +277,7 @@ describe("creating the account", () => {
     await click("สร้างบัญชีและตอบรับคำเชิญ");
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(errorAt("nationalId")).toBe("กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง");
+    expect(errorAt("nationalId")).toBe("เลขบัตรประชาชนต้องขึ้นต้นด้วยเลข 1–8");
     expect(errorAt("familyName")).toBe("กรุณากรอกนามสกุล");
     expect(errorAt("password")).toBe("รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร");
     expect(errorAt("passwordConfirmation")).toBe("รหัสผ่านไม่ตรงกัน กรุณากรอกให้ตรงกัน");
@@ -286,7 +286,7 @@ describe("creating the account", () => {
   });
 
   it.each([
-    [{ status: "ERROR", code: "INVALID_FIELDS", fields: ["nationalId"], message: "กรุณาตรวจสอบข้อมูลที่กรอก" }, "nationalId", "กรุณากรอกเลขบัตรประชาชน 13 หลักให้ถูกต้อง"],
+    [{ status: "ERROR", code: "INVALID_FIELDS", fields: ["nationalId"], message: "กรุณาตรวจสอบข้อมูลที่กรอก" }, "nationalId", "เลขบัตรประชาชนไม่ถูกต้อง กรุณาตรวจทานทีละหลัก"],
     [{ status: "ERROR", code: "PASSWORD_POLICY_REJECTED", message: "รหัสผ่านนี้เดาง่ายเกินไป" }, "password", "รหัสผ่านนี้เดาง่ายเกินไป"],
   ])("shows a shape or password answer of the server at its field: %o", async (body, name, message) => {
     answerClaim(body, 400);
