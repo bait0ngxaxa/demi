@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useFieldErrors, type FieldErrorInputProps, type FieldRule } from "@/components/ui/form-field-errors";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -69,6 +70,8 @@ function QuestionGroup({
   faces,
   scaleDescriptionId,
   onChange,
+  errorProps,
+  error,
   patientMode = false,
 }: {
   patientMode?: boolean;
@@ -79,6 +82,8 @@ function QuestionGroup({
   faces: boolean;
   scaleDescriptionId?: string;
   onChange: (value: string) => void;
+  errorProps: FieldErrorInputProps;
+  error: React.JSX.Element | null;
 }): React.JSX.Element {
   return (
     <fieldset aria-describedby={scaleDescriptionId} className="border-t border-border pt-5" disabled={disabled}>
@@ -118,6 +123,7 @@ function QuestionGroup({
                 required={index === 0}
                 type="radio"
                 value={option.value}
+                {...errorProps}
               />
               {faces ? (
                 <>
@@ -131,6 +137,7 @@ function QuestionGroup({
           );
         })}
       </div>
+      {error ? <div className="mt-2">{error}</div> : null}
     </fieldset>
   );
 }
@@ -187,6 +194,15 @@ export function ScreeningForm({
   const questions = questionSet.questions;
   const answeredCount = questions.filter((question) => Boolean(answers[question.key])).length;
   const formComplete = answeredCount === questions.length;
+  const formRef = useRef<HTMLFormElement>(null);
+  const fieldErrors = useFieldErrors<string>({
+    formRef,
+    result: state,
+    rules: Object.fromEntries(questions.map((question): [string, FieldRule] => [
+      question.key,
+      { label: question.prompt, required: "กรุณาตอบข้อนี้" },
+    ])),
+  });
   const locked = pending || unknownOutcome || state.status === "SUCCESS";
 
   return (
@@ -205,7 +221,10 @@ export function ScreeningForm({
         title={questionSet.title}
       /> : null}
 
-      <form action={action} className={embedded ? "space-y-6" : "space-y-6 pt-8"} onSubmit={submitPreservingInput(action)}>
+      <form action={action} className={embedded ? "space-y-6" : "space-y-6 pt-8"} onSubmit={(event) => {
+        if (fieldErrors.validate(event.currentTarget)) submitPreservingInput(action)(event);
+        else event.preventDefault();
+      }} ref={formRef} {...fieldErrors.formProps}>
         <input name="patientHospitalRelationshipId" type="hidden" value={relationshipId} />
         <input name="submissionNonce" type="hidden" value={submissionNonce} />
         <input name="instrument" type="hidden" value={questionSet.instrument} />
@@ -256,6 +275,8 @@ export function ScreeningForm({
               <QuestionGroup
                 patientMode={patientMode}
                 disabled={locked}
+                error={fieldErrors.renderError(question.key)}
+                errorProps={fieldErrors.inputProps(question.key)}
                 faces={questionSet.instrument === "PROMS"}
                 key={question.key}
                 number={index + 1}
@@ -282,7 +303,7 @@ export function ScreeningForm({
             <Alert className="mt-5" variant="success">บันทึกแล้ว กำลังเปิดรายการที่บันทึก...</Alert>
           ) : null}
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button disabled={locked || !formComplete} loading={pending} type="submit">
+            <Button disabled={locked} loading={pending} type="submit">
               {pending ? "กำลังตรวจสอบและบันทึก..." : "ตรวจสอบและบันทึกแบบประเมิน"}
             </Button>
             <Link

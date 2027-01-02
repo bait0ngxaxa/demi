@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActorContext } from "@/modules/auth/types/actor-context";
 import { ConflictError, ForbiddenError, UnauthenticatedError, ValidationError } from "@/shared/errors/application-error";
+import { FIELD_ERRORS_MESSAGE, MALFORMED_FORM_MESSAGE } from "@/shared/forms/field-errors";
 
 const mockedActor = vi.hoisted(() => vi.fn());
 const mockedCreate = vi.hoisted(() => vi.fn());
@@ -453,13 +454,14 @@ describe("Appointment Server Actions", () => {
   });
 
   it.each([
-    [APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR, "เจ้าหน้าที่ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือกผู้รับผิดชอบใหม่"],
-    [APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR, "อสม. ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือก อสม. ใหม่"],
-  ])("says which assignee may no longer take the appointment (%s)", async (error, message) => {
+    [APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR, "responsibleUserId", "เจ้าหน้าที่ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือกผู้รับผิดชอบใหม่"],
+    [APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR, "assignedOsmUserId", "อสม. ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือก อสม. ใหม่"],
+  ])("says which assignee may no longer take the appointment (%s)", async (error, field, message) => {
+    const refusal = { status: "ERROR", code: "INVALID_INPUT", message: FIELD_ERRORS_MESSAGE, fieldErrors: { [field]: message } };
     mockedCreate.mockRejectedValue(new ValidationError(error));
     mockedReschedule.mockRejectedValue(new ValidationError(error));
-    await expect(createAppointmentAction(initialAppointmentActionState, createFormData())).resolves.toEqual({ status: "ERROR", code: "INVALID_INPUT", message });
-    await expect(rescheduleAppointmentAction(initialAppointmentActionState, rescheduleFormData())).resolves.toMatchObject({ message });
+    await expect(createAppointmentAction(initialAppointmentActionState, createFormData())).resolves.toEqual(refusal);
+    await expect(rescheduleAppointmentAction(initialAppointmentActionState, rescheduleFormData())).resolves.toEqual(refusal);
   });
 
   it("tells staff that the time must be in the future, and keeps the general text for other input errors", async () => {
@@ -470,7 +472,9 @@ describe("Appointment Server Actions", () => {
     for (const run of actions) {
       mockedCreate.mockRejectedValue(new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR));
       mockedReschedule.mockRejectedValue(new ValidationError(APPOINTMENT_TIME_NOT_FUTURE_ERROR));
-      await expect(run()).resolves.toEqual({ status: "ERROR", code: "INVALID_INPUT", message: "วันเวลานัดต้องเป็นเวลาในอนาคต" });
+      await expect(run()).resolves.toEqual({
+        status: "ERROR", code: "INVALID_INPUT", message: FIELD_ERRORS_MESSAGE, fieldErrors: { scheduledAt: "วันเวลานัดต้องเป็นเวลาในอนาคต" },
+      });
 
       mockedCreate.mockRejectedValue(new ValidationError("other"));
       mockedReschedule.mockRejectedValue(new ValidationError("other"));
@@ -479,6 +483,41 @@ describe("Appointment Server Actions", () => {
         message: "กรุณาตรวจสอบวันเวลา ประเภท และรายละเอียดนัดหมายก่อนส่งอีกครั้ง",
       });
     }
+  });
+
+  it("names every wrong field, and blames the system for a field the form does not show", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const wrong = { scheduledAt: "", durationMinutes: "3", locationDetail: "ก".repeat(501), note: "ก".repeat(2_001) };
+    for (const [run, form] of [[createAppointmentAction, createFormData], [rescheduleAppointmentAction, rescheduleFormData]] as const) {
+      const data = form();
+      for (const [name, value] of Object.entries(wrong)) data.set(name, value);
+      await expect(run(initialAppointmentActionState, data)).resolves.toEqual({
+        status: "ERROR",
+        code: "INVALID_INPUT",
+        message: FIELD_ERRORS_MESSAGE,
+        fieldErrors: {
+          scheduledAt: "กรุณาเลือกวันและเวลานัดหมาย",
+          durationMinutes: "ระยะเวลาต้องเป็นจำนวนเต็ม 5–480 นาที",
+          locationDetail: "รายละเอียดสถานที่ต้องไม่เกิน 500 ตัวอักษร",
+          note: "หมายเหตุต้องไม่เกิน 2,000 ตัวอักษร",
+        },
+      });
+      expect(consoleError).not.toHaveBeenCalled();
+
+      for (const [name, value] of [["patientHospitalRelationshipId", "ความลับ"], ["unexpected", "ความลับ"]] as const) {
+        const malformed = form();
+        malformed.set(name, value);
+        await expect(run(initialAppointmentActionState, malformed)).resolves.toEqual({
+          status: "ERROR", code: "INVALID_INPUT", message: MALFORMED_FORM_MESSAGE,
+        });
+      }
+      expect(consoleError).toHaveBeenCalledTimes(2);
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain("ความลับ");
+      consoleError.mockClear();
+    }
+    consoleError.mockRestore();
+    expect(mockedCreate).not.toHaveBeenCalled();
+    expect(mockedReschedule).not.toHaveBeenCalled();
   });
 
   it("parses reschedule fields without accepting a creation nonce", async () => {

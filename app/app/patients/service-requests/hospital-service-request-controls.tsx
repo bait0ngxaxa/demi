@@ -5,25 +5,45 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { AssigneeSearchPicker, type AssigneeOption } from "@/components/assignee/assignee-search-picker";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FormErrorSummary, useFieldErrors, type FieldRule } from "@/components/ui/form-field-errors";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { SaveWarningList } from "@/components/ui/save-warning-dialog";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { UnknownOutcomeAlert } from "@/components/ui/unknown-outcome-alert";
-import { APPOINTMENT_DEFAULT_DURATION_MINUTES } from "@/modules/appointments/domain/appointment-definitions";
-import { PATIENT_SERVICE_REQUEST_REJECTION_REASON_MAX_LENGTH } from "@/modules/patient-service-requests/domain/patient-service-definitions";
+import {
+  APPOINTMENT_DEFAULT_DURATION_MINUTES,
+  APPOINTMENT_DURATION_MESSAGE,
+  APPOINTMENT_TIME_MISSING_MESSAGE,
+} from "@/modules/appointments/domain/appointment-definitions";
+import {
+  PATIENT_SERVICE_REQUEST_CONFIRM_OSM_MESSAGE,
+  PATIENT_SERVICE_REQUEST_REJECTION_REASON_MAX_LENGTH,
+} from "@/modules/patient-service-requests/domain/patient-service-definitions";
 import {
   PREFERRED_DATE_PASSED_LABEL,
   formatPatientServicePreferredDate,
   patientServiceLabel,
   patientServiceRequestSlotLabel,
 } from "@/modules/patient-service-requests/presentation/patient-service-request-presentation";
+import type { PatientServiceRequestConfirmField } from "@/modules/patient-service-requests/schemas/patient-service-request-schemas";
 import type { HospitalPatientServiceRequestView } from "@/modules/patient-service-requests/services/patient-service-request-service";
-import type { PatientServiceMutationActionState } from "@/modules/patient-service-requests/transport/action-state";
+import {
+  initialPatientServiceMutationActionState,
+  type PatientServiceMutationActionState,
+} from "@/modules/patient-service-requests/transport/action-state";
 import { searchServiceRequestOsmCandidatesAction } from "@/modules/patient-service-requests/transport/server-actions";
 import { CONFIRM_WARNINGS_FIELD } from "@/shared/save-warnings/save-warning";
 
 const inputClassName = "min-h-11 w-full rounded-control border border-border bg-surface px-3 py-2 text-base text-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring";
 const labelClassName = "block space-y-1 text-sm font-semibold text-text";
+
+const CONFIRM_RULES: Record<PatientServiceRequestConfirmField, FieldRule> = {
+  osmUserId: { label: "อสม. ผู้ไปเยี่ยม" },
+  scheduledAt: { label: "วันและเวลานัด", required: APPOINTMENT_TIME_MISSING_MESSAGE },
+  durationMinutes: { label: "ระยะเวลา", range: APPOINTMENT_DURATION_MESSAGE, step: APPOINTMENT_DURATION_MESSAGE },
+  locationDetail: { label: "รายละเอียดสถานที่" },
+  note: { label: "หมายเหตุนัดหมาย" },
+};
 
 function bangkokIso(value: string): string {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+07:00` : "";
@@ -91,20 +111,28 @@ export function HospitalPatientServiceRequestReviewControls({
   const dateTimeRef = useRef<HTMLInputElement>(null);
   const rejectionReasonRef = useRef<HTMLTextAreaElement>(null);
 
+  const confirmResult = resolvedMutation?.kind === "confirm" && resolvedMutation.requestId === requestId
+    ? resolvedMutation.state
+    : initialPatientServiceMutationActionState;
+  const disabled = pending || blocked;
+  const confirmFormRef = useRef<HTMLFormElement>(null);
+  const confirmErrors = useFieldErrors<PatientServiceRequestConfirmField>({
+    check: () => (osmUserId ? {} : { osmUserId: PATIENT_SERVICE_REQUEST_CONFIRM_OSM_MESSAGE }),
+    formRef: confirmFormRef,
+    // The answer arrives while the fields are still locked, and a locked field cannot take the focus.
+    result: disabled ? initialPatientServiceMutationActionState : confirmResult,
+    rules: CONFIRM_RULES,
+  });
+
   if (status !== "PENDING" && status !== "APPROVED") {
     return null;
   }
 
   const oneOffVisit = Boolean(osmUserId && osmUserId !== request.currentOsmUserId);
-  const disabled = pending || blocked;
-  const confirmResult = resolvedMutation?.kind === "confirm" && resolvedMutation.requestId === requestId
-    ? resolvedMutation.state
-    : null;
   const rejectResult = resolvedMutation?.kind === "reject" && resolvedMutation.requestId === requestId
     ? resolvedMutation.state
     : null;
-  const confirmError = confirmResult?.status === "ERROR" && !confirmResult.conflict ? confirmResult.message : null;
-  const overlapWarnings = confirmResult?.status === "NEEDS_CONFIRMATION" && resolvedMutation !== outdatedMutation
+  const overlapWarnings = confirmResult.status === "NEEDS_CONFIRMATION" && resolvedMutation !== outdatedMutation
     ? confirmResult.warnings
     : [];
   const rejectError = rejectResult?.status === "ERROR" && !rejectResult.conflict ? rejectResult.message : null;
@@ -147,7 +175,7 @@ export function HospitalPatientServiceRequestReviewControls({
                 ยกเลิก
               </Button>
               <Button
-                disabled={disabled || !osmUserId || !scheduledAtLocal}
+                disabled={disabled}
                 form={`confirm-request-${requestId}`}
                 name={overlapWarnings.length > 0 ? CONFIRM_WARNINGS_FIELD : undefined}
                 size="compact"
@@ -176,7 +204,11 @@ export function HospitalPatientServiceRequestReviewControls({
               {request.note ? <div className="sm:col-span-2"><dt className="text-sm text-text-muted">หมายเหตุจากผู้ป่วย</dt><dd className="mt-1 break-words text-text">{request.note}</dd></div> : null}
             </dl>
 
-            <form action={confirmAction} aria-busy={pending} className="grid gap-4 sm:grid-cols-2" id={`confirm-request-${requestId}`} onSubmit={onConfirmSubmit}>
+            <form action={confirmAction} aria-busy={pending} className="grid gap-4 sm:grid-cols-2" id={`confirm-request-${requestId}`} onSubmit={(event) => {
+              // Before the parent takes its mutation lock.
+              if (confirmErrors.validate(event.currentTarget)) onConfirmSubmit(event);
+              else event.preventDefault();
+            }} ref={confirmFormRef} {...confirmErrors.formProps}>
               <input name="requestId" type="hidden" value={requestId} />
               <input name="submissionNonce" type="hidden" value={submissionNonce} />
               <input name="scheduledAt" readOnly type="hidden" value={bangkokIso(scheduledAtLocal)} />
@@ -185,11 +217,13 @@ export function HospitalPatientServiceRequestReviewControls({
                 <legend className="text-sm font-semibold text-text">อสม. ผู้ไปเยี่ยม</legend>
                 <AssigneeSearchPicker
                   disabled={disabled}
+                  error={confirmErrors.renderError("osmUserId")}
                   excludeUserId={currentOsm?.id ?? null}
+                  fieldProps={confirmErrors.inputProps("osmUserId")}
                   formId={pickerFormId}
                   hospitalId={request.hospitalId}
                   inputName={`osm-candidate-${requestId}`}
-                  onSelect={(option) => { setSelectedOsm(option); setOutdatedMutation(resolvedMutation); }}
+                  onSelect={(option) => { setSelectedOsm(option); setOutdatedMutation(resolvedMutation); confirmErrors.clear("osmUserId"); }}
                   pinned={currentOsm ? { option: currentOsm, label: "ผู้ดูแลปัจจุบัน" } : null}
                   search={(query, page) => searchServiceRequestOsmCandidatesAction(requestId, query, page)}
                   selected={selectedOsm}
@@ -207,7 +241,9 @@ export function HospitalPatientServiceRequestReviewControls({
                   required
                   type="datetime-local"
                   value={scheduledAtLocal}
+                  {...confirmErrors.inputProps("scheduledAt")}
                 />
+                {confirmErrors.renderError("scheduledAt")}
               </label>
               {oneOffVisit ? (
                 <Alert className="sm:col-span-2" variant="info">
@@ -224,17 +260,20 @@ export function HospitalPatientServiceRequestReviewControls({
               </dl>
               <label className={labelClassName} htmlFor={`confirm-duration-${requestId}`}>
                 <span>ระยะเวลา (นาที, ไม่บังคับ)</span>
-                <input className={inputClassName} disabled={disabled} id={`confirm-duration-${requestId}`} max={480} min={5} name="durationMinutes" onChange={(event) => { setDurationMinutes(event.currentTarget.value); setOutdatedMutation(resolvedMutation); }} type="number" value={durationMinutes} />
+                <input className={inputClassName} disabled={disabled} id={`confirm-duration-${requestId}`} max={480} min={5} name="durationMinutes" onChange={(event) => { setDurationMinutes(event.currentTarget.value); setOutdatedMutation(resolvedMutation); }} type="number" value={durationMinutes} {...confirmErrors.inputProps("durationMinutes")} />
+                {confirmErrors.renderError("durationMinutes")}
               </label>
               <label className={labelClassName} htmlFor={`confirm-location-${requestId}`}>
                 <span>รายละเอียดสถานที่ (ไม่บังคับ)</span>
-                <input className={inputClassName} disabled={disabled} id={`confirm-location-${requestId}`} maxLength={500} name="locationDetail" onChange={(event) => setLocationDetail(event.currentTarget.value)} type="text" value={locationDetail} />
+                <input className={inputClassName} disabled={disabled} id={`confirm-location-${requestId}`} maxLength={500} name="locationDetail" onChange={(event) => setLocationDetail(event.currentTarget.value)} type="text" value={locationDetail} {...confirmErrors.inputProps("locationDetail")} />
+                {confirmErrors.renderError("locationDetail")}
               </label>
               <label className={`${labelClassName} sm:col-span-2`} htmlFor={`confirm-note-${requestId}`}>
                 <span>หมายเหตุนัดหมาย (ไม่บังคับ)</span>
-                <textarea className={`${inputClassName} min-h-20`} disabled={disabled} id={`confirm-note-${requestId}`} maxLength={2000} name="note" onChange={(event) => setAppointmentNote(event.currentTarget.value)} value={appointmentNote} />
+                <textarea className={`${inputClassName} min-h-20`} disabled={disabled} id={`confirm-note-${requestId}`} maxLength={2000} name="note" onChange={(event) => setAppointmentNote(event.currentTarget.value)} value={appointmentNote} {...confirmErrors.inputProps("note")} />
+                {confirmErrors.renderError("note")}
               </label>
-              {confirmError ? <Alert className="sm:col-span-2" role="alert" variant="danger">{confirmError}</Alert> : null}
+              <FormErrorSummary className="sm:col-span-2" errors={confirmErrors} />
               <UnknownOutcomeAlert active={blocked && !pending} className="sm:col-span-2" recovery={{ kind: "reload" }} />
             </form>
           </div>

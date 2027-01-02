@@ -10,9 +10,11 @@ import { buildSubmissionInput, screeningFormFields } from "@/modules/screening/t
 
 import {
   captureSubmittedFormData,
+  clickButton,
   clickElement,
   expectFormContract,
   installFormContractEnvironment,
+  interactWithForm,
   submitForm,
 } from "../../../../../../tests/support/form-contract";
 
@@ -98,6 +100,27 @@ describe("Screening form ↔ submitScreeningAction", () => {
       })).toMatchObject({ patientProgramId: ids.program });
     });
   }
+});
+
+describe("unanswered questions", () => {
+  it.each(Object.values(CURRENT_INSTRUMENT_QUESTION_SETS))("$instrument: marks each one, focuses the first and sends nothing", async (questionSet) => {
+    actions.submit.mockClear();
+    await interactWithForm({
+      render: () => <ScreeningForm patient={patient} questionSet={questionSet} relationshipId={ids.relationship} submissionNonce={ids.nonce} />,
+      interact: (container) => {
+        const [answered, ...unanswered] = questionSet.questions;
+        const marked = () => [...container.querySelectorAll("fieldset")].filter((group) => group.textContent?.includes("กรุณาตอบข้อนี้")).length;
+        clickElement(container.querySelector(`input[name="${answered?.key}"]`));
+        clickButton(container, "ตรวจสอบและบันทึกแบบประเมิน");
+        expect(marked()).toBe(unanswered.length);
+        const first = container.querySelector(`input[name="${unanswered[0]?.key}"]`);
+        expect(document.activeElement).toBe(first);
+        clickElement(first);
+        expect(marked()).toBe(unanswered.length - 1);
+      },
+    });
+    expect(actions.submit).not.toHaveBeenCalled();
+  });
 });
 
 describe("leaving the screening form without saving", () => {

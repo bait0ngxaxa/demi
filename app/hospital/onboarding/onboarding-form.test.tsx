@@ -133,6 +133,7 @@ async function fillValidOnboardingForm(): Promise<void> {
   setField("nationalId", "1000000000009");
   setField("password", "a-valid-password");
   setField("passwordConfirmation", "a-valid-password");
+  act(() => container.querySelector<HTMLInputElement>('input[name="acceptLegal"]')?.click());
 }
 
 describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
@@ -291,6 +292,33 @@ describe("Hospital onboarding selector (ADR-0015 network roles)", () => {
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
     expect(document.activeElement).toBe(status);
     expect(container.textContent).not.toContain("ได้รับอนุมัติแล้ว");
+  });
+
+  it("names the missing Hospital and every missing field, focuses the search and sends nothing", async () => {
+    renderForm(hospitalOptions());
+    act(() => buttonByLabel("ส่งคำขอ").click());
+
+    const reasons = [...container.querySelectorAll<HTMLElement>("[data-field]")].map((field) => [
+      field.dataset.field,
+      container.querySelector(`[id="${field.getAttribute("aria-describedby")?.split(" ").at(-1)}"]`)?.textContent,
+    ]);
+    expect(reasons).toEqual([
+      ["hospitalCode", "กรุณาเลือกโรงพยาบาลจากรายการ"],
+      ["givenName", "กรุณากรอกชื่อ"],
+      ["familyName", "กรุณากรอกนามสกุล"],
+      ["nationalId", "กรุณากรอกเลขบัตรประชาชน"],
+      ["password", "กรุณากรอกรหัสผ่าน"],
+      ["passwordConfirmation", "กรุณายืนยันรหัสผ่าน"],
+      ["acceptLegal", "กรุณายอมรับข้อกำหนดและเงื่อนไขการใช้บริการ และรับทราบนโยบายการคุ้มครองข้อมูลส่วนบุคคล"],
+    ]);
+    const searchField = container.querySelector("#hospitalSearch");
+    expect(document.activeElement).toBe(searchField);
+    expect(container.textContent?.split("กรุณาเลือกโรงพยาบาลจากรายการ")).toHaveLength(2);
+    expect(submitHospitalOnboardingAction).not.toHaveBeenCalled();
+
+    await search("-00");
+    act(() => buttonByLabel(`เลือกโรงพยาบาล ${parentName}`).click());
+    expect(container.textContent).not.toContain("กรุณาเลือกโรงพยาบาลจากรายการ");
   });
 
   it("focuses correctable fields and preserves entered values after validation errors", async () => {

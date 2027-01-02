@@ -15,6 +15,7 @@ import {
 import {
   captureSubmittedFormData,
   clickButton,
+  clickElement,
   expectFormContract,
   installFormContractEnvironment,
   interactWithForm,
@@ -26,6 +27,7 @@ import {
 const actions = vi.hoisted(() => ({
   create: vi.fn(),
   reschedule: vi.fn(),
+  search: vi.fn(),
   router: { push: vi.fn(), refresh: vi.fn() },
 }));
 
@@ -35,8 +37,8 @@ vi.mock("@/modules/appointments/transport/server-actions", () => ({
   rescheduleAppointmentAction: actions.reschedule,
 }));
 vi.mock("@/modules/appointments/transport/assignee-search-actions", () => ({
-  searchAppointmentOsmCandidatesAction: vi.fn().mockResolvedValue({ items: [], hasMore: false }),
-  searchAppointmentResponsibleMembersAction: vi.fn().mockResolvedValue({ items: [], hasMore: false }),
+  searchAppointmentOsmCandidatesAction: actions.search,
+  searchAppointmentResponsibleMembersAction: actions.search,
 }));
 
 import { AppointmentForm } from "./appointment-form";
@@ -45,6 +47,7 @@ const ids = {
   relationship: "11111111-1111-4111-8111-111111111111",
   appointment: "22222222-2222-4222-8222-222222222222",
   nonce: "33333333-3333-4333-8333-333333333333",
+  assignee: "66666666-6666-4666-8666-666666666666",
   rescheduleRequest: "44444444-4444-4444-8444-444444444444",
 };
 const common = {
@@ -79,6 +82,9 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  actions.search.mockResolvedValue({
+    status: "OK", items: [{ id: ids.assignee, displayName: "สมหญิง" }], page: 1, totalPages: 1, hasPreviousPage: false, hasNextPage: false,
+  });
   actions.create.mockResolvedValue({ status: "IDLE" });
   actions.reschedule.mockResolvedValue({ status: "IDLE" });
 });
@@ -212,6 +218,83 @@ describe("the entered values stay after the time is refused", () => {
       },
     });
     expect(payload.get("scheduledAt")).toBe("2026-01-05T09:30:00+07:00");
+  });
+});
+
+describe("what is missing is said at its field", () => {
+  const save = "บันทึกนัดหมาย";
+  const kind = (container: HTMLElement, value: string): Element | null => container.querySelector(`input[name="appointment-assignee-kind"][value="${value}"]`);
+  const shown = (container: HTMLElement): (string | null)[] => [...container.querySelectorAll(".text-danger")].map((error) => error.textContent);
+
+  it("a missing date keeps the button usable and sends nothing", async () => {
+    await interactWithForm({
+      render: () => <AppointmentForm {...common} mode="create" submissionNonce={ids.nonce} />,
+      interact: async (container) => {
+        clickButton(container, save);
+        await settleForm();
+        expect(shown(container)).toEqual(["กรุณาเลือกวันและเวลานัดหมาย"]);
+        expect(document.activeElement).toBe(container.querySelector("#appointment-scheduled-at"));
+      },
+    });
+    expect(actions.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["STAFF", "responsibleUserId", "กรุณาเลือกเจ้าหน้าที่ หรือเลือก “ยังไม่ระบุผู้รับผิดชอบ”"],
+    ["OTHER_OSM", "assignedOsmUserId", "กรุณาเลือก อสม. หรือเลือก “ยังไม่ระบุผู้รับผิดชอบ”"],
+  ])("%s without a person is refused until someone is chosen", async (value, field, message) => {
+    const payload = await captureSubmittedFormData({
+      render: () => <AppointmentForm {...common} mode="create" submissionNonce={ids.nonce} />,
+      action: actions.create,
+      interact: async (container) => {
+        clickElement(kind(container, value));
+        await settleForm();
+        setFieldValue(container.querySelector("#appointment-scheduled-at"), "2026-11-25T09:30");
+        clickButton(container, save);
+        await settleForm();
+        expect(actions.create).not.toHaveBeenCalled();
+        expect(shown(container)).toEqual([message]);
+        expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
+
+        clickElement(container.querySelector(`input[type="radio"][value="${ids.assignee}"]`));
+        expect(shown(container)).toEqual([]);
+        clickButton(container, save);
+      },
+    });
+    expect(payload.get(field)).toBe(ids.assignee);
+  });
+
+  it("nobody responsible is a valid choice", async () => {
+    const payload = await captureSubmittedFormData({
+      render: () => <AppointmentForm {...common} mode="create" submissionNonce={ids.nonce} />,
+      action: actions.create,
+      interact: async (container) => {
+        setFieldValue(container.querySelector("#appointment-scheduled-at"), "2026-11-25T09:30");
+        clickElement(kind(container, "STAFF"));
+        clickButton(container, save);
+        await settleForm();
+        clickElement(kind(container, "NONE"));
+        expect(shown(container)).toEqual([]);
+        clickButton(container, save);
+      },
+    });
+    expect([payload.get("responsibleUserId"), payload.get("assignedOsmUserId")]).toEqual(["", ""]);
+  });
+
+  it("shows the server's refusal at the field", async () => {
+    actions.create.mockResolvedValue({
+      status: "ERROR", code: "INVALID_INPUT", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้", fieldErrors: { scheduledAt: "วันเวลานัดต้องเป็นเวลาในอนาคต" },
+    });
+    await interactWithForm({
+      render: () => <AppointmentForm {...common} mode="create" submissionNonce={ids.nonce} />,
+      interact: async (container) => {
+        fillDetails(container);
+        await settleForm();
+        const time = container.querySelector("#appointment-scheduled-at");
+        expect(time?.closest("label")?.textContent).toContain("วันเวลานัดต้องเป็นเวลาในอนาคต");
+        expect(document.activeElement).toBe(time);
+      },
+    });
   });
 });
 

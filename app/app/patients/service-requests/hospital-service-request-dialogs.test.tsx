@@ -381,9 +381,28 @@ describe("Overdue request: the preferred date has passed", () => {
     const time = dialog.querySelector<HTMLInputElement>(`#confirm-at-${request.requestId}`);
     if (!time) throw new Error("Missing time field");
     expect(time.value).toBe("");
-    expect(button("ยืนยันนัดและสร้างนัดหมาย", dialog).disabled).toBe(true);
+    act(() => button("ล้างการเลือก", dialog).click());
+    act(() => button("ยืนยันนัดและสร้างนัดหมาย", dialog).click());
+    await settle();
+    expect(serverActions.confirm).not.toHaveBeenCalled();
+    expect(dialog.textContent).toContain("กรุณาเลือก อสม. ผู้ไปเยี่ยม");
+    expect(dialog.textContent).toContain("กรุณาเลือกวันและเวลานัดหมาย");
+    expect(time.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(dialog.querySelector('input[type="search"]'));
+
+    act(() => dialog.querySelector<HTMLInputElement>(`input[name="osm-candidate-${request.requestId}"][value="${request.currentOsmUserId}"]`)?.click());
     act(() => typeValue(time, "2026-11-10T09:00"));
-    expect(button("ยืนยันนัดและสร้างนัดหมาย", dialog).disabled).toBe(false);
+    expect(dialog.textContent).not.toContain("กรุณาเลือก");
+
+    // The refusal above did not take the lock of the page.
+    serverActions.confirm.mockResolvedValue({
+      status: "ERROR", message: "ยังไม่ได้บันทึก กรุณาแก้ช่องที่แจ้งไว้", fieldErrors: { scheduledAt: "วันเวลานัดต้องเป็นเวลาในอนาคต" },
+    });
+    act(() => button("ยืนยันนัดและสร้างนัดหมาย", dialog).click());
+    await settle();
+    expect(serverActions.confirm).toHaveBeenCalledOnce();
+    expect(time.closest("label")?.textContent).toContain("วันเวลานัดต้องเป็นเวลาในอนาคต");
+    expect(document.activeElement).toBe(time);
   });
 
   it("shows no badge for a date that has not passed", () => {

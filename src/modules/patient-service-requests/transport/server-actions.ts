@@ -2,11 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR,
+  APPOINTMENT_OSM_NOT_ELIGIBLE_MESSAGE,
   APPOINTMENT_TIME_NOT_FUTURE_ERROR,
   APPOINTMENT_TIME_NOT_FUTURE_MESSAGE,
 } from "@/modules/appointments/domain/appointment-definitions";
 import { getProtectedApplicationActor } from "@/modules/auth/services/application-access-service";
 import { ApplicationError, toNeedsConfirmationState } from "@/shared/errors/application-error";
+import { FIELD_ERRORS_MESSAGE } from "@/shared/forms/field-errors";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 import { PATIENT_SELF_SESSION_EXPIRED_MESSAGE } from "@/modules/patient-self/transport/patient-self-session";
 import { confirmWarningsInput } from "@/shared/save-warnings/save-warning";
 import type { AssigneeSearchResult } from "@/shared/search/assignee-search";
@@ -21,6 +25,7 @@ import {
   withdrawOwnPatientServiceRequest,
 } from "../services/patient-service-request-service";
 import {
+  PATIENT_SERVICE_REQUEST_CONFIRM_FIELDS,
   patientServiceRequestConfirmSchema,
   patientServiceRequestCreateSchema,
   patientServiceRequestIdSchema,
@@ -60,7 +65,19 @@ function mapMutationError(error: unknown): PatientServiceMutationActionState {
     }
 
     if (error.code === "VALIDATION" && error.message === APPOINTMENT_TIME_NOT_FUTURE_ERROR) {
-      return { status: "ERROR", message: APPOINTMENT_TIME_NOT_FUTURE_MESSAGE };
+      return {
+        status: "ERROR",
+        message: FIELD_ERRORS_MESSAGE,
+        fieldErrors: { scheduledAt: APPOINTMENT_TIME_NOT_FUTURE_MESSAGE },
+      };
+    }
+
+    if (error.code === "VALIDATION" && error.message === APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR) {
+      return {
+        status: "ERROR",
+        message: FIELD_ERRORS_MESSAGE,
+        fieldErrors: { osmUserId: APPOINTMENT_OSM_NOT_ELIGIBLE_MESSAGE },
+      };
     }
 
     if (error.code === "VALIDATION") {
@@ -157,7 +174,12 @@ export async function confirmPatientServiceRequestAction(
   });
 
   if (!parsed.success) {
-    return { status: "ERROR", message: "กรุณาเลือกวันเวลานัดและ อสม. ผู้ไปเยี่ยมให้ครบ" };
+    const { fieldErrors, message } = toInvalidFormRefusal(
+      "patient-service-requests.confirm",
+      parsed.error,
+      PATIENT_SERVICE_REQUEST_CONFIRM_FIELDS,
+    );
+    return { status: "ERROR", message, fieldErrors };
   }
 
   try {

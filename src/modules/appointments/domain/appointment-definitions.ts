@@ -53,6 +53,14 @@ export const APPOINTMENT_TIME_NOT_FUTURE_MESSAGE = "วันเวลานั�
 /** The ValidationError messages of an assignee who may no longer take the appointment; transports compare with them. */
 export const APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR = "The selected responsible person is not eligible for this Hospital";
 export const APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR = "The selected OSM is not eligible for this Hospital";
+/** What the user sees for the two errors above. */
+export const APPOINTMENT_STAFF_NOT_ELIGIBLE_MESSAGE =
+  "เจ้าหน้าที่ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือกผู้รับผิดชอบใหม่";
+export const APPOINTMENT_OSM_NOT_ELIGIBLE_MESSAGE =
+  "อสม. ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือก อสม. ใหม่";
+
+export const APPOINTMENT_TIME_MISSING_MESSAGE = "กรุณาเลือกวันและเวลานัดหมาย";
+export const APPOINTMENT_DURATION_MESSAGE = "ระยะเวลาต้องเป็นจำนวนเต็ม 5–480 นาที";
 
 export type AppointmentResponsiblePresentation = {
   heading: string;

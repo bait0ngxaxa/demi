@@ -10,16 +10,21 @@ import {
   getPatientSelfLoginHref,
   PATIENT_SELF_SESSION_EXPIRED_MESSAGE,
 } from "@/modules/patient-self/transport/patient-self-session";
-import { ApplicationError, toNeedsConfirmationState } from "@/shared/errors/application-error";
+import { ApplicationError, FieldValidationError, toNeedsConfirmationState } from "@/shared/errors/application-error";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/errors/session-expired";
+import { toFieldRefusal } from "@/shared/forms/field-errors";
+import { toInvalidFormRefusal } from "@/shared/forms/invalid-form-refusal";
 
 import {
   APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR,
+  APPOINTMENT_OSM_NOT_ELIGIBLE_MESSAGE,
   APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR,
+  APPOINTMENT_STAFF_NOT_ELIGIBLE_MESSAGE,
   APPOINTMENT_TIME_NOT_FUTURE_ERROR,
   APPOINTMENT_TIME_NOT_FUTURE_MESSAGE,
 } from "../domain/appointment-definitions";
 import {
+  APPOINTMENT_VISIBLE_FIELDS,
   appointmentCreateRequestSchema,
   appointmentAcknowledgementRequestSchema,
   appointmentAssignmentAcceptanceRequestSchema,
@@ -28,6 +33,7 @@ import {
   appointmentCoordinationRequestSchema,
   appointmentRescheduleRequestSchema,
   appointmentTransitionRequestSchema,
+  type AppointmentVisibleField,
 } from "../schemas/appointment-schemas";
 import {
   acknowledgeAppointmentOnBehalfOfPatient,
@@ -70,11 +76,11 @@ function mapAppointmentError(error: unknown, operation: "create" | "reschedule" 
     }
 
     if (error.code === "VALIDATION" && error.message === APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR) {
-      return { code: "INVALID_INPUT", message: "เจ้าหน้าที่ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือกผู้รับผิดชอบใหม่" };
+      return { code: "INVALID_INPUT", message: APPOINTMENT_STAFF_NOT_ELIGIBLE_MESSAGE };
     }
 
     if (error.code === "VALIDATION" && error.message === APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR) {
-      return { code: "INVALID_INPUT", message: "อสม. ที่เลือกไม่ได้ปฏิบัติงานกับโรงพยาบาลนี้แล้ว กรุณาเลือก อสม. ใหม่" };
+      return { code: "INVALID_INPUT", message: APPOINTMENT_OSM_NOT_ELIGIBLE_MESSAGE };
     }
 
     if (error.code === "VALIDATION") {
@@ -120,6 +126,23 @@ function mapAppointmentError(error: unknown, operation: "create" | "reschedule" 
     code: "UNAVAILABLE",
     message: "ระบบไม่พร้อมบันทึกนัดหมายในขณะนี้ กรุณาลองใหม่อีกครั้ง",
   };
+}
+
+/** The field each refusal of the service is about. */
+const REFUSED_FIELDS: ReadonlyMap<string, AppointmentVisibleField> = new Map([
+  [APPOINTMENT_TIME_NOT_FUTURE_ERROR, "scheduledAt"],
+  [APPOINTMENT_STAFF_NOT_ELIGIBLE_ERROR, "responsibleUserId"],
+  [APPOINTMENT_OSM_NOT_ELIGIBLE_ERROR, "assignedOsmUserId"],
+]);
+
+function refuseAppointmentForm(error: unknown, operation: "create" | "reschedule"): AppointmentActionState {
+  const mapped = mapAppointmentError(error, operation);
+  const field = error instanceof ApplicationError ? REFUSED_FIELDS.get(error.message) : undefined;
+  const refusal = field
+    ? toFieldRefusal(new FieldValidationError(field, mapped.message), APPOINTMENT_VISIBLE_FIELDS)
+    : null;
+
+  return { status: "ERROR", ...(refusal ?? mapped) };
 }
 
 function toSuccessState(result: AppointmentMutationResult): AppointmentActionState {
@@ -215,11 +238,7 @@ export async function createAppointmentAction(
   const parsed = appointmentCreateRequestSchema.safeParse(rawInput);
 
   if (!parsed.success) {
-    return {
-      status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบวันเวลา ประเภท และรายละเอียดนัดหมายก่อนส่งอีกครั้ง",
-    };
+    return { status: "ERROR", ...toInvalidFormRefusal("appointments.create", parsed.error, APPOINTMENT_VISIBLE_FIELDS) };
   }
 
   try {
@@ -228,7 +247,7 @@ export async function createAppointmentAction(
     revalidateAppointmentPaths(result.patientHospitalRelationshipId, result.appointmentId);
     return toSuccessState(result);
   } catch (error: unknown) {
-    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapAppointmentError(error, "create") };
+    return toNeedsConfirmationState(error) ?? refuseAppointmentForm(error, "create");
   }
 }
 
@@ -240,11 +259,7 @@ export async function rescheduleAppointmentAction(
   const parsed = appointmentRescheduleRequestSchema.safeParse(rawInput);
 
   if (!parsed.success) {
-    return {
-      status: "ERROR",
-      code: "INVALID_INPUT",
-      message: "กรุณาตรวจสอบวันเวลา ประเภท และรายละเอียดนัดหมายก่อนส่งอีกครั้ง",
-    };
+    return { status: "ERROR", ...toInvalidFormRefusal("appointments.reschedule", parsed.error, APPOINTMENT_VISIBLE_FIELDS) };
   }
 
   try {
@@ -253,7 +268,7 @@ export async function rescheduleAppointmentAction(
     revalidateAppointmentPaths(result.patientHospitalRelationshipId, result.appointmentId);
     return toSuccessState(result);
   } catch (error: unknown) {
-    return toNeedsConfirmationState(error) ?? { status: "ERROR", ...mapAppointmentError(error, "reschedule") };
+    return toNeedsConfirmationState(error) ?? refuseAppointmentForm(error, "reschedule");
   }
 }
 
