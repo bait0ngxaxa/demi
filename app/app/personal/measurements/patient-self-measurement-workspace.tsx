@@ -34,11 +34,12 @@ const createMeasurement = withUnavailableAsUnknown(createOwnPatientSelfMeasureme
 const deleteMeasurement = withUnavailableAsUnknown(deleteOwnPatientSelfMeasurementAction);
 
 /**
- * An ended session, a missing permission or a conflict is answered without looking at the first request. A field error
- * is not one of them: the server looks for the saved record before it judges a value that can expire, such as the time.
+ * An ended session, a missing permission or a conflict is answered without looking at the first request. Two refusals
+ * do settle it, because the server has looked for the saved record: a field error, and a submission that saved other
+ * values. `recovery` says how serious the state is for the page, not whether the outcome is known.
  */
 function provesNothing(state: PatientSelfMeasurementActionState): boolean {
-  return state.status === "ERROR" && state.recovery === "CRITICAL";
+  return state.status === "ERROR" && state.recovery === "CRITICAL" && state.code !== "SUBMISSION_USED";
 }
 
 const NUMBER_FIELDS = [
@@ -76,6 +77,8 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
   const [settledResult, setSettledResult] = useState<{ submissionId: number; result: PatientSelfMeasurementActionState } | null>(null);
   const [confirmedPayload, setConfirmedPayload] = useState<string | null>(null);
   const [consumedNonce, setConsumedNonce] = useState<string | null>(null);
+  /** The nonce on the page when a submission was refused as used. It can already differ from the one that was sent. */
+  const [nonceAtUsedRefusal, setNonceAtUsedRefusal] = useState<string | null>(null);
   const requestInFlight = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [draftSignature, setDraftSignature] = useState<string | null>(null);
@@ -91,6 +94,9 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
       if (result.status === "SUCCESS" || (result.status === "ERROR" && result.code === "SUBMISSION_USED")) {
         const submittedNonce = formData.get("submissionNonce");
         if (typeof submittedNonce === "string") setConsumedNonce(submittedNonce);
+      }
+      if (result.status === "ERROR" && result.code === "SUBMISSION_USED") {
+        setNonceAtUsedRefusal(formRef.current?.querySelector<HTMLInputElement>('[name="submissionNonce"]')?.value ?? null);
       }
       return result;
     } finally {
@@ -111,15 +117,16 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
   );
   const nonceConsumed = consumedNonce === nonce;
   const submissionUsed = state.status === "ERROR" && state.code === "SUBMISSION_USED";
-  // The conflict answer says that nothing was saved, which a resend cannot know. A used submission is settled as soon
-  // as the page brings a new nonce.
+  // The conflict answer says that nothing was saved, which a resend cannot know. The refusal of a used submission goes
+  // when the page brings a new nonce after it.
   const currentError = state.status === "ERROR" && currentOutcome
-    && !(unknownOutcome && state.code === "CONFLICT") && !(submissionUsed && !nonceConsumed) ? state : null;
+    && !(unknownOutcome && state.code === "CONFLICT") && !(submissionUsed && nonceAtUsedRefusal !== nonce) ? state : null;
   const currentSuccess = state.status === "SUCCESS" && currentOutcome && (
     currentSubmissionId === null || draftSignature === confirmedPayload
   ) ? state : null;
+  const showsUsedRefusal = submissionUsed && currentError !== null;
   // Saved, but no new nonce arrived with the answer: the next record needs a refresh of the page.
-  const needsRefresh = nonceConsumed && (submissionUsed || (state.status === "SUCCESS" && state.refreshFailed === true));
+  const needsRefresh = showsUsedRefusal || (nonceConsumed && state.status === "SUCCESS" && state.refreshFailed === true);
   const sameConfirmedDraft = Boolean(
     currentSuccess && currentSubmissionId !== null && draftSignature === confirmedPayload,
   );
@@ -207,7 +214,7 @@ function CreateForm({ nonce, defaultMeasuredAt, onSubmissionStart, onAttentionCh
         ) : currentError || !fieldErrors.fromServer ? (
           <FormErrorSummary errors={fieldErrors} />
         ) : null}
-        {needsRefresh && submissionUsed ? (
+        {showsUsedRefusal ? (
           <InPlaceRefreshButton size="compact" variant="secondary">โหลดข้อมูลล่าสุด</InPlaceRefreshButton>
         ) : null}
         {currentSuccess || (nonceConsumed && !submissionUsed) ? (

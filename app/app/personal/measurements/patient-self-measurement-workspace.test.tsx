@@ -591,6 +591,7 @@ describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
 
   it.each([
     ["an ended session", { status: "ERROR", recovery: "CRITICAL", message: "หมดเวลาเข้าสู่ระบบ", loginHref: "/login" }, true],
+    ["a missing permission", { status: "ERROR", recovery: "CRITICAL", message: "บัญชีนี้ไม่มีสิทธิ์บันทึกข้อมูลนี้" }, true],
     ["a conflict", { status: "ERROR", recovery: "CRITICAL", code: "CONFLICT", message: "ยังไม่ได้บันทึก" }, false],
   ] as const)("keeps the outcome open when the resend meets %s", async (_name, answer, shown) => {
     mocks.create.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(answer);
@@ -649,6 +650,109 @@ describe("PatientSelfMeasurementWorkspace tells what was saved", () => {
     await save();
     expect(mocks.create.mock.calls[1]?.[1].get("submissionNonce")).toBe(refreshedNonce);
     expect(query('[role="status"]').textContent).toContain("บันทึกแล้ว");
+  });
+
+  describe("a resend that finds the submission used for other values", () => {
+    const used = { status: "ERROR", code: "SUBMISSION_USED", message: "ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก", recovery: "CRITICAL" } as const;
+    const refreshedNonce = "33333333-3333-4333-8333-333333333333";
+    const resendLabel = "ตรวจสอบผลของรายการ";
+    const payload = (call: number) => [...(mocks.create.mock.calls[call]?.[1].entries() ?? [])];
+    const weight = (): HTMLInputElement => query<HTMLInputElement>('[name="weight"]');
+    const lost = (): Error => new TypeError("Failed to fetch");
+    async function loseFirstAnswer(): Promise<void> {
+      mocks.create.mockRejectedValueOnce(lost());
+      mount();
+      setValue("weight", "71");
+      await save();
+      expect(container.textContent).toContain(unknownHeading);
+      expect(weight().matches(":disabled")).toBe(true);
+    }
+    async function resend(answer: ActionState | Error): Promise<void> {
+      if (answer instanceof Error) mocks.create.mockRejectedValueOnce(answer);
+      else mocks.create.mockResolvedValueOnce(answer);
+      clickButton(container, resendLabel);
+      await settleForm();
+    }
+    function expectOnlyTheRefreshRecovery(): void {
+      expect(container.textContent).not.toContain(unknownHeading);
+      expect(container.textContent).not.toContain(resendLabel);
+      expect(query('[role="alert"]').textContent).toContain(used.message);
+      expect(container.querySelector('[role="status"]')).toBeNull();
+      expect(findButton(container, "โหลดข้อมูลล่าสุด").disabled).toBe(false);
+      expect(weight().value).toBe("71");
+    }
+
+    it("settles the unknown outcome, and keeps the draft and the used nonce blocked", async () => {
+      await loseFirstAnswer();
+      await resend(used);
+      expect(payload(1)).toEqual(payload(0));
+      expectOnlyTheRefreshRecovery();
+
+      await save();
+      act(() => void query<HTMLFormElement>("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+      await settleForm();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+    });
+
+    it("saves the same draft once, with the new nonce, in the form that stayed on the page", async () => {
+      await loseFirstAnswer();
+      const field = weight();
+      await resend(used);
+      clickButton(container, "โหลดข้อมูลล่าสุด");
+      expect(mocks.refresh).toHaveBeenCalledOnce();
+      rerender({ items: [partialMeasurement], nonce: refreshedNonce });
+      expect(weight()).toBe(field);
+      expect(weight().value).toBe("71");
+      expect(weight().matches(":disabled")).toBe(false);
+      expect(container.textContent).not.toContain(used.message);
+      expect(container.textContent).not.toContain(unknownHeading);
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+
+      mocks.create.mockResolvedValueOnce({ status: "SUCCESS", message: "บันทึกแล้ว" });
+      await act(async () => {
+        const button = query<HTMLButtonElement>('button[type="submit"]');
+        button.click();
+        button.click();
+      });
+      expect(mocks.create).toHaveBeenCalledTimes(3);
+      expect(mocks.create.mock.calls[2]?.[1].get("submissionNonce")).toBe(refreshedNonce);
+      expect(mocks.create.mock.calls[2]?.[1].get("weight")).toBe("71");
+      expect(query('[role="status"]').textContent).toContain("บันทึกแล้ว");
+    });
+
+    it("stays blocked and can be refreshed again when the refresh brings no new nonce", async () => {
+      await loseFirstAnswer();
+      await resend(used);
+      clickButton(container, "โหลดข้อมูลล่าสุด");
+      rerender({ items: [], nonce });
+      expectOnlyTheRefreshRecovery();
+      await save();
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      clickButton(container, "โหลดข้อมูลล่าสุด");
+      expect(mocks.refresh).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the original request through a second lost answer, and then settles", async () => {
+      await loseFirstAnswer();
+      await resend(lost());
+      expect(container.textContent).toContain(unknownHeading);
+      expect(weight().matches(":disabled")).toBe(true);
+      await resend(used);
+      expect(payload(1)).toEqual(payload(0));
+      expect(payload(2)).toEqual(payload(0));
+      expectOnlyTheRefreshRecovery();
+    });
+
+    it("says so also when the page already had a new nonce before the answer", async () => {
+      await loseFirstAnswer();
+      // For example: deleting a listed record refreshes the page while this request is still open.
+      rerender({ items: [partialMeasurement], nonce: refreshedNonce });
+      expect(container.textContent).toContain(unknownHeading);
+      await resend(used);
+      expect(payload(1)).toEqual(payload(0));
+      expectOnlyTheRefreshRecovery();
+      expect(weight().matches(":disabled")).toBe(false);
+    });
   });
 
   it("moves a focus that the lock took away to the answer", async () => {

@@ -130,7 +130,7 @@ describe("a self-measurement that is sent again", () => {
     expect(await rows(sent.submissionNonce)).toHaveLength(1);
   });
 
-  it("never confirms values that were not saved", async () => {
+  it("never confirms values that were not saved, and saves them once as a new record", async () => {
     const patient = await account([Role.PATIENT]);
     session.actor.mockResolvedValue(patient);
     const nonce = randomUUID();
@@ -141,7 +141,17 @@ describe("a self-measurement that is sent again", () => {
       const changed = await createOwnPatientSelfMeasurementAction({ status: "IDLE" }, form(nonce, "71"));
       expect(changed).toMatchObject({ status: "ERROR", code: "SUBMISSION_USED", message: expect.stringContaining("ค่าที่กรอกตอนนี้ยังไม่ได้บันทึก") });
     }
-    expect(await rows(nonce)).toEqual([{ id: expect.any(String), weight: 70 }]);
+    const created = () => db.auditEvent.count({ where: { actorUserId: patient.userId, action: "patient_self_measurement.created" } });
+    const first = await rows(nonce);
+    expect(first).toEqual([{ id: expect.any(String), weight: 70 }]);
+    expect(await created()).toBe(1);
+
+    clock(sentAt);
+    const newNonce = randomUUID();
+    expect(await createOwnPatientSelfMeasurementAction({ status: "IDLE" }, form(newNonce, "71"))).toEqual({ status: "SUCCESS", message: "บันทึกแล้ว" });
+    expect(await rows(newNonce)).toEqual([{ id: expect.any(String), weight: 71 }]);
+    expect(await rows(nonce)).toEqual(first);
+    expect(await created()).toBe(2);
   });
 
   it("is never answered with another person's record, or for an account without access", async () => {
